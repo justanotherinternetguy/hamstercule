@@ -37,7 +37,7 @@ class Rounds:
         return f"round {st['round']} {st['phase']} ({st['status']})"
 
     def step(self, ws, now):
-        engine.step(ws, settle=False, now=now)     # takes the lock itself; gates run outside it
+        engine.step(ws, settle=False, now=now, gates=False)     # never the evaluator: that is work()
 
     def task(self, ws, st, tid):
         return next((t for t in engine.tasks_for(ws, st) if t.id == tid), None)
@@ -83,7 +83,11 @@ class Rounds:
             git(hub.root, "update-ref", f"refs/heads/ham/draft/{task.id[:4]}-{task.ctx['slot']['slot']}", sha)
 
     def work(self, hub, now) -> bool:
-        return False                    # rounds do their slow work, the gate, inside step()
+        """Score the candidates of a finished prove phase. Minutes, sometimes: never in a request."""
+        if not hub.ws.state().get("gates_due"):
+            return False
+        engine.step(hub.ws, settle=False, now=now)
+        return True
 
     def publish(self, hub, st, index):
         """Move ham/champion when the champion changed."""

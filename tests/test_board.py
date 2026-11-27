@@ -289,6 +289,41 @@ class Board(unittest.TestCase):
         self.assertIn("def mul", t.main())
         self.assertEqual(sh(t.remote, "rev-parse", "ham/main~1"), moved)
 
+    def test_an_accepted_change_is_reviewed_again_when_the_branch_changed_the_same_file(self):
+        t = self.team()
+        a = t.post("add mul", check="tests")
+        t.go({"worker": {a: {"append": {"calc.py": MUL}}}}, nodes=[t.nodes["alice"]],
+             until=lambda st: st["items"][a]["state"] == "review")
+        root = t.ws.root                                        # meanwhile calc.py itself changes on the branch
+        idx = {"GIT_INDEX_FILE": str(t.tmp / "idx2")}
+        run = lambda *c, i=None: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *c], cwd=root, check=True,
+                                                capture_output=True, text=True, input=i,
+                                                env={**__import__("os").environ, **idx}).stdout.strip()
+        blob = run("hash-object", "-w", "--stdin", i='"""Calculator."""\n' + CALC)
+        run("read-tree", sh(root, "rev-parse", "ham/main^{tree}"))
+        run("update-index", "--add", "--cacheinfo", f"100644,{blob},calc.py")
+        moved = run("commit-tree", run("write-tree"), "-p", sh(root, "rev-parse", "ham/main"), "-m", "docstring")
+        sh(root, "update-ref", "refs/heads/ham/main", moved)
+        st = t.go()
+        item = st["items"][a]
+        self.assertEqual(item["state"], "completed")
+        self.assertEqual([r["verdict"] for r in item["reviews"]], ["accept", "accept"])     # reviewed as it landed
+        self.assertTrue(any(m["kind"] == "re-review" and "calc.py" in m["text"] for m in messages.read(t.ws, a)))
+        self.assertIn('"""Calculator."""', t.main())
+        self.assertIn("def mul", t.main())
+
+    def test_a_protected_pattern_means_the_same_when_freezing_and_when_scanning(self):
+        t = self.team()
+        ws = t.ws
+        ws.cfg["eval"]["protected"] = ["data/**/*.csv", "check.py", "conf/*.toml", ".secrets/*"]
+        for path, want in (("data/a.csv", True), ("data/x/y/b.csv", True), ("data/a.txt", False), ("check.py", True),
+                           ("src/check.py", False), ("conf/a.toml", True), ("conf/x/a.toml", False),
+                           (".secrets/key", True), ("calc.py", False)):
+            self.assertEqual(ws.protected(path), want, path)
+            (ws.root / path).parent.mkdir(parents=True, exist_ok=True)
+            (ws.root / path).write_text("x")
+            self.assertEqual(ws.root / path in ws.protected_files(), want, path)       # freezing agrees, file by file
+
     def test_a_check_is_never_run_twice_at_once(self):
         t = self.team()
         a = t.post("add mul", check="tests")

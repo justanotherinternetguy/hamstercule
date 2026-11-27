@@ -442,8 +442,9 @@ def judge(hub, item_id, item) -> dict:
     index.parent.mkdir(parents=True, exist_ok=True)
     if git(root, "symbolic-ref", "-q", "HEAD", check=False) == MAIN:
         return {"blocked": "the hub's own checkout is on ham/main; check out another branch there"}
-    cand, check = item.get("cand"), item.get("check")
-    if item["state"] == "checking" or item.get("main_at") != main:      # first time, or main moved since
+    cand, check, seen = item.get("cand"), item.get("check"), item.get("cand")
+    moved = item["state"] == "integrating" and item.get("main_at") != main
+    if item["state"] == "checking" or moved:                            # first time, or main moved since
         cand, code, problems = merge(hub, item_id, item, d, main, index)
         tryref = f"refs/heads/ham/try/{item_id}.{item['attempt']}"
         if problems:
@@ -460,6 +461,16 @@ def judge(hub, item_id, item) -> dict:
         git(root, "update-ref", tryref, cand)
     if item["state"] == "checking":
         return {"state": "review", "cand": cand, "main_at": main, "check": check}
+    if moved:
+        # The reviewer accepted this change on an older branch. It merges and (if it has a check) passes on the
+        # new one, but that only vouches for what the check covers. If the branch changed the same files, or
+        # nothing mechanical ran, what would land is not what was reviewed: it is reviewed again.
+        names = lambda a, b: set(git(root, "diff", "--name-only", a, b).split())
+        overlap = names(item["main_at"], main) & names(item["main_at"], seen)
+        if overlap or not (check and check.get("ok")):
+            why = ("the integration branch changed " + ", ".join(sorted(overlap)[:6]) + " under it" if overlap else
+                   "the integration branch moved and no check vouches for the combination")
+            return {"state": "review", "cand": cand, "main_at": main, "check": check, "rereview": why}
     if git_rc(root, "update-ref", MAIN, cand, main)[0] == 0:            # compare-and-swap: only if main is still `main`
         return {"state": "completed", "cand": cand, "main_at": main, "check": check, "landed": cand}
     return {"state": "integrating", "cand": cand, "main_at": main, "check": check}
@@ -489,6 +500,10 @@ def work(hub, now) -> bool:
                 if res.get("check"):
                     ws.write_json(ws.p("board", item_id, f"check.{item['attempt']}.json"), res["check"])
                 item.update({k: res[k] for k in ("state", "cand", "main_at", "check", "why", "landed") if k in res})
+                if res.get("rereview"):
+                    messages.append(ws, item_id, "hub", "re-review",
+                                    f"accepted, but {res['rereview']}: what would land now is reviewed again", now)
+                    ws.event("task_rereview", task=item_id, why=res["rereview"])
                 if res["state"] == "open":
                     for w in res["why"]:
                         messages.append(ws, item_id, "hub", "sent-back", w, now)

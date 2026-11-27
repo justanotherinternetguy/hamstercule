@@ -37,8 +37,8 @@ are read back from `.hamstercule/`.
 
 ## 3. Let members reach it
 
-The HTTP API authenticates members by bearer token and has no TLS of its own, and the status page at `/` needs no
-token. Expose it only on a network you trust, or behind something that adds TLS. Three ways, simplest first:
+The HTTP API authenticates members by bearer token and has no TLS of its own. The status page at `/` asks for a
+member's token too (open it once as `/?token=…`), unless `team.public_status` is set. Expose it only on a network you trust, or behind something that adds TLS. Three ways, simplest first:
 
 - **Nothing.** Leave it on localhost. Members use the git bus (`ham hub invite <name>` without `--url`): slower
   hand-offs (one poll interval, 30 s by default), nothing to expose. The status page is then for you alone.

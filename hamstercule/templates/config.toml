@@ -55,6 +55,8 @@ verifier_minutes = 20
 # max_file_mb = 20             # largest file a submission may carry
 # poll_seconds = 30            # how often `ham hub serve` reads the git bus
 # setup_cmd = ""               # run in a member's clone when they join (fetch data, build)
+# max_leases = 4               # tasks all of one owner's nodes may hold at once
+# public_status = false        # true: the status page needs no token (it shows titles, members and ideas)
 # messages_per_hour = 30       # per owner; a message is a note on a task, to an owner, the maintainers or the team
 # token_days = 30              # how long a member's token lasts; inviting them again issues a new one. 0: no expiry
 

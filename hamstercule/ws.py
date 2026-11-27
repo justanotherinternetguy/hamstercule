@@ -7,6 +7,7 @@ import glob
 import hashlib
 import json
 import os
+import re
 import threading
 import time
 import tomllib
@@ -29,7 +30,8 @@ DEFAULTS = {
     "models": {},
     "team": {"remote": "origin", "lease_slack": 2.0, "lease_floor_minutes": 30, "max_expiries": 3,
              "solo_fallback_minutes": 30, "unclaimed_halt_hours": 48, "max_file_mb": 20, "poll_seconds": 30,
-             "setup_cmd": "", "token_days": 30, "beat_minutes": 15, "messages_per_hour": 30},
+             "setup_cmd": "", "token_days": 30, "beat_minutes": 15, "messages_per_hour": 30, "max_leases": 4,
+             "public_status": False},
     "board": {"reviewers": 1, "do_minutes": 45, "research_minutes": 30, "review_minutes": 20, "retries": 2,
               "check_timeout": 900, "checks": {}},
     "runner": {"wrap": ""},
@@ -76,6 +78,31 @@ def load_config(path: Path) -> dict:
     if cfg["round"]["isolation"] not in ("dir", "worktree"):
         raise HamError(f"{path}: round.isolation must be dir or worktree")
     return cfg
+
+
+_PATTERNS: dict = {}
+
+
+def _pattern(pat):
+    """A glob as a regular expression, with the meaning glob.glob(recursive=True) gives it."""
+    if pat not in _PATTERNS:
+        out, i = "", 0
+        while i < len(pat):
+            if pat.startswith("**/", i):
+                out, i = out + "(?:.*/)?", i + 3
+            elif pat.startswith("**", i):
+                out, i = out + ".*", i + 2
+            elif pat[i] == "*":
+                out, i = out + "[^/]*", i + 1
+            elif pat[i] == "?":
+                out, i = out + "[^/]", i + 1
+            elif pat[i] == "[" and "]" in pat[i + 1:]:
+                j = pat.index("]", i + 1)
+                out, i = out + "[" + pat[i + 1:j].replace("\\", "\\\\") + "]", j + 1
+            else:
+                out, i = out + re.escape(pat[i]), i + 1
+        _PATTERNS[pat] = re.compile(out)
+    return _PATTERNS[pat]
 
 
 def fingerprint(path: Path, old: dict | None = None) -> dict:
@@ -228,10 +255,15 @@ class Workspace:
     def protected_files(self) -> list[Path]:
         files = {f for f in (self.dir / "config.toml", self.dir / "problem.md") if f.exists()}
         for pat in self.cfg["eval"]["protected"]:
-            for m in glob.glob(str(self.root / pat), recursive=True):
+            for m in glob.glob(str(self.root / pat), recursive=True, include_hidden=True):
                 if os.path.isfile(m):
                     files.add(Path(m))
         return sorted(files)
+
+    def protected(self, rel) -> bool:
+        """Is this repo-relative path covered by eval.protected? The same reading of a pattern as freezing uses:
+        `*` and `?` stay inside one path component, `**` spans any number of them."""
+        return any(_pattern(pat).fullmatch(rel) for pat in self.cfg["eval"]["protected"])
 
     def freeze(self) -> dict:
         old = self.read_json(self.p("frozen.json"), {})

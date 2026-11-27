@@ -19,7 +19,7 @@ import urllib.request
 from pathlib import Path
 
 from . import board, drive, flows, messages
-from .gitio import IDENT, git, rev
+from .gitio import IDENT, NET, git, rev
 from .hub import PROTO
 from .ws import WS, HamError, Workspace, fingerprint
 
@@ -64,7 +64,7 @@ class Node:
     def sync(self):
         git(self.proj, "fetch", "-q", "--no-tags", self.cfg["remote"], "+refs/heads/ham/state:refs/ham/state",
             "+refs/heads/ham/champion:refs/ham/champion", "+refs/heads/ham/draft/*:refs/ham/draft/*",
-            "+refs/heads/ham/main*:refs/ham/main*", "+refs/heads/ham/try/*:refs/ham/try/*", check=False)
+            "+refs/heads/ham/main*:refs/ham/main*", "+refs/heads/ham/try/*:refs/ham/try/*", check=False, timeout=NET)
         if rev(self.proj, "refs/ham/state") is None:
             raise HamError(f"no shared run on remote {self.cfg['remote']!r} (ham/state is missing): "
                            "has the hub run `ham hub init`, and can you fetch from the remote?")
@@ -135,7 +135,8 @@ class Node:
         git(self.proj, "update-index", "--add", "--cacheinfo", f"100644,{blob},mailbox.json", env=envg)
         commit = git(self.proj, "commit-tree", git(self.proj, "write-tree", env=envg), "-m", f"mailbox {time.time()}",
                      env=envg)
-        git(self.proj, "push", "-q", "--force", self.push_remote(), f"{commit}:refs/heads/ham/node/{self.cfg['name']}")
+        git(self.proj, "push", "-q", "--force", self.push_remote(), f"{commit}:refs/heads/ham/node/{self.cfg['name']}",
+            timeout=NET)
         return time.time()
 
     def http(self, method, path, body=None, timeout=60):
@@ -173,6 +174,9 @@ class Node:
                 hashes[rel] = fingerprint(f)["sha"]
         reply = self.send("register", {"hashes": hashes, "transport": "http" if self.cfg.get("hub") else "git",
                                        "agent": os.environ.get("HAM_AGENT", "claude-code")})
+        if reply and reply.get("acked"):
+            with self.edit() as cfg:        # a fresh clone of a known node: carry on after its last number
+                cfg["seq"] = max(cfg["seq"], reply["acked"])
         if reply and reply.get("ok") and reply.get("qualified"):
             champ = (ws.state().get("champion") or {})
             art = champ.get("stored") or champ.get("artifact")
@@ -204,25 +208,33 @@ class Node:
     # ---- working -----------------------------------------------------------
     def next(self, n=1, wait=0) -> dict:
         """Ask for work; prepare a worktree and a locally rendered prompt for every lease held. With wait (seconds),
-        keep asking until there is a task, the run stops, or the time is up."""
+        ask once, then wait until the hub says something is open for this node before asking again."""
         deadline = time.time() + wait
         while True:
             got = self.ask(n)
-            left = deadline - time.time()
-            if got["tasks"] or left <= 0 or got.get("status") not in ("running", None) or got.get("unqualified"):
+            if got["tasks"] or got.get("status") not in ("running", None) or got.get("unqualified"):
                 return got
-            self.idle(left)
+            while True:
+                left = deadline - time.time()
+                if left <= 0:
+                    return got
+                if self.idle(left):
+                    break
 
-    def idle(self, seconds):
-        """Wait for news from the hub: over HTTP a long-poll returns the moment anything changes."""
+    def idle(self, seconds) -> bool:
+        """Wait for news from the hub. True when asking again is worth it: something is open for this node, the
+        run stopped, or the hub cannot say. Over HTTP a long-poll returns the moment something visible changes."""
         if not self.cfg.get("hub"):
-            return time.sleep(min(seconds, self.poll or 20))
+            time.sleep(min(seconds, self.poll or 20))
+            return True
         try:
             now = self.http("GET", "/v1/tasks?wait=0")
             if not now.get("open") and now.get("status") == "running":
-                self.http("GET", f"/v1/tasks?since={now['version']}&wait={min(seconds, 25):.0f}")
+                now = self.http("GET", f"/v1/tasks?since={now['version']}&wait={min(seconds, 25):.0f}")
+            return bool(now.get("open")) or now.get("status") != "running"
         except HamError:
             time.sleep(min(seconds, 20))    # the hub is restarting or out of reach: try again shortly
+            return True
 
     def ask(self, n=1) -> dict:
         reply = self.send("want", {"n": n})
@@ -230,15 +242,17 @@ class Node:
             return {"tasks": [], "reason": "the hub has not answered yet (git bus); try again shortly"}
         if not reply.get("ok"):
             raise HamError(reply.get("error", "the hub refused"))
-        self.sync()
-        self.materialise(self.dir / "state", clean=True)
         leases = {l["task"]: l for l in reply.get("leases", [])}
         with self.edit() as cfg:
             before, cfg["leases"] = cfg["leases"], leases
         for t in before:
             if t not in leases:
                 self.unlink(t)
-        out = [self.prepare(l, (before.get(t) or {}).get("lease") == l["lease"]) for t, l in leases.items()]
+        held = {t: (before.get(t) or {}).get("lease") == l["lease"] for t, l in leases.items()}
+        if not all(held.values()):          # only a new lease needs the hub's state brought here
+            self.sync()
+            self.materialise(self.dir / "state", clean=True)
+        out = [self.prepare(l, held[t]) for t, l in leases.items()]
         return {"tasks": out, "reason": reply.get("reason", ""), "status": reply.get("status"),
                 "unqualified": reply.get("qualified") is False}
 
@@ -303,7 +317,7 @@ class Node:
         idx.unlink(missing_ok=True)
         commit = git(wt, "commit-tree", tree, "-p", lease["base"], "-m", f"{tid} by {self.cfg['name']}", env=env)
         ref = f"refs/heads/ham/sub/{self.cfg['name']}/{tid}.{lease['attempt']}"
-        git(wt, "push", "-q", "--force", self.push_remote(), f"{commit}:{ref}")
+        git(wt, "push", "-q", "--force", self.push_remote(), f"{commit}:{ref}", timeout=NET)
         reply = self.send("submit", {"task": tid, "flow": lease.get("flow"), "lease": lease["lease"], "sha": commit,
                                      "attempt": lease["attempt"]})
         if reply is None:

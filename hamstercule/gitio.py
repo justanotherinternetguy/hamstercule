@@ -12,8 +12,17 @@ IDENT = {"GIT_AUTHOR_NAME": "ham", "GIT_AUTHOR_EMAIL": "ham@localhost",
          "GIT_COMMITTER_NAME": "ham", "GIT_COMMITTER_EMAIL": "ham@localhost"}
 
 
-def git(cwd, *args, check=True, env=None, binary=False):
-    p = subprocess.run(["git", *args], cwd=cwd, capture_output=True, env={**os.environ, **(env or {})})
+NET = 120       # seconds a fetch or push may take before it is given up: a hung remote must not hang the hub
+
+
+def git(cwd, *args, check=True, env=None, binary=False, timeout=600):
+    try:
+        p = subprocess.run(["git", *args], cwd=cwd, capture_output=True, env={**os.environ, **(env or {})},
+                           timeout=timeout)
+    except subprocess.TimeoutExpired:
+        if check:
+            raise HamError(f"git {' '.join(args[:2])} did not finish within {timeout}s")
+        return b"" if binary else ""
     if check and p.returncode:
         raise HamError(f"git {' '.join(args[:3])} failed: {p.stderr.decode(errors='replace').strip()[-400:]}")
     return p.stdout if binary else p.stdout.decode(errors="replace").strip()

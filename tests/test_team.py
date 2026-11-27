@@ -7,6 +7,7 @@ import tempfile
 import threading
 import time
 import unittest
+import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -326,6 +327,55 @@ class Shared(unittest.TestCase):
         self.assertEqual(json.loads((proj / ".ham-node" / "node.json").read_text())["seq"],
                          nodemod.Node(proj).cfg["seq"])
 
+    def test_idle_nodes_do_not_wake_each_other(self):
+        names = ("a", "b", "c", "d")
+        t = self.team(names=names, http=names, rounds=1)
+        for n in t.nodes.values():
+            for task in n.next(1)["tasks"]:
+                n.release(task["id"])                           # nobody holds anything
+        t.ws.p("state.json").write_text(t.ws.p("state.json").read_text())
+        st = t.ws.state()
+        for r in st["tasks"].values():
+            r["cap"] = "nobody"                                 # and nothing is open to anyone
+        t.ws.save_state(st)
+        calls, real = [], t.hub.handle
+
+        def counting(*a, **k):
+            calls.append(1)
+            return real(*a, **k)
+        t.hub.handle = counting
+        threads = [threading.Thread(target=n.next, args=(1, 4)) for n in t.nodes.values()]
+        for th in threads:
+            th.start()
+        for th in threads:
+            th.join()
+        self.assertLessEqual(len(calls), len(names) + 2)        # one ask each, then they wait in silence
+
+    def test_a_node_that_joins_again_from_a_fresh_clone_is_heard(self):
+        t = self.team(names=("alice", "bob"), http=("alice",), rounds=1)
+        a = t.nodes["alice"]
+        for i in range(5):
+            a.idea(f"idea {i}", "a claim")
+        sh(t.tmp, "clone", "-q", str(t.remote), str(t.tmp / "alice2"))
+        again, reply = nodemod.join(t.tmp / "alice2", "alice", hub=a.cfg["hub"], token=t.tokens["alice"])
+        self.assertTrue(reply["qualified"])
+        self.assertGreaterEqual(again.cfg["seq"], 6)            # it carries on after the old clone's numbers
+        self.assertEqual(again.idea("after re-joining", "still heard")["id"], "I006")
+
+    def test_one_owner_cannot_corner_the_tasks(self):
+        t = self.team(names=("alice", "bob"), rounds=1)
+        t.add("alice-2", owner="alice")
+        st = t.ws.state()
+        st["tasks"] = {f"X{i}": {**st["tasks"]["R001.survey.L001"], "state": "open", "node": None} for i in range(12)}
+        t.ws.save_state(st)
+        held = lambda: sum(1 for r in t.ws.state()["tasks"].values() if r["state"] == "leased")
+        t.hub.handle([{"proto": hubmod.PROTO, "node": "alice", "seq": 0, "type": "want", "body": {"n": 8}}], now=t.clock)
+        self.assertEqual(held(), 4)                             # team.max_leases, whatever she asks for
+        t.hub.handle([{"proto": hubmod.PROTO, "node": "alice-2", "seq": 0, "type": "want", "body": {"n": 8}}], now=t.clock)
+        self.assertEqual(held(), 4)                             # her second machine is the same owner
+        t.hub.handle([{"proto": hubmod.PROTO, "node": "bob", "seq": 0, "type": "want", "body": {"n": 2}}], now=t.clock)
+        self.assertEqual(held(), 6)
+
     def test_a_lone_node_is_not_made_to_wait_for_nobody(self):
         t = self.team(names=("alice",), rounds=1)
         self.assertEqual(t.play()["status"], "done")            # the clock never moves: no fallback was needed
@@ -409,8 +459,17 @@ class CommandLine(unittest.TestCase):
         self.assertIn("over HTTP", ham(clones["alice"], *join_alice[1:]))                   # joining twice is fine
         self.assertIn("recorded as I001", ham(clones["alice"], "idea", "--title", "t", "--claim", "c"))
         self.assertIn("member bob: prove, review, verify", ham(clones["bob"], "team"))
-        with urllib.request.urlopen(url, timeout=10) as r:                                  # the status page is open
+        with self.assertRaises(urllib.error.HTTPError) as denied:                           # the status page is for
+            urllib.request.urlopen(url, timeout=10)                                         # members
+        self.assertEqual(denied.exception.code, 401)
+        denied.exception.close()
+        token = join_alice[join_alice.index("--token") + 1]
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor())          # a browser: sign in once,
+        with opener.open(f"{url}/?token={token}", timeout=10) as r:                         # then a cookie
             self.assertIn("<h2>Members</h2>", r.read().decode())
+            self.assertNotIn("token", r.geturl())
+        with opener.open(url, timeout=10) as r:
+            self.assertIn("<h2>Board</h2>", r.read().decode())
 
         deadline, did = time.time() + 400, {"alice": 0, "bob": 0}
         while json.loads(ham(ws.root, "hub", "status", "--json"))["status"] == "running":

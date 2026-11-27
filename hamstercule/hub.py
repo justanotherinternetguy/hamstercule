@@ -13,7 +13,6 @@ Refs on the shared remote, all under refs/heads/ham/ so branch rules can protect
 """
 from __future__ import annotations
 
-import fnmatch
 import hashlib
 import json
 import os
@@ -24,7 +23,7 @@ import time
 from pathlib import Path
 
 from . import board, engine, flows, messages
-from .gitio import CHAMPION, IDENT, STATE, git, git_rc, rev, strip_workspace  # noqa: F401  (re-exported)
+from .gitio import CHAMPION, IDENT, NET, STATE, git, git_rc, rev, strip_workspace  # noqa: F401  (re-exported)
 from .ws import WS, HamError, Workspace
 
 PROTO = 2    # 2: refs under ham/, workspace published as .hamstercule/
@@ -68,7 +67,7 @@ class Hub:
         self.version = 0
         self.changed = threading.Condition()
         self.clock = lambda: int(time.time())   # the only clock that decides lease expiry; tests replace it
-        self.pushed, self.push_error = None, ""
+        self.pushed, self.push_error, self.published = None, "", None
         self.check_runner = board.run_check     # tests replace it
         self.inline = True                      # do the slow work (merge, check, land) inside handle(); `serve`
         self.busy = threading.Lock()            # turns this off and gives it a thread of its own
@@ -231,18 +230,22 @@ class Hub:
             return {"ok": False, "error": f"protocol {env.get('proto')} is not {PROTO}: update hamstercule"}
         paths = {"git": self.ws.p("outbox", f"{node}.json"), "http": self.ws.p("local", "outbox", f"{node}.json")}
         boxes = {k: self.ws.read_json(p, {"acked": 0, "replies": {}}) for k, p in paths.items()}
-        for box in boxes.values():
-            if seq and str(seq) in box["replies"]:
+        acked = max(b["acked"] for b in boxes.values())
+        fresh = env.get("type") == "register"       # a node that joins again starts counting from nothing: its
+        for box in boxes.values():                  # registration is never a repeat, and the answer tells it
+            if seq and str(seq) in box["replies"] and not fresh:    # where its numbering stands
                 return box["replies"][str(seq)]
-        if seq and seq <= max(b["acked"] for b in boxes.values()):
+        if seq and seq <= acked and not fresh:
             return {"ok": True, "duplicate": True}
         self.seen(node, now)
         handler = getattr(self, "on_" + str(env.get("type")), None)
         reply = handler(turn, node, env.get("body") or {}, now) if handler else \
             {"ok": False, "error": f"unknown envelope type {env.get('type')!r}"}
+        if fresh:
+            reply = {**reply, "acked": max(acked, seq)}
         if seq:
             box = boxes[via]
-            box["acked"] = seq
+            box["acked"] = max(acked, seq)
             box["replies"][str(seq)] = reply
             box["replies"] = dict(list(box["replies"].items())[-30:])
             self.ws.write_json(paths[via], box)
@@ -262,11 +265,16 @@ class Hub:
             return [(f, st, t) for f, st in turn.tables() for t, r in st["tasks"].items()
                     if r["state"] == "leased" and r["node"] == node]
         want, inline = max(1, min(int(body.get("n") or 1), 8)), bool(body.get("inline"))
+        mine = self.owner(turn.team, node)
+
+        def owned():        # what all of this owner's nodes hold: one person may not corner the board
+            return sum(1 for _, st in turn.tables() for r in st["tasks"].values()
+                       if r["state"] == "leased" and self.owner(turn.team, r["node"]) == mine)
         for f, st in turn.tables():
             if not f.running(st):
                 continue
             for tid, rec in sorted(st["tasks"].items(), key=lambda kv: (kv[1].get("opened", 0), kv[0])):
-                if len(held()) >= want:
+                if len(held()) >= want or owned() >= self.cfg("max_leases"):
                     break
                 if rec["state"] == "open" and self.eligible(st, turn.team, node, tid, rec, now, inline):
                     rec.update(state="leased", node=node, lease=secrets.token_hex(4), until=now + self.ttl(rec),
@@ -297,10 +305,8 @@ class Hub:
         if not rec or rec.get("lease") != body.get("lease") or rec["state"] not in ("leased", "open") \
                 or (rec["node"] or rec.get("last_node")) != node:
             return {"ok": False, "error": f"{tid} is not leased to {node} under that lease any more; discard the work"}
-        if rev(self.root, sha or "none") is None:
-            self.fetch_from(turn.team, node)
-            if rev(self.root, sha or "none") is None:
-                return {"ok": False, "error": f"commit {sha} is not on the remote: push it, then submit again"}
+        if rev(self.root, sha or "none") is None:       # handle() fetched it before taking the lock, if it exists
+            return {"ok": False, "error": f"commit {sha} is not on the remote: push it, then submit again"}
         task = flow.task(self.ws, st, tid)
         if task is None:
             return {"ok": False, "error": f"{tid} is no longer a current task"}
@@ -398,7 +404,6 @@ class Hub:
     # ---- submissions -------------------------------------------------------
     def scan(self, base, sha, files, prefixes, code, who) -> tuple[list, list]:
         """What is wrong with the change from base to sha, and which workspace files it carries."""
-        protected = self.ws.cfg["eval"]["protected"]
         cap = self.cfg("max_file_mb") * 1024 * 1024
         errors, take = [], []
         raw = git(self.root, "diff-tree", "-r", "--no-renames", "-z", base, sha)
@@ -414,7 +419,7 @@ class Hub:
                 errors.append(f"{path}: a task may not delete workspace files")
             elif not inside and not code:
                 errors.append(f"{path}: this task may not change the project's files")
-            elif not inside and any(fnmatch.fnmatch(path, g) for g in protected):
+            elif not inside and self.ws.protected(path):
                 errors.append(f"{path}: protected file")
             elif status != "D" and int(git(self.root, "cat-file", "-s", blob)) > cap:
                 errors.append(f"{path}: larger than team.max_file_mb ({self.cfg('max_file_mb')} MB); keep it in "
@@ -456,13 +461,13 @@ class Hub:
         forks = [n for n in names if team["members"][n].get("remote")]
         if len(forks) < len(names):
             git(self.root, "fetch", "-q", "--no-tags", shared, "+refs/heads/ham/node/*:refs/ham/mail/*",
-                "+refs/heads/ham/sub/*:refs/ham/in/*", check=False)
+                "+refs/heads/ham/sub/*:refs/ham/in/*", check=False, timeout=NET)
         for name in forks:      # a fork speaks only for its owner
             remote = team["members"][name]["remote"]
             git(self.root, "fetch", "-q", "--no-tags", remote,
-                f"+refs/heads/ham/sub/{name}/*:refs/ham/in/{name}/*", check=False)
+                f"+refs/heads/ham/sub/{name}/*:refs/ham/in/{name}/*", check=False, timeout=NET)
             git(self.root, "fetch", "-q", "--no-tags", remote,
-                f"+refs/heads/ham/node/{name}:refs/ham/mail/{name}", check=False)
+                f"+refs/heads/ham/node/{name}:refs/ham/mail/{name}", check=False, timeout=NET)
 
     def mailbox(self, team) -> tuple[list, dict]:
         """Envelopes waiting in the nodes' git mailboxes, and the marks to save once they have been applied.
@@ -517,7 +522,7 @@ class Hub:
         if rev(self.root, board.MAIN):
             specs.append(f"{board.MAIN}:{board.MAIN}")
         try:
-            git(self.root, "push", "-q", self.team().get("remote") or "origin", *specs)
+            git(self.root, "push", "-q", self.team().get("remote") or "origin", *specs, timeout=NET)
             self.pushed, error = refs, ""
         except HamError as e:
             error = str(e)
@@ -543,10 +548,18 @@ class Hub:
 
     # ---- the cycle ---------------------------------------------------------
     def handle(self, envelopes=(), now=None, push=True, via="git") -> list:
-        """Apply envelopes, advance every workflow, grant leases, publish. The one entry point for both transports."""
+        """Apply envelopes, advance every workflow, grant leases, publish. The one entry point for both
+        transports. The network is never touched while the workspace lock is held."""
         now = self.clock() if now is None else now
         envelopes = list(envelopes)
         replies = {}
+        team = None
+        for env in envelopes:                   # bring in submitted commits first, outside the lock
+            sha = (env.get("body") or {}).get("sha")
+            if env.get("type") == "submit" and sha and rev(self.root, sha) is None:
+                team = team or self.team()
+                if env.get("node") in team["members"]:
+                    self.fetch_from(team, env["node"])
         with self.ws.lock():
             turn = Turn(self)
             for f, st in turn.tables():
@@ -565,10 +578,14 @@ class Hub:
             for i, env in enumerate(envelopes):
                 if env.get("type") == "want":
                     replies[i] = self.apply(turn, env, now, via)
-            self.publish(turn, push)
-        with self.changed:
-            self.version += 1
-            self.changed.notify_all()
+            state = self.publish(turn, push=False)
+        if push:
+            self.push()
+        with self.changed:                      # wake waiters only when something they can see changed: a request
+            if state != self.published:         # that granted nothing must not set every idle node asking again
+                self.published = state
+                self.version += 1
+                self.changed.notify_all()
         return [replies[i] for i in range(len(envelopes))]
 
     def cycle(self, now=None, push=True) -> dict:

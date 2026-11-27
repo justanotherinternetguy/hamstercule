@@ -128,6 +128,25 @@ def make_handler(hub):
                     return path[i:]
             return None
 
+        def page(self, url):
+            """The status page: for members, unless the run's config makes it public. A browser signs in once by
+            opening the page with ?token=…; the token then lives in a cookie, not in the address."""
+            given = parse_qs(url.query).get("token", [""])[0]
+            cookie = dict(p.strip().split("=", 1) for p in self.headers.get("Cookie", "").split(";") if "=" in p)
+            auth = self.headers.get("Authorization", "")
+            token = given or (auth[7:] if auth.startswith("Bearer ") else "") or cookie.get("ham_token", "")
+            if not hub.cfg("public_status") and hub.token_member(token)[0] is None:
+                return self.reply(401, "<!doctype html><title>Hamstercule</title><p>This page is for members of "
+                                       "the run. Open it once as <code>…/?token=YOUR_TOKEN</code>.</p>",
+                                  "text/html; charset=utf-8")
+            if given:
+                self.send_response(303)
+                self.send_header("Set-Cookie", f"ham_token={given}; HttpOnly; SameSite=Strict; Path=/")
+                self.send_header("Location", url.path or "/")
+                self.send_header("Content-Length", "0")
+                return self.end_headers()
+            return self.reply(200, status_html(hub), "text/html; charset=utf-8")
+
         def base(self, mark) -> str:
             """This hub's address as the caller reached it, up to `mark` in the path: scheme, host and any prefix a
             reverse proxy mounted it under."""
@@ -145,7 +164,7 @@ def make_handler(hub):
             url, api = urlparse(self.path), self.api()
             try:
                 if api is None:
-                    return self.reply(200, status_html(hub), "text/html; charset=utf-8")
+                    return self.page(url)
                 if api.startswith("/.well-known/agent-card.json"):     # public by design: it says how to sign in
                     return self.reply(200, a2a.card(hub, self.base("/.well-known/")))
                 if api.startswith("/mcp"):

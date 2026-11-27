@@ -396,6 +396,24 @@ class Gate(unittest.TestCase):
         self.assertFalse(gate.better(None, 1, "max"))
 
 
+class Scoring(unittest.TestCase):
+    def test_a_hub_never_runs_the_evaluator_while_advancing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = make_repo(tmp, rounds=1)
+            run(ws, until=lambda v: v["phase"] == "prove" and v["tasks"])
+            for t in engine.tasks_for(ws, ws.state()):
+                fake_agent.act(str(ws.p("prompts", f"{t.id}.json")))
+            gates = lambda: sorted(ws.p("rounds", "R001").glob("P*/gate.json"))
+            v = engine.step(ws, gates=False)                    # what a hub does inside a request
+            self.assertEqual((v["phase"], gates()), ("prove", []))
+            self.assertTrue(ws.state()["gates_due"])
+            self.assertIn("scored", v["note"])
+            v = engine.step(ws)                                 # what its worker does
+            self.assertEqual(len(gates()), 3)
+            self.assertEqual(v["phase"], "verify")
+            self.assertFalse(ws.state()["gates_due"])
+
+
 class Knowledge(unittest.TestCase):
     """What the ledger records about each entry: how it is known, by whom, and what it replaced."""
     NEG = {"prover": {"R001.P3": "negative"}}

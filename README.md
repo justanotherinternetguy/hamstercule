@@ -137,7 +137,9 @@ What the hub enforces, on top of the rules above:
 and the hub runs the evaluator on members' candidates. Share a run with people you would give commit access to.
 For less trust: have members push to their own forks (`--member-remote`), restrict `ham/state` and `ham/champion`
 to the hub's key with a branch ruleset, and run nodes and the hub inside containers or VMs. The HTTP API has
-bearer tokens and no TLS: keep it on a private network or behind a proxy that adds it. A token lasts
+bearer tokens and no TLS: keep it on a private network or behind a proxy that adds it. The status page is for
+members too: open it once as `<address>/?token=<your token>` and the browser keeps a cookie (or set
+`team.public_status`). A token lasts
 `team.token_days` (30 by default), only its hash is stored, inviting a member again replaces it, and
 `ham hub revoke NAME` cancels it. Over the git bus a member is whoever can push to that member's mailbox ref, so
 git-bus members trust each other at the transport level.
@@ -188,6 +190,10 @@ What the hub enforces for the board:
   checked. If it moved, the change is merged and checked again; if it no longer merges, the task goes back with
   the conflicting files named and the earlier attempt kept at `ham/try/<task>.<n>`. This does not count as a
   failed attempt.
+- **What lands is what was reviewed.** If the branch moved after the review and changed any file the change
+  touches, or no passing check vouches for the combination, the re-merged result goes back to review. Otherwise
+  it lands on the strength of the review of the change and the check of the combination.
+- **No owner corners the board.** All of one owner's nodes together hold at most `team.max_leases` tasks.
 - **Agents propose, people approve.** No message from a node can approve a task; approval is a command on the hub
   machine and covers the task's text as it stood. Text edited afterwards needs approving again.
 - **Other people's text is data.** A task's text and its notes are shown to the agent inside a marked block with

@@ -253,16 +253,15 @@ def tool_task_submit(hub, member, task, output):
 
 def synthesise(hub, base, path, text, message) -> str:
     """A commit on `base` that adds one workspace file: what a node would have pushed for a text-only task."""
-    root, index = hub.root, hub.ws.p("local", "index.mcp")
-    index.parent.mkdir(parents=True, exist_ok=True)
-    index.unlink(missing_ok=True)
-    env = {"GIT_INDEX_FILE": str(index), **IDENT}
     import subprocess
-    blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=root, input=text.encode(), capture_output=True,
-                          check=True).stdout.decode().strip()
-    git(root, "read-tree", base, env=env)
-    git(root, "update-index", "--add", "--cacheinfo", f"100644,{blob},{path}", env=env)
-    return git(root, "commit-tree", git(root, "write-tree", env=env), "-p", base, "-m", message, env=env)
+    root = hub.root
+    with tempfile.TemporaryDirectory() as tmp:          # its own index: two calls at once must not share one
+        env = {"GIT_INDEX_FILE": str(Path(tmp) / "index"), **IDENT}
+        blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=root, input=text.encode(),
+                              capture_output=True, check=True).stdout.decode().strip()
+        git(root, "read-tree", base, env=env)
+        git(root, "update-index", "--add", "--cacheinfo", f"100644,{blob},{path}", env=env)
+        return git(root, "commit-tree", git(root, "write-tree", env=env), "-p", base, "-m", message, env=env)
 
 
 def tool_task_release(hub, member, task):

@@ -924,13 +924,14 @@ def issue(ws, st, t: Task, errors, now=0):
             "prompt": f"Read {path} and follow it exactly.", "model": hint.get("model"), "effort": hint.get("effort")}
 
 
-def step(ws: Workspace, peek=False, settle=True, now=None) -> dict:
+def step(ws: Workspace, peek=False, settle=True, now=None, gates=True) -> dict:
     """Advance as far as possible; return the tasks that must now be run (or done).
 
     settle=True is the single-driver contract: the caller says the last batch of agents has finished, so
     any task whose output is still missing or invalid is re-issued. settle=False is the hub's: tasks are
     leased to nodes and settle one by one, so a task is only looked at once it has been submitted, and the
-    call is safe at any time.
+    call is safe at any time. With gates=False it stops where candidates need scoring instead of running the
+    evaluator itself, and leaves `gates_due` in the state for whoever does that work.
     """
     now = int(time.time()) if now is None else now
     for _ in range(64):
@@ -938,6 +939,8 @@ def step(ws: Workspace, peek=False, settle=True, now=None) -> dict:
             out = _step_locked(ws, peek, settle, now)
         if isinstance(out, dict):
             return out
+        if not gates:
+            return view(ws, ws.state(), note="candidates are waiting to be scored")
         run_gates(ws, out)   # outside the lock; the next pass finds gate.json and moves on
     raise HamError("step() did not settle; state.json is inconsistent")
 
@@ -994,6 +997,7 @@ def _step_locked(ws, peek, settle, now):
         phase = st["phase"]
         if phase == "prove":
             todo = pending_gates(ws, st)
+            st["gates_due"] = bool(todo)
             if todo:
                 ws.save_state(st)
                 return todo
