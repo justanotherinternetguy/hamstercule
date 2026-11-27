@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 
-from . import engine, render
+from . import board, engine, render
 from .gitio import CHAMPION, git, rev, strip_workspace
 
 
@@ -79,6 +79,9 @@ class Rounds:
         if task.role == "prover":       # published so that a verifier on another machine can start from it
             git(hub.root, "update-ref", f"refs/heads/ham/draft/{task.id[:4]}-{task.ctx['slot']['slot']}", sha)
 
+    def work(self, hub, now) -> bool:
+        return False                    # rounds do their slow work, the gate, inside step()
+
     def publish(self, hub, st, index):
         """Move ham/champion when the champion changed."""
         champ = st.get("champion") or {}
@@ -110,7 +113,72 @@ class Rounds:
         return [slot["work"]], keep
 
 
-REGISTRY = {"rounds": Rounds()}
+class Board:
+    """The task board: the item state machine in board.py."""
+    name = "board"
+
+    def load(self, ws) -> dict:
+        return board.load(ws)
+
+    def save(self, ws, st):
+        board.save(ws, st)
+
+    def running(self, st) -> bool:
+        return not st.get("blocked")
+
+    def status(self, st) -> str:
+        return "blocked" if st.get("blocked") else "running"
+
+    def label(self, st) -> str:
+        live = sum(1 for x in st["items"].values() if x["state"] in board.LIVE)
+        return f"board {live} live of {len(st['items'])}"
+
+    def step(self, ws, now):
+        with ws.lock():
+            st = board.load(ws)
+            board.step(ws, st, now)
+            board.save(ws, st)
+
+    def work(self, hub, now) -> bool:
+        return board.work(hub, now)
+
+    def task(self, ws, st, tid):
+        return board.task(ws, st, tid)
+
+    def fail(self, ws, st, tid, problems):
+        st["tasks"][tid]["state"] = "failed"        # step() then marks the item failed, with the reason
+        ws.event("task_failed", task=tid, problems=problems)
+
+    def unclaimed(self, ws, st, stale, hours):
+        pass                                        # a board task waits for as long as it takes
+
+    def base(self, hub, st, tid, rec):
+        item = st["items"][rec["item"]]
+        if rec["role"] == "board_reviewer" and item.get("cand"):
+            return item["cand"]                     # the change as it would land, merged and checked
+        return rev(hub.root, board.MAIN)
+
+    def vet(self, ws, task, read) -> list:
+        return []
+
+    def accepted(self, hub, task, sha):
+        pass
+
+    def publish(self, hub, st, index):
+        pass                                        # ham/main and ham/try/* are moved by work()
+
+    def prompt(self, ws, st, task, errors) -> str:
+        return board.prompt(ws, st, task, errors)
+
+    def lay_out(self, ws, task):
+        for p in task.outputs.values():
+            p.parent.mkdir(parents=True, exist_ok=True)
+
+    def scratch(self, ws, task) -> tuple[list, str | None]:
+        return [], None
+
+
+REGISTRY = {"rounds": Rounds(), "board": Board()}
 
 
 def get(name=None):
@@ -119,4 +187,4 @@ def get(name=None):
 
 def of(ws) -> list:
     """The workflows of this workspace, in the order their tasks are offered."""
-    return [REGISTRY["rounds"]]
+    return [REGISTRY["rounds"]] + ([REGISTRY["board"]] if board.exists(ws) else [])

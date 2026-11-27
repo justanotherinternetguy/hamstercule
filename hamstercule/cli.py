@@ -9,8 +9,8 @@ import sys
 from pathlib import Path
 
 from . import drive as driver
-from . import engine, gate, render
-from .ws import HamError, Workspace, find_root
+from . import board, engine, flows, gate, messages, render
+from .ws import HamError, Workspace, find_root, ws_dir
 
 JOIN_MD = """# Joining the shared run "{name}"
 
@@ -64,6 +64,14 @@ def locked(fn):
 def cmd_init(args):
     root = Path(args.C or ".").resolve()
     ws = engine.init(root, args.name or root.name, args.mode, args.eval or "")
+    if args.mode == "none":
+        print(f"created {ws.dir} for a task board (no rounds)\n"
+              f"next: 1. write {ws.p('problem.md')}: what the project is and its rules\n"
+              f"      2. in {ws.p('config.toml')}: eval.protected, [board.checks], [runner] wrap\n"
+              f"      3. ham doctor && ham freeze\n"
+              f"      4. ham hub init, ham hub invite <name>, ham hub serve\n"
+              f"      5. ham task add --title ... --check ...")
+        return 0
     print(f"created {ws.dir}\n"
           f"next: 1. write {ws.p('problem.md')}\n"
           f"      2. set eval.cmd and eval.protected in {ws.p('config.toml')}\n"
@@ -84,7 +92,10 @@ def cmd_doctor(args):
         print(f"{level:4} {msg}")
 
     e = cfg["eval"]
-    if not e["cmd"]:
+    rounds = cfg["problem"]["mode"] != "none"
+    if not rounds:
+        say("OK", "no rounds in this workspace (problem.mode = none): task board only")
+    elif not e["cmd"]:
         say("FAIL", "eval.cmd is empty: the harness has no way to score a candidate")
     elif "{artifact}" not in e["cmd"]:
         say("WARN", "eval.cmd has no {artifact} placeholder, so every candidate would get the same score")
@@ -106,7 +117,13 @@ def cmd_doctor(args):
         say("FAIL", "protected files differ from the frozen baseline: " + "; ".join(ws.tampered()[:6]))
     else:
         say("OK", f"{len(ws.protected_files())} protected file(s) match the frozen baseline")
-    if cfg["problem"]["mode"] != "satisfy" and not st.get("champion"):
+    for name, cmd in cfg["board"]["checks"].items():
+        say("OK", f"board check `{name}`: {cmd}")
+    if cfg["board"]["checks"] and not cfg["runner"]["wrap"]:
+        hint = (" bwrap is installed: see the [runner] example in config.toml" if shutil.which("bwrap") else "")
+        say("WARN", "[runner] wrap is not set, so the hub will not run board checks itself; reviewers are told to."
+            + hint)
+    if cfg["problem"]["mode"] not in ("satisfy", "none") and not st.get("champion"):
         say("WARN", "no baseline: run `ham baseline <artifact>` so improvements are measured from a known score")
     git = subprocess.run(["git", "rev-parse", "--git-dir"], cwd=ws.root, capture_output=True).returncode == 0
     if cfg["round"]["isolation"] == "worktree" and not git:
@@ -157,13 +174,14 @@ def cmd_step(args):
 
 def cmd_check(args):
     ws = _ws(args)
-    st = ws.state()
-    for t in engine.tasks_for(ws, st):
-        if t.id == args.task:
+    for flow in flows.of(ws):
+        st = flow.load(ws)
+        t = flow.task(ws, st, args.task)
+        if t is not None:
             errs = t.check(ws, st, t)
             print("OK" if not errs else "NOT OK\n" + "\n".join(f"- {e}" for e in errs))
             return 1 if errs else 0
-    print(f"{args.task} is not a task of the current phase ({st['phase']}, round {st['round']}); nothing to check")
+    print(f"{args.task} is not a current task here; nothing to check")
     return 1
 
 
@@ -358,9 +376,137 @@ def cmd_work(args):
     elif args.action == "release":
         n.release(args.task)
         print(f"released {args.task}")
+    elif args.action == "ask":
+        if not (args.task and args.text):
+            raise HamError('usage: ham work ask TASK "the question"')
+        reply = n.question(args.task, args.text)
+        if reply is not None and not reply.get("ok"):
+            raise HamError(reply.get("error", "the hub refused"))
+        print(f"asked; {args.task} now waits for a person's answer and is no longer yours. Stop working on it.")
     elif args.action == "run":
         done = n.run(max_tasks=args.max, wait=args.wait * 60)
         print(f"{done} task(s) done")
+    return 0
+
+
+def _place(args):
+    """Where a board command runs: in a member's joined clone ('node', Node) or on the hub ('hub', Hub)."""
+    from . import hub as hubmod, node as nodemod
+    here = Path(args.C or ".").resolve()
+    for d in [here, *here.parents]:
+        if (d / nodemod.DIR / "node.json").exists():
+            return "node", nodemod.Node(d)
+    for d in [here, *here.parents]:
+        if (ws_dir(d) / "team.json").exists():
+            return "hub", hubmod.Hub(d)
+    raise HamError("the task board belongs to a shared run: run this on the hub (after `ham hub init`) "
+                   "or in a joined clone")
+
+
+def _board_view(args):
+    """The board as this place sees it: the hub's own files, or a node's fresh copy of the published state."""
+    where, x = _place(args)
+    if where == "hub":
+        return where, x, x.ws
+    x.sync()
+    return where, x, x.materialise(x.dir / "state", clean=True)
+
+
+def _hub_only(where, what):
+    if where != "hub":
+        raise HamError(f"{what} is done by a person on the hub machine, not from a node")
+
+
+def cmd_task(args):
+    where, x, ws = _board_view(args)
+    if not board.exists(ws):
+        raise HamError("this shared run has no task board (it was shared before boards existed: `ham hub init` again)")
+    a = args.action
+    if a == "add":
+        if not args.title:
+            raise HamError("usage: ham task add --title TEXT [--body TEXT | --body-file FILE] [--kind do|research] "
+                           "[--check NAME] [--after T001,T002]")
+        body = Path(args.body_file).read_text() if args.body_file else args.body or ""
+        deps = [d for d in (args.after or "").split(",") if d]
+        if where == "node":
+            reply = x.post(args.title, body, args.kind, args.check, deps)
+            if reply is None:
+                print("sent; the hub will record it on its next cycle")
+                return 0
+            if not reply.get("ok"):
+                raise HamError(reply.get("error", "the hub refused the task"))
+            tid, state, near = reply["id"], reply["state"], reply.get("similar", [])
+        else:
+            with ws.lock():
+                st = board.load(ws)
+                near = board.similar(ws, st, args.title)
+                tid = board.post(ws, st, args.title, body, args.kind, args.check, deps, "human", True, x.clock())
+                board.save(ws, st)
+                state = st["items"][tid]["state"]
+            x.handle([])
+        print(f"{tid} is on the board" if state == "open" else
+              f"{tid} is proposed: a person approves it on the hub machine with `ham board approve {tid}`")
+        if near:
+            print(f"note: similar task(s) already there: {', '.join(near)}")
+        return 0
+    if a == "list":
+        print(board.text(ws, board.load(ws)))
+        return 0
+    if not args.task:
+        raise HamError(f"usage: ham task {a} TASK")
+    st = board.load(ws)
+    if a == "show":
+        d, item = board.descriptor(ws, args.task), st["items"].get(args.task)
+        if not (d and item):
+            raise HamError(f"no such task: {args.task}")
+        row = next(r for r in board.rows(ws, st) if r["id"] == args.task)
+        print(f"{d['id']} [{row['state']}] {d['title']}\n"
+              f"kind {d['kind']}, check {d['check'] or 'none'}, after {', '.join(d['deps']) or 'nothing'}, "
+              f"posted by {d['posted_by']}, attempt {item['attempt']}"
+              + (f", held by {row['holder']}" if row["holder"] else "") + f"\n\n{d['body'] or '(no further text)'}")
+        for w in item.get("why", []):
+            print(f"\nsent back: {w}")
+        for r in item.get("reviews", []):
+            print(f"\nreview of attempt {r['attempt']} by {r['by']}: {r['verdict']}"
+                  + (" (a self-check: nobody independent was on the roster)" if r.get("self_check") else ""))
+        notes = messages.read(ws, args.task)
+        if notes:
+            print("\nnotes:")
+            for m in notes:
+                print(f"  [{m['kind']}] {m['from']}: {m['text']}")
+        return 0
+    _hub_only(where, f"`ham task {a}`")
+    with ws.lock():
+        st = board.load(ws)
+        if a == "answer":
+            if not args.text:
+                raise HamError('usage: ham task answer TASK --text "the answer"')
+            board.answer(ws, st, args.task, args.text, "human", x.clock())
+        elif a == "cancel":
+            board.cancel(ws, st, args.task)
+        elif a == "reopen":
+            board.reopen(ws, st, args.task)
+        board.save(ws, st)
+    x.handle([])
+    print(f"{args.task}: {board.load(ws)['items'][args.task]['state']}")
+    return 0
+
+
+def cmd_board(args):
+    where, x, ws = _board_view(args)
+    if args.action == "approve":
+        _hub_only(where, "approving a task")
+        if not args.task:
+            raise HamError("usage: ham board approve TASK")
+        with ws.lock():
+            st = board.load(ws)
+            d = board.descriptor(ws, args.task) or {}
+            mark = board.approve(ws, st, args.task)
+            board.save(ws, st)
+        x.handle([])
+        print(f"approved {args.task} ({d.get('title')}), as its text stands now [{mark}]")
+        return 0
+    print(board.text(ws, board.load(ws)) if board.exists(ws) else "this shared run has no task board")
     return 0
 
 
@@ -403,7 +549,8 @@ def main(argv=None) -> int:
 
     p = add("init", cmd_init, "create .hamstercule/ in a repository")
     p.add_argument("--name")
-    p.add_argument("--mode", choices=("max", "min", "satisfy"), default="max")
+    p.add_argument("--mode", choices=("max", "min", "satisfy", "none"), default="max",
+                   help="none: no rounds, only the task board of a shared run")
     p.add_argument("--eval", help="evaluator command with an {artifact} placeholder")
     add("doctor", cmd_doctor, "check the setup")
     add("freeze", locked(cmd_freeze), "fingerprint the protected files (after editing config.toml or problem.md)")
@@ -442,7 +589,9 @@ def main(argv=None) -> int:
     p.add_argument("name", nargs="?")
     p.add_argument("--remote", default="origin", help="init: the git remote every member can reach")
     p.add_argument("--base", default="HEAD", help="init: the commit whose code the run starts from")
-    p.add_argument("--roles", default="plan,prove,verify,review")
+    p.add_argument("--roles", default="plan,prove,verify,review,build,research",
+                   help="invite: any of plan, prove, verify, review, build, research, and post (may put tasks on "
+                        "the board without a person approving each one)")
     p.add_argument("--maintainer", action="store_true")
     p.add_argument("--owner", help="invite: the person behind this node, when they run several (default: the name)")
     p.add_argument("--days", type=int, help="invite: how long the token lasts (default: team.token_days; 0: no expiry)")
@@ -458,9 +607,10 @@ def main(argv=None) -> int:
     p.add_argument("--push", help="a remote to push to instead (your fork)")
     p.add_argument("--hub", help="the hub's HTTP address; omit to use the git bus")
     p.add_argument("--token")
-    p = add("work", cmd_work, "do tasks of a shared run: next | submit TASK | release TASK | run")
-    p.add_argument("action", choices=("next", "submit", "release", "run"))
+    p = add("work", cmd_work, "do tasks of a shared run: next | submit TASK | release TASK | ask TASK QUESTION | run")
+    p.add_argument("action", choices=("next", "submit", "release", "ask", "run"))
     p.add_argument("task", nargs="?")
+    p.add_argument("text", nargs="?", help="ask: the question for a person")
     p.add_argument("-n", type=int, default=1, help="next: how many tasks to hold at once")
     p.add_argument("--max", type=int, default=0, help="run: stop after this many tasks")
     p.add_argument("--wait", type=float, default=0, metavar="MINUTES",
@@ -473,6 +623,20 @@ def main(argv=None) -> int:
     p.add_argument("--evidence")
     p.add_argument("--kind", choices=("direction", "literature", "fact"), default="direction")
     add("team", cmd_team, "show the shared run from a node")
+    p = add("task", cmd_task, "the shared task board: add | list | show TASK | answer TASK | cancel TASK | reopen TASK")
+    p.add_argument("action", choices=("add", "list", "show", "answer", "cancel", "reopen"))
+    p.add_argument("task", nargs="?")
+    p.add_argument("--title")
+    p.add_argument("--body", help="add: what is wanted, and how one would tell it is done")
+    p.add_argument("--body-file", help="add: read the text from a file")
+    p.add_argument("--kind", choices=tuple(board.KINDS), default="do",
+                   help="do: a change to the repository.  research: a written answer")
+    p.add_argument("--check", help="add: a check from [board.checks] the hub runs on the change")
+    p.add_argument("--after", help="add: tasks that must be completed first, comma-separated")
+    p.add_argument("--text", help="answer: the answer to the question the task is waiting on")
+    p = add("board", cmd_board, "the board as a whole: status | approve TASK (on the hub machine)")
+    p.add_argument("action", choices=("status", "approve"), nargs="?", default="status")
+    p.add_argument("task", nargs="?")
 
     args = ap.parse_args(argv)
     try:

@@ -1,0 +1,482 @@
+"""The task board: work anyone can post, any qualified node can take, and nothing lands unchecked.
+
+An item (`T007`) is what a person asked for. The hub turns it into leased tasks, one at a time: `T007.do`, then
+`T007.review` for somebody other than the author. Between the two the hub itself merges the change onto the
+integration branch `ham/main` in a scratch tree and runs the item's named check there; after an accepting review
+it moves `ham/main` with a compare-and-swap. The board never finishes and never halts: an item can wait for a
+person (`input-required`) without stopping anything else.
+
+Item states: proposed -> open -> checking -> review -> integrating -> completed, with open again after a failed
+check, a merge conflict or a rejecting review, and input-required, failed, canceled on the side.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import shlex
+import shutil
+import signal
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+from . import messages, render
+from .engine import Task, check_verdict, next_id
+from .gitio import IDENT, git, git_rc, rev, strip_workspace
+from .ws import HamError
+
+MAIN = "refs/heads/ham/main"
+KINDS = {"do": "build", "research": "research"}        # kind of item -> the capability its work takes
+LIVE = ("open", "checking", "review", "integrating", "input-required")
+HERE = Path(__file__).resolve().parent
+
+
+# --------------------------------------------------------------------------- state
+
+def exists(ws) -> bool:
+    return ws.p("board", "state.json").exists()
+
+
+def load(ws) -> dict:
+    return ws.read_json(ws.p("board", "state.json")) or {"version": 1, "tasks": {}, "items": {}, "blocked": ""}
+
+
+def save(ws, st):
+    ws.write_json(ws.p("board", "state.json"), st)
+
+
+def descriptor(ws, item_id):
+    return ws.read_json(ws.p("board", f"{item_id}.json"))
+
+
+def digest(d) -> str:
+    """What an approval covers: the text an agent will read and the check the hub will run."""
+    core = {k: d.get(k) for k in ("title", "body", "kind", "check", "deps")}
+    return hashlib.sha256(json.dumps(core, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def similar(ws, st, title) -> list:
+    """Live items whose title is close to this one: a hint for whoever is about to post a duplicate."""
+    import difflib
+    out = []
+    for item_id, item in st["items"].items():
+        d = descriptor(ws, item_id) or {}
+        if item["state"] not in ("canceled", "failed") and \
+                difflib.SequenceMatcher(None, title.lower(), str(d.get("title", "")).lower()).ratio() > 0.8:
+            out.append(item_id)
+    return out
+
+
+# --------------------------------------------------------------------------- what people do to items
+
+def post(ws, st, title, body="", kind="do", check=None, deps=(), by="human", approved=True, now=0) -> str:
+    title, body, deps = " ".join(str(title).split()), str(body), list(deps or [])
+    if not title or len(title) > 200:
+        raise HamError("a task needs a title of at most 200 characters")
+    if len(body) > 20000:
+        raise HamError("a task's text is at most 20000 characters; put long material in the repository and name it")
+    if kind not in KINDS:
+        raise HamError(f"kind is one of {', '.join(KINDS)}")
+    checks = ws.cfg["board"]["checks"]
+    if check and (kind != "do" or check not in checks):
+        raise HamError(f"unknown check {check!r}: a task names a check defined under [board.checks] in config.toml "
+                       f"({', '.join(checks) or 'none are defined'}), and only a `do` task has one")
+    missing = [d for d in deps if d not in st["items"]]
+    if missing:
+        raise HamError(f"no such task(s) to wait for: {', '.join(missing)}")
+    item_id = next_id("T", list(st["items"]))
+    d = {"id": item_id, "title": title, "body": body, "kind": kind, "check": check or None, "deps": deps,
+         "posted_by": by, "posted": now}
+    ws.write_json(ws.p("board", f"{item_id}.json"), d)
+    st["items"][item_id] = {"state": "open" if approved else "proposed", "attempt": 0, "why": [], "reviews": [],
+                            "approved": digest(d) if approved else None}
+    ws.event("task_posted", task=item_id, by=by, approved=approved)
+    return item_id
+
+
+def approve(ws, st, item_id, by="human") -> str:
+    """A person on the hub machine lets a proposed task onto the board. Bound to the text as it is now."""
+    item, d = st["items"].get(item_id), descriptor(ws, item_id)
+    if item is None or d is None:
+        raise HamError(f"no such task: {item_id}")
+    if item["state"] != "proposed":
+        raise HamError(f"{item_id} is {item['state']}, not proposed")
+    item.update(state="open", approved=digest(d), why=[])
+    ws.event("task_approved", task=item_id, by=by, digest=item["approved"])
+    return item["approved"]
+
+
+def ask(ws, st, item_id, node, question, now):
+    """The agent doing the task needs a decision from a person: the task waits, nothing else does."""
+    item = st["items"][item_id]
+    st["tasks"].pop(f"{item_id}.do", None)
+    item.update(state="input-required", asked_by=node)
+    messages.append(ws, item_id, node, "question", question, now)
+    ws.event("task_asked", task=item_id, node=node)
+
+
+def answer(ws, st, item_id, text, by, now):
+    item = st["items"].get(item_id)
+    if item is None:
+        raise HamError(f"no such task: {item_id}")
+    messages.append(ws, item_id, by, "answer" if item["state"] == "input-required" else "note", text, now)
+    if item["state"] == "input-required":
+        item["state"] = "open"
+        ws.event("task_answered", task=item_id, by=by)
+
+
+def cancel(ws, st, item_id, by="human"):
+    item = st["items"].get(item_id)
+    if item is None:
+        raise HamError(f"no such task: {item_id}")
+    if item["state"] == "completed":
+        raise HamError(f"{item_id} is completed; it has landed on ham/main")
+    for part in ("do", "review"):
+        st["tasks"].pop(f"{item_id}.{part}", None)
+    item["state"] = "canceled"
+    ws.event("task_canceled", task=item_id, by=by)
+
+
+def reopen(ws, st, item_id, by="human"):
+    item = st["items"].get(item_id)
+    if item is None or item["state"] not in ("failed", "canceled"):
+        raise HamError(f"{item_id} is not failed or canceled")
+    for part in ("do", "review"):
+        st["tasks"].pop(f"{item_id}.{part}", None)
+    item.update(state="open", why=item.get("why", []))
+    ws.event("task_reopened", task=item_id, by=by)
+
+
+# --------------------------------------------------------------------------- leased tasks
+
+def check_report(ws, st, t) -> list:
+    path = t.outputs["report"]
+    try:
+        text = Path(path).read_text().strip()
+    except OSError:
+        return [f"missing file: {ws.rel(path)}"]
+    need = 200 if t.ctx["kind"] == "research" else 80
+    return [] if len(text) >= need else [f"{ws.rel(path)} is too short to be useful to a reviewer ({len(text)} characters)"]
+
+
+def task(ws, st, tid):
+    """The leased task `T007.do` or `T007.review` as the node and the checker see it, or None if it is not current."""
+    item_id, _, part = tid.rpartition(".")
+    rec, item, d = st["tasks"].get(tid), st["items"].get(item_id), descriptor(ws, item_id)
+    if not (rec and item and d) or rec["state"] in ("done", "failed"):
+        return None
+    out = ws.abs(rec["files"][0])
+    ctx = {"item": item_id, "part": part, "kind": d["kind"], "title": d["title"]}
+    if part == "do":
+        return Task(tid, "worker", {"report": out}, check_report, ctx)
+    return Task(tid, "board_reviewer", {"verdict": out}, check_verdict, ctx)
+
+
+def issue(ws, st, item_id, part, now, errors=()):
+    """Open (or reopen) one leased task of an item, with everything the hub needs to lease and accept it."""
+    d, item, cfg = descriptor(ws, item_id), st["items"][item_id], ws.cfg["board"]
+    tid, home = f"{item_id}.{part}", ws.rel(ws.p("board", item_id))
+    old = st["tasks"].get(tid) or {}
+    fresh = old.get("for") != item["attempt"]           # a new attempt at the item, not a retry of bad output
+    rec = {"state": "open", "attempt": old.get("attempt", 0) + 1, "try": 1 if fresh else old.get("try", 1) + 1,
+           "for": item["attempt"], "item": item_id, "node": None, "lease": None, "until": 0,
+           "expiries": 0 if fresh else old.get("expiries", 0), "base": None, "sub": None, "opened": now,
+           "errors": list(errors)[:12], "last_node": old.get("node")}
+    if part == "do":
+        rec.update(role="worker", cap=KINDS[d["kind"]], judges=[], files=[f"{home}/report.md"], prefixes=[],
+                   code=d["kind"] == "do", minutes=cfg["do_minutes"] if d["kind"] == "do" else cfg["research_minutes"])
+    else:       # strict: a review is never handed to its author's owner just because nobody else turned up
+        rec.update(role="board_reviewer", cap="review", judges=[f"{item_id}.do"], strict=True, code=False,
+                   files=[f"{home}/review.{item['attempt']}.json"], prefixes=[f"{home}/review.scratch/"],
+                   minutes=cfg["review_minutes"])
+    st["tasks"][tid] = rec
+    t = task(ws, st, tid)
+    ws.write_text(ws.p("prompts", f"{tid}.md"), prompt(ws, st, t, rec["errors"]))
+    ws.write_json(ws.p("prompts", f"{tid}.json"),
+                  {"id": tid, "role": rec["role"], "attempt": rec["attempt"],
+                   "outputs": {k: ws.rel(v) for k, v in t.outputs.items()}, "ctx": t.ctx})
+
+
+def step(ws, st, now):
+    """Advance every item as far as it goes without running anything: issue tasks, read what came back."""
+    bad = ws.tampered() if ws.p("frozen.json").exists() else []
+    st["blocked"] = ("protected files changed since `ham freeze`: " + "; ".join(bad[:6])
+                     + ". Restore them, or `ham freeze` if the change is yours.") if bad else ""
+    if st["blocked"]:
+        return
+    retries = int(ws.cfg["board"]["retries"])
+    for item_id in sorted(st["items"]):
+        item, d = st["items"][item_id], descriptor(ws, item_id)
+        if d is None or item["state"] not in LIVE:
+            continue
+        if item.get("approved") != digest(d):           # edited on the hub after a person approved it
+            for part in ("do", "review"):
+                st["tasks"].pop(f"{item_id}.{part}", None)
+            item.update(state="proposed", approved=None, why=["the task's text changed after it was approved"])
+            continue
+        part = {"open": "do", "review": "review"}.get(item["state"])
+        if part is None or any(st["items"][x]["state"] != "completed" for x in d["deps"] if x in st["items"]):
+            continue
+        tid = f"{item_id}.{part}"
+        rec = st["tasks"].get(tid)
+        if rec is None or rec["state"] == "done" or rec.get("for") != item["attempt"] and rec["state"] != "submitted":
+            if part == "do":
+                item["attempt"] += 1
+            issue(ws, st, item_id, part, now, item["why"] if part == "do" else ())
+        elif rec["state"] == "failed":
+            item.update(state="failed", why=["nobody finished " + tid + ": it was taken and abandoned too many times"])
+        elif rec["state"] == "submitted":
+            t = task(ws, st, tid)
+            errs = t.check(ws, st, t)
+            if errs and rec["try"] <= retries:
+                issue(ws, st, item_id, part, now, errs)
+            elif errs:
+                item.update(state="failed", why=[f"{tid} never produced acceptable output: " + "; ".join(errs[:3])])
+                rec["state"] = "failed"
+                ws.event("task_failed", task=tid, problems=errs[:5])
+            elif part == "do":
+                rec["state"] = "done"
+                item.update(sub=rec["sub"], base=rec["base"], by=rec["node"], why=[],
+                            state="checking" if d["kind"] == "do" else "review")
+            else:
+                rec["state"] = "done"
+                read_verdict(ws, st, item_id, item, d, rec, t, now)
+
+
+def read_verdict(ws, st, item_id, item, d, rec, t, now):
+    v = ws.read_json(t.outputs["verdict"]) or {}
+    serious = [o["text"] for o in v.get("objections", []) if o.get("severity") in ("fatal", "major")]
+    item["reviews"].append({"attempt": item["attempt"], "by": rec["node"], "verdict": v.get("verdict"),
+                            "self_check": bool(rec.get("self_check")), "file": ws.rel(t.outputs["verdict"])})
+    ws.event("task_reviewed", task=item_id, by=rec["node"], verdict=v.get("verdict"))
+    if v.get("verdict") == "accept":
+        item["state"] = "integrating" if d["kind"] == "do" else "completed"
+        if item["state"] == "completed":
+            item["done"] = now
+            ws.event("task_completed", task=item_id, by=item.get("by"))
+    else:
+        item.update(state="open", why=[f"the reviewer ({rec['node']}) rejected it: {x}" for x in serious[:8]])
+        for x in serious[:8]:
+            messages.append(ws, item_id, rec["node"], "objection", x, now)
+
+
+# --------------------------------------------------------------------------- prompts
+
+def prompt(ws, st, t, errors) -> str:
+    item_id, part = t.ctx["item"], t.ctx["part"]
+    d, item, rec = descriptor(ws, item_id), st["items"][item_id], st["tasks"][t.id]
+    cmd = ws.cfg["board"]["checks"].get(d["check"]) if d["check"] else None
+    report = ws.p("board", item_id, "report.md")
+    v = {"task_id": t.id, "role": t.role, "root": render.ROOT, "ws": ws.dir, "ham": render.HAMCMD,
+         "item_id": item_id, "title": d["title"], "body": d["body"] or "(no further text)",
+         "posted_by": d["posted_by"], "protected": ", ".join(ws.cfg["eval"]["protected"]) or "(none listed)",
+         "thread": messages.render(ws, item_id), "outputs": "\n".join(f"- `{p}`" for p in t.outputs.values()),
+         "report": report, "rework": "", "check_line": "", "subject": "", "scratch": ""}
+    for k, p in t.outputs.items():
+        v[f"out_{k}"] = p
+    if part == "do":
+        v["check_line"] = (f"The hub runs the check `{d['check']}` (`{cmd}`) on your change merged onto the "
+                           "integration branch, and sends it back if that fails. Run it yourself before you finish."
+                           if cmd else "No automated check is defined for this task, so say in your report exactly "
+                                       "how you checked your work.")
+        if item["why"]:
+            prev = rev(ws.root, f"refs/ham/try/{item_id}.{item['attempt'] - 1}") \
+                or rev(ws.root, f"refs/heads/ham/try/{item_id}.{item['attempt'] - 1}")
+            v["rework"] = ("## This is another attempt\n\nAn earlier attempt at this task was not accepted:\n\n"
+                           + "\n".join(f"- {w}" for w in item["why"][:10])
+                           + (f"\n\nThat attempt is commit `{prev}`. `git cherry-pick -n {prev}` brings it into this "
+                              "worktree without committing, if you want to build on it; resolve any conflict it "
+                              "reports, keeping what the integration branch has gained since." if prev else ""))
+        body = "board_do.md" if d["kind"] == "do" else "board_research.md"
+    else:
+        chk = ws.read_json(ws.p("board", item_id, f"check.{item['attempt']}.json")) or {}
+        v["scratch"] = rec["prefixes"][0]
+        if d["kind"] == "research":
+            v["subject"] = (f"The result is the written answer `{report}`. Re-derive its main statements from the "
+                            "repository and from the sources it cites; an answer you cannot re-derive is not verified.")
+            v["check_line"] = "There is no automated check for a written answer: your own checking is all there is."
+        else:
+            v["subject"] = ("Your worktree is the result as it would land: the integration branch with this task's "
+                            "change as its last commit. `git show --stat HEAD` and `git diff HEAD~1 HEAD` show "
+                            "exactly the change.")
+            v["check_line"] = (
+                f"The hub ran the check `{d['check']}` (`{cmd}`) on exactly this tree and it passed. Re-run it if "
+                "the change gives you reason to doubt that the check covers it." if chk.get("ok") else
+                f"The hub did NOT run the check `{d['check']}` (no sandbox is configured on the hub). Run `{cmd}` "
+                "yourself and report the result as one of your checks; a failure is a fatal objection." if cmd else
+                "No automated check exists for this task: your reading and your own runs are the only verification.")
+        body = "board_review.md"
+    v["body_role"] = render.fill((HERE / "prompts" / body).read_text(), v)
+    text = render.fill((HERE / "prompts" / "board_frame.md").read_text(), v)
+    if errors and part != "do" or errors and not item["why"]:
+        text += ("\n\n## This is a retry\n\nA previous attempt left output that could not be accepted:\n\n"
+                 + "\n".join(f"- {e}" for e in list(errors)[:12]) + "\n\nFix these; earlier files may still be there.\n")
+    return render.portable(ws, text, keep=True)
+
+
+# --------------------------------------------------------------------------- the hub's own work: merge, check, land
+
+def run_check(hub, name, commit) -> dict:
+    """Run a named check on a commit, in a throwaway checkout outside the hub's repository, inside the configured
+    sandbox wrapper, with no credentials in the environment. With no wrapper, run nothing and say so."""
+    ws = hub.ws
+    cmd, wrap = ws.cfg["board"]["checks"][name], ws.cfg["runner"]["wrap"]
+    res = {"name": name, "cmd": cmd, "commit": commit, "ok": None}
+    if not wrap:
+        return {**res, "unchecked": "no [runner] wrap is configured, so the hub ran nothing"}
+    if "{cmd}" not in wrap:
+        return {**res, "ok": False, "tail": "[runner] wrap has no {cmd} placeholder"}
+    tmp = Path(tempfile.mkdtemp(prefix="ham-check-"))
+    tree = tmp / "tree"
+    t0 = time.time()
+    try:
+        git(hub.root, "worktree", "add", "-q", "--detach", str(tree), commit)
+        for link in ws.cfg["round"]["link"]:
+            src, dst = hub.root / link, tree / link
+            if src.exists() and not dst.exists() and not dst.is_symlink():
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                os.symlink(src, dst)
+        (tmp / "home").mkdir()
+        env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(tmp / "home"), "LANG": "C.UTF-8",
+               "TMPDIR": str(tmp / "home")}
+        full = wrap.replace("{dir}", shlex.quote(str(tree))).replace("{cmd}", shlex.quote(cmd))
+        p = subprocess.Popen(full, shell=True, cwd=tree, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                             start_new_session=True)       # its own process group: a timeout kills all of it
+        try:
+            out, _ = p.communicate(timeout=ws.cfg["board"]["check_timeout"])
+            res.update(ok=p.returncode == 0, exit=p.returncode)
+        except subprocess.TimeoutExpired:
+            os.killpg(p.pid, signal.SIGKILL)
+            out, _ = p.communicate()
+            res.update(ok=False, exit=None, timed_out=ws.cfg["board"]["check_timeout"])
+        res["tail"] = out.decode(errors="replace")[-3000:]
+    finally:
+        git(hub.root, "worktree", "remove", "--force", str(tree), check=False)
+        shutil.rmtree(tmp, ignore_errors=True)
+        git(hub.root, "worktree", "prune", check=False)
+    return {**res, "seconds": round(time.time() - t0, 1), "sandboxed": True}
+
+
+def merge(hub, item_id, item, d, main, index):
+    """The item's change on top of `main`, as one commit. Returns (commit, code, problems)."""
+    root = hub.root
+    code = strip_workspace(root, item["sub"], item["base"], f"{item_id}: {d['title']}", index)
+    if code == item["base"]:
+        return None, code, ["the submission changes nothing outside the workspace"]
+    rc, out, err = git_rc(root, "merge-tree", "--write-tree", "--name-only", "--merge-base", item["base"], main, code)
+    lines = out.splitlines()
+    if rc == 1:
+        names = []
+        for ln in lines[1:]:
+            if not ln:
+                break
+            names.append(ln)
+        return None, code, ["it no longer merges onto the integration branch, which moved while you worked: "
+                            "conflicts in " + ", ".join(names[:12])]
+    if rc != 0 or not lines:
+        return None, code, [f"git could not merge it onto the integration branch: {(err or out)[-300:]}"]
+    if lines[0] == git(root, "rev-parse", f"{main}^{{tree}}"):
+        return None, code, ["merged onto the integration branch it changes nothing: the change is already there"]
+    cand = git(root, "commit-tree", lines[0], "-p", main, "-m",
+               f"{item_id}: {d['title']}\n\nby {item.get('by')}, attempt {item['attempt']}", env=IDENT)
+    problems, _ = hub.scan(main, cand, set(), [], True, item_id)
+    return (None if problems else cand), code, problems
+
+
+def judge(hub, item_id, item) -> dict:
+    """Everything slow for one item, with no lock held: merge, check, and for an accepted item the landing."""
+    ws, root = hub.ws, hub.root
+    d, main = descriptor(ws, item_id), rev(root, MAIN)
+    index = ws.p("local", "index.board")
+    index.parent.mkdir(parents=True, exist_ok=True)
+    if git(root, "symbolic-ref", "-q", "HEAD", check=False) == MAIN:
+        return {"blocked": "the hub's own checkout is on ham/main; check out another branch there"}
+    cand, check = item.get("cand"), item.get("check")
+    if item["state"] == "checking" or item.get("main_at") != main:      # first time, or main moved since
+        cand, code, problems = merge(hub, item_id, item, d, main, index)
+        tryref = f"refs/heads/ham/try/{item_id}.{item['attempt']}"
+        if problems:
+            if code != item["base"]:
+                git(root, "update-ref", tryref, code)   # what the author made stays reachable for the next attempt
+            return {"state": "open", "why": problems}
+        check = hub.check_runner(hub, d["check"], cand) if d["check"] else None
+        if check and check.get("ok") is False:
+            git(root, "update-ref", tryref, cand)
+            return {"state": "open", "check": check,
+                    "why": [f"the check `{d['check']}` failed on your change merged onto the integration branch"
+                            + (f" (timed out after {check['timed_out']}s)" if check.get("timed_out") else
+                               f" (exit {check.get('exit')})") + ": " + " ".join(str(check.get("tail", "")).split())[-600:]]}
+        git(root, "update-ref", tryref, cand)
+    if item["state"] == "checking":
+        return {"state": "review", "cand": cand, "main_at": main, "check": check}
+    if git_rc(root, "update-ref", MAIN, cand, main)[0] == 0:            # compare-and-swap: only if main is still `main`
+        return {"state": "completed", "cand": cand, "main_at": main, "check": check, "landed": cand}
+    return {"state": "integrating", "cand": cand, "main_at": main, "check": check}
+
+
+def work(hub, now) -> bool:
+    """Merge, check and land whatever is waiting for it. One item at a time; the lock is held only to pick an
+    item and to record what happened to it."""
+    ws, changed = hub.ws, False
+    for _ in range(64):
+        with ws.lock():
+            st = load(ws)
+            job = None if st.get("blocked") else next(
+                ((i, dict(x)) for i, x in sorted(st["items"].items()) if x["state"] in ("checking", "integrating")), None)
+        if job is None:
+            break
+        item_id, snap = job
+        res = judge(hub, item_id, snap)
+        with ws.lock():
+            st = load(ws)
+            item = st["items"].get(item_id)
+            if "blocked" in res:
+                st["blocked"] = res["blocked"]
+                save(ws, st)
+                break
+            if item and item["state"] == snap["state"] and item.get("sub") == snap.get("sub"):
+                if res.get("check"):
+                    ws.write_json(ws.p("board", item_id, f"check.{item['attempt']}.json"), res["check"])
+                item.update({k: res[k] for k in ("state", "cand", "main_at", "check", "why", "landed") if k in res})
+                if res["state"] == "open":
+                    for w in res["why"]:
+                        messages.append(ws, item_id, "hub", "sent-back", w, now)
+                    ws.event("task_sent_back", task=item_id, why=res["why"][:3])
+                elif res["state"] == "completed":
+                    item["done"] = now
+                    ws.event("task_completed", task=item_id, by=item.get("by"), commit=res["landed"])
+                save(ws, st)
+        changed = True
+    return changed
+
+
+# --------------------------------------------------------------------------- views
+
+def rows(ws, st) -> list:
+    out = []
+    for item_id in sorted(st["items"]):
+        item, d = st["items"][item_id], descriptor(ws, item_id) or {}
+        holder = next((r["node"] for t, r in st["tasks"].items() if r.get("item") == item_id and r["state"] == "leased"), None)
+        waits = [x for x in d.get("deps", []) if st["items"].get(x, {}).get("state") != "completed"]
+        state = item["state"]
+        if state == "open":
+            state = "waiting on " + ", ".join(waits) if waits else "rework" if item["attempt"] and item["why"] else "open"
+        out.append({"id": item_id, "kind": d.get("kind"), "title": d.get("title"), "state": state,
+                    "attempt": item["attempt"], "by": item.get("by"), "holder": holder, "posted_by": d.get("posted_by"),
+                    "check": (item.get("check") or {}).get("ok") if item.get("check") else None,
+                    "why": item.get("why", [])[:2]})
+    return out
+
+
+def text(ws, st) -> str:
+    items = rows(ws, st)
+    if not items:
+        return "Board: no tasks."
+    lines = [f"Board: {len(items)} task(s)" + (f". BLOCKED: {st['blocked']}" if st.get("blocked") else "")]
+    for r in items:
+        lines.append(f"  {r['id']} [{r['state']}] {r['title']}"
+                     + (f" (held by {r['holder']})" if r["holder"] else "")
+                     + (f" (done by {r['by']})" if r["state"] == "completed" and r["by"] else ""))
+    return "\n".join(lines)

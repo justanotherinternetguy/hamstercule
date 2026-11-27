@@ -55,9 +55,9 @@ def project(tmp, **cfg):
 class Team:
     """A hub and some nodes sharing a bare remote in a temp dir, with a clock the test controls."""
 
-    def __init__(self, tmp, names=("alice", "bob", "carol"), http=(), **cfg):
+    def __init__(self, tmp, names=("alice", "bob", "carol"), http=(), make=None, **cfg):
         self.tmp, self.clock = Path(tmp), 1_000_000
-        ws, remote = project(self.tmp, **cfg)
+        ws, remote = (make or project)(self.tmp, **cfg)
         root = ws.root
         self.hub = hubmod.init(root)
         self.hub.clock = lambda: self.clock
@@ -68,7 +68,7 @@ class Team:
         for name in names:
             self.add(name, http=name in http)
 
-    def add(self, name, http=False, roles=("plan", "prove", "verify", "review"), spoil=None, owner=None):
+    def add(self, name, http=False, roles=tuple(hubmod.WORK_ROLES.split(",")), spoil=None, owner=None):
         token = self.hub.invite(name, list(roles), owner=owner)
         self.tokens[name] = token
         self.hub.handle([], now=self.clock)

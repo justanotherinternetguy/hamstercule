@@ -419,7 +419,11 @@ def status_text(ws, st) -> str:
     counts = {}
     for d in dirs.values():
         counts[d["status"]] = counts.get(d["status"], 0) + 1
-    out = [f"{ws.cfg['problem']['name'] or ws.root.name}: {st['status']}, round {st['round']} of {b['rounds']}, "
+    from . import board
+    name = ws.cfg["problem"]["name"] or ws.root.name
+    if st["status"] == "off":
+        return f"{name}: task board only, no rounds\n" + board.text(ws, board.load(ws))
+    out = [f"{name}: {st['status']}, round {st['round']} of {b['rounds']}, "
            f"phase {st['phase']}, {st['calls']} of {b['calls']} agent calls",
            champion_line(st) + (f" Baseline was {st['baseline']}." if st.get("baseline") is not None else ""),
            f"Directions: {', '.join(f'{n} {s}' for s, n in counts.items()) or 'none'}. "
@@ -438,6 +442,8 @@ def status_text(ws, st) -> str:
                    + ("" if st.get("report_audited") else " (it did NOT pass its final audit; treat with care)"))
     if st["failed"]:
         out.append(f"Tasks that never produced acceptable output: {', '.join(st['failed'][-8:])}")
+    if board.exists(ws) and board.load(ws)["items"]:
+        out.append(board.text(ws, board.load(ws)))
     return "\n".join(out)
 
 

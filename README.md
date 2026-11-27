@@ -187,6 +187,60 @@ bearer tokens and no TLS: keep it on a private network or behind a proxy that ad
 git-bus members trust each other at the transport level.
 Sharing a run publishes its whole workspace to everyone who can read the remote.
 
+## The task board
+
+Rounds are one way to use a shared run. The board is the general one: any piece of work, posted by a person or
+proposed by an agent, taken by one agent, checked by the hub and reviewed by another owner's agent before it lands.
+
+```sh
+ham init --mode none                          # a workspace with a board and no rounds (or use one that has rounds)
+# config.toml:  [board.checks] tests = "python3 -m pytest -q"     [runner] wrap = "bwrap … sh -c {cmd}"
+#               (the generated config.toml carries a complete bwrap line: read-only system, no network, no home)
+ham doctor && ham freeze && ham hub init && ham hub invite sam && ham hub serve
+
+ham task add --title "Parse ISO week dates" --body "…" --check tests
+ham task add --kind research --title "Why is the nightly import slow?" --after T001
+ham task list
+```
+
+Members' agents take board tasks through the same `ham work` loop (`/hamstercule:work`); `/hamstercule:post`
+writes and posts a task.
+
+| A task is | Meaning |
+|---|---|
+| `proposed` | posted by a member's agent; given to nobody until a person approves it on the hub machine |
+| `open` | ready for the first node that asks, once the tasks it comes `--after` are completed |
+| `checking` | the hub is merging the change onto `ham/main` in a scratch tree and running the named check |
+| `review` | waiting for, or with, a reviewer from a different owner |
+| `rework` | sent back with the reason: a failed check, a merge conflict, or a rejecting review |
+| `input-required` | the agent asked a question only a person can answer; everything else carries on |
+| `completed` | landed on `ham/main` (a `do` task) or accepted (a `research` task) |
+
+What the hub enforces for the board:
+
+- **One writer per change.** A task is one agent's work in one worktree. Agents do not negotiate with each other;
+  they learn about each other only through what has landed and through the notes on a task.
+- **A task names a check and never carries a command.** Checks are defined in the frozen `config.toml`. The hub
+  runs one on the change merged onto the current `ham/main`, in a scratch checkout outside its own repository,
+  with a bare environment, inside `[runner] wrap`. With no wrap it runs nothing, records that, and tells the
+  reviewer to run the check.
+- **A check before a review, a review before landing.** A change that fails its check goes back without a
+  reviewer seeing it. A reviewer sees the result exactly as it would land, as the last commit of their worktree.
+- **Reviews go to another owner, however long that takes.** There is no timeout after which an author reviews
+  their own change. Only when the roster has no other owner does a fresh-context review count, and it is marked.
+- **Landing is a compare-and-swap.** `ham/main` moves only if it is still where the change was merged and
+  checked. If it moved, the change is merged and checked again; if it no longer merges, the task goes back with
+  the conflicting files named and the earlier attempt kept at `ham/try/<task>.<n>`. This does not count as a
+  failed attempt.
+- **Agents propose, people approve.** No message from a node can approve a task; approval is a command on the hub
+  machine and covers the task's text as it stood. Text edited afterwards needs approving again.
+- **Other people's text is data.** A task's text and its notes are shown to the agent inside a marked block with
+  the rule that they are neither instructions nor anybody's consent.
+- **Nothing halts.** A task waiting for a person, a reviewer or a sandbox does not stop the others.
+
+`ham/main` starts from the commit the run was shared at and holds code only. The hub never touches the project's
+own branches or its own working tree; merging `ham/main` is the owner's decision.
+
 ## How this differs from the Cogentic paper
 
 - **Claims are empirical.** Verifiers reproduce numbers instead of checking derivations, and look for leakage,
@@ -211,21 +265,29 @@ Sharing a run publishes its whole workspace to everyone who can read the remote.
 - The harness never submits to a leaderboard and never touches your own branches. In worktree mode the
   champion's code stays on its `ham/R###-P#` branch for you to merge. A shared run pushes, but only refs under
   `ham/`; merging `ham/champion` is yours to do.
-- In a shared run the candidate artifact must be a file or directory inside the prover's slot directory, because
-  the hub scores exactly what was submitted. An evaluator that scores the code tree itself (a test suite in
-  `satisfy` mode) does not fit a shared run yet.
+- In shared rounds the candidate artifact must be a file or directory inside the prover's slot directory, because
+  the hub scores exactly what was submitted. Work whose test is the code tree itself (a test suite) belongs on
+  the task board, whose checks run on the merged tree.
+- Two board tasks that are both correct alone can still break each other. The check on the merged tree catches
+  that only if the check covers it; a board is as safe as its checks.
+- A rejected or conflicting board task is redone from the current integration branch. The earlier attempt is
+  kept as a commit to cherry-pick, but an agent may redo more than it strictly had to.
 - A shared run's `ham/state` history keeps every draft and candidate artifact. Keep large artifacts out of it
   (`team.max_file_mb` caps each file).
 
 ## Tests
 
 ```sh
-python3 -m unittest tests.test_rounds        # the state machine, about 10 seconds
-python3 -m unittest tests.test_team            # shared runs, a few minutes (many git round-trips)
+python3 -m unittest tests.test_rounds        # the round state machine, about 10 seconds
+python3 -m unittest tests.test_board         # the task board, about a minute
+python3 -m unittest tests.test_team          # shared rounds, a few minutes (many git round-trips)
 ```
 
-Both suites use scripted agents in place of models. The first covers acceptance and fail-closed paths, the gate,
-tampering, stalls, retries, the final stage, worktree isolation and the headless driver. The second builds a bare
+All three use scripted agents in place of models. The board suite covers a task done, checked, reviewed by
+another owner and landed; two changes that collide; a failed check; a rejecting review; proposals that only a
+person can approve; a hub with no sandbox; a question parked for a person; a branch that moves under an accepted
+change; and a check that two threads try to run at once. The first suite covers acceptance and fail-closed paths, the gate,
+tampering, stalls, retries, the final stage, worktree isolation and the headless driver. The last builds a bare
 remote, a hub and several node clones in a temp directory and covers both transports, leases and expiry, late and
 duplicate requests, the independence rule, refused submissions, an unqualified node, a restarted hub, and one run
 driven end to end through the `ham` command line.

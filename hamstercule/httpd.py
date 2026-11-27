@@ -12,7 +12,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import engine, render
+from . import board, engine, render
 from .hub import Turn
 from .ws import HamError
 
@@ -41,6 +41,7 @@ def status_json(hub) -> dict:
                             "last_seen_minutes": (now - seen[n]) // 60 if seen.get(n) else None,
                             **credit.get(n, {})}
                         for n, m in team["members"].items()},
+            "board": board.rows(ws, board.load(ws)) if board.exists(ws) else [],
             "directions": list(ws.directions().values()), "ledger": len(ws.ledger()),
             "ideas": ws.read_jsonl(ws.p("ideas.jsonl"))[-20:],
             "attempts": [{k: e.get(k) for k in ("round", "slot", "direction", "status", "gate_score", "node", "champion")}
@@ -67,7 +68,9 @@ def status_html(hub) -> str:
         f"<p>Champion: <b>{esc(champ.get('score'))}</b> from {esc(champ.get('source'))}"
         f"{' by ' + esc(champ.get('node')) if champ.get('node') else ''}; baseline {esc(s['baseline'])}. "
         f"Ledger: {s['ledger']} verified entries.</p>",
-        "<h2>Tasks in this phase</h2><table>", head(["task", "role", "state", "node", "minutes left"]),
+        "<h2>Board</h2><table>", head(["task", "kind", "state", "title", "held by", "done by", "attempt"]),
+        rows(s["board"], ["id", "kind", "state", "title", "holder", "by", "attempt"]), "</table>",
+        "<h2>Round tasks in this phase</h2><table>", head(["task", "role", "state", "node", "minutes left"]),
         rows(s["tasks"], ["id", "role", "state", "node", "minutes_left"]), "</table>",
         "<h2>Members</h2><table>",
         head(["node", "owner", "roles", "qualified", "transport", "last seen (min)", "drafts", "accepted",
@@ -163,6 +166,18 @@ def serve(hub, host="127.0.0.1", port=8790, every=None, out=None):
     server = ThreadingHTTPServer((host, port), make_handler(hub))
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()
+    hub.inline = False                  # merging, checking and landing board tasks gets a thread of its own:
+
+    def worker():                       # a check can take minutes and no request should wait for it
+        while True:
+            try:
+                if hub.work():
+                    hub.handle([])
+            except Exception as e:
+                out(f"board work failed: {type(e).__name__}: {e}")
+            with hub.changed:
+                hub.changed.wait(2)
+    threading.Thread(target=worker, daemon=True).start()
     out(f"hub for {hub.ws.cfg['problem']['name'] or hub.root.name}: http://{host}:{server.server_address[1]}/ "
         f"(git bus polled every {every}s)")
     last = ""
@@ -171,8 +186,8 @@ def serve(hub, host="127.0.0.1", port=8790, every=None, out=None):
             try:
                 v = hub.cycle()
                 line = (f"cannot push to the shared remote, nodes see nothing new: {hub.push_error}" if hub.push_error
-                        else render.status_text(hub.ws, hub.ws.state()).splitlines()[-1] if v["status"] != "running"
-                        else "")
+                        else render.status_text(hub.ws, hub.ws.state()).splitlines()[-1]
+                        if v["status"] in ("done", "halted") else "")
                 if line and line != last:
                     out(line)
                 last = line

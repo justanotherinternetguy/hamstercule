@@ -812,7 +812,7 @@ def halt(ws, st, reason):
 
 
 def view(ws, st, tasks=(), note="", waiting=()):
-    return {"done": st["status"] in ("done", "halted"), "status": st["status"], "round": st["round"],
+    return {"done": st["status"] in ("done", "halted", "off"), "status": st["status"], "round": st["round"],
             "phase": st["phase"], "tasks": list(tasks), "note": note or st.get("halt_reason", ""),
             "champion": (st.get("champion") or {}).get("score"), "calls": st["calls"], "waiting": list(waiting)}
 
@@ -890,7 +890,7 @@ def step(ws: Workspace, peek=False, settle=True, now=None) -> dict:
 def _step_locked(ws, peek, settle, now):
     st = ws.state()
     st.setdefault("tasks", {})
-    if st["status"] in ("done", "halted"):
+    if st["status"] in ("done", "halted", "off"):
         return view(ws, st)
     if not ws.p("frozen.json").exists():
         raise HamError("the evaluator is not frozen yet: review config.toml and problem.md, then run `ham freeze`")
@@ -977,7 +977,7 @@ def init(root, name, mode, eval_cmd) -> Workspace:
     ws.write_text(ws.p("record.md"), render.record_md(ws))
     ws.write_text(ws.p("ledger.md"), render.ledger_md(ws))
     b = ws.cfg["budget"]
-    ws.save_state({"version": 1, "status": "running", "round": 1, "phase": "survey" if b["survey"] else "plan",
+    ws.save_state({"version": 1, "status": "off" if mode == "none" else "running", "round": 1, "phase": "survey" if b["survey"] else "plan",
                    "calls": 0, "issued": {}, "failed": [], "stall": 0, "lit_due": False, "improved": False,
                    "champion": None, "solved": False, "stop": False, "final_try": 1, "advice": "",
                    "extra": {"rounds": 0, "calls": 0}, "tasks": {},

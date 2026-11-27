@@ -3,6 +3,7 @@
 [problem]
 name = "{{name}}"
 mode = "{{mode}}"            # max | min: hill-climb a score.  satisfy: stop when a candidate passes the evaluator.
+                             # none: no rounds, only the task board of a shared run.
 
 [eval]
 # The frozen evaluator. The harness runs it from the repository root on every candidate; {artifact} is replaced by
@@ -53,6 +54,27 @@ verifier_minutes = 20
 # poll_seconds = 30            # how often `ham hub serve` reads the git bus
 # setup_cmd = ""               # run in a member's clone when they join (fetch data, build)
 # token_days = 30              # how long a member's token lasts; inviting them again issues a new one. 0: no expiry
+
+[board]
+# The task board of a shared run (`ham task add`). A task never carries a command: it names one of these checks,
+# which the hub runs on the task's change merged onto the integration branch ham/main, before anyone reviews it.
+# do_minutes = 45              # guidance for one task, and what its lease is sized from
+# review_minutes = 20
+# research_minutes = 30
+# retries = 2                  # re-issues of a task whose output files are missing or malformed
+# check_timeout = 900          # seconds
+# [board.checks]
+# tests = "python3 -m pytest -q"
+
+[runner]
+# How the hub runs a check: a command line with {cmd} (the check) and {dir} (the scratch checkout it runs in).
+# The check executes code written by members' agents, on the machine that holds the hub's push credentials, so
+# give it a sandbox. With no wrap the hub runs nothing and tells the reviewer to run the check instead.
+# The example below gives it a read-only system, no network and empty home directories (its output is published
+# with the board, so it must not be able to read a key). Data it needs from under a home directory: add
+# --ro-bind <path> <path> for exactly that path.
+# wrap = "bwrap --ro-bind / / --tmpfs /tmp --tmpfs /home --tmpfs /root --bind {dir} {dir} --dev /dev --proc /proc --unshare-net --die-with-parent --chdir {dir} sh -c {cmd}"
+# wrap = "sh -c {cmd}"         # no sandbox: only when every member is trusted with this machine
 
 [drive]
 # `ham drive` runs every task as a headless `claude -p`. Provers need to run commands unattended, so choose the

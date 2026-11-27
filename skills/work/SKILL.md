@@ -1,6 +1,6 @@
 ---
 name: work
-description: Take tasks from a shared Hamstercule run and do them with subagents - planning, proving, verifying, reviewing - then submit the results to the hub. Use when the user asks to work on, contribute to or pick up tasks from a shared run they have joined (a .ham-node/ directory exists).
+description: Take tasks from a shared Hamstercule run and do them with subagents - board tasks (changes and questions), reviews, and the planning, proving and verifying of rounds - then submit the results to the hub. Use when the user asks to work on, contribute to or pick up tasks from a shared run they have joined (a .ham-node/ directory exists).
 argument-hint: "[tasks N] [parallel N]"
 ---
 
@@ -44,6 +44,9 @@ Run `ham team`. If it says this is not a joined project, use the `hamstercule:jo
      refused paths. Do not delete or repair files yourself.
    - `not leased to … any more`: the lease ran out and the task went to someone else. The work is discarded.
      Tell the user if this keeps happening: the limits in the run's configuration may be too short for this machine.
+   - The agent reports that it ran `ham work ask …`: it needed a decision only a person can make. The task now
+     waits for an answer on the hub and is no longer held here. Tell the user the question (`ham task show <task>`
+     prints it); do not answer it yourself and do not restart the task.
 5. Go to 1. Give the user a one-line update now and then: what was submitted, what the run's phase and champion
    are (`ham team`).
 
@@ -51,6 +54,14 @@ A lease lasts about twice the time the task is expected to take. If an agent is 
 finish and submit anyway: the hub accepts a late submission as long as nobody else has taken the task.
 
 To stop early, `ham work release <task id>` for every task still held, so the hub can hand them on at once.
+
+## Board tasks
+
+A shared run may have a task board next to, or instead of, rounds. Its tasks arrive through the same loop:
+`T007.do` (make a change, or answer a question) and `T007.review` (review someone else's result). After a `do` task
+is submitted the hub merges it onto the integration branch, runs its check and gives the review to a node of a
+different owner, so a review of this node's own work is never offered here while anyone else is on the roster. A
+task that comes back as `rework` carries the reason in its prompt. `ham task list` shows the board.
 
 ## What you may not do
 

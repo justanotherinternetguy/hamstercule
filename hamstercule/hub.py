@@ -23,13 +23,14 @@ import threading
 import time
 from pathlib import Path
 
-from . import engine, flows
+from . import board, engine, flows
 from .gitio import CHAMPION, IDENT, STATE, git, git_rc, rev, strip_workspace  # noqa: F401  (re-exported)
 from .ws import WS, HamError, Workspace
 
 PROTO = 2    # 2: refs under ham/, workspace published as .hamstercule/
 UNPUBLISHED = ("local", "wt", "logs", "sub", ".lock")
-MEMBER_ROLES = ("plan", "prove", "verify", "review")
+MEMBER_ROLES = ("plan", "prove", "verify", "review", "build", "research", "post")
+WORK_ROLES = "plan,prove,verify,review,build,research"      # what an invitation gives unless told otherwise
 
 
 class Turn:
@@ -68,6 +69,9 @@ class Hub:
         self.changed = threading.Condition()
         self.clock = lambda: int(time.time())   # the only clock that decides lease expiry; tests replace it
         self.pushed, self.push_error = None, ""
+        self.check_runner = board.run_check     # tests replace it
+        self.inline = True                      # do the slow work (merge, check, land) inside handle(); `serve`
+        self.busy = threading.Lock()            # turns this off and gives it a thread of its own
         if self.ws.team() is None:
             raise HamError("this workspace has no team: run `ham hub init` first")
         if self.ws.legacy:
@@ -168,6 +172,8 @@ class Hub:
         # only independence available. Otherwise give the others time to turn up.
         others = [n for n, x in team["members"].items()
                   if self.owner(team, n) not in authors and x.get("qualified") and cap in x.get("roles", [])]
+        if rec.get("strict"):               # never handed back to its author's owner just because time passed
+            return not others
         return not others or now - rec.get("opened", now) > self.cfg("solo_fallback_minutes") * 60
 
     def ttl(self, rec) -> int:
@@ -288,16 +294,37 @@ class Hub:
             "claim": body["claim"], "why": body.get("why", ""), "evidence": body.get("evidence", ""), "t": now})
         return {"ok": True, "id": iid}
 
+    def on_post(self, turn, node, body, now):
+        """A member puts a task on the board. Without the `post` role it waits for a person to approve it."""
+        st = turn.st.get("board")
+        if st is None:
+            return {"ok": False, "error": "this shared run has no task board"}
+        approved = "post" in turn.team["members"][node].get("roles", [])
+        try:
+            near = board.similar(self.ws, st, str(body.get("title", "")))
+            tid = board.post(self.ws, st, body.get("title", ""), body.get("body", ""), body.get("kind") or "do",
+                             body.get("check"), body.get("deps") or [], node, approved, now)
+        except HamError as e:
+            return {"ok": False, "error": str(e)}
+        return {"ok": True, "id": tid, "state": st["items"][tid]["state"], "similar": near}
+
+    def on_ask(self, turn, node, body, now):
+        """The agent doing a board task needs a person's decision: the task waits for an answer."""
+        flow, st, rec = turn.find(body.get("task"), "board")
+        if not rec or rec["state"] != "leased" or rec["node"] != node or rec["lease"] != body.get("lease") \
+                or rec["role"] != "worker":
+            return {"ok": False, "error": "no such lease on a board task"}
+        if not str(body.get("question", "")).strip():
+            return {"ok": False, "error": "a question needs text"}
+        board.ask(self.ws, st, rec["item"], node, body["question"], now)
+        return {"ok": True}
+
     def on_ping(self, turn, node, body, now):
         return {"ok": True, "status": turn.status(), "flows": {f.name: f.label(st) for f, st in turn.tables()}}
 
     # ---- submissions -------------------------------------------------------
-    def ingest(self, flow, task, rec, sha) -> list:
-        """Check a submission's diff against the task's allow-list, then copy its outputs into the workspace."""
-        base = rec.get("base")
-        if not base or git_rc(self.root, "merge-base", "--is-ancestor", base, sha)[0]:
-            return ["the submission is not built on the lease's base commit"]
-        files, prefixes, code = set(rec.get("files", [])), rec.get("prefixes", []), rec.get("code", False)
+    def scan(self, base, sha, files, prefixes, code, who) -> tuple[list, list]:
+        """What is wrong with the change from base to sha, and which workspace files it carries."""
         protected = self.ws.cfg["eval"]["protected"]
         cap = self.cfg("max_file_mb") * 1024 * 1024
         errors, take = [], []
@@ -309,11 +336,11 @@ class Hub:
             if mode in ("120000", "160000"):
                 errors.append(f"{path}: symlinks and submodules are not accepted")
             elif inside and not (path in files or any(path.startswith(p) for p in prefixes)):
-                errors.append(f"{path}: outside what {task.id} may write")
+                errors.append(f"{path}: outside what {who} may write")
             elif inside and status == "D":
                 errors.append(f"{path}: a task may not delete workspace files")
             elif not inside and not code:
-                errors.append(f"{path}: only a prover may change code")
+                errors.append(f"{path}: this task may not change the project's files")
             elif not inside and any(fnmatch.fnmatch(path, g) for g in protected):
                 errors.append(f"{path}: protected file")
             elif status != "D" and int(git(self.root, "cat-file", "-s", blob)) > cap:
@@ -321,6 +348,15 @@ class Hub:
                               "your work/ directory and give the command that regenerates it instead")
             elif inside:
                 take.append((path, blob))
+        return errors, take
+
+    def ingest(self, flow, task, rec, sha) -> list:
+        """Check a submission's diff against the task's allow-list, then copy its outputs into the workspace."""
+        base = rec.get("base")
+        if not base or git_rc(self.root, "merge-base", "--is-ancestor", base, sha)[0]:
+            return ["the submission is not built on the lease's base commit"]
+        errors, take = self.scan(base, sha, set(rec.get("files", [])), rec.get("prefixes", []),
+                                 rec.get("code", False), task.id)
         if not errors:
             blobs = dict(take)
             errors = flow.vet(self.ws, task, lambda path: git(self.root, "cat-file", "blob", blobs[path], binary=True)
@@ -397,21 +433,40 @@ class Hub:
 
     def push(self):
         """Send the hub's refs to the shared remote, if they moved. A failure is recorded, not raised: the run
-        goes on locally and the next cycle tries again, but nodes see nothing new until it succeeds."""
-        refs = git(self.root, "for-each-ref", "--format=%(refname) %(objectname)", STATE, CHAMPION,
-                   "refs/heads/ham/draft/")
+        goes on locally and the next cycle tries again, but nodes see nothing new until it succeeds. Everything
+        is the hub's to overwrite except ham/main, which only ever moves forward."""
+        refs = git(self.root, "for-each-ref", "--format=%(refname) %(objectname)", STATE, CHAMPION, board.MAIN,
+                   "refs/heads/ham/draft/", "refs/heads/ham/try/")
         if refs == self.pushed:
             return
+        specs = [f"+{STATE}:{STATE}", f"+{CHAMPION}:{CHAMPION}", "+refs/heads/ham/draft/*:refs/heads/ham/draft/*",
+                 "+refs/heads/ham/try/*:refs/heads/ham/try/*"]
+        if rev(self.root, board.MAIN):
+            specs.append(f"{board.MAIN}:{board.MAIN}")
         try:
-            git(self.root, "push", "-q", "--force", self.team().get("remote") or "origin",
-                "refs/heads/ham/state:refs/heads/ham/state", "refs/heads/ham/champion:refs/heads/ham/champion",
-                "refs/heads/ham/draft/*:refs/heads/ham/draft/*")
+            git(self.root, "push", "-q", self.team().get("remote") or "origin", *specs)
             self.pushed, error = refs, ""
         except HamError as e:
             error = str(e)
         if error != self.push_error:
             self.ws.event("push_failed" if error else "push_recovered", error=error)
         self.push_error = error
+
+    def advance(self, now):
+        for f in flows.of(self.ws):
+            if f.running(f.load(self.ws)):
+                f.step(self.ws, now)
+
+    def work(self, now=None) -> bool:
+        """The hub's own slow work: merging, checking and landing board tasks. One caller at a time; a second
+        one returns at once, so a check is never run twice."""
+        if not self.busy.acquire(blocking=False):
+            return False
+        try:
+            now = self.clock() if now is None else now
+            return any([f.work(self, now) for f in flows.of(self.ws)])
+        finally:
+            self.busy.release()
 
     # ---- the cycle ---------------------------------------------------------
     def handle(self, envelopes=(), now=None, push=True, via="git") -> list:
@@ -427,9 +482,11 @@ class Hub:
                 if env.get("type") != "want":
                     replies[i] = self.apply(turn, env, now, via)
             turn.save()
-        for f in flows.of(self.ws):
-            if f.running(f.load(self.ws)):
-                f.step(self.ws, now)
+        self.advance(now)
+        for _ in range(8):                      # what work() settles can open the next task at once
+            if not (self.inline and self.work(now)):
+                break
+            self.advance(now)
         with self.ws.lock():
             turn = Turn(self)
             for i, env in enumerate(envelopes):
@@ -473,6 +530,10 @@ def init(root, remote="origin", base="HEAD") -> Hub:
         if rev(ws.root, CHAMPION) is None:
             git(ws.root, "update-ref", CHAMPION,
                 strip_workspace(ws.root, sha, None, "code at the start of the shared run", ws.p("local", "index")))
+        if rev(ws.root, board.MAIN) is None:        # the board's integration branch starts from the same code
+            git(ws.root, "update-ref", board.MAIN, rev(ws.root, CHAMPION))
+        if not board.exists(ws):
+            board.save(ws, board.load(ws))
         hub = Hub(root)
         hub.publish()
     ws.event("team_init", remote=remote, base=sha)

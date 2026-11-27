@@ -61,7 +61,8 @@ class Node:
     # ---- reading the hub's state ------------------------------------------
     def sync(self):
         git(self.proj, "fetch", "-q", "--no-tags", self.cfg["remote"], "+refs/heads/ham/state:refs/ham/state",
-            "+refs/heads/ham/champion:refs/ham/champion", "+refs/heads/ham/draft/*:refs/ham/draft/*", check=False)
+            "+refs/heads/ham/champion:refs/ham/champion", "+refs/heads/ham/draft/*:refs/ham/draft/*",
+            "+refs/heads/ham/main*:refs/ham/main*", "+refs/heads/ham/try/*:refs/ham/try/*", check=False)
         if rev(self.proj, "refs/ham/state") is None:
             raise HamError(f"no shared run on remote {self.cfg['remote']!r} (ham/state is missing): "
                            "has the hub run `ham hub init`, and can you fetch from the remote?")
@@ -102,7 +103,7 @@ class Node:
                 if env["seq"] == seq:
                     reply = r
             return reply
-        posted = self.post()
+        posted = self.mail()
         deadline, pause = time.time() + wait, self.poll or 1.0
         while True:
             if self.pump:
@@ -118,9 +119,9 @@ class Node:
             time.sleep(pause)
             pause = self.poll or min(pause * 1.5, 15)   # quick at first, then gentle on the remote
             if time.time() - posted > 45:               # unanswered for long: say it again (a repeat is harmless)
-                posted = self.post()
+                posted = self.mail()
 
-    def post(self) -> float:
+    def mail(self) -> float:
         """Put the outbox in this node's git mailbox: one commit, force-pushed, holding every unanswered envelope."""
         idx = self.dir / "index"
         envg = {"GIT_INDEX_FILE": str(idx), **IDENT}
@@ -350,6 +351,19 @@ class Node:
     def headless(self, t):
         ws = Workspace(t["worktree"])
         print("  " + drive.run_task(ws, t))
+
+    def question(self, tid, question) -> dict:
+        """Hand a board task back with a question only a person can answer."""
+        lease = self.cfg["leases"].get(tid)
+        if not lease:
+            raise HamError(f"this node holds no lease on {tid}")
+        reply = self.send("ask", {"task": tid, "lease": lease["lease"], "question": question})
+        if reply is None or reply.get("ok"):
+            self.drop(tid)
+        return reply
+
+    def post(self, title, body="", kind="do", check=None, deps=()) -> dict:
+        return self.send("post", {"title": title, "body": body, "kind": kind, "check": check, "deps": list(deps)})
 
     def idea(self, title, claim, why="", kind="direction", evidence="") -> dict:
         return self.send("idea", {"title": title, "claim": claim, "why": why, "kind": kind, "evidence": evidence})

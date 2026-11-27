@@ -66,7 +66,31 @@ a private network). The API has bearer tokens but no TLS of its own. Do not put 
 
 Without `serve`, `ham hub cycle` runs one pass of the git bus by hand.
 
-## 5. Watch and steer
+## 5. The task board
+
+Besides rounds, a shared run has a board: work anyone can post and any member's agent can take (`hamstercule:post`).
+A workspace made with `ham init --mode none` has only the board. In `config.toml`, before `ham freeze`:
+
+    [board.checks]
+    tests = "python3 -m pytest -q"
+
+    [runner]
+    wrap = "bwrap --ro-bind / / --tmpfs /tmp --tmpfs /home --tmpfs /root --bind {dir} {dir} --dev /dev --proc /proc --unshare-net --die-with-parent --chdir {dir} sh -c {cmd}"
+
+- A task names a check; it never carries a command. The hub runs the check on the task's change merged onto
+  `ham/main`, in a scratch checkout outside its own repository, with no credentials in the environment.
+- A check runs code written by members' agents on the machine that holds the hub's push credentials, and the
+  end of its output is published with the board. `[runner] wrap` is the sandbox it runs in. The example gives it
+  a read-only system, no network, and empty home directories, so it can neither reach nor print a key. If a
+  check needs data that lives under a home directory, add `--ro-bind <path> <path>` for exactly that path. With no wrap the hub runs nothing and tells the reviewer to run the check.
+  `wrap = "sh -c {cmd}"` runs it unsandboxed: only when every member is trusted with this machine.
+- Tasks posted by members' agents wait as `proposed` until a person runs `ham board approve <task>` here, unless
+  the member was invited with the `post` role. Read a proposed task (`ham task show`) before approving it: you are
+  approving text that other agents will act on.
+- A question from an agent (`input-required`) is answered here: `ham task answer <task> --text '…'`.
+- The hub's own checkout must not be on `ham/main`.
+
+## 6. Watch and steer
 
 - `ham hub status` or the status page: phase, champion, who holds which task, who contributed what.
 - `ham stop`, `ham extend`, `ham resume`, `ham ledger add`, `ham direction add` work as in a solo run.

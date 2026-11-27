@@ -30,6 +30,9 @@ DEFAULTS = {
     "team": {"remote": "origin", "lease_slack": 2.0, "lease_floor_minutes": 30, "max_expiries": 3,
              "solo_fallback_minutes": 30, "unclaimed_halt_hours": 48, "max_file_mb": 20, "poll_seconds": 30,
              "setup_cmd": "", "token_days": 30},
+    "board": {"reviewers": 1, "do_minutes": 45, "research_minutes": 30, "review_minutes": 20, "retries": 2,
+              "check_timeout": 900, "checks": {}},
+    "runner": {"wrap": ""},
     "drive": {"claude": "claude", "args": ["--permission-mode", "acceptEdits"], "concurrency": 4,
               "task_timeout": 10800},
 }
@@ -68,8 +71,8 @@ def load_config(path: Path) -> dict:
         if section not in cfg or not isinstance(values, dict):
             raise HamError(f"{path}: unknown section [{section}]")
         cfg[section].update(values)
-    if cfg["problem"]["mode"] not in ("max", "min", "satisfy"):
-        raise HamError(f"{path}: problem.mode must be max, min or satisfy")
+    if cfg["problem"]["mode"] not in ("max", "min", "satisfy", "none"):
+        raise HamError(f"{path}: problem.mode must be max, min, satisfy or none")
     if cfg["round"]["isolation"] not in ("dir", "worktree"):
         raise HamError(f"{path}: round.isolation must be dir or worktree")
     return cfg

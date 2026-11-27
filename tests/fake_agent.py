@@ -143,6 +143,33 @@ def act(sidecar, scenario=None):
         v = verdicts[min(ctx["n"], len(verdicts)) - 1]
         jdump(out["audit"], {"verdict": v, "errors": [] if v == "accept" else [{"where": "Result", "text": "score misquoted"}]})
 
+    elif role == "worker":
+        # scenario: {"worker": {"T001": {...} or [{... attempt 1}, {... attempt 2}]}} with keys write / append / remove
+        plan = sc.get("worker", {}).get(ctx["item"], {"write": {f"notes/{ctx['item']}.txt": f"done by {tid}\n"}})
+        if isinstance(plan, list):
+            plan = plan[min(t["attempt"], len(plan)) - 1]
+        if ctx["kind"] == "do":
+            for path, text in plan.get("write", {}).items():
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_text(text)
+            for path, text in plan.get("append", {}).items():
+                with open(root / path, "a") as f:
+                    f.write(text)
+            for path in plan.get("remove", []):
+                (root / path).unlink()
+        Path(out["report"]).parent.mkdir(parents=True, exist_ok=True)
+        Path(out["report"]).write_text(f"# {tid}\n\n{FILLER}\n")
+
+    elif role == "board_reviewer":
+        verdicts = sc.get("reviewer", {}).get(ctx["item"], "accept")
+        if isinstance(verdicts, list):
+            verdicts = verdicts[min(t["attempt"], len(verdicts)) - 1]
+        ok = verdicts == "accept"
+        jdump(out["verdict"], {
+            "verdict": "accept" if ok else "reject", "summary": "scripted review",
+            "checks": [{"what": "read the diff and ran the check", "result": "pass" if ok else "fail"}],
+            "objections": [] if ok else [{"severity": "major", "text": f"{verdicts}"}], "confirmed": [], "refuted": []})
+
 
 if __name__ == "__main__":
     prompt = sys.argv[sys.argv.index("-p") + 1]
