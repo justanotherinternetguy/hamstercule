@@ -38,17 +38,16 @@ are read back from `.hamstercule/`.
 ## 3. Let members reach it
 
 The HTTP API authenticates members by bearer token and has no TLS of its own. The status page at `/` asks for a
-member's token too (open it once as `/?token=…`), unless `team.public_status` is set. Expose it only on a network you trust, or behind something that adds TLS. Three ways, simplest first:
+member's token too (open it once as `/?token=…`), unless `team.public_status` is set. Every member must be able
+to reach the hub, and it should be exposed only on a network you trust or behind something that adds TLS. Two ways:
 
-- **Nothing.** Leave it on localhost. Members use the git bus (`ham hub invite <name>` without `--url`): slower
-  hand-offs (one poll interval, 30 s by default), nothing to expose. The status page is then for you alone.
 - **A private network.** With Tailscale: `tailscale serve --bg --set-path /ham/<run> http://127.0.0.1:8790`, and
   invite with `--url https://<machine>.<tailnet>.ts.net/ham/<run>`. The hub answers under any path prefix. A
   WireGuard or company VPN works the same way with `HAM_HOST` set to the VPN address.
 - **A reverse proxy with TLS** (Caddy, nginx) in front of `127.0.0.1:8790`, if members are on the open internet.
   Add access control for `/` if the status page should not be public.
 
-Members who cannot reach the address fall back to the git bus on their own; `ham join` tells them.
+A member who cannot reach the address cannot take part; `ham join` says so at once.
 
 ## 4. Invite
 

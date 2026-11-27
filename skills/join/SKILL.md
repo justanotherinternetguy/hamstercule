@@ -29,8 +29,7 @@ What the user gave you: `$ARGUMENTS`
 
 Run the line the user was sent, from the root of the clone. It looks like one of:
 
-    ham join --name <name> --hub <url> --token <token>      # HTTP, answers at once
-    ham join --name <name>                                  # git bus, answers within a poll interval
+    ham join --name <name> --hub <url> --token <token>
 
 The token is a secret that identifies this person to the hub. Pass it to `ham join` and nowhere else: do not copy
 it into a file, a commit or a message. `ham` keeps it in `.ham-node/node.json`, readable only by the user and
@@ -38,16 +37,15 @@ excluded from git.
 
 Read the result:
 
-- `joined as <name> over HTTP|the git bus; roles: …` — done.
+- `joined as <name>; roles: …` — done.
 - `NOT QUALIFIED` with a list of files — those protected files (the evaluator, its data) differ from the hub's
   or are missing here. Bring them in line with the hub (fetch the data again, check out the right commit), then
   run the same join line again. Never edit an evaluator or its data to make the hashes match some other way.
 - A warning that the champion scores differently here — the files match, so the environment differs (Python,
   library versions). Tell the user; scores computed on this machine cannot be trusted until that is resolved. The
   hub's own gate still decides every score.
-- `the hub has not answered yet` — the git bus is slow by design. Run `ham team` after a minute.
-- `continuing over the git bus` — the hub's address did not answer from this machine (not on the private network,
-  or the hub is down). The git bus works without it.
+- `cannot reach the hub at …` — the hub's address did not answer from this machine: it is down, or this machine
+  is not on the network the hub is served on (a tailnet, a VPN). Nothing works without it; tell the user.
 
 ## 3. Make the work loop smooth
 

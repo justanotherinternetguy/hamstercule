@@ -42,8 +42,7 @@ If the idea is too vague to state as a claim, ask the user one question to pin i
 
     ham idea --kind <kind> --title '<title>' --claim '<claim>' --why '<why>' --evidence '<evidence>'
 
-Over HTTP the hub answers at once with the idea's id (`I007`). Over the git bus it is recorded on the hub's next
-cycle.
+The hub answers at once with the idea's id (`I007`), and names earlier ideas that say nearly the same.
 
 ## 3. Tell the user
 

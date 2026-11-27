@@ -1,8 +1,7 @@
 """A node: one person's agent taking part in a shared run.
 
 A node lives in a clone of the project (with its data and builds) and keeps its own files in .ham-node/. It talks
-to the hub over HTTP when it was given a hub URL, and over the git bus otherwise; either way its work reaches the
-hub as pushed commits.
+to the hub over HTTP, and its work reaches the hub as pushed git commits.
 """
 from __future__ import annotations
 
@@ -35,12 +34,10 @@ def find_node(start=None) -> Path:
 
 
 class Node:
-    def __init__(self, proj, pump=None, poll=None):
+    def __init__(self, proj):
         self.proj = Path(proj).resolve()
         self.dir = self.proj / DIR
-        self.pump = pump            # tests: a callable that runs a hub cycle in place of waiting
         self.beat_every = 300       # seconds between heartbeats of `ham work run`
-        self.poll = poll
         self.cfg = json.loads((self.dir / "node.json").read_text())
 
     def save(self):
@@ -87,57 +84,22 @@ class Node:
         return Workspace(dest)
 
     # ---- talking to the hub ------------------------------------------------
-    def send(self, kind, body, wait=180) -> dict | None:
-        """Deliver one envelope and return the hub's reply (None if it has not answered within `wait`)."""
+    def send(self, kind, body, wait=None) -> dict:
+        """Deliver one envelope and return the hub's reply. An envelope the hub could not be reached for stays in
+        the outbox and goes out, in order, ahead of the next one: delivery is at least once, and the sequence
+        number makes a repeat harmless."""
         with self.edit() as cfg:
             cfg["seq"] += 1
             env = {"proto": PROTO, "node": cfg["name"], "seq": cfg["seq"], "type": kind, "body": body}
             cfg["outbox"].append(env)
-        return self.flush(env["seq"], wait)
-
-    def flush(self, seq, wait=180):
         reply = None
-        if self.cfg.get("hub"):
-            for env in list(self.cfg["outbox"]):
-                r = self.http("POST", "/v1/envelope", env)
-                with self.edit() as cfg:
-                    cfg["outbox"] = [e for e in cfg["outbox"] if e["seq"] != env["seq"]]
-                if env["seq"] == seq:
-                    reply = r
-            return reply
-        posted = self.mail()
-        deadline, pause = time.time() + wait, self.poll or 1.0
-        while True:
-            if self.pump:
-                self.pump()
-            self.sync()
-            box = self.state_json(f"outbox/{self.cfg['name']}.json", {"acked": 0, "replies": {}})
+        for e in list(self.cfg["outbox"]):
+            r = self.http("POST", "/v1/envelope", e)
             with self.edit() as cfg:
-                cfg["outbox"] = [e for e in cfg["outbox"] if e["seq"] > box["acked"]]
-            if box["acked"] >= seq:
-                return box["replies"].get(str(seq), {"ok": True})
-            if self.pump or time.time() > deadline:
-                return None
-            time.sleep(pause)
-            pause = self.poll or min(pause * 1.5, 15)   # quick at first, then gentle on the remote
-            if time.time() - posted > 45:               # unanswered for long: say it again (a repeat is harmless)
-                posted = self.mail()
-
-    def mail(self) -> float:
-        """Put the outbox in this node's git mailbox: one commit, force-pushed, holding every unanswered envelope."""
-        idx = self.dir / "index"
-        envg = {"GIT_INDEX_FILE": str(idx), **IDENT}
-        idx.unlink(missing_ok=True)
-        with self.edit() as cfg:
-            outbox = json.dumps(cfg["outbox"]).encode()
-        blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=self.proj, capture_output=True,
-                              input=outbox, check=True).stdout.decode().strip()
-        git(self.proj, "update-index", "--add", "--cacheinfo", f"100644,{blob},mailbox.json", env=envg)
-        commit = git(self.proj, "commit-tree", git(self.proj, "write-tree", env=envg), "-m", f"mailbox {time.time()}",
-                     env=envg)
-        git(self.proj, "push", "-q", "--force", self.push_remote(), f"{commit}:refs/heads/ham/node/{self.cfg['name']}",
-            timeout=NET)
-        return time.time()
+                cfg["outbox"] = [x for x in cfg["outbox"] if x["seq"] != e["seq"]]
+            if e["seq"] == env["seq"]:
+                reply = r
+        return reply
 
     def http(self, method, path, body=None, timeout=60):
         req = urllib.request.Request(self.cfg["hub"].rstrip("/") + path, method=method,
@@ -151,8 +113,7 @@ class Node:
             with e:
                 raise HamError(f"hub answered {e.code}: {e.read().decode(errors='replace')[:300]}")
         except (urllib.error.URLError, OSError) as e:
-            raise HamError(f"cannot reach the hub at {self.cfg['hub']}: {e}. To use the git bus instead, "
-                           "run `ham join` again without --hub")
+            raise HamError(f"cannot reach the hub at {self.cfg['hub']}: {e}")
 
     def push_remote(self):
         return self.cfg.get("push") or self.cfg["remote"]
@@ -172,7 +133,7 @@ class Node:
             f = self.proj / rel
             if not rel.startswith(WS + "/") and f.is_file():
                 hashes[rel] = fingerprint(f)["sha"]
-        reply = self.send("register", {"hashes": hashes, "transport": "http" if self.cfg.get("hub") else "git",
+        reply = self.send("register", {"hashes": hashes,
                                        "agent": os.environ.get("HAM_AGENT", "claude-code")})
         if reply and reply.get("acked"):
             with self.edit() as cfg:        # a fresh clone of a known node: carry on after its last number
@@ -224,9 +185,6 @@ class Node:
     def idle(self, seconds) -> bool:
         """Wait for news from the hub. True when asking again is worth it: something is open for this node, the
         run stopped, or the hub cannot say. Over HTTP a long-poll returns the moment something visible changes."""
-        if not self.cfg.get("hub"):
-            time.sleep(min(seconds, self.poll or 20))
-            return True
         try:
             now = self.http("GET", "/v1/tasks?wait=0")
             if not now.get("open") and now.get("status") == "running":
@@ -238,8 +196,6 @@ class Node:
 
     def ask(self, n=1) -> dict:
         reply = self.send("want", {"n": n})
-        if reply is None:
-            return {"tasks": [], "reason": "the hub has not answered yet (git bus); try again shortly"}
         if not reply.get("ok"):
             raise HamError(reply.get("error", "the hub refused"))
         leases = {l["task"]: l for l in reply.get("leases", [])}
@@ -320,8 +276,6 @@ class Node:
         git(wt, "push", "-q", "--force", self.push_remote(), f"{commit}:{ref}", timeout=NET)
         reply = self.send("submit", {"task": tid, "flow": lease.get("flow"), "lease": lease["lease"], "sha": commit,
                                      "attempt": lease["attempt"]})
-        if reply is None:
-            return {"ok": True, "pending": True, "sha": commit}
         if reply.get("ok") or "not leased" in reply.get("error", ""):
             self.drop(tid)
         return {**reply, "sha": commit}
@@ -407,8 +361,8 @@ class Node:
             if self.cfg["leases"]:
                 empty_since = None
                 replies = self.beat()
-                gone = [t for t, r in replies.items() if r is not None and not r.get("ok")]
-                every = every or next((r["every"] for r in replies.values() if r and r.get("every")), 300)
+                gone = [t for t, r in replies.items() if not r.get("ok")]
+                every = every or next((r["every"] for r in replies.values() if r.get("every")), 300)
                 out(f"beat for {', '.join(replies)}" + (f"; no longer held: {', '.join(gone)}" if gone else ""))
             else:
                 empty_since = empty_since or time.time()
@@ -444,7 +398,7 @@ class Node:
         if not lease:
             raise HamError(f"this node holds no lease on {tid}")
         reply = self.send("ask", {"task": tid, "lease": lease["lease"], "question": question})
-        if reply is None or reply.get("ok"):
+        if reply.get("ok"):
             self.drop(tid)
         return reply
 
@@ -455,10 +409,15 @@ class Node:
         return self.send("idea", {"title": title, "claim": claim, "why": why, "kind": kind, "evidence": evidence})
 
 
-def join(proj, name, remote="origin", hub="", token="", push="", pump=None) -> tuple[Node, dict]:
+def join(proj, name, remote="origin", hub="", token="", push="") -> tuple[Node, dict]:
+    """Make this clone a node of the run served at `hub`. Git is how the node's code reaches the hub and the
+    hub's state reaches the node; everything else goes over HTTP."""
     proj = Path(proj).resolve()
     if rev(proj, "HEAD") is None and git(proj, "rev-parse", "--git-dir", check=False) == "":
         raise HamError(f"{proj} is not a git repository; clone the project first")
+    if not hub:
+        raise HamError("joining needs the hub's address: ham join --name NAME --hub URL --token TOKEN "
+                       "(the invitation you were sent has the whole line)")
     d = proj / DIR
     d.mkdir(exist_ok=True)
     exclude = Path(git(proj, "rev-parse", "--git-common-dir"))
@@ -471,12 +430,6 @@ def join(proj, name, remote="origin", hub="", token="", push="", pump=None) -> t
     cfg = {"name": name, "remote": remote, "push": push, "hub": hub, "token": token,
            "seq": old.get("seq", 0), "outbox": [], "leases": old.get("leases", {})}
     (d / "node.json").write_text(json.dumps(cfg, indent=1))
-    node = Node(proj, pump=pump)
-    if hub:
-        try:
-            node.http("GET", "/v1/status", timeout=8)
-        except HamError as e:
-            node.cfg["hub"] = ""        # the hub is out of reach from here: fall back to the git bus
-            node.cfg["hub_unreachable"] = str(e)
-    node.save()
+    node = Node(proj)
+    node.http("GET", "/v1/status", timeout=15)      # fails here, with the reason, if the hub cannot be reached
     return node, node.register()

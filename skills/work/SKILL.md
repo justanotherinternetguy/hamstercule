@@ -41,7 +41,7 @@ the node holds nothing.
    ordinary tasks here: give them to an agent like the rest.
 4. When an agent reports back, run `ham work submit <task id>`. It validates the output, commits exactly the files
    that task may write, pushes them under `ham/sub/`, and tells the hub.
-   - `submitted`: done. Over the git bus it may add that the hub will pick it up on its next cycle.
+   - `submitted`: done.
    - `not submitted: output is not valid yet`: the problems are now appended to the task's prompt file. Start a
      fresh agent with the same prompt, then submit again. After two failed attempts, `ham work release <task id>`.
    - `the submission was refused` with a list of paths: the agent wrote somewhere it may not (a protected file, a

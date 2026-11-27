@@ -62,14 +62,15 @@ class Team:
         root = ws.root
         self.hub = hubmod.init(root)
         self.hub.clock = lambda: self.clock
-        self.ws, self.remote, self.nodes, self.server, self.tokens = ws, remote, {}, None, {}
-        if http:
-            self.server = ThreadingHTTPServer(("127.0.0.1", 0), httpd.make_handler(self.hub))
-            threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.ws, self.remote, self.nodes, self.tokens = ws, remote, {}, {}
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), httpd.make_handler(self.hub))
+        self.server.daemon_threads = True
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
         for name in names:
-            self.add(name, http=name in http)
+            self.add(name)
 
-    def add(self, name, http=False, roles=tuple(hubmod.WORK_ROLES.split(",")), spoil=None, owner=None):
+    def add(self, name, roles=tuple(hubmod.WORK_ROLES.split(",")), spoil=None, owner=None):
         token = self.hub.invite(name, list(roles), owner=owner)
         self.tokens[name] = token
         self.hub.handle([], now=self.clock)
@@ -77,13 +78,9 @@ class Team:
         sh(self.tmp, "clone", "-q", str(self.remote), str(proj))
         if spoil:
             spoil(proj)
-        url = f"http://127.0.0.1:{self.server.server_address[1]}" if http else ""
-        node, reply = nodemod.join(proj, name, hub=url, token=token, pump=self.pump)
+        node, reply = nodemod.join(proj, name, hub=self.url, token=token)
         self.nodes[name] = node
         return reply
-
-    def pump(self):
-        self.hub.cycle(now=self.clock)
 
     def events(self, kind):
         return [e for e in self.ws.read_jsonl(self.ws.p("events.jsonl")) if e["event"] == kind]
@@ -118,7 +115,7 @@ class Shared(unittest.TestCase):
         self.addCleanup(t.close)
         return t
 
-    def test_three_nodes_over_the_git_bus(self):
+    def test_three_nodes_work_a_shared_run_to_the_end(self):
         t = self.team(rounds=2)
         self.assertTrue(all(m["qualified"] for m in t.hub.team()["members"].values()))
         idea = t.nodes["carol"].idea("warm start", "starting from the champion beats starting from zero", "it is closer")
@@ -150,9 +147,9 @@ class Shared(unittest.TestCase):
         self.assertEqual(again["similar"][0], "I001")                           # said before: the sender is told
         # the idea reached the planner with its author's name
         self.assertIn("I001 from carol", t.ws.p("rounds", "R001", "digest.md").read_text())
-        # what the remote holds: published state, champion code without workspace files, the node mailboxes
+        # what the remote holds: published state, champion code without workspace files, the drafts
         refs = sh(t.remote, "for-each-ref", "--format=%(refname)")
-        for ref in ("refs/heads/ham/state", "refs/heads/ham/champion", "refs/heads/ham/node/alice",
+        for ref in ("refs/heads/ham/state", "refs/heads/ham/champion", "refs/heads/ham/sub/alice",
                     "refs/heads/ham/draft/R002-P1"):
             self.assertIn(ref, refs)
         self.assertNotIn(".hamstercule", sh(t.remote, "ls-tree", "-r", "--name-only", "ham/champion"))
@@ -161,20 +158,21 @@ class Shared(unittest.TestCase):
         self.assertNotIn(".hamstercule/local/", state_files)
         self.assertEqual(json.loads(sh(t.remote, "show", "ham/state:.hamstercule/state.json"))["status"], "done")
 
-    def test_http_and_git_nodes_together(self):
-        t = self.team(names=("alice", "bob"), http=("alice",), rounds=1)
-        members = t.hub.team()["members"]
-        self.assertEqual((members["alice"]["transport"], members["bob"]["transport"]), ("http", "git"))
+    def test_the_http_api_and_the_status_page(self):
+        t = self.team(names=("alice", "bob"), rounds=1)
         self.assertEqual(t.nodes["alice"].http("GET", "/v1/tasks?wait=0")["status"], "running")
-        self.assertEqual(t.nodes["alice"].http("GET", "/ham/toy/v1/status")["name"], "toy")    # behind a path prefix
+        self.assertEqual(t.nodes["alice"].http("GET", "/cog/toy/v1/status")["name"], "toy")    # behind a path prefix
         self.assertEqual(t.play()["status"], "done")
         self.assertEqual({e["node"] for e in t.ws.record()}, {"alice", "bob"})
         page = httpd.status_html(t.hub)
         self.assertIn("alice", page)
         self.assertIn("accepted", page)
+        t.nodes["alice"].cfg["token"] = "wrong"
         with self.assertRaises(HamError):                       # no token, no API
-            nodemod.Node(t.nodes["alice"].proj).__class__.http(
-                type("N", (), {"cfg": {"hub": t.nodes["alice"].cfg["hub"], "token": "wrong"}})(), "GET", "/v1/status")
+            t.nodes["alice"].http("GET", "/v1/status")
+        with self.assertRaises(HamError) as e:                  # and nothing is joined without the hub's address
+            nodemod.join(t.nodes["bob"].proj, "bob")
+        self.assertIn("--hub", str(e.exception))
 
     def test_submission_outside_the_allow_list_is_refused(self):
         t = self.team(names=("alice", "bob"), rounds=1)
@@ -306,7 +304,7 @@ class Shared(unittest.TestCase):
             a.next(1)                                           # asking again while holding it changes nothing
             self.assertEqual(a.send("ping", {})["status"], "running")
         self.assertEqual(sh(t.remote, "rev-parse", "ham/state"), before)
-        self.assertNotIn("outbox/alice.json", sh(t.remote, "ls-tree", "-r", "--name-only", "ham/state"))
+        self.assertNotIn("outbox", sh(t.remote, "ls-tree", "-r", "--name-only", "ham/state"))
         self.assertNotIn("last_seen", sh(t.remote, "show", "ham/state:.hamstercule/team.json"))
 
     def test_two_processes_of_one_node_never_share_a_sequence_number(self):
@@ -407,7 +405,7 @@ class Shared(unittest.TestCase):
 
 
 class CommandLine(unittest.TestCase):
-    """The same thing through `ham` itself: a served hub, one node on HTTP, one on the git bus."""
+    """The same thing through `ham` itself: a served hub and two nodes."""
 
     def test_from_invitation_to_a_finished_run(self):
         tmp = tempfile.TemporaryDirectory()
@@ -436,8 +434,10 @@ class CommandLine(unittest.TestCase):
         out = ham(ws.root, "hub", "invite", "alice", "--url", url)
         join_alice = next(ln.split() for ln in out.splitlines() if ln.strip().startswith("ham join"))
         self.assertIn(" ".join(join_alice), ws.p("local", "JOIN-alice.md").read_text())
-        out = ham(ws.root, "hub", "invite", "bob", "--roles", "prove,verify,review")
-        self.assertIn("git bus", out)
+        self.assertIn("/mcp", out)                                                           # and how to connect without a clone
+        out = ham(ws.root, "hub", "invite", "bob", "--roles", "prove,verify,review")        # the address is remembered
+        join_bob = next(ln.split() for ln in out.splitlines() if ln.strip().startswith("ham join"))
+        self.assertIn(url, join_bob)
         self.assertNotIn("JOIN", sh(remote, "ls-tree", "-r", "--name-only", "ham/state"))   # tokens stay on the hub
 
         out = open(log, "w")
@@ -452,11 +452,11 @@ class CommandLine(unittest.TestCase):
         self.assertIn(url, log.read_text())
 
         clones = {}
-        for name, line in (("alice", join_alice[1:]), ("bob", ["join", "--name", "bob"])):
+        for name, line in (("alice", join_alice[1:]), ("bob", join_bob[1:])):
             clones[name] = tmp / name
             sh(tmp, "clone", "-q", str(remote), str(clones[name]))
             self.assertIn(f"joined as {name}", ham(clones[name], *line))
-        self.assertIn("over HTTP", ham(clones["alice"], *join_alice[1:]))                   # joining twice is fine
+        self.assertIn("joined as alice", ham(clones["alice"], *join_alice[1:]))             # joining twice is fine
         self.assertIn("recorded as I001", ham(clones["alice"], "idea", "--title", "t", "--claim", "c"))
         self.assertIn("member bob: prove, review, verify", ham(clones["bob"], "team"))
         with self.assertRaises(urllib.error.HTTPError) as denied:                           # the status page is for
@@ -486,7 +486,6 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(status["status"], "done")
         self.assertGreater(status["champion"]["score"], status["baseline"])
         self.assertTrue(did["alice"] and did["bob"], did)
-        self.assertEqual(status["members"]["bob"]["transport"], "git")
         self.assertIn("no task", ham(clones["bob"], "work", "next"))
         self.assertEqual(list((clones["alice"] / ".ham-node" / "wt").iterdir()), [])        # worktrees are cleaned up
         self.assertEqual(sh(clones["alice"], "status", "--porcelain"), "")                  # and the clone is untouched

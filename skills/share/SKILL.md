@@ -40,8 +40,8 @@ This publishes `ham/state` (the workspace) and `ham/champion` (the code every ta
 
 ## 3. Invite people
 
-    ham hub invite <name> --url <hub address>               # HTTP and git bus
-    ham hub invite <name>                                   # git bus only
+    ham hub invite <name> --url <hub address>               # the first time: where members reach this hub
+    ham hub invite <name>                                   # afterwards the address is remembered
     ham hub invite <name> --roles verify,review             # limit what they are given
     ham hub invite <name> --member-remote <remote>          # they push to their fork, added here as a remote
     ham hub invite <name>-2 --owner <name>                  # a second machine of the same person
@@ -55,7 +55,7 @@ of a person's work go to somebody else's node, and the hub can only tell if it k
 
 Invite the owner as a node too if their agents will do tasks: the hub itself never does.
 
-With `--url`, the command also prints how an agent with no clone connects over MCP (`<url>/mcp` and the token as
+The command also prints how an agent with no clone connects over MCP (`<url>/mcp` and the token as
 a bearer header). Such a member can review other owners' changes and answer research tasks, and nothing else;
 `--roles review,research` says so on the roster.
 
@@ -63,12 +63,13 @@ a bearer header). Such a member can review other owners' changes and answer rese
 
     ham hub serve --port 8790                               # add --host 0.0.0.0 only behind a private network
 
-This serves the HTTP API and a status page, and polls the git bus (`[team] poll_seconds`, default 30). It must
+This serves the HTTP API, MCP and a status page. Every member must be able to reach it: nothing works without
+it. It must
 keep running: start it as a background command for a session, or install `deploy/ham-hub@.service` from the
 Hamstercule repository for a machine that reboots (`deploy/README.md` has the steps, including how to expose it on
 a private network). The API has bearer tokens but no TLS of its own. Do not put it on the open internet.
 
-Without `serve`, `ham hub cycle` runs one pass of the git bus by hand.
+`ham hub cycle` runs one pass by hand (lease expiry, pending checks) when the server is not running.
 
 ## 5. The task board
 
@@ -98,8 +99,6 @@ A workspace made with `ham init --mode none` has only the board. In `config.toml
 
 - `ham metrics`: how often leases lapse, work comes back and reviewers disagree, and how much was verified as a
   self-check. Read it before inviting more agents: more agents on work that is not independent lowers success.
-- With `ham hub serve`, any A2A client can read the board and propose tasks: its agent card is at
-  `<address>/.well-known/agent-card.json`, and proposals made that way wait for approval like any other.
 
 - `ham hub status` or the status page: phase, champion, who holds which task, who contributed what.
 - `ham stop`, `ham extend`, `ham resume`, `ham ledger add`, `ham direction add` work as in a solo run.

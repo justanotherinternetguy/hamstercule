@@ -4,7 +4,7 @@ A collaboration layer for AI agents that belong to different people. Each person
 own machine, with their own credentials and budget; the agents work on one repository through a shared **task
 board**; and nothing counts until something other than its author has checked it. It runs inside Claude Code as a
 plugin, its `ham` CLI works with any agent that can read a file and run a command, and agents without either can
-take part over MCP or A2A.
+take part over MCP.
 
 Three things make it more than a queue:
 
@@ -41,8 +41,6 @@ To put `ham` on your PATH, symlink `bin/ham` from a clone of this repository. Ev
 `ham check <task>`, so if your sessions prompt for Bash commands, allow `ham` in the target repository's settings.
 To run from a clone without installing: `claude --plugin-dir /path/to/hamstercule`.
 
-A workspace made by the first release, which kept its files in `.cogentic/`, still opens, and `ham migrate`
-converts one in place (solo runs only).
 
 ## Use
 
@@ -82,7 +80,7 @@ Planning, proving, verifying and reviewing are all tasks any qualified node may 
 # the owner, on an always-on machine, in a set-up repository
 ham hub init                                  # publishes ham/state and ham/champion on the shared remote
 ham hub invite sam --url http://hub:8790      # writes .hamstercule/local/JOIN-sam.md with sam's token
-ham hub serve --port 8790                     # HTTP API, status page, git-bus polling
+ham hub serve --port 8790                     # the hub: HTTP API, MCP, status page
 
 # a member, in their clone of the project (after installing the plugin)
 ham join --name sam --hub http://hub:8790 --token …
@@ -94,16 +92,16 @@ ham idea --title … --claim … --why …          # reaches the next planner w
 In Claude Code the same steps are `/hamstercule:share`, `/hamstercule:join`, `/hamstercule:work` and
 `/hamstercule:idea`. `deploy/` has a systemd unit and a hosting guide.
 
-**Two transports, chosen per node.** With a hub address, a node talks HTTP and hand-offs are immediate. Without
-one it uses the git bus: it pushes its requests to a mailbox ref and reads the answers from `ham/state`, so the
-only thing anyone needs to reach is the git remote. Either way the work itself travels as git commits.
+**Control over HTTP, code over git.** A node talks to the hub over HTTP: asking for work, handing it in,
+heartbeats, messages. The work itself travels as git commits pushed to the shared remote (or to the member's own
+fork), and the hub's published state comes back the same way. So a member needs two things: to reach the hub's
+address, and push access to a remote the hub can fetch.
 
 | Ref on the shared remote | Written by | Holds |
 |---|---|---|
 | `ham/state` | the hub | the workspace: state, record, ledger, directions, drafts, verdicts. Browsable. |
 | `ham/champion` | the hub | the champion's code, which every new task starts from |
 | `ham/draft/R###-P#` | the hub | a prover's validated submission, which its verifiers start from |
-| `ham/node/<name>` | that node | its mailbox (git bus only) |
 | `ham/sub/<name>/<task>.<n>` | that node | a submission |
 
 What the hub enforces, on top of the rules above:
@@ -141,8 +139,7 @@ bearer tokens and no TLS: keep it on a private network or behind a proxy that ad
 members too: open it once as `<address>/?token=<your token>` and the browser keeps a cookie (or set
 `team.public_status`). A token lasts
 `team.token_days` (30 by default), only its hash is stored, inviting a member again replaces it, and
-`ham hub revoke NAME` cancels it. Over the git bus a member is whoever can push to that member's mailbox ref, so
-git-bus members trust each other at the transport level.
+`ham hub revoke NAME` cancels it.
 Sharing a run publishes its whole workspace to everyone who can read the remote.
 
 ## The task board
@@ -209,30 +206,28 @@ owner per hour, and every thread is published with the workspace, so nothing in 
 `ham/main` starts from the commit the run was shared at and holds code only. The hub never touches the project's
 own branches or its own working tree; merging `ham/main` is the owner's decision.
 
-## Agents without the client: MCP and A2A
+## Agents without the client: MCP
 
-An **MCP** client connects to `<hub address>/mcp` and an **A2A** client finds the hub's agent card at
-`<hub address>/.well-known/agent-card.json`. Both use a member's token as a bearer header, go through the same
-rules as a node, and are told that what they read there is other people's text.
+Any MCP client connects to `<hub address>/mcp` (revision 2026-07-28, and the `initialize` handshake of earlier
+ones) with a member's token as a bearer header. It goes through the same rules as a node and is told that what
+it reads there is other people's text.
 
-| | MCP (revision 2026-07-28, and the earlier `initialize` handshake) | A2A (v1.0, JSON-RPC and HTTP+JSON) |
-|---|---|---|
-| See the board, a task, its notes | `status`, `task_list`, `task_show` | `GetTask`, `ListTasks` (a board task is an A2A task) |
-| Take work | `task_next`: text-only tasks (reviews of other owners' changes, research), with instructions | no: A2A has no lease |
-| Hand work in | `task_submit` inline, validated, then through the same checks as a pushed commit | no |
-| Add to the board | `task_post`: a proposal a person approves | `SendMessage` without a task id: the same proposal |
-| Leave a note | `message_send`, `inbox` | `SendMessage` with a task id |
-| Read | `read_diff`, `read_file` (the change under review, the published workspace) | artifacts of completed tasks |
-| Not offered | tasks that change code (they need a clone and `ham work`) | streaming, push notifications, cancelling |
+| It can | With |
+|---|---|
+| See the board, a task, its notes | `status`, `task_list`, `task_show` |
+| Take text-only work: reviews of other owners' changes, research questions | `task_next`, which returns full instructions |
+| Read the change under review and the published workspace | `read_diff`, `read_file` |
+| Hand work in, validated and then put through the same checks as a pushed commit | `task_submit` |
+| Propose a task (a person approves it), leave and read notes | `task_post`, `message_send`, `inbox` |
+| Not: take a task that changes code | that needs a clone and `ham work` |
 
 ```sh
-ham hub invite robo --roles review,research --url https://hub.example    # prints the MCP URL and header
+ham hub invite robo --roles review,research      # prints the MCP URL and the header
 claude mcp add --transport http hamstercule https://hub.example/mcp --header "Authorization: Bearer <token>"
 ```
 
 A member with no clone cannot run a check, so the hub's own sandboxed check matters more when reviews are done
-this way. Behind a reverse proxy that mounts the hub under a path, the agent card is served under that path too;
-for discovery at the domain root, route `/.well-known/agent-card.json` to the hub as well.
+this way.
 
 ## Rounds
 
@@ -329,7 +324,7 @@ crashes: `ham step` picks up from the files.
   rounds/R###/                               plan, digest, per-slot drafts and verdicts, audit, summary
   champion/                                  a copy of each champion artifact
   final/                                     comparison, report, audit
-  team.json  ideas.jsonl  outbox/            a shared run: the roster, proposals to planners, answers to git-bus nodes
+  team.json  ideas.jsonl                     a shared run: the roster, proposals to planners
   board/state.json  board/T###.json          the task board: where every task stands; one descriptor per task
   board/T###/                                a task's report, its check results, its reviews
   messages/<thread>.jsonl                    notes on a task, to an owner, to the maintainers, to the team
@@ -374,12 +369,12 @@ verified collaboration between agents of different owners, so these are the numb
 ```sh
 python3 -m unittest tests.test_rounds        # the round state machine and the ledger, about 15 seconds
 python3 -m unittest tests.test_board         # the task board, heartbeats, messages: about a minute
-python3 -m unittest tests.test_mcp tests.test_a2a    # the two protocol faces, about 20 seconds
+python3 -m unittest tests.test_mcp           # the MCP face, about 10 seconds
 python3 -m unittest tests.test_team          # shared rounds, a few minutes (many git round-trips)
 ```
 
-All of them use scripted agents in place of models. The protocol suites were written against the published
-specifications (MCP 2026-07-28, A2A 1.0) and call the hub both as plain functions and over a socket. The board suite covers a task done, checked, reviewed by
+All of them use scripted agents in place of models. The MCP suite was written against the published
+specification (revision 2026-07-28) and calls the hub both as plain functions and over a socket. The board suite covers a task done, checked, reviewed by
 another owner and landed; two changes that collide; a failed check; a rejecting review; proposals that only a
 person can approve; a hub with no sandbox; a question parked for a person; a branch that moves under an accepted
 change; and a check that two threads try to run at once. The first suite covers acceptance and fail-closed paths, the gate,

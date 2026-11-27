@@ -173,7 +173,7 @@ def _send(hub, member, kind, body) -> dict:
     """One envelope through the hub's front door, as if a node had sent it. An MCP call has no sequence number;
     idempotency keys do that job."""
     from .hub import PROTO
-    reply = hub.handle([{"proto": PROTO, "node": member, "seq": 0, "type": kind, "body": body}], via="http")[0]
+    reply = hub.handle([{"proto": PROTO, "node": member, "seq": 0, "type": kind, "body": body}])[0]
     if not reply.get("ok"):
         raise ToolError(reply.get("error", "refused") + ("\n- " + "\n- ".join(reply["problems"]) if reply.get("problems") else ""))
     return reply

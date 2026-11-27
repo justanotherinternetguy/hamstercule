@@ -15,7 +15,6 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 WS = ".hamstercule"
-LEGACY = ".cogentic"   # workspaces made before the rename still open; `ham migrate` converts one
 _GUARD = threading.RLock()  # one mutator at a time per process; flock extends that across processes
 
 DEFAULTS = {
@@ -50,17 +49,13 @@ def find_root(start=None) -> Path:
         return Path(env).resolve()
     here = Path(start or os.getcwd()).resolve()
     for d in [here, *here.parents]:
-        if any((d / name / "config.toml").exists() for name in (WS, LEGACY)):
+        if (d / WS / "config.toml").exists():
             return d
     raise HamError(f"no {WS}/config.toml here or in any parent directory; run `ham init` first")
 
 
 def ws_dir(root) -> Path:
-    """The workspace directory of a repository: the current name, or the old one if that is what exists."""
-    root = Path(root)
-    if not (root / WS).exists() and (root / LEGACY / "config.toml").exists():
-        return root / LEGACY
-    return root / WS
+    return Path(root) / WS
 
 
 def load_config(path: Path) -> dict:
@@ -123,7 +118,6 @@ class Workspace:
     def __init__(self, root):
         self.root = Path(root).resolve()
         self.dir = ws_dir(self.root)
-        self.legacy = self.dir.name == LEGACY
         self.cfg = load_config(self.dir / "config.toml")
 
     # ---- paths and file io -------------------------------------------------

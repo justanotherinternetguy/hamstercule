@@ -8,7 +8,6 @@ Refs on the shared remote, all under refs/heads/ham/ so branch rules can protect
   ham/state                 hub only: the workspace (.hamstercule/), one commit per change
   ham/champion              hub only: the champion's code, without workspace files
   ham/draft/<R>-<P>         hub only: the validated submission of a prover, for verifiers to start from
-  ham/node/<name>           that node: its mailbox, a single commit of pending envelopes (git bus)
   ham/sub/<name>/<task>.<n> that node: a submission, commits on top of the lease's base
 """
 from __future__ import annotations
@@ -73,8 +72,6 @@ class Hub:
         self.busy = threading.Lock()            # turns this off and gives it a thread of its own
         if self.ws.team() is None:
             raise HamError("this workspace has no team: run `ham hub init` first")
-        if self.ws.legacy:
-            raise HamError("this shared run was made by the first release and uses its layout: start a new shared run")
 
     # ---- roster and secrets ------------------------------------------------
     def team(self) -> dict:
@@ -219,24 +216,24 @@ class Hub:
             flow.unclaimed(self.ws, st, stale, self.cfg("unclaimed_halt_hours"))
 
     # ---- envelopes ---------------------------------------------------------
-    def apply(self, turn, env, now, via="git") -> dict:
-        """Apply one envelope from a node. Idempotent: a sequence number is applied once, whichever transport
-        carried it. Replies to the git bus are published (that is how they travel); replies over HTTP are not."""
+    def apply(self, turn, env, now) -> dict:
+        """Apply one envelope from a node. Idempotent: a sequence number is applied once. The reply is kept, so a
+        node that lost it and asks again gets the same answer."""
         node, seq = env.get("node"), int(env.get("seq") or 0)
         m = turn.team["members"].get(node)
         if m is None:
             return {"ok": False, "error": "unknown node: ask a maintainer to run `ham hub invite`"}
         if env.get("proto") != PROTO:
             return {"ok": False, "error": f"protocol {env.get('proto')} is not {PROTO}: update hamstercule"}
-        paths = {"git": self.ws.p("outbox", f"{node}.json"), "http": self.ws.p("local", "outbox", f"{node}.json")}
-        boxes = {k: self.ws.read_json(p, {"acked": 0, "replies": {}}) for k, p in paths.items()}
-        acked = max(b["acked"] for b in boxes.values())
+        path = self.ws.p("local", "outbox", f"{node}.json")
+        box = self.ws.read_json(path, {"acked": 0, "replies": {}})
+        acked = box["acked"]
         fresh = env.get("type") == "register"       # a node that joins again starts counting from nothing: its
-        for box in boxes.values():                  # registration is never a repeat, and the answer tells it
-            if seq and str(seq) in box["replies"] and not fresh:    # where its numbering stands
+        if seq and not fresh:                       # registration is never a repeat, and the answer tells it
+            if str(seq) in box["replies"]:          # where its numbering stands
                 return box["replies"][str(seq)]
-        if seq and seq <= acked and not fresh:
-            return {"ok": True, "duplicate": True}
+            if seq <= acked:
+                return {"ok": True, "duplicate": True}
         self.seen(node, now)
         handler = getattr(self, "on_" + str(env.get("type")), None)
         reply = handler(turn, node, env.get("body") or {}, now) if handler else \
@@ -244,11 +241,10 @@ class Hub:
         if fresh:
             reply = {**reply, "acked": max(acked, seq)}
         if seq:
-            box = boxes[via]
             box["acked"] = max(acked, seq)
             box["replies"][str(seq)] = reply
             box["replies"] = dict(list(box["replies"].items())[-30:])
-            self.ws.write_json(paths[via], box)
+            self.ws.write_json(path, box)
         return reply
 
     def on_register(self, turn, node, body, now):
@@ -257,7 +253,7 @@ class Hub:
         got = body.get("hashes") or {}
         wrong = sorted(p for p, sha in want.items() if got.get(p) != sha)
         member = turn.team["members"][node]
-        member.update(qualified=not wrong, transport=body.get("transport"), agent=body.get("agent"), registered=now)
+        member.update(qualified=not wrong, agent=body.get("agent"), registered=now)
         return {"ok": True, "qualified": not wrong, "mismatched": wrong[:20], "roles": member["roles"]}
 
     def on_want(self, turn, node, body, now):
@@ -450,43 +446,11 @@ class Hub:
         return []
 
     # ---- git plumbing ------------------------------------------------------
-    def remotes(self, team) -> set:
-        return {team.get("remote") or "origin"} | {m["remote"] for m in team["members"].values() if m.get("remote")}
-
-    def fetch_from(self, team, node=None):
-        """Bring in mailboxes and submissions. Patterns, not exact refs: a ref that does not exist yet (an HTTP
-        node has no mailbox) must not fail the whole fetch."""
-        shared = team.get("remote") or "origin"
-        names = [node] if node else list(team["members"])
-        forks = [n for n in names if team["members"][n].get("remote")]
-        if len(forks) < len(names):
-            git(self.root, "fetch", "-q", "--no-tags", shared, "+refs/heads/ham/node/*:refs/ham/mail/*",
-                "+refs/heads/ham/sub/*:refs/ham/in/*", check=False, timeout=NET)
-        for name in forks:      # a fork speaks only for its owner
-            remote = team["members"][name]["remote"]
-            git(self.root, "fetch", "-q", "--no-tags", remote,
-                f"+refs/heads/ham/sub/{name}/*:refs/ham/in/{name}/*", check=False, timeout=NET)
-            git(self.root, "fetch", "-q", "--no-tags", remote,
-                f"+refs/heads/ham/node/{name}:refs/ham/mail/{name}", check=False, timeout=NET)
-
-    def mailbox(self, team) -> tuple[list, dict]:
-        """Envelopes waiting in the nodes' git mailboxes, and the marks to save once they have been applied.
-        The ref name, not the content, says who sent them."""
-        self.fetch_from(team)
-        seen = self.ws.read_json(self.ws.p("local", "mail_seen.json"), {})
-        envs = []
-        for line in git(self.root, "for-each-ref", "--format=%(refname) %(objectname)", "refs/ham/mail/").splitlines():
-            ref, sha = line.split()
-            node = ref.rsplit("/", 1)[-1]
-            if seen.get(node) == sha or node not in team["members"]:
-                continue
-            try:
-                box = json.loads(git(self.root, "show", f"{sha}:mailbox.json"))
-            except (ValueError, HamError):
-                continue
-            envs += [{**e, "node": node} for e in box if isinstance(e, dict)]
-            seen[node] = sha
-        return sorted(envs, key=lambda e: int(e.get("seq") or 0)), seen
+    def fetch_from(self, team, node):
+        """Bring in a member's submissions, from the shared remote or from the fork they push to."""
+        remote = team["members"][node].get("remote") or team.get("remote") or "origin"
+        git(self.root, "fetch", "-q", "--no-tags", remote, f"+refs/heads/ham/sub/{node}/*:refs/ham/in/{node}/*",
+            check=False, timeout=NET)
 
     def publish(self, turn=None, push=True):
         """Save the turn, commit the workspace to ham/state, let each workflow move its own refs, push."""
@@ -511,7 +475,7 @@ class Hub:
 
     def push(self):
         """Send the hub's refs to the shared remote, if they moved. A failure is recorded, not raised: the run
-        goes on locally and the next cycle tries again, but nodes see nothing new until it succeeds. Everything
+        goes on locally and the next pass tries again, but nodes see nothing new until it succeeds. Everything
         is the hub's to overwrite except ham/main, which only ever moves forward."""
         refs = git(self.root, "for-each-ref", "--format=%(refname) %(objectname)", STATE, CHAMPION, board.MAIN,
                    "refs/heads/ham/draft/", "refs/heads/ham/try/")
@@ -547,9 +511,9 @@ class Hub:
             self.busy.release()
 
     # ---- the cycle ---------------------------------------------------------
-    def handle(self, envelopes=(), now=None, push=True, via="git") -> list:
-        """Apply envelopes, advance every workflow, grant leases, publish. The one entry point for both
-        transports. The network is never touched while the workspace lock is held."""
+    def handle(self, envelopes=(), now=None, push=True) -> list:
+        """Apply envelopes, advance every workflow, grant leases, publish. The one way anything changes. The
+        network is never touched while the workspace lock is held."""
         now = self.clock() if now is None else now
         envelopes = list(envelopes)
         replies = {}
@@ -566,7 +530,7 @@ class Hub:
                 self.expire(f, st, now)
             for i, env in enumerate(envelopes):
                 if env.get("type") != "want":
-                    replies[i] = self.apply(turn, env, now, via)
+                    replies[i] = self.apply(turn, env, now)
             turn.save()
         self.advance(now)
         for _ in range(8):                      # what work() settles can open the next task at once
@@ -577,7 +541,7 @@ class Hub:
             turn = Turn(self)
             for i, env in enumerate(envelopes):
                 if env.get("type") == "want":
-                    replies[i] = self.apply(turn, env, now, via)
+                    replies[i] = self.apply(turn, env, now)
             state = self.publish(turn, push=False)
         if push:
             self.push()
@@ -589,13 +553,8 @@ class Hub:
         return [replies[i] for i in range(len(envelopes))]
 
     def cycle(self, now=None, push=True) -> dict:
-        """One pass of the git bus: read the nodes' mailboxes, then handle."""
-        with self.ws.lock():
-            envs, seen = self.mailbox(self.team())
-        self.handle(envs, now, push)
-        # Only now is the mail marked as read: if anything above failed, the next cycle reads it again, and
-        # sequence numbers make a second delivery harmless. Delivery is at least once, never zero times.
-        self.ws.write_json(self.ws.p("local", "mail_seen.json"), seen)
+        """One pass with nothing to apply: expire leases, advance, publish. What the clock does to a run."""
+        self.handle([], now, push)
         turn = Turn(self)
         waiting = [{"id": t, "role": r["role"], "state": r["state"], "node": r.get("node")}
                    for _, st in turn.tables() for t, r in sorted(st["tasks"].items()) if r["state"] in ("open", "leased")]
@@ -605,8 +564,6 @@ class Hub:
 def init(root, remote="origin", base="HEAD") -> Hub:
     """Turn a set-up workspace into a shared run: roster, champion code branch, first published state."""
     ws = Workspace(root)
-    if ws.legacy:
-        raise HamError("this workspace uses the old .cogentic/ layout: run `ham migrate` before sharing it")
     if ws.team() is not None:
         raise HamError("this workspace already has a team")
     if not ws.p("frozen.json").exists():

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -16,8 +17,8 @@ JOIN_MD = """# Joining the shared run "{name}"
 
 Give this file to your agent, or follow it yourself. It takes about ten minutes.
 
-1. You need: git with push access to `{remote_url}`, Python 3.11 or newer, and a clone of that repository with
-   the project's data in place (see the project's own setup notes).
+1. You need: to be able to open {url} from your machine, git with push access to `{remote_url}`, Python 3.11 or
+   newer, and a clone of that repository with the project's data in place (see the project's own setup notes).
 2. Install the harness. With Claude Code:
 
        claude plugin marketplace add justanotherinternetguy/hamstercule
@@ -42,14 +43,15 @@ Give this file to your agent, or follow it yourself. It takes about ten minutes.
 
 Your roles: {roles}. `ham team` shows the run. Rules of the run are in `.hamstercule/problem.md` of every task
 worktree: read them once.
+
+No clone, or only reviewing and answering questions? Any MCP client can connect instead of steps 1 to 4:
+URL `{url}/mcp`, header `Authorization: Bearer {token}`.
 """
 
 
 def _ws(args) -> Workspace:
     if getattr(args, "_ws", None) is None:      # one instance per process: the workspace lock is tied to it
         args._ws = Workspace(find_root(args.C))
-        if args._ws.legacy and not getattr(args, "json", False):
-            print("note: this workspace uses the old .cogentic/ layout; `ham migrate` converts it", file=sys.stderr)
     return args._ws
 
 
@@ -276,15 +278,6 @@ def cmd_gc(args):
     print(f"removed {n} worktree(s)")
 
 
-def cmd_migrate(args):
-    from . import migrate
-    res = migrate.migrate(find_root(args.C))
-    print(f"migrated to .hamstercule/: {res['files']} file(s) rewritten"
-          + (f", {len(res['branches'])} branch(es) renamed to ham/" if res["branches"] else "")
-          + (", protected files frozen again under their new paths" if res["refrozen"] else "")
-          + ". Prompts written before this still name the old paths; `ham step` writes new ones.")
-
-
 def cmd_metrics(args):
     from . import metrics
     m = metrics.compute(_ws(args))
@@ -304,26 +297,33 @@ def cmd_hub(args):
         if not args.name:
             raise HamError("usage: ham hub invite NAME [--roles plan,prove,verify,review] [--url HUB_URL]")
         roles = [r for r in args.roles.split(",") if r]
+        team = h.team()
+        url = (args.url or team.get("url") or "").rstrip("/")
+        if not url:
+            raise HamError("say once where members reach this hub: ham hub invite NAME --url http://host:port "
+                           "(it is remembered for later invitations)")
+        if url != team.get("url"):
+            with h.ws.lock():
+                team = h.team()
+                team["url"] = url
+                h.save_team(team)
         token = h.invite(args.name, roles, args.maintainer, args.member_remote, args.owner, args.days)
-        with h.ws.lock():
-            h.publish()
+        h.handle([])
         remote = h.team().get("remote") or "origin"
         remote_url = hubmod.git(h.root, "remote", "get-url", remote, check=False) or remote
-        join = f"ham join --name {args.name}" + (f" --hub {args.url} --token {token}" if args.url else "")
+        join = f"ham join --name {args.name} --hub {url} --token {token}"
         text = JOIN_MD.format(name=h.ws.cfg["problem"]["name"] or h.root.name, remote_url=remote_url, join=join,
-                              roles=", ".join(roles))
+                              roles=", ".join(roles), url=url, token=token)
         out = h.ws.p("local", f"JOIN-{args.name}.md")
         out.write_text(text)
+        os.chmod(out, 0o600)
         print(f"invited {args.name} ({', '.join(roles)}). Send them {out} (it holds their token; keep it private), "
-              f"or just this line:\n\n  {join}\n")
-        if not args.url:
-            print("No --url given, so this member will use the git bus. Add --url http://host:port to offer HTTP.")
-        else:
-            print(f"An agent without a clone can take text-only work (reviews, questions) over MCP instead:\n"
-                  f"  URL     {args.url.rstrip('/')}/mcp\n"
-                  f"  header  Authorization: Bearer {token}\n"
-                  f"  e.g.    claude mcp add --transport http hamstercule {args.url.rstrip('/')}/mcp "
-                  f"--header \"Authorization: Bearer {token}\"\n")
+              f"or just this line:\n\n  {join}\n\n"
+              f"An agent without a clone can take text-only work (reviews, questions) over MCP instead:\n"
+              f"  URL     {url}/mcp\n"
+              f"  header  Authorization: Bearer {token}\n"
+              f"  e.g.    claude mcp add --transport http hamstercule {url}/mcp "
+              f"--header \"Authorization: Bearer {token}\"\n")
     elif args.action == "revoke":
         if not args.name:
             raise HamError("usage: ham hub revoke NAME")
@@ -344,12 +344,6 @@ def cmd_join(args):
     from . import node as nodemod
     proj = Path(args.C or ".").resolve()
     n, reply = nodemod.join(proj, args.name, args.remote, args.hub or "", args.token or "", args.push or "")
-    how = "HTTP" if n.cfg.get("hub") else "the git bus"
-    if n.cfg.get("hub_unreachable"):
-        print(f"note: {n.cfg['hub_unreachable']}\n      continuing over the git bus")
-    if reply is None:
-        print(f"registration sent over {how}; the hub has not answered yet. Run `ham team` in a minute.")
-        return 0
     if not reply.get("ok"):
         raise HamError(reply.get("error", "the hub refused the registration"))
     if not reply.get("qualified"):
@@ -362,7 +356,7 @@ def cmd_join(args):
     if rs and not rs["match"]:
         print(f"warning: the champion scores {rs['here']} here but {rs['hub']} on the hub. The files match, so the "
               "environment differs (interpreter, libraries). Sort that out before trusting local scores.")
-    print(f"joined as {args.name} over {how}; roles: {', '.join(reply.get('roles', []))}. Next: `ham work next`.")
+    print(f"joined as {args.name}; roles: {', '.join(reply.get('roles', []))}. Next: `ham work next`.")
     return 0
 
 
@@ -385,7 +379,7 @@ def cmd_work(args):
     elif args.action == "submit":
         res = n.submit(args.task)
         if res.get("ok"):
-            print("submitted" + (" (the hub will pick it up on its next cycle)" if res.get("pending") else ""))
+            print("submitted")
             return 0
         print(f"not submitted: {res.get('error')}")
         for p in res.get("problems", []):
@@ -396,15 +390,14 @@ def cmd_work(args):
         print(f"released {args.task}")
     elif args.action == "beat":
         for t, r in n.beat(args.task, args.text).items():
-            print(f"{t}: " + ("the hub has not answered yet" if r is None else
-                              "still yours" if r.get("ok") else f"not yours any more ({r.get('error')})"))
+            print(f"{t}: " + ("still yours" if r.get("ok") else f"not yours any more ({r.get('error')})"))
     elif args.action == "watch":
         n.watch(every=args.every)
     elif args.action == "ask":
         if not (args.task and args.text):
             raise HamError('usage: ham work ask TASK "the question"')
         reply = n.question(args.task, args.text)
-        if reply is not None and not reply.get("ok"):
+        if not reply.get("ok"):
             raise HamError(reply.get("error", "the hub refused"))
         print(f"asked; {args.task} now waits for a person's answer and is no longer yours. Stop working on it.")
     elif args.action == "run":
@@ -454,9 +447,6 @@ def cmd_task(args):
         deps = [d for d in (args.after or "").split(",") if d]
         if where == "node":
             reply = x.post(args.title, body, args.kind, args.check, deps)
-            if reply is None:
-                print("sent; the hub will record it on its next cycle")
-                return 0
             if not reply.get("ok"):
                 raise HamError(reply.get("error", "the hub refused the task"))
             tid, state, near = reply["id"], reply["state"], reply.get("similar", [])
@@ -532,9 +522,7 @@ def cmd_msg(args):
         raise HamError('usage: ham msg --to TASK|OWNER|maintainers|team --text "..."')
     if where == "node":
         reply = x.message(args.to, args.text)
-        if reply is None:
-            print("sent; the hub will record it on its next cycle")
-        elif not reply.get("ok"):
+        if not reply.get("ok"):
             raise HamError(reply.get("error", "the hub refused the message"))
         else:
             print(f"recorded as {reply['id']}")
@@ -590,9 +578,7 @@ def cmd_idea(args):
     from . import node as nodemod
     n = nodemod.Node(nodemod.find_node(args.C))
     reply = n.idea(args.title, args.claim, args.why or "", args.kind, args.evidence or "")
-    if reply is None:
-        print("idea sent; the hub will record it on its next cycle")
-    elif reply.get("ok"):
+    if reply.get("ok"):
         print(f"recorded as {reply['id']}; planners will see it in the next digest")
     else:
         raise HamError(reply.get("error", "the hub refused the idea"))
@@ -662,7 +648,6 @@ def main(argv=None) -> int:
     add("gc", cmd_gc, "remove worktrees of closed rounds")
     add("metrics", cmd_metrics, "what the run can say about itself: lapsed leases, rework, disagreement, self-checks"
         ).add_argument("--json", action="store_true")
-    add("migrate", cmd_migrate, "convert a workspace made by the first release (.cogentic/) to the current layout")
 
     p = add("hub", cmd_hub, "run a shared run: init | invite NAME | revoke NAME | cycle | serve | status")
     p.add_argument("action", choices=("init", "invite", "revoke", "cycle", "serve", "status"))
@@ -676,16 +661,16 @@ def main(argv=None) -> int:
     p.add_argument("--owner", help="invite: the person behind this node, when they run several (default: the name)")
     p.add_argument("--days", type=int, help="invite: how long the token lasts (default: team.token_days; 0: no expiry)")
     p.add_argument("--member-remote", help="invite: a fork this member pushes to instead of the shared remote")
-    p.add_argument("--url", help="invite: the hub's HTTP address to put in the join line")
+    p.add_argument("--url", help="invite: where members reach this hub (remembered after the first time)")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8790)
-    p.add_argument("--every", type=int, help="serve: seconds between git-bus cycles")
+    p.add_argument("--every", type=int, help="serve: seconds between clock ticks (lease expiry; default 30)")
     p.add_argument("--json", action="store_true")
     p = add("join", cmd_join, "join a shared run from a clone of the project")
     p.add_argument("--name", required=True)
     p.add_argument("--remote", default="origin")
     p.add_argument("--push", help="a remote to push to instead (your fork)")
-    p.add_argument("--hub", help="the hub's HTTP address; omit to use the git bus")
+    p.add_argument("--hub", help="the hub's HTTP address (in your invitation)")
     p.add_argument("--token")
     p = add("work", cmd_work, "do tasks of a shared run: next | submit TASK | release TASK | ask TASK QUESTION | "
                               "beat [TASK [NOTE]] | watch | run")

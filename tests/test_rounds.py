@@ -4,7 +4,6 @@ import json
 import os
 import subprocess
 import sys
-import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -14,8 +13,8 @@ sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 
 import fake_agent  # noqa: E402
-from hamstercule import drive, engine, gate, migrate, render  # noqa: E402
-from hamstercule.ws import HamError, Workspace, find_root  # noqa: E402
+from hamstercule import drive, engine, gate, render  # noqa: E402
+from hamstercule.ws import HamError, Workspace  # noqa: E402
 
 SCORE_PY = """import json, sys
 x = json.load(open(sys.argv[1]))["x"]
@@ -494,49 +493,6 @@ class Knowledge(unittest.TestCase):
                 problems = [p for e in ws.read_jsonl(ws.p("events.jsonl")) if e["event"] == "task_failed"
                             for p in e["problems"]]
                 self.assertTrue(any(needle in p for p in problems), problems)
-
-
-class OldLayout(unittest.TestCase):
-    """A workspace made by the first release (.cogentic/), stored as a fixture paused in round 2."""
-
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        with tarfile.open(HERE / "fixtures" / "workspace_v1.tar.gz") as tar:
-            tar.extractall(self.tmp.name, filter="data")
-        self.root = Path(self.tmp.name) / "proj"
-
-    def test_an_old_workspace_still_runs_as_it_is(self):
-        ws = Workspace(find_root(self.root))
-        self.assertTrue(ws.legacy)
-        self.assertEqual(ws.dir.name, ".cogentic")
-        self.assertEqual(ws.tampered(), [])
-        v = run(ws)
-        self.assertEqual(v["status"], "done")
-        self.assertTrue((self.root / ws.state()["champion"]["stored"]).exists())
-        self.assertFalse((self.root / ".hamstercule").exists())
-
-    def test_migrate_converts_it_and_the_run_carries_on(self):
-        before = Workspace(self.root).state()
-        res = migrate.migrate(self.root)
-        self.assertTrue(res["refrozen"])
-        self.assertFalse((self.root / ".cogentic").exists())
-        ws = Workspace(find_root(self.root))
-        self.assertFalse(ws.legacy)
-        st = ws.state()
-        self.assertEqual((st["round"], st["phase"], st["champion"]["score"]),
-                         (before["round"], before["phase"], before["champion"]["score"]))
-        self.assertEqual(ws.tampered(), [])
-        self.assertEqual(sorted(ws.read_json(ws.p("frozen.json"))),
-                         [".hamstercule/config.toml", ".hamstercule/problem.md", "score.py", "target.json"])
-        stale = [str(f.relative_to(self.root)) for f in ws.dir.rglob("*") if f.is_file()
-                 and f.suffix in (".json", ".jsonl") and ".cogentic" in f.read_text()]
-        self.assertEqual(stale, [])                             # every stored path follows the directory
-        self.assertTrue((self.root / st["champion"]["stored"]).exists())
-        self.assertEqual(len(ws.ledger()), 3)
-        self.assertEqual(run(ws)["status"], "done")
-        with self.assertRaises(HamError):                       # once only
-            migrate.migrate(self.root)
 
 
 if __name__ == "__main__":

@@ -13,7 +13,7 @@ sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 
 import fake_agent  # noqa: E402
-from hamstercule import board, engine, messages  # noqa: E402
+from hamstercule import board, engine, messages, metrics  # noqa: E402
 from hamstercule.ws import HamError, Workspace  # noqa: E402
 from test_team import Team, sh  # noqa: E402
 
@@ -452,6 +452,23 @@ class Board(unittest.TestCase):
         self.assertTrue(bob.message("team", "unaffected")["ok"])
         t.clock += 3601
         self.assertTrue(alice.message("team", "an hour later")["ok"])
+
+    def test_a_run_measures_itself(self):
+        t = self.team()
+        a = t.post("add mul", check="tests")
+        b = t.post("explain add", kind="research")
+        t.go({"worker": {a: [{"write": {"BROKEN": "x"}}, {"append": {"calc.py": MUL}}]},
+              "reviewer": {b: ["too thin", "accept"]}})
+        t.nodes["bob"].message("team", "done for today")
+        m = metrics.compute(t.ws)
+        self.assertEqual((m["board"]["posted"], m["board"]["completed"]), (2, 2))
+        self.assertEqual(m["board"]["sent_back_by_the_hub"], {"check": 1})
+        self.assertEqual((m["board"]["rejected_by_review"], m["board"]["reviews"]), (1, 3))
+        self.assertEqual(m["board"]["rework_rate"], 0.5)                            # 2 of 4 attempts came back
+        self.assertEqual(m["leases"]["expired"], 0)
+        self.assertEqual(sum(c.get("tasks_landed", 0) for c in m["owners"].values()), 2)
+        self.assertEqual(m["owners"]["bob"]["messages"], 1)
+        self.assertIn("Rework rate 50%", metrics.text(m))
 
     def test_the_board_from_the_command_line(self):
         t = self.team()

@@ -1,4 +1,4 @@
-"""The hub's HTTP front door: the same envelopes as the git bus, answered at once, plus a status page.
+"""The hub's HTTP front door: envelopes from nodes, MCP for agents without a clone, and a status page.
 
 Standard library only. It binds to localhost by default; put it behind a private network (a tailnet, a VPN, a
 reverse proxy with TLS) rather than on the open internet. Every API call needs a member's bearer token.
@@ -12,7 +12,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import a2a, board, engine, mcp, render
+from . import board, engine, mcp, render
 from .hub import Turn
 from .ws import HamError
 
@@ -40,7 +40,7 @@ def status_json(hub) -> dict:
                        "minutes_left": max(0, (r["until"] - now) // 60) if r["state"] == "leased" else None}
                       for t, r in sorted(st.get("tasks", {}).items())],
             "members": {n: {"roles": m["roles"], "owner": m.get("owner") or n, "qualified": m.get("qualified", False),
-                            "transport": m.get("transport"), "agent": m.get("agent"),
+                            "agent": m.get("agent"),
                             "last_seen_minutes": (now - seen[n]) // 60 if seen.get(n) else None,
                             **credit.get(n, {})}
                         for n, m in team["members"].items()},
@@ -76,9 +76,8 @@ def status_html(hub) -> str:
         "<h2>Round tasks in this phase</h2><table>", head(["task", "role", "state", "node", "minutes left"]),
         rows(s["tasks"], ["id", "role", "state", "node", "minutes_left"]), "</table>",
         "<h2>Members</h2><table>",
-        head(["node", "owner", "roles", "qualified", "transport", "last seen (min)", "drafts", "accepted",
-              "champions"]),
-        rows(members, ["name", "owner", "roles", "qualified", "transport", "last_seen_minutes", "drafts", "accepted",
+        head(["node", "owner", "roles", "qualified", "agent", "last seen (min)", "drafts", "accepted", "champions"]),
+        rows(members, ["name", "owner", "roles", "qualified", "agent", "last_seen_minutes", "drafts", "accepted",
                        "champions"]),
         "</table><h2>Directions</h2><table>", head(["id", "status", "title", "claim", "source"]),
         rows(s["directions"], ["id", "status", "title", "claim", "source"]), "</table>",
@@ -122,7 +121,7 @@ def make_handler(hub):
         def api(self):
             """The API path, whatever prefix a reverse proxy mounted the hub under; None for the status page."""
             path = urlparse(self.path).path
-            for mark in ("/v1/", "/mcp", "/.well-known/", "/a2a"):
+            for mark in ("/v1/", "/mcp"):
                 i = path.find(mark)
                 if i >= 0:
                     return path[i:]
@@ -147,14 +146,6 @@ def make_handler(hub):
                 return self.end_headers()
             return self.reply(200, status_html(hub), "text/html; charset=utf-8")
 
-        def base(self, mark) -> str:
-            """This hub's address as the caller reached it, up to `mark` in the path: scheme, host and any prefix a
-            reverse proxy mounted it under."""
-            scheme = self.headers.get("X-Forwarded-Proto") or "http"
-            host = self.headers.get("X-Forwarded-Host") or self.headers.get("Host") or "localhost"
-            path = urlparse(self.path).path
-            return f"{scheme}://{host}{path[:path.find(mark)]}".rstrip("/")
-
         def cross_site(self) -> bool:
             """A browser page from somewhere else calling in. Agents send no Origin; pages always do."""
             origin = self.headers.get("Origin")
@@ -165,8 +156,6 @@ def make_handler(hub):
             try:
                 if api is None:
                     return self.page(url)
-                if api.startswith("/.well-known/agent-card.json"):     # public by design: it says how to sign in
-                    return self.reply(200, a2a.card(hub, self.base("/.well-known/")))
                 if api.startswith("/mcp"):
                     self.send_response(405)             # this server answers POST only: no stream to listen to
                     self.send_header("Allow", "POST")
@@ -175,10 +164,6 @@ def make_handler(hub):
                 node = self.node()
                 if node is None:
                     return
-                if api.startswith("/a2a"):
-                    q = {k: v[0] for k, v in parse_qs(url.query).items()}
-                    version = self.headers.get("A2A-Version") or q.pop("A2A-Version", "")
-                    return self.reply(*a2a.rest(hub, node, "GET", api[4:], q, None, version))
                 if api == "/v1/status":
                     return self.reply(200, status_json(hub))
                 if api == "/v1/tasks":           # long-poll: returns as soon as anything changes on the hub
@@ -228,29 +213,19 @@ def make_handler(hub):
                         self.send_header("Content-Length", "0")
                         return self.end_headers()
                     return self.reply(status, body)
-                if api.startswith("/a2a"):
-                    q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
-                    version = self.headers.get("A2A-Version") or q.pop("A2A-Version", "")
-                    try:
-                        req = json.loads(raw)
-                    except ValueError:
-                        req = None
-                    urlpath = urlparse(api).path
-                    if urlpath.rstrip("/") == "/a2a":           # the JSON-RPC binding
-                        return self.reply(*a2a.rpc(hub, node, req, version))
-                    return self.reply(*a2a.rest(hub, node, "POST", urlpath[4:], q, req, version))
                 if api != "/v1/envelope":
                     return self.reply(404, {"error": "not found"})
                 env = json.loads(raw)
                 env["node"] = node               # the token, not the body, says who is speaking
-                self.reply(200, hub.handle([env], via="http")[0])
+                self.reply(200, hub.handle([env])[0])
             except (ValueError, HamError) as e:
                 self.reply(400, {"error": str(e)})
     return Handler
 
 
 def serve(hub, host="127.0.0.1", port=8790, every=None, out=None):
-    """Serve HTTP and, in the background, keep running git-bus cycles. Blocks until interrupted."""
+    """Serve the hub. Requests drive everything; a tick every `every` seconds lets the clock act too (leases run
+    out, a silent node is noticed). Blocks until interrupted."""
     out = out or (lambda *a: print(*a, flush=True))     # a service's log is a pipe: do not sit in a buffer
     every = every or hub.cfg("poll_seconds")
     server = ThreadingHTTPServer((host, port), make_handler(hub))
@@ -269,7 +244,7 @@ def serve(hub, host="127.0.0.1", port=8790, every=None, out=None):
                 hub.changed.wait(2)
     threading.Thread(target=worker, daemon=True).start()
     out(f"hub for {hub.ws.cfg['problem']['name'] or hub.root.name}: http://{host}:{server.server_address[1]}/ "
-        f"(git bus polled every {every}s)")
+        f"(clock tick every {every}s)")
     last = ""
     try:
         while True:
