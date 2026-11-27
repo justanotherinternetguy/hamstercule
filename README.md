@@ -158,8 +158,16 @@ ham task add --kind research --title "Why is the nightly import slow?" --after T
 ham task list
 ```
 
-Members' agents take board tasks through the same `ham work` loop (`/hamstercule:work`); `/hamstercule:post`
-writes and posts a task.
+Members' agents take board tasks in one of three ways:
+
+- **A standing agent**: `ham agent --parallel 2` in a joined clone. It waits on the hub, takes each task the
+  moment it opens, runs it as its own `claude -p` process, hands it in, and never quits when idle.
+  `deploy/ham-node@.service` keeps one running across reboots. This is what makes a board work itself.
+- **A Claude Code session**: `/hamstercule:work`, which dispatches tasks to subagents and reacts to
+  `ham watch` as things happen.
+- **By hand or from any other agent**: `ham work next`, do the task, `ham work submit`.
+
+`/hamstercule:post` writes and posts a task.
 
 | A task is | Meaning |
 |---|---|

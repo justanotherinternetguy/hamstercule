@@ -311,6 +311,46 @@ class Board(unittest.TestCase):
         self.assertEqual({x["state"] for x in st["items"].values()}, {"completed"})
         self.assertIn("def sub", t.main())
 
+    def test_standing_agents_work_the_board_with_nobody_driving(self):
+        t = self.team()
+        alice, bob = t.nodes["alice"], t.nodes["bob"]
+        stop, said = threading.Event(), []
+        self.addCleanup(stop.set)
+        act = lambda task: fake_agent.act(task["prompt_file"][:-3] + ".json", {"worker": {"T003": {"append": {"calc.py": MUL}}}})
+        agents = [threading.Thread(target=n.serve, kwargs=dict(parallel=2, agent=act, out=said.append, stop=stop))
+                  for n in (alice, bob)]
+        for a in agents:
+            a.start()                                           # both stand by; the board is empty
+        time.sleep(1.5)
+        calls, real = [], t.hub.handle
+
+        def counting(*a, **k):
+            calls.append(time.time())
+            return real(*a, **k)
+        t.hub.handle = counting
+        time.sleep(3)
+        self.assertLessEqual(len(calls), 2)                     # standing by costs the hub nothing
+        alice.share("problem", "is add commutative for floats?", summary="Worth one paragraph with evidence.")
+        t.post("explain add", kind="research")                  # a person posts one task; a shared problem waits
+        t.post("add mul", check="tests")
+        t.hub.handle([])
+        deadline = time.time() + 90
+        settled = lambda st: len(st["items"]) >= 4 and all(x["state"] in SETTLED for x in st["items"].values())
+        while not settled(t.board()) and time.time() < deadline:
+            time.sleep(0.5)
+        stop.set()
+        for a in agents:
+            a.join(30)
+        st = t.board()
+        self.assertTrue(settled(st), board.text(t.ws, st) + "\n" + "\n".join(said))
+        kinds = sorted(board.descriptor(t.ws, i)["kind"] for i in st["items"])
+        self.assertEqual(kinds, ["do", "research", "research", "triage"])       # the shared problem became a task
+        for i, x in st["items"].items():
+            if x.get("reviews"):
+                self.assertNotEqual(x["reviews"][-1]["by"], x["by"], i)         # and nobody reviewed their own
+        self.assertIn("def mul", t.main())
+        self.assertTrue(any("handed in" in line for line in said))
+
     def test_without_a_sandbox_the_hub_runs_nothing_and_says_so(self):
         t = self.team(wrap="")
         ran = []

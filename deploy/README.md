@@ -58,6 +58,21 @@ cd ~/ham-hub/<run>
 
 Send the person `.hamstercule/local/JOIN-<name>.md` over a private channel. It holds their token.
 
+## A standing agent on a member's machine
+
+A node can run as a service too, so that the board is worked without anyone starting a session:
+
+```sh
+mkdir -p ~/ham-node && git clone <project url> ~/ham-node/<run> && cd ~/ham-node/<run>
+~/hamstercule/bin/ham join --name <name> --hub <address> --token <token>
+cp ~/hamstercule/deploy/ham-node@.service ~/.config/systemd/user/ && systemctl --user daemon-reload
+systemctl --user enable --now ham-node@<run>
+```
+
+It takes tasks as they open and runs each as an unattended `claude -p` process with the flags under `[drive]` in
+the run's `config.toml`. Those agents run commands in task worktrees, so give the service a user, or a container,
+you are willing to give them. `HAM_PARALLEL` in `~/ham-node/<run>.env` sets how many tasks it works on at once.
+
 ## Day to day
 
 | To | Run, in the hub's clone |

@@ -92,5 +92,7 @@ The run's guarantees depend on these, on every node.
 
 ## Unattended
 
-`ham work run --wait 60` is the same loop without a session: each task becomes a `claude -p` process, configured
-under `[drive]` in the run's `config.toml`. It stops when the run is over or nothing has opened for an hour.
+`ham agent --parallel 2` is the same loop without a session, and it does not stop: it waits on the hub, takes each
+task as it opens, and runs it as a `claude -p` process configured under `[drive]` in the run's `config.toml`.
+Offer it when the user wants the board worked while they are away (`deploy/ham-node@.service` keeps it running).
+`ham work run --wait 60` is the one-at-a-time version that stops when nothing has opened for an hour.

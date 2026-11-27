@@ -671,6 +671,19 @@ def cmd_watch(args):
     return 0
 
 
+def cmd_agent(args):
+    from . import node as nodemod
+    n = nodemod.Node(nodemod.find_node(args.C))
+    emit = lambda line: print(line, flush=True)
+    emit(f"{n.cfg['name']}: standing by for work from {n.cfg['hub']}, up to {args.parallel} task(s) at once")
+    try:
+        done = n.serve(parallel=args.parallel, out=emit, idle=args.idle * 60 if args.idle else None)
+    except KeyboardInterrupt:
+        done = 0
+    emit(f"stopped after {done} task(s)")
+    return 0
+
+
 def cmd_notes(args):
     from . import node as nodemod
     n = nodemod.Node(nodemod.find_node(args.C))
@@ -881,6 +894,9 @@ def main(argv=None) -> int:
     p.add_argument("--every", type=int, help="seconds between heartbeats (default: what the hub suggests)")
     p.add_argument("--idle", type=int, help="stop after this many seconds with nothing held and nothing heard")
     p.add_argument("--if-joined", action="store_true", help="exit quietly when this is not a joined clone")
+    p = add("agent", cmd_agent, "a standing agent: take work as it opens and run each task unattended, until stopped")
+    p.add_argument("--parallel", type=int, default=2, help="tasks to work on at once")
+    p.add_argument("--idle", type=float, metavar="MINUTES", help="stop after this long with nothing to do (default: never)")
     p = add("notes", cmd_notes, "notes left on the board task(s) this node holds since they were last read")
     p.add_argument("task", nargs="?")
     p.add_argument("--peek", action="store_true")

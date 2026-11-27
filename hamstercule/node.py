@@ -194,7 +194,9 @@ class Node:
             time.sleep(min(seconds, 20))    # the hub is restarting or out of reach: try again shortly
             return True
 
-    def ask(self, n=1) -> dict:
+    def ask(self, n=1, skip=()) -> dict:
+        """One request for work. `skip` names tasks already being worked on in this process: their worktrees are
+        left alone."""
         reply = self.send("want", {"n": n})
         if not reply.get("ok"):
             raise HamError(reply.get("error", "the hub refused"))
@@ -208,7 +210,7 @@ class Node:
         if not all(held.values()):          # only a new lease needs the hub's state brought here
             self.sync()
             self.materialise(self.dir / "state", clean=True)
-        out = [self.prepare(l, held[t]) for t, l in leases.items()]
+        out = [self.prepare(l, held[t]) for t, l in leases.items() if t not in skip]
         return {"tasks": out, "reason": reply.get("reason", ""), "status": reply.get("status"),
                 "unqualified": reply.get("qualified") is False}
 
@@ -333,6 +335,71 @@ class Node:
                 out("  submitted" + (" (waiting for the hub to pick it up)" if res.get("pending") else ""))
             done += 1
         return done
+
+    def serve(self, parallel=2, agent=None, out=print, stop=None, idle=None) -> int:
+        """A standing agent: take work the moment it opens, run each task as its own agent, hand it in, keep
+        going. It waits on the hub when there is nothing to do and does not quit, so the board is worked without
+        anyone starting a session. With `idle` (seconds) it stops after that long with nothing held."""
+        running, done, guard = {}, [0], threading.Lock()
+        stop = stop or threading.Event()
+
+        def work(t):
+            try:
+                res = {}
+                for attempt in (1, 2):
+                    (agent or self.headless)(t)
+                    res = self.submit(t["id"])      # on invalid output it appends the problems to the prompt file
+                    if res.get("ok") or not res.get("problems") or attempt == 2:
+                        break
+                if res.get("ok"):
+                    out(f"{t['id']} handed in")
+                else:
+                    out(f"{t['id']} could not be handed in: {res.get('error')} {res.get('problems', '')}")
+                    if t["id"] in self.cfg["leases"]:
+                        self.release(t["id"])
+            except Exception as e:                  # one task going wrong must not stop the others
+                out(f"{t['id']} failed on this node: {type(e).__name__}: {e}")
+                try:
+                    self.release(t["id"])
+                except Exception:
+                    pass
+            finally:
+                with guard:
+                    running.pop(t["id"], None)
+                    done[0] += 1
+
+        beat_at, quiet_since = 0.0, time.time()
+        while not stop.is_set():
+            with guard:
+                busy = set(running)
+            try:
+                if busy and time.time() - beat_at >= self.beat_every:
+                    self.beat()
+                    beat_at = time.time()
+                if len(busy) >= parallel:
+                    stop.wait(2)
+                    continue
+                got = self.ask(parallel, skip=busy)
+                fresh = [t for t in got["tasks"] if t["id"] not in busy]
+            except HamError as e:
+                out(f"hub out of reach ({e}); trying again")
+                stop.wait(15)
+                continue
+            for t in fresh:
+                th = threading.Thread(target=work, args=(t,), daemon=True)
+                with guard:
+                    running[t["id"]] = th
+                out(f"{t['id']} ({t['role']}) started in {t['worktree']}")
+                th.start()
+            if fresh or busy:
+                quiet_since = time.time()
+            elif idle is not None and time.time() - quiet_since >= idle:
+                break
+            if not fresh:                           # nothing new: wait until the hub says something opened
+                self.idle(20 if idle is None else max(0.0, min(20, idle)))
+        for th in list(running.values()):
+            th.join(timeout=5)
+        return done[0]
 
     def headless(self, t):
         ws = Workspace(t["worktree"])

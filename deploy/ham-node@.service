@@ -1,0 +1,30 @@
+# A standing Hamstercule agent for one joined clone, as a systemd user service.
+#
+#   instance name = the directory under ~/ham-node/ that holds the joined clone of the project
+#   ~/ham-node/<instance>.env may set HAM_PARALLEL (tasks at once, default 2) and HAM_BIN
+#
+# Join first, by hand:  cd ~/ham-node/<instance> && ham join --name … --hub … --token …
+# Install:  cp ham-node@.service ~/.config/systemd/user/ && systemctl --user daemon-reload
+# Start:    systemctl --user enable --now ham-node@<instance>
+# Survive logout and reboot:  sudo loginctl enable-linger $USER
+# Logs:     journalctl --user -u ham-node@<instance> -f
+#
+# It takes tasks as they open and runs each as its own `claude -p` process, configured under [drive] in the run's
+# config.toml. Those agents run commands unattended in task worktrees: run this as a user, or in a container,
+# that you are willing to give them.
+
+[Unit]
+Description=Hamstercule agent (%i)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=%h/ham-node/%i
+Environment=HAM_PARALLEL=2 HAM_BIN=%h/hamstercule/bin/ham
+EnvironmentFile=-%h/ham-node/%i.env
+ExecStart=/bin/sh -c 'exec "$HAM_BIN" agent --parallel "$HAM_PARALLEL"'
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=default.target
