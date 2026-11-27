@@ -58,13 +58,27 @@ class Node:
             self.save()
 
     # ---- reading the hub's state ------------------------------------------
-    def sync(self):
-        git(self.proj, "fetch", "-q", "--no-tags", self.cfg["remote"], "+refs/heads/ham/state:refs/ham/state",
-            "+refs/heads/ham/champion:refs/ham/champion", "+refs/heads/ham/draft/*:refs/ham/draft/*",
-            "+refs/heads/ham/main*:refs/ham/main*", "+refs/heads/ham/try/*:refs/ham/try/*", check=False, timeout=NET)
-        if rev(self.proj, "refs/ham/state") is None:
-            raise HamError(f"no shared run on remote {self.cfg['remote']!r} (ham/state is missing): "
-                           "has the hub run `ham hub init`, and can you fetch from the remote?")
+    def sync(self, gen=0, wait=90):
+        """Bring the hub's published state and refs here. With `gen`, wait until the state the hub spoke of has
+        been published: the hub answers before it pushes."""
+        deadline = time.time() + wait
+        while True:
+            git(self.proj, "fetch", "-q", "--no-tags", self.cfg["remote"], "+refs/heads/ham/state:refs/ham/state",
+                "+refs/heads/ham/champion:refs/ham/champion", "+refs/heads/ham/draft/*:refs/ham/draft/*",
+                "+refs/heads/ham/main*:refs/ham/main*", "+refs/heads/ham/try/*:refs/ham/try/*", check=False, timeout=NET)
+            if rev(self.proj, "refs/ham/state") is None:
+                raise HamError(f"no shared run on remote {self.cfg['remote']!r} (ham/state is missing): "
+                               "has the hub run `ham hub init`, and can you fetch from the remote?")
+            try:
+                have = int(git(self.proj, "show", f"refs/ham/state:{WS}/gen", check=False) or 0)
+            except ValueError:
+                have = 0
+            if have >= gen:
+                return
+            if time.time() > deadline:
+                raise HamError(f"the hub has not published what it told this node about within {wait}s (it is at "
+                               f"generation {have}, the task needs {gen}): is the hub able to push to the remote?")
+            time.sleep(0.5)
 
     def state_json(self, rel, default=None):
         out = git(self.proj, "show", f"refs/ham/state:{WS}/{rel}", check=False)
@@ -208,7 +222,7 @@ class Node:
                 self.unlink(t)
         held = {t: (before.get(t) or {}).get("lease") == l["lease"] for t, l in leases.items()}
         if not all(held.values()):          # only a new lease needs the hub's state brought here
-            self.sync()
+            self.sync(reply.get("gen", 0))
             self.materialise(self.dir / "state", clean=True)
         out = [self.prepare(l, held[t]) for t, l in leases.items() if t not in skip]
         return {"tasks": out, "reason": reply.get("reason", ""), "status": reply.get("status"),

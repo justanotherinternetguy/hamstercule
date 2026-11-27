@@ -269,6 +269,7 @@ def serve(hub, host="127.0.0.1", port=8790, every=None, out=None):
     server = ThreadingHTTPServer((host, port), make_handler(hub))
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()
+    hub.start_publisher(out)            # requests write files; this thread commits and pushes a moment later
     hub.inline = False                  # merging, checking and landing board tasks gets a thread of its own:
 
     def worker():                       # a check can take minutes and no request should wait for it
@@ -301,4 +302,8 @@ def serve(hub, host="127.0.0.1", port=8790, every=None, out=None):
         pass
     finally:
         server.shutdown()
+        try:                            # leave nothing unpublished behind
+            hub.publish()
+        except Exception as e:
+            out(f"could not publish on the way out: {e}")
     return server

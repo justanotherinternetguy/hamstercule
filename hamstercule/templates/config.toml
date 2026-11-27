@@ -53,6 +53,8 @@ verifier_minutes = 20
 # beat_minutes = 15            # once a node has sent a heartbeat for a lease (`ham work watch`, `ham work run`),
 #                              # the lease lapses this long after the last one, without counting as abandoned
 # max_file_mb = 20             # largest file a submission may carry
+# publish_seconds = 2          # `ham hub serve` commits and pushes the state this long after a change, in the
+#                              # background; requests themselves never wait for git
 # poll_seconds = 30            # how often `ham hub serve` reads the git bus
 # setup_cmd = ""               # run in a member's clone when they join (fetch data, build)
 # max_leases = 4               # tasks all of one owner's nodes may hold at once

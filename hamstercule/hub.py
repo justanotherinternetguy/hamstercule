@@ -98,8 +98,15 @@ class Hub:
         self.version = 0
         self.changed = threading.Condition()
         self.clock = lambda: int(time.time())   # the only clock that decides lease expiry; tests replace it
-        self.pushed, self.push_error, self.published = None, "", None
+        self.pushed, self.push_error = None, ""
         self.events = Events(self.ws.p("events.jsonl"))
+        self.deferred = False                   # `serve` sets this: requests then never commit or push; a
+        self.dirty = threading.Event()          # publisher thread does, a moment after a change
+        self.sig = None
+        try:
+            self.gen = int(self.ws.p("gen").read_text())
+        except (OSError, ValueError):
+            self.gen = 0
         self.check_runner = board.run_check     # tests replace it
         self.inline = True                      # do the slow work (merge, check, land) inside handle(); `serve`
         self.busy = threading.Lock()            # turns this off and gives it a thread of its own
@@ -554,23 +561,63 @@ class Hub:
     def publish(self, turn=None, push=True):
         """Save the turn, commit the workspace to ham/state, let each workflow move its own refs, push."""
         turn = turn or Turn(self)
+        self.settle(turn)
+        self.commit_state(turn)
+        if push:
+            self.push()
+        return rev(self.root, STATE)
+
+    def settle(self, turn) -> bool:
+        """Save a turn to disk and say whether anything a member could see changed. Each such change gets the
+        next generation number, written into the workspace, so a node can tell when what it was told about has
+        been published."""
         index = self.ws.p("local", "index")
         index.parent.mkdir(parents=True, exist_ok=True)
         for f, st in turn.tables():
             f.publish(self, st, index)
         turn.save()
+        h = hashlib.sha1(json.dumps([turn.st, turn.team], sort_keys=True, default=str).encode())
+        try:
+            sig = (self.ws.p("events.jsonl").stat().st_size, h.hexdigest())
+        except OSError:
+            sig = (0, h.hexdigest())
+        if sig == self.sig:
+            return False
+        self.sig, self.gen = sig, self.gen + 1
+        self.ws.write_text(self.ws.p("gen"), str(self.gen))
+        return True
+
+    def commit_state(self, turn):
+        """Commit the workspace to ham/state. The index is kept between calls, so only what changed is hashed."""
+        index = self.ws.p("local", "index.state")
+        index.parent.mkdir(parents=True, exist_ok=True)
         env = {"GIT_INDEX_FILE": str(index), **IDENT}
-        index.unlink(missing_ok=True)
         git(self.root, "add", "-f", "-A", "--", WS,
             *[f":(exclude){WS}/{x}" for x in UNPUBLISHED], ":(exclude)*.tmp", env=env)
         tree, parent = git(self.root, "write-tree", env=env), rev(self.root, STATE)
         if not parent or git(self.root, "rev-parse", f"{parent}^{{tree}}") != tree:
             commit = git(self.root, "commit-tree", tree, *(["-p", parent] if parent else []), "-m",
-                         "; ".join(f.label(st) for f, st in turn.tables()), env=env)
+                         f"gen {self.gen}: " + "; ".join(f.label(st) for f, st in turn.tables()), env=env)
             git(self.root, "update-ref", STATE, commit)
-        if push:
-            self.push()
-        return rev(self.root, STATE)
+
+    def start_publisher(self, out=None):
+        """From now on requests only write files. This thread commits and pushes the state shortly after a
+        change: git, and the network, are off the request path."""
+        self.deferred = True
+
+        def loop():
+            while True:
+                self.dirty.wait()
+                time.sleep(self.cfg("publish_seconds"))
+                self.dirty.clear()
+                try:
+                    with self.ws.lock():
+                        self.commit_state(Turn(self))
+                    self.push()
+                except Exception as e:
+                    if out:
+                        out(f"publishing failed: {type(e).__name__}: {e}")
+        threading.Thread(target=loop, daemon=True).start()
 
     def push(self):
         """Send the hub's refs to the shared remote, if they moved. A failure is recorded, not raised: the run
@@ -641,12 +688,19 @@ class Hub:
             for i, env in enumerate(envelopes):
                 if env.get("type") == "want":
                     replies[i] = self.apply(turn, env, now)
-            state = self.publish(turn, push=False)
-        if push:
+            changed = self.settle(turn)
+            if not self.deferred:
+                self.commit_state(turn)
+        if self.deferred:
+            if changed:
+                self.dirty.set()
+        elif push:
             self.push()
-        with self.changed:                      # wake waiters only when something they can see changed: a request
-            if state != self.published:         # that granted nothing must not set every idle node asking again
-                self.published = state
+        for i, env in enumerate(envelopes):     # a node given a task waits until this generation is published
+            if env.get("type") == "want" and replies[i].get("ok"):
+                replies[i]["gen"] = self.gen
+        if changed:                             # wake waiters only when something they can see changed: a request
+            with self.changed:                  # that granted nothing must not set every idle node asking again
                 self.version += 1
                 self.changed.notify_all()
         return [replies[i] for i in range(len(envelopes))]

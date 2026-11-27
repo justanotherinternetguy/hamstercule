@@ -351,6 +351,42 @@ class Board(unittest.TestCase):
         self.assertIn("def mul", t.main())
         self.assertTrue(any("handed in" in line for line in said))
 
+    def test_a_serving_hub_answers_without_touching_git_and_publishes_a_moment_later(self):
+        from hamstercule import gitio
+        t = self.team()
+        t.hub.ws.cfg["team"]["publish_seconds"] = 0.3
+        t.hub.start_publisher()                                 # as `ham hub serve` does
+        alice, bob = t.nodes["alice"], t.nodes["bob"]
+        a = t.post("add mul", check="tests")
+        t.hub.handle([], now=t.clock)
+        calls, real = [], gitio.subprocess.run
+
+        def counting(cmd, *x, **k):
+            calls.append(cmd[1] if isinstance(cmd, list) and cmd[:1] == ["git"] else None)
+            return real(cmd, *x, **k)
+        gitio.subprocess.run = counting
+        self.addCleanup(setattr, gitio.subprocess, "run", real)
+        time.sleep(1)
+        calls.clear()
+        t0 = time.time()
+        for i in range(20):
+            self.assertTrue(alice.message("team", f"note {i}")["ok"])
+            alice.send("ping", {})
+            bob.events()
+        burst = time.time() - t0
+        in_requests = [c for c in calls if c]
+        self.assertLess(len(in_requests), 25, in_requests)     # 60 requests: a few publishes, not ten git calls each
+        self.assertNotIn("push", in_requests[:1])
+        time.sleep(1.2)
+        self.assertIn("note 19", sh(t.remote, "show", "ham/state:.hamstercule/messages/team.jsonl"))    # published
+        self.assertLess(burst, 6)
+        # a node given a task waits for the publish that carries it, then works as before
+        st = t.go({"worker": {a: {"append": {"calc.py": MUL}}}})
+        self.assertEqual(st["items"][a]["state"], "completed")
+        time.sleep(1.2)
+        self.assertIn("def mul", t.main())
+        self.assertGreater(int(sh(t.remote, "show", "ham/state:.hamstercule/gen")), 5)
+
     def test_without_a_sandbox_the_hub_runs_nothing_and_says_so(self):
         t = self.team(wrap="")
         ran = []
