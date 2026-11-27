@@ -122,12 +122,13 @@ def act(sidecar, scenario=None):
                             "statement": f"In round {e['round']} slot {e['slot']} it was verified that: {e['summary']} holds for the toy quadratic.",
                             "conditions": "toy quadratic objective, three coordinates",
                             "evidence": [e["draft"]], "sources": [f"{R}/{e['slot']}:C1"],
-                            "excludes": [e["direction"]] if neg else []})
+                            "excludes": [e["direction"]] if neg else [], **sc.get("audit_extra", {})})
         jdump(out["audit"], {"entries": entries[:6]})
 
     elif role == "ledger_verifier":
         bad = sc.get("lverify", {}).get(f"{R}.A{ctx['n']}") == "reject"
-        jdump(out["verdict"], {"verdict": "reject" if bad else "confirm", "reason": "checked the evidence in isolation"})
+        jdump(out["verdict"], {"verdict": "reject" if bad else "confirm", "reason": "checked the evidence in isolation",
+                               **({"basis": sc["lverify_basis"]} if sc.get("lverify_basis") else {})})
 
     elif role == "advisor":
         jdump(out["advice"], {"patterns": [{"pattern": "claimed scores drift from gate scores", "evidence": [R]}],

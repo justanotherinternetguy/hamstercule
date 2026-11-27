@@ -39,7 +39,18 @@ it holds (data, settings, scale, version). Give the evidence as paths and comman
      "conditions": "the scope in which it was verified",
      "evidence": ["path or command", "path or command"],
      "sources": ["{{R}}/P1:C2"],
+     "claim_type": "reproduced | interpretive",
+     "supersedes": [],
      "excludes": []}
   ]
 }
 ```
+
+`claim_type` says how the entry is known. `reproduced`: a verifier re-ran the evidence and got this number or
+outcome. `interpretive`: it rests on judgement (an explanation, a cause, a comparison of approaches), however
+well argued. When in doubt it is interpretive. Later agents treat a reproduced entry as established and an
+interpretive one as a lead, so a judgement labelled as a reproduction misleads every round after this one.
+
+`supersedes` lists ledger entries (`E007`) that this entry corrects or replaces, when this round's verified work
+shows an existing entry to be wrong or too narrow. The old entry stays in the ledger, marked as superseded. Leave
+it empty unless a verifier confirmed the contradiction.

@@ -316,12 +316,18 @@ class Hub:
     def on_idea(self, turn, node, body, now):
         if not (body.get("title") and body.get("claim")):
             return {"ok": False, "error": "an idea needs a title and a claim"}
+        import difflib
         ideas = self.ws.read_jsonl(self.ws.p("ideas.jsonl"))
+        said = f"{body['title']} {body['claim']}".lower()
+        near = [i["id"] for i in ideas if difflib.SequenceMatcher(
+            None, said, f"{i['title']} {i['claim']}".lower()).ratio() > 0.8]
+        near += [d["id"] for d in self.ws.directions().values() if difflib.SequenceMatcher(
+            None, body["claim"].lower(), str(d.get("claim", "")).lower()).ratio() > 0.8]
         iid = engine.next_id("I", [i["id"] for i in ideas])
         self.ws.append_jsonl(self.ws.p("ideas.jsonl"), {
             "id": iid, "node": node, "kind": body.get("kind") or "direction", "title": body["title"],
             "claim": body["claim"], "why": body.get("why", ""), "evidence": body.get("evidence", ""), "t": now})
-        return {"ok": True, "id": iid}
+        return {"ok": True, "id": iid, **({"similar": near} if near else {})}
 
     def on_post(self, turn, node, body, now):
         """A member puts a task on the board. Without the `post` role it waits for a person to approve it."""

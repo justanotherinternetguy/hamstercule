@@ -83,6 +83,17 @@ These are rules of `ham`, not requests in a prompt.
 - **The ledger has one door.** Entries come from the auditor, re-verified in isolation, or from the human
   (`ham ledger add`, recorded as such). Only a ledger dead end can exclude a direction, and a plan that assigns
   an excluded direction is refused.
+- **The ledger says how each entry is known.** `checked`: the harness's own evaluator established it.
+  `reproduced`: the auditor said a verifier re-ran it and the ledger verifier re-ran it too. `interpretive`:
+  anything else that passed verification, which later agents are told to treat as a lead. `vouched`: a person
+  said so. A label cannot be claimed upward: the harness assigns `checked` itself, and `reproduced` needs both
+  agents to say so. Each entry also records the owners who produced and who verified it, and whether that was a
+  self-check.
+- **A verdict covers the wording it was given.** If a proposed entry's text changes after its verifier saw it,
+  the verdict is void and the entry does not enter.
+- **Nothing in the ledger is deleted.** An entry that turns out wrong is superseded by a new one (from the
+  auditor, re-verified, or `ham ledger add --supersedes E007`); the old one stays, marked, and leaves the index
+  that agents load. A direction that only an overturned dead end had excluded is open again.
 - **Stalls force reading.** After `budget.stall_rounds` rounds without a better champion, a plan is refused
   unless it dispatches a targeted literature review.
 - **Malformed output is retried, then failed.** Each task ends with `ham check <task>`; `ham step` re-issues a task

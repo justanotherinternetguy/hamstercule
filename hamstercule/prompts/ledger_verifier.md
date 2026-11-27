@@ -25,5 +25,9 @@ Confirm only if you would let every later prover build on it unchecked. Otherwis
 
 ```json
 {"verdict": "confirm | reject", "reason": "what you checked and what you found",
+ "basis": "reran | read",
  "checks": [{"what": "…", "how": "…", "result": "pass | fail | not_checked"}]}
 ```
+
+`basis` is `reran` only if you re-executed the evidence yourself and got the stated result; otherwise `read`. An
+entry confirmed on reading alone is recorded as resting on judgement, which is the honest label for it.

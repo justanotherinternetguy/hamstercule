@@ -1,4 +1,5 @@
 """End-to-end tests of the harness state machine, with scripted agents in place of LLMs."""
+import io
 import json
 import os
 import subprocess
@@ -353,7 +354,7 @@ class Flow(unittest.TestCase):
     def test_headless_driver(self):
         ws = make_repo(self.tmp.name, rounds=2)
         ws.cfg["drive"].update(claude=f"{sys.executable} {HERE / 'fake_agent.py'}", concurrency=3, args=[])
-        v = drive.drive(ws, out=open(os.devnull, "w"))
+        v = drive.drive(ws, out=io.StringIO())
         self.assertEqual(v["status"], "done")
         self.assertAlmostEqual(ws.state()["champion"]["score"], -38 * 0.25 ** 2)
         self.assertTrue(ws.p("logs", "R001.prove.P1.1.json").exists())
@@ -393,6 +394,88 @@ class Gate(unittest.TestCase):
         self.assertFalse(gate.better(2, 2, "min"))
         self.assertTrue(gate.better(5, None, "min"))
         self.assertFalse(gate.better(None, 1, "max"))
+
+
+class Knowledge(unittest.TestCase):
+    """What the ledger records about each entry: how it is known, by whom, and what it replaced."""
+    NEG = {"prover": {"R001.P3": "negative"}}
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_how_an_entry_is_known_is_recorded_and_never_overstated(self):
+        ws = make_repo(self.tmp.name, rounds=1)
+        run(ws, self.NEG)
+        led = ws.ledger()
+        kinds = {e["kind"]: e for e in led}
+        self.assertEqual(kinds["result"]["claim_type"], "checked")          # the harness's own gate scored it
+        self.assertEqual(kinds["dead_end"]["claim_type"], "interpretive")   # nobody said it was re-run
+        self.assertTrue(all(len(e["wording"]) == 16 for e in led))
+        text = ws.p("ledger.md").read_text()
+        self.assertIn("## Index", text)
+        self.assertIn(f"- {kinds['result']['id']} [result, checked]", text)
+        self.assertIn("How it is known: interpretive", text)
+
+    def test_reproduced_needs_both_the_auditor_and_a_verifier_who_reran_it(self):
+        for basis, want in (("reran", "reproduced"), ("read", "interpretive"), (None, "interpretive")):
+            with tempfile.TemporaryDirectory() as tmp:
+                ws = make_repo(tmp, rounds=1)
+                run(ws, {**self.NEG, "audit_extra": {"claim_type": "reproduced"}, "lverify_basis": basis})
+                dead = next(e for e in ws.ledger() if e["kind"] == "dead_end")
+                self.assertEqual(dead["claim_type"], want, basis)
+                gated = next(e for e in ws.ledger() if e["kind"] == "result")
+                self.assertEqual(gated["claim_type"], "checked")            # a label cannot outrank the gate
+
+    def test_a_verdict_is_void_if_the_wording_changes_after_it(self):
+        ws = make_repo(self.tmp.name, rounds=1)
+        v = run(ws, until=lambda v: v["phase"] == "ledger_verify" and v["tasks"])
+        for t in v["tasks"]:
+            fake_agent.act(t["prompt_file"][:-3] + ".json")                 # every entry is confirmed as shown
+        audit = ws.p("rounds", "R001", "audit.json")
+        a = json.loads(audit.read_text())
+        told = a["entries"][0]["statement"]
+        a["entries"][0]["statement"] = told + " It also holds for every other objective."
+        audit.write_text(json.dumps(a))
+        run(ws)
+        statements = [e["statement"] for e in ws.ledger()]
+        self.assertFalse(any("every other objective" in x for x in statements))
+        self.assertEqual(len(statements), len(a["entries"]) - 1)            # the untouched entries went in
+        outcome = json.loads(ws.p("rounds", "R001", "ledger_outcome.json").read_text())
+        self.assertIn("wording changed", outcome[0]["reason"])
+
+    def test_an_entry_is_superseded_not_deleted_and_an_overturned_dead_end_reopens_its_direction(self):
+        ws = make_repo(self.tmp.name, rounds=1)
+        run(ws, self.NEG)
+        dead = next(e for e in ws.ledger() if e["kind"] == "dead_end")
+        self.assertEqual(ws.directions()["D2"]["excluded_by"], dead["id"])
+        with self.assertRaises(HamError):
+            engine.ledger_add(ws, "fact", "x" * 50, "", [], supersedes=["E999"])
+        new = engine.ledger_add(ws, "fact", "Random x does beat the champion once the draw count passes ten thousand.",
+                                "toy quadratic", ["notes/rerun.log"], supersedes=[dead["id"]])
+        led = ws.ledger()
+        self.assertEqual(len(led), len([e for e in led]))                   # nothing was removed
+        self.assertIn(dead["id"], [e["id"] for e in led])
+        self.assertEqual(engine.superseded(led), {dead["id"]: new})
+        d2 = ws.directions()["D2"]
+        self.assertEqual((d2["status"], d2["reopened_by"]), ("open", new))
+        self.assertNotIn("excluded_by", d2)
+        text = ws.p("ledger.md").read_text()
+        self.assertIn(f"### {dead['id']} (superseded by {new})", text)
+        self.assertNotIn(f"- {dead['id']} [", text)                         # gone from the index agents load
+        self.assertIn(f"- {new} [fact, vouched]", text)
+        self.assertEqual(engine.near("random x does beat the champion once the draw count passes ten thousand", led), [new])
+
+    def test_an_audit_cannot_invent_a_claim_type_or_supersede_a_missing_entry(self):
+        for extra, needle in (({"claim_type": "proven"}, "claim_type"), ({"supersedes": ["E777"]}, "no ledger entry")):
+            with tempfile.TemporaryDirectory() as tmp:
+                ws = make_repo(tmp, rounds=1)
+                run(ws, {"audit_extra": extra})
+                self.assertIn("R001.audit", ws.state()["failed"])
+                self.assertEqual(ws.ledger(), [])                           # fail closed: nothing entered
+                problems = [p for e in ws.read_jsonl(ws.p("events.jsonl")) if e["event"] == "task_failed"
+                            for p in e["problems"]]
+                self.assertTrue(any(needle in p for p in problems), problems)
 
 
 class OldLayout(unittest.TestCase):

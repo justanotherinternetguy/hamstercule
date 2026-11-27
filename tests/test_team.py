@@ -136,6 +136,17 @@ class Shared(unittest.TestCase):
         for task, who in checks:
             r, _, slot = task.split(".")[:3]
             self.assertNotEqual(who, prover[f"{r}.prove.{slot}"], task)
+        # every ledger entry says who produced it and who verified it, by owner
+        led = t.ws.ledger()
+        self.assertGreaterEqual(len(led), 2)
+        for e in led:
+            v, made = e["verifier"], {w["owner"] for w in e["produced_by"]}
+            self.assertIn(v["node"], t.nodes)
+            self.assertTrue(made <= set(t.nodes))
+            self.assertTrue(v.get("self_check") or v["owner"] not in made, e)   # independent, or marked as not
+        self.assertIn("Produced by", t.ws.p("ledger.md").read_text())
+        again = t.nodes["bob"].idea("warm start", "starting from the champion beats starting from zero")
+        self.assertEqual(again["similar"][0], "I001")                           # said before: the sender is told
         # the idea reached the planner with its author's name
         self.assertIn("I001 from carol", t.ws.p("rounds", "R001", "digest.md").read_text())
         # what the remote holds: published state, champion code without workspace files, the node mailboxes

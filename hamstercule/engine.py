@@ -7,6 +7,7 @@ a driver that crashes or loses its context resumes by calling `step()` again.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -23,6 +24,7 @@ ROUND_PHASES = ["survey", "plan", "literature", "brief", "prove", "verify", "aud
 FINAL_PHASES = ["compare", "write", "final_audit"]
 DRAFT_STATUSES = ("complete", "partial", "in_progress", "abandoned")
 SEVERITIES = ("fatal", "major", "minor")
+CLAIM_TYPES = ("checked", "reproduced", "interpretive", "vouched")  # how an entry is known, strongest first
 STANDING_ROLES = ("prover", "verifier", "summarizer")
 OPEN_STATUSES = ("open", "parked")
 
@@ -313,6 +315,13 @@ def check_audit(ws, st, t):
         if any(not isinstance(x, str) for x in ev):
             errs.append(f"{w}evidence: expected a list of strings (paths or commands)")
         _req(e, "sources", list, errs, w)
+        if "claim_type" in e and e["claim_type"] not in ("reproduced", "interpretive"):
+            errs.append(f"{w}claim_type: reproduced (a verifier re-ran it and got it) or interpretive (it rests on "
+                        "judgement); the harness itself marks what its evaluator checked")
+        known = {x["id"] for x in ws.ledger()}
+        for old in _list(e, "supersedes", errs, w):
+            if old not in known:
+                errs.append(f"{w}supersedes: no ledger entry {old!r}")
         for d in _list(e, "excludes", errs, w):
             if d not in dirs:
                 errs.append(f"{w}excludes: unknown direction {d!r}")
@@ -329,6 +338,9 @@ def check_lverify(ws, st, t):
         return ["the verdict must be a JSON object"]
     _req(v, "verdict", str, errs, choices=("confirm", "reject"))
     _req(v, "reason", str, errs)
+    if "basis" in v and v["basis"] not in ("reran", "read"):
+        errs.append("basis: reran (you re-executed the evidence and got the stated result) or read (you judged it "
+                    "from the files)")
     return errs
 
 
@@ -697,20 +709,34 @@ def exit_ledger_verify(ws, st):
     dirs = ws.directions()
     outcome = []
     if f"{R}.audit" not in st["failed"]:
+        results = {e["slot"]: e for e in (ws.read_json(rd / "results.json") or [])}
         for i, entry in enumerate(audit_entries(ws, r), 1):
             origin, tid = f"{R}/A{i}", f"{R}.lverify.A{i}"
             v = ws.read_json(rd / "audit" / f"A{i}.json") if tid not in st["failed"] else None
             confirmed = isinstance(v, dict) and v.get("verdict") == "confirm"
-            outcome.append({"origin": origin, "confirmed": confirmed, "statement": entry["statement"],
-                            "reason": v.get("reason", "") if isinstance(v, dict) else "no valid verdict"})
+            reason = v.get("reason", "") if isinstance(v, dict) else "no valid verdict"
+            shown = task_field(st, tid, "wording")
+            if confirmed and shown and shown != wording(entry):
+                confirmed, reason = False, "the entry's wording changed after it was verified, so the verdict is void"
+            outcome.append({"origin": origin, "confirmed": confirmed, "statement": entry["statement"], "reason": reason})
             if not confirmed or origin in have:
                 continue
+            slots_ = [str(src).split("/")[-1].split(":")[0] for src in entry.get("sources", [])]
+            gated = entry["kind"] == "result" and any(
+                (results.get(x) or {}).get("gate_ok") and (results.get(x) or {}).get("status") == "accepted" for x in slots_)
+            claim_type = ("checked" if gated else
+                          "reproduced" if entry.get("claim_type") == "reproduced" and v.get("basis") == "reran" else
+                          "interpretive")
             eid = next_id("E", [e["id"] for e in ws.ledger()])
-            ws.append_jsonl(ws.p("ledger.jsonl"), {
-                "id": eid, "kind": entry["kind"], "statement": entry["statement"],
-                "conditions": entry.get("conditions", ""), "evidence": entry.get("evidence", []),
-                "sources": entry.get("sources", []), "excludes": entry.get("excludes", []), "origin": origin,
-                "round": r, "verified_by": tid, "t": int(time.time())})
+            new = {"id": eid, "kind": entry["kind"], "statement": entry["statement"],
+                   "conditions": entry.get("conditions", ""), "evidence": entry.get("evidence", []),
+                   "sources": entry.get("sources", []), "excludes": entry.get("excludes", []), "origin": origin,
+                   "round": r, "verified_by": tid, "t": int(time.time()), "claim_type": claim_type,
+                   "wording": wording(entry), "supersedes": entry.get("supersedes", []),
+                   "produced_by": [w for w in (who(ws, st, f"{R}.prove.{x}") for x in slots_) if w],
+                   "verifier": who(ws, st, tid)}
+            ws.append_jsonl(ws.p("ledger.jsonl"), new)
+            supersede(ws, dirs, new)
             for d in entry.get("excludes", []):
                 if d in dirs and entry["kind"] == "dead_end":
                     dirs[d].update(status="excluded", excluded_by=eid)
@@ -841,8 +867,37 @@ def policy(ws, st, t: Task) -> dict:
         sources = [str(src).split("/")[-1].split(":")[0] for src in (t.ctx.get("entry") or {}).get("sources", [])]
         judges = [f"{R}.audit"] + [f"{R}.prove.{s}" for s in sources]
         prefixes, minutes = [f"{rd}/audit/scratch.{t.id}/"], lim["verifier_minutes"]
-    return {"cap": CAP.get(t.role, "review"), "judges": judges, "files": sorted(ws.rel(p) for p in t.outputs.values()),
-            "prefixes": prefixes, "code": code, "minutes": minutes}
+    out = {"cap": CAP.get(t.role, "review"), "judges": judges, "files": sorted(ws.rel(p) for p in t.outputs.values()),
+           "prefixes": prefixes, "code": code, "minutes": minutes}
+    if t.role == "ledger_verifier":         # the verdict will be about this wording and no other
+        out["wording"] = wording(t.ctx.get("entry") or {})
+    return out
+
+
+def wording(entry) -> str:
+    """A fingerprint of exactly what a ledger entry asserts and under which conditions."""
+    text = json.dumps([entry.get("kind"), entry.get("statement"), entry.get("conditions")], sort_keys=True)
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
+def who(ws, st, tid) -> dict | None:
+    """Who did a task, for the record: node, owner, agent, and whether it was a check of their own work."""
+    rec = (st.get("tasks") or {}).get(tid) or {}
+    if not rec.get("node"):
+        return None
+    m = ((ws.team() or {}).get("members") or {}).get(rec["node"]) or {}
+    return {"node": rec["node"], "owner": m.get("owner") or rec["node"], "agent": m.get("agent"),
+            **({"self_check": True} if rec.get("self_check") else {})}
+
+
+def supersede(ws, dirs, entry):
+    """A new entry replaces older ones. Nothing is deleted: the old entries stay in the ledger, marked by what
+    replaced them. A direction that only an overturned dead end excluded is open again."""
+    for old in entry.get("supersedes", []):
+        for d in dirs.values():
+            if d.get("excluded_by") == old and d["id"] not in entry.get("excludes", []):
+                d.update(status="open", reopened_by=entry["id"])
+                d.pop("excluded_by", None)
 
 
 def issue(ws, st, t: Task, errors, now=0):
@@ -1003,25 +1058,45 @@ def set_baseline(ws, artifact) -> dict:
     return res
 
 
-def ledger_add(ws, kind, statement, conditions, evidence, excludes=()) -> str:
-    """A human-vouched ledger entry: how facts known before the run (closed experiments, rules) get in."""
+def ledger_add(ws, kind, statement, conditions, evidence, excludes=(), supersedes=()) -> str:
+    """A human-vouched ledger entry: how facts known before the run (closed experiments, rules) get in, and how
+    a person overturns an entry that turned out wrong (it stays in the ledger, marked as superseded)."""
     st = ws.state()
     dirs = ws.directions()
     for d in excludes:
         if d not in dirs:
             raise HamError(f"unknown direction {d}")
-    eid = next_id("E", [e["id"] for e in ws.ledger()])
-    ws.append_jsonl(ws.p("ledger.jsonl"), {
-        "id": eid, "kind": kind, "statement": statement, "conditions": conditions, "evidence": list(evidence),
-        "sources": ["human"], "excludes": list(excludes), "origin": f"human/{eid}", "round": st["round"],
-        "verified_by": "human", "t": int(time.time())})
+    known = {e["id"] for e in ws.ledger()}
+    for old in supersedes:
+        if old not in known:
+            raise HamError(f"no ledger entry {old} to supersede")
+    eid = next_id("E", list(known))
+    entry = {"id": eid, "kind": kind, "statement": statement, "conditions": conditions, "evidence": list(evidence),
+             "sources": ["human"], "excludes": list(excludes), "origin": f"human/{eid}", "round": st["round"],
+             "verified_by": "human", "t": int(time.time()), "claim_type": "vouched", "supersedes": list(supersedes),
+             "wording": wording({"kind": kind, "statement": statement, "conditions": conditions})}
+    ws.append_jsonl(ws.p("ledger.jsonl"), entry)
+    supersede(ws, dirs, entry)
     if kind == "dead_end":
         for d in excludes:
             dirs[d].update(status="excluded", excluded_by=eid)
-        ws.write_json(ws.p("directions.json"), dirs)
+    ws.write_json(ws.p("directions.json"), dirs)
     ws.save_state(st)
     ws.write_text(ws.p("ledger.md"), render.ledger_md(ws))
     return eid
+
+
+def superseded(ledger) -> dict:
+    """{old id: the id that replaced it}."""
+    return {old: e["id"] for e in ledger for old in e.get("supersedes", [])}
+
+
+def near(statement, ledger) -> list:
+    """Ids of live entries that say nearly the same thing."""
+    import difflib
+    gone = superseded(ledger)
+    return [e["id"] for e in ledger if e["id"] not in gone and
+            difflib.SequenceMatcher(None, statement.lower(), e["statement"].lower()).ratio() > 0.85]
 
 
 def direction_add(ws, title, claim, source="human") -> str:

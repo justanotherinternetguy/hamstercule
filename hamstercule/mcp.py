@@ -316,10 +316,16 @@ def tool_idea_post(hub, member, title, claim, why=""):
 
 def tool_ledger_search(hub, member, query):
     words = [w for w in query.lower().split() if w]
-    hits = [e for e in hub.ws.ledger()
+    from .engine import superseded
+    led = hub.ws.ledger()
+    gone = superseded(led)
+    hits = [e for e in led
             if all(w in json.dumps([e.get("statement"), e.get("conditions"), e.get("kind")]).lower() for w in words)]
-    return {"entries": [{k: e.get(k) for k in ("id", "kind", "statement", "conditions", "round")} for e in hits[-20:]],
-            "total": len(hits)}
+    return {"entries": [{**{k: e.get(k) for k in ("id", "kind", "statement", "conditions", "round", "claim_type")},
+                         **({"superseded_by": gone[e["id"]]} if e["id"] in gone else {})} for e in hits[-20:]],
+            "total": len(hits),
+            "note": "claim_type says how an entry is known: checked, reproduced, interpretive (a lead, not a "
+                    "fact) or vouched (a person said so). Do not build on a superseded entry."}
 
 
 def tool_read_file(hub, member, path, task=None):

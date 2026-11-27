@@ -256,23 +256,47 @@ def record_md(ws) -> str:
 
 
 def ledger_md(ws) -> str:
+    from .engine import superseded
     led = ws.ledger()
+    gone = superseded(led)
+    live = [e for e in led if e["id"] not in gone]
+    label = lambda e: e.get("claim_type") or ("vouched" if e.get("verified_by") == "human" else "interpretive")
     out = ["# Verified ledger", "",
            "Each entry survived verification in isolation (or was vouched for by the human). Entries may be reused "
-           "without re-establishing them, within their stated conditions. Dead ends are excluded: do not revisit.", ""]
+           "without re-establishing them, within their stated conditions. Dead ends are excluded: do not revisit.", "",
+           "How an entry is known: **checked** (the harness's own evaluator established it), **reproduced** (a "
+           "verifier re-ran the evidence and got it), **interpretive** (it rests on a reviewer's judgement: use it "
+           "as a lead and say so when you build on it), **vouched** (a person said so).", ""]
+    if live:
+        out += ["## Index", ""] + [f"- {e['id']} [{e['kind']}, {label(e)}] {clip(e['statement'], 110)}" for e in live] + [""]
     names = {"result": "Results", "fact": "Facts", "dead_end": "Dead ends (excluded)"}
+
+    def show(e):
+        lines = [f"### {e['id']}", "", e["statement"], "", f"- Conditions: {e.get('conditions') or '(none stated)'}",
+                 f"- Evidence: {'; '.join(e.get('evidence', [])) or '(none)'}",
+                 f"- How it is known: {label(e)}",
+                 f"- Origin: {e['origin']}, verified by {e['verified_by']}"]
+        v = e.get("verifier")
+        if v or e.get("produced_by"):
+            made = ", ".join(sorted({w["owner"] for w in e.get("produced_by", [])})) or "unrecorded"
+            lines.append(f"- Produced by {made}; verified by {v['owner'] if v else 'unrecorded'}"
+                         + (" (a self-check: nobody independent was available)" if v and v.get("self_check") else ""))
+        if e.get("excludes"):
+            lines.append(f"- Excludes directions: {', '.join(e['excludes'])}")
+        if e.get("supersedes"):
+            lines.append(f"- Supersedes: {', '.join(e['supersedes'])}")
+        return lines + [""]
     for kind in ("result", "fact", "dead_end"):
-        mine = [e for e in led if e["kind"] == kind]
-        if not mine:
-            continue
-        out += [f"## {names[kind]}", ""]
-        for e in mine:
-            out += [f"### {e['id']}", "", e["statement"], "", f"- Conditions: {e.get('conditions') or '(none stated)'}",
-                    f"- Evidence: {'; '.join(e.get('evidence', [])) or '(none)'}",
-                    f"- Origin: {e['origin']}, verified by {e['verified_by']}"]
-            if e.get("excludes"):
-                out.append(f"- Excludes directions: {', '.join(e['excludes'])}")
-            out.append("")
+        mine = [e for e in live if e["kind"] == kind]
+        if mine:
+            out += [f"## {names[kind]}", ""]
+            for e in mine:
+                out += show(e)
+    if gone:
+        out += ["## Superseded (kept for the record; do not build on these)", ""]
+        for e in led:
+            if e["id"] in gone:
+                out += [f"### {e['id']} (superseded by {gone[e['id']]})", "", e["statement"], ""]
     if not led:
         out.append("Empty so far.")
     return portable(ws, "\n".join(out) + "\n")

@@ -216,9 +216,15 @@ def cmd_ledger(args):
     if args.action == "add":
         if not (args.kind and args.statement):
             raise HamError("ledger add needs --kind and --statement")
+        close = engine.near(args.statement, ws.ledger())
         eid = engine.ledger_add(ws, args.kind, args.statement, args.conditions or "", args.evidence or [],
-                                args.excludes or [])
-        print(f"added {eid} (vouched for by the human)")
+                                args.excludes or [], args.supersedes or [])
+        print(f"added {eid} (vouched for by the human)"
+              + (f"; it supersedes {', '.join(args.supersedes)}, which stay in the ledger marked as such"
+                 if args.supersedes else ""))
+        if close:
+            print(f"note: {', '.join(close)} already say nearly the same. If {eid} replaces one of them, add it again "
+                  "with --supersedes.")
     else:
         print(render.ledger_md(ws))
 
@@ -635,6 +641,8 @@ def main(argv=None) -> int:
     p.add_argument("--conditions")
     p.add_argument("--evidence", action="append")
     p.add_argument("--excludes", action="append")
+    p.add_argument("--supersedes", action="append", metavar="ENTRY",
+                   help="add: an entry this one corrects or replaces (it is kept, marked as superseded)")
     p = add("direction", locked(cmd_direction), "add a direction by hand")
     p.add_argument("--title", required=True)
     p.add_argument("--claim", required=True)
