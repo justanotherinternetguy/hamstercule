@@ -296,6 +296,8 @@ class Node:
                                      "attempt": lease["attempt"]})
         if reply.get("ok") or "not leased" in reply.get("error", ""):
             self.drop(tid)
+        if reply.get("ok"):         # the hub has the commit: its ref on the remote has done its job
+            git(wt if wt.exists() else self.proj, "push", "-q", self.push_remote(), f":{ref}", check=False, timeout=NET)
         return {**reply, "sha": commit}
 
     def release(self, tid):

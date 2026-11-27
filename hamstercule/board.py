@@ -48,8 +48,20 @@ def save(ws, st):
     ws.write_json(ws.p("board", "state.json"), st)
 
 
+_SEEN: dict = {}
+
+
 def descriptor(ws, item_id):
-    return ws.read_json(ws.p("board", f"{item_id}.json"))
+    """A task's descriptor. Read once per change of the file: every view and every step asks for all of them."""
+    path = ws.p("board", f"{item_id}.json")
+    try:
+        mark = path.stat().st_mtime_ns
+    except OSError:
+        return None
+    hit = _SEEN.get(str(path))
+    if hit is None or hit[0] != mark:
+        hit = _SEEN[str(path)] = (mark, ws.read_json(path))
+    return dict(hit[1]) if hit[1] else None
 
 
 def digest(d) -> str:
@@ -308,8 +320,14 @@ def step(ws, st, now):
         new = post(ws, st, "Turn what members have shared into tasks", "", "triage", None, (), "hub", True, now)
         st["items"][new]["auto"], st["triaged"] = True, now
     for item_id in sorted(st["items"]):
-        item, d = st["items"][item_id], descriptor(ws, item_id)
-        if d is None or item["state"] not in LIVE:
+        item = st["items"][item_id]
+        if item["state"] not in LIVE:
+            if item["state"] != "proposed":             # finished for good: its leased tasks are history
+                for part in ("do", "review"):
+                    st["tasks"].pop(f"{item_id}.{part}", None)
+            continue
+        d = descriptor(ws, item_id)
+        if d is None:
             continue
         if item.get("approved") != digest(d):           # edited on the hub after a person approved it
             for part in ("do", "review"):
@@ -605,9 +623,11 @@ def work(hub, now) -> bool:
                 save(ws, st)
                 break
             if item and item["state"] == snap["state"] and item.get("sub") == snap.get("sub"):
-                if res.get("check"):
+                if (res.get("check") or {}).get("cmd"):         # a fresh run, not the gist carried in the state
                     ws.write_json(ws.p("board", item_id, f"check.{item['attempt']}.json"), res["check"])
-                item.update({k: res[k] for k in ("state", "cand", "main_at", "check", "why", "landed") if k in res})
+                item.update({k: res[k] for k in ("state", "cand", "main_at", "why", "landed") if k in res})
+                if res.get("check"):                    # the file has the whole result; the state keeps the gist
+                    item["check"] = {k: res["check"].get(k) for k in ("ok", "name", "unchecked", "exit")}
                 if res.get("rereview"):
                     messages.append(ws, item_id, "hub", "re-review",
                                     f"accepted, but {res['rereview']}: what would land now is reviewed again", now)
@@ -618,6 +638,9 @@ def work(hub, now) -> bool:
                     ws.event("task_sent_back", task=item_id, why=res["why"][:3])
                 elif res["state"] == "completed":
                     item["done"] = now
+                    for ref in git(hub.root, "for-each-ref", "--format=%(refname)",
+                                   f"refs/heads/ham/try/{item_id}.*").split():
+                        git(hub.root, "update-ref", "-d", ref, check=False)     # the attempts are in ham/main now
                     ws.event("task_completed", task=item_id, by=item.get("by"), commit=res["landed"])
                 save(ws, st)
         changed = True
@@ -628,9 +651,10 @@ def work(hub, now) -> bool:
 
 def rows(ws, st) -> list:
     out = []
+    holders = {r.get("item"): r["node"] for r in st["tasks"].values() if r["state"] == "leased"}
     for item_id in sorted(st["items"]):
         item, d = st["items"][item_id], descriptor(ws, item_id) or {}
-        holder = next((r["node"] for t, r in st["tasks"].items() if r.get("item") == item_id and r["state"] == "leased"), None)
+        holder = holders.get(item_id)
         waits = [x for x in d.get("deps", []) if st["items"].get(x, {}).get("state") != "completed"]
         state = item["state"]
         if state == "open":

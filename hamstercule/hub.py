@@ -340,29 +340,29 @@ class Hub:
         return {"ok": True, "qualified": not wrong, "mismatched": wrong[:20], "roles": member["roles"]}
 
     def on_want(self, turn, node, body, now):
-        def held():
-            return [(f, st, t) for f, st in turn.tables() for t, r in st["tasks"].items()
-                    if r["state"] == "leased" and r["node"] == node]
         want, inline = max(1, min(int(body.get("n") or 1), 8)), bool(body.get("inline"))
         mine = self.owner(turn.team, node)
-
-        def owned():        # what all of this owner's nodes hold: one person may not corner the board
-            return sum(1 for _, st in turn.tables() for r in st["tasks"].values()
-                       if r["state"] == "leased" and self.owner(turn.team, r["node"]) == mine)
-        for f, st in turn.tables():
+        leased = [(f, st, t, r) for f, st in turn.tables() for t, r in st["tasks"].items() if r["state"] == "leased"]
+        held = [(f, st, t) for f, st, t, r in leased if r["node"] == node]
+        owned = sum(1 for _, _, _, r in leased if self.owner(turn.team, r["node"]) == mine)   # one person may not
+        for f, st in turn.tables():                                                              # corner the board
             if not f.running(st):
                 continue
-            for tid, rec in sorted(st["tasks"].items(), key=lambda kv: (kv[1].get("opened", 0), kv[0])):
-                if len(held()) >= want or owned() >= self.cfg("max_leases"):
+            opened = sorted(((r.get("opened", 0), t) for t, r in st["tasks"].items() if r["state"] == "open"))
+            for _, tid in opened:
+                if len(held) >= want or owned >= self.cfg("max_leases"):
                     break
-                if rec["state"] == "open" and self.eligible(st, turn.team, node, tid, rec, now, inline):
+                rec = st["tasks"][tid]
+                if self.eligible(st, turn.team, node, tid, rec, now, inline):
                     rec.update(state="leased", node=node, lease=secrets.token_hex(4), until=now + self.ttl(rec),
                                hard=now + self.ttl(rec), base=f.base(self, st, tid, rec),
                                self_check=self.owner(turn.team, node) in self.judged(st, turn.team, rec))
                     self.ws.event("leased", task=tid, node=node)
+                    held.append((f, st, tid))
+                    owned += 1
         leases = [{"task": t, "flow": f.name,
                    **{k: st["tasks"][t][k] for k in ("lease", "until", "base", "role", "attempt")}}
-                  for f, st, t in held()]
+                  for f, st, t in held]
         member, status, reason = turn.team["members"][node], turn.status(), ""
         if not leases:
             reason = ("this node is not qualified: run `ham join` again" if not (member.get("qualified") or inline) else
@@ -632,7 +632,7 @@ class Hub:
         if rev(self.root, board.MAIN):
             specs.append(f"{board.MAIN}:{board.MAIN}")
         try:
-            git(self.root, "push", "-q", self.team().get("remote") or "origin", *specs, timeout=NET)
+            git(self.root, "push", "-q", "--prune", self.team().get("remote") or "origin", *specs, timeout=NET)
             self.pushed, error = refs, ""
         except HamError as e:
             error = str(e)

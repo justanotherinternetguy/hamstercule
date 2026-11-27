@@ -149,7 +149,8 @@ class Shared(unittest.TestCase):
         self.assertIn("I001 from carol", t.ws.p("rounds", "R001", "digest.md").read_text())
         # what the remote holds: published state, champion code without workspace files, the drafts
         refs = sh(t.remote, "for-each-ref", "--format=%(refname)")
-        for ref in ("refs/heads/ham/state", "refs/heads/ham/champion", "refs/heads/ham/sub/alice",
+        self.assertNotIn("refs/heads/ham/sub/", refs)          # a submission's ref goes once the hub has the commit
+        for ref in ("refs/heads/ham/state", "refs/heads/ham/champion", "refs/heads/ham/draft/R001-P1",
                     "refs/heads/ham/draft/R002-P1"):
             self.assertIn(ref, refs)
         self.assertNotIn(".hamstercule", sh(t.remote, "ls-tree", "-r", "--name-only", "ham/champion"))

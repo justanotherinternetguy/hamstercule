@@ -154,8 +154,10 @@ class Board(unittest.TestCase):
         late = next(i for i, x in st["items"].items() if x["attempt"] == 2)
         notes = [m["text"] for m in messages.read(t.ws, late) if m["kind"] == "sent-back"]
         self.assertTrue(any("conflicts in calc.py" in n for n in notes), notes)
-        self.assertEqual(st["tasks"][f"{late}.do"]["try"], 1)   # a collision is not a failed attempt
-        self.assertIn(f"refs/heads/ham/try/{late}.1", sh(t.remote, "for-each-ref", "--format=%(refname)"))
+        self.assertEqual(t.events("task_failed"), [])           # a collision is not a failed attempt
+        self.assertEqual(st["tasks"], {})                       # finished tasks leave no lease records behind,
+        self.assertNotIn("ham/try", sh(t.remote, "for-each-ref", "--format=%(refname)"))    # nor attempt refs,
+        self.assertNotIn("ham/sub", sh(t.remote, "for-each-ref", "--format=%(refname)"))    # nor submissions
         again = t.ws.p("prompts", f"{late}.do.md").read_text()
         self.assertIn("This is another attempt", again)
         self.assertIn("git cherry-pick -n", again)
