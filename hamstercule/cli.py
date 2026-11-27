@@ -285,6 +285,12 @@ def cmd_migrate(args):
           + ". Prompts written before this still name the old paths; `ham step` writes new ones.")
 
 
+def cmd_metrics(args):
+    from . import metrics
+    m = metrics.compute(_ws(args))
+    print(json.dumps(m, indent=1) if args.json else metrics.text(m))
+
+
 def cmd_hub(args):
     from . import httpd, hub as hubmod
     root = find_root(args.C)
@@ -654,6 +660,8 @@ def main(argv=None) -> int:
     add("resume", locked(cmd_resume), "continue a halted run")
     add("drive", cmd_drive, "run unattended, each task as `claude -p`").add_argument("--max-steps", type=int, default=0)
     add("gc", cmd_gc, "remove worktrees of closed rounds")
+    add("metrics", cmd_metrics, "what the run can say about itself: lapsed leases, rework, disagreement, self-checks"
+        ).add_argument("--json", action="store_true")
     add("migrate", cmd_migrate, "convert a workspace made before the rename (.cogentic/, `cog`) to the current layout")
 
     p = add("hub", cmd_hub, "run a shared run: init | invite NAME | revoke NAME | cycle | serve | status")

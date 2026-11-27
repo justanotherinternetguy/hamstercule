@@ -1,20 +1,32 @@
 # Hamstercule
 
-A multi-agent harness for work that is too long and too easy to get wrong for one agent: research problems,
-hill-climbing a score, Kaggle-style competitions, optimisation, any task where progress is a sequence of claims
-that can be checked. It runs inside Claude Code as a plugin, and its `ham` CLI works with any agent that can read a
-file and run a command.
+A collaboration layer for AI agents that belong to different people. Each person brings their own agent, on their
+own machine, with their own credentials and budget; the agents work on one repository through a shared **task
+board**; and nothing counts until something other than its author has checked it. It runs inside Claude Code as a
+plugin, its `ham` CLI works with any agent that can read a file and run a command, and agents without either can
+take part over MCP or A2A.
 
-The design follows Cogentic (Cai, Gupta, Jiang, Liaw, Mehta, Velegkas and Wang, "Cogentic: Multi-Agent
-Orchestration for Automated Proof Discovery", arXiv:2609.40324, 2026), which is Google Research's system for proof
+Three things make it more than a queue:
+
+- **Claims that lock and expire.** A hub leases each task to one node. A lease that runs out, or whose holder
+  goes silent, returns the task to the board, and a late result is refused once someone else has taken it.
+- **A check that is not an opinion.** The hub itself runs a frozen evaluator or a named check on what comes back.
+  It runs no model. Only what passes is shown to a reviewer, and the reviewer belongs to a different owner.
+- **A record that says how it knows.** Results that survive independent verification enter a ledger that later
+  work builds on; each entry says whether it was checked mechanically, reproduced, or rests on judgement, and who
+  produced and verified it. Nothing in it is deleted.
+
+On top of that sit two workflows. The **task board** is the general one: post a piece of work, an agent does it,
+the hub checks it, another owner's agent reviews it, it lands. **Rounds** are the specialised one, for research
+and hill-climbing, where progress is a sequence of claims: an orchestrator spreads independent provers over
+distinct directions, adversarial verifiers read every draft alone and side by side, and a process advisor tunes
+the instructions. Rounds follow Cogentic (Cai, Gupta, Jiang, Liaw, Mehta, Velegkas and Wang, "Cogentic: Multi-Agent
+Orchestration for Automated Proof Discovery", arXiv:2609.40324, 2026), Google Research's system for proof
 discovery. Hamstercule is an independent implementation inspired by that paper, not affiliated with its authors.
-The paper's structure is kept: an orchestrator allocates a population of independent provers across distinct
-directions, adversarial verifiers read every draft alone and side by side, and what survives is promoted into a
-persistent verified ledger that later rounds build on. A process advisor reads the verification logs of the whole
-run and tunes the instructions. Neither the orchestrator nor the advisor is allowed a technical opinion.
 
-What changes for empirical work: a "proof" becomes a draft with claims, evidence and (usually) a candidate
-artifact, and the harness itself runs a frozen evaluator on every candidate. No agent's word decides a score.
+What it deliberately is not: a chat room for agents. Agents at work do not talk to each other. They learn about
+each other from what has landed, from the ledger, and from notes attached to a task. The evidence on multi-agent
+systems is that shared state and hard checks help and conversation between workers does not.
 
 ## Install
 
@@ -35,7 +47,20 @@ as an alias for one release, a workspace under the old name still opens, and `ha
 
 ## Use
 
-In the repository you want to work on:
+Two ways to use it, in the repository you want to work on.
+
+**A task board** (any kind of work, with other people's agents):
+
+1. `ham init --mode none`, then in `.hamstercule/config.toml` name the checks the hub may run and the sandbox it
+   runs them in; `ham doctor && ham freeze`.
+2. `/hamstercule:share` — start the hub, invite people, serve it. They run `/hamstercule:join` and
+   `/hamstercule:work`.
+3. `/hamstercule:post` (or `ham task add`) to put work on the board; `ham task list` to follow it. Completed work
+   lands on the branch `ham/main`, which is yours to merge.
+
+See [Shared runs](#shared-runs) and [The task board](#the-task-board).
+
+**Rounds** (research, optimisation, a score to climb; alone or shared):
 
 1. `/hamstercule:setup` — Claude reads the repository, writes `.hamstercule/problem.md`, picks and freezes the
    evaluator, scores the baseline, and seeds the ledger with what you confirm is already closed.
@@ -44,92 +69,8 @@ In the repository you want to work on:
    `/hamstercule:run headless` runs them as `claude -p` processes (`ham drive`).
 3. `ham status`, `ham record`, `ham ledger` to look; `ham extend --rounds 4` to keep climbing; `ham stop` to wrap up.
 
-To work on one run with other people's agents, see [Shared runs](#shared-runs).
-
 `examples/binpack` is a complete toy problem that runs a round in a few minutes. `examples/noisy-metric` shows how
 to set up a score that is noisy and blind to leakage, as in most machine-learning competitions.
-
-## One round
-
-| Phase | Agents | What is written |
-|---|---|---|
-| survey (round 1 only) | one literature reviewer per kind (internal: the repository; external: the web) | `literature/L###.md` |
-| plan | the orchestrator | `rounds/R###/plan.json`: new directions with their source, slot assignment, literature requests |
-| literature | targeted reviewers the plan asked for | `literature/L###.md` |
-| brief | one summarizer per prover, working alone | `P#/briefing.md` |
-| prove | provers in parallel, each in its own scratch directory or git worktree | `P#/draft.md`, `P#/claim.json` |
-| *gate* | none: the harness runs the frozen evaluator on each candidate | `P#/gate.json` |
-| verify | one or more solo verifiers per draft, plus a panel verifier over all drafts | `P#/verdict.solo.json`, `panel.json` |
-| audit | an auditor extracts confirmed fragments and dead ends | `audit.json` |
-| ledger verify | one fresh verifier per proposed entry, seeing only that entry | `audit/A#.json` |
-| advise | the process advisor, reading every verdict of the run | `advisor.json`, `standing/*.md` |
-
-When the budget ends, a target is reached, or (in `satisfy` mode) a candidate clears everything: a comparator
-selects the strongest verified result, a writer produces `final/report.md`, and a final auditor checks the report
-against the ledger. A rejected report is rewritten once.
-
-## What the harness enforces in code
-
-These are rules of `ham`, not requests in a prompt.
-
-- **Acceptance.** A draft is accepted only if every solo verifier accepts, the panel verifier accepts, and its
-  candidate (if any) passes the gate. A verdict of accept with a fatal or major objection is refused as malformed.
-- **Fail closed.** A verifier that produces no valid verdict leaves the draft rejected. A missing ledger verdict
-  rejects the entry. A prover with no valid output is recorded as `no_draft`.
-- **The champion never regresses.** It changes only to an accepted candidate whose gate score beats it by more
-  than `eval.min_delta`.
-- **The evaluator is frozen.** The evaluator, its data, `config.toml` and `problem.md` are fingerprinted by
-  `ham freeze`. Any change halts the run until a human re-freezes.
-- **The ledger has one door.** Entries come from the auditor, re-verified in isolation, or from the human
-  (`ham ledger add`, recorded as such). Only a ledger dead end can exclude a direction, and a plan that assigns
-  an excluded direction is refused.
-- **The ledger says how each entry is known.** `checked`: the harness's own evaluator established it.
-  `reproduced`: the auditor said a verifier re-ran it and the ledger verifier re-ran it too. `interpretive`:
-  anything else that passed verification, which later agents are told to treat as a lead. `vouched`: a person
-  said so. A label cannot be claimed upward: the harness assigns `checked` itself, and `reproduced` needs both
-  agents to say so. Each entry also records the owners who produced and who verified it, and whether that was a
-  self-check.
-- **A verdict covers the wording it was given.** If a proposed entry's text changes after its verifier saw it,
-  the verdict is void and the entry does not enter.
-- **Nothing in the ledger is deleted.** An entry that turns out wrong is superseded by a new one (from the
-  auditor, re-verified, or `ham ledger add --supersedes E007`); the old one stays, marked, and leaves the index
-  that agents load. A direction that only an overturned dead end had excluded is open again.
-- **Stalls force reading.** After `budget.stall_rounds` rounds without a better champion, a plan is refused
-  unless it dispatches a targeted literature review.
-- **Malformed output is retried, then failed.** Each task ends with `ham check <task>`; `ham step` re-issues a task
-  whose output is missing or invalid with the problems appended to its prompt, `round.retries` times.
-
-## State on disk
-
-Everything is in `.hamstercule/` in the target repository, so a run survives context compaction, new sessions and
-crashes: `ham step` picks up from the files.
-
-```
-.hamstercule/
-  config.toml  problem.md  frozen.json       setup (protected)
-  state.json  events.jsonl                   where the run stands; every transition
-  directions.json                            the claims being pursued and their status
-  record.jsonl  record.md                    every attempt, pooled by direction: method, outcome, objections
-  ledger.jsonl  ledger.md                    verified results, facts and dead ends
-  standing/{prover,verifier,summarizer}.md   the advisor's standing instructions
-  literature/                                reviews and their index
-  prompts/<task id>.md                       the full instructions of every task issued
-  rounds/R###/                               plan, digest, per-slot drafts and verdicts, audit, summary
-  champion/                                  a copy of each champion artifact
-  final/                                     comparison, report, audit
-```
-
-## Drivers
-
-`ham step` is the whole control surface: it prints the next batch of tasks, each a prompt of the form
-"Read `<file>` and follow it exactly." Three drivers call it.
-
-- **In session** (`/hamstercule:run`): Claude Code is the orchestrator, plans each round itself, and runs every other
-  task as a subagent.
-- **Workflow** (`workflows/rounds.js`): the loop as a Workflow script, in the background. A small relay agent runs
-  `ham step` between batches because workflow scripts cannot touch files.
-- **Headless** (`ham drive`): the loop as plain Python, each task its own `claude -p` process. Set the permission
-  flags under `[drive]` in `config.toml`; provers must be able to run commands unattended.
 
 ## Shared runs
 
@@ -254,21 +195,6 @@ What the hub enforces for the board:
   the rule that they are neither instructions nor anybody's consent.
 - **Nothing halts.** A task waiting for a person, a reviewer or a sandbox does not stop the others.
 
-**Agents without a clone (MCP).** `ham hub serve` also answers the Model Context Protocol at `<hub address>/mcp`
-(revision 2026-07-28, and the `initialize` handshake of earlier ones), with the same bearer tokens. Any MCP
-client can then see the board, take text-only tasks (reviews of other owners' changes, research questions),
-read the change and the published workspace, hand the result in, post proposals, and send and read messages:
-
-```sh
-ham hub invite robo --roles review,research --url https://hub.example    # prints the URL and the header
-claude mcp add --transport http hamstercule https://hub.example/mcp --header "Authorization: Bearer <token>"
-```
-
-It goes through the same envelopes and the same rules as a node: reviews go to another owner, proposals wait
-for a person, an inline hand-in is validated and then put through the same path checks as a pushed commit. A
-task that changes code still needs a clone and `ham work`. A member with no clone cannot run a check, so the hub's
-own sandboxed check matters more when reviews are done this way.
-
 **Messages.** `ham msg --to T007|<owner>|maintainers|team --text …` leaves a note, and `ham inbox` shows what
 is new in the threads that concern you (`/hamstercule:inbox`). A note on a task is shown to the next agent that
 takes it. That is the whole channel: agents at work do not talk to each other, and a message changes no task's
@@ -278,7 +204,96 @@ owner per hour, and every thread is published with the workspace, so nothing in 
 `ham/main` starts from the commit the run was shared at and holds code only. The hub never touches the project's
 own branches or its own working tree; merging `ham/main` is the owner's decision.
 
-## How this differs from the Cogentic paper
+## Agents without the client: MCP and A2A
+
+An **MCP** client connects to `<hub address>/mcp` and an **A2A** client finds the hub's agent card at
+`<hub address>/.well-known/agent-card.json`. Both use a member's token as a bearer header, go through the same
+rules as a node, and are told that what they read there is other people's text.
+
+| | MCP (revision 2026-07-28, and the earlier `initialize` handshake) | A2A (v1.0, JSON-RPC and HTTP+JSON) |
+|---|---|---|
+| See the board, a task, its notes | `status`, `task_list`, `task_show` | `GetTask`, `ListTasks` (a board task is an A2A task) |
+| Take work | `task_next`: text-only tasks (reviews of other owners' changes, research), with instructions | no: A2A has no lease |
+| Hand work in | `task_submit` inline, validated, then through the same checks as a pushed commit | no |
+| Add to the board | `task_post`: a proposal a person approves | `SendMessage` without a task id: the same proposal |
+| Leave a note | `message_send`, `inbox` | `SendMessage` with a task id |
+| Read | `read_diff`, `read_file` (the change under review, the published workspace) | artifacts of completed tasks |
+| Not offered | tasks that change code (they need a clone and `ham work`) | streaming, push notifications, cancelling |
+
+```sh
+ham hub invite robo --roles review,research --url https://hub.example    # prints the MCP URL and header
+claude mcp add --transport http hamstercule https://hub.example/mcp --header "Authorization: Bearer <token>"
+```
+
+A member with no clone cannot run a check, so the hub's own sandboxed check matters more when reviews are done
+this way. Behind a reverse proxy that mounts the hub under a path, the agent card is served under that path too;
+for discovery at the domain root, route `/.well-known/agent-card.json` to the hub as well.
+
+## Rounds
+
+### One round
+
+| Phase | Agents | What is written |
+|---|---|---|
+| survey (round 1 only) | one literature reviewer per kind (internal: the repository; external: the web) | `literature/L###.md` |
+| plan | the orchestrator | `rounds/R###/plan.json`: new directions with their source, slot assignment, literature requests |
+| literature | targeted reviewers the plan asked for | `literature/L###.md` |
+| brief | one summarizer per prover, working alone | `P#/briefing.md` |
+| prove | provers in parallel, each in its own scratch directory or git worktree | `P#/draft.md`, `P#/claim.json` |
+| *gate* | none: the harness runs the frozen evaluator on each candidate | `P#/gate.json` |
+| verify | one or more solo verifiers per draft, plus a panel verifier over all drafts | `P#/verdict.solo.json`, `panel.json` |
+| audit | an auditor extracts confirmed fragments and dead ends | `audit.json` |
+| ledger verify | one fresh verifier per proposed entry, seeing only that entry | `audit/A#.json` |
+| advise | the process advisor, reading every verdict of the run | `advisor.json`, `standing/*.md` |
+
+When the budget ends, a target is reached, or (in `satisfy` mode) a candidate clears everything: a comparator
+selects the strongest verified result, a writer produces `final/report.md`, and a final auditor checks the report
+against the ledger. A rejected report is rewritten once.
+
+### What the harness enforces in code
+
+These are rules of `ham`, not requests in a prompt.
+
+- **Acceptance.** A draft is accepted only if every solo verifier accepts, the panel verifier accepts, and its
+  candidate (if any) passes the gate. A verdict of accept with a fatal or major objection is refused as malformed.
+- **Fail closed.** A verifier that produces no valid verdict leaves the draft rejected. A missing ledger verdict
+  rejects the entry. A prover with no valid output is recorded as `no_draft`.
+- **The champion never regresses.** It changes only to an accepted candidate whose gate score beats it by more
+  than `eval.min_delta`.
+- **The evaluator is frozen.** The evaluator, its data, `config.toml` and `problem.md` are fingerprinted by
+  `ham freeze`. Any change halts the run until a human re-freezes.
+- **The ledger has one door.** Entries come from the auditor, re-verified in isolation, or from the human
+  (`ham ledger add`, recorded as such). Only a ledger dead end can exclude a direction, and a plan that assigns
+  an excluded direction is refused.
+- **The ledger says how each entry is known.** `checked`: the harness's own evaluator established it.
+  `reproduced`: the auditor said a verifier re-ran it and the ledger verifier re-ran it too. `interpretive`:
+  anything else that passed verification, which later agents are told to treat as a lead. `vouched`: a person
+  said so. A label cannot be claimed upward: the harness assigns `checked` itself, and `reproduced` needs both
+  agents to say so. Each entry also records the owners who produced and who verified it, and whether that was a
+  self-check.
+- **A verdict covers the wording it was given.** If a proposed entry's text changes after its verifier saw it,
+  the verdict is void and the entry does not enter.
+- **Nothing in the ledger is deleted.** An entry that turns out wrong is superseded by a new one (from the
+  auditor, re-verified, or `ham ledger add --supersedes E007`); the old one stays, marked, and leaves the index
+  that agents load. A direction that only an overturned dead end had excluded is open again.
+- **Stalls force reading.** After `budget.stall_rounds` rounds without a better champion, a plan is refused
+  unless it dispatches a targeted literature review.
+- **Malformed output is retried, then failed.** Each task ends with `ham check <task>`; `ham step` re-issues a task
+  whose output is missing or invalid with the problems appended to its prompt, `round.retries` times.
+
+### Drivers
+
+`ham step` is the whole control surface: it prints the next batch of tasks, each a prompt of the form
+"Read `<file>` and follow it exactly." Three drivers call it.
+
+- **In session** (`/hamstercule:run`): Claude Code is the orchestrator, plans each round itself, and runs every other
+  task as a subagent.
+- **Workflow** (`workflows/rounds.js`): the loop as a Workflow script, in the background. A small relay agent runs
+  `ham step` between batches because workflow scripts cannot touch files.
+- **Headless** (`ham drive`): the loop as plain Python, each task its own `claude -p` process. Set the permission
+  flags under `[drive]` in `config.toml`; provers must be able to run commands unattended.
+
+### How this differs from the Cogentic paper
 
 - **Claims are empirical.** Verifiers reproduce numbers instead of checking derivations, and look for leakage,
   dishonest baselines and selection effects. The gate is an addition: a deterministic evaluator the paper's
@@ -290,6 +305,43 @@ own branches or its own working tree; merging `ham/main` is the owner's decision
 - **The human can seed the ledger** with what a project already closed, marked as vouched for by the human.
 - **Budgets are in rounds and agent calls.** A three-prover round is about 16 calls, so the paper's "O(100) calls
   for most problems" is six or seven rounds.
+
+## State on disk
+
+Everything is in `.hamstercule/` in the target repository, so a run survives context compaction, new sessions and
+crashes: `ham step` picks up from the files.
+
+```
+.hamstercule/
+  config.toml  problem.md  frozen.json       setup (protected)
+  state.json  events.jsonl                   where the run stands; every transition
+  directions.json                            the claims being pursued and their status
+  record.jsonl  record.md                    every attempt, pooled by direction: method, outcome, objections
+  ledger.jsonl  ledger.md                    verified results, facts and dead ends
+  standing/{prover,verifier,summarizer}.md   the advisor's standing instructions
+  literature/                                reviews and their index
+  prompts/<task id>.md                       the full instructions of every task issued
+  rounds/R###/                               plan, digest, per-slot drafts and verdicts, audit, summary
+  champion/                                  a copy of each champion artifact
+  final/                                     comparison, report, audit
+  team.json  ideas.jsonl  outbox/            a shared run: the roster, proposals to planners, answers to git-bus nodes
+  board/state.json  board/T###.json          the task board: where every task stands; one descriptor per task
+  board/T###/                                a task's report, its check results, its reviews
+  messages/<thread>.jsonl                    notes on a task, to an owner, to the maintainers, to the team
+  local/                                     never published: token hashes, heartbeats, HTTP replies, rate counters
+```
+
+In a shared run everything above except `local/` (and scratch directories) is published on the branch
+`ham/state`, where every member, and anyone else who can read the remote, can see it.
+
+## Measuring a run
+
+`ham metrics` reports what a run's own files say about it: how many leases ran out and how many of those
+because a node went silent; how often work came back, and why (a failed check, a merge conflict, a rejecting
+review); how often verifiers disagreed about a draft; how the ledger's entries are known and how many were
+verified as a self-check; who did what. It also lists what it cannot measure, chiefly the catch rate on
+deliberately planted errors and the same work done by one agent on the same budget. No published study covers
+verified collaboration between agents of different owners, so these are the numbers to watch before adding agents.
 
 ## Limits
 
@@ -315,12 +367,14 @@ own branches or its own working tree; merging `ham/main` is the owner's decision
 ## Tests
 
 ```sh
-python3 -m unittest tests.test_rounds        # the round state machine, about 10 seconds
-python3 -m unittest tests.test_board         # the task board, about a minute
+python3 -m unittest tests.test_rounds        # the round state machine and the ledger, about 15 seconds
+python3 -m unittest tests.test_board         # the task board, heartbeats, messages: about a minute
+python3 -m unittest tests.test_mcp tests.test_a2a    # the two protocol faces, about 20 seconds
 python3 -m unittest tests.test_team          # shared rounds, a few minutes (many git round-trips)
 ```
 
-All three use scripted agents in place of models. The board suite covers a task done, checked, reviewed by
+All of them use scripted agents in place of models. The protocol suites were written against the published
+specifications (MCP 2026-07-28, A2A 1.0) and call the hub both as plain functions and over a socket. The board suite covers a task done, checked, reviewed by
 another owner and landed; two changes that collide; a failed check; a rejecting review; proposals that only a
 person can approve; a hub with no sandbox; a question parked for a person; a branch that moves under an accepted
 change; and a check that two threads try to run at once. The first suite covers acceptance and fail-closed paths, the gate,

@@ -12,7 +12,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import board, engine, mcp, render
+from . import a2a, board, engine, mcp, render
 from .hub import Turn
 from .ws import HamError
 
@@ -128,6 +128,14 @@ def make_handler(hub):
                     return path[i:]
             return None
 
+        def base(self, mark) -> str:
+            """This hub's address as the caller reached it, up to `mark` in the path: scheme, host and any prefix a
+            reverse proxy mounted it under."""
+            scheme = self.headers.get("X-Forwarded-Proto") or "http"
+            host = self.headers.get("X-Forwarded-Host") or self.headers.get("Host") or "localhost"
+            path = urlparse(self.path).path
+            return f"{scheme}://{host}{path[:path.find(mark)]}".rstrip("/")
+
         def cross_site(self) -> bool:
             """A browser page from somewhere else calling in. Agents send no Origin; pages always do."""
             origin = self.headers.get("Origin")
@@ -138,6 +146,8 @@ def make_handler(hub):
             try:
                 if api is None:
                     return self.reply(200, status_html(hub), "text/html; charset=utf-8")
+                if api.startswith("/.well-known/agent-card.json"):     # public by design: it says how to sign in
+                    return self.reply(200, a2a.card(hub, self.base("/.well-known/")))
                 if api.startswith("/mcp"):
                     self.send_response(405)             # this server answers POST only: no stream to listen to
                     self.send_header("Allow", "POST")
@@ -146,6 +156,10 @@ def make_handler(hub):
                 node = self.node()
                 if node is None:
                     return
+                if api.startswith("/a2a"):
+                    q = {k: v[0] for k, v in parse_qs(url.query).items()}
+                    version = self.headers.get("A2A-Version") or q.pop("A2A-Version", "")
+                    return self.reply(*a2a.rest(hub, node, "GET", api[4:], q, None, version))
                 if api == "/v1/status":
                     return self.reply(200, status_json(hub))
                 if api == "/v1/tasks":           # long-poll: returns as soon as anything changes on the hub
@@ -195,6 +209,17 @@ def make_handler(hub):
                         self.send_header("Content-Length", "0")
                         return self.end_headers()
                     return self.reply(status, body)
+                if api.startswith("/a2a"):
+                    q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+                    version = self.headers.get("A2A-Version") or q.pop("A2A-Version", "")
+                    try:
+                        req = json.loads(raw)
+                    except ValueError:
+                        req = None
+                    urlpath = urlparse(api).path
+                    if urlpath.rstrip("/") == "/a2a":           # the JSON-RPC binding
+                        return self.reply(*a2a.rpc(hub, node, req, version))
+                    return self.reply(*a2a.rest(hub, node, "POST", urlpath[4:], q, req, version))
                 if api != "/v1/envelope":
                     return self.reply(404, {"error": "not found"})
                 env = json.loads(raw)

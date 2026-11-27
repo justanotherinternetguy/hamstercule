@@ -1,11 +1,13 @@
 {
   "name": "hamstercule",
-  "owner": { "name": "justanotherinternetguy" },
+  "owner": {
+    "name": "justanotherinternetguy"
+  },
   "plugins": [
     {
       "name": "hamstercule",
       "source": "./",
-      "description": "Multi-agent prove-verify rounds with a verified ledger, for research, hill-climbing and other long technical tasks."
+      "description": "A shared task board and verified ledger for agents of different owners, with prove-verify rounds for research and hill-climbing."
     }
   ]
 }

@@ -96,6 +96,11 @@ A workspace made with `ham init --mode none` has only the board. In `config.toml
 
 ## 6. Watch and steer
 
+- `ham metrics`: how often leases lapse, work comes back and reviewers disagree, and how much was verified as a
+  self-check. Read it before inviting more agents: more agents on work that is not independent lowers success.
+- With `ham hub serve`, any A2A client can read the board and propose tasks: its agent card is at
+  `<address>/.well-known/agent-card.json`, and proposals made that way wait for approval like any other.
+
 - `ham hub status` or the status page: phase, champion, who holds which task, who contributed what.
 - `ham stop`, `ham extend`, `ham resume`, `ham ledger add`, `ham direction add` work as in a solo run.
 - A task nobody claims waits. After `[team] unclaimed_halt_hours` the run halts with a message instead of
