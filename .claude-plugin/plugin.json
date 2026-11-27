@@ -1,0 +1,8 @@
+{
+  "name": "hamstercule",
+  "version": "0.2.0",
+  "description": "Multi-agent prove-verify rounds with a verified ledger, for research, hill-climbing and other long technical tasks. Solo or shared across a team's agents.",
+  "author": { "name": "justanotherinternetguy" },
+  "license": "MIT",
+  "repository": "https://github.com/justanotherinternetguy/hamstercule"
+}

@@ -1,0 +1,51 @@
+# Hamstercule configuration. This file and problem.md are protected: after editing either, run `cog freeze`.
+
+[problem]
+name = "{{name}}"
+mode = "{{mode}}"            # max | min: hill-climb a score.  satisfy: stop when a candidate passes the evaluator.
+
+[eval]
+# The frozen evaluator. The harness runs it from the repository root on every candidate; {artifact} is replaced by
+# the candidate's path. Exit 0 means the candidate is valid. For max/min the score is read from stdout: the last
+# number on the last line, unless score_regex or score_json says otherwise.
+cmd = "{{eval_cmd}}"
+score_regex = ""             # optional: regex with one group; the last match in stdout is the score
+score_json = ""              # optional: stdout's last JSON line is an object and this key holds the score
+timeout = 900                # seconds
+min_delta = 0.0              # a new champion must beat the old one by more than this (set it to the noise floor)
+# target = 0.0               # optional: stop once the champion reaches this
+copy_champion = true         # keep a copy of each champion artifact under .cogentic/champion/
+# Files no agent may change: the evaluator, its data, the rules. Globs, relative to the repository root.
+protected = []
+
+[round]
+provers = 3                  # prover slots per round, at most
+solo_verifiers = 1           # verifiers per draft, each with its own lens; all must accept, and so must the panel
+lenses = ["reproduction and validity", "methodology, leakage and scope"]
+max_ledger_entries = 6       # ledger proposals per round
+retries = 1                  # re-issues of a task whose output is missing or malformed
+isolation = "dir"            # dir: provers write only in their own scratch directory.  worktree: one git worktree each
+link = []                    # worktree mode: untracked paths (data, .venv) to symlink into each worktree
+
+[budget]
+rounds = 6
+calls = 150                  # agent calls; a 3-prover round costs about 16
+stall_rounds = 2             # rounds without a better champion before a literature review is forced
+survey = ["internal", "external"]   # literature reviews before round 1; [] to skip
+
+[limits]
+prover_minutes = 45          # wall-clock guidance given to provers, compute included
+verifier_minutes = 20
+
+[models]
+# Optional per-role model and effort, used by the drivers. Roles: planner, reviewer, summarizer, prover, verifier,
+# panel, auditor, ledger_verifier, advisor, comparator, writer, final_auditor, default.
+# prover = { model = "opus", effort = "high" }
+
+[drive]
+# `cog drive` runs every task as a headless `claude -p`. Provers need to run commands unattended, so choose the
+# permission flags deliberately, e.g. ["--permission-mode", "bypassPermissions"] inside a sandbox.
+claude = "claude"
+args = ["--permission-mode", "acceptEdits"]
+concurrency = 4
+task_timeout = 10800

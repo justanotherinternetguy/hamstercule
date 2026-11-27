@@ -1,0 +1,994 @@
+"""The round state machine.
+
+`step()` is the whole control surface. It looks at the files the current phase's agents were asked to
+write, re-issues the tasks whose output is missing or malformed, and once a phase is settled applies its
+effects (gate, acceptance, record, ledger, standing instructions) and moves on. All state is on disk, so
+a driver that crashes or loses its context resumes by calling `step()` again.
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import time
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from . import gate, render
+from .ws import CogError, Workspace
+
+ROUND_PHASES = ["survey", "plan", "literature", "brief", "prove", "verify", "audit", "ledger_verify", "advise"]
+FINAL_PHASES = ["compare", "write", "final_audit"]
+DRAFT_STATUSES = ("complete", "partial", "in_progress", "abandoned")
+SEVERITIES = ("fatal", "major", "minor")
+STANDING_ROLES = ("prover", "verifier", "summarizer")
+OPEN_STATUSES = ("open", "parked")
+
+
+def rid(n: int) -> str:
+    return f"R{n:03d}"
+
+
+@dataclass
+class Task:
+    id: str
+    role: str
+    outputs: dict  # name -> Path the agent must write
+    check: object  # (ws, st, task) -> list of problems; empty means the output is acceptable
+    ctx: dict = field(default_factory=dict)
+
+
+# --------------------------------------------------------------------------- validation helpers
+
+def _load(path):
+    try:
+        return json.loads(Path(path).read_text()), []
+    except OSError:
+        return None, [f"missing file: {path}"]
+    except ValueError as e:
+        return None, [f"{path} is not valid JSON: {e}"]
+
+
+def _req(obj, key, typ, errs, where="", choices=None, nonempty=True):
+    v = obj.get(key) if isinstance(obj, dict) else None
+    names = "/".join(t.__name__ for t in typ) if isinstance(typ, tuple) else typ.__name__
+    if not isinstance(v, typ) or isinstance(v, bool) and typ is not bool:
+        errs.append(f"{where}{key}: expected {names}")
+        return None
+    if choices and v not in choices:
+        errs.append(f"{where}{key}: must be one of {', '.join(choices)}")
+        return None
+    if nonempty and isinstance(v, (str, list)) and not v:
+        errs.append(f"{where}{key}: must not be empty")
+    return v
+
+
+def _list(obj, key, errs, where=""):
+    v = obj.get(key, [])
+    if not isinstance(v, list):
+        errs.append(f"{where}{key}: expected a list")
+        return []
+    return v
+
+
+def _objections(obj, errs, where=""):
+    out = []
+    for i, o in enumerate(_list(obj, "objections", errs, where)):
+        w = f"{where}objections[{i}]."
+        if not isinstance(o, dict):
+            errs.append(f"{w[:-1]}: expected an object")
+            continue
+        _req(o, "severity", str, errs, w, SEVERITIES)
+        _req(o, "text", str, errs, w)
+        out.append(o)
+    return out
+
+
+def _verdict_consistency(verdict, objections, errs, where=""):
+    serious = [o for o in objections if o.get("severity") in ("fatal", "major")]
+    if verdict == "accept" and serious:
+        errs.append(f"{where}verdict accept contradicts a fatal/major objection; reject, or downgrade the objection")
+    if verdict == "reject" and not serious:
+        errs.append(f"{where}verdict reject needs at least one fatal or major objection saying why")
+
+
+def check_md(path, min_chars=200):
+    try:
+        text = Path(path).read_text()
+    except OSError:
+        return [f"missing file: {path}"]
+    return [] if len(text.strip()) >= min_chars else [f"{path} is too short to be a real document"]
+
+
+def resolve(ws, path) -> Path:
+    p = Path(path)
+    return p if p.is_absolute() else ws.root / p
+
+
+# --------------------------------------------------------------------------- per-role output checks
+
+def check_report(ws, st, t):
+    return check_md(t.outputs["report"])
+
+
+def check_plan(ws, st, t):
+    plan, errs = _load(t.outputs["plan"])
+    if plan is None:
+        return errs
+    if not isinstance(plan, dict):
+        return ["plan.json must be a JSON object"]
+    dirs = ws.directions()
+    _req(plan, "rationale", str, errs)
+    new_ids = set()
+    for i, d in enumerate(_list(plan, "directions", errs)):
+        w = f"directions[{i}]."
+        if not isinstance(d, dict):
+            errs.append(f"{w[:-1]}: expected an object")
+            continue
+        did = _req(d, "id", str, errs, w)
+        _req(d, "title", str, errs, w)
+        _req(d, "claim", str, errs, w)
+        _req(d, "source", str, errs, w)
+        if did:
+            if did in dirs or did in new_ids:
+                errs.append(f"{w}id: {did} already exists; new directions need a fresh id")
+            new_ids.add(did)
+    for key, want in (("park", OPEN_STATUSES), ("reopen", ("parked",))):
+        for i, x in enumerate(_list(plan, key, errs)):
+            did = x.get("id") if isinstance(x, dict) else None
+            if did not in dirs:
+                errs.append(f"{key}[{i}].id: unknown direction {did!r}")
+            elif dirs[did]["status"] not in want:
+                errs.append(f"{key}[{i}].id: {did} is {dirs[did]['status']}; only the ledger can change that")
+            if key == "park" and not (isinstance(x, dict) and isinstance(x.get("reason"), str) and x["reason"]):
+                errs.append(f"park[{i}].reason: required")
+    parked = {x.get("id") for x in plan.get("park", []) if isinstance(x, dict)} if isinstance(plan.get("park"), list) else set()
+    reopened = {x.get("id") for x in plan.get("reopen", []) if isinstance(x, dict)} if isinstance(plan.get("reopen"), list) else set()
+    slots = _req(plan, "slots", list, errs) or []
+    cap = ws.cfg["round"]["provers"]
+    if len(slots) > cap:
+        errs.append(f"slots: at most {cap} provers per round (round.provers)")
+    for i, s in enumerate(slots):
+        w = f"slots[{i}]."
+        if not isinstance(s, dict):
+            errs.append(f"{w[:-1]}: expected an object")
+            continue
+        did = _req(s, "direction", str, errs, w)
+        if not did:
+            continue
+        if did in new_ids:
+            continue
+        if did not in dirs:
+            errs.append(f"{w}direction: unknown direction {did!r}")
+        elif did in parked:
+            errs.append(f"{w}direction: {did} is parked by this same plan")
+        elif dirs[did]["status"] == "excluded":
+            errs.append(f"{w}direction: {did} is excluded by ledger entry {dirs[did].get('excluded_by')}; do not revisit it")
+        elif dirs[did]["status"] == "parked" and did not in reopened:
+            errs.append(f"{w}direction: {did} is parked; list it under reopen to assign it")
+    lit = _list(plan, "literature", errs)
+    for i, q in enumerate(lit):
+        if not (isinstance(q, dict) and isinstance(q.get("question"), str) and q["question"]):
+            errs.append(f"literature[{i}].question: required")
+    if len(lit) > 3:
+        errs.append("literature: at most 3 requests per round")
+    if st.get("lit_due") and not lit:
+        errs.append(f"literature: the run has stalled for {st['stall']} round(s) without improving the champion; "
+                    "this plan must dispatch at least one targeted literature request")
+    return errs
+
+
+def check_claim(ws, st, t):
+    errs = check_md(t.outputs["draft"])
+    c, e = _load(t.outputs["claim"])
+    errs += e
+    if c is None:
+        return errs
+    if not isinstance(c, dict):
+        return errs + ["claim.json must be a JSON object"]
+    status = _req(c, "status", str, errs, choices=DRAFT_STATUSES)
+    _req(c, "method", str, errs)
+    _req(c, "summary", str, errs)
+    ids = set()
+    claims = _list(c, "claims", errs)
+    for i, cl in enumerate(claims):
+        w = f"claims[{i}]."
+        if not isinstance(cl, dict):
+            errs.append(f"{w[:-1]}: expected an object")
+            continue
+        cid = _req(cl, "id", str, errs, w)
+        _req(cl, "statement", str, errs, w)
+        _req(cl, "evidence", str, errs, w)
+        if cid in ids:
+            errs.append(f"{w}id: duplicate {cid}")
+        ids.add(cid)
+    cand = c.get("candidate")
+    if cand is not None:
+        if not isinstance(cand, dict):
+            errs.append("candidate: expected an object or null")
+        else:
+            a = _req(cand, "artifact", str, errs, "candidate.")
+            if a and not resolve(ws, a).exists():
+                errs.append(f"candidate.artifact does not exist: {a}")
+            if ws.cfg["problem"]["mode"] != "satisfy":
+                _req(cand, "claimed_score", (int, float), errs, "candidate.")
+    if status == "complete" and not claims and cand is None:
+        errs.append("a complete draft needs at least one claim or a candidate")
+    if status in ("partial", "in_progress", "abandoned") and cand is not None:
+        errs.append(f"status {status} with a candidate: only complete drafts are scored and verified, so this "
+                    "candidate would be lost. If the candidate and the claims you list are established, set status "
+                    "to complete and describe what remains open in the draft; otherwise set candidate to null")
+    if status == "in_progress":
+        _req(c, "resume", str, errs)
+    for i, d in enumerate(_list(c, "proposed_directions", errs)):
+        if not (isinstance(d, dict) and d.get("title") and d.get("claim")):
+            errs.append(f"proposed_directions[{i}]: needs title and claim")
+    return errs
+
+
+def check_verdict(ws, st, t):
+    v, errs = _load(t.outputs["verdict"])
+    if v is None:
+        return errs
+    if not isinstance(v, dict):
+        return ["the verdict must be a JSON object"]
+    verdict = _req(v, "verdict", str, errs, choices=("accept", "reject"))
+    _req(v, "summary", str, errs)
+    checks = _req(v, "checks", list, errs) or []
+    for i, c in enumerate(checks):
+        w = f"checks[{i}]."
+        if not isinstance(c, dict):
+            errs.append(f"{w[:-1]}: expected an object")
+            continue
+        _req(c, "what", str, errs, w)
+        _req(c, "result", str, errs, w, ("pass", "fail", "not_checked"))
+    objections = _objections(v, errs)
+    for key in ("confirmed", "refuted"):
+        for i, f in enumerate(_list(v, key, errs)):
+            if not (isinstance(f, dict) and f.get("statement") and f.get("evidence")):
+                errs.append(f"{key}[{i}]: needs statement and evidence")
+    if verdict:
+        _verdict_consistency(verdict, objections, errs)
+    if verdict == "accept" and not any(isinstance(c, dict) and c.get("result") == "pass" for c in checks):
+        errs.append("verdict accept needs at least one check you actually ran and passed")
+    return errs
+
+
+def check_panel(ws, st, t):
+    v, errs = _load(t.outputs["panel"])
+    if v is None:
+        return errs
+    if not isinstance(v, dict):
+        return ["panel.json must be a JSON object"]
+    _req(v, "summary", str, errs)
+    _list(v, "shared_blind_spots", errs)
+    seen = set()
+    for i, d in enumerate(_req(v, "drafts", list, errs) or []):
+        w = f"drafts[{i}]."
+        if not isinstance(d, dict):
+            errs.append(f"{w[:-1]}: expected an object")
+            continue
+        slot = _req(d, "slot", str, errs, w)
+        verdict = _req(d, "verdict", str, errs, w, ("accept", "reject"))
+        objections = _objections(d, errs, w)
+        if verdict:
+            _verdict_consistency(verdict, objections, errs, w)
+        seen.add(slot)
+    missing = [s for s in t.ctx["slots"] if s not in seen]
+    if missing:
+        errs.append(f"drafts: no verdict for {', '.join(missing)}; every complete draft needs one")
+    return errs
+
+
+def check_audit(ws, st, t):
+    a, errs = _load(t.outputs["audit"])
+    if a is None:
+        return errs
+    if not isinstance(a, dict):
+        return ["audit.json must be a JSON object"]
+    entries = _list(a, "entries", errs)
+    if "entries" not in a:
+        errs.append("entries: required (use an empty list when nothing qualifies)")
+    cap = ws.cfg["round"]["max_ledger_entries"]
+    if len(entries) > cap:
+        errs.append(f"entries: at most {cap} per round; keep the most reusable ones")
+    dirs = ws.directions()
+    for i, e in enumerate(entries):
+        w = f"entries[{i}]."
+        if not isinstance(e, dict):
+            errs.append(f"{w[:-1]}: expected an object")
+            continue
+        kind = _req(e, "kind", str, errs, w, ("result", "dead_end", "fact"))
+        s = _req(e, "statement", str, errs, w)
+        if s and len(s) < 40:
+            errs.append(f"{w}statement: too short to be self-contained")
+        _req(e, "conditions", str, errs, w)
+        ev = _req(e, "evidence", list, errs, w) or []
+        if any(not isinstance(x, str) for x in ev):
+            errs.append(f"{w}evidence: expected a list of strings (paths or commands)")
+        _req(e, "sources", list, errs, w)
+        for d in _list(e, "excludes", errs, w):
+            if d not in dirs:
+                errs.append(f"{w}excludes: unknown direction {d!r}")
+            elif kind != "dead_end":
+                errs.append(f"{w}excludes: only a dead_end entry can exclude a direction")
+    return errs
+
+
+def check_lverify(ws, st, t):
+    v, errs = _load(t.outputs["verdict"])
+    if v is None:
+        return errs
+    if not isinstance(v, dict):
+        return ["the verdict must be a JSON object"]
+    _req(v, "verdict", str, errs, choices=("confirm", "reject"))
+    _req(v, "reason", str, errs)
+    return errs
+
+
+def check_advisor(ws, st, t):
+    a, errs = _load(t.outputs["advice"])
+    if a is None:
+        return errs
+    if not isinstance(a, dict):
+        return ["advisor.json must be a JSON object"]
+    _list(a, "patterns", errs)
+    _req(a, "allocation", str, errs, nonempty=False)
+    standing = _req(a, "standing", dict, errs) or {}
+    for role, items in standing.items():
+        if role not in STANDING_ROLES:
+            errs.append(f"standing.{role}: unknown role; use {', '.join(STANDING_ROLES)}")
+        elif not isinstance(items, list) or any(not isinstance(x, str) for x in items):
+            errs.append(f"standing.{role}: expected a list of strings")
+        elif len(items) > 25 or any(len(x) > 500 for x in items):
+            errs.append(f"standing.{role}: at most 25 instructions of at most 500 characters; merge or drop the weakest")
+    return errs
+
+
+def check_compare(ws, st, t):
+    c, errs = _load(t.outputs["comparison"])
+    if c is None:
+        return errs
+    if not isinstance(c, dict):
+        return ["comparison.json must be a JSON object"]
+    _req(c, "reasoning", str, errs)
+    sel = c.get("selected")
+    if sel not in t.ctx["choices"]:
+        errs.append(f"selected: must be one of {', '.join(map(str, t.ctx['choices'])) or 'null'}")
+    return errs
+
+
+def check_final_audit(ws, st, t):
+    v, errs = _load(t.outputs["audit"])
+    if v is None:
+        return errs
+    if not isinstance(v, dict):
+        return ["the audit must be a JSON object"]
+    verdict = _req(v, "verdict", str, errs, choices=("accept", "reject"))
+    problems = _list(v, "errors", errs)
+    if verdict == "reject" and not problems:
+        errs.append("errors: a reject must list the errors found")
+    if verdict == "accept" and problems:
+        errs.append("errors: verdict accept contradicts a non-empty error list")
+    return errs
+
+
+# --------------------------------------------------------------------------- task derivation
+
+def rdir(ws, r) -> Path:
+    return ws.p("rounds", rid(r))
+
+
+def slots(ws, r) -> list:
+    return ws.read_json(rdir(ws, r) / "slots.json", [])
+
+
+def read_claim(ws, st, r, slot):
+    """The slot's claim, or None when the prover produced nothing usable."""
+    if f"{rid(r)}.prove.{slot}" in st["failed"]:
+        return None
+    c = ws.read_json(rdir(ws, r) / slot / "claim.json")
+    return c if isinstance(c, dict) and c.get("status") in DRAFT_STATUSES else None
+
+
+def complete_slots(ws, st, r) -> list:
+    return [s["slot"] for s in slots(ws, r) if (read_claim(ws, st, r, s["slot"]) or {}).get("status") == "complete"]
+
+
+def solo_tasks(ws, r, slot) -> list:
+    out = []
+    lenses = ws.cfg["round"]["lenses"] or ["correctness"]
+    for i in range(max(1, int(ws.cfg["round"]["solo_verifiers"]))):
+        sfx = "" if i == 0 else f".v{i + 1}"
+        out.append((f"{rid(r)}.verify.{slot}{sfx}", rdir(ws, r) / slot / f"verdict.solo{'' if i == 0 else i + 1}.json",
+                    lenses[i % len(lenses)]))
+    return out
+
+
+def audit_entries(ws, r) -> list:
+    a = ws.read_json(rdir(ws, r) / "audit.json", {})
+    entries = a.get("entries", []) if isinstance(a, dict) else []
+    return entries[: ws.cfg["round"]["max_ledger_entries"]] if isinstance(entries, list) else []
+
+
+def final_choices(ws, st) -> list:
+    """Verified candidates the comparator may select: accepted drafts that passed the gate and beat the baseline."""
+    mode, base = ws.cfg["problem"]["mode"], st.get("baseline")
+    acc = [e for e in ws.record() if e["status"] == "accepted" and e.get("gate_ok")
+           and (base is None or gate.better(e.get("gate_score"), base, mode))]
+    acc.sort(key=lambda e: e.get("gate_score") or 0, reverse=mode != "min")
+    return [f"{rid(e['round'])}/{e['slot']}" for e in acc[:5]]
+
+
+def tasks_for(ws, st) -> list[Task]:
+    r, ph = st["round"], st["phase"]
+    R, rd = rid(r), rdir(ws, r)
+    out = []
+    if ph in ("survey", "literature"):
+        want = (lambda k: k != "targeted") if ph == "survey" else (lambda k: k == "targeted")
+        for e in ws.literature():
+            if e["round"] == r and want(e["kind"]):
+                tid = f"{R}.{'survey' if ph == 'survey' else 'lit'}.{e['id']}"
+                out.append(Task(tid, "reviewer", {"report": ws.p("literature", e["file"])}, check_report, {"lit": e}))
+    elif ph == "plan":
+        out.append(Task(f"{R}.plan", "planner", {"plan": rd / "plan.json"}, check_plan,
+                        {"digest": rd / "digest.md"}))
+    elif ph == "brief":
+        for s in slots(ws, r):
+            out.append(Task(f"{R}.brief.{s['slot']}", "summarizer", {"report": rd / s["slot"] / "briefing.md"},
+                            check_report, {"slot": s}))
+    elif ph == "prove":
+        for s in slots(ws, r):
+            d = rd / s["slot"]
+            out.append(Task(f"{R}.prove.{s['slot']}", "prover", {"draft": d / "draft.md", "claim": d / "claim.json"},
+                            check_claim, {"slot": s}))
+    elif ph == "verify":
+        done = complete_slots(ws, st, r)
+        by = {s["slot"]: s for s in slots(ws, r)}
+        for slot in done:
+            for tid, path, lens in solo_tasks(ws, r, slot):
+                out.append(Task(tid, "verifier", {"verdict": path}, check_verdict, {"slot": by[slot], "lens": lens}))
+        if done:
+            out.append(Task(f"{R}.panel", "panel", {"panel": rd / "panel.json"}, check_panel, {"slots": done}))
+    elif ph == "audit":
+        if complete_slots(ws, st, r):
+            out.append(Task(f"{R}.audit", "auditor", {"audit": rd / "audit.json"}, check_audit))
+    elif ph == "ledger_verify":
+        if f"{R}.audit" not in st["failed"]:
+            for i, e in enumerate(audit_entries(ws, r), 1):
+                out.append(Task(f"{R}.lverify.A{i}", "ledger_verifier", {"verdict": rd / "audit" / f"A{i}.json"},
+                                check_lverify, {"entry": e, "n": i}))
+    elif ph == "advise":
+        out.append(Task(f"{R}.advise", "advisor", {"advice": rd / "advisor.json"}, check_advisor,
+                        {"log": rd / "verification_log.md"}))
+    elif ph == "compare":
+        choices = final_choices(ws, st)
+        out.append(Task("F.compare", "comparator", {"comparison": ws.p("final", "comparison.json")}, check_compare,
+                        {"choices": choices or [None]}))
+    elif ph in ("write", "final_audit"):
+        n = st["final_try"]
+        sfx = "" if n == 1 else f".{n}"
+        report = ws.p("final", f"report.v{n}.md")
+        if ph == "write":
+            out.append(Task(f"F.write{sfx}", "writer", {"report": report}, check_report, {"n": n}))
+        else:
+            out.append(Task(f"F.audit{sfx}", "final_auditor", {"audit": ws.p("final", f"audit.v{n}.json")},
+                            check_final_audit, {"report": report, "n": n}))
+    return out
+
+
+# --------------------------------------------------------------------------- phase effects
+
+def ensure_survey(ws, st):
+    """Round 1 opens with one literature reviewer per configured survey kind."""
+    if st["round"] != 1 or st["phase"] != "survey" or ws.literature():
+        return
+    for kind in ws.cfg["budget"]["survey"]:
+        add_literature(ws, st, kind, f"Initial {kind} survey of the problem", "")
+
+
+def add_literature(ws, st, kind, question, why, direction=None):
+    st["seq"]["lit"] += 1
+    lid = f"L{st['seq']['lit']:03d}"
+    index = ws.literature()
+    index.append({"id": lid, "round": st["round"], "kind": kind, "question": question, "why": why,
+                  "direction": direction, "file": f"{lid}.md", "status": "requested"})
+    ws.write_json(ws.p("literature", "index.json"), index)
+    return lid
+
+
+def exit_reviews(ws, st):
+    index = ws.literature()
+    for e in index:
+        if e["round"] == st["round"] and e["status"] == "requested":
+            ok = not check_md(ws.p("literature", e["file"]))
+            e["status"] = "done" if ok else "failed"
+    ws.write_json(ws.p("literature", "index.json"), index)
+
+
+def make_worktree(ws, st, name):
+    """A git worktree on its own branch, started from the champion's branch, with data dirs linked in."""
+    wt, branch = ws.p("wt", name), f"cog/{name}"
+    if wt.exists():
+        return wt, branch
+    base = (st.get("champion") or {}).get("branch") or "HEAD"
+    p = subprocess.run(["git", "worktree", "add", "-b", branch, str(wt), base], cwd=ws.root,
+                       capture_output=True, text=True)
+    if p.returncode != 0:
+        ws.event("worktree_failed", name=name, error=p.stderr.strip()[-300:])
+        return None, None
+    for link in ws.cfg["round"]["link"]:
+        src, dst = ws.root / link, wt / link
+        if src.exists() and not dst.exists() and not dst.is_symlink():
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            os.symlink(src, dst)
+    return wt, branch
+
+
+def exit_plan(ws, st):
+    r, rd = st["round"], rdir(ws, st["round"])
+    if f"{rid(r)}.plan" in st["failed"]:
+        halt(ws, st, f"no valid plan for round {r}; write {rd / 'plan.json'} by hand (see the prompt in "
+                     f"{ws.p('prompts', rid(r) + '.plan.md')}), then run `cog resume`")
+        return None
+    plan = ws.read_json(rd / "plan.json")
+    dirs = ws.directions()
+    for d in plan.get("directions", []):
+        dirs[d["id"]] = {"id": d["id"], "title": d["title"], "claim": d["claim"], "kind": d.get("kind", ""),
+                         "source": d["source"], "status": "open", "round": r}
+    for x in plan.get("park", []):
+        dirs[x["id"]].update(status="parked", parked_reason=x["reason"])
+    for x in plan.get("reopen", []):
+        dirs[x["id"]]["status"] = "open"
+    ws.write_json(ws.p("directions.json"), dirs)
+    for q in plan.get("literature", []):
+        add_literature(ws, st, "targeted", q["question"], q.get("why", ""), q.get("direction"))
+    if plan.get("literature"):
+        st["lit_due"] = False
+    out = []
+    for i, s in enumerate(plan["slots"], 1):
+        slot = f"P{i}"
+        d = rd / slot
+        (d / "evidence").mkdir(parents=True, exist_ok=True)
+        work, branch = d / "work", None
+        if ws.cfg["round"]["isolation"] == "worktree":
+            wt, branch = make_worktree(ws, st, f"{rid(r)}-{slot}")
+            work = wt or work
+        work.mkdir(parents=True, exist_ok=True)
+        out.append({"slot": slot, "direction": s["direction"], "note": s.get("note", ""), "dir": str(d),
+                    "work": str(work), "branch": branch})
+    ws.write_json(rd / "slots.json", out)
+    return None
+
+
+def exit_brief(ws, st):
+    """A prover whose summarizer failed still gets a briefing: a plain list of where to look."""
+    r = st["round"]
+    for s in slots(ws, r):
+        path = rdir(ws, r) / s["slot"] / "briefing.md"
+        if check_md(path):
+            ws.write_text(path, render.fallback_briefing(ws, st, s))
+            ws.event("fallback_briefing", round=r, slot=s["slot"])
+    return None
+
+
+def exit_prove(ws, st):
+    """Gate every complete draft that carries a candidate. Cached per slot, so a re-run resumes."""
+    r = st["round"]
+    todo = []
+    for s in slots(ws, r):
+        claim = read_claim(ws, st, r, s["slot"])
+        gpath = rdir(ws, r) / s["slot"] / "gate.json"
+        if claim and claim["status"] == "complete" and isinstance(claim.get("candidate"), dict) and not gpath.exists():
+            todo.append((gpath, claim["candidate"]["artifact"]))
+    if todo:
+        with ThreadPoolExecutor(max_workers=min(4, len(todo))) as ex:
+            for (gpath, _), res in zip(todo, ex.map(lambda x: gate.run_eval(ws, x[1]), todo)):
+                ws.write_json(gpath, res)
+    return None
+
+
+def exit_verify(ws, st):
+    """Decide acceptance, update the champion, write the record."""
+    r, rd, R = st["round"], rdir(ws, st["round"]), rid(st["round"])
+    mode, min_delta = ws.cfg["problem"]["mode"], ws.cfg["eval"]["min_delta"]
+    panel = ws.read_json(rd / "panel.json", {}) if f"{R}.panel" not in st["failed"] else None
+    panel_by = {d.get("slot"): d for d in (panel or {}).get("drafts", []) if isinstance(d, dict)}
+    entries = []
+    for s in slots(ws, r):
+        slot, d = s["slot"], rd / s["slot"]
+        claim = read_claim(ws, st, r, slot)
+        e = {"round": r, "slot": slot, "direction": s["direction"], "status": "no_draft", "method": "",
+             "summary": "", "claimed_score": None, "gate_ok": None, "gate_score": None, "champion": False,
+             "objections": [], "confirmed": 0, "draft": str(d / "draft.md"), "work": s["work"],
+             "branch": s.get("branch"), "resume": "", "t": int(time.time())}
+        entries.append(e)
+        if not claim:
+            continue
+        cand = claim.get("candidate") if isinstance(claim.get("candidate"), dict) else None
+        e.update(status=claim["status"], method=claim.get("method", ""), summary=claim.get("summary", ""),
+                 resume=claim.get("resume", ""), claimed_score=(cand or {}).get("claimed_score"),
+                 artifact=(cand or {}).get("artifact"))
+        if claim["status"] != "complete":
+            continue
+        ok = True
+        if cand:
+            g = ws.read_json(d / "gate.json", {"ok": False, "error": "the gate did not run"})
+            e.update(gate_ok=bool(g.get("ok")), gate_score=g.get("score"))
+            if not g.get("ok"):
+                ok = False
+                e["objections"].append({"by": "gate", "severity": "fatal", "text": g.get("error", "gate failed")})
+        for tid, path, _ in solo_tasks(ws, r, slot):
+            v = ws.read_json(path) if tid not in st["failed"] else None
+            by = tid.split(".", 2)[2]
+            if not isinstance(v, dict):
+                ok = False
+                e["objections"].append({"by": by, "severity": "fatal",
+                                        "text": "the verifier produced no valid verdict, so the draft is unverified"})
+                continue
+            ok &= v.get("verdict") == "accept"
+            e["confirmed"] += len(v.get("confirmed", []))
+            e["objections"] += [{"by": by, **o} for o in v.get("objections", [])]
+        pv = panel_by.get(slot)
+        if not pv:
+            ok = False
+            e["objections"].append({"by": "panel", "severity": "fatal",
+                                    "text": "the panel verifier produced no verdict for this draft, so it is unverified"})
+        else:
+            ok &= pv.get("verdict") == "accept"
+            e["objections"] += [{"by": "panel", **o} for o in pv.get("objections", [])]
+        e["status"] = "accepted" if ok else "rejected"
+
+    champ = st.get("champion")
+    best = None
+    for e in entries:
+        if e["status"] == "accepted" and e["gate_ok"]:
+            if best is None or gate.better(e["gate_score"], best["gate_score"], mode):
+                best = e
+    st["improved"] = False
+    if best and gate.better(best["gate_score"], (champ or {}).get("score"), mode, min_delta):
+        tag = f"{R}-{best['slot']}"
+        stored = None
+        if ws.cfg["eval"]["copy_champion"]:
+            stored = gate.store_copy(ws, resolve(ws, best["artifact"]), tag)
+        st["champion"] = {"score": best["gate_score"], "artifact": best["artifact"], "stored": stored,
+                          "source": f"{R}/{best['slot']}", "round": r, "branch": best.get("branch"),
+                          "previous": (champ or {}).get("score")}
+        best["champion"] = True
+        st["improved"] = True
+        if mode == "satisfy":
+            st["solved"] = True
+        ws.event("champion", **st["champion"])
+    for e in entries:
+        ws.append_jsonl(ws.p("record.jsonl"), e)
+    ws.write_json(rd / "results.json", entries)
+    ws.write_text(ws.p("record.md"), render.record_md(ws))
+    return None
+
+
+def exit_audit(ws, st):
+    return None
+
+
+def exit_ledger_verify(ws, st):
+    """Fragments that survived verification in isolation enter the ledger; dead ends exclude directions."""
+    r, R, rd = st["round"], rid(st["round"]), rdir(ws, st["round"])
+    have = {e.get("origin") for e in ws.ledger()}
+    dirs = ws.directions()
+    outcome = []
+    if f"{R}.audit" not in st["failed"]:
+        for i, entry in enumerate(audit_entries(ws, r), 1):
+            origin, tid = f"{R}/A{i}", f"{R}.lverify.A{i}"
+            v = ws.read_json(rd / "audit" / f"A{i}.json") if tid not in st["failed"] else None
+            confirmed = isinstance(v, dict) and v.get("verdict") == "confirm"
+            outcome.append({"origin": origin, "confirmed": confirmed, "statement": entry["statement"],
+                            "reason": v.get("reason", "") if isinstance(v, dict) else "no valid verdict"})
+            if not confirmed or origin in have:
+                continue
+            st["seq"]["ledger"] += 1
+            eid = f"E{st['seq']['ledger']:03d}"
+            ws.append_jsonl(ws.p("ledger.jsonl"), {
+                "id": eid, "kind": entry["kind"], "statement": entry["statement"],
+                "conditions": entry.get("conditions", ""), "evidence": entry.get("evidence", []),
+                "sources": entry.get("sources", []), "excludes": entry.get("excludes", []), "origin": origin,
+                "round": r, "verified_by": tid, "t": int(time.time())})
+            for d in entry.get("excludes", []):
+                if d in dirs and entry["kind"] == "dead_end":
+                    dirs[d].update(status="excluded", excluded_by=eid)
+    ws.write_json(ws.p("directions.json"), dirs)
+    ws.write_json(rd / "ledger_outcome.json", outcome)
+    ws.write_text(ws.p("ledger.md"), render.ledger_md(ws))
+    ws.write_text(ws.p("record.md"), render.record_md(ws))
+    return None
+
+
+def exit_advise(ws, st):
+    """Apply the advisor's standing instructions, close the round, decide whether the run continues."""
+    r, R, rd = st["round"], rid(st["round"]), rdir(ws, st["round"])
+    adv = ws.read_json(rd / "advisor.json") if f"{R}.advise" not in st["failed"] else None
+    if isinstance(adv, dict):
+        for role, items in adv.get("standing", {}).items():
+            text = "\n".join(f"- {x.strip()}" for x in items if x.strip()) + "\n"
+            ws.write_text(ws.p("standing", f"{role}.md"), text)
+            ws.write_text(rd / f"standing.{role}.md", text)
+        st["advice"] = adv.get("allocation", "")
+    st["stall"] = 0 if st.get("improved") else st["stall"] + 1
+    every = ws.cfg["budget"]["stall_rounds"]
+    if st["stall"] and every and st["stall"] % every == 0:
+        st["lit_due"] = True
+    ws.write_text(rd / "summary.md", render.round_summary(ws, st))
+    ws.event("round_closed", round=r, improved=st.get("improved", False), stall=st["stall"])
+
+    why = stop_reason(ws, st)
+    if why:
+        st["stop_reason"] = why
+        return "compare"
+    st["round"] += 1
+    return "plan"
+
+
+def budget(ws, st) -> dict:
+    """The live budget: config.toml plus whatever `cog extend` added."""
+    b, x = ws.cfg["budget"], st.get("extra", {})
+    return {"rounds": b["rounds"] + x.get("rounds", 0), "calls": b["calls"] + x.get("calls", 0)}
+
+
+def stop_reason(ws, st):
+    b, e = budget(ws, st), ws.cfg["eval"]
+    champ = st.get("champion") or {}
+    if st.get("stop"):
+        return "stop requested"
+    if st.get("solved"):
+        return "a candidate cleared verification and the gate"
+    if gate.reached(champ.get("score"), e.get("target"), ws.cfg["problem"]["mode"]):
+        return f"target {e['target']} reached"
+    if st["round"] >= b["rounds"]:
+        return f"round budget ({b['rounds']}) used"
+    if st["calls"] >= b["calls"]:
+        return f"agent-call budget ({b['calls']}) used"
+    return None
+
+
+def exit_compare(ws, st):
+    c = ws.read_json(ws.p("final", "comparison.json")) if "F.compare" not in st["failed"] else None
+    choices = final_choices(ws, st)
+    sel = c.get("selected") if isinstance(c, dict) else None
+    st["selected"] = sel if sel in choices else (choices[0] if choices else None)
+    return None
+
+
+def exit_write(ws, st):
+    return None
+
+
+def exit_final_audit(ws, st):
+    n = st["final_try"]
+    sfx = "" if n == 1 else f".{n}"
+    v = ws.read_json(ws.p("final", f"audit.v{n}.json")) if f"F.audit{sfx}" not in st["failed"] else None
+    passed = isinstance(v, dict) and v.get("verdict") == "accept"
+    report = ws.p("final", f"report.v{n}.md")
+    if not passed and n < 2 and report.exists():
+        st["final_try"] = n + 1
+        return "write"
+    if report.exists():
+        shutil.copyfile(report, ws.p("final", "report.md"))
+    st["report_audited"] = passed
+    st["status"] = "done"
+    ws.event("done", reason=st.get("stop_reason"), audited=passed)
+    return None
+
+
+EXIT = {"survey": lambda ws, st: exit_reviews(ws, st), "plan": exit_plan,
+        "literature": lambda ws, st: exit_reviews(ws, st), "brief": exit_brief, "prove": exit_prove,
+        "verify": exit_verify, "audit": exit_audit, "ledger_verify": exit_ledger_verify, "advise": exit_advise,
+        "compare": exit_compare, "write": exit_write, "final_audit": exit_final_audit}
+
+
+# --------------------------------------------------------------------------- the control surface
+
+def halt(ws, st, reason):
+    st["status"], st["halt_reason"] = "halted", reason
+    ws.event("halted", reason=reason)
+
+
+def view(ws, st, tasks=(), note=""):
+    return {"done": st["status"] in ("done", "halted"), "status": st["status"], "round": st["round"],
+            "phase": st["phase"], "tasks": list(tasks), "note": note or st.get("halt_reason", ""),
+            "champion": (st.get("champion") or {}).get("score"), "calls": st["calls"]}
+
+
+def issue(ws, st, t: Task, errors):
+    n = st["issued"].get(t.id, 0) + 1
+    st["issued"][t.id] = n
+    st["calls"] += 1
+    if t.role == "planner":
+        ws.write_text(t.ctx["digest"], render.digest(ws, st))
+    elif t.role == "advisor":
+        ws.write_text(t.ctx["log"], render.verification_log(ws, st))
+    path = ws.p("prompts", f"{t.id}.md")
+    ws.write_text(path, render.prompt(ws, st, t, errors if n > 1 else []))
+    ws.write_json(ws.p("prompts", f"{t.id}.json"),
+                  {"id": t.id, "role": t.role, "attempt": n, "outputs": {k: str(v) for k, v in t.outputs.items()},
+                   "ctx": json.loads(json.dumps(t.ctx, default=str))})
+    hint = ws.cfg["models"].get(t.role) or ws.cfg["models"].get("default") or {}
+    return {"id": t.id, "role": t.role, "attempt": n, "prompt_file": str(path),
+            "prompt": f"Read {path} and follow it exactly.", "model": hint.get("model"), "effort": hint.get("effort")}
+
+
+def step(ws: Workspace, peek=False) -> dict:
+    """Advance as far as possible; return the tasks the driver must now run (or done)."""
+    st = ws.state()
+    if st["status"] in ("done", "halted"):
+        return view(ws, st)
+    if not ws.p("frozen.json").exists():
+        raise CogError("the evaluator is not frozen yet: review config.toml and problem.md, then run `cog freeze`")
+    for _ in range(64):
+        bad = ws.tampered()
+        if bad:
+            halt(ws, st, "protected files changed since `cog freeze`: " + "; ".join(bad[:8]) +
+                 ". If the change is yours, run `cog freeze` then `cog resume`; otherwise restore the files.")
+            if not peek:
+                ws.save_state(st)
+            return view(ws, st)
+        ensure_survey(ws, st)
+        retries = int(ws.cfg["round"]["retries"])
+        pending = []
+        for t in tasks_for(ws, st):
+            if t.id in st["failed"]:
+                continue
+            errs = t.check(ws, st, t)
+            if errs:
+                pending.append((t, errs))
+        if peek:
+            ids = [{"id": t.id, "role": t.role, "attempt": st["issued"].get(t.id, 0),
+                    "problems": errs[:5]} for t, errs in pending]
+            return view(ws, st, ids, "peek only: nothing was issued or advanced" if pending
+                        else "phase is complete; `cog step` will advance")
+        issued = []
+        for t, errs in pending:
+            if st["issued"].get(t.id, 0) <= retries:
+                issued.append(issue(ws, st, t, errs))
+            else:
+                st["failed"].append(t.id)
+                ws.event("task_failed", task=t.id, problems=errs[:5])
+        if issued:
+            ws.save_state(st)
+            return view(ws, st, issued)
+        phase = st["phase"]
+        nxt = EXIT[phase](ws, st)
+        if st["status"] == "running":
+            if nxt is None:
+                order = ROUND_PHASES if phase in ROUND_PHASES else FINAL_PHASES
+                nxt = order[order.index(phase) + 1]
+            st["phase"] = nxt
+            ws.event("phase", round=st["round"], phase=nxt)
+        ws.save_state(st)
+        if st["status"] != "running":
+            return view(ws, st)
+    raise CogError("step() did not settle; state.json is inconsistent")
+
+
+# --------------------------------------------------------------------------- setup and human controls
+
+def init(root, name, mode, eval_cmd) -> Workspace:
+    root = Path(root).resolve()
+    d = root / ".cogentic"
+    if (d / "config.toml").exists():
+        raise CogError(f"{d} already exists")
+    for sub in ("rounds", "literature", "standing", "prompts", "final"):
+        (d / sub).mkdir(parents=True, exist_ok=True)
+    tpl = render.HERE / "templates"
+    cfg = (tpl / "config.toml").read_text().replace("{{name}}", name).replace("{{mode}}", mode)
+    (d / "config.toml").write_text(cfg.replace("{{eval_cmd}}", eval_cmd.replace("\\", "\\\\").replace('"', '\\"')))
+    (d / "problem.md").write_text((tpl / "problem.md").read_text().replace("{{name}}", name))
+    (d / ".gitignore").write_text("wt/\nlogs/\nchampion/\nrounds/*/*/work/\n*.tmp\n")
+    for role in STANDING_ROLES:
+        (d / "standing" / f"{role}.md").write_text("")
+    ws = Workspace(root)
+    ws.write_json(ws.p("directions.json"), {})
+    ws.write_json(ws.p("literature", "index.json"), [])
+    ws.write_text(ws.p("record.md"), render.record_md(ws))
+    ws.write_text(ws.p("ledger.md"), render.ledger_md(ws))
+    b = ws.cfg["budget"]
+    ws.save_state({"version": 1, "status": "running", "round": 1, "phase": "survey" if b["survey"] else "plan",
+                   "calls": 0, "issued": {}, "failed": [], "stall": 0, "lit_due": False, "improved": False,
+                   "champion": None, "solved": False, "stop": False, "final_try": 1, "advice": "",
+                   "extra": {"rounds": 0, "calls": 0}, "seq": {"lit": 0, "ledger": 0},
+                   "created": int(time.time())})
+    ws.event("init", name=name, mode=mode)
+    return ws
+
+
+def set_baseline(ws, artifact) -> dict:
+    st = ws.state()
+    res = gate.run_eval(ws, artifact)
+    if not res["ok"]:
+        raise CogError(f"baseline failed the gate: {res.get('error')}\n{res.get('stdout_tail', '')}{res.get('stderr_tail', '')}")
+    champ = st.get("champion")
+    if champ and not gate.better(res["score"], champ["score"], ws.cfg["problem"]["mode"]):
+        raise CogError(f"baseline scores {res['score']}, which does not beat the current champion {champ['score']}")
+    stored = gate.store_copy(ws, resolve(ws, artifact), "baseline") if ws.cfg["eval"]["copy_champion"] else None
+    st["champion"] = {"score": res["score"], "artifact": str(artifact), "stored": stored, "source": "baseline",
+                      "round": 0, "branch": None, "previous": (champ or {}).get("score")}
+    st.setdefault("baseline", res["score"])
+    ws.save_state(st)
+    ws.event("baseline", score=res["score"], artifact=str(artifact))
+    return res
+
+
+def ledger_add(ws, kind, statement, conditions, evidence, excludes=()) -> str:
+    """A human-vouched ledger entry: how facts known before the run (closed experiments, rules) get in."""
+    st = ws.state()
+    dirs = ws.directions()
+    for d in excludes:
+        if d not in dirs:
+            raise CogError(f"unknown direction {d}")
+    st["seq"]["ledger"] += 1
+    eid = f"E{st['seq']['ledger']:03d}"
+    ws.append_jsonl(ws.p("ledger.jsonl"), {
+        "id": eid, "kind": kind, "statement": statement, "conditions": conditions, "evidence": list(evidence),
+        "sources": ["human"], "excludes": list(excludes), "origin": f"human/{eid}", "round": st["round"],
+        "verified_by": "human", "t": int(time.time())})
+    if kind == "dead_end":
+        for d in excludes:
+            dirs[d].update(status="excluded", excluded_by=eid)
+        ws.write_json(ws.p("directions.json"), dirs)
+    ws.save_state(st)
+    ws.write_text(ws.p("ledger.md"), render.ledger_md(ws))
+    return eid
+
+
+def direction_add(ws, title, claim, source="human") -> str:
+    st = ws.state()
+    dirs = ws.directions()
+    n = 1
+    while f"D{n}" in dirs:
+        n += 1
+    dirs[f"D{n}"] = {"id": f"D{n}", "title": title, "claim": claim, "kind": "", "source": source,
+                     "status": "open", "round": st["round"]}
+    ws.write_json(ws.p("directions.json"), dirs)
+    return f"D{n}"
+
+
+def extend(ws, rounds=0, calls=0):
+    """Add budget; a finished run goes back to planning the next round."""
+    st = ws.state()
+    st["extra"]["rounds"] += rounds
+    st["extra"]["calls"] += calls
+    if st["status"] == "done" or st["phase"] in FINAL_PHASES:
+        if stop_reason(ws, {**st, "stop": False, "solved": False}):
+            raise CogError("still over budget or at target after extending; add more rounds/calls")
+        st.update(status="running", phase="plan", round=st["round"] + 1, stop=False, solved=False, final_try=1)
+        archive = ws.p("final", f"upto-{rid(st['round'] - 1)}")
+        if ws.p("final").exists() and not archive.exists():
+            files = [f for f in ws.p("final").iterdir() if f.is_file()]
+            archive.mkdir()
+            for f in files:
+                f.rename(archive / f.name)
+        for k in [k for k in st["issued"] if k.startswith("F.")]:
+            del st["issued"][k]
+        st["failed"] = [k for k in st["failed"] if not k.startswith("F.")]
+    ws.save_state(st)
+    ws.event("extend", rounds=rounds, calls=calls)
+    return st
+
+
+def resume(ws):
+    st = ws.state()
+    if st["status"] != "halted":
+        raise CogError(f"the run is {st['status']}, not halted")
+    r = st["round"]
+    tid = f"{rid(r)}.plan"
+    if st["phase"] == "plan" and tid in st["failed"]:
+        t = tasks_for(ws, st)[0]
+        errs = t.check(ws, st, t)
+        if errs:
+            raise CogError("plan.json is still not valid:\n  " + "\n  ".join(errs))
+        st["failed"].remove(tid)
+    st["status"] = "running"
+    st.pop("halt_reason", None)
+    ws.save_state(st)
+    ws.event("resumed")
+    return st

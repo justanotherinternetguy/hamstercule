@@ -1,0 +1,342 @@
+"""End-to-end tests of the harness state machine, with scripted agents in place of LLMs."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE))
+
+import fake_agent  # noqa: E402
+from cogentic import drive, engine, gate  # noqa: E402
+from cogentic.ws import CogError, Workspace  # noqa: E402
+
+SCORE_PY = """import json, sys
+x = json.load(open(sys.argv[1]))["x"]
+t = json.load(open("target.json"))
+assert len(x) == len(t)
+print("score", -sum((a - b) ** 2 for a, b in zip(x, t)))
+"""
+
+
+def make_repo(tmp, mode="max", **round_cfg):
+    root = Path(tmp)
+    (root / "score.py").write_text(SCORE_PY)
+    (root / "target.json").write_text("[3.0, -2.0, 5.0]")
+    (root / "base.json").write_text(json.dumps({"x": [0.0, 0.0, 0.0]}))
+    ws = engine.init(root, "toy", mode, "python3 score.py {artifact}")
+    cfg = ws.p("config.toml").read_text().replace("protected = []", 'protected = ["score.py", "target.json"]')
+    for k, v in round_cfg.items():
+        old = next(ln for ln in cfg.splitlines() if ln.startswith(f"{k} ="))
+        cfg = cfg.replace(old, f"{k} = {json.dumps(v)}")
+    ws.p("config.toml").write_text(cfg)
+    ws.p("problem.md").write_text("# toy\n\nMaximise the score of x.\n")
+    ws = Workspace(root)
+    ws.freeze()
+    if mode != "satisfy":
+        engine.set_baseline(ws, "base.json")
+    return ws
+
+
+def run(ws, scenario=None, max_batches=200, until=None):
+    """Drive the state machine with the scripted agent. Returns the final view."""
+    for _ in range(max_batches):
+        v = engine.step(ws)
+        if v["done"] or (until and until(v)):
+            return v
+        for t in v["tasks"]:
+            fake_agent.act(t["prompt_file"][:-3] + ".json", scenario)
+    raise AssertionError("run did not finish")
+
+
+class Flow(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_full_run(self):
+        ws = make_repo(self.tmp.name, rounds=3)
+        v = run(ws, {"prover": {"R001.P3": "negative", "R002.P2": "in_progress"}})
+        st = ws.state()
+        self.assertEqual(v["status"], "done")
+        self.assertEqual(st["stop_reason"], "round budget (3) used")
+        # the champion improved every round from the baseline of -38 and was never replaced by a worse one
+        self.assertEqual(st["baseline"], -38.0)
+        self.assertAlmostEqual(st["champion"]["score"], -38 * 0.25 ** 3)
+        self.assertTrue(Path(st["champion"]["stored"]).exists())
+        rec = ws.record()
+        self.assertEqual(len(rec), 3 + 2 + 2)
+        self.assertEqual({e["status"] for e in rec}, {"accepted", "in_progress"})
+        self.assertEqual(sum(e["champion"] for e in rec), 3)
+        # the verified dead end excluded D2, and later plans could not assign it
+        dirs = ws.directions()
+        self.assertEqual(dirs["D2"]["status"], "excluded")
+        self.assertTrue(all(e["direction"] == "D1" for e in rec if e["round"] > 1))
+        led = ws.ledger()
+        self.assertTrue(any(e["kind"] == "dead_end" and e["excludes"] == ["D2"] for e in led))
+        self.assertTrue(all(e["verified_by"].startswith("R00") for e in led))
+        # the advisor's standing instructions reach the next round's prompts
+        self.assertIn("Quote the output of cog score", ws.standing("prover"))
+        self.assertIn("Quote the output of cog score", ws.p("prompts", "R002.prove.P1.md").read_text())
+        self.assertIn("Collect unfinished work", ws.p("rounds", "R002", "digest.md").read_text())
+        self.assertIn("job 42 running", ws.p("rounds", "R003", "digest.md").read_text())
+        # final stage
+        self.assertTrue(ws.p("final", "report.md").exists())
+        self.assertTrue(st["report_audited"])
+        self.assertEqual(st["selected"], "R003/P1")
+        self.assertEqual(st["calls"], sum(st["issued"].values()))
+        for f in ("record.md", "ledger.md"):
+            self.assertGreater(len(ws.p(f).read_text()), 200)
+
+    def test_liar_invalid_and_regression_never_become_champion(self):
+        ws = make_repo(self.tmp.name, rounds=1)
+        run(ws, {"prover": {"R001.P1": "liar", "R001.P2": "invalid", "R001.P3": "regress"},
+                 "verifier": {"R001.P2": "sloppy", "R001.P3": "sloppy"}})
+        st = ws.state()
+        self.assertEqual(st["champion"]["source"], "baseline")
+        by = {e["slot"]: e for e in ws.record()}
+        self.assertEqual(by["P1"]["status"], "rejected")          # honest verifier caught the false score
+        self.assertEqual(by["P2"]["status"], "rejected")          # verifiers waved it through; the gate did not
+        self.assertEqual(by["P2"]["objections"][0]["by"], "gate")
+        self.assertEqual(by["P3"]["status"], "accepted")          # valid and verified, but worse than the champion
+        self.assertFalse(by["P3"]["champion"])
+        self.assertEqual(st["stall"], 1)
+        self.assertIsNone(st["selected"])                         # nothing verified beat the baseline
+
+    def test_panel_rejection_blocks_acceptance(self):
+        ws = make_repo(self.tmp.name, rounds=1)
+        run(ws, {"panel": {"R001.P1": "reject", "R001.P2": "reject"}, "prover": {"R001.P3": "negative"}})
+        by = {e["slot"]: e for e in ws.record()}
+        self.assertEqual(by["P1"]["status"], "rejected")
+        self.assertEqual(ws.state()["champion"]["source"], "baseline")
+        # fragments the solo verifier confirmed inside the rejected drafts still reached the ledger
+        self.assertTrue(any(e["origin"] == "R001/A1" for e in ws.ledger()))
+        self.assertIn("Verifier disagreement", ws.p("rounds", "R001", "verification_log.md").read_text())
+
+    def test_retry_then_fail_closed(self):
+        ws = make_repo(self.tmp.name, rounds=1)
+        sc = {"malformed_once": ["R001.prove.P1"], "skip": ["R001.prove.P2", "R001.verify.P3", "R001.brief.P1"]}
+        seen = []
+        v = run(ws, sc, until=lambda v: seen.append(v) or False)
+        retry = ws.p("prompts", "R001.prove.P1.md").read_text()
+        self.assertIn("This is a retry", retry)
+        self.assertIn("not valid JSON", retry)
+        st = ws.state()
+        self.assertEqual(st["issued"]["R001.prove.P1"], 2)
+        self.assertIn("R001.prove.P2", st["failed"])
+        by = {e["slot"]: e for e in ws.record()}
+        self.assertEqual(by["P1"]["status"], "accepted")
+        self.assertEqual(by["P2"]["status"], "no_draft")
+        self.assertEqual(by["P3"]["status"], "rejected")          # no verdict means unverified, not accepted
+        self.assertIn("no valid verdict", by["P3"]["objections"][0]["text"])
+        self.assertIn("fallback", ws.p("rounds", "R001", "P1", "briefing.md").read_text())
+        self.assertEqual(v["status"], "done")
+
+    def test_peek_changes_nothing(self):
+        ws = make_repo(self.tmp.name)
+        engine.step(ws)
+        before = ws.p("state.json").read_text()
+        v = engine.step(ws, peek=True)
+        self.assertEqual(len(v["tasks"]), 2)
+        self.assertEqual(before, ws.p("state.json").read_text())
+
+    def test_tampering_halts_until_refrozen(self):
+        ws = make_repo(self.tmp.name)
+        run(ws, until=lambda v: v["phase"] == "prove")
+        (ws.root / "score.py").write_text(SCORE_PY + "\nprint('score', 0)\n")
+        v = engine.step(ws)
+        self.assertEqual(v["status"], "halted")
+        self.assertIn("score.py (changed)", v["note"])
+        self.assertTrue(engine.step(ws)["done"])
+        with self.assertRaises(CogError):
+            engine.set_baseline(ws, "nope.json")
+        (ws.root / "score.py").write_text(SCORE_PY)
+        engine.resume(ws)
+        self.assertEqual(engine.step(ws)["status"], "running")
+
+    def test_plan_rules(self):
+        ws = make_repo(self.tmp.name, rounds=4)
+        run(ws, {"prover": {"R001.P3": "negative"}}, until=lambda v: v["round"] == 2 and v["phase"] == "plan")
+        st = ws.state()
+        t = engine.tasks_for(ws, st)[0]
+        plan = {"rationale": "r", "slots": [{"direction": "D2"}]}
+        t.outputs["plan"].write_text(json.dumps(plan))
+        self.assertTrue(any("excluded by ledger entry" in e for e in t.check(ws, st, t)))
+        plan = {"rationale": "r", "slots": [{"direction": "D1"}] * 4}
+        t.outputs["plan"].write_text(json.dumps(plan))
+        self.assertTrue(any("at most 3 provers" in e for e in t.check(ws, st, t)))
+        plan = {"rationale": "r", "slots": [{"direction": "D9"}],
+                "directions": [{"id": "D9", "title": "t", "claim": "c"}]}
+        t.outputs["plan"].write_text(json.dumps(plan))
+        self.assertTrue(any("source" in e for e in t.check(ws, st, t)))
+        st["lit_due"], st["stall"] = True, 2
+        plan = {"rationale": "r", "slots": [{"direction": "D1"}]}
+        t.outputs["plan"].write_text(json.dumps(plan))
+        self.assertTrue(any("stalled" in e for e in t.check(ws, st, t)))
+
+    def test_stall_forces_literature_and_halts_without_a_plan(self):
+        ws = make_repo(self.tmp.name, rounds=4)
+        sc = {"prover": {f"R00{r}.P{p}": "regress" for r in range(1, 5) for p in range(1, 4)}}
+        run(ws, sc, until=lambda v: v["round"] == 3 and v["phase"] == "literature")
+        self.assertEqual([e["kind"] for e in ws.literature()], ["internal", "external", "targeted"])
+        self.assertFalse(ws.state()["lit_due"])
+        # a planner that keeps ignoring the stall cannot proceed: the harness halts for a human
+        ws2 = make_repo(self.tmp.name + "/b", rounds=4) if os.makedirs(self.tmp.name + "/b") is None else None
+        v = run(ws2, {**sc, "ignore_stall": True})
+        self.assertEqual(v["status"], "halted")
+        self.assertIn("no valid plan for round 3", v["note"])
+        plan = json.loads(ws2.p("rounds", "R003", "plan.json").read_text())
+        plan["literature"] = [{"question": "what blocks progress?"}]
+        ws2.p("rounds", "R003", "plan.json").write_text(json.dumps(plan))
+        engine.resume(ws2)
+        self.assertEqual(engine.step(ws2)["phase"], "literature")
+
+    def test_verdict_consistency_is_enforced(self):
+        ws = make_repo(self.tmp.name)
+        run(ws, until=lambda v: v["phase"] == "verify")
+        st = ws.state()
+        t = next(t for t in engine.tasks_for(ws, st) if t.role == "verifier")
+        base = {"summary": "s", "checks": [{"what": "w", "result": "pass"}], "confirmed": [], "refuted": []}
+        t.outputs["verdict"].write_text(json.dumps({**base, "verdict": "accept",
+                                                    "objections": [{"severity": "fatal", "text": "wrong"}]}))
+        self.assertTrue(any("contradicts" in e for e in t.check(ws, st, t)))
+        t.outputs["verdict"].write_text(json.dumps({**base, "verdict": "reject", "objections": []}))
+        self.assertTrue(any("needs at least one" in e for e in t.check(ws, st, t)))
+        t.outputs["verdict"].write_text(json.dumps({**base, "verdict": "accept", "objections": [],
+                                                    "checks": [{"what": "w", "result": "not_checked"}]}))
+        self.assertTrue(any("actually ran" in e for e in t.check(ws, st, t)))
+
+    def test_partial_draft_cannot_carry_a_candidate(self):
+        ws = make_repo(self.tmp.name)
+        run(ws, until=lambda v: v["phase"] == "verify")
+        st = ws.state()
+        st["phase"] = "prove"
+        t = engine.tasks_for(ws, st)[0]
+        claim = json.loads(t.outputs["claim"].read_text())
+        self.assertEqual(t.check(ws, st, t), [])
+        t.outputs["claim"].write_text(json.dumps({**claim, "status": "partial"}))
+        self.assertTrue(any("candidate would be lost" in e for e in t.check(ws, st, t)))
+        t.outputs["claim"].write_text(json.dumps({**claim, "status": "partial", "candidate": None}))
+        self.assertEqual(t.check(ws, st, t), [])
+
+    def test_ledger_rejection_and_human_entries(self):
+        ws = make_repo(self.tmp.name, rounds=1)
+        eid = engine.ledger_add(ws, "fact", "The evaluator is a negative squared distance to a fixed target.", "", ["score.py"])
+        run(ws, {"lverify": {"R001.A1": "reject"}, "prover": {"R001.P3": "negative"}})
+        led = ws.ledger()
+        self.assertEqual(led[0]["id"], eid)
+        self.assertEqual(led[0]["verified_by"], "human")
+        self.assertFalse(any(e["origin"] == "R001/A1" for e in led))
+        self.assertTrue(any(e["origin"] == "R001/A2" for e in led))
+        self.assertIn("R001/A1 REJECTED", engine.render.verification_log(ws, ws.state()))
+        self.assertIn("[excluded]", ws.p("record.md").read_text())
+
+    def test_final_audit_rejection_triggers_one_rewrite(self):
+        ws = make_repo(self.tmp.name, rounds=1)
+        run(ws, {"final_audit": ["reject", "accept"]})
+        st = ws.state()
+        self.assertTrue(st["report_audited"])
+        self.assertTrue(ws.p("final", "report.v2.md").exists())
+        self.assertIn("rewrite 2", ws.p("prompts", "F.write.2.md").read_text())
+        ws = make_repo(self.tmp.name + "/c", rounds=1) if os.makedirs(self.tmp.name + "/c") is None else None
+        run(ws, {"final_audit": ["reject", "reject"]})
+        self.assertFalse(ws.state()["report_audited"])
+
+    def test_extend_reopens_a_finished_run(self):
+        ws = make_repo(self.tmp.name, rounds=1)
+        run(ws)
+        self.assertEqual(ws.state()["status"], "done")
+        engine.extend(ws, rounds=1)
+        v = run(ws)
+        st = ws.state()
+        self.assertEqual((v["status"], st["round"]), ("done", 2))
+        self.assertTrue(ws.p("final", "upto-R001", "report.md").exists())
+        self.assertAlmostEqual(st["champion"]["score"], -38 * 0.25 ** 2)
+
+    def test_target_and_stop(self):
+        ws = make_repo(self.tmp.name, rounds=9)
+        ws.cfg["eval"]["target"] = -1.0
+        run(ws)
+        self.assertIn("target", ws.state()["stop_reason"])
+        self.assertEqual(ws.state()["round"], 3)
+
+    def test_satisfy_mode_stops_when_solved(self):
+        ws = make_repo(self.tmp.name, mode="satisfy", rounds=5)
+        # (the scripted honest verifier compares claimed and gate scores, which satisfy mode does not have)
+        v = run(ws, {"prover": {"R001.P1": "invalid", "R001.P2": "invalid", "R001.P3": "negative",
+                                "R002.P1": "invalid"}, "verifier": {"R002.P2": "sloppy"}})
+        st = ws.state()
+        self.assertEqual((v["status"], st["round"]), ("done", 2))
+        self.assertTrue(st["solved"])
+        self.assertEqual(st["champion"]["source"], "R002/P2")
+
+    def test_worktree_isolation(self):
+        root = Path(self.tmp.name)
+        git = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=root,
+                                        check=True, capture_output=True)
+        git("init", "-q")
+        (root / "data").mkdir()
+        (root / "data" / "big.bin").write_text("x")
+        (root / ".gitignore").write_text("data/\n.cogentic/wt/\n")
+        ws = make_repo(root, rounds=2, isolation="worktree", link=["data"])
+        git("add", "-A")
+        git("commit", "-qm", "init")
+        run(ws)
+        s = engine.slots(ws, 1)[0]
+        self.assertEqual(s["branch"], "cog/R001-P1")
+        self.assertTrue((Path(s["work"]) / "score.py").exists())
+        self.assertTrue((Path(s["work"]) / "data").is_symlink())
+        self.assertIn("git worktree", ws.p("prompts", "R001.prove.P1.md").read_text())
+        self.assertEqual(ws.state()["champion"]["branch"], "cog/R002-P1")
+
+    def test_headless_driver(self):
+        ws = make_repo(self.tmp.name, rounds=2)
+        ws.cfg["drive"].update(claude=f"{sys.executable} {HERE / 'fake_agent.py'}", concurrency=3, args=[])
+        v = drive.drive(ws, out=open(os.devnull, "w"))
+        self.assertEqual(v["status"], "done")
+        self.assertAlmostEqual(ws.state()["champion"]["score"], -38 * 0.25 ** 2)
+        self.assertTrue(ws.p("logs", "R001.prove.P1.1.json").exists())
+
+    def test_cli(self):
+        ws = make_repo(self.tmp.name)
+        cog = [str(HERE.parent / "bin" / "cog"), "-C", str(ws.root)]
+        sh = lambda *a: subprocess.run([*cog, *a], capture_output=True, text=True)
+        self.assertIn("score -38.0", sh("score", "base.json").stdout)
+        v = json.loads(sh("step", "--json").stdout)
+        self.assertEqual([t["id"] for t in v["tasks"]], ["R001.survey.L001", "R001.survey.L002"])
+        self.assertEqual(sh("check", "R001.survey.L001").returncode, 1)
+        fake_agent.act(v["tasks"][0]["prompt_file"][:-3] + ".json")
+        self.assertEqual(sh("check", "R001.survey.L001").stdout.strip(), "OK")
+        self.assertIn("round 1 of 6", sh("status").stdout)
+        self.assertEqual(sh("doctor").returncode, 0)
+        # run from a subdirectory without -C: the workspace is found by walking up
+        (ws.root / "sub").mkdir()
+        p = subprocess.run([cog[0], "status"], cwd=ws.root / "sub", capture_output=True, text=True)
+        self.assertIn("toy: running", p.stdout)
+
+
+class Gate(unittest.TestCase):
+    def test_parse_score(self):
+        plain = {"score_json": "", "score_regex": ""}
+        self.assertEqual(gate.parse_score("loading\ntotal 4242 of 1000\n", plain), 1000.0)
+        self.assertEqual(gate.parse_score("BA 0.7241 time 3.2\nfinal: 0.7241\n", plain), 0.7241)
+        self.assertEqual(gate.parse_score("x\ntotal 4242, lower bound 9\n", {**plain, "score_regex": r"total (\d+)"}), 4242.0)
+        self.assertEqual(gate.parse_score('log\n{"ba": 0.5, "n": 3}\n', {**plain, "score_json": "ba"}), 0.5)
+        self.assertIsNone(gate.parse_score("no numbers here\n", plain))
+        self.assertEqual(gate.parse_score("score -1.5e-3\n", plain), -0.0015)
+
+    def test_better(self):
+        self.assertTrue(gate.better(2, 1, "max"))
+        self.assertFalse(gate.better(1.0005, 1, "max", 0.001))
+        self.assertTrue(gate.better(1, 2, "min"))
+        self.assertFalse(gate.better(2, 2, "min"))
+        self.assertTrue(gate.better(5, None, "min"))
+        self.assertFalse(gate.better(None, 1, "max"))
+
+
+if __name__ == "__main__":
+    unittest.main()

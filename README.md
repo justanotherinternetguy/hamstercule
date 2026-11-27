@@ -1,0 +1,148 @@
+# Hamstercule
+
+A multi-agent harness for work that is too long and too easy to get wrong for one agent: research problems,
+hill-climbing a score, Kaggle-style competitions, optimisation, any task where progress is a sequence of claims
+that can be checked. It runs inside Claude Code as a plugin, and its `cog` CLI works with any agent that can read a
+file and run a command.
+
+The design follows Cogentic (Cai, Gupta, Jiang, Liaw, Mehta, Velegkas and Wang, "Cogentic: Multi-Agent
+Orchestration for Automated Proof Discovery", arXiv:2609.40324, 2026), which is Google Research's system for proof
+discovery. Hamstercule is an independent implementation inspired by that paper, not affiliated with its authors.
+The paper's structure is kept: an orchestrator allocates a population of independent provers across distinct
+directions, adversarial verifiers read every draft alone and side by side, and what survives is promoted into a
+persistent verified ledger that later rounds build on. A process advisor reads the verification logs of the whole
+run and tunes the instructions. Neither the orchestrator nor the advisor is allowed a technical opinion.
+
+What changes for empirical work: a "proof" becomes a draft with claims, evidence and (usually) a candidate
+artifact, and the harness itself runs a frozen evaluator on every candidate. No agent's word decides a score.
+
+## Install
+
+Needs Python 3.11 or newer (standard library only), git, and Claude Code.
+
+```sh
+claude plugin marketplace add justanotherinternetguy/hamstercule
+claude plugin install hamstercule@hamstercule
+```
+
+To put `cog` on your PATH, symlink `bin/cog` from a clone of this repository. Every agent finishes by running
+`cog check <task>`, so if your sessions prompt for Bash commands, allow `cog` in the target repository's settings.
+To run from a clone without installing: `claude --plugin-dir /path/to/hamstercule`.
+
+## Use
+
+In the repository you want to work on:
+
+1. `/hamstercule:setup` — Claude reads the repository, writes `.cogentic/problem.md`, picks and freezes the
+   evaluator, scores the baseline, and seeds the ledger with what you confirm is already closed.
+2. `/hamstercule:run` — Claude orchestrates rounds until the budget ends, with an update after each round.
+   `/hamstercule:run workflow` runs the same rounds in the background through a Workflow script;
+   `/hamstercule:run headless` runs them as `claude -p` processes (`cog drive`).
+3. `cog status`, `cog record`, `cog ledger` to look; `cog extend --rounds 4` to keep climbing; `cog stop` to wrap up.
+
+`examples/binpack` is a complete toy problem that runs a round in a few minutes. `examples/noisy-metric` shows how
+to set up a score that is noisy and blind to leakage, as in most machine-learning competitions.
+
+## One round
+
+| Phase | Agents | What is written |
+|---|---|---|
+| survey (round 1 only) | one literature reviewer per kind (internal: the repository; external: the web) | `literature/L###.md` |
+| plan | the orchestrator | `rounds/R###/plan.json`: new directions with their source, slot assignment, literature requests |
+| literature | targeted reviewers the plan asked for | `literature/L###.md` |
+| brief | one summarizer per prover, working alone | `P#/briefing.md` |
+| prove | provers in parallel, each in its own scratch directory or git worktree | `P#/draft.md`, `P#/claim.json` |
+| *gate* | none: the harness runs the frozen evaluator on each candidate | `P#/gate.json` |
+| verify | one or more solo verifiers per draft, plus a panel verifier over all drafts | `P#/verdict.solo.json`, `panel.json` |
+| audit | an auditor extracts confirmed fragments and dead ends | `audit.json` |
+| ledger verify | one fresh verifier per proposed entry, seeing only that entry | `audit/A#.json` |
+| advise | the process advisor, reading every verdict of the run | `advisor.json`, `standing/*.md` |
+
+When the budget ends, a target is reached, or (in `satisfy` mode) a candidate clears everything: a comparator
+selects the strongest verified result, a writer produces `final/report.md`, and a final auditor checks the report
+against the ledger. A rejected report is rewritten once.
+
+## What the harness enforces in code
+
+These are rules of `cog`, not requests in a prompt.
+
+- **Acceptance.** A draft is accepted only if every solo verifier accepts, the panel verifier accepts, and its
+  candidate (if any) passes the gate. A verdict of accept with a fatal or major objection is refused as malformed.
+- **Fail closed.** A verifier that produces no valid verdict leaves the draft rejected. A missing ledger verdict
+  rejects the entry. A prover with no valid output is recorded as `no_draft`.
+- **The champion never regresses.** It changes only to an accepted candidate whose gate score beats it by more
+  than `eval.min_delta`.
+- **The evaluator is frozen.** The evaluator, its data, `config.toml` and `problem.md` are fingerprinted by
+  `cog freeze`. Any change halts the run until a human re-freezes.
+- **The ledger has one door.** Entries come from the auditor, re-verified in isolation, or from the human
+  (`cog ledger add`, recorded as such). Only a ledger dead end can exclude a direction, and a plan that assigns
+  an excluded direction is refused.
+- **Stalls force reading.** After `budget.stall_rounds` rounds without a better champion, a plan is refused
+  unless it dispatches a targeted literature review.
+- **Malformed output is retried, then failed.** Each task ends with `cog check <task>`; `cog step` re-issues a task
+  whose output is missing or invalid with the problems appended to its prompt, `round.retries` times.
+
+## State on disk
+
+Everything is in `.cogentic/` in the target repository, so a run survives context compaction, new sessions and
+crashes: `cog step` picks up from the files.
+
+```
+.cogentic/
+  config.toml  problem.md  frozen.json       setup (protected)
+  state.json  events.jsonl                   where the run stands; every transition
+  directions.json                            the claims being pursued and their status
+  record.jsonl  record.md                    every attempt, pooled by direction: method, outcome, objections
+  ledger.jsonl  ledger.md                    verified results, facts and dead ends
+  standing/{prover,verifier,summarizer}.md   the advisor's standing instructions
+  literature/                                reviews and their index
+  prompts/<task id>.md                       the full instructions of every task issued
+  rounds/R###/                               plan, digest, per-slot drafts and verdicts, audit, summary
+  champion/                                  a copy of each champion artifact
+  final/                                     comparison, report, audit
+```
+
+## Drivers
+
+`cog step` is the whole control surface: it prints the next batch of tasks, each a prompt of the form
+"Read `<file>` and follow it exactly." Three drivers call it.
+
+- **In session** (`/hamstercule:run`): Claude Code is the orchestrator, plans each round itself, and runs every other
+  task as a subagent.
+- **Workflow** (`workflows/rounds.js`): the loop as a Workflow script, in the background. A small relay agent runs
+  `cog step` between batches because workflow scripts cannot touch files.
+- **Headless** (`cog drive`): the loop as plain Python, each task its own `claude -p` process. Set the permission
+  flags under `[drive]` in `config.toml`; provers must be able to run commands unattended.
+
+## How this differs from the Cogentic paper
+
+- **Claims are empirical.** Verifiers reproduce numbers instead of checking derivations, and look for leakage,
+  dishonest baselines and selection effects. The gate is an addition: a deterministic evaluator the paper's
+  natural-language proofs did not have.
+- **Hill-climbing does not stop at the first accepted draft.** Rounds continue to the budget or target; the
+  champion is the running best. `satisfy` mode keeps the paper's stop-when-cleared behaviour.
+- **Work can outlast an agent.** A prover may file an `in_progress` draft for a job it started in the background;
+  the planner sees it and a later round collects it.
+- **The human can seed the ledger** with what a project already closed, marked as vouched for by the human.
+- **Budgets are in rounds and agent calls.** A three-prover round is about 16 calls, so the paper's "O(100) calls
+  for most problems" is six or seven rounds.
+
+## Limits
+
+- The protections are tripwires, not a sandbox. An agent can still edit files it was told not to; the harness
+  notices protected-file changes and verifiers are told to check `git status`, but nothing prevents the write.
+- `cog step` must not be run while agents of the current batch are still working: it would re-issue their tasks.
+  `cog step --peek` is always safe.
+- The evaluator sees only the artifact. Whatever it cannot see (leakage behind a predictions file, runtime limits
+  of a submission notebook) is only as well checked as the verifiers check it. Say so in `problem.md`.
+- The harness never submits, pushes or merges. In worktree mode the champion's code stays on its `cog/R###-P#`
+  branch for you to merge.
+
+## Tests
+
+```sh
+python3 -m unittest tests.test_cogentic
+```
+
+The suite drives the full state machine with scripted agents in place of models: acceptance and fail-closed
+paths, the gate, tampering, stalls, retries, the final stage, worktree isolation, and the headless driver.

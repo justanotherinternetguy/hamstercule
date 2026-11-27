@@ -1,0 +1,11 @@
+{
+  "name": "hamstercule",
+  "owner": { "name": "justanotherinternetguy" },
+  "plugins": [
+    {
+      "name": "hamstercule",
+      "source": "./",
+      "description": "Multi-agent prove-verify rounds with a verified ledger, for research, hill-climbing and other long technical tasks."
+    }
+  ]
+}
