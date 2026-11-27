@@ -203,14 +203,14 @@ def tool_status(hub, member):
     turn = Turn(hub)
     return {"status": turn.status(), "workflows": {f.name: f.label(st) for f, st in turn.tables()},
             "board": tool_task_list(hub, member)["tasks"],
-            "you_hold": [t for _, st in turn.tables() for t, r in st["tasks"].items()
-                         if r["state"] == "leased" and r["node"] == member],
+            "you_hold": [t for t, r in turn.tasks.items() if r["state"] == "leased" and r["node"] == member],
             "you_are": {"name": member, **{k: (turn.team["members"][member]).get(k) for k in ("owner", "roles")}}}
 
 
 def tool_task_list(hub, member):
     ws = hub.ws
-    return {"tasks": board.rows(ws, board.load(ws)) if board.exists(ws) else []}
+    st = board.load(ws)
+    return {"tasks": board.rows(ws, st), "round_tasks": board.round_rows(st)}
 
 
 def tool_task_show(hub, member, task):

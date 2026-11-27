@@ -41,7 +41,10 @@ def exists(ws) -> bool:
 
 
 def load(ws) -> dict:
-    return ws.read_json(ws.p("board", "state.json")) or {"version": 1, "tasks": {}, "items": {}, "blocked": ""}
+    st = ws.read_json(ws.p("board", "state.json")) or {"version": 1, "tasks": {}, "items": {}, "blocked": ""}
+    st.setdefault("tasks", {})
+    st.setdefault("items", {})
+    return st
 
 
 def save(ws, st):
@@ -285,7 +288,8 @@ def issue(ws, st, item_id, part, now, errors=()):
     tid, home = f"{item_id}.{part}", ws.rel(ws.p("board", item_id))
     old = st["tasks"].get(tid) or {}
     fresh = old.get("for") != item["attempt"]           # a new attempt at the item, not a retry of bad output
-    rec = {"state": "open", "attempt": old.get("attempt", 0) + 1, "try": 1 if fresh else old.get("try", 1) + 1,
+    rec = {"flow": "board", "state": "open", "attempt": old.get("attempt", 0) + 1,
+           "try": 1 if fresh else old.get("try", 1) + 1,
            "for": item["attempt"], "item": item_id, "node": None, "lease": None, "until": 0,
            "expiries": 0 if fresh else old.get("expiries", 0), "base": None, "sub": None, "opened": now,
            "errors": list(errors)[:12], "last_node": old.get("node")}
@@ -668,13 +672,27 @@ def rows(ws, st) -> list:
     return out
 
 
+def round_rows(st) -> list:
+    """The tasks a round has on the board right now: the same table, issued by the round instead of posted."""
+    return [{"id": tid, "kind": r["role"], "title": f"{r['role']} ({r['cap']})", "state": r["state"],
+             "attempt": r.get("attempt", 1), "holder": r.get("node") if r["state"] == "leased" else None,
+             "by": r.get("node") if r["state"] in ("submitted", "done") else None, "round": tid.split(".")[0]}
+            for tid, r in sorted(st["tasks"].items()) if "item" not in r]
+
+
 def text(ws, st) -> str:
-    items = rows(ws, st)
-    if not items:
+    items, research = rows(ws, st), round_rows(st)
+    if not items and not research:
         return "Board: no tasks."
-    lines = [f"Board: {len(items)} task(s)" + (f". BLOCKED: {st['blocked']}" if st.get("blocked") else "")]
+    lines = [f"Board: {len(items) + len(research)} task(s)" + (f". BLOCKED: {st['blocked']}" if st.get("blocked") else "")]
     for r in items:
         lines.append(f"  {r['id']} [{r['state']}] {r['title']}"
                      + (f" (held by {r['holder']})" if r["holder"] else "")
                      + (f" (done by {r['by']})" if r["state"] == "completed" and r["by"] else ""))
+    for name in sorted({r["round"] for r in research}):
+        mine = [r for r in research if r["round"] == name]
+        lines.append(f"  {name} [round] {sum(r['state'] == 'done' for r in mine)} of {len(mine)} tasks of this phase done")
+        for r in mine:
+            lines.append(f"    {r['id']} [{r['state']}] {r['kind']}"
+                         + (f" (held by {r['holder']})" if r["holder"] else "") + (f" (by {r['by']})" if r["by"] else ""))
     return "\n".join(lines)

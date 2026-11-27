@@ -70,7 +70,8 @@ To stop early, `ham work release <task id>` for every task still held, so the hu
 
 ## Board tasks
 
-A shared run may have a task board next to, or instead of, rounds. Its tasks arrive through the same loop:
+A shared run may have a task board next to, or instead of, rounds. Both issue their tasks into one table, so they
+arrive through the same loop and `ham task list` shows both. The board's own tasks are
 `T007.do` (make a change, or answer a question) and `T007.review` (review someone else's result). After a `do` task
 is submitted the hub merges it onto the integration branch, runs its check and gives the review to a node of a
 different owner, so a review of this node's own work is never offered here while anyone else is on the roster. A

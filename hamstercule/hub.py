@@ -64,30 +64,40 @@ class Events:
 
 
 class Turn:
-    """One locked pass over the hub's state: the roster and every workflow's lease table, loaded once and saved
-    once."""
+    """One locked pass over the hub's state, loaded once and saved once: the roster, the one lease table, and
+    what each workflow keeps besides (a round's progress, the board's items). Both workflow states hold the same
+    table object, so a task leased through one is leased for the other."""
 
     def __init__(self, hub):
         self.hub, self.team = hub, hub.team()
-        self.flows = flows.of(hub.ws)
-        self.st = {f.name: f.load(hub.ws) for f in self.flows}
+        self.board = board.load(hub.ws)
+        self.rounds = hub.ws.state()
+        self.rounds["tasks"] = self.tasks = self.board["tasks"]
+        self.st = {"rounds": self.rounds, "board": self.board}
 
     def tables(self) -> list:
-        return [(f, self.st[f.name]) for f in self.flows]
+        """(workflow, its state) pairs: for what a workflow does as a whole. Never to walk tasks: there is one
+        table, and each state shows all of it."""
+        return [(flows.REGISTRY[name], st) for name, st in self.st.items()]
+
+    def of(self, rec) -> tuple:
+        flow = flows.for_record(rec)
+        return flow, self.st[flow.name]
 
     def find(self, tid, name=None):
-        for f, st in self.tables():
-            if (not name or f.name == name) and tid in st["tasks"]:
-                return f, st, st["tasks"][tid]
-        return None, None, None
+        rec = self.tasks.get(tid)
+        if rec is None:
+            return None, None, None
+        flow, st = self.of(rec)
+        return (flow, st, rec) if not name or flow.name == name else (None, None, None)
 
     def status(self) -> str:
-        """`running` while any workflow can still hand out work; otherwise why the first one cannot."""
-        return "running" if any(f.running(st) for f, st in self.tables()) else self.flows[0].status(self.st[self.flows[0].name])
+        """`running` while any workflow can still hand out work; otherwise why the rounds cannot."""
+        return "running" if any(f.running(st) for f, st in self.tables()) else self.rounds["status"]
 
     def save(self):
-        for f, st in self.tables():
-            f.save(self.hub.ws, st)
+        self.hub.ws.save_state(self.rounds)
+        board.save(self.hub.ws, self.board)
         self.hub.save_team(self.team)
 
 
@@ -226,12 +236,15 @@ class Hub:
         """Heartbeats: {task: {lease, until, note, t}}. Unpublished, so a beat costs no commit."""
         return self.ws.read_json(self.ws.p("local", "live.json"), {})
 
-    def expire(self, flow, st, now):
+    def expire(self, turn, now):
         """Reopen leases that ran out. A lease runs to its ceiling (`hard`) unless its holder has sent a
         heartbeat; from then on it lapses `team.beat_minutes` after the last one. A lapse says the node went
         silent, not that the task was abandoned, so it does not count toward max_expiries."""
-        live, touched = self.live(), False
-        for tid, rec in st["tasks"].items():
+        live, touched, stale = self.live(), False, {}
+        for tid, rec in list(turn.tasks.items()):
+            flow, st = turn.of(rec)
+            if rec["state"] == "open" and now - rec.get("opened", now) > self.cfg("unclaimed_halt_hours") * 3600:
+                stale.setdefault(flow.name, []).append(tid)
             if rec["state"] != "leased":
                 continue
             beat = live.get(tid) if (live.get(tid) or {}).get("lease") == rec["lease"] else None
@@ -250,10 +263,9 @@ class Hub:
                 flow.fail(self.ws, st, tid, ["leased and abandoned too many times"])
         if touched:
             self.ws.write_json(self.ws.p("local", "live.json"), live)
-        stale = [t for t, r in st["tasks"].items() if r["state"] == "open"
-                 and now - r.get("opened", now) > self.cfg("unclaimed_halt_hours") * 3600]
-        if stale and flow.running(st):
-            flow.unclaimed(self.ws, st, stale, self.cfg("unclaimed_halt_hours"))
+        for flow, st in turn.tables():
+            if stale.get(flow.name) and flow.running(st):
+                flow.unclaimed(self.ws, st, stale[flow.name], self.cfg("unclaimed_halt_hours"))
 
     # ---- the event stream --------------------------------------------------
     def stream(self, member, since, kinds=None, everything=False) -> dict:
@@ -342,27 +354,24 @@ class Hub:
     def on_want(self, turn, node, body, now):
         want, inline = max(1, min(int(body.get("n") or 1), 8)), bool(body.get("inline"))
         mine = self.owner(turn.team, node)
-        leased = [(f, st, t, r) for f, st in turn.tables() for t, r in st["tasks"].items() if r["state"] == "leased"]
-        held = [(f, st, t) for f, st, t, r in leased if r["node"] == node]
-        owned = sum(1 for _, _, _, r in leased if self.owner(turn.team, r["node"]) == mine)   # one person may not
-        for f, st in turn.tables():                                                              # corner the board
-            if not f.running(st):
-                continue
-            opened = sorted(((r.get("opened", 0), t) for t, r in st["tasks"].items() if r["state"] == "open"))
-            for _, tid in opened:
-                if len(held) >= want or owned >= self.cfg("max_leases"):
-                    break
-                rec = st["tasks"][tid]
-                if self.eligible(st, turn.team, node, tid, rec, now, inline):
-                    rec.update(state="leased", node=node, lease=secrets.token_hex(4), until=now + self.ttl(rec),
-                               hard=now + self.ttl(rec), base=f.base(self, st, tid, rec),
-                               self_check=self.owner(turn.team, node) in self.judged(st, turn.team, rec))
-                    self.ws.event("leased", task=tid, node=node)
-                    held.append((f, st, tid))
-                    owned += 1
-        leases = [{"task": t, "flow": f.name,
-                   **{k: st["tasks"][t][k] for k in ("lease", "until", "base", "role", "attempt")}}
-                  for f, st, t in held]
+        leased = [(t, r) for t, r in turn.tasks.items() if r["state"] == "leased"]
+        held = [t for t, r in leased if r["node"] == node]
+        owned = sum(1 for _, r in leased if self.owner(turn.team, r["node"]) == mine)   # one person may not corner
+        up = {f.name: f.running(st) for f, st in turn.tables()}                        # the board
+        for _, tid in sorted((r.get("opened", 0), t) for t, r in turn.tasks.items() if r["state"] == "open"):
+            if len(held) >= want or owned >= self.cfg("max_leases"):
+                break
+            rec = turn.tasks[tid]
+            flow, st = turn.of(rec)
+            if up[flow.name] and self.eligible(st, turn.team, node, tid, rec, now, inline):
+                rec.update(state="leased", node=node, lease=secrets.token_hex(4), until=now + self.ttl(rec),
+                           hard=now + self.ttl(rec), base=flow.base(self, st, tid, rec),
+                           self_check=self.owner(turn.team, node) in self.judged(st, turn.team, rec))
+                self.ws.event("leased", task=tid, node=node)
+                held.append(tid)
+                owned += 1
+        leases = [{"task": t, "flow": turn.of(turn.tasks[t])[0].name,
+                   **{k: turn.tasks[t][k] for k in ("lease", "until", "base", "role", "attempt")}} for t in held]
         member, status, reason = turn.team["members"][node], turn.status(), ""
         if not leases:
             reason = ("this node is not qualified: run `ham join` again" if not (member.get("qualified") or inline) else
@@ -415,9 +424,7 @@ class Hub:
 
     def on_post(self, turn, node, body, now):
         """A member puts a task on the board. Without the `post` role it waits for a person to approve it."""
-        st = turn.st.get("board")
-        if st is None:
-            return {"ok": False, "error": "this shared run has no task board"}
+        st = turn.board
         owner = self.owner(turn.team, node)
         approved = "post" in turn.team["members"][node].get("roles", [])
         auto = not approved and board.within_quota(self.ws, st, lambda n: self.owner(turn.team, n), owner, now)
@@ -470,7 +477,7 @@ class Hub:
         if len(text) > messages.MAX_CHARS:
             return {"ok": False, "error": f"a message is at most {messages.MAX_CHARS} characters; put long material "
                                           "in the repository or a task and name it"}
-        items = (turn.st.get("board") or {}).get("items", {})
+        items = turn.board["items"]
         thread, why = messages.address(body.get("to"), items, turn.team)
         if thread is None:
             return {"ok": False, "error": why}
@@ -576,7 +583,8 @@ class Hub:
         for f, st in turn.tables():
             f.publish(self, st, index)
         turn.save()
-        h = hashlib.sha1(json.dumps([turn.st, turn.team], sort_keys=True, default=str).encode())
+        seen = [{k: v for k, v in turn.rounds.items() if k != "tasks"}, turn.board, turn.team]
+        h = hashlib.sha1(json.dumps(seen, sort_keys=True, default=str).encode())
         try:
             sig = (self.ws.p("events.jsonl").stat().st_size, h.hexdigest())
         except OSError:
@@ -642,7 +650,7 @@ class Hub:
 
     def advance(self, now):
         for f in flows.of(self.ws):
-            if f.running(f.load(self.ws)):
+            if f.running(f.state(self.ws)):
                 f.step(self.ws, now)
 
     def work(self, now=None) -> bool:
@@ -672,8 +680,7 @@ class Hub:
                     self.fetch_from(team, env["node"])
         with self.ws.lock():
             turn = Turn(self)
-            for f, st in turn.tables():
-                self.expire(f, st, now)
+            self.expire(turn, now)
             for i, env in enumerate(envelopes):
                 if env.get("type") != "want":
                     replies[i] = self.apply(turn, env, now)
@@ -710,7 +717,7 @@ class Hub:
         self.handle([], now, push)
         turn = Turn(self)
         waiting = [{"id": t, "role": r["role"], "state": r["state"], "node": r.get("node")}
-                   for _, st in turn.tables() for t, r in sorted(st["tasks"].items()) if r["state"] in ("open", "leased")]
+                   for t, r in sorted(turn.tasks.items()) if r["state"] in ("open", "leased")]
         return engine.view(self.ws, self.ws.state(), waiting=waiting)
 
 

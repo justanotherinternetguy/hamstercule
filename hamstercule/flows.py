@@ -1,4 +1,4 @@
-"""Workflows: what runs on top of the hub's leases.
+"""Workflows: what issues tasks into the hub's one lease table.
 
 The hub knows tasks, leases, submissions and refs. It does not know what a round or a prover is. A workflow
 supplies that: which tasks exist now, how the run advances, where a task's worktree starts, what a submission must
@@ -19,13 +19,8 @@ class Rounds:
     name = "rounds"
 
     # ---- state -------------------------------------------------------------
-    def load(self, ws) -> dict:
-        st = ws.state()
-        st.setdefault("tasks", {})
-        return st
-
-    def save(self, ws, st):
-        ws.save_state(st)
+    def state(self, ws) -> dict:
+        return ws.state()
 
     def running(self, st) -> bool:
         return st["status"] == "running"
@@ -124,11 +119,8 @@ class Board:
     """The task board: the item state machine in board.py."""
     name = "board"
 
-    def load(self, ws) -> dict:
+    def state(self, ws) -> dict:
         return board.load(ws)
-
-    def save(self, ws, st):
-        board.save(ws, st)
 
     def running(self, st) -> bool:
         return not st.get("blocked")
@@ -197,5 +189,10 @@ def get(name=None):
 
 
 def of(ws) -> list:
-    """The workflows of this workspace, in the order their tasks are offered."""
-    return [REGISTRY["rounds"]] + ([REGISTRY["board"]] if board.exists(ws) else [])
+    """The workflows of a workspace. They share one lease table; each has its own state besides."""
+    return [REGISTRY["rounds"], REGISTRY["board"]]
+
+
+def for_record(rec):
+    """Which workflow issued a task: a board task belongs to an item, a round's task does not."""
+    return REGISTRY["board" if "item" in rec else "rounds"]

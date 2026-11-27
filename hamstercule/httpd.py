@@ -38,13 +38,13 @@ def status_json(hub) -> dict:
                                          f"The hub cannot push to the shared remote: {hub.push_error}") if x),
             "tasks": [{"id": t, "role": r["role"], "state": r["state"], "node": r.get("node"),
                        "minutes_left": max(0, (r["until"] - now) // 60) if r["state"] == "leased" else None}
-                      for t, r in sorted(st.get("tasks", {}).items())],
+                      for t, r in sorted(st.get("tasks", {}).items()) if "item" not in r],
             "members": {n: {"roles": m["roles"], "owner": m.get("owner") or n, "qualified": m.get("qualified", False),
                             "agent": m.get("agent"),
                             "last_seen_minutes": (now - seen[n]) // 60 if seen.get(n) else None,
                             **credit.get(n, {})}
                         for n, m in team["members"].items()},
-            "board": board.rows(ws, board.load(ws)) if board.exists(ws) else [],
+            "board": board.rows(ws, board.load(ws)),
             "directions": list(ws.directions().values()), "ledger": len(ws.ledger()),
             "ideas": ws.read_jsonl(ws.p("ideas.jsonl"))[-20:],
             "attempts": [{k: e.get(k) for k in ("round", "slot", "direction", "status", "gate_score", "node", "champion")}
@@ -211,10 +211,10 @@ def make_handler(hub):
                     turn, now = Turn(hub), hub.clock()       # a read: nothing is saved
                     return self.reply(200, {
                         "version": version, "status": turn.status(),
-                        "open": [t for f, st in turn.tables() if f.running(st) for t, r in st["tasks"].items()
-                                 if r["state"] == "open" and hub.eligible(st, turn.team, node, t, r, now)],
-                        "mine": [t for _, st in turn.tables() for t, r in st["tasks"].items()
-                                 if r["state"] == "leased" and r["node"] == node]})
+                        "open": [t for t, r in turn.tasks.items() if r["state"] == "open"
+                                 and turn.of(r)[0].running(turn.of(r)[1])
+                                 and hub.eligible(turn.of(r)[1], turn.team, node, t, r, now)],
+                        "mine": [t for t, r in turn.tasks.items() if r["state"] == "leased" and r["node"] == node]})
                 self.reply(404, {"error": "not found"})
             except HamError as e:
                 self.reply(400, {"error": str(e)})

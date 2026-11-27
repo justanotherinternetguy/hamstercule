@@ -208,14 +208,27 @@ class Workspace:
         return out
 
     # ---- state -------------------------------------------------------------
+    def tasks(self) -> dict:
+        """The one lease table of the workspace: every task that is or was up for an agent, whichever workflow
+        issued it. It is stored with the board; a round's state reads and writes the same table."""
+        return (self.read_json(self.p("board", "state.json")) or {}).get("tasks", {})
+
     def state(self) -> dict:
         st = self.read_json(self.p("state.json"))
         if st is None:
             raise HamError("state.json is missing or corrupt; restore it from git")
+        table = self.tasks()
+        for tid, rec in (st.pop("tasks", None) or {}).items():      # a run from before the tables were one
+            table.setdefault(tid, rec)
+        st["tasks"] = table
         return st
 
     def save_state(self, st):
-        self.write_json(self.p("state.json"), st)
+        self.write_json(self.p("state.json"), {k: v for k, v in st.items() if k != "tasks"})
+        if "tasks" in st:
+            held = self.read_json(self.p("board", "state.json")) or {"version": 1, "items": {}, "blocked": ""}
+            held["tasks"] = st["tasks"]
+            self.write_json(self.p("board", "state.json"), held)
 
     def event(self, kind, **kw):
         self.append_jsonl(self.p("events.jsonl"), {"t": int(time.time()), "event": kind, **kw})

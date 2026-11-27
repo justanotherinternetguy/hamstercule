@@ -190,7 +190,7 @@ class Shared(unittest.TestCase):
         (wt / ".hamstercule/rounds/R001/P1/link").symlink_to("/etc/passwd")
         (wt / ".hamstercule/ledger.md").write_text("E999: trust me\n")
         # a node whose copy of the hub's state was altered to allow more: the hub checks against its own record
-        local = wt / ".hamstercule/state.json"
+        local = wt / ".hamstercule/board/state.json"            # where the one lease table is kept
         honest = local.read_text()
         st = json.loads(honest)
         st["tasks"][task["id"]]["files"].append(".hamstercule/ledger.md")
@@ -279,6 +279,43 @@ class Shared(unittest.TestCase):
         status = {e["slot"]: e["status"] for e in t.ws.record()}
         self.assertEqual(status[gone["id"].rsplit(".", 1)[1]], "no_draft")
         self.assertEqual(sorted(status.values()), ["accepted", "accepted", "no_draft"])
+
+    def test_a_round_and_the_board_share_one_table_and_one_way_of_working(self):
+        from hamstercule import board
+        t = self.team(names=("alice", "bob"), rounds=1)
+        with t.ws.lock():
+            bst = board.load(t.ws)
+            item = board.post(t.ws, bst, "what does score.py measure?", kind="research", now=t.clock)
+            board.save(t.ws, bst)
+        t.hub.cycle(now=t.clock)
+        table = t.ws.tasks()
+        self.assertEqual(sorted(table), ["R001.survey.L001", "R001.survey.L002", f"{item}.do"])   # one table
+        self.assertEqual(t.ws.state()["tasks"], board.load(t.ws)["tasks"])                          # seen from both
+        self.assertNotIn("tasks", json.loads(t.ws.p("state.json").read_text()))                     # stored once
+        self.assertEqual({r["flow"] for r in table.values()}, {"rounds", "board"})
+        listing = board.text(t.ws, board.load(t.ws))
+        self.assertIn(f"{item} [open] what does score.py measure?", listing)
+        self.assertIn("R001 [round] 0 of 2 tasks of this phase done", listing)                      # a round is on the board
+        self.assertIn("R001.survey.L001 [open] reviewer", listing)
+        alice, bob = t.nodes["alice"], t.nodes["bob"]
+        got = [x["id"] for x in alice.next(3)["tasks"]]                # one request takes work of both kinds
+        self.assertEqual(sorted(got), sorted(table))
+        heard = {e["task"] for e in bob.events(key="fresh", start=0) if e["event"] == "task_open"}
+        self.assertTrue(set(table) <= heard)                           # and one stream announces both
+        for tid in got:
+            fake_agent.act(str(alice.dir / "wt" / tid / ".hamstercule" / "prompts" / f"{tid}.json"))
+            self.assertTrue(alice.submit(tid)["ok"], tid)
+        self.assertEqual(t.play()["status"], "done")                   # the round runs to its end,
+        for _ in range(6):                                             # and a finished round does not stop the board
+            for n in (alice, bob):
+                for task in n.next(1)["tasks"]:
+                    fake_agent.act(task["prompt_file"][:-3] + ".json")
+                    self.assertTrue(n.submit(task["id"])["ok"])
+            t.hub.cycle(now=t.clock)
+        st = board.load(t.ws)
+        self.assertEqual(st["items"][item]["state"], "completed")      # the board task was reviewed and accepted,
+        self.assertEqual(st["items"][item]["reviews"][-1]["by"], "bob")
+        self.assertEqual(st["tasks"], {})                              # and the table is empty again
 
     def test_envelopes_are_applied_once(self):
         t = self.team(names=("alice", "bob"), rounds=1)

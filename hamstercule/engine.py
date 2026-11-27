@@ -782,9 +782,15 @@ def exit_advise(ws, st):
     if why:
         st["stop_reason"] = why
         return "compare"
-    st["tasks"] = {}
+    forget(st)
     st["round"] += 1
     return "plan"
+
+
+def forget(st):
+    """A closed round's tasks are history: take them out of the lease table. The board's own tasks stay."""
+    for tid in [t for t, rec in st["tasks"].items() if "item" not in rec]:
+        del st["tasks"][tid]
 
 
 def budget(ws, st) -> dict:
@@ -834,6 +840,7 @@ def exit_final_audit(ws, st):
         shutil.copyfile(report, ws.p("final", "report.md"))
     st["report_audited"] = passed
     st["status"] = "done"
+    forget(st)
     ws.event("done", reason=st.get("stop_reason"), audited=passed)
     return None
 
@@ -923,7 +930,7 @@ def issue(ws, st, t: Task, errors, now=0):
     st["tasks"][t.id] = {"state": "open", "attempt": n, "role": t.role, "node": None, "lease": None, "until": 0,
                          "expiries": old.get("expiries", 0), "base": None, "sub": None, "opened": now,
                          "errors": list(errors[:12]) if n > 1 else [], "last_node": old.get("node"),
-                         **policy(ws, st, t)}
+                         "flow": "rounds", **policy(ws, st, t)}
     ws.event("task_open", task=t.id, cap=st["tasks"][t.id]["cap"])
     if t.role == "planner":
         ws.write_text(t.ctx["digest"], render.digest(ws, st))

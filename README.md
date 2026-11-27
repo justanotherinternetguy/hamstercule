@@ -151,6 +151,11 @@ Sharing a run publishes its whole workspace to everyone who can read the remote.
 Rounds are one way to use a shared run. The board is the general one: any piece of work, posted by a person or
 proposed by an agent, taken by one agent, checked by the hub and reviewed by another owner's agent before it lands.
 
+There is one table of tasks. A round does not keep its own: when a round needs a plan, drafts, verifications or
+an audit, it issues them into the same table the board's tasks are in. So `ham task list` shows a running round
+with its tasks under it, one `ham work next` (or one standing agent) takes work of either kind, the same leases,
+heartbeats, per-owner cap and independence rule apply to both, and one event stream announces both.
+
 ```sh
 ham init --mode none                          # a workspace with a board and no rounds (or use one that has rounds)
 # config.toml:  [board.checks] tests = "python3 -m pytest -q"     [runner] wrap = "bwrap … sh -c {cmd}"
@@ -370,7 +375,7 @@ crashes: `ham step` picks up from the files.
 ```
 .hamstercule/
   config.toml  problem.md  frozen.json       setup (protected)
-  state.json  events.jsonl                   where the run stands; every transition
+  state.json  events.jsonl                   where a round stands (its tasks are in the lease table); every transition
   directions.json                            the claims being pursued and their status
   record.jsonl  record.md                    every attempt, pooled by direction: method, outcome, objections
   ledger.jsonl  ledger.md                    verified results, facts and dead ends
@@ -381,7 +386,8 @@ crashes: `ham step` picks up from the files.
   champion/                                  a copy of each champion artifact
   final/                                     comparison, report, audit
   team.json  ideas.jsonl                     a shared run: the roster, proposals to planners
-  board/state.json  board/T###.json          the task board: where every task stands; one descriptor per task
+  board/state.json  board/T###.json          the lease table (every task up for an agent, a round's included) and
+                                             where every board task stands; one descriptor per board task
   board/T###/                                a task's report, its check results, its reviews
   messages/<thread>.jsonl                    notes on a task, to an owner, to the maintainers, to the team
   library/K###.json  K###.md  INDEX.md       what members shared: ideas, papers, open problems, findings

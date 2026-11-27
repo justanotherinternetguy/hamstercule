@@ -242,7 +242,7 @@ class Node:
             ws0 = Workspace(self.dir / "state")
             self.worktree(wt, lease["base"], ws0.cfg["round"]["link"])
             ws = self.materialise(wt)
-        st = flow.load(ws)
+        st = flow.state(ws)
         task = flow.task(ws, st, tid)
         if task is None:
             raise HamError(f"{tid} is not a current task on the hub any more; release it with `ham work release {tid}`")
@@ -265,7 +265,7 @@ class Node:
         wt = self.dir / "wt" / tid
         ws = Workspace(wt)
         flow = flows.get(lease.get("flow"))
-        st = flow.load(ws)
+        st = flow.state(ws)
         task, rec = flow.task(ws, st, tid), st["tasks"].get(tid)
         if task is None or rec is None:
             raise HamError(f"{tid} is no longer a current task; release it")

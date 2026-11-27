@@ -177,7 +177,7 @@ def cmd_step(args):
 def cmd_check(args):
     ws = _ws(args)
     for flow in flows.of(ws):
-        st = flow.load(ws)
+        st = flow.state(ws)
         t = flow.task(ws, st, args.task)
         if t is not None:
             errs = t.check(ws, st, t)
