@@ -15,9 +15,10 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from . import drive, engine, render
-from .hub import IDENT, PROTO, git, rev, task_paths
-from .ws import HamError, Workspace, fingerprint
+from . import drive, flows
+from .gitio import IDENT, git, rev
+from .hub import PROTO
+from .ws import WS, HamError, Workspace, fingerprint
 
 DIR = ".ham-node"
 
@@ -53,7 +54,7 @@ class Node:
                            "has the hub run `ham hub init`, and can you fetch from the remote?")
 
     def state_json(self, rel, default=None):
-        out = git(self.proj, "show", f"refs/ham/state:.hamstercule/{rel}", check=False)
+        out = git(self.proj, "show", f"refs/ham/state:{WS}/{rel}", check=False)
         try:
             return json.loads(out)
         except ValueError:
@@ -63,9 +64,9 @@ class Node:
         """Unpack the hub's published workspace into dest/.hamstercule and open it."""
         dest = Path(dest)
         if clean:
-            shutil.rmtree(dest / ".hamstercule", ignore_errors=True)
+            shutil.rmtree(dest / WS, ignore_errors=True)
         dest.mkdir(parents=True, exist_ok=True)
-        tar = git(self.proj, "archive", "refs/ham/state", ".hamstercule", binary=True)
+        tar = git(self.proj, "archive", "refs/ham/state", WS, binary=True)
         subprocess.run(["tar", "-x", "-C", str(dest)], input=tar, check=True)
         return Workspace(dest)
 
@@ -150,7 +151,7 @@ class Node:
         hashes = {}
         for rel in frozen:
             f = self.proj / rel
-            if not rel.startswith(".hamstercule/") and f.is_file():
+            if not rel.startswith(WS + "/") and f.is_file():
                 hashes[rel] = fingerprint(f)["sha"]
         reply = self.send("register", {"hashes": hashes, "transport": "http" if self.cfg.get("hub") else "git",
                                        "agent": os.environ.get("HAM_AGENT", "claude-code")})
@@ -232,24 +233,21 @@ class Node:
         wt = self.dir / "wt" / tid
         if rev(self.proj, lease["base"] or "none") is None:
             raise HamError(f"base commit {lease['base']} of {tid} is not on the remote yet; run `ham work next` again")
-        if held and (wt / ".hamstercule" / "state.json").exists():
+        flow = flows.get(lease.get("flow"))
+        if held and (wt / WS / "state.json").exists():
             ws = Workspace(wt)
         else:
             ws0 = Workspace(self.dir / "state")
             self.worktree(wt, lease["base"], ws0.cfg["round"]["link"])
             ws = self.materialise(wt)
-        st = ws.state()
-        task = next((t for t in engine.tasks_for(ws, st) if t.id == tid), None)
+        st = flow.load(ws)
+        task = flow.task(ws, st, tid)
         if task is None:
-            raise HamError(f"{tid} is not in the hub's current phase any more; release it with `ham work release {tid}`")
+            raise HamError(f"{tid} is not a current task on the hub any more; release it with `ham work release {tid}`")
         path = ws.p("prompts", f"{tid}.md")
         if not held or not path.exists():
-            for p in task.outputs.values():
-                p.parent.mkdir(parents=True, exist_ok=True)
-            if task.ctx.get("slot"):    # git carries no empty directories, so make the ones the prompts name
-                ws.abs(task.ctx["slot"]["work"]).mkdir(parents=True, exist_ok=True)
-                (ws.abs(task.ctx["slot"]["dir"]) / "evidence").mkdir(parents=True, exist_ok=True)
-            ws.write_text(path, render.prompt(ws, st, task, (st["tasks"].get(tid) or {}).get("errors", [])))
+            flow.lay_out(ws, task)
+            ws.write_text(path, flow.prompt(ws, st, task, (st["tasks"].get(tid) or {}).get("errors", [])))
         hint = ws.cfg["models"].get(task.role) or ws.cfg["models"].get("default") or {}
         return {"id": tid, "role": task.role, "attempt": lease["attempt"], "worktree": str(wt), "prompt_file": str(path),
                 "prompt": f"Read {path} and follow it exactly.", "model": hint.get("model"), "effort": hint.get("effort"),
@@ -262,37 +260,36 @@ class Node:
             raise HamError(f"this node holds no lease on {tid}")
         wt = self.dir / "wt" / tid
         ws = Workspace(wt)
-        st = ws.state()
-        task = next((t for t in engine.tasks_for(ws, st) if t.id == tid), None)
-        if task is None:
+        flow = flows.get(lease.get("flow"))
+        st = flow.load(ws)
+        task, rec = flow.task(ws, st, tid), st["tasks"].get(tid)
+        if task is None or rec is None:
             raise HamError(f"{tid} is no longer a current task; release it")
         problems = task.check(ws, st, task)
         if problems:        # the next agent to read the prompt file sees what was wrong
-            ws.write_text(ws.p("prompts", f"{tid}.md"), render.prompt(ws, st, task, problems))
+            ws.write_text(ws.p("prompts", f"{tid}.md"), flow.prompt(ws, st, task, problems))
             return {"ok": False, "error": "output is not valid yet", "problems": problems}
-        files, prefixes, code = task_paths(ws, task)
         idx = self.dir / f"index.{tid}"
         env = {"GIT_INDEX_FILE": str(idx), **IDENT}
         idx.unlink(missing_ok=True)
         git(wt, "read-tree", lease["base"], env=env)
-        if code:
-            git(wt, "add", "-A", "--", ".", ":(exclude).hamstercule",
+        if rec.get("code"):
+            git(wt, "add", "-A", "--", ".", f":(exclude){WS}",
                 *[f":(exclude){x}" for x in ws.cfg["round"]["link"]], env=env)
-        keep = [p for p in files if (wt / p).exists()] + [p.rstrip("/") for p in prefixes if (wt / p).exists()]
-        slot = task.ctx.get("slot") or {}
-        scratch = [f":(exclude){slot['work']}"] if task.role == "prover" else []    # bulky scratch stays here
+        keep = [p for p in rec.get("files", []) if (wt / p).exists()] \
+            + [p.rstrip("/") for p in rec.get("prefixes", []) if (wt / p).exists()]
+        scratch, also = flow.scratch(ws, task)      # bulky scratch stays here, except the candidate itself
         if keep:
-            git(wt, "add", "-f", "-A", "--", *keep, *scratch, env=env)
-        if scratch:         # ...except the candidate itself, wherever in the slot the prover left it
-            art = ((ws.read_json(task.outputs["claim"]) or {}).get("candidate") or {}).get("artifact")
-            if art and str(art).startswith(slot["dir"] + "/") and (wt / art).exists():
-                git(wt, "add", "-f", "-A", "--", str(art), env=env)
+            git(wt, "add", "-f", "-A", "--", *keep, *[f":(exclude){x}" for x in scratch], env=env)
+        if also and (wt / also).exists():
+            git(wt, "add", "-f", "-A", "--", also, env=env)
         tree = git(wt, "write-tree", env=env)
         idx.unlink(missing_ok=True)
         commit = git(wt, "commit-tree", tree, "-p", lease["base"], "-m", f"{tid} by {self.cfg['name']}", env=env)
         ref = f"refs/heads/ham/sub/{self.cfg['name']}/{tid}.{lease['attempt']}"
         git(wt, "push", "-q", "--force", self.push_remote(), f"{commit}:{ref}")
-        reply = self.send("submit", {"task": tid, "lease": lease["lease"], "sha": commit, "attempt": lease["attempt"]})
+        reply = self.send("submit", {"task": tid, "flow": lease.get("flow"), "lease": lease["lease"], "sha": commit,
+                                     "attempt": lease["attempt"]})
         if reply is None:
             return {"ok": True, "pending": True, "sha": commit}
         if reply.get("ok") or "not leased" in reply.get("error", ""):
@@ -303,7 +300,7 @@ class Node:
     def release(self, tid):
         lease = self.cfg["leases"].get(tid)
         if lease:
-            self.send("release", {"task": tid, "lease": lease["lease"]})
+            self.send("release", {"task": tid, "flow": lease.get("flow"), "lease": lease["lease"]})
         self.drop(tid)
         self.save()
 

@@ -23,58 +23,41 @@ import threading
 import time
 from pathlib import Path
 
-from . import engine
-from .ws import HamError, Workspace
+from . import engine, flows
+from .gitio import CHAMPION, IDENT, STATE, git, git_rc, rev, strip_workspace  # noqa: F401  (re-exported)
+from .ws import WS, HamError, Workspace
 
 PROTO = 2    # 2: refs under ham/, workspace published as .hamstercule/
-STATE, CHAMPION = "refs/heads/ham/state", "refs/heads/ham/champion"
 UNPUBLISHED = ("local", "wt", "logs", "sub", ".lock")
 MEMBER_ROLES = ("plan", "prove", "verify", "review")
-ROLE_OF = {"planner": "plan", "prover": "prove", "verifier": "verify", "panel": "verify", "ledger_verifier": "verify",
-           "reviewer": "review", "summarizer": "review", "auditor": "review", "advisor": "review",
-           "comparator": "review", "writer": "review", "final_auditor": "review"}
-IDENT = {"GIT_AUTHOR_NAME": "ham", "GIT_AUTHOR_EMAIL": "ham@localhost",
-         "GIT_COMMITTER_NAME": "ham", "GIT_COMMITTER_EMAIL": "ham@localhost"}
 
 
-def git(cwd, *args, check=True, env=None, binary=False):
-    p = subprocess.run(["git", *args], cwd=cwd, capture_output=True, env={**os.environ, **(env or {})})
-    if check and p.returncode:
-        raise HamError(f"git {' '.join(args[:3])} failed: {p.stderr.decode(errors='replace').strip()[-400:]}")
-    return p.stdout if binary else p.stdout.decode(errors="replace").strip()
+class Turn:
+    """One locked pass over the hub's state: the roster and every workflow's lease table, loaded once and saved
+    once."""
 
+    def __init__(self, hub):
+        self.hub, self.team = hub, hub.team()
+        self.flows = flows.of(hub.ws)
+        self.st = {f.name: f.load(hub.ws) for f in self.flows}
 
-def rev(cwd, name):
-    return git(cwd, "rev-parse", "-q", "--verify", f"{name}^{{commit}}", check=False) or None
+    def tables(self) -> list:
+        return [(f, self.st[f.name]) for f in self.flows]
 
+    def find(self, tid, name=None):
+        for f, st in self.tables():
+            if (not name or f.name == name) and tid in st["tasks"]:
+                return f, st, st["tasks"][tid]
+        return None, None, None
 
-def strip_workspace(cwd, sha, parent, message, index) -> str:
-    """A commit with sha's tree minus .hamstercule/: code and workspace state never share a commit."""
-    env = {"GIT_INDEX_FILE": str(index), **IDENT}
-    Path(index).unlink(missing_ok=True)
-    git(cwd, "read-tree", sha, env=env)
-    git(cwd, "rm", "-r", "-q", "--cached", "--ignore-unmatch", "--", ".hamstercule", env=env)
-    tree = git(cwd, "write-tree", env=env)
-    if parent and git(cwd, "rev-parse", f"{parent}^{{tree}}") == tree:
-        return parent
-    return git(cwd, "commit-tree", tree, *(["-p", parent] if parent else []), "-m", message, env=env)
+    def status(self) -> str:
+        """`running` while any workflow can still hand out work; otherwise why the first one cannot."""
+        return "running" if any(f.running(st) for f, st in self.tables()) else self.flows[0].status(self.st[self.flows[0].name])
 
-
-def task_paths(ws, t) -> tuple[set, list, bool]:
-    """What a task may write: exact files, directory prefixes, and whether it may change code."""
-    files = {ws.rel(p) for p in t.outputs.values()}
-    prefixes, code = [], False
-    R = ws.rel(engine.rdir(ws, int(t.id[1:4]))) if t.id.startswith("R") else None
-    slot = (t.ctx.get("slot") or {}).get("dir")
-    if t.role == "prover":
-        prefixes, code = [slot + "/"], True
-    elif t.role == "verifier":
-        prefixes = [f"{slot}/verify.{t.id}/"]
-    elif t.role == "panel":
-        prefixes = [f"{R}/panel/"]
-    elif t.role == "ledger_verifier":
-        prefixes = [f"{R}/audit/scratch.{t.id}/"]
-    return files, prefixes, code
+    def save(self):
+        for f, st in self.tables():
+            f.save(self.hub.ws, st)
+        self.hub.save_team(self.team)
 
 
 class Hub:
@@ -126,67 +109,44 @@ class Hub:
         return tokens.get(hashlib.sha256((token or "").encode()).hexdigest())
 
     # ---- policy ------------------------------------------------------------
-    def authors(self, st, tid, t=None) -> set:
+    def judged(self, st, rec) -> set:
         """Nodes whose own work this task would be judging."""
-        tasks = st["tasks"]
-        parts = tid.split(".")
-        if parts[1] == "verify":
-            return {tasks.get(f"{parts[0]}.prove.{parts[2]}", {}).get("node")} - {None}
-        if parts[1] == "lverify":
-            out = {tasks.get(f"{parts[0]}.audit", {}).get("node")}
-            for e in engine.audit_entries(self.ws, st["round"])[int(parts[2][1:]) - 1: int(parts[2][1:])]:
-                for src in e.get("sources", []):
-                    slot = str(src).split("/")[-1].split(":")[0]
-                    out.add(tasks.get(f"{parts[0]}.prove.{slot}", {}).get("node"))
-            return out - {None}
-        return set()   # the panel verifier reads every draft, so it is exempt by design
+        return {(st["tasks"].get(j) or {}).get("node") for j in rec.get("judges", [])} - {None}
 
     def eligible(self, st, team, node, tid, rec, now) -> bool:
         m = team["members"].get(node) or {}
-        role = ROLE_OF.get(rec["role"])
-        if not m.get("qualified") or role not in m.get("roles", []):
+        cap = rec.get("cap")
+        if not m.get("qualified") or cap not in m.get("roles", []):
             return False
-        authors = self.authors(st, tid)
+        authors = self.judged(st, rec)
         if node not in authors:
             return True
         # This node would be judging its own work. If nobody on the roster is independent of it, waiting helps
         # no one: a fresh context is the only independence available. Otherwise give the others time to turn up.
         others = [n for n, x in team["members"].items()
-                  if n not in authors and x.get("qualified") and role in x.get("roles", [])]
+                  if n not in authors and x.get("qualified") and cap in x.get("roles", [])]
         return not others or now - rec.get("opened", now) > self.cfg("solo_fallback_minutes") * 60
 
-    def ttl(self, role) -> int:
-        lim = self.ws.cfg["limits"]
-        minutes = {"prover": lim["prover_minutes"], "verifier": lim["verifier_minutes"],
-                   "panel": lim["verifier_minutes"], "ledger_verifier": lim["verifier_minutes"]}.get(role, 0)
-        return int(max(self.cfg("lease_floor_minutes"), minutes * self.cfg("lease_slack")) * 60)
+    def ttl(self, rec) -> int:
+        return int(max(self.cfg("lease_floor_minutes"), rec.get("minutes", 0) * self.cfg("lease_slack")) * 60)
 
-    def base_for(self, st, tid):
-        parts = tid.split(".")
-        if parts[1] == "verify":
-            return st["tasks"].get(f"{parts[0]}.prove.{parts[2]}", {}).get("sub") or rev(self.root, CHAMPION)
-        return rev(self.root, CHAMPION)
-
-    def expire(self, st, now):
+    def expire(self, flow, st, now):
         for tid, rec in st["tasks"].items():
             if rec["state"] == "leased" and rec["until"] < now:
                 rec.update(state="open", last_node=rec["node"], node=None, expiries=rec["expiries"] + 1)
                 self.ws.event("lease_expired", task=tid, node=rec["last_node"])
                 if rec["expiries"] > self.cfg("max_expiries"):
-                    rec["state"] = "failed"
-                    st["failed"].append(tid)
-                    self.ws.event("task_failed", task=tid, problems=["leased and abandoned too many times"])
+                    flow.fail(self.ws, st, tid, ["leased and abandoned too many times"])
         stale = [t for t, r in st["tasks"].items() if r["state"] == "open"
                  and now - r.get("opened", now) > self.cfg("unclaimed_halt_hours") * 3600]
-        if stale and st["status"] == "running":
-            engine.halt(self.ws, st, f"no node has claimed {', '.join(stale[:5])} for "
-                                     f"{self.cfg('unclaimed_halt_hours')} hours; `ham resume` once nodes are back")
+        if stale and flow.running(st):
+            flow.unclaimed(self.ws, st, stale, self.cfg("unclaimed_halt_hours"))
 
     # ---- envelopes ---------------------------------------------------------
-    def apply(self, st, team, env, now) -> dict:
+    def apply(self, turn, env, now) -> dict:
         """Apply one envelope from a node. Idempotent: a sequence number is applied once."""
         node, seq = env.get("node"), int(env.get("seq") or 0)
-        m = team["members"].get(node)
+        m = turn.team["members"].get(node)
         if m is None:
             return {"ok": False, "error": "unknown node: ask a maintainer to run `ham hub invite`"}
         if env.get("proto") != PROTO:
@@ -196,7 +156,7 @@ class Hub:
             return box["replies"].get(str(seq), {"ok": True, "duplicate": True})
         m["last_seen"] = now
         handler = getattr(self, "on_" + str(env.get("type")), None)
-        reply = handler(st, team, node, env.get("body") or {}, now) if handler else \
+        reply = handler(turn, node, env.get("body") or {}, now) if handler else \
             {"ok": False, "error": f"unknown envelope type {env.get('type')!r}"}
         if seq:
             box["acked"] = seq
@@ -205,68 +165,70 @@ class Hub:
             self.ws.write_json(self.ws.p("outbox", f"{node}.json"), box)
         return reply
 
-    def on_register(self, st, team, node, body, now):
+    def on_register(self, turn, node, body, now):
         frozen = self.ws.read_json(self.ws.p("frozen.json"), {})
-        want = {p: f.get("sha") for p, f in frozen.items() if not p.startswith(".hamstercule/")}
+        want = {p: f.get("sha") for p, f in frozen.items() if not p.startswith(WS + "/")}
         got = body.get("hashes") or {}
         wrong = sorted(p for p, sha in want.items() if got.get(p) != sha)
-        team["members"][node].update(qualified=not wrong, transport=body.get("transport"), agent=body.get("agent"),
-                                     registered=now)
-        return {"ok": True, "qualified": not wrong, "mismatched": wrong[:20],
-                "roles": team["members"][node]["roles"]}
+        member = turn.team["members"][node]
+        member.update(qualified=not wrong, transport=body.get("transport"), agent=body.get("agent"), registered=now)
+        return {"ok": True, "qualified": not wrong, "mismatched": wrong[:20], "roles": member["roles"]}
 
-    def on_want(self, st, team, node, body, now):
-        mine = lambda: [t for t, r in st["tasks"].items() if r["state"] == "leased" and r["node"] == node]
+    def on_want(self, turn, node, body, now):
+        def held():
+            return [(f, st, t) for f, st in turn.tables() for t, r in st["tasks"].items()
+                    if r["state"] == "leased" and r["node"] == node]
         want = max(1, min(int(body.get("n") or 1), 8))
-        if st["status"] == "running":
+        for f, st in turn.tables():
+            if not f.running(st):
+                continue
             for tid, rec in sorted(st["tasks"].items(), key=lambda kv: (kv[1].get("opened", 0), kv[0])):
-                if len(mine()) >= want:
+                if len(held()) >= want:
                     break
-                if rec["state"] == "open" and self.eligible(st, team, node, tid, rec, now):
-                    rec.update(state="leased", node=node, lease=secrets.token_hex(4), until=now + self.ttl(rec["role"]),
-                               base=self.base_for(st, tid))
+                if rec["state"] == "open" and self.eligible(st, turn.team, node, tid, rec, now):
+                    rec.update(state="leased", node=node, lease=secrets.token_hex(4), until=now + self.ttl(rec),
+                               base=f.base(self, st, tid, rec))
                     self.ws.event("leased", task=tid, node=node)
-        leases = [{"task": t, **{k: st["tasks"][t][k] for k in ("lease", "until", "base", "role", "attempt")}}
-                  for t in mine()]
-        reason = ""
+        leases = [{"task": t, "flow": f.name,
+                   **{k: st["tasks"][t][k] for k in ("lease", "until", "base", "role", "attempt")}}
+                  for f, st, t in held()]
+        member, status, reason = turn.team["members"][node], turn.status(), ""
         if not leases:
-            m = team["members"][node]
-            reason = ("this node is not qualified: run `ham join` again" if not m.get("qualified") else
-                      f"the run is {st['status']}" if st["status"] != "running" else
+            reason = ("this node is not qualified: run `ham join` again" if not member.get("qualified") else
+                      f"the run is {status}" if status != "running" else
                       "no open task matches this node's roles right now")
-        return {"ok": True, "leases": leases, "reason": reason, "status": st["status"],
-                "qualified": bool(team["members"][node].get("qualified"))}
+        return {"ok": True, "leases": leases, "reason": reason, "status": status,
+                "qualified": bool(member.get("qualified"))}
 
-    def on_release(self, st, team, node, body, now):
-        rec = st["tasks"].get(body.get("task"))
+    def on_release(self, turn, node, body, now):
+        _, _, rec = turn.find(body.get("task"), body.get("flow"))
         if rec and rec["state"] == "leased" and rec["node"] == node and rec["lease"] == body.get("lease"):
             rec.update(state="open", last_node=node, node=None, opened=now)
             return {"ok": True}
         return {"ok": False, "error": "no such lease"}
 
-    def on_submit(self, st, team, node, body, now):
+    def on_submit(self, turn, node, body, now):
         tid, sha = body.get("task"), body.get("sha")
-        rec = st["tasks"].get(tid)
+        flow, st, rec = turn.find(tid, body.get("flow"))
         if not rec or rec.get("lease") != body.get("lease") or rec["state"] not in ("leased", "open") \
                 or (rec["node"] or rec.get("last_node")) != node:
             return {"ok": False, "error": f"{tid} is not leased to {node} under that lease any more; discard the work"}
         if rev(self.root, sha or "none") is None:
-            self.fetch_from(team, node)
+            self.fetch_from(turn.team, node)
             if rev(self.root, sha or "none") is None:
                 return {"ok": False, "error": f"commit {sha} is not on the remote: push it, then submit again"}
-        task = next((t for t in engine.tasks_for(self.ws, st) if t.id == tid), None)
+        task = flow.task(self.ws, st, tid)
         if task is None:
-            return {"ok": False, "error": f"{tid} is no longer a task of the current phase"}
-        errors = self.ingest(task, rec["base"], sha)
+            return {"ok": False, "error": f"{tid} is no longer a current task"}
+        errors = self.ingest(flow, task, rec, sha)
         if errors:
             return {"ok": False, "error": "the submission was refused", "problems": errors[:20]}
         rec.update(state="submitted", node=node, sub=sha, until=0)
-        if task.role == "prover":
-            git(self.root, "update-ref", f"refs/heads/ham/draft/{tid[:4]}-{task.ctx['slot']['slot']}", sha)
+        flow.accepted(self, task, sha)
         self.ws.event("submitted", task=tid, node=node, sha=sha)
         return {"ok": True}
 
-    def on_idea(self, st, team, node, body, now):
+    def on_idea(self, turn, node, body, now):
         if not (body.get("title") and body.get("claim")):
             return {"ok": False, "error": "an idea needs a title and a claim"}
         ideas = self.ws.read_jsonl(self.ws.p("ideas.jsonl"))
@@ -276,16 +238,16 @@ class Hub:
             "claim": body["claim"], "why": body.get("why", ""), "evidence": body.get("evidence", ""), "t": now})
         return {"ok": True, "id": iid}
 
-    def on_ping(self, st, team, node, body, now):
-        return {"ok": True, "status": st["status"], "round": st["round"], "phase": st["phase"]}
+    def on_ping(self, turn, node, body, now):
+        return {"ok": True, "status": turn.status(), "flows": {f.name: f.label(st) for f, st in turn.tables()}}
 
     # ---- submissions -------------------------------------------------------
-    def ingest(self, task, base, sha) -> list:
+    def ingest(self, flow, task, rec, sha) -> list:
         """Check a submission's diff against the task's allow-list, then copy its outputs into the workspace."""
-        if not base or subprocess.run(["git", "merge-base", "--is-ancestor", base, sha], cwd=self.root,
-                                      capture_output=True).returncode:
+        base = rec.get("base")
+        if not base or git_rc(self.root, "merge-base", "--is-ancestor", base, sha)[0]:
             return ["the submission is not built on the lease's base commit"]
-        files, prefixes, code = task_paths(self.ws, task)
+        files, prefixes, code = set(rec.get("files", [])), rec.get("prefixes", []), rec.get("code", False)
         protected = self.ws.cfg["eval"]["protected"]
         cap = self.cfg("max_file_mb") * 1024 * 1024
         errors, take = [], []
@@ -293,7 +255,7 @@ class Hub:
         fields = raw.split("\0")
         for meta, path in zip(fields[0::2], fields[1::2]):
             _, mode, _, blob, status = meta.lstrip(":").split()
-            inside = path.startswith(".hamstercule/")
+            inside = path.startswith(WS + "/")
             if mode in ("120000", "160000"):
                 errors.append(f"{path}: symlinks and submodules are not accepted")
             elif inside and not (path in files or any(path.startswith(p) for p in prefixes)):
@@ -309,15 +271,10 @@ class Hub:
                               "your work/ directory and give the command that regenerates it instead")
             elif inside:
                 take.append((path, blob))
-        if task.role == "prover" and not errors:
-            claim = next((b for p, b in take if p == self.ws.rel(task.outputs["claim"])), None)
-            try:
-                art = (json.loads(git(self.root, "cat-file", "blob", claim)).get("candidate") or {}).get("artifact")
-            except (ValueError, HamError, AttributeError):
-                art = None
-            if art and not str(art).startswith(task.ctx["slot"]["dir"] + "/"):
-                errors.append(f"candidate.artifact must be under {task.ctx['slot']['dir']}/ in a shared run, "
-                              "so that the hub can score exactly what was submitted")
+        if not errors:
+            blobs = dict(take)
+            errors = flow.vet(self.ws, task, lambda path: git(self.root, "cat-file", "blob", blobs[path], binary=True)
+                              if path in blobs else None)
         if errors:
             return errors
         for path, blob in take:
@@ -367,25 +324,22 @@ class Hub:
             seen[node] = sha
         return sorted(envs, key=lambda e: int(e.get("seq") or 0)), seen
 
-    def publish(self, st, push=True):
-        """Commit the workspace to ham/state, move ham/champion if the champion changed, push both."""
+    def publish(self, turn=None, push=True):
+        """Save the turn, commit the workspace to ham/state, let each workflow move its own refs, push."""
+        turn = turn or Turn(self)
         index = self.ws.p("local", "index")
         index.parent.mkdir(parents=True, exist_ok=True)
-        champ = st.get("champion") or {}
-        head = rev(self.root, CHAMPION)
-        if champ.get("commit") and champ["commit"] != st.get("champion_code"):
-            new = strip_workspace(self.root, champ["commit"], head, f"champion {champ['source']} ({champ['score']})", index)
-            git(self.root, "update-ref", CHAMPION, new)
-            st["champion_code"] = champ["commit"]
-            self.ws.save_state(st)
+        for f, st in turn.tables():
+            f.publish(self, st, index)
+        turn.save()
         env = {"GIT_INDEX_FILE": str(index), **IDENT}
         index.unlink(missing_ok=True)
-        git(self.root, "add", "-f", "-A", "--", ".hamstercule",
-            *[f":(exclude).hamstercule/{x}" for x in UNPUBLISHED], ":(exclude)*.tmp", env=env)
+        git(self.root, "add", "-f", "-A", "--", WS,
+            *[f":(exclude){WS}/{x}" for x in UNPUBLISHED], ":(exclude)*.tmp", env=env)
         tree, parent = git(self.root, "write-tree", env=env), rev(self.root, STATE)
         if not parent or git(self.root, "rev-parse", f"{parent}^{{tree}}") != tree:
             commit = git(self.root, "commit-tree", tree, *(["-p", parent] if parent else []), "-m",
-                         f"round {st['round']} {st['phase']} ({st['status']})", env=env)
+                         "; ".join(f.label(st) for f, st in turn.tables()), env=env)
             git(self.root, "update-ref", STATE, commit)
         if push:
             self.push()
@@ -411,29 +365,27 @@ class Hub:
 
     # ---- the cycle ---------------------------------------------------------
     def handle(self, envelopes=(), now=None, push=True) -> list:
-        """Apply envelopes, advance the run, grant leases, publish. The one entry point for both transports."""
+        """Apply envelopes, advance every workflow, grant leases, publish. The one entry point for both transports."""
         now = self.clock() if now is None else now
         envelopes = list(envelopes)
         replies = {}
         with self.ws.lock():
-            st, team = self.ws.state(), self.team()
-            st.setdefault("tasks", {})
-            self.expire(st, now)
+            turn = Turn(self)
+            for f, st in turn.tables():
+                self.expire(f, st, now)
             for i, env in enumerate(envelopes):
                 if env.get("type") != "want":
-                    replies[i] = self.apply(st, team, env, now)
-            self.ws.save_state(st)
-            self.save_team(team)
-        if st["status"] == "running":
-            engine.step(self.ws, settle=False, now=now)   # takes the lock itself; gates run outside it
+                    replies[i] = self.apply(turn, env, now)
+            turn.save()
+        for f in flows.of(self.ws):
+            if f.running(f.load(self.ws)):
+                f.step(self.ws, now)
         with self.ws.lock():
-            st, team = self.ws.state(), self.team()
+            turn = Turn(self)
             for i, env in enumerate(envelopes):
                 if env.get("type") == "want":
-                    replies[i] = self.apply(st, team, env, now)
-            self.ws.save_state(st)
-            self.save_team(team)
-            self.publish(st, push)
+                    replies[i] = self.apply(turn, env, now)
+            self.publish(turn, push)
         with self.changed:
             self.version += 1
             self.changed.notify_all()
@@ -447,10 +399,10 @@ class Hub:
         # Only now is the mail marked as read: if anything above failed, the next cycle reads it again, and
         # sequence numbers make a second delivery harmless. Delivery is at least once, never zero times.
         self.ws.write_json(self.ws.p("local", "mail_seen.json"), seen)
-        st = self.ws.state()
+        turn = Turn(self)
         waiting = [{"id": t, "role": r["role"], "state": r["state"], "node": r.get("node")}
-                   for t, r in sorted(st.get("tasks", {}).items()) if r["state"] in ("open", "leased")]
-        return engine.view(self.ws, st, waiting=waiting)
+                   for _, st in turn.tables() for t, r in sorted(st["tasks"].items()) if r["state"] in ("open", "leased")]
+        return engine.view(self.ws, self.ws.state(), waiting=waiting)
 
 
 def init(root, remote="origin", base="HEAD") -> Hub:
@@ -472,9 +424,6 @@ def init(root, remote="origin", base="HEAD") -> Hub:
             git(ws.root, "update-ref", CHAMPION,
                 strip_workspace(ws.root, sha, None, "code at the start of the shared run", ws.p("local", "index")))
         hub = Hub(root)
-        st = ws.state()
-        st.setdefault("tasks", {})
-        ws.save_state(st)
-        hub.publish(st)
+        hub.publish()
     ws.event("team_init", remote=remote, base=sha)
     return hub

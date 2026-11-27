@@ -13,6 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 from . import engine, render
+from .hub import Turn
 from .ws import HamError
 
 
@@ -122,14 +123,13 @@ def make_handler(hub):
                         if hub.version == seen:
                             hub.changed.wait(wait)
                         version = hub.version
-                    st, team = hub.ws.state(), hub.team()
-                    now = hub.clock()
-                    tasks = st.get("tasks", {})
+                    turn, now = Turn(hub), hub.clock()       # a read: nothing is saved
                     return self.reply(200, {
-                        "version": version, "status": st["status"],
-                        "open": [t for t, r in tasks.items() if r["state"] == "open"
-                                 and hub.eligible(st, team, node, t, r, now)],
-                        "mine": [t for t, r in tasks.items() if r["state"] == "leased" and r["node"] == node]})
+                        "version": version, "status": turn.status(),
+                        "open": [t for f, st in turn.tables() if f.running(st) for t, r in st["tasks"].items()
+                                 if r["state"] == "open" and hub.eligible(st, turn.team, node, t, r, now)],
+                        "mine": [t for _, st in turn.tables() for t, r in st["tasks"].items()
+                                 if r["state"] == "leased" and r["node"] == node]})
                 self.reply(404, {"error": "not found"})
             except HamError as e:
                 self.reply(500, {"error": str(e)})

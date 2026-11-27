@@ -10,7 +10,6 @@ import unittest
 import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
-from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
@@ -178,10 +177,14 @@ class Shared(unittest.TestCase):
         (wt / "score.py").write_text("print('score', 0)\n")                     # the frozen evaluator
         (wt / ".hamstercule/rounds/R001/P1/link").symlink_to("/etc/passwd")
         (wt / ".hamstercule/ledger.md").write_text("E999: trust me\n")
-        real = hubmod.task_paths
-        with mock.patch("hamstercule.node.task_paths",
-                        lambda ws, tk: (real(ws, tk)[0] | {".hamstercule/ledger.md"}, *real(ws, tk)[1:])):
-            res = n.submit(task["id"])
+        # a node whose copy of the hub's state was altered to allow more: the hub checks against its own record
+        local = wt / ".hamstercule/state.json"
+        honest = local.read_text()
+        st = json.loads(honest)
+        st["tasks"][task["id"]]["files"].append(".hamstercule/ledger.md")
+        local.write_text(json.dumps(st))
+        res = n.submit(task["id"])
+        local.write_text(honest)
         self.assertFalse(res["ok"])
         text = " ".join(res["problems"])
         for needle in ("score.py: protected file", "symlinks and submodules", "ledger.md: outside what"):

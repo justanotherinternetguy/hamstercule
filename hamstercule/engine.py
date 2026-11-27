@@ -821,6 +821,29 @@ def task_field(st, tid, key):
     return (st.get("tasks", {}).get(tid) or {}).get(key)
 
 
+CAP = {"planner": "plan", "prover": "prove", "verifier": "verify", "panel": "verify", "ledger_verifier": "verify"}
+
+
+def policy(ws, st, t: Task) -> dict:
+    """What a hub needs to lease this task and to accept its result, fixed when the task is issued: the
+    capability it takes, the tasks whose authors it judges, what it may write, how long it should take."""
+    R, rd = rid(st["round"]), ws.rel(rdir(ws, st["round"]))
+    lim, slot = ws.cfg["limits"], t.ctx.get("slot") or {}
+    prefixes, judges, code, minutes = [], [], False, 0
+    if t.role == "prover":
+        prefixes, code, minutes = [slot["dir"] + "/"], True, lim["prover_minutes"]
+    elif t.role == "verifier":
+        prefixes, judges, minutes = [f"{slot['dir']}/verify.{t.id}/"], [f"{R}.prove.{slot['slot']}"], lim["verifier_minutes"]
+    elif t.role == "panel":         # reads every draft, so it judges nobody in particular
+        prefixes, minutes = [f"{rd}/panel/"], lim["verifier_minutes"]
+    elif t.role == "ledger_verifier":
+        sources = [str(src).split("/")[-1].split(":")[0] for src in (t.ctx.get("entry") or {}).get("sources", [])]
+        judges = [f"{R}.audit"] + [f"{R}.prove.{s}" for s in sources]
+        prefixes, minutes = [f"{rd}/audit/scratch.{t.id}/"], lim["verifier_minutes"]
+    return {"cap": CAP.get(t.role, "review"), "judges": judges, "files": sorted(ws.rel(p) for p in t.outputs.values()),
+            "prefixes": prefixes, "code": code, "minutes": minutes}
+
+
 def issue(ws, st, t: Task, errors, now=0):
     """Open a task (or reopen it after output that failed validation) and write its prompt and descriptor."""
     n = st["issued"].get(t.id, 0) + 1
@@ -829,7 +852,8 @@ def issue(ws, st, t: Task, errors, now=0):
     old = st["tasks"].get(t.id) or {}
     st["tasks"][t.id] = {"state": "open", "attempt": n, "role": t.role, "node": None, "lease": None, "until": 0,
                          "expiries": old.get("expiries", 0), "base": None, "sub": None, "opened": now,
-                         "errors": list(errors[:12]) if n > 1 else [], "last_node": old.get("node")}
+                         "errors": list(errors[:12]) if n > 1 else [], "last_node": old.get("node"),
+                         **policy(ws, st, t)}
     if t.role == "planner":
         ws.write_text(t.ctx["digest"], render.digest(ws, st))
     elif t.role == "advisor":

@@ -276,7 +276,7 @@ def cmd_hub(args):
         roles = [r for r in args.roles.split(",") if r]
         token = h.invite(args.name, roles, args.maintainer, args.member_remote)
         with h.ws.lock():
-            h.publish(h.ws.state())
+            h.publish()
         remote = h.team().get("remote") or "origin"
         remote_url = hubmod.git(h.root, "remote", "get-url", remote, check=False) or remote
         join = f"ham join --name {args.name}" + (f" --hub {args.url} --token {token}" if args.url else "")
