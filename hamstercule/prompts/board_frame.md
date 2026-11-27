@@ -7,6 +7,10 @@ status, so anything worth keeping must be in your output files or in the change 
 - Repository root: `{{root}}`. Every path in this file is relative to it. Start with `cd {{root}}` and run every
   command from there.
 - Workspace: `{{ws}}`. Its `problem.md` describes the project and its rules; read it first.
+- What the run already knows: `{{ws}}/ledger.md` holds verified results (build on them; do not redo them) and
+  `{{ws}}/library/INDEX.md` lists what members have shared, unverified: ideas, papers, open problems, findings.
+  `{{ham}} recall <words>` searches both and the board; `{{ham}} read <id>` prints an entry in full. If you learn
+  something others should know and your task's output is not the place for it, `{{ham}} share` adds it.
 
 ## Rules for every agent
 

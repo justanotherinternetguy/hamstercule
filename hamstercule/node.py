@@ -416,6 +416,42 @@ class Node:
                 break
         return n
 
+    def share(self, kind, title, text="", summary="", tags=(), links=(), files=(), supersedes=()) -> dict:
+        """Add an idea, a paper, an open problem or a finding to the run's library. Files go along as attachments."""
+        attachments = []
+        for f in files:
+            f = Path(f)
+            req = urllib.request.Request(self.cfg["hub"].rstrip("/") + "/v1/blob", method="POST", data=f.read_bytes(),
+                                         headers={"Authorization": f"Bearer {self.cfg.get('token', '')}",
+                                                  "Content-Type": "application/octet-stream"})
+            try:
+                with urllib.request.urlopen(req, timeout=300) as r:
+                    attachments.append({"name": f.name, **json.loads(r.read())})
+            except urllib.error.HTTPError as e:
+                with e:
+                    raise HamError(f"{f.name} was not accepted: {e.read().decode(errors='replace')[:300]}")
+        return self.send("share", {"kind": kind, "title": title, "text": text, "summary": summary, "tags": list(tags),
+                                   "links": list(links), "attachments": attachments, "supersedes": list(supersedes)})
+
+    def recall(self, query, kind=None, where=None, n=10) -> list:
+        from urllib.parse import urlencode
+        q = {k: v for k, v in (("q", query), ("kind", kind), ("where", where), ("n", n)) if v}
+        return self.http("GET", "/v1/recall?" + urlencode(q))["found"]
+
+    def read(self, entry_id, fetch=False) -> dict:
+        """A library entry with its full text. With `fetch`, its attachments are saved beside the node's files."""
+        e = self.http("GET", f"/v1/library/{entry_id}")
+        if fetch:
+            for a in e.get("attachments", []):
+                dest = self.dir / "library" / entry_id / a["name"]
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                req = urllib.request.Request(self.cfg["hub"].rstrip("/") + f"/v1/blob/{a['sha256']}",
+                                             headers={"Authorization": f"Bearer {self.cfg.get('token', '')}"})
+                with urllib.request.urlopen(req, timeout=300) as r:
+                    dest.write_bytes(r.read())
+                a["saved"] = str(dest)
+        return e
+
     def message(self, to, text) -> dict:
         """Leave a note on a board task, or for an owner, the maintainers or the team."""
         return self.send("message", {"to": to, "text": text})
@@ -448,6 +484,11 @@ def describe(e) -> str:
         return f"open for this node: {task} ({e.get('cap')}); `ham work next` takes it"
     if k == "task_sent_back":
         return f"{task} was sent back: {'; '.join(e.get('why', []))[:400]}"
+    if k == "shared":
+        return (f"{who} shared {e.get('what')} {e.get('id')}: {e.get('title')} (their words, unverified). "
+                f"{e.get('summary', '')[:300]} `ham read {e.get('id')}` prints it in full")
+    if k == "triaged":
+        return f"{task}: {who} turned shared material into {', '.join(e.get('made', [])) or 'no tasks'}"
     if k == "ledger_added":
         return f"ledger {e.get('id')} ({e.get('what')}, {e.get('how')}): {e.get('statement', '')[:300]}"
     said = {"task_completed": "completed", "task_reviewed": f"reviewed by {who}: {e.get('verdict')}",

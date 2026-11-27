@@ -13,7 +13,7 @@ sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 
 import fake_agent  # noqa: E402
-from hamstercule import board, engine, messages, metrics  # noqa: E402
+from hamstercule import board, engine, library, messages, metrics  # noqa: E402
 from hamstercule.ws import HamError, Workspace  # noqa: E402
 from test_team import Team, sh  # noqa: E402
 
@@ -29,7 +29,7 @@ MUL = "\n\ndef mul(a, b):\n    return a * b\n"
 SETTLED = ("completed", "failed", "canceled")
 
 
-def board_project(tmp, wrap="sh -c {cmd}", **_):
+def board_project(tmp, wrap="sh -c {cmd}", board=None, **_):
     """A project with a real check, no rounds, committed and pushed to a bare remote next to it."""
     remote, root = tmp / "remote.git", tmp / "hub"
     sh(tmp, "init", "-q", "--bare", str(remote))
@@ -44,6 +44,8 @@ def board_project(tmp, wrap="sh -c {cmd}", **_):
                     ("[runner]\n", "[runner]\nwrap = " + json.dumps(wrap) + "\n")):
         assert off in cfg
         cfg = cfg.replace(off, on, 1)
+    for key, value in (board or {}).items():
+        cfg = cfg.replace("[board]\n", f"[board]\n{key} = {json.dumps(value)}\n", 1)
     ws.p("config.toml").write_text(cfg)
     ws.p("problem.md").write_text("# proj\n\nA calculator. Keep check.py passing.\n")
     ws = Workspace(root)
@@ -183,7 +185,7 @@ class Board(unittest.TestCase):
         self.assertEqual(t.main().count("def mul"), 1)          # landed once, not once per attempt
 
     def test_an_agent_proposes_and_only_a_person_on_the_hub_approves(self):
-        t = self.team()
+        t = self.team(board={"proposals_per_day": 0})           # a run where every proposal waits for a person
         t.add("carol", roles=("build", "review", "post"))
         alice = t.nodes["alice"]
         reply = alice.post("delete the tests", "They are slow.")
@@ -205,6 +207,109 @@ class Board(unittest.TestCase):
         t.hub.cycle(now=t.clock)
         self.assertEqual(t.board()["items"][tid]["state"], "proposed")                     # approval covered the old text
         self.assertEqual(alice.post("delete the test")["similar"], [tid])
+
+    def test_agents_keep_the_board_moving_within_a_quota(self):
+        t = self.team(board={"proposals_per_day": 3, "max_open": 2})
+        alice, bob = t.nodes["alice"], t.nodes["bob"]
+        first = [alice.post(f"task {i}", kind="research") for i in range(3)]
+        self.assertEqual([r["state"] for r in first], ["open", "open", "proposed"])     # two unfinished at once
+        st = t.board()
+        self.assertTrue(st["items"][first[0]["id"]]["auto"])
+        self.assertEqual(bob.post("bob's task", kind="research")["state"], "open")      # counted per owner
+        t.go(until=lambda st: st["items"][first[0]["id"]]["state"] == "completed")
+        self.assertEqual(alice.post("task 3", kind="research")["state"], "open")        # room again: third today
+        t.go(until=lambda st: all(x["state"] in SETTLED for i, x in st["items"].items() if x.get("auto")))
+        self.assertEqual(alice.post("task 4", kind="research")["state"], "proposed")    # the day's three are used
+        self.assertFalse(alice.post("x", check="rm -rf /")["ok"])                       # still never a command
+
+    def test_a_paper_shared_once_reaches_every_agent_and_is_found_again(self):
+        t = self.team()
+        alice, bob = t.nodes["alice"], t.nodes["bob"]
+        bob.events()                                            # bob starts listening
+        pdf = t.tmp / "paper.pdf"
+        pdf.write_bytes(b"%PDF-1.7 " + bytes(range(256)) * 40)
+        body = "# Karatsuba multiplication\n\n" + "Splitting operands in half saves a quarter of the digit products. " * 200
+        r = alice.share("paper", "Karatsuba: multiplication in fewer than n squared steps",
+                        text=body, summary="A divide-and-conquer multiplication; relevant to the planned mul().",
+                        tags=["Multiplication", "algorithms"], links=["https://example.org/karatsuba"], files=[pdf])
+        self.assertEqual((r["ok"], r["id"]), (True, "K001"))
+        heard = bob.events()                                    # everyone hears of it at once, with its summary
+        self.assertEqual([(e["event"], e["id"], e["what"]) for e in heard], [("shared", "K001", "paper")])
+        self.assertIn("their words, unverified", __import__("hamstercule.node", fromlist=["describe"]).describe(heard[0]))
+        prob = bob.share("problem", "Does mul need to handle negative zero?", summary="Floats have -0.0; the spec is silent.")
+        self.assertEqual(prob["id"], "K002")
+        # found again by the words of its body, not only its title; the open problem leads the index
+        self.assertEqual(bob.recall("operands digit products")[0]["id"], "K001")
+        self.assertEqual([f["id"] for f in alice.recall("negative zero", where="library")], ["K002"])
+        self.assertEqual(alice.recall("zzzz nothing"), [])
+        index = t.ws.p("library", "INDEX.md").read_text()
+        self.assertLess(index.index("K002"), index.index("K001"))
+        got = bob.read("K001", fetch=True)
+        self.assertEqual((len(got["text"]), got["tags"]), (len(body), ["algorithms", "multiplication"]))
+        self.assertEqual(Path(got["attachments"][0]["saved"]).read_bytes(), pdf.read_bytes())
+        # published for browsing, without the attachment; and every task prompt points at it
+        t.hub.cycle(now=t.clock)
+        files = sh(t.remote, "ls-tree", "-r", "--name-only", "ham/state")
+        self.assertIn(".hamstercule/library/K001.md", files)
+        self.assertNotIn("blobs", files)
+        a = t.post("add mul", check="tests")
+        t.hub.cycle(now=t.clock)
+        self.assertIn("library/INDEX.md", t.ws.p("prompts", f"{a}.do.md").read_text())
+        # a better version replaces it without deleting it; nonsense is refused
+        new = alice.share("paper", "Karatsuba, with the base case fixed", summary="Corrects K001.", supersedes=["K001"])
+        self.assertEqual(library.get(t.ws, "K001")["superseded_by"], new["id"])
+        self.assertNotIn("K001 [", t.ws.p("library", "INDEX.md").read_text())
+        self.assertFalse(alice.share("gossip", "x", summary="y")["ok"])
+        self.assertFalse(alice.share("idea", "no content")["ok"])
+        self.assertEqual(alice.share("idea", "Karatsuba with the base case fixed", summary="again")["similar"], [new["id"]])
+        exe = str(HERE.parent / "bin" / "ham")
+        out = subprocess.run([exe, "-C", str(alice.proj), "recall", "negative", "zero"], capture_output=True, text=True, timeout=60).stdout
+        self.assertIn("K002 [library: problem, open]", out)
+        out = subprocess.run([exe, "-C", str(t.ws.root), "read", "K002"], capture_output=True, text=True, timeout=60).stdout
+        self.assertIn("Floats have -0.0", out)                  # and on the hub machine, straight from the files
+
+    def test_shared_ideas_become_tasks_without_a_person_pushing(self):
+        t = self.team()
+        alice, bob = t.nodes["alice"], t.nodes["bob"]
+        t.hub.cycle(now=t.clock)
+        self.assertEqual(t.board()["items"], {})                # nothing shared: nothing to triage
+        k1 = alice.share("problem", "add overflows silently for huge ints", summary="Decide and document the behaviour.")["id"]
+        k2 = bob.share("idea", "a sub() next to add()", summary="Symmetry; several callers negate by hand.")["id"]
+        alice.share("note", "lunch is at one", summary="Not work.")
+        t.hub.cycle(now=t.clock)
+        st = t.board()
+        (tri,) = st["items"]                                    # the hub asked for a triage, on its own
+        self.assertEqual((board.descriptor(t.ws, tri)["kind"], st["tasks"][f"{tri}.do"]["cap"]), ("triage", "plan"))
+        task = bob.next(1)["tasks"][0]
+        text = Path(task["prompt_file"]).read_text()
+        self.assertIn("You do none of the work yourself", text)
+        self.assertIn("`tests` (python3 check.py)", text)
+        self.assertNotIn("{{", text)
+        fake_agent.act(task["prompt_file"][:-3] + ".json", {"steward": {"tasks": [
+            {"title": "document add for huge ints", "kind": "research", "source": k1},
+            {"title": "add sub()", "body": "sub(a, b) next to add.", "kind": "do", "check": "nope", "source": k2}]}})
+        res = bob.submit(task["id"])
+        self.assertFalse(res["ok"])                             # a check that does not exist is refused at once
+        self.assertIn("'nope' is not defined", " ".join(res["problems"]))
+        fake_agent.act(task["prompt_file"][:-3] + ".json", {"steward": {"tasks": [
+            {"title": "document add for huge ints", "kind": "research", "source": k1},
+            {"title": "add sub()", "body": "sub(a, b) next to add.", "kind": "do", "check": "tests", "source": k2,
+             "after": []}], "close": [], "notes": "the note about lunch is not work"}})
+        self.assertTrue(bob.submit(task["id"])["ok"])
+        t.hub.cycle(now=t.clock)
+        st = t.board()
+        made = st["items"][tri]["made"]
+        self.assertEqual([(board.descriptor(t.ws, i)["title"], st["items"][i]["state"], st["items"][i]["auto"]) for i in made],
+                         [("document add for huge ints", "open", True), ("add sub()", "open", True)])
+        self.assertEqual((library.get(t.ws, k1)["status"], library.get(t.ws, k1)["task"]), ("adopted", made[0]))
+        self.assertIn(k2, " ".join(m["text"] for m in messages.read(t.ws, made[1])))
+        self.assertNotIn(tri, board.text(t.ws, st))             # housekeeping is not shown among the work
+        t.clock += 3600
+        t.hub.cycle(now=t.clock)
+        self.assertEqual(len(t.board()["items"]), 3)            # no second triage: nothing new, and the board has work
+        st = t.go({"worker": {made[1]: {"append": {"calc.py": "\n\ndef sub(a, b):\n    return a - b\n"}}}})
+        self.assertEqual({x["state"] for x in st["items"].values()}, {"completed"})
+        self.assertIn("def sub", t.main())
 
     def test_without_a_sandbox_the_hub_runs_nothing_and_says_so(self):
         t = self.team(wrap="")

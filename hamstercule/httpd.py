@@ -12,7 +12,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import board, engine, mcp, render
+from . import board, engine, library, mcp, render
 from .hub import Turn
 from .ws import HamError
 
@@ -178,6 +178,26 @@ def make_handler(hub):
                             return self.reply(200, out)
                         with hub.changed:               # woken by the hub; the short wait hears other processes too
                             hub.changed.wait(min(1.0, left))
+                if api == "/v1/recall":
+                    q = parse_qs(url.query)
+                    return self.reply(200, {"found": library.recall(
+                        hub.ws, q.get("q", [""])[0], q.get("kind", [None])[0], q.get("where", [None])[0],
+                        min(int(q.get("n", ["10"])[0]), 50))})
+                if api.startswith("/v1/library/"):
+                    e = library.get(hub.ws, api.rsplit("/", 1)[1])
+                    return self.reply(200, {**e, "text": library.body(hub.ws, e["id"])})
+                if api == "/v1/library":
+                    return self.reply(200, {"entries": library.entries(hub.ws)})
+                if api.startswith("/v1/blob/"):
+                    f = library.blob_path(hub.ws, api.rsplit("/", 1)[1])
+                    if not f.exists():
+                        return self.reply(404, {"error": "no such attachment"})
+                    data = f.read_bytes()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/octet-stream")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    return self.wfile.write(data)
                 if api == "/v1/notes":
                     q = parse_qs(url.query)
                     return self.reply(200, hub.notes(node, q.get("task", [""])[0], int(q.get("since", ["0"])[0])))
@@ -197,7 +217,7 @@ def make_handler(hub):
                                  if r["state"] == "leased" and r["node"] == node]})
                 self.reply(404, {"error": "not found"})
             except HamError as e:
-                self.reply(500, {"error": str(e)})
+                self.reply(400, {"error": str(e)})
 
         do_DELETE = do_GET
 
@@ -206,7 +226,8 @@ def make_handler(hub):
                 if self.cross_site():
                     return self.reply(403, {"error": "cross-origin requests are not accepted"})
                 size = int(self.headers.get("Content-Length") or 0)
-                if size > MAX_BODY:
+                blob = (self.api() or "") == "/v1/blob"         # an attachment may be as large as a submitted file
+                if size > (hub.cfg("max_file_mb") * 1024 * 1024 if blob else MAX_BODY):
                     left = size if size <= 8 * MAX_BODY else 0      # read a moderate excess so the sender gets the
                     while left > 0:                                 # answer; beyond that just hang up
                         left -= len(self.rfile.read(min(left, 65536)) or b"x" * left)
@@ -217,6 +238,8 @@ def make_handler(hub):
                 if node is None:
                     return
                 api = self.api() or ""
+                if blob:
+                    return self.reply(200, {"sha256": library.put_blob(hub.ws, raw), "bytes": len(raw)})
                 if api.startswith("/mcp"):
                     try:
                         req = json.loads(raw)

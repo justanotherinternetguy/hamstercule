@@ -9,6 +9,8 @@ worth keeping must be in your output files.
   command from there, and write paths relative to it in your output files.
 - Workspace: `{{ws}}`
 - Problem statement: `{{problem}}`. Read it first. Its Rules section holds hard constraints that outrank this file.
+- Shared by members, unverified (ideas, papers, open problems): `{{ws}}/library/INDEX.md`; `{{ham}} recall <words>`
+  searches it together with the ledger, and `{{ham}} read <id>` prints an entry in full.
 - {{metric}}
 - {{champion}}
 

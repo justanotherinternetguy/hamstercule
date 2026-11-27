@@ -140,7 +140,7 @@ class Mcp(unittest.TestCase):
         self.assertEqual(t.ws.p("board", q, "report.md").read_text(), ANSWER)
 
     def test_posting_messages_and_reading_stay_inside_the_rules(self):
-        t = self.team(names=("alice",))
+        t = self.team(names=("alice",), board={"proposals_per_day": 0})
         a = t.post("round the result", check="tests")
         one, err = self.call(t, "task_post", title="document mul", kind="research", idempotency_key="p1")
         self.assertEqual((err, one["state"]), (False, "proposed"))              # an agent proposes; a person approves
@@ -166,6 +166,11 @@ class Mcp(unittest.TestCase):
             self.assertNotIn("root:", said)
         self.assertIn("A calculator", self.call(t, "read_file", path=".hamstercule/problem.md")[0])
         self.assertEqual(self.call(t, "ledger_search", query="anything")[0]["total"], 0)
+        shared, err = self.call(t, "library_share", kind="problem", title="rounding of halves",
+                                summary="Half up or half to even? The task text does not say.", idempotency_key="s1")
+        self.assertEqual((err, shared["id"]), (False, "K001"))
+        self.assertEqual(self.call(t, "recall", query="rounding halves")[0]["found"][0]["id"], "K001")
+        self.assertIn("half to even", self.call(t, "library_read", id="K001")[0]["summary"])
 
     def test_over_http_with_a_token(self):
         t = self.team(names=("alice",), http=("alice",))

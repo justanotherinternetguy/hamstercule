@@ -21,17 +21,17 @@ import threading
 import time
 from pathlib import Path
 
-from . import board, engine, flows, messages
+from . import board, engine, flows, library, messages
 from .gitio import CHAMPION, IDENT, NET, STATE, git, git_rc, rev, strip_workspace  # noqa: F401  (re-exported)
 from .ws import WS, HamError, Workspace
 
 PROTO = 2    # 2: refs under ham/, workspace published as .hamstercule/
-UNPUBLISHED = ("local", "wt", "logs", "sub", ".lock")
+UNPUBLISHED = ("local", "wt", "logs", "sub", ".lock", "library/blobs")     # attachments travel over HTTP
 MEMBER_ROLES = ("plan", "prove", "verify", "review", "build", "research", "post")
 WORK_ROLES = "plan,prove,verify,review,build,research"      # what an invitation gives unless told otherwise
 
 
-EVERYONE = {"ledger_added", "champion", "halted", "done", "round_closed"}
+EVERYONE = {"ledger_added", "champion", "halted", "done", "round_closed", "shared"}
 ABOUT_A_TASK = {"task_approved", "task_asked", "task_answered", "task_canceled", "task_reopened", "task_reviewed",
                 "task_completed", "task_sent_back", "task_rereview", "task_failed", "submitted"}
 
@@ -274,7 +274,7 @@ class Hub:
                     or k in ABOUT_A_TASK and item in threads and actor not in kin
                     or k == "lease_expired" and actor in kin
                     or k == "task_posted" and not e.get("approved") and me.get("maintainer") and actor not in kin
-                    or k in EVERYONE)
+                    or k in EVERYONE and actor not in kin)
             if keep:
                 out.append({"seq": n, **e})
         return {"events": out, "next": len(log)}
@@ -411,14 +411,37 @@ class Hub:
         st = turn.st.get("board")
         if st is None:
             return {"ok": False, "error": "this shared run has no task board"}
+        owner = self.owner(turn.team, node)
         approved = "post" in turn.team["members"][node].get("roles", [])
+        auto = not approved and board.within_quota(self.ws, st, lambda n: self.owner(turn.team, n), owner, now)
         try:
             near = board.similar(self.ws, st, str(body.get("title", "")))
             tid = board.post(self.ws, st, body.get("title", ""), body.get("body", ""), body.get("kind") or "do",
-                             body.get("check"), body.get("deps") or [], node, approved, now)
+                             body.get("check"), body.get("deps") or [], node, approved or auto, now)
         except HamError as e:
             return {"ok": False, "error": str(e)}
+        st["items"][tid]["auto"] = auto
         return {"ok": True, "id": tid, "state": st["items"][tid]["state"], "similar": near}
+
+    def on_share(self, turn, node, body, now):
+        """A member adds an idea, a paper, an open problem or a finding to the library, for everyone at once."""
+        owner = self.owner(turn.team, node)
+        path = self.ws.p("local", "msg_rate.json")
+        rate = self.ws.read_json(path, {})
+        recent = [t for t in rate.get(owner, []) if t > now - 3600]
+        if len(recent) >= self.cfg("messages_per_hour"):
+            return {"ok": False, "error": f"{owner} has shared or sent {len(recent)} things in the last hour, the "
+                                          "limit of this run"}
+        try:
+            near = library.similar(self.ws, str(body.get("title", "")))
+            e = library.share(self.ws, body.get("kind") or "note", body.get("title", ""), body.get("text", ""),
+                              body.get("summary", ""), body.get("tags") or [], body.get("links") or [], node, owner,
+                              now, body.get("supersedes") or [], body.get("attachments") or [])
+        except (HamError, KeyError, TypeError) as err:
+            return {"ok": False, "error": str(err)}
+        rate[owner] = recent + [now]
+        self.ws.write_json(path, rate)
+        return {"ok": True, "id": e["id"], "similar": [x for x in near if x != e["id"]]}
 
     def on_ask(self, turn, node, body, now):
         """The agent doing a board task needs a person's decision: the task waits for an answer."""

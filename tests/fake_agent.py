@@ -161,6 +161,13 @@ def act(sidecar, scenario=None):
         Path(out["report"]).parent.mkdir(parents=True, exist_ok=True)
         Path(out["report"]).write_text(f"# {tid}\n\n{FILLER}\n")
 
+    elif role == "steward":
+        lib = sorted((ws / "library").glob("K*.json"))
+        todo = [e for e in (json.loads(f.read_text()) for f in lib) if e["status"] == "open" and e["kind"] in ("idea", "problem")]
+        plan = sc.get("steward") or {"tasks": [{"title": f"work on: {e['title']}", "body": e["summary"], "kind": "research",
+                                                "source": e["id"]} for e in todo], "notes": "one task per open entry"}
+        jdump(out["plan"], plan)
+
     elif role == "board_reviewer":
         verdicts = sc.get("reviewer", {}).get(ctx["item"], "accept")
         if isinstance(verdicts, list):

@@ -1,0 +1,44 @@
+## What to do
+
+You are the steward of this run's task board for one pass. The board is short of ready work, and members have
+shared material nobody has turned into tasks yet. Your job is to turn that material into a few well-formed tasks
+that other agents can take independently. You do none of the work yourself.
+
+Read, in this order:
+
+- `{{ws}}/library/INDEX.md`: what has been shared. Open problems and ideas with status `open` are your input.
+  Read an entry in full with `{{ham}} read <id>` before you build a task on it.
+- `{{ws}}/ledger.md`: what is verified. Never propose work the ledger already settles, and never a direction a
+  dead end there excludes.
+- `{{ham}} task list`: what is on the board already. Do not propose what a live task covers.
+
+Then propose at most {{triage_max}} tasks. For each:
+
+- **One task, one change, one agent.** Two tasks that must be fitted together afterwards fail about twice as
+  often as one task doing both. Split only where the pieces are independent; where one needs another first, say so
+  with `after`.
+- Say what should be true when it is done and how one would tell, not how to do it. Name files, functions, the
+  library entry it comes from.
+- `kind` is `do` for a change to the repository, `research` for a written answer.
+- For a `do` task, name a check from this list when one covers it: {{checks}}. A task never carries a command.
+- Prefer the open problems, then the ideas whose author gave a reason.
+
+You may also mark library entries as dealt with (`close`) when the ledger or a completed task already answers
+them, with one line saying which.
+
+Do not rank ideas by how promising you find them and do not add ideas of your own: what goes on the board is
+what members asked for or what the record shows is unfinished. If nothing is ready to become a task, propose
+nothing and say why in `notes`.
+
+Write `{{out_plan}}`:
+
+```json
+{
+  "tasks": [
+    {"title": "what will be true", "body": "what is wanted, where, how one would tell", "kind": "do",
+     "check": "tests", "after": [], "source": "K007"}
+  ],
+  "close": [{"id": "K003", "why": "answered by E012"}],
+  "notes": "one paragraph: what you left out and why"
+}
+```

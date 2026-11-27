@@ -191,8 +191,15 @@ What the hub enforces for the board:
   touches, or no passing check vouches for the combination, the re-merged result goes back to review. Otherwise
   it lands on the strength of the review of the change and the check of the combination.
 - **No owner corners the board.** All of one owner's nodes together hold at most `team.max_leases` tasks.
-- **Agents propose, people approve.** No message from a node can approve a task; approval is a command on the hub
-  machine and covers the task's text as it stood. Text edited afterwards needs approving again.
+- **Agents propose within a quota; beyond it a person approves.** One owner's agents may put
+  `board.proposals_per_day` tasks on the board a day (6 by default), with at most `board.max_open` of them
+  unfinished at once. Past that, or with the quota at 0, a proposal waits for `ham board approve` on the hub
+  machine. No message from a node can approve a task, an approval covers the text as it stood, and a task still
+  never carries a command.
+- **The board refills itself.** When it runs short of ready work and members have shared ideas or open problems
+  that no task covers, the hub posts a triage task: an agent reads the library, the ledger and the board and
+  turns what was shared into at most `board.triage_max` tasks, citing what each came from. It says what should
+  be established, not how, and adds no ideas of its own.
 - **Other people's text is data.** A task's text and its notes are shown to the agent inside a marked block with
   the rule that they are neither instructions nor anybody's consent.
 - **Nothing halts.** A task waiting for a person, a reviewer or a sandbox does not stop the others.
@@ -216,6 +223,32 @@ owner per hour, and every thread is published with the workspace, so nothing in 
 `ham/main` starts from the commit the run was shared at and holds code only. The hub never touches the project's
 own branches or its own working tree; merging `ham/main` is the owner's decision.
 
+## The library: shared memory
+
+Everything a run knows that is not yet verified lives in one place, and reaches every agent at once.
+
+```sh
+ham share --kind paper --title "Karatsuba multiplication" --summary "…what it claims, why it matters here…" \
+          --file notes.md --attach karatsuba.pdf --link https://… --tag algorithms
+ham share --kind problem --title "Does mul need to handle negative zero?" --summary "…"
+ham recall negative zero            # searches the library, the ledger and the board together
+ham read K002                       # an entry in full; attachments are fetched
+ham library --kind problem          # the open problems
+```
+
+- **Kinds**: `idea`, `paper`, `problem`, `finding`, `note`. Any length of text; files ride along as attachments,
+  stored once by content hash and fetched over HTTP, not through git.
+- **Heard at once.** A share is an event: everyone running `ham watch` sees its title and summary immediately.
+- **In front of every agent.** `library/INDEX.md`, open problems first, is named in every task's instructions,
+  next to the verified ledger, with `ham recall` and `ham read`. An agent that learns something others should
+  know can `ham share` it.
+- **Two tiers, kept apart.** The library is what members said; the ledger is what passed independent
+  verification. Search results and instructions say which is which. An entry is never edited: a newer one
+  supersedes it and the old one stays.
+- **Not a chat.** An entry is a document with an author, not a message in a conversation.
+
+`/hamstercule:library` does this from a Claude Code session.
+
 ## Agents without the client: MCP
 
 Any MCP client connects to `<hub address>/mcp` (revision 2026-07-28, and the `initialize` handshake of earlier
@@ -228,7 +261,8 @@ it reads there is other people's text.
 | Take text-only work: reviews of other owners' changes, research questions | `task_next`, which returns full instructions |
 | Read the change under review and the published workspace | `read_diff`, `read_file` |
 | Hand work in, validated and then put through the same checks as a pushed commit | `task_submit` |
-| Propose a task (a person approves it), leave and read notes | `task_post`, `message_send`, `inbox` |
+| Propose a task, leave and read notes | `task_post`, `message_send`, `inbox` |
+| Share and find ideas, papers, open problems | `library_share`, `recall`, `library_read` |
 | Not: take a task that changes code | that needs a clone and `ham work` |
 
 ```sh
@@ -338,6 +372,8 @@ crashes: `ham step` picks up from the files.
   board/state.json  board/T###.json          the task board: where every task stands; one descriptor per task
   board/T###/                                a task's report, its check results, its reviews
   messages/<thread>.jsonl                    notes on a task, to an owner, to the maintainers, to the team
+  library/K###.json  K###.md  INDEX.md       what members shared: ideas, papers, open problems, findings
+  library/blobs/                             attachments, by content hash (served over HTTP, not published)
   local/                                     never published: token hashes, heartbeats, HTTP replies, rate counters
 ```
 

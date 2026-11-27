@@ -22,13 +22,14 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import messages, render
+from . import library, messages, render
 from .engine import Task, check_verdict, next_id
 from .gitio import IDENT, git, git_rc, rev, strip_workspace
 from .ws import HamError
 
 MAIN = "refs/heads/ham/main"
-KINDS = {"do": "build", "research": "research"}        # kind of item -> the capability its work takes
+KINDS = {"do": "build", "research": "research", "triage": "plan"}       # kind of item -> the capability it takes
+POSTABLE = ("do", "research")                           # what a member may post; triage is the hub's own
 LIVE = ("open", "checking", "review", "integrating", "input-required")
 HERE = Path(__file__).resolve().parent
 
@@ -77,8 +78,8 @@ def post(ws, st, title, body="", kind="do", check=None, deps=(), by="human", app
         raise HamError("a task needs a title of at most 200 characters")
     if len(body) > 20000:
         raise HamError("a task's text is at most 20000 characters; put long material in the repository and name it")
-    if kind not in KINDS:
-        raise HamError(f"kind is one of {', '.join(KINDS)}")
+    if kind not in (KINDS if by == "hub" else POSTABLE):
+        raise HamError(f"kind is one of {', '.join(POSTABLE)}")
     checks = ws.cfg["board"]["checks"]
     if check and (kind != "do" or check not in checks):
         raise HamError(f"unknown check {check!r}: a task names a check defined under [board.checks] in config.toml "
@@ -94,6 +95,20 @@ def post(ws, st, title, body="", kind="do", check=None, deps=(), by="human", app
                             "approved": digest(d) if approved else None}
     ws.event("task_posted", task=item_id, by=by, approved=approved)
     return item_id
+
+
+def within_quota(ws, st, owner_of, owner, now) -> bool:
+    """May this owner's agents put one more task on the board without a person approving it? A daily count and
+    a cap on how many of their proposals are unfinished at once: enough for agents to keep a board moving, not
+    enough for one of them to bury it."""
+    cfg, day, open_ = ws.cfg["board"], 0, 0
+    for item_id, item in st["items"].items():
+        d = descriptor(ws, item_id) or {}
+        if not item.get("auto") or owner_of(d.get("posted_by")) != owner:
+            continue
+        day += d.get("posted", 0) > now - 86400
+        open_ += item["state"] in LIVE
+    return day < cfg["proposals_per_day"] and open_ < cfg["max_open"]
 
 
 def approve(ws, st, item_id, by="human") -> str:
@@ -151,6 +166,82 @@ def reopen(ws, st, item_id, by="human"):
 
 # --------------------------------------------------------------------------- leased tasks
 
+def check_triage(ws, st, t) -> list:
+    path, cfg = t.outputs["plan"], ws.cfg["board"]
+    try:
+        plan = json.loads(Path(path).read_text())
+    except OSError:
+        return [f"missing file: {ws.rel(path)}"]
+    except ValueError as e:
+        return [f"{ws.rel(path)} is not valid JSON: {e}"]
+    if not isinstance(plan, dict) or not isinstance(plan.get("tasks"), list):
+        return ["the plan is a JSON object with a `tasks` list (empty when nothing is ready)"]
+    errs = []
+    if len(plan["tasks"]) > cfg["triage_max"]:
+        errs.append(f"tasks: at most {cfg['triage_max']} per triage; keep the ones members asked for most clearly")
+    known = {e["id"] for e in library.entries(ws)}
+    for i, x in enumerate(plan["tasks"]):
+        w = f"tasks[{i}]."
+        if not isinstance(x, dict) or not str(x.get("title", "")).strip():
+            errs.append(f"{w}title: required")
+            continue
+        if x.get("kind", "do") not in POSTABLE:
+            errs.append(f"{w}kind: do or research")
+        if x.get("check") and x["check"] not in cfg["checks"]:
+            errs.append(f"{w}check: {x['check']!r} is not defined; a task names one of "
+                        f"{', '.join(cfg['checks']) or '(none are defined)'} or none")
+        if x.get("source") and x["source"] not in known:
+            errs.append(f"{w}source: no library entry {x['source']!r}")
+        if not isinstance(x.get("after", []), list):
+            errs.append(f"{w}after: a list of task ids")
+    for i, x in enumerate(plan.get("close", []) if isinstance(plan.get("close", []), list) else []):
+        if not isinstance(x, dict) or x.get("id") not in known:
+            errs.append(f"close[{i}].id: no such library entry")
+    if not plan["tasks"] and not str(plan.get("notes", "")).strip():
+        errs.append("notes: say why nothing was ready to become a task")
+    return errs
+
+
+def apply_triage(ws, st, item_id, item, rec, t, now):
+    """Put a steward's proposals on the board and mark what they came from. The hub asked for this plan, so its
+    tasks are approved as posted, up to the cap the plan was checked against."""
+    plan = ws.read_json(t.outputs["plan"]) or {}
+    made = []
+    for x in plan.get("tasks", []):
+        after = [a for a in x.get("after", []) if a in st["items"]]
+        try:
+            new = post(ws, st, x["title"], x.get("body", ""), x.get("kind", "do"), x.get("check"), after,
+                       rec["node"], True, now)
+        except HamError as e:
+            messages.append(ws, item_id, "hub", "refused", f"{x.get('title')}: {e}", now)
+            continue
+        st["items"][new]["auto"] = True
+        made.append(new)
+        if x.get("source"):
+            library.mark(ws, x["source"], "adopted", task=new)
+            messages.append(ws, new, "hub", "source", f"from library entry {x['source']}: read it with `ham read {x['source']}`", now)
+    for x in plan.get("close", []):
+        library.mark(ws, x["id"], "resolved", why=str(x.get("why", ""))[:300])
+    item.update(state="completed", done=now, by=rec["node"], made=made)
+    ws.event("triaged", task=item_id, node=rec["node"], made=made)
+
+
+def triage_due(ws, st, now):
+    """Should the hub ask for a triage now? Only when the board is short of ready work and there is shared
+    material nobody has turned into a task: either something new, or the same after a while."""
+    cfg = ws.cfg["board"]
+    if not cfg["triage"]:
+        return False
+    kinds = {i: (descriptor(ws, i) or {}).get("kind") for i in st["items"]}
+    if any(kinds[i] == "triage" and x["state"] in LIVE for i, x in st["items"].items()):
+        return False
+    ready = sum(1 for i, x in st["items"].items() if x["state"] == "open" and kinds[i] in POSTABLE)
+    material = [e for e in library.entries(ws) if e["status"] == "open" and e["kind"] in ("idea", "problem", "finding")]
+    last = st.get("triaged", 0)
+    return ready < cfg["min_ready"] and bool(material) and (
+        any(e["t"] > last for e in material) or now - last > cfg["triage_minutes"] * 60)
+
+
 def check_report(ws, st, t) -> list:
     path = t.outputs["report"]
     try:
@@ -169,6 +260,8 @@ def task(ws, st, tid):
         return None
     out = ws.abs(rec["files"][0])
     ctx = {"item": item_id, "part": part, "kind": d["kind"], "title": d["title"]}
+    if d["kind"] == "triage":
+        return Task(tid, "steward", {"plan": out}, check_triage, ctx)
     if part == "do":
         return Task(tid, "worker", {"report": out}, check_report, ctx)
     return Task(tid, "board_reviewer", {"verdict": out}, check_verdict, ctx)
@@ -184,7 +277,10 @@ def issue(ws, st, item_id, part, now, errors=()):
            "for": item["attempt"], "item": item_id, "node": None, "lease": None, "until": 0,
            "expiries": 0 if fresh else old.get("expiries", 0), "base": None, "sub": None, "opened": now,
            "errors": list(errors)[:12], "last_node": old.get("node")}
-    if part == "do":
+    if d["kind"] == "triage":
+        rec.update(role="steward", cap="plan", judges=[], files=[f"{home}/plan.json"], prefixes=[], code=False,
+                   minutes=cfg["research_minutes"])
+    elif part == "do":
         rec.update(role="worker", cap=KINDS[d["kind"]], judges=[], files=[f"{home}/report.md"], prefixes=[],
                    code=d["kind"] == "do", minutes=cfg["do_minutes"] if d["kind"] == "do" else cfg["research_minutes"])
     else:       # strict: a review is never handed to its author's owner just because nobody else turned up
@@ -208,6 +304,9 @@ def step(ws, st, now):
     if st["blocked"]:
         return
     retries = int(ws.cfg["board"]["retries"])
+    if triage_due(ws, st, now):
+        new = post(ws, st, "Turn what members have shared into tasks", "", "triage", None, (), "hub", True, now)
+        st["items"][new]["auto"], st["triaged"] = True, now
     for item_id in sorted(st["items"]):
         item, d = st["items"][item_id], descriptor(ws, item_id)
         if d is None or item["state"] not in LIVE:
@@ -237,6 +336,9 @@ def step(ws, st, now):
                 item.update(state="failed", why=[f"{tid} never produced acceptable output: " + "; ".join(errs[:3])])
                 rec["state"] = "failed"
                 ws.event("task_failed", task=tid, problems=errs[:5])
+            elif d["kind"] == "triage":
+                rec["state"] = "done"
+                apply_triage(ws, st, item_id, item, rec, t, now)
             elif part == "do":
                 rec["state"] = "done"
                 item.update(sub=rec["sub"], base=rec["base"], by=rec["node"], why=[],
@@ -277,6 +379,11 @@ def prompt(ws, st, t, errors) -> str:
          "report": report, "rework": "", "check_line": "", "subject": "", "scratch": ""}
     for k, p in t.outputs.items():
         v[f"out_{k}"] = p
+    v["triage_max"] = ws.cfg["board"]["triage_max"]
+    v["checks"] = ", ".join(f"`{k}` ({c})" for k, c in ws.cfg["board"]["checks"].items()) or "(none are defined)"
+    if d["kind"] == "triage":
+        v["body_role"] = render.fill((HERE / "prompts" / "board_triage.md").read_text(), v)
+        return render.portable(ws, render.fill((HERE / "prompts" / "board_frame.md").read_text(), v), keep=True)
     if part == "do":
         v["check_line"] = (f"The hub runs the check `{d['check']}` (`{cmd}`) on your change merged onto the "
                            "integration branch, and sends it back if that fails. Run it yourself before you finish."
@@ -528,6 +635,8 @@ def rows(ws, st) -> list:
         state = item["state"]
         if state == "open":
             state = "waiting on " + ", ".join(waits) if waits else "rework" if item["attempt"] and item["why"] else "open"
+        if d.get("kind") == "triage" and state == "completed":
+            continue                                    # housekeeping: its result is the tasks it made
         out.append({"id": item_id, "kind": d.get("kind"), "title": d.get("title"), "state": state,
                     "attempt": item["attempt"], "by": item.get("by"), "holder": holder, "posted_by": d.get("posted_by"),
                     "check": (item.get("check") or {}).get("ok") if item.get("check") else None,
