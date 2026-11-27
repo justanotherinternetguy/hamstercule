@@ -12,6 +12,7 @@ import json
 import os
 import shutil
 import subprocess
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -38,6 +39,7 @@ class Node:
         self.proj = Path(proj).resolve()
         self.dir = self.proj / DIR
         self.pump = pump            # tests: a callable that runs a hub cycle in place of waiting
+        self.beat_every = 300       # seconds between heartbeats of `ham work run`
         self.poll = poll
         self.cfg = json.loads((self.dir / "node.json").read_text())
 
@@ -335,11 +337,25 @@ class Node:
                 break
             t = got["tasks"][0]
             out(f"{t['id']} ({t['role']}) in {t['worktree']}")
-            for attempt in (1, 2):
-                (agent or self.headless)(t)
-                res = self.submit(t["id"])      # on invalid output it appends the problems to the prompt file
-                if res.get("ok") or not res.get("problems") or attempt == 2:
-                    break
+            stop = threading.Event()
+
+            def beater():           # this process outlives its agent, so it can vouch for the machine
+                while not stop.wait(self.beat_every):
+                    try:
+                        self.beat(t["id"])
+                    except HamError:
+                        pass
+            if agent is None:
+                self.beat(t["id"])
+                threading.Thread(target=beater, daemon=True).start()
+            try:
+                for attempt in (1, 2):
+                    (agent or self.headless)(t)
+                    res = self.submit(t["id"])      # on invalid output it appends the problems to the prompt file
+                    if res.get("ok") or not res.get("problems") or attempt == 2:
+                        break
+            finally:
+                stop.set()
             if not res.get("ok"):
                 out(f"  could not submit: {res.get('error')} {res.get('problems', '')}")
                 self.release(t["id"])
@@ -351,6 +367,43 @@ class Node:
     def headless(self, t):
         ws = Workspace(t["worktree"])
         print("  " + drive.run_task(ws, t))
+
+    def beat(self, tid=None, note=None, wait=20) -> dict:
+        """Tell the hub this node is still at work on what it holds. The note is one line on where the work
+        stands: given here, or the first lines of `.hamstercule/progress.md` in the task's worktree."""
+        out = {}
+        for t, lease in list(self.cfg["leases"].items()):
+            if tid and t != tid:
+                continue
+            said = note
+            if said is None:
+                f = self.dir / "wt" / t / WS / "progress.md"
+                said = " ".join(f.read_text().split())[:300] if f.exists() else ""
+            out[t] = self.send("beat", {"task": t, "flow": lease.get("flow"), "lease": lease["lease"], "note": said}, wait)
+        return out
+
+    def watch(self, every=None, idle=600, passes=0, out=print) -> int:
+        """Keep beating for every lease this node holds, until it has held none for `idle` seconds. Meant to run
+        beside a dispatcher that is busy waiting for its agents: it is what lets the hub notice a dead machine in
+        minutes instead of at the lease's ceiling."""
+        n, empty_since = 0, None
+        while not passes or n < passes:
+            self.cfg = json.loads((self.dir / "node.json").read_text())      # other processes take and drop leases
+            n += 1
+            if self.cfg["leases"]:
+                empty_since = None
+                replies = self.beat()
+                gone = [t for t, r in replies.items() if r is not None and not r.get("ok")]
+                every = every or next((r["every"] for r in replies.values() if r and r.get("every")), 300)
+                out(f"beat for {', '.join(replies)}" + (f"; no longer held: {', '.join(gone)}" if gone else ""))
+            else:
+                empty_since = empty_since or time.time()
+                if time.time() - empty_since >= idle:
+                    break
+            if passes and n >= passes:
+                break
+            time.sleep(min(every or 300, 60) if not self.cfg["leases"] else every or 300)
+        return n
 
     def question(self, tid, question) -> dict:
         """Hand a board task back with a question only a person can answer."""

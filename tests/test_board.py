@@ -309,6 +309,67 @@ class Board(unittest.TestCase):
         self.assertEqual(len(calls), 1)
         self.assertEqual(t.board()["items"][a]["state"], "review")
 
+    def test_a_heartbeat_lets_the_hub_notice_a_silent_node_in_minutes(self):
+        t = self.team()
+        a = t.post("add mul", check="tests")
+        t.hub.cycle(now=t.clock)
+        alice, bob = t.nodes["alice"], t.nodes["bob"]
+        task = alice.next(1)["tasks"][0]
+        rec = t.board()["tasks"][task["id"]]
+        self.assertEqual(rec["hard"] - t.clock, 90 * 60)        # the ceiling: twice the task's 45 minutes
+        (Path(task["worktree"]) / ".hamstercule" / "progress.md").write_text("mul written, tests not yet\n")
+        t.clock += 600
+        reply = alice.beat()[task["id"]]
+        self.assertEqual((reply["ok"], reply["until"] - t.clock), (True, 15 * 60))
+        t.clock += 600                                          # 20 minutes in, last heard from 10 minutes ago
+        t.hub.cycle(now=t.clock)
+        self.assertEqual(t.board()["tasks"][task["id"]]["state"], "leased")
+        self.assertEqual(alice.beat(task["id"], "half way")[task["id"]]["ok"], True)
+        t.clock += 16 * 60                                      # then nothing: the machine is gone
+        t.hub.cycle(now=t.clock)
+        rec = t.board()["tasks"][task["id"]]
+        self.assertEqual((rec["state"], rec["expiries"], rec["last_node"]), ("open", 0, "alice"))   # silent, not abandoned
+        self.assertEqual([m["text"] for m in messages.read(t.ws, a) if m["kind"] == "progress"], ["half way"])
+        self.assertFalse(alice.beat()[task["id"]]["ok"])        # too late: it is not hers any more
+        got = bob.next(1)["tasks"][0]
+        self.assertEqual(got["id"], task["id"])
+        self.assertIn("half way", Path(got["prompt_file"]).read_text())         # the next holder starts from her note
+        self.assertEqual(t.go({"worker": {a: {"append": {"calc.py": MUL}}}})["items"][a]["by"], "bob")
+        self.assertNotIn("live.json", sh(t.remote, "ls-tree", "-r", "--name-only", "ham/state"))
+
+    def test_heartbeats_cannot_stretch_a_lease_past_its_ceiling_and_silence_alone_keeps_it(self):
+        t = self.team()
+        a = t.post("add mul", check="tests")
+        b = t.post("add sub", check="tests")
+        t.hub.cycle(now=t.clock)
+        alice, bob = t.nodes["alice"], t.nodes["bob"]
+        mine, his = alice.next(1)["tasks"][0]["id"], bob.next(1)["tasks"][0]["id"]
+        for _ in range(8):                                      # alice beats every ten minutes for 80 minutes
+            t.clock += 600
+            self.assertTrue(alice.beat()[mine]["ok"])
+            t.hub.cycle(now=t.clock)
+        st = t.board()["tasks"]
+        self.assertEqual((st[mine]["state"], st[his]["state"]), ("leased", "leased"))   # bob never beat: full length
+        t.clock += 11 * 60                                      # 91 minutes: past the ceiling for both
+        alice.beat()                                            # one more beat changes nothing: the ceiling holds
+        t.hub.cycle(now=t.clock)
+        st = t.board()["tasks"]
+        self.assertEqual((st[mine]["state"], st[mine]["expiries"]), ("open", 1))
+        self.assertEqual((st[his]["state"], st[his]["expiries"]), ("open", 1))
+        self.assertEqual(a + b, "T001T002")
+
+    def test_watch_beats_for_what_the_node_holds_and_stops_when_it_holds_nothing(self):
+        t = self.team()
+        t.post("add mul", check="tests")
+        t.hub.cycle(now=t.clock)
+        alice = t.nodes["alice"]
+        said = []
+        self.assertEqual(alice.watch(idle=0, out=said.append), 1)       # holds nothing: one look, then done
+        tid = alice.next(1)["tasks"][0]["id"]
+        self.assertEqual(alice.watch(passes=1, out=said.append), 1)
+        self.assertEqual(said, [f"beat for {tid}"])
+        self.assertIn(tid, t.hub.live())
+
     def test_the_board_from_the_command_line(self):
         t = self.team()
         exe = str(HERE.parent / "bin" / "ham")

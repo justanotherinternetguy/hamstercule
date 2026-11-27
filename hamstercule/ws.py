@@ -29,7 +29,7 @@ DEFAULTS = {
     "models": {},
     "team": {"remote": "origin", "lease_slack": 2.0, "lease_floor_minutes": 30, "max_expiries": 3,
              "solo_fallback_minutes": 30, "unclaimed_halt_hours": 48, "max_file_mb": 20, "poll_seconds": 30,
-             "setup_cmd": "", "token_days": 30},
+             "setup_cmd": "", "token_days": 30, "beat_minutes": 15},
     "board": {"reviewers": 1, "do_minutes": 45, "research_minutes": 30, "review_minutes": 20, "retries": 2,
               "check_timeout": 900, "checks": {}},
     "runner": {"wrap": ""},

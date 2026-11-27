@@ -21,6 +21,11 @@ Run `ham team`. If it says this is not a joined project, use the `hamstercule:jo
 
 ## The loop
 
+Once, before the loop: start `ham work watch` as a background Bash command. While this node holds tasks it tells
+the hub every few minutes that the machine is alive, so that if this session or machine dies the hub hands the
+tasks on within a quarter of an hour instead of at the end of their leases. It exits by itself ten minutes after
+the node holds nothing.
+
 1. `ham work next --json -n <parallel> --wait 9` with a Bash timeout of 600000 ms. It leases up to that many
    tasks and waits up to nine minutes for one to open. The JSON has `tasks`, each with `id`, `role`, `worktree`,
    `prompt`, `until` (when the lease ends, Unix time), and sometimes `model` and `effort`.

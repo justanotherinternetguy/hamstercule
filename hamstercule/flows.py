@@ -47,6 +47,9 @@ class Rounds:
         st["failed"].append(tid)
         ws.event("task_failed", task=tid, problems=problems)
 
+    def left_off(self, ws, st, tid, rec, note, now):
+        rec["left_off"] = note                      # shown in the status; a round's prompts do not carry it
+
     def unclaimed(self, ws, st, stale, hours):
         """Nobody has taken these for too long. A round stops for a human; it never fails work nobody saw."""
         engine.halt(ws, st, f"no node has claimed {', '.join(stale[:5])} for {hours} hours; "
@@ -148,6 +151,10 @@ class Board:
     def fail(self, ws, st, tid, problems):
         st["tasks"][tid]["state"] = "failed"        # step() then marks the item failed, with the reason
         ws.event("task_failed", task=tid, problems=problems)
+
+    def left_off(self, ws, st, tid, rec, note, now):
+        """The last progress note of a holder that went silent goes on the task's thread for the next one."""
+        board.messages.append(ws, rec["item"], rec.get("last_node") or "hub", "progress", note, now)
 
     def unclaimed(self, ws, st, stale, hours):
         pass                                        # a board task waits for as long as it takes

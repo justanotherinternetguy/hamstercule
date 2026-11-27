@@ -376,6 +376,12 @@ def cmd_work(args):
     elif args.action == "release":
         n.release(args.task)
         print(f"released {args.task}")
+    elif args.action == "beat":
+        for t, r in n.beat(args.task, args.text).items():
+            print(f"{t}: " + ("the hub has not answered yet" if r is None else
+                              "still yours" if r.get("ok") else f"not yours any more ({r.get('error')})"))
+    elif args.action == "watch":
+        n.watch(every=args.every)
     elif args.action == "ask":
         if not (args.task and args.text):
             raise HamError('usage: ham work ask TASK "the question"')
@@ -607,10 +613,12 @@ def main(argv=None) -> int:
     p.add_argument("--push", help="a remote to push to instead (your fork)")
     p.add_argument("--hub", help="the hub's HTTP address; omit to use the git bus")
     p.add_argument("--token")
-    p = add("work", cmd_work, "do tasks of a shared run: next | submit TASK | release TASK | ask TASK QUESTION | run")
-    p.add_argument("action", choices=("next", "submit", "release", "ask", "run"))
+    p = add("work", cmd_work, "do tasks of a shared run: next | submit TASK | release TASK | ask TASK QUESTION | "
+                              "beat [TASK [NOTE]] | watch | run")
+    p.add_argument("action", choices=("next", "submit", "release", "ask", "beat", "watch", "run"))
     p.add_argument("task", nargs="?")
-    p.add_argument("text", nargs="?", help="ask: the question for a person")
+    p.add_argument("text", nargs="?", help="ask: the question for a person.  beat: one line on where the work stands")
+    p.add_argument("--every", type=int, help="watch: seconds between heartbeats (default: what the hub suggests)")
     p.add_argument("-n", type=int, default=1, help="next: how many tasks to hold at once")
     p.add_argument("--max", type=int, default=0, help="run: stop after this many tasks")
     p.add_argument("--wait", type=float, default=0, metavar="MINUTES",

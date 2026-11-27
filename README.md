@@ -162,6 +162,11 @@ What the hub enforces, on top of the rules above:
 - **Leases.** A task belongs to one node until it is submitted, released, or its lease runs out (about twice the
   task's time limit). An expired lease reopens the task without counting as a failed attempt. A late submission
   is taken only if nobody else has picked the task up.
+- **Heartbeats.** A node that beats for a lease (`ham work watch` beside a dispatcher; `ham work run` does it
+  itself) is noticed missing `team.beat_minutes` after its last beat instead of at the lease's ceiling, and the
+  task reopens without counting as abandoned. A beat can carry one line on where the work stands; on a board
+  task the next holder finds it in the task's notes. Beats never stretch a lease past its ceiling, and a node
+  that sends none keeps the full length. Heartbeats are not published.
 - **Independence, per owner.** Every member has an owner, the person behind the node; two nodes of one person
   are not independent of each other (`ham hub invite NAME --owner PERSON`). An owner's nodes are not given the
   verification of that owner's own draft, the panel over drafts they wrote, nor the ledger verification of an

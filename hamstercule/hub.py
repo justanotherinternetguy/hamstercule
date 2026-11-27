@@ -179,13 +179,34 @@ class Hub:
     def ttl(self, rec) -> int:
         return int(max(self.cfg("lease_floor_minutes"), rec.get("minutes", 0) * self.cfg("lease_slack")) * 60)
 
+    def live(self) -> dict:
+        """Heartbeats: {task: {lease, until, note, t}}. Unpublished, so a beat costs no commit."""
+        return self.ws.read_json(self.ws.p("local", "live.json"), {})
+
     def expire(self, flow, st, now):
+        """Reopen leases that ran out. A lease runs to its ceiling (`hard`) unless its holder has sent a
+        heartbeat; from then on it lapses `team.beat_minutes` after the last one. A lapse says the node went
+        silent, not that the task was abandoned, so it does not count toward max_expiries."""
+        live, touched = self.live(), False
         for tid, rec in st["tasks"].items():
-            if rec["state"] == "leased" and rec["until"] < now:
-                rec.update(state="open", last_node=rec["node"], node=None, expiries=rec["expiries"] + 1)
-                self.ws.event("lease_expired", task=tid, node=rec["last_node"])
-                if rec["expiries"] > self.cfg("max_expiries"):
-                    flow.fail(self.ws, st, tid, ["leased and abandoned too many times"])
+            if rec["state"] != "leased":
+                continue
+            beat = live.get(tid) if (live.get(tid) or {}).get("lease") == rec["lease"] else None
+            deadline = beat["until"] if beat else rec["until"]
+            if deadline >= now:
+                continue
+            lapsed = bool(beat) and now <= rec.get("hard", rec["until"])
+            rec.update(state="open", last_node=rec["node"], node=None, expiries=rec["expiries"] + (0 if lapsed else 1))
+            self.ws.event("lease_expired", task=tid, node=rec["last_node"], lapsed=lapsed)
+            if beat and beat.get("note"):
+                flow.left_off(self.ws, st, tid, rec, beat["note"], now)
+            if tid in live:
+                del live[tid]
+                touched = True
+            if rec["expiries"] > self.cfg("max_expiries"):
+                flow.fail(self.ws, st, tid, ["leased and abandoned too many times"])
+        if touched:
+            self.ws.write_json(self.ws.p("local", "live.json"), live)
         stale = [t for t, r in st["tasks"].items() if r["state"] == "open"
                  and now - r.get("opened", now) > self.cfg("unclaimed_halt_hours") * 3600]
         if stale and flow.running(st):
@@ -242,7 +263,7 @@ class Hub:
                     break
                 if rec["state"] == "open" and self.eligible(st, turn.team, node, tid, rec, now):
                     rec.update(state="leased", node=node, lease=secrets.token_hex(4), until=now + self.ttl(rec),
-                               base=f.base(self, st, tid, rec),
+                               hard=now + self.ttl(rec), base=f.base(self, st, tid, rec),
                                self_check=self.owner(turn.team, node) in self.judged(st, turn.team, rec))
                     self.ws.event("leased", task=tid, node=node)
         leases = [{"task": t, "flow": f.name,
@@ -318,6 +339,19 @@ class Hub:
             return {"ok": False, "error": "a question needs text"}
         board.ask(self.ws, st, rec["item"], node, body["question"], now)
         return {"ok": True}
+
+    def on_beat(self, turn, node, body, now):
+        """A holder says it is still at work, optionally with a line on where it is. Changes nothing published."""
+        _, _, rec = turn.find(body.get("task"), body.get("flow"))
+        if not rec or rec["state"] != "leased" or rec["node"] != node or rec["lease"] != body.get("lease"):
+            return {"ok": False, "error": "no such lease any more"}
+        live = self.live()
+        old = live.get(body["task"]) if (live.get(body["task"]) or {}).get("lease") == rec["lease"] else {}
+        until = min(rec.get("hard", rec["until"]), now + self.cfg("beat_minutes") * 60)
+        live[body["task"]] = {"lease": rec["lease"], "until": until, "t": now, "node": node,
+                              "note": str(body.get("note") or old.get("note") or "")[:500]}
+        self.ws.write_json(self.ws.p("local", "live.json"), live)
+        return {"ok": True, "until": until, "every": self.cfg("beat_minutes") * 20}
 
     def on_ping(self, turn, node, body, now):
         return {"ok": True, "status": turn.status(), "flows": {f.name: f.label(st) for f, st in turn.tables()}}
