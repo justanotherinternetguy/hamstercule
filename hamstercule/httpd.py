@@ -166,6 +166,21 @@ def make_handler(hub):
                     return
                 if api == "/v1/status":
                     return self.reply(200, status_json(hub))
+                if api == "/v1/events":          # the stream: returns the moment something concerns the caller
+                    q = parse_qs(url.query)
+                    since, wait = int(q.get("since", ["-1"])[0]), min(float(q.get("wait", ["25"])[0]), 55)
+                    kinds = set(q["kinds"][0].split(",")) if q.get("kinds") else None
+                    deadline = time.time() + wait
+                    while True:
+                        out = hub.stream(node, since, kinds, q.get("all", ["0"])[0] == "1")
+                        left = deadline - time.time()
+                        if out["events"] or since < 0 or left <= 0:
+                            return self.reply(200, out)
+                        with hub.changed:               # woken by the hub; the short wait hears other processes too
+                            hub.changed.wait(min(1.0, left))
+                if api == "/v1/notes":
+                    q = parse_qs(url.query)
+                    return self.reply(200, hub.notes(node, q.get("task", [""])[0], int(q.get("since", ["0"])[0])))
                 if api == "/v1/tasks":           # long-poll: returns as soon as anything changes on the hub
                     q = parse_qs(url.query)
                     seen, wait = int(q.get("since", ["-1"])[0]), min(float(q.get("wait", ["25"])[0]), 55)

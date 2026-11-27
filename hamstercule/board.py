@@ -192,6 +192,7 @@ def issue(ws, st, item_id, part, now, errors=()):
                    files=[f"{home}/review.{item['attempt']}.json"], prefixes=[f"{home}/review.scratch/"],
                    minutes=cfg["review_minutes"])
     st["tasks"][tid] = rec
+    ws.event("task_open", task=tid, cap=rec["cap"])
     t = task(ws, st, tid)
     ws.write_text(ws.p("prompts", f"{tid}.md"), prompt(ws, st, t, rec["errors"]))
     ws.write_json(ws.p("prompts", f"{tid}.json"),

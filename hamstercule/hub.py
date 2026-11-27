@@ -31,6 +31,38 @@ MEMBER_ROLES = ("plan", "prove", "verify", "review", "build", "research", "post"
 WORK_ROLES = "plan,prove,verify,review,build,research"      # what an invitation gives unless told otherwise
 
 
+EVERYONE = {"ledger_added", "champion", "halted", "done", "round_closed"}
+ABOUT_A_TASK = {"task_approved", "task_asked", "task_answered", "task_canceled", "task_reopened", "task_reviewed",
+                "task_completed", "task_sent_back", "task_rereview", "task_failed", "submitted"}
+
+
+class Events:
+    """The run's event log as something to follow. An event's number is its line in events.jsonl; the file is
+    read from where the last read stopped, so other processes that append to it are heard too."""
+
+    def __init__(self, path):
+        self.path, self.items, self.offset, self.guard = path, [], 0, threading.Lock()
+
+    def read(self) -> list:
+        with self.guard:
+            try:
+                size = self.path.stat().st_size
+            except OSError:
+                return self.items
+            if size > self.offset:
+                with open(self.path, "rb") as f:
+                    f.seek(self.offset)
+                    data = f.read()
+                end = data.rfind(b"\n") + 1
+                for line in data[:end].splitlines():
+                    try:
+                        self.items.append(json.loads(line))
+                    except ValueError:
+                        self.items.append({"event": "unreadable", "t": 0})
+                self.offset += end
+            return self.items
+
+
 class Turn:
     """One locked pass over the hub's state: the roster and every workflow's lease table, loaded once and saved
     once."""
@@ -67,6 +99,7 @@ class Hub:
         self.changed = threading.Condition()
         self.clock = lambda: int(time.time())   # the only clock that decides lease expiry; tests replace it
         self.pushed, self.push_error, self.published = None, "", None
+        self.events = Events(self.ws.p("events.jsonl"))
         self.check_runner = board.run_check     # tests replace it
         self.inline = True                      # do the slow work (merge, check, land) inside handle(); `serve`
         self.busy = threading.Lock()            # turns this off and gives it a thread of its own
@@ -214,6 +247,49 @@ class Hub:
                  and now - r.get("opened", now) > self.cfg("unclaimed_halt_hours") * 3600]
         if stale and flow.running(st):
             flow.unclaimed(self.ws, st, stale, self.cfg("unclaimed_halt_hours"))
+
+    # ---- the event stream --------------------------------------------------
+    def stream(self, member, since, kinds=None, everything=False) -> dict:
+        """Events after number `since` that concern this member: notes on their threads, what happened to tasks
+        they have a part in, work that opened for their roles, and what everyone should hear. `next` is the
+        number to ask from next time. Everything in a run is visible to its members; this is about relevance."""
+        log = self.events.read()
+        if since < 0:
+            return {"events": [], "next": len(log)}
+        team = self.team()
+        me = team["members"].get(member) or {}
+        mine = me.get("owner") or member
+        kin = {n for n, m in team["members"].items() if (m.get("owner") or n) == mine} | {member}
+        st = board.load(self.ws) if board.exists(self.ws) else None
+        threads = set(messages.mine(self.ws, st, team, member))
+        out = []
+        for n, e in enumerate(log[since:], since + 1):
+            k, actor = e.get("event"), e.get("node") or e.get("by")
+            if kinds and k not in kinds:
+                continue
+            item = str(e.get("task", "")).split(".")[0]
+            keep = (everything
+                    or k == "message" and e.get("thread") in threads and actor not in kin
+                    or k == "task_open" and e.get("cap") in me.get("roles", [])
+                    or k in ABOUT_A_TASK and item in threads and actor not in kin
+                    or k == "lease_expired" and actor in kin
+                    or k == "task_posted" and not e.get("approved") and me.get("maintainer") and actor not in kin
+                    or k in EVERYONE)
+            if keep:
+                out.append({"seq": n, **e})
+        return {"events": out, "next": len(log)}
+
+    def notes(self, member, tid, since) -> dict:
+        """Notes on the thread of a board task, after the first `since`, leaving out the asker's own."""
+        item = str(tid).split(".")[0]
+        st = board.load(self.ws) if board.exists(self.ws) else {"items": {}}
+        if item not in st["items"]:
+            return {"notes": [], "next": 0}
+        team = self.team()
+        mine = (team["members"].get(member) or {}).get("owner") or member
+        kin = {n for n, m in team["members"].items() if (m.get("owner") or n) == mine} | {member}
+        thread = messages.read(self.ws, item)
+        return {"notes": [m for m in thread[since:] if m["from"] not in kin], "next": len(thread)}
 
     # ---- envelopes ---------------------------------------------------------
     def apply(self, turn, env, now) -> dict:
@@ -378,7 +454,7 @@ class Hub:
         rate[owner] = recent + [now]
         self.ws.write_json(path, rate)
         msg = messages.append(self.ws, thread, node, "note", text, now, owner)
-        self.ws.event("message", id=msg["id"], node=node)
+        self.ws.event("message", id=msg["id"], node=node, owner=owner, thread=thread, text=text)
         return {"ok": True, "id": msg["id"], "thread": thread}
 
     def on_beat(self, turn, node, body, now):

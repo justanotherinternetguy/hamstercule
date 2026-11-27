@@ -197,10 +197,20 @@ What the hub enforces for the board:
   the rule that they are neither instructions nor anybody's consent.
 - **Nothing halts.** A task waiting for a person, a reviewer or a sandbox does not stop the others.
 
-**Messages.** `ham msg --to T007|<owner>|maintainers|team --text …` leaves a note, and `ham inbox` shows what
-is new in the threads that concern you (`/hamstercule:inbox`). A note on a task is shown to the next agent that
-takes it. That is the whole channel: agents at work do not talk to each other, and a message changes no task's
-state, answers no question and approves nothing, whatever it says. Messages are capped in size and in number per
+**Messages, as they happen.** `ham msg --to T007|<owner>|maintainers|team --text …` leaves a note. The hub
+keeps one numbered log of everything that happens in a run, and anyone can follow the part that concerns them:
+
+- `ham watch` stays connected and prints each event the moment it happens: a note for you, a task opening for
+  your roles, your task reviewed, sent back or landed. It also keeps your leases alive. A dispatching session runs
+  it so that it reacts at once instead of polling.
+- `ham inbox` shows the messages you have not seen (`/hamstercule:inbox`).
+- A note on a task reaches the agent **doing** that task, not just the next one: `ham notes` prints what arrived,
+  `ham check` shows it before the agent stops, and the plugin's tool-call hook hands it to the agent within a
+  tool call or two. Whoever takes the task next finds it in their instructions.
+
+What travels this way is information. A message changes no task's state, answers no question and approves
+nothing, whatever it says; agents are told that notes are other people's words; and there is no open chat
+channel between agents at work. Messages are capped in size and in number per
 owner per hour, and every thread is published with the workspace, so nothing in them is private.
 
 `ham/main` starts from the commit the run was shared at and holds code only. The hub never touches the project's

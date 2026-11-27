@@ -736,6 +736,7 @@ def exit_ledger_verify(ws, st):
                    "produced_by": [w for w in (who(ws, st, f"{R}.prove.{x}") for x in slots_) if w],
                    "verifier": who(ws, st, tid)}
             ws.append_jsonl(ws.p("ledger.jsonl"), new)
+            ws.event("ledger_added", id=eid, what=new["kind"], how=claim_type, statement=new["statement"][:300])
             supersede(ws, dirs, new)
             for d in entry.get("excludes", []):
                 if d in dirs and entry["kind"] == "dead_end":
@@ -910,6 +911,7 @@ def issue(ws, st, t: Task, errors, now=0):
                          "expiries": old.get("expiries", 0), "base": None, "sub": None, "opened": now,
                          "errors": list(errors[:12]) if n > 1 else [], "last_node": old.get("node"),
                          **policy(ws, st, t)}
+    ws.event("task_open", task=t.id, cap=st["tasks"][t.id]["cap"])
     if t.role == "planner":
         ws.write_text(t.ctx["digest"], render.digest(ws, st))
     elif t.role == "advisor":
@@ -1080,6 +1082,7 @@ def ledger_add(ws, kind, statement, conditions, evidence, excludes=(), supersede
              "verified_by": "human", "t": int(time.time()), "claim_type": "vouched", "supersedes": list(supersedes),
              "wording": wording({"kind": kind, "statement": statement, "conditions": conditions})}
     ws.append_jsonl(ws.p("ledger.jsonl"), entry)
+    ws.event("ledger_added", id=eid, what=kind, how="vouched", statement=statement[:300])
     supersede(ws, dirs, entry)
     if kind == "dead_end":
         for d in excludes:

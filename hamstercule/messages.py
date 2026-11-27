@@ -67,28 +67,6 @@ def mine(ws, st, team, node) -> list:
     return out
 
 
-def unread(ws, threads, cursor, skip=()) -> list:
-    """Messages past the cursor ({thread: how many were seen}) in these threads, oldest first, leaving out the
-    reader's own."""
-    out = []
-    for th in threads:
-        try:
-            notes = read(ws, th)
-        except ValueError:
-            continue
-        out += [m for m in notes[cursor.get(th, 0):] if m["from"] not in skip]
-    return sorted(out, key=lambda m: (m["t"], m["id"]))
-
-
-def seen(ws, threads) -> dict:
-    return {th: len(read(ws, th)) for th in threads}
-
-
-def everything(ws) -> list:
-    d = ws.p("messages")
-    return sorted(f.stem for f in d.glob("*.jsonl")) if d.exists() else []
-
-
 def render(ws, thread, title="Notes on this task") -> str:
     notes = read(ws, thread)
     if not notes:

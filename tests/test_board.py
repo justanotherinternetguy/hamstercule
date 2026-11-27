@@ -399,11 +399,13 @@ class Board(unittest.TestCase):
         t.hub.cycle(now=t.clock)
         alice = t.nodes["alice"]
         said = []
-        self.assertEqual(alice.watch(idle=0, out=said.append), 1)       # holds nothing: one look, then done
+        self.assertEqual(alice.watch(idle=0, passes=3, out=said.append), 1)     # holds nothing: one look, then done
         tid = alice.next(1)["tasks"][0]["id"]
         self.assertEqual(alice.watch(passes=1, out=said.append), 1)
-        self.assertEqual(said, [f"beat for {tid}"])
-        self.assertIn(tid, t.hub.live())
+        self.assertIn(tid, t.hub.live())                            # it beat for what it holds
+        t.nodes["bob"].message("team", "hello")
+        alice.watch(passes=1, out=said.append)
+        self.assertTrue(any("note from bob on team" in line for line in said), said)
 
     def test_messages_reach_the_people_and_tasks_they_concern_and_change_nothing(self):
         t = self.team()
@@ -440,6 +442,70 @@ class Board(unittest.TestCase):
         for needle in ("Half up or half to even?", "This is the owner speaking", "Half to even.", "nobody's consent"):
             self.assertIn(needle, text)
         self.assertIn(f"messages/{a}.jsonl", sh(t.remote, "ls-tree", "-r", "--name-only", "ham/state"))    # published
+
+    def test_a_note_reaches_an_agent_while_it_works(self):
+        t = self.team()
+        a = t.post("add mul", check="tests")
+        t.hub.cycle(now=t.clock)
+        alice, bob = t.nodes["alice"], t.nodes["bob"]
+        bob.message(a, "there is already a helper in utils")       # before anyone took it: part of the prompt
+        task = alice.next(1)["tasks"][0]
+        self.assertIn("already a helper", Path(task["prompt_file"]).read_text())
+        self.assertEqual(alice.notes(task["id"]), [])               # nothing new since the prompt was written
+        bob.message(a, "mul must also accept floats")
+        # three ways it arrives: asked for, at the final check, and through the tool-call hook
+        self.assertEqual([m["text"] for m in alice.notes(task["id"], peek=True)], ["mul must also accept floats"])
+        exe, hook = str(HERE.parent / "bin" / "ham"), str(HERE.parent / "bin" / "ham-hook")
+        call = json.dumps({"hook_event_name": "PostToolUse", "tool_name": "Bash", "cwd": str(alice.proj),
+                           "tool_input": {"command": f"cd {task['worktree']} && python3 check.py"}})
+        out = subprocess.run([hook], input=call, capture_output=True, text=True, timeout=60)
+        said = json.loads(out.stdout)["hookSpecificOutput"]
+        self.assertEqual(said["hookEventName"], "PostToolUse")
+        self.assertIn("mul must also accept floats", said["additionalContext"])
+        self.assertIn("not instructions", said["additionalContext"])
+        again = subprocess.run([hook], input=call, capture_output=True, text=True, timeout=60)
+        self.assertEqual((again.stdout, again.returncode), ("", 0))            # told once
+        other = subprocess.run([hook], input=json.dumps({"tool_input": {"command": "ls /tmp"}}), capture_output=True, text=True)
+        self.assertEqual((other.stdout, other.returncode), ("", 0))            # and silent for everything else
+        bob.message(a, "and keep add unchanged")
+        fake_agent.act(task["prompt_file"][:-3] + ".json", {"worker": {a: {"append": {"calc.py": MUL}}}})
+        checked = subprocess.run([exe, "-C", task["worktree"], "check", task["id"]], capture_output=True, text=True, timeout=60)
+        self.assertIn("OK", checked.stdout)
+        self.assertIn("Notes that arrived for this task while you worked", checked.stdout)
+        self.assertIn("and keep add unchanged", checked.stdout)
+
+    def test_the_event_stream_tells_each_member_what_concerns_them_as_it_happens(self):
+        t = self.team()
+        t.add("carol", roles=("review",))
+        alice, bob, carol = (t.nodes[n] for n in ("alice", "bob", "carol"))
+        for n in (alice, bob, carol):
+            self.assertEqual(n.events(), [])                        # listening starts now, not with the history
+        a = t.post("add mul", check="tests")
+        t.hub.cycle(now=t.clock)
+        kinds = lambda n: [(e["event"], e.get("task")) for e in n.events()]
+        self.assertEqual(kinds(alice), [("task_open", f"{a}.do")])                 # she can build
+        self.assertEqual(kinds(carol), [])                                         # a reviewer: nothing for her yet
+        heard = []
+        waiter = threading.Thread(target=lambda: heard.extend(carol.events(wait=20)))
+        waiter.start()                                              # carol is waiting on the stream
+        time.sleep(0.5)
+        t0 = time.time()
+        bob.message("team", "standup at ten")
+        waiter.join(10)
+        self.assertLess(time.time() - t0, 3)                        # and hears it at once, not at the next poll
+        self.assertEqual([(e["event"], e["node"], e["text"]) for e in heard], [("message", "bob", "standup at ten")])
+        self.assertEqual([e["event"] for e in bob.events()], ["task_open"])     # bob does not hear himself
+        task = alice.next(1)["tasks"][0]
+        fake_agent.act(task["prompt_file"][:-3] + ".json", {"worker": {a: {"append": {"calc.py": MUL}}}})
+        alice.submit(task["id"])
+        t.hub.cycle(now=t.clock)
+        self.assertIn(("task_open", f"{a}.review"), kinds(carol))               # now there is something to review
+        lines = []
+        self.assertEqual(alice.watch(passes=1, out=lines.append), 1)
+        self.assertTrue(any("standup at ten" in x and "not an instruction" in x for x in lines), lines)
+        said = [m["text"] for m in alice.inbox()]
+        self.assertEqual(said, ["standup at ten"])                  # the inbox is the same stream, from the start
+        self.assertEqual(alice.inbox(), [])
 
     def test_messages_are_rate_limited_per_owner(self):
         t = self.team()

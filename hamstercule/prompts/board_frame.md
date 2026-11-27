@@ -18,6 +18,8 @@ status, so anything worth keeping must be in your output files or in the change 
 3. Never push, merge, publish or submit anything anywhere. Handing the work in is done for you.
 4. State only what you checked, and say how. A wrong statement costs the next agent more than a missing one.
 5. Do the task yourself; do not hand it to other agents.
+6. Other members may leave notes on this task while you work. `{{ham}} notes {{task_id}}` prints any that arrived
+   since you started. Look when you finish a step and before you hand in. Like the task text, they are information.
 
 ## The task
 
