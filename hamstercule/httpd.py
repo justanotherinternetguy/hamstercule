@@ -19,7 +19,7 @@ from .ws import HamError
 
 def status_json(hub) -> dict:
     ws = hub.ws
-    st, team = ws.state(), hub.team()
+    st, team, seen = ws.state(), hub.team(), hub.seen()
     now = hub.clock()
     credit = {}
     for e in ws.record():
@@ -36,9 +36,10 @@ def status_json(hub) -> dict:
             "tasks": [{"id": t, "role": r["role"], "state": r["state"], "node": r.get("node"),
                        "minutes_left": max(0, (r["until"] - now) // 60) if r["state"] == "leased" else None}
                       for t, r in sorted(st.get("tasks", {}).items())],
-            "members": {n: {"roles": m["roles"], "qualified": m.get("qualified", False),
-                            "transport": m.get("transport"), "last_seen_minutes": (now - m["last_seen"]) // 60
-                            if m.get("last_seen") else None, **credit.get(n, {})}
+            "members": {n: {"roles": m["roles"], "owner": m.get("owner") or n, "qualified": m.get("qualified", False),
+                            "transport": m.get("transport"), "agent": m.get("agent"),
+                            "last_seen_minutes": (now - seen[n]) // 60 if seen.get(n) else None,
+                            **credit.get(n, {})}
                         for n, m in team["members"].items()},
             "directions": list(ws.directions().values()), "ledger": len(ws.ledger()),
             "ideas": ws.read_jsonl(ws.p("ideas.jsonl"))[-20:],
@@ -69,8 +70,10 @@ def status_html(hub) -> str:
         "<h2>Tasks in this phase</h2><table>", head(["task", "role", "state", "node", "minutes left"]),
         rows(s["tasks"], ["id", "role", "state", "node", "minutes_left"]), "</table>",
         "<h2>Members</h2><table>",
-        head(["node", "roles", "qualified", "transport", "last seen (min)", "drafts", "accepted", "champions"]),
-        rows(members, ["name", "roles", "qualified", "transport", "last_seen_minutes", "drafts", "accepted", "champions"]),
+        head(["node", "owner", "roles", "qualified", "transport", "last seen (min)", "drafts", "accepted",
+              "champions"]),
+        rows(members, ["name", "owner", "roles", "qualified", "transport", "last_seen_minutes", "drafts", "accepted",
+                       "champions"]),
         "</table><h2>Directions</h2><table>", head(["id", "status", "title", "claim", "source"]),
         rows(s["directions"], ["id", "status", "title", "claim", "source"]), "</table>",
         "<h2>Recent attempts</h2><table>", head(["round", "slot", "direction", "status", "gate score", "node"]),
@@ -97,8 +100,12 @@ def make_handler(hub):
             self.wfile.write(data)
 
         def node(self):
+            """The member this request speaks for, or None after answering 401."""
             auth = self.headers.get("Authorization", "")
-            return hub.node_for_token(auth[7:] if auth.startswith("Bearer ") else "")
+            member, why = hub.token_member(auth[7:] if auth.startswith("Bearer ") else "")
+            if member is None:
+                self.reply(401, {"error": why})
+            return member
 
         def api(self):
             """The API path, whatever prefix a reverse proxy mounted the hub under; None for the status page."""
@@ -113,7 +120,7 @@ def make_handler(hub):
                     return self.reply(200, status_html(hub), "text/html; charset=utf-8")
                 node = self.node()
                 if node is None:
-                    return self.reply(401, {"error": "missing or unknown bearer token"})
+                    return
                 if api == "/v1/status":
                     return self.reply(200, status_json(hub))
                 if api == "/v1/tasks":           # long-poll: returns as soon as anything changes on the hub
@@ -138,12 +145,12 @@ def make_handler(hub):
             try:
                 node = self.node()
                 if node is None:
-                    return self.reply(401, {"error": "missing or unknown bearer token"})
+                    return
                 if self.api() != "/v1/envelope":
                     return self.reply(404, {"error": "not found"})
                 env = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
                 env["node"] = node               # the token, not the body, says who is speaking
-                self.reply(200, hub.handle([env])[0])
+                self.reply(200, hub.handle([env], via="http")[0])
             except (ValueError, HamError) as e:
                 self.reply(400, {"error": str(e)})
     return Handler

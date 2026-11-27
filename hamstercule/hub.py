@@ -84,47 +84,90 @@ class Hub:
     def cfg(self, key):
         return self.ws.cfg["team"][key]
 
-    def invite(self, name, roles, maintainer=False, remote=None) -> str:
+    def invite(self, name, roles, maintainer=False, remote=None, owner=None, days=None) -> str:
+        """Add or update a member and issue their token. `owner` is the person behind the node: two nodes of one
+        owner are not independent of each other. Inviting a name again replaces its token."""
         if not name.replace("-", "").isalnum():
             raise HamError("a node name is letters, digits and dashes")
         bad = [r for r in roles if r not in MEMBER_ROLES]
         if bad:
             raise HamError(f"unknown role(s) {', '.join(bad)}; roles are {', '.join(MEMBER_ROLES)}")
+        days = self.cfg("token_days") if days is None else days
         with self.ws.lock():
             team = self.team()
-            team["members"][name] = {**team["members"].get(name, {}), "roles": sorted(roles),
-                                     "maintainer": maintainer, "remote": remote,
-                                     "qualified": team["members"].get(name, {}).get("qualified", False)}
+            old = team["members"].get(name, {})
+            team["members"][name] = {**old, "roles": sorted(roles), "maintainer": maintainer, "remote": remote,
+                                     "owner": owner or old.get("owner") or name,
+                                     "qualified": old.get("qualified", False)}
             self.save_team(team)
             token = secrets.token_urlsafe(24)
-            tokens = self.ws.read_json(self.ws.p("local", "tokens.json"), {})
-            tokens = {h: n for h, n in tokens.items() if n != name}
-            tokens[hashlib.sha256(token.encode()).hexdigest()] = name
-            self.ws.write_json(self.ws.p("local", "tokens.json"), tokens)
-            os.chmod(self.ws.p("local", "tokens.json"), 0o600)
+            tokens = {h: r for h, r in self.tokens().items() if r["member"] != name}
+            tokens[hashlib.sha256(token.encode()).hexdigest()] = {
+                "member": name, "created": self.clock(), "expires": self.clock() + days * 86400 if days else None}
+            self.save_tokens(tokens)
         return token
 
+    def revoke(self, name) -> int:
+        """Cancel a member's tokens. Their leases run out on their own; their roster entry stays for the record."""
+        with self.ws.lock():
+            tokens = self.tokens()
+            keep = {h: r for h, r in tokens.items() if r["member"] != name}
+            self.save_tokens(keep)
+        return len(tokens) - len(keep)
+
+    def tokens(self) -> dict:
+        raw = self.ws.read_json(self.ws.p("local", "tokens.json"), {})
+        return {h: r if isinstance(r, dict) else {"member": r, "created": 0, "expires": None} for h, r in raw.items()}
+
+    def save_tokens(self, tokens):
+        path = self.ws.p("local", "tokens.json")
+        self.ws.write_json(path, tokens)
+        os.chmod(path, 0o600)
+
+    def token_member(self, token) -> tuple:
+        """(member, None) for a live token, (None, why) otherwise. Only hashes are stored."""
+        rec = self.tokens().get(hashlib.sha256((token or "").encode()).hexdigest())
+        if rec is None:
+            return None, "missing or unknown bearer token"
+        if rec.get("expires") and rec["expires"] < self.clock():
+            return None, f"the token of {rec['member']} has expired: ask the hub's owner to invite you again"
+        return rec["member"], None
+
     def node_for_token(self, token):
-        tokens = self.ws.read_json(self.ws.p("local", "tokens.json"), {})
-        return tokens.get(hashlib.sha256((token or "").encode()).hexdigest())
+        return self.token_member(token)[0]
+
+    def seen(self, node=None, now=None) -> dict:
+        """When each node was last heard from. Kept out of the published state: it changes with every request."""
+        path = self.ws.p("local", "seen.json")
+        seen = self.ws.read_json(path, {})
+        if node:
+            seen[node] = now
+            self.ws.write_json(path, seen)
+        return seen
 
     # ---- policy ------------------------------------------------------------
-    def judged(self, st, rec) -> set:
-        """Nodes whose own work this task would be judging."""
-        return {(st["tasks"].get(j) or {}).get("node") for j in rec.get("judges", [])} - {None}
+    @staticmethod
+    def owner(team, node):
+        return (team["members"].get(node) or {}).get("owner") or node
+
+    def judged(self, st, team, rec) -> set:
+        """The owners whose own work this task would be judging."""
+        nodes = {(st["tasks"].get(j) or {}).get("node") for j in rec.get("judges", [])} - {None}
+        return {self.owner(team, n) for n in nodes}
 
     def eligible(self, st, team, node, tid, rec, now) -> bool:
         m = team["members"].get(node) or {}
         cap = rec.get("cap")
         if not m.get("qualified") or cap not in m.get("roles", []):
             return False
-        authors = self.judged(st, rec)
-        if node not in authors:
+        authors = self.judged(st, team, rec)
+        if self.owner(team, node) not in authors:
             return True
-        # This node would be judging its own work. If nobody on the roster is independent of it, waiting helps
-        # no one: a fresh context is the only independence available. Otherwise give the others time to turn up.
+        # This owner would be judging their own work, and a second node of the same owner is no more independent
+        # than the first. If nobody on the roster is independent, waiting helps no one: a fresh context is the
+        # only independence available. Otherwise give the others time to turn up.
         others = [n for n, x in team["members"].items()
-                  if n not in authors and x.get("qualified") and cap in x.get("roles", [])]
+                  if self.owner(team, n) not in authors and x.get("qualified") and cap in x.get("roles", [])]
         return not others or now - rec.get("opened", now) > self.cfg("solo_fallback_minutes") * 60
 
     def ttl(self, rec) -> int:
@@ -143,26 +186,32 @@ class Hub:
             flow.unclaimed(self.ws, st, stale, self.cfg("unclaimed_halt_hours"))
 
     # ---- envelopes ---------------------------------------------------------
-    def apply(self, turn, env, now) -> dict:
-        """Apply one envelope from a node. Idempotent: a sequence number is applied once."""
+    def apply(self, turn, env, now, via="git") -> dict:
+        """Apply one envelope from a node. Idempotent: a sequence number is applied once, whichever transport
+        carried it. Replies to the git bus are published (that is how they travel); replies over HTTP are not."""
         node, seq = env.get("node"), int(env.get("seq") or 0)
         m = turn.team["members"].get(node)
         if m is None:
             return {"ok": False, "error": "unknown node: ask a maintainer to run `ham hub invite`"}
         if env.get("proto") != PROTO:
             return {"ok": False, "error": f"protocol {env.get('proto')} is not {PROTO}: update hamstercule"}
-        box = self.ws.read_json(self.ws.p("outbox", f"{node}.json"), {"acked": 0, "replies": {}})
-        if seq and seq <= box["acked"]:
-            return box["replies"].get(str(seq), {"ok": True, "duplicate": True})
-        m["last_seen"] = now
+        paths = {"git": self.ws.p("outbox", f"{node}.json"), "http": self.ws.p("local", "outbox", f"{node}.json")}
+        boxes = {k: self.ws.read_json(p, {"acked": 0, "replies": {}}) for k, p in paths.items()}
+        for box in boxes.values():
+            if seq and str(seq) in box["replies"]:
+                return box["replies"][str(seq)]
+        if seq and seq <= max(b["acked"] for b in boxes.values()):
+            return {"ok": True, "duplicate": True}
+        self.seen(node, now)
         handler = getattr(self, "on_" + str(env.get("type")), None)
         reply = handler(turn, node, env.get("body") or {}, now) if handler else \
             {"ok": False, "error": f"unknown envelope type {env.get('type')!r}"}
         if seq:
+            box = boxes[via]
             box["acked"] = seq
             box["replies"][str(seq)] = reply
             box["replies"] = dict(list(box["replies"].items())[-30:])
-            self.ws.write_json(self.ws.p("outbox", f"{node}.json"), box)
+            self.ws.write_json(paths[via], box)
         return reply
 
     def on_register(self, turn, node, body, now):
@@ -187,7 +236,8 @@ class Hub:
                     break
                 if rec["state"] == "open" and self.eligible(st, turn.team, node, tid, rec, now):
                     rec.update(state="leased", node=node, lease=secrets.token_hex(4), until=now + self.ttl(rec),
-                               base=f.base(self, st, tid, rec))
+                               base=f.base(self, st, tid, rec),
+                               self_check=self.owner(turn.team, node) in self.judged(st, turn.team, rec))
                     self.ws.event("leased", task=tid, node=node)
         leases = [{"task": t, "flow": f.name,
                    **{k: st["tasks"][t][k] for k in ("lease", "until", "base", "role", "attempt")}}
@@ -364,7 +414,7 @@ class Hub:
         self.push_error = error
 
     # ---- the cycle ---------------------------------------------------------
-    def handle(self, envelopes=(), now=None, push=True) -> list:
+    def handle(self, envelopes=(), now=None, push=True, via="git") -> list:
         """Apply envelopes, advance every workflow, grant leases, publish. The one entry point for both transports."""
         now = self.clock() if now is None else now
         envelopes = list(envelopes)
@@ -375,7 +425,7 @@ class Hub:
                 self.expire(f, st, now)
             for i, env in enumerate(envelopes):
                 if env.get("type") != "want":
-                    replies[i] = self.apply(turn, env, now)
+                    replies[i] = self.apply(turn, env, now, via)
             turn.save()
         for f in flows.of(self.ws):
             if f.running(f.load(self.ws)):
@@ -384,7 +434,7 @@ class Hub:
             turn = Turn(self)
             for i, env in enumerate(envelopes):
                 if env.get("type") == "want":
-                    replies[i] = self.apply(turn, env, now)
+                    replies[i] = self.apply(turn, env, now, via)
             self.publish(turn, push)
         with self.changed:
             self.version += 1

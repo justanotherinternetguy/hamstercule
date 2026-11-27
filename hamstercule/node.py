@@ -6,6 +6,8 @@ hub as pushed commits.
 """
 from __future__ import annotations
 
+import contextlib
+import fcntl
 import json
 import os
 import shutil
@@ -45,6 +47,17 @@ class Node:
         os.replace(tmp, self.dir / "node.json")
         os.chmod(self.dir / "node.json", 0o600)
 
+    @contextlib.contextmanager
+    def edit(self):
+        """Change node.json under a lock, starting from what is on disk now. Several `ham` processes share this
+        file (a dispatcher asking for work while another submits), and a sequence number must never be used
+        twice: the hub would answer the second envelope with the first one's reply."""
+        with open(self.dir / ".lock", "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            self.cfg = json.loads((self.dir / "node.json").read_text())
+            yield self.cfg
+            self.save()
+
     # ---- reading the hub's state ------------------------------------------
     def sync(self):
         git(self.proj, "fetch", "-q", "--no-tags", self.cfg["remote"], "+refs/heads/ham/state:refs/ham/state",
@@ -73,10 +86,10 @@ class Node:
     # ---- talking to the hub ------------------------------------------------
     def send(self, kind, body, wait=180) -> dict | None:
         """Deliver one envelope and return the hub's reply (None if it has not answered within `wait`)."""
-        self.cfg["seq"] += 1
-        env = {"proto": PROTO, "node": self.cfg["name"], "seq": self.cfg["seq"], "type": kind, "body": body}
-        self.cfg["outbox"].append(env)
-        self.save()
+        with self.edit() as cfg:
+            cfg["seq"] += 1
+            env = {"proto": PROTO, "node": cfg["name"], "seq": cfg["seq"], "type": kind, "body": body}
+            cfg["outbox"].append(env)
         return self.flush(env["seq"], wait)
 
     def flush(self, seq, wait=180):
@@ -84,10 +97,10 @@ class Node:
         if self.cfg.get("hub"):
             for env in list(self.cfg["outbox"]):
                 r = self.http("POST", "/v1/envelope", env)
-                self.cfg["outbox"].remove(env)
+                with self.edit() as cfg:
+                    cfg["outbox"] = [e for e in cfg["outbox"] if e["seq"] != env["seq"]]
                 if env["seq"] == seq:
                     reply = r
-            self.save()
             return reply
         posted = self.post()
         deadline, pause = time.time() + wait, self.poll or 1.0
@@ -96,8 +109,8 @@ class Node:
                 self.pump()
             self.sync()
             box = self.state_json(f"outbox/{self.cfg['name']}.json", {"acked": 0, "replies": {}})
-            self.cfg["outbox"] = [e for e in self.cfg["outbox"] if e["seq"] > box["acked"]]
-            self.save()
+            with self.edit() as cfg:
+                cfg["outbox"] = [e for e in cfg["outbox"] if e["seq"] > box["acked"]]
             if box["acked"] >= seq:
                 return box["replies"].get(str(seq), {"ok": True})
             if self.pump or time.time() > deadline:
@@ -112,8 +125,10 @@ class Node:
         idx = self.dir / "index"
         envg = {"GIT_INDEX_FILE": str(idx), **IDENT}
         idx.unlink(missing_ok=True)
+        with self.edit() as cfg:
+            outbox = json.dumps(cfg["outbox"]).encode()
         blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=self.proj, capture_output=True,
-                              input=json.dumps(self.cfg["outbox"]).encode(), check=True).stdout.decode().strip()
+                              input=outbox, check=True).stdout.decode().strip()
         git(self.proj, "update-index", "--add", "--cacheinfo", f"100644,{blob},mailbox.json", env=envg)
         commit = git(self.proj, "commit-tree", git(self.proj, "write-tree", env=envg), "-m", f"mailbox {time.time()}",
                      env=envg)
@@ -214,15 +229,13 @@ class Node:
             raise HamError(reply.get("error", "the hub refused"))
         self.sync()
         self.materialise(self.dir / "state", clean=True)
-        out = []
-        for lease in reply.get("leases", []):
-            held = (self.cfg["leases"].get(lease["task"]) or {}).get("lease") == lease["lease"]
-            self.cfg["leases"][lease["task"]] = lease
-            out.append(self.prepare(lease, held))
-        gone = [t for t in self.cfg["leases"] if t not in {l["task"] for l in reply.get("leases", [])}]
-        for t in gone:
-            self.drop(t)
-        self.save()
+        leases = {l["task"]: l for l in reply.get("leases", [])}
+        with self.edit() as cfg:
+            before, cfg["leases"] = cfg["leases"], leases
+        for t in before:
+            if t not in leases:
+                self.unlink(t)
+        out = [self.prepare(l, (before.get(t) or {}).get("lease") == l["lease"]) for t, l in leases.items()]
         return {"tasks": out, "reason": reply.get("reason", ""), "status": reply.get("status"),
                 "unqualified": reply.get("qualified") is False}
 
@@ -294,7 +307,6 @@ class Node:
             return {"ok": True, "pending": True, "sha": commit}
         if reply.get("ok") or "not leased" in reply.get("error", ""):
             self.drop(tid)
-            self.save()
         return {**reply, "sha": commit}
 
     def release(self, tid):
@@ -302,10 +314,13 @@ class Node:
         if lease:
             self.send("release", {"task": tid, "flow": lease.get("flow"), "lease": lease["lease"]})
         self.drop(tid)
-        self.save()
 
     def drop(self, tid):
-        self.cfg["leases"].pop(tid, None)
+        with self.edit() as cfg:
+            cfg["leases"].pop(tid, None)
+        self.unlink(tid)
+
+    def unlink(self, tid):
         git(self.proj, "worktree", "remove", "--force", str(self.dir / "wt" / tid), check=False)
 
     def run(self, agent=None, max_tasks=0, out=print, wait=0) -> int:

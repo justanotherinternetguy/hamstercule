@@ -52,6 +52,7 @@ verifier_minutes = 20
 # max_file_mb = 20             # largest file a submission may carry
 # poll_seconds = 30            # how often `ham hub serve` reads the git bus
 # setup_cmd = ""               # run in a member's clone when they join (fetch data, build)
+# token_days = 30              # how long a member's token lasts; inviting them again issues a new one. 0: no expiry
 
 [drive]
 # `ham drive` runs every task as a headless `claude -p`. Provers need to run commands unattended, so choose the

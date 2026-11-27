@@ -61,15 +61,16 @@ class Team:
         root = ws.root
         self.hub = hubmod.init(root)
         self.hub.clock = lambda: self.clock
-        self.ws, self.remote, self.nodes, self.server = ws, remote, {}, None
+        self.ws, self.remote, self.nodes, self.server, self.tokens = ws, remote, {}, None, {}
         if http:
             self.server = ThreadingHTTPServer(("127.0.0.1", 0), httpd.make_handler(self.hub))
             threading.Thread(target=self.server.serve_forever, daemon=True).start()
         for name in names:
             self.add(name, http=name in http)
 
-    def add(self, name, http=False, roles=("plan", "prove", "verify", "review"), spoil=None):
-        token = self.hub.invite(name, list(roles))
+    def add(self, name, http=False, roles=("plan", "prove", "verify", "review"), spoil=None, owner=None):
+        token = self.hub.invite(name, list(roles), owner=owner)
+        self.tokens[name] = token
         self.hub.handle([], now=self.clock)
         proj = self.tmp / name
         sh(self.tmp, "clone", "-q", str(self.remote), str(proj))
@@ -243,16 +244,76 @@ class Shared(unittest.TestCase):
         work = [t.nodes["alice"]]
         t.play(until=lambda v: v["phase"] == "verify", nodes=work)
         n = t.nodes["alice"]
-        first = [x["id"] for x in n.next(4)["tasks"]]
-        self.assertEqual(first, ["R001.panel"])                 # the panel is exempt; solo verification is withheld
+        self.assertEqual(n.next(4)["tasks"], [])                # every check here is of alice's own drafts,
+        waiting = {x: r["state"] for x, r in t.ws.state()["tasks"].items()      # the panel included: bob could
+                   if r["cap"] == "verify"}                                     # still turn up, so they wait
+        self.assertEqual(set(waiting.values()), {"open"})
+        self.assertIn("R001.panel", waiting)
         t.clock += 31 * 60
         t.hub.cycle(now=t.clock)
         ids = {x["id"] for x in n.next(4)["tasks"]}
-        self.assertIn("R001.verify.P1", ids)
+        self.assertTrue({"R001.verify.P1", "R001.panel"} <= ids)
+        self.assertTrue(all(t.ws.state()["tasks"][x]["self_check"] for x in ids))     # and it is on the record
         for tid in sorted(ids):
             fake_agent.act(str(n.dir / "wt" / tid / ".hamstercule" / "prompts" / f"{tid}.json"))
             self.assertTrue(n.submit(tid)["ok"])
         self.assertEqual(t.play(nodes=work, tick=31 * 60)["status"], "done")
+
+    def test_two_nodes_of_one_owner_are_not_independent_of_each_other(self):
+        t = self.team(names=("alice", "bob"), rounds=1)
+        t.add("alice-2", owner="alice")
+        self.assertEqual(t.hub.team()["members"]["alice-2"]["owner"], "alice")
+        t.play(until=lambda v: v["phase"] == "verify", nodes=[t.nodes["alice"]])        # alice wrote every draft
+        self.assertEqual(t.nodes["alice-2"].next(4)["tasks"], [])       # her second machine is still her
+        got = {x["id"] for x in t.nodes["bob"].next(8)["tasks"]}
+        self.assertTrue({"R001.panel", "R001.verify.P1"} <= got)
+        self.assertFalse(any(t.ws.state()["tasks"][x]["self_check"] for x in got))
+
+    def test_tokens_expire_and_can_be_revoked(self):
+        t = self.team(names=("alice", "bob"), http=("alice",), rounds=1)
+        a = t.nodes["alice"]
+        self.assertEqual(a.http("GET", "/v1/status")["members"]["alice"]["owner"], "alice")
+        self.assertNotIn(t.tokens["alice"], t.ws.p("local", "tokens.json").read_text())     # only a hash is kept
+        t.clock += 31 * 86400
+        with self.assertRaises(HamError) as e:
+            a.http("GET", "/v1/status")
+        self.assertIn("expired", str(e.exception))
+        fresh = t.hub.invite("alice", ["plan", "prove", "verify", "review"])                # a new invitation
+        a.cfg["token"] = fresh
+        self.assertEqual(a.http("GET", "/v1/status")["status"], "running")
+        self.assertEqual(t.hub.revoke("alice"), 1)
+        with self.assertRaises(HamError):
+            a.http("GET", "/v1/status")
+
+    def test_an_idle_http_node_publishes_nothing(self):
+        t = self.team(names=("alice", "bob"), http=("alice",), rounds=1)
+        a = t.nodes["alice"]
+        a.next(1)                                               # takes the plan
+        before = sh(t.remote, "rev-parse", "ham/state")
+        for _ in range(3):
+            a.next(1)                                           # asking again while holding it changes nothing
+            self.assertEqual(a.send("ping", {})["status"], "running")
+        self.assertEqual(sh(t.remote, "rev-parse", "ham/state"), before)
+        self.assertNotIn("outbox/alice.json", sh(t.remote, "ls-tree", "-r", "--name-only", "ham/state"))
+        self.assertNotIn("last_seen", sh(t.remote, "show", "ham/state:.hamstercule/team.json"))
+
+    def test_two_processes_of_one_node_never_share_a_sequence_number(self):
+        t = self.team(names=("alice", "bob"), http=("alice",), rounds=1)
+        proj, replies = t.nodes["alice"].proj, []
+
+        def chatter():
+            n = nodemod.Node(proj)                              # its own copy of node.json, as a process has
+            for i in range(8):
+                replies.append(n.idea(f"idea {i}", "a claim")["id"])
+        threads = [threading.Thread(target=chatter) for _ in range(3)]
+        for th in threads:
+            th.start()
+        for th in threads:
+            th.join()
+        self.assertEqual(len(set(replies)), 24)                 # a reused number would get an earlier idea's reply
+        self.assertEqual(len(t.ws.read_jsonl(t.ws.p("ideas.jsonl"))), 24)
+        self.assertEqual(json.loads((proj / ".ham-node" / "node.json").read_text())["seq"],
+                         nodemod.Node(proj).cfg["seq"])
 
     def test_a_lone_node_is_not_made_to_wait_for_nobody(self):
         t = self.team(names=("alice",), rounds=1)

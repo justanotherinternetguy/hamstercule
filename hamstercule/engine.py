@@ -834,7 +834,8 @@ def policy(ws, st, t: Task) -> dict:
         prefixes, code, minutes = [slot["dir"] + "/"], True, lim["prover_minutes"]
     elif t.role == "verifier":
         prefixes, judges, minutes = [f"{slot['dir']}/verify.{t.id}/"], [f"{R}.prove.{slot['slot']}"], lim["verifier_minutes"]
-    elif t.role == "panel":         # reads every draft, so it judges nobody in particular
+    elif t.role == "panel":         # reads every draft: best done by someone who wrote none of them
+        judges = [f"{R}.prove.{s}" for s in t.ctx.get("slots", [])]
         prefixes, minutes = [f"{rd}/panel/"], lim["verifier_minutes"]
     elif t.role == "ledger_verifier":
         sources = [str(src).split("/")[-1].split(":")[0] for src in (t.ctx.get("entry") or {}).get("sources", [])]

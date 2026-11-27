@@ -162,10 +162,12 @@ What the hub enforces, on top of the rules above:
 - **Leases.** A task belongs to one node until it is submitted, released, or its lease runs out (about twice the
   task's time limit). An expired lease reopens the task without counting as a failed attempt. A late submission
   is taken only if nobody else has picked the task up.
-- **Independence.** A node is not given the solo verification of its own draft, nor the ledger verification of an
-  entry it audited or whose source draft it wrote, while someone else on the roster could do it. After
-  `team.solo_fallback_minutes` without a taker it may, in a fresh context. The panel verifier reads every draft
-  and is exempt.
+- **Independence, per owner.** Every member has an owner, the person behind the node; two nodes of one person
+  are not independent of each other (`ham hub invite NAME --owner PERSON`). An owner's nodes are not given the
+  verification of that owner's own draft, the panel over drafts they wrote, nor the ledger verification of an
+  entry they audited or sourced, while someone else on the roster could do it. If nobody independent is on the
+  roster the check is given at once, and if somebody is but does not turn up within
+  `team.solo_fallback_minutes` it is given then; either way the task's record says it was a self-check.
 - **A path allow-list per task.** A submission is a commit on top of the commit the lease named. The hub reads
   its diff without checking it out and refuses the whole submission if it touches a protected file, a workspace
   file outside that task's outputs, a symlink or submodule, or a file over `team.max_file_mb`. Only provers may
@@ -179,7 +181,10 @@ What the hub enforces, on top of the rules above:
 and the hub runs the evaluator on members' candidates. Share a run with people you would give commit access to.
 For less trust: have members push to their own forks (`--member-remote`), restrict `ham/state` and `ham/champion`
 to the hub's key with a branch ruleset, and run nodes and the hub inside containers or VMs. The HTTP API has
-bearer tokens (stored hashed on the hub) and no TLS: keep it on a private network or behind a proxy that adds it.
+bearer tokens and no TLS: keep it on a private network or behind a proxy that adds it. A token lasts
+`team.token_days` (30 by default), only its hash is stored, inviting a member again replaces it, and
+`ham hub revoke NAME` cancels it. Over the git bus a member is whoever can push to that member's mailbox ref, so
+git-bus members trust each other at the transport level.
 Sharing a run publishes its whole workspace to everyone who can read the remote.
 
 ## How this differs from the Cogentic paper

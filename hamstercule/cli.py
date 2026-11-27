@@ -274,7 +274,7 @@ def cmd_hub(args):
         if not args.name:
             raise HamError("usage: ham hub invite NAME [--roles plan,prove,verify,review] [--url HUB_URL]")
         roles = [r for r in args.roles.split(",") if r]
-        token = h.invite(args.name, roles, args.maintainer, args.member_remote)
+        token = h.invite(args.name, roles, args.maintainer, args.member_remote, args.owner, args.days)
         with h.ws.lock():
             h.publish()
         remote = h.team().get("remote") or "origin"
@@ -288,6 +288,10 @@ def cmd_hub(args):
               f"or just this line:\n\n  {join}\n")
         if not args.url:
             print("No --url given, so this member will use the git bus. Add --url http://host:port to offer HTTP.")
+    elif args.action == "revoke":
+        if not args.name:
+            raise HamError("usage: ham hub revoke NAME")
+        print(f"revoked {h.revoke(args.name)} token(s) of {args.name}; leases they hold run out on their own")
     elif args.action == "cycle":
         v = h.cycle()
         print(render.status_text(h.ws, h.ws.state()))
@@ -382,7 +386,9 @@ def cmd_team(args):
     for tid, r in sorted(st.get("tasks", {}).items()):
         print(f"  {tid} ({r['role']}): {r['state']}" + (f" by {r['node']}" if r.get("node") else ""))
     for name, m in team["members"].items():
-        print(f"  member {name}: {', '.join(m['roles'])}" + ("" if m.get("qualified") else " (not qualified yet)"))
+        print(f"  member {name}: {', '.join(m['roles'])}"
+              + (f", owner {m['owner']}" if m.get("owner", name) != name else "")
+              + ("" if m.get("qualified") else " (not qualified yet)"))
 
 
 def main(argv=None) -> int:
@@ -431,13 +437,15 @@ def main(argv=None) -> int:
     add("gc", cmd_gc, "remove worktrees of closed rounds")
     add("migrate", cmd_migrate, "convert a workspace made before the rename (.cogentic/, `cog`) to the current layout")
 
-    p = add("hub", cmd_hub, "run a shared run: init | invite NAME | cycle | serve | status")
-    p.add_argument("action", choices=("init", "invite", "cycle", "serve", "status"))
+    p = add("hub", cmd_hub, "run a shared run: init | invite NAME | revoke NAME | cycle | serve | status")
+    p.add_argument("action", choices=("init", "invite", "revoke", "cycle", "serve", "status"))
     p.add_argument("name", nargs="?")
     p.add_argument("--remote", default="origin", help="init: the git remote every member can reach")
     p.add_argument("--base", default="HEAD", help="init: the commit whose code the run starts from")
     p.add_argument("--roles", default="plan,prove,verify,review")
     p.add_argument("--maintainer", action="store_true")
+    p.add_argument("--owner", help="invite: the person behind this node, when they run several (default: the name)")
+    p.add_argument("--days", type=int, help="invite: how long the token lasts (default: team.token_days; 0: no expiry)")
     p.add_argument("--member-remote", help="invite: a fork this member pushes to instead of the shared remote")
     p.add_argument("--url", help="invite: the hub's HTTP address to put in the join line")
     p.add_argument("--host", default="127.0.0.1")
