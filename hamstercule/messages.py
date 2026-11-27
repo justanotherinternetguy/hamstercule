@@ -21,13 +21,72 @@ def read(ws, thread) -> list:
     return ws.read_jsonl(path(ws, thread))
 
 
-def append(ws, thread, sender, kind, text, now) -> dict:
+def append(ws, thread, sender, kind, text, now, owner=None) -> dict:
     """Add one note. `sender` is a member's name, `human` or `hub`; the caller has already authenticated it."""
     n = len(read(ws, thread)) + 1
     msg = {"id": f"{thread}#{n}", "thread": str(thread), "from": sender, "kind": kind,
            "text": str(text)[:MAX_CHARS], "t": now}
+    if owner:
+        msg["owner"] = owner
     ws.append_jsonl(path(ws, thread), msg)
     return msg
+
+
+def address(to, items, team) -> tuple:
+    """Where a message to `to` goes: (thread, None), or (None, why not). A message goes to a board task's
+    thread, to one owner, to the maintainers, or to the whole team. There are no private channels: every thread
+    is published with the workspace."""
+    to = str(to or "").strip()
+    owners = {m.get("owner") or n for n, m in team["members"].items()}
+    if to in items:
+        return to, None
+    if to in ("team", "maintainers"):
+        return "team" if to == "team" else "to-maintainers", None
+    if to in team["members"]:
+        to = team["members"][to].get("owner") or to
+    if to in owners:
+        return f"to-{to}", None
+    return None, (f"no such recipient {to!r}: a message goes to a board task (T007), an owner "
+                  f"({', '.join(sorted(owners)) or 'none yet'}), `maintainers` or `team`")
+
+
+def mine(ws, st, team, node) -> list:
+    """The threads a member should hear from: the team's, their owner's, the maintainers' if they are one, and
+    those of board tasks any node of their owner posted, did, reviewed, asked about or holds."""
+    from . import board
+    me = team["members"].get(node) or {}
+    owner = me.get("owner") or node
+    kin = {n for n, m in team["members"].items() if (m.get("owner") or n) == owner} | {node}
+    out = ["team", f"to-{owner}"] + (["to-maintainers"] if me.get("maintainer") else [])
+    for item_id, item in sorted((st or {}).get("items", {}).items()):
+        d = board.descriptor(ws, item_id) or {}
+        involved = {d.get("posted_by"), item.get("by"), item.get("asked_by")} | {r.get("by") for r in item.get("reviews", [])}
+        involved |= {r.get("node") for r in st["tasks"].values() if r.get("item") == item_id}
+        if involved & kin:
+            out.append(item_id)
+    return out
+
+
+def unread(ws, threads, cursor, skip=()) -> list:
+    """Messages past the cursor ({thread: how many were seen}) in these threads, oldest first, leaving out the
+    reader's own."""
+    out = []
+    for th in threads:
+        try:
+            notes = read(ws, th)
+        except ValueError:
+            continue
+        out += [m for m in notes[cursor.get(th, 0):] if m["from"] not in skip]
+    return sorted(out, key=lambda m: (m["t"], m["id"]))
+
+
+def seen(ws, threads) -> dict:
+    return {th: len(read(ws, th)) for th in threads}
+
+
+def everything(ws) -> list:
+    d = ws.p("messages")
+    return sorted(f.stem for f in d.glob("*.jsonl")) if d.exists() else []
 
 
 def render(ws, thread, title="Notes on this task") -> str:

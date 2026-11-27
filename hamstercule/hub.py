@@ -23,7 +23,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import board, engine, flows
+from . import board, engine, flows, messages
 from .gitio import CHAMPION, IDENT, STATE, git, git_rc, rev, strip_workspace  # noqa: F401  (re-exported)
 from .ws import WS, HamError, Workspace
 
@@ -339,6 +339,32 @@ class Hub:
             return {"ok": False, "error": "a question needs text"}
         board.ask(self.ws, st, rec["item"], node, body["question"], now)
         return {"ok": True}
+
+    def on_message(self, turn, node, body, now):
+        """A note to a task's thread, an owner, the maintainers or the team. It is recorded and shown; it changes
+        no task's state, answers no question and approves nothing, whatever it says."""
+        text = str(body.get("text") or "").strip()
+        if not text:
+            return {"ok": False, "error": "a message needs text"}
+        if len(text) > messages.MAX_CHARS:
+            return {"ok": False, "error": f"a message is at most {messages.MAX_CHARS} characters; put long material "
+                                          "in the repository or a task and name it"}
+        items = (turn.st.get("board") or {}).get("items", {})
+        thread, why = messages.address(body.get("to"), items, turn.team)
+        if thread is None:
+            return {"ok": False, "error": why}
+        owner = self.owner(turn.team, node)
+        path = self.ws.p("local", "msg_rate.json")
+        rate = self.ws.read_json(path, {})
+        recent = [t for t in rate.get(owner, []) if t > now - 3600]
+        if len(recent) >= self.cfg("messages_per_hour"):
+            return {"ok": False, "error": f"{owner} has sent {len(recent)} messages in the last hour, the limit of "
+                                          "this run: say more in fewer, or wait"}
+        rate[owner] = recent + [now]
+        self.ws.write_json(path, rate)
+        msg = messages.append(self.ws, thread, node, "note", text, now, owner)
+        self.ws.event("message", id=msg["id"], node=node)
+        return {"ok": True, "id": msg["id"], "thread": thread}
 
     def on_beat(self, turn, node, body, now):
         """A holder says it is still at work, optionally with a line on where it is. Changes nothing published."""

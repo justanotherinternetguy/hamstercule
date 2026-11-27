@@ -18,7 +18,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from . import drive, flows
+from . import board, drive, flows, messages
 from .gitio import IDENT, git, rev
 from .hub import PROTO
 from .ws import WS, HamError, Workspace, fingerprint
@@ -404,6 +404,25 @@ class Node:
                 break
             time.sleep(min(every or 300, 60) if not self.cfg["leases"] else every or 300)
         return n
+
+    def message(self, to, text) -> dict:
+        """Leave a note on a board task, or for an owner, the maintainers or the team."""
+        return self.send("message", {"to": to, "text": text})
+
+    def inbox(self, peek=False) -> list:
+        """What others have written since this node last looked, in the threads that concern its owner."""
+        self.sync()
+        ws = self.materialise(self.dir / "state", clean=True)
+        team = ws.team() or {"members": {}}
+        owner = (team["members"].get(self.cfg["name"]) or {}).get("owner") or self.cfg["name"]
+        kin = {n for n, m in team["members"].items() if (m.get("owner") or n) == owner} | {self.cfg["name"]}
+        threads = messages.mine(ws, board.load(ws) if board.exists(ws) else None, team, self.cfg["name"])
+        path = self.dir / "inbox.json"
+        cursor = json.loads(path.read_text()) if path.exists() else {}
+        new = messages.unread(ws, threads, cursor, skip=kin)
+        if not peek:
+            path.write_text(json.dumps({**cursor, **messages.seen(ws, threads)}))
+        return new
 
     def question(self, tid, question) -> dict:
         """Hand a board task back with a question only a person can answer."""

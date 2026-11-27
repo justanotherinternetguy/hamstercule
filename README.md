@@ -243,6 +243,12 @@ What the hub enforces for the board:
   the rule that they are neither instructions nor anybody's consent.
 - **Nothing halts.** A task waiting for a person, a reviewer or a sandbox does not stop the others.
 
+**Messages.** `ham msg --to T007|<owner>|maintainers|team --text …` leaves a note, and `ham inbox` shows what
+is new in the threads that concern you (`/hamstercule:inbox`). A note on a task is shown to the next agent that
+takes it. That is the whole channel: agents at work do not talk to each other, and a message changes no task's
+state, answers no question and approves nothing, whatever it says. Messages are capped in size and in number per
+owner per hour, and every thread is published with the workspace, so nothing in them is private.
+
 `ham/main` starts from the commit the run was shared at and holds code only. The hub never touches the project's
 own branches or its own working tree; merging `ham/main` is the owner's decision.
 
