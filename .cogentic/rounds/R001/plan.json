@@ -1,0 +1,30 @@
+{
+ "rationale": "allocation follows the record",
+ "directions": [
+  {
+   "id": "D1",
+   "title": "descend",
+   "claim": "moving x toward the target raises the score",
+   "source": "L001"
+  },
+  {
+   "id": "D2",
+   "title": "random",
+   "claim": "random x beats the champion",
+   "source": "L002"
+  }
+ ],
+ "slots": [
+  {
+   "direction": "D1"
+  },
+  {
+   "direction": "D1",
+   "note": "second line"
+  },
+  {
+   "direction": "D2"
+  }
+ ],
+ "literature": []
+}

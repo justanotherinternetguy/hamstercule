@@ -44,11 +44,22 @@ def champion_line(st):
     line = f"Champion: score {c['score']} from {c['source']}; artifact at {where}"
     if c.get("branch"):
         line += f"; code on git branch {c['branch']}"
+    if c.get("node"):
+        line += f"; by {c['node']}"
     return line + "."
 
 
-def cog_cmd(ws):
-    return f"{COG} -C {ws.root}"
+ROOT, COGCMD = "\x00root\x00", "\x00cog\x00"
+
+
+def portable(ws, text, keep=False) -> str:
+    """Rewrite absolute paths under the repository root as relative ones, so the text reads the same on any
+    machine. With keep=True the two places that must stay absolute (the root itself, the cog command) are
+    restored from their placeholders."""
+    text = text.replace(str(ws.root) + "/", "")
+    if keep:
+        text = text.replace(ROOT, str(ws.root)).replace(COGCMD, f"{COG} -C {ws.root}")
+    return text
 
 
 # --------------------------------------------------------------------------- prompts
@@ -61,13 +72,14 @@ def prompt(ws, st, t, errors) -> str:
     slot = t.ctx.get("slot") or {}
     d = ws.directions().get(slot.get("direction"), {})
     values = {
-        "task_id": t.id, "role": t.role, "root": ws.root, "ws": ws.dir, "cog": cog_cmd(ws), "round": r, "R": rid(r),
+        "task_id": t.id, "role": t.role, "root": ROOT, "ws": ws.dir, "cog": COGCMD, "round": r, "R": rid(r),
         "problem": ws.p("problem.md"), "metric": metric_line(ws), "champion": champion_line(st),
         "eval_cmd": ws.cfg["eval"]["cmd"], "record": ws.p("record.md"), "ledger": ws.p("ledger.md"),
         "literature": ws.p("literature"), "rounds": ws.p("rounds"), "rd": rd,
         "prover_minutes": lim["prover_minutes"], "verifier_minutes": lim["verifier_minutes"],
         "outputs": "\n".join(f"- `{p}`" for p in t.outputs.values()),
-        "slot": slot.get("slot", ""), "slot_dir": slot.get("dir", ""), "work": slot.get("work", ""),
+        "slot": slot.get("slot", ""), "slot_dir": ws.abs(slot["dir"]) if slot else "",
+        "work": ws.abs(slot["work"]) if slot else "",
         "branch": slot.get("branch") or "", "note": slot.get("note") or "(none)",
         "direction_id": d.get("id", ""), "direction_title": d.get("title", ""), "direction_claim": d.get("claim", ""),
         "max_provers": ws.cfg["round"]["provers"], "max_entries": ws.cfg["round"]["max_ledger_entries"],
@@ -84,7 +96,7 @@ def prompt(ws, st, t, errors) -> str:
         text += ("\n\n## This is a retry\n\nA previous attempt at this task left output the harness could not accept:\n\n"
                  + "\n".join(f"- {e}" for e in errors[:12])
                  + "\n\nKeep whatever earlier work is sound (files may already exist at the output paths) and fix these.\n")
-    return text
+    return portable(ws, text, keep=True)
 
 
 def _isolation(ws, t, v):
@@ -230,7 +242,7 @@ def record_md(ws) -> str:
                 if o.get("severity") != "minor":
                     out.append(f"- Objection ({o.get('by')}, {o.get('severity')}): {clip(o.get('text'), 500)}")
             out.append("")
-    return "\n".join(out)
+    return portable(ws, "\n".join(out))
 
 
 def ledger_md(ws) -> str:
@@ -253,7 +265,7 @@ def ledger_md(ws) -> str:
             out.append("")
     if not led:
         out.append("Empty so far.")
-    return "\n".join(out) + "\n"
+    return portable(ws, "\n".join(out) + "\n")
 
 
 def digest(ws, st) -> str:
@@ -295,7 +307,7 @@ def digest(ws, st) -> str:
     props = []
     for e in rec:
         if e["round"] >= r - 2:
-            c = ws.read_json(Path(e["draft"]).with_name("claim.json"), {})
+            c = ws.read_json(ws.abs(e["draft"]).with_name("claim.json"), {})
             for p in (c.get("proposed_directions") or []) if isinstance(c, dict) else []:
                 if isinstance(p, dict):
                     props.append(f"- From {rid(e['round'])}/{e['slot']}: {clip(p.get('title'), 100)}: {clip(p.get('claim'), 300)}")
@@ -309,7 +321,17 @@ def digest(ws, st) -> str:
     out += ["", "## Process advice from the advisor", "", st.get("advice") or "None yet.", "",
             "## Where to read more", "", f"- Record of every attempt: `{ws.p('record.md')}`",
             f"- Last round's summary: `{ws.p('rounds', rid(r - 1), 'summary.md')}`" if r > 1 else "- (first round)"]
-    return "\n".join(out) + "\n"
+    ideas = ws.read_jsonl(ws.p("ideas.jsonl"))
+    if ideas:
+        out += ["", "## Ideas from team members", "",
+                "Submitted by people or their agents. Unverified. Adopt one as a direction with "
+                "`source: idea:<id>`; the full text is in `" + str(ws.p("ideas.jsonl")) + "`.", ""]
+        adopted = " ".join(d.get("source", "") for d in dirs.values())
+        for i in ideas[-20:]:
+            mark = " (already adopted)" if f"idea:{i['id']}" in adopted else ""
+            out.append(f"- {i['id']} from {i['node']} [{i.get('kind', 'direction')}]{mark}: "
+                       f"{clip(i.get('title'), 100)}: {clip(i.get('claim'), 300)}")
+    return portable(ws, "\n".join(out) + "\n")
 
 
 def verification_log(ws, st) -> str:
@@ -345,7 +367,7 @@ def verification_log(ws, st) -> str:
     out += ["", "## Standing instructions now in force", ""]
     for role in ("prover", "verifier", "summarizer"):
         out += [f"### {role}", "", ws.standing(role), ""]
-    return "\n".join(out) + "\n"
+    return portable(ws, "\n".join(out) + "\n")
 
 
 def round_summary(ws, st) -> str:
@@ -365,7 +387,7 @@ def round_summary(ws, st) -> str:
     failed = [t for t in st["failed"] if t.startswith(rid(r) + ".")]
     if failed:
         out += ["", "## Tasks that failed", ""] + [f"- {t}" for t in failed]
-    return "\n".join(out) + "\n"
+    return portable(ws, "\n".join(out) + "\n")
 
 
 def fallback_briefing(ws, st, slot) -> str:
@@ -377,7 +399,7 @@ def fallback_briefing(ws, st, slot) -> str:
         f"- Planner's scope note: {slot.get('note') or '(none)'}",
         f"- Every earlier attempt and why it failed: `{ws.p('record.md')}`",
         f"- Results you may reuse without re-establishing, and excluded dead ends: `{ws.p('ledger.md')}`",
-        f"- Literature reviews: `{ws.p('literature')}`", f"- {champion_line(st)}", ""])
+        f"- Literature reviews: `{ws.p('literature')}`", f"- {champion_line(st)}", ""]).replace(str(ws.root) + "/", "")
 
 
 def status_text(ws, st) -> str:

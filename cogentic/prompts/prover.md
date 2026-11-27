@@ -30,7 +30,7 @@ Adversarial verifiers read your draft. They assume every number is wrong until t
 citation is wrong until they open it. A second verifier reads all of this round's drafts side by side. So:
 
 - Give every claim as a falsifiable statement with the exact command that reproduces it. Write each command so it
-  runs as given from the repository root, with full paths, and run it that way once yourself. Save the raw output
+  runs as given from the repository root, with paths relative to the root, and run it that way once yourself. Save the raw output
   you rely on under `{{slot_dir}}/evidence/` (keep that directory small; bulky files stay in your work directory).
 - Measure the baseline yourself, under the same conditions as your change: same data, seeds, time budget, machine.
   Never compare against a number from memory, from a report, or from a run with different conditions.
@@ -88,7 +88,8 @@ Tried and failed, with the evidence. Be specific: this is what stops later prove
     {"id": "C1", "statement": "self-contained and falsifiable", "evidence": "paths and numbers",
      "repro": "exact command"}
   ],
-  "candidate": {"artifact": "path to the file or directory the evaluator takes", "claimed_score": 0.0,
+  "candidate": {"artifact": "path, relative to the repository root, of the file or directory the evaluator takes",
+                "claimed_score": 0.0,
                 "repro": "command that regenerates the artifact"},
   "resume": "for in_progress only: what is running, where, how to collect it",
   "proposed_directions": [{"title": "short", "claim": "a specific claim worth establishing next", "why": "evidence"}]

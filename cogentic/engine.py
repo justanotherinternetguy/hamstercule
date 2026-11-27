@@ -210,7 +210,11 @@ def check_claim(ws, st, t):
             errs.append("candidate: expected an object or null")
         else:
             a = _req(cand, "artifact", str, errs, "candidate.")
-            if a and not resolve(ws, a).exists():
+            if a and Path(a).is_absolute():
+                inside = not Path(ws.rel(a)).is_absolute()
+                errs.append("candidate.artifact must be a path relative to the repository root"
+                            + (f": write {ws.rel(a)!r}" if inside else ", inside the repository"))
+            elif a and not resolve(ws, a).exists():
                 errs.append(f"candidate.artifact does not exist: {a}")
             if ws.cfg["problem"]["mode"] != "satisfy":
                 _req(cand, "claimed_score", (int, float), errs, "candidate.")
@@ -481,6 +485,12 @@ def tasks_for(ws, st) -> list[Task]:
 
 # --------------------------------------------------------------------------- phase effects
 
+def next_id(prefix, existing) -> str:
+    """The next id after the highest one already on disk (L007 -> L008)."""
+    nums = [int(x[len(prefix):]) for x in existing if x.startswith(prefix) and x[len(prefix):].isdigit()]
+    return f"{prefix}{max(nums, default=0) + 1:03d}"
+
+
 def ensure_survey(ws, st):
     """Round 1 opens with one literature reviewer per configured survey kind."""
     if st["round"] != 1 or st["phase"] != "survey" or ws.literature():
@@ -490,9 +500,8 @@ def ensure_survey(ws, st):
 
 
 def add_literature(ws, st, kind, question, why, direction=None):
-    st["seq"]["lit"] += 1
-    lid = f"L{st['seq']['lit']:03d}"
     index = ws.literature()
+    lid = next_id("L", [e["id"] for e in index])
     index.append({"id": lid, "round": st["round"], "kind": kind, "question": question, "why": why,
                   "direction": direction, "file": f"{lid}.md", "status": "requested"})
     ws.write_json(ws.p("literature", "index.json"), index)
@@ -553,12 +562,12 @@ def exit_plan(ws, st):
         d = rd / slot
         (d / "evidence").mkdir(parents=True, exist_ok=True)
         work, branch = d / "work", None
-        if ws.cfg["round"]["isolation"] == "worktree":
+        if ws.cfg["round"]["isolation"] == "worktree" and not ws.team():
             wt, branch = make_worktree(ws, st, f"{rid(r)}-{slot}")
             work = wt or work
         work.mkdir(parents=True, exist_ok=True)
-        out.append({"slot": slot, "direction": s["direction"], "note": s.get("note", ""), "dir": str(d),
-                    "work": str(work), "branch": branch})
+        out.append({"slot": slot, "direction": s["direction"], "note": s.get("note", ""), "dir": ws.rel(d),
+                    "work": ws.rel(work), "branch": branch})
     ws.write_json(rd / "slots.json", out)
     return None
 
@@ -574,8 +583,8 @@ def exit_brief(ws, st):
     return None
 
 
-def exit_prove(ws, st):
-    """Gate every complete draft that carries a candidate. Cached per slot, so a re-run resumes."""
+def pending_gates(ws, st) -> list:
+    """Complete drafts with a candidate that the gate has not scored yet (gate.json is a write-once cache)."""
     r = st["round"]
     todo = []
     for s in slots(ws, r):
@@ -583,10 +592,17 @@ def exit_prove(ws, st):
         gpath = rdir(ws, r) / s["slot"] / "gate.json"
         if claim and claim["status"] == "complete" and isinstance(claim.get("candidate"), dict) and not gpath.exists():
             todo.append((gpath, claim["candidate"]["artifact"]))
-    if todo:
-        with ThreadPoolExecutor(max_workers=min(4, len(todo))) as ex:
-            for (gpath, _), res in zip(todo, ex.map(lambda x: gate.run_eval(ws, x[1]), todo)):
-                ws.write_json(gpath, res)
+    return todo
+
+
+def run_gates(ws, todo):
+    """Score candidates with the frozen evaluator. Called without the workspace lock: this can take minutes."""
+    with ThreadPoolExecutor(max_workers=min(4, len(todo))) as ex:
+        for (gpath, _), res in zip(todo, ex.map(lambda x: gate.run_eval(ws, x[1]), todo)):
+            ws.write_json(gpath, res)
+
+
+def exit_prove(ws, st):
     return None
 
 
@@ -602,8 +618,9 @@ def exit_verify(ws, st):
         claim = read_claim(ws, st, r, slot)
         e = {"round": r, "slot": slot, "direction": s["direction"], "status": "no_draft", "method": "",
              "summary": "", "claimed_score": None, "gate_ok": None, "gate_score": None, "champion": False,
-             "objections": [], "confirmed": 0, "draft": str(d / "draft.md"), "work": s["work"],
-             "branch": s.get("branch"), "resume": "", "t": int(time.time())}
+             "objections": [], "confirmed": 0, "draft": ws.rel(d / "draft.md"), "work": s["work"],
+             "branch": s.get("branch"), "resume": "", "t": int(time.time()),
+             "node": task_field(st, f"{R}.prove.{slot}", "node"), "commit": task_field(st, f"{R}.prove.{slot}", "sub")}
         entries.append(e)
         if not claim:
             continue
@@ -653,8 +670,9 @@ def exit_verify(ws, st):
         stored = None
         if ws.cfg["eval"]["copy_champion"]:
             stored = gate.store_copy(ws, resolve(ws, best["artifact"]), tag)
-        st["champion"] = {"score": best["gate_score"], "artifact": best["artifact"], "stored": stored,
+        st["champion"] = {"score": best["gate_score"], "artifact": best["artifact"], "stored": ws.rel(stored),
                           "source": f"{R}/{best['slot']}", "round": r, "branch": best.get("branch"),
+                          "commit": best.get("commit"), "node": best.get("node"),
                           "previous": (champ or {}).get("score")}
         best["champion"] = True
         st["improved"] = True
@@ -687,8 +705,7 @@ def exit_ledger_verify(ws, st):
                             "reason": v.get("reason", "") if isinstance(v, dict) else "no valid verdict"})
             if not confirmed or origin in have:
                 continue
-            st["seq"]["ledger"] += 1
-            eid = f"E{st['seq']['ledger']:03d}"
+            eid = next_id("E", [e["id"] for e in ws.ledger()])
             ws.append_jsonl(ws.p("ledger.jsonl"), {
                 "id": eid, "kind": entry["kind"], "statement": entry["statement"],
                 "conditions": entry.get("conditions", ""), "evidence": entry.get("evidence", []),
@@ -725,6 +742,7 @@ def exit_advise(ws, st):
     if why:
         st["stop_reason"] = why
         return "compare"
+    st["tasks"] = {}
     st["round"] += 1
     return "plan"
 
@@ -793,16 +811,25 @@ def halt(ws, st, reason):
     ws.event("halted", reason=reason)
 
 
-def view(ws, st, tasks=(), note=""):
+def view(ws, st, tasks=(), note="", waiting=()):
     return {"done": st["status"] in ("done", "halted"), "status": st["status"], "round": st["round"],
             "phase": st["phase"], "tasks": list(tasks), "note": note or st.get("halt_reason", ""),
-            "champion": (st.get("champion") or {}).get("score"), "calls": st["calls"]}
+            "champion": (st.get("champion") or {}).get("score"), "calls": st["calls"], "waiting": list(waiting)}
 
 
-def issue(ws, st, t: Task, errors):
+def task_field(st, tid, key):
+    return (st.get("tasks", {}).get(tid) or {}).get(key)
+
+
+def issue(ws, st, t: Task, errors, now=0):
+    """Open a task (or reopen it after output that failed validation) and write its prompt and descriptor."""
     n = st["issued"].get(t.id, 0) + 1
     st["issued"][t.id] = n
     st["calls"] += 1
+    old = st["tasks"].get(t.id) or {}
+    st["tasks"][t.id] = {"state": "open", "attempt": n, "role": t.role, "node": None, "lease": None, "until": 0,
+                         "expiries": old.get("expiries", 0), "base": None, "sub": None, "opened": now,
+                         "errors": list(errors[:12]) if n > 1 else [], "last_node": old.get("node")}
     if t.role == "planner":
         ws.write_text(t.ctx["digest"], render.digest(ws, st))
     elif t.role == "advisor":
@@ -810,20 +837,39 @@ def issue(ws, st, t: Task, errors):
     path = ws.p("prompts", f"{t.id}.md")
     ws.write_text(path, render.prompt(ws, st, t, errors if n > 1 else []))
     ws.write_json(ws.p("prompts", f"{t.id}.json"),
-                  {"id": t.id, "role": t.role, "attempt": n, "outputs": {k: str(v) for k, v in t.outputs.items()},
-                   "ctx": json.loads(json.dumps(t.ctx, default=str))})
+                  {"id": t.id, "role": t.role, "attempt": n, "outputs": {k: ws.rel(v) for k, v in t.outputs.items()},
+                   "ctx": json.loads(json.dumps(t.ctx, default=str).replace(str(ws.root) + "/", ""))})
     hint = ws.cfg["models"].get(t.role) or ws.cfg["models"].get("default") or {}
     return {"id": t.id, "role": t.role, "attempt": n, "prompt_file": str(path),
             "prompt": f"Read {path} and follow it exactly.", "model": hint.get("model"), "effort": hint.get("effort")}
 
 
-def step(ws: Workspace, peek=False) -> dict:
-    """Advance as far as possible; return the tasks the driver must now run (or done)."""
+def step(ws: Workspace, peek=False, settle=True, now=None) -> dict:
+    """Advance as far as possible; return the tasks that must now be run (or done).
+
+    settle=True is the single-driver contract: the caller says the last batch of agents has finished, so
+    any task whose output is still missing or invalid is re-issued. settle=False is the hub's: tasks are
+    leased to nodes and settle one by one, so a task is only looked at once it has been submitted, and the
+    call is safe at any time.
+    """
+    now = int(time.time()) if now is None else now
+    for _ in range(64):
+        with ws.lock():
+            out = _step_locked(ws, peek, settle, now)
+        if isinstance(out, dict):
+            return out
+        run_gates(ws, out)   # outside the lock; the next pass finds gate.json and moves on
+    raise CogError("step() did not settle; state.json is inconsistent")
+
+
+def _step_locked(ws, peek, settle, now):
     st = ws.state()
+    st.setdefault("tasks", {})
     if st["status"] in ("done", "halted"):
         return view(ws, st)
     if not ws.p("frozen.json").exists():
         raise CogError("the evaluator is not frozen yet: review config.toml and problem.md, then run `cog freeze`")
+    retries = int(ws.cfg["round"]["retries"])
     for _ in range(64):
         bad = ws.tampered()
         if bad:
@@ -833,30 +879,44 @@ def step(ws: Workspace, peek=False) -> dict:
                 ws.save_state(st)
             return view(ws, st)
         ensure_survey(ws, st)
-        retries = int(ws.cfg["round"]["retries"])
-        pending = []
+        pending, waiting = [], []
         for t in tasks_for(ws, st):
             if t.id in st["failed"]:
+                continue
+            rec = st["tasks"].get(t.id)
+            if not settle and rec and rec["state"] in ("open", "leased"):
+                waiting.append({"id": t.id, "role": t.role, "state": rec["state"], "node": rec["node"]})
+                continue
+            if not settle and rec is None:
+                pending.append((t, ["not issued yet"]))
                 continue
             errs = t.check(ws, st, t)
             if errs:
                 pending.append((t, errs))
+            elif rec:
+                rec["state"] = "done"
         if peek:
             ids = [{"id": t.id, "role": t.role, "attempt": st["issued"].get(t.id, 0),
                     "problems": errs[:5]} for t, errs in pending]
-            return view(ws, st, ids, "peek only: nothing was issued or advanced" if pending
-                        else "phase is complete; `cog step` will advance")
+            return view(ws, st, ids, "peek only: nothing was issued or advanced" if pending or waiting
+                        else "phase is complete; `cog step` will advance", waiting)
         issued = []
         for t, errs in pending:
             if st["issued"].get(t.id, 0) <= retries:
-                issued.append(issue(ws, st, t, errs))
+                issued.append(issue(ws, st, t, errs, now))
             else:
                 st["failed"].append(t.id)
+                st["tasks"].setdefault(t.id, {})["state"] = "failed"
                 ws.event("task_failed", task=t.id, problems=errs[:5])
-        if issued:
+        if issued or waiting:
             ws.save_state(st)
-            return view(ws, st, issued)
+            return view(ws, st, issued, f"waiting on {len(waiting)} task(s)" if waiting else "", waiting)
         phase = st["phase"]
+        if phase == "prove":
+            todo = pending_gates(ws, st)
+            if todo:
+                ws.save_state(st)
+                return todo
         nxt = EXIT[phase](ws, st)
         if st["status"] == "running":
             if nxt is None:
@@ -883,7 +943,7 @@ def init(root, name, mode, eval_cmd) -> Workspace:
     cfg = (tpl / "config.toml").read_text().replace("{{name}}", name).replace("{{mode}}", mode)
     (d / "config.toml").write_text(cfg.replace("{{eval_cmd}}", eval_cmd.replace("\\", "\\\\").replace('"', '\\"')))
     (d / "problem.md").write_text((tpl / "problem.md").read_text().replace("{{name}}", name))
-    (d / ".gitignore").write_text("wt/\nlogs/\nchampion/\nrounds/*/*/work/\n*.tmp\n")
+    (d / ".gitignore").write_text("wt/\nlogs/\nlocal/\nsub/\nchampion/\nrounds/*/*/work/\n*.tmp\n.lock\n")
     for role in STANDING_ROLES:
         (d / "standing" / f"{role}.md").write_text("")
     ws = Workspace(root)
@@ -895,7 +955,7 @@ def init(root, name, mode, eval_cmd) -> Workspace:
     ws.save_state({"version": 1, "status": "running", "round": 1, "phase": "survey" if b["survey"] else "plan",
                    "calls": 0, "issued": {}, "failed": [], "stall": 0, "lit_due": False, "improved": False,
                    "champion": None, "solved": False, "stop": False, "final_try": 1, "advice": "",
-                   "extra": {"rounds": 0, "calls": 0}, "seq": {"lit": 0, "ledger": 0},
+                   "extra": {"rounds": 0, "calls": 0}, "tasks": {},
                    "created": int(time.time())})
     ws.event("init", name=name, mode=mode)
     return ws
@@ -910,8 +970,8 @@ def set_baseline(ws, artifact) -> dict:
     if champ and not gate.better(res["score"], champ["score"], ws.cfg["problem"]["mode"]):
         raise CogError(f"baseline scores {res['score']}, which does not beat the current champion {champ['score']}")
     stored = gate.store_copy(ws, resolve(ws, artifact), "baseline") if ws.cfg["eval"]["copy_champion"] else None
-    st["champion"] = {"score": res["score"], "artifact": str(artifact), "stored": stored, "source": "baseline",
-                      "round": 0, "branch": None, "previous": (champ or {}).get("score")}
+    st["champion"] = {"score": res["score"], "artifact": ws.rel(artifact), "stored": ws.rel(stored),
+                      "source": "baseline", "round": 0, "branch": None, "previous": (champ or {}).get("score")}
     st.setdefault("baseline", res["score"])
     ws.save_state(st)
     ws.event("baseline", score=res["score"], artifact=str(artifact))
@@ -925,8 +985,7 @@ def ledger_add(ws, kind, statement, conditions, evidence, excludes=()) -> str:
     for d in excludes:
         if d not in dirs:
             raise CogError(f"unknown direction {d}")
-    st["seq"]["ledger"] += 1
-    eid = f"E{st['seq']['ledger']:03d}"
+    eid = next_id("E", [e["id"] for e in ws.ledger()])
     ws.append_jsonl(ws.p("ledger.jsonl"), {
         "id": eid, "kind": kind, "statement": statement, "conditions": conditions, "evidence": list(evidence),
         "sources": ["human"], "excludes": list(excludes), "origin": f"human/{eid}", "round": st["round"],

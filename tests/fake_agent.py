@@ -21,9 +21,12 @@ def jdump(path, obj):
 def act(sidecar, scenario=None):
     sc = scenario or {}
     t = json.loads(Path(sidecar).read_text())
-    tid, role, out, ctx = t["id"], t["role"], t["outputs"], t["ctx"]
-    ws = Path(sidecar).parent.parent
+    tid, role, ctx = t["id"], t["role"], t["ctx"]
+    ws = Path(sidecar).resolve().parent.parent
     root = ws.parent
+    out = {k: str(root / v) for k, v in t["outputs"].items()}   # descriptors carry repo-relative paths
+    if isinstance(ctx.get("slot"), dict):
+        ctx["slot"] = {**ctx["slot"], "dir": str(root / ctx["slot"]["dir"]), "work": str(root / ctx["slot"]["work"])}
     st = json.loads((ws / "state.json").read_text())
     R = tid.split(".")[0]
     key = lambda slot: f"{R}.{slot}"
@@ -79,7 +82,7 @@ def act(sidecar, scenario=None):
             art.parent.mkdir(parents=True, exist_ok=True)
             art.write_text("garbage" if how == "invalid" else json.dumps({"x": x}))
             real = -sum((a - b) ** 2 for a, b in zip(x, target))
-            claim["candidate"] = {"artifact": str(art), "claimed_score": real + (10 if how == "liar" else 0),
+            claim["candidate"] = {"artifact": os.path.relpath(art, root), "claimed_score": real + (10 if how == "liar" else 0),
                                   "repro": "python3 step.py"}
         jdump(out["claim"], claim)
 

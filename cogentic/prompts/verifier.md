@@ -13,7 +13,7 @@ you open it and it says what the draft says it does.
 
 ### What to check
 
-1. **Reproduction.** Run the draft's commands yourself, in `{{slot_dir}}/verify/` (create it). Reading a log the
+1. **Reproduction.** Run the draft's commands yourself, in `{{slot_dir}}/verify.{{task_id}}/` (create it). Reading a log the
    prover saved is not reproduction. You have about {{verifier_minutes}} minutes; when a full reproduction does not
    fit, reproduce a part that could falsify the claim, and record exactly what you did and did not reproduce.
 2. **The candidate.** Does it satisfy every constraint in the problem statement? Was it produced the way the draft

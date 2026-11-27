@@ -1,17 +1,20 @@
 """Workspace: the on-disk state every Cogentic agent shares (.cogentic/ in the target repo)."""
 from __future__ import annotations
 
+import contextlib
+import fcntl
 import glob
 import hashlib
 import json
 import os
+import threading
 import time
 import tomllib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 WS = ".cogentic"
-BIG = 64 * 1024 * 1024  # files above this are fingerprinted by size+mtime, not content
+_GUARD = threading.RLock()  # one mutator at a time per process; flock extends that across processes
 
 DEFAULTS = {
     "problem": {"name": "", "mode": "max"},
@@ -23,6 +26,9 @@ DEFAULTS = {
     "budget": {"rounds": 6, "calls": 150, "stall_rounds": 2, "survey": ["internal", "external"]},
     "limits": {"prover_minutes": 45, "verifier_minutes": 20},
     "models": {},
+    "team": {"remote": "origin", "lease_slack": 2.0, "lease_floor_minutes": 30, "max_expiries": 3,
+             "solo_fallback_minutes": 30, "unclaimed_halt_hours": 48, "max_file_mb": 20, "poll_seconds": 30,
+             "setup_cmd": "", "blob_put": "", "blob_get": ""},
     "drive": {"claude": "claude", "args": ["--permission-mode", "acceptEdits"], "concurrency": 4,
               "task_timeout": 10800},
 }
@@ -61,16 +67,16 @@ def load_config(path: Path) -> dict:
 
 
 def fingerprint(path: Path, old: dict | None = None) -> dict:
+    """Content hash of a file. Size and mtime only serve as a local cache key for the hash."""
     s = path.stat()
     fp = {"size": s.st_size, "mtime": s.st_mtime_ns}
-    if old and old.get("size") == fp["size"] and old.get("mtime") == fp["mtime"]:
+    if old and old.get("sha") and old.get("size") == fp["size"] and old.get("mtime") == fp["mtime"]:
         return old
-    if s.st_size <= BIG:
-        h = hashlib.sha256()
-        with open(path, "rb") as f:
-            for chunk in iter(lambda: f.read(1 << 20), b""):
-                h.update(chunk)
-        fp["sha"] = h.hexdigest()
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    fp["sha"] = h.hexdigest()
     return fp
 
 
@@ -83,6 +89,43 @@ class Workspace:
     # ---- paths and file io -------------------------------------------------
     def p(self, *parts) -> Path:
         return self.dir.joinpath(*map(str, parts))
+
+    def rel(self, path) -> str:
+        """Repo-relative form of a path: what gets stored and shown, so state means the same on any machine."""
+        if path is None:
+            return None
+        p = Path(path)
+        if not p.is_absolute():
+            return p.as_posix()
+        try:
+            return p.resolve().relative_to(self.root).as_posix()
+        except ValueError:
+            return str(p)
+
+    def abs(self, path) -> Path:
+        p = Path(path)
+        return p if p.is_absolute() else self.root / p
+
+    def team(self) -> dict | None:
+        """Team roster when a hub runs this workspace; None for a single-player run."""
+        return self.read_json(self.p("team.json"))
+
+    @contextlib.contextmanager
+    def lock(self):
+        """Exclusive, re-entrant lock on the workspace: every command that changes state holds it."""
+        with _GUARD:
+            depth = getattr(self, "_depth", 0)
+            if depth == 0:
+                self._lockf = open(self.dir / ".lock", "w")
+                fcntl.flock(self._lockf, fcntl.LOCK_EX)
+            self._depth = depth + 1
+            try:
+                yield
+            finally:
+                self._depth -= 1
+                if self._depth == 0:
+                    fcntl.flock(self._lockf, fcntl.LOCK_UN)
+                    self._lockf.close()
 
     @staticmethod
     def read_json(path, default=None):
@@ -196,9 +239,6 @@ class Workspace:
                 bad.append(f"{rel} (added)")
                 continue
             old, new = frozen[rel], fingerprint(f, frozen[rel])
-            if new is old:
-                continue
-            # small files compare by content; big ones (no sha) by size and mtime
-            if new["size"] != old["size"] or new.get("sha") != old.get("sha") or "sha" not in new:
+            if new is not old and new["sha"] != old.get("sha"):
                 bad.append(f"{rel} (changed)")
         return bad

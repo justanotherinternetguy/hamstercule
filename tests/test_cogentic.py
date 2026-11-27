@@ -67,7 +67,8 @@ class Flow(unittest.TestCase):
         # the champion improved every round from the baseline of -38 and was never replaced by a worse one
         self.assertEqual(st["baseline"], -38.0)
         self.assertAlmostEqual(st["champion"]["score"], -38 * 0.25 ** 3)
-        self.assertTrue(Path(st["champion"]["stored"]).exists())
+        self.assertTrue((ws.root / st["champion"]["stored"]).exists())
+        self.assertFalse(Path(st["champion"]["stored"]).is_absolute())
         rec = ws.record()
         self.assertEqual(len(rec), 3 + 2 + 2)
         self.assertEqual({e["status"] for e in rec}, {"accepted", "in_progress"})
@@ -135,6 +136,49 @@ class Flow(unittest.TestCase):
         self.assertIn("no valid verdict", by["P3"]["objections"][0]["text"])
         self.assertIn("fallback", ws.p("rounds", "R001", "P1", "briefing.md").read_text())
         self.assertEqual(v["status"], "done")
+
+    def test_prompts_and_state_are_portable(self):
+        ws = make_repo(self.tmp.name, rounds=1)
+        run(ws)
+        root = str(ws.root)
+        text = ws.p("prompts", "R001.verify.P1.md").read_text()
+        self.assertIn("score -9.5", text.replace("score: -9.5", "score -9.5"))   # the gate result reached the verifier
+        self.assertIn(".cogentic/rounds/R001/P1/verify.R001.verify.P1/", text)
+        # the absolute root appears only where it must: the cd line and the cog command
+        self.assertEqual(text.count(root), text.count(f"`{root}`") + text.count(f"cd {root}") + text.count(f"-C {root}"))
+        for f in ("record.jsonl", "state.json", "rounds/R001/slots.json", "prompts/R001.prove.P1.json",
+                  "rounds/R001/digest.md", "record.md", "rounds/R001/P1/gate.json"):
+            self.assertNotIn(root, ws.p(f).read_text(), f)
+
+    def test_step_is_safe_while_tasks_are_leased(self):
+        ws = make_repo(self.tmp.name)
+        v = engine.step(ws, settle=False, now=100)
+        self.assertEqual(len(v["tasks"]), 2)
+        before = ws.state()
+        v = engine.step(ws, settle=False, now=200)                 # nothing submitted: nothing re-issued
+        self.assertEqual((v["tasks"], len(v["waiting"])), ([], 2))
+        self.assertEqual(ws.state()["issued"], before["issued"])
+        with ws.lock():
+            st = ws.state()
+            for tid in list(st["tasks"]):
+                fake_agent.act(str(ws.p("prompts", f"{tid}.json")))
+                st["tasks"][tid]["state"] = "submitted"
+            ws.save_state(st)
+        v = engine.step(ws, settle=False, now=300)
+        self.assertEqual((v["phase"], [t["id"] for t in v["tasks"]]), ("plan", ["R001.plan"]))
+
+    def test_ids_come_from_files_not_counters(self):
+        ws = make_repo(self.tmp.name, rounds=1)
+        a = engine.ledger_add(ws, "fact", "The evaluator is a negative squared distance to a fixed target.", "", ["score.py"])
+        b = engine.ledger_add(ws, "fact", "The target has three coordinates, all of them finite numbers.", "", ["target.json"])
+        self.assertEqual((a, b), ("E001", "E002"))
+        st = ws.state()
+        st.pop("seq", None)                                        # a crash that lost counters cannot reuse an id
+        ws.save_state(st)
+        run(ws)
+        ids = [e["id"] for e in ws.ledger()]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual(ids[:3], ["E001", "E002", "E003"])
 
     def test_peek_changes_nothing(self):
         ws = make_repo(self.tmp.name)
@@ -288,8 +332,8 @@ class Flow(unittest.TestCase):
         run(ws)
         s = engine.slots(ws, 1)[0]
         self.assertEqual(s["branch"], "cog/R001-P1")
-        self.assertTrue((Path(s["work"]) / "score.py").exists())
-        self.assertTrue((Path(s["work"]) / "data").is_symlink())
+        self.assertTrue((ws.root / s["work"] / "score.py").exists())
+        self.assertTrue((ws.root / s["work"] / "data").is_symlink())
         self.assertIn("git worktree", ws.p("prompts", "R001.prove.P1.md").read_text())
         self.assertEqual(ws.state()["champion"]["branch"], "cog/R002-P1")
 

@@ -43,8 +43,9 @@ def run_eval(ws, artifact) -> dict:
     path = Path(artifact)
     if not path.is_absolute():
         path = ws.root / path
-    cmd = cfg["cmd"].replace("{artifact}", shlex.quote(str(path)))
-    res = {"cmd": cmd, "artifact": str(path), "ok": False, "score": None}
+    shown = ws.rel(path)   # the evaluator runs from the repository root, so a relative path is portable
+    cmd = cfg["cmd"].replace("{artifact}", shlex.quote(shown))
+    res = {"cmd": cmd, "artifact": shown, "ok": False, "score": None}
     if "{artifact}" in cfg["cmd"] and not path.exists():
         return {**res, "error": "artifact path does not exist"}
     t0 = time.time()

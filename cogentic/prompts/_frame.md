@@ -5,7 +5,8 @@ provers, verifiers, an auditor and an advisor are working around you, each in a 
 on disk. You communicate only through files: nobody reads your chat reply beyond a one-line status, so anything
 worth keeping must be in your output files.
 
-- Repository root: `{{root}}`
+- Repository root: `{{root}}`. Every path in this file is relative to it. Start with `cd {{root}}`, run every
+  command from there, and write paths relative to it in your output files.
 - Workspace: `{{ws}}`
 - Problem statement: `{{problem}}`. Read it first. Its Rules section holds hard constraints that outrank this file.
 - {{metric}}

@@ -14,7 +14,17 @@ from .ws import CogError, Workspace, find_root
 
 
 def _ws(args) -> Workspace:
-    return Workspace(find_root(args.C))
+    if getattr(args, "_ws", None) is None:      # one instance per process: the workspace lock is tied to it
+        args._ws = Workspace(find_root(args.C))
+    return args._ws
+
+
+def locked(fn):
+    """Run a state-changing command under the workspace lock, so it cannot interleave with a hub or a driver."""
+    def run(args):
+        with _ws(args).lock():
+            return fn(args)
+    return run
 
 
 def cmd_init(args):
@@ -89,6 +99,9 @@ def cmd_baseline(args):
 
 def cmd_step(args):
     ws = _ws(args)
+    if ws.team() and not args.peek:
+        raise CogError("this workspace is run by a hub: tasks are leased to nodes. Use `cog hub cycle` here, "
+                       "or `cog work` on a node")
     v = engine.step(ws, peek=args.peek)
     if args.json:
         print(json.dumps(v))
@@ -220,8 +233,8 @@ def main(argv=None) -> int:
     p.add_argument("--mode", choices=("max", "min", "satisfy"), default="max")
     p.add_argument("--eval", help="evaluator command with an {artifact} placeholder")
     add("doctor", cmd_doctor, "check the setup")
-    add("freeze", cmd_freeze, "fingerprint the protected files (after editing config.toml or problem.md)")
-    add("baseline", cmd_baseline, "score an existing artifact as the starting champion").add_argument("artifact")
+    add("freeze", locked(cmd_freeze), "fingerprint the protected files (after editing config.toml or problem.md)")
+    add("baseline", locked(cmd_baseline), "score an existing artifact as the starting champion").add_argument("artifact")
     p = add("step", cmd_step, "advance the run; prints the tasks to run next")
     p.add_argument("--peek", action="store_true", help="show what is pending without issuing or advancing")
     p.add_argument("--json", action="store_true")
@@ -231,22 +244,22 @@ def main(argv=None) -> int:
     p.add_argument("--json", action="store_true")
     add("status", cmd_status, "where the run stands").add_argument("--json", action="store_true")
     add("record", cmd_record, "print the record of attempts")
-    p = add("ledger", cmd_ledger, "print the verified ledger, or add a human-vouched entry")
+    p = add("ledger", locked(cmd_ledger), "print the verified ledger, or add a human-vouched entry")
     p.add_argument("action", nargs="?", choices=("show", "add"), default="show")
     p.add_argument("--kind", choices=("result", "fact", "dead_end"))
     p.add_argument("--statement")
     p.add_argument("--conditions")
     p.add_argument("--evidence", action="append")
     p.add_argument("--excludes", action="append")
-    p = add("direction", cmd_direction, "add a direction by hand")
+    p = add("direction", locked(cmd_direction), "add a direction by hand")
     p.add_argument("--title", required=True)
     p.add_argument("--claim", required=True)
     p.add_argument("--source", default="human")
-    p = add("extend", cmd_extend, "add budget; reopens a finished run")
+    p = add("extend", locked(cmd_extend), "add budget; reopens a finished run")
     p.add_argument("--rounds", type=int, default=0)
     p.add_argument("--calls", type=int, default=0)
-    add("stop", cmd_stop, "finish after the current round")
-    add("resume", cmd_resume, "continue a halted run")
+    add("stop", locked(cmd_stop), "finish after the current round")
+    add("resume", locked(cmd_resume), "continue a halted run")
     add("drive", cmd_drive, "run unattended, each task as `claude -p`").add_argument("--max-steps", type=int, default=0)
     add("gc", cmd_gc, "remove worktrees of closed rounds")
 
