@@ -159,19 +159,27 @@ class Hub:
         nodes = {(st["tasks"].get(j) or {}).get("node") for j in rec.get("judges", [])} - {None}
         return {self.owner(team, n) for n in nodes}
 
-    def eligible(self, st, team, node, tid, rec, now) -> bool:
+    @staticmethod
+    def text_only(rec) -> bool:
+        """A task whose whole output is text the hub can take in a call: no clone, evaluator or data needed."""
+        return not rec.get("code") and "item" in rec
+
+    def eligible(self, st, team, node, tid, rec, now, inline=False) -> bool:
+        """May this node be given this task now? A member without a clone has no evaluator to qualify with: it
+        asks `inline`, and is offered only text-only tasks."""
         m = team["members"].get(node) or {}
         cap = rec.get("cap")
-        if not m.get("qualified") or cap not in m.get("roles", []):
+        if cap not in m.get("roles", []) or inline and not self.text_only(rec) or not (m.get("qualified") or inline):
             return False
         authors = self.judged(st, team, rec)
         if self.owner(team, node) not in authors:
             return True
         # This owner would be judging their own work, and a second node of the same owner is no more independent
         # than the first. If nobody on the roster is independent, waiting helps no one: a fresh context is the
-        # only independence available. Otherwise give the others time to turn up.
-        others = [n for n, x in team["members"].items()
-                  if self.owner(team, n) not in authors and x.get("qualified") and cap in x.get("roles", [])]
+        # only independence available. Otherwise give the others time to turn up. Whoever could take the task
+        # counts, with or without a clone.
+        others = [n for n, x in team["members"].items() if self.owner(team, n) not in authors
+                  and cap in x.get("roles", []) and (x.get("qualified") or self.text_only(rec))]
         if rec.get("strict"):               # never handed back to its author's owner just because time passed
             return not others
         return not others or now - rec.get("opened", now) > self.cfg("solo_fallback_minutes") * 60
@@ -254,14 +262,14 @@ class Hub:
         def held():
             return [(f, st, t) for f, st in turn.tables() for t, r in st["tasks"].items()
                     if r["state"] == "leased" and r["node"] == node]
-        want = max(1, min(int(body.get("n") or 1), 8))
+        want, inline = max(1, min(int(body.get("n") or 1), 8)), bool(body.get("inline"))
         for f, st in turn.tables():
             if not f.running(st):
                 continue
             for tid, rec in sorted(st["tasks"].items(), key=lambda kv: (kv[1].get("opened", 0), kv[0])):
                 if len(held()) >= want:
                     break
-                if rec["state"] == "open" and self.eligible(st, turn.team, node, tid, rec, now):
+                if rec["state"] == "open" and self.eligible(st, turn.team, node, tid, rec, now, inline):
                     rec.update(state="leased", node=node, lease=secrets.token_hex(4), until=now + self.ttl(rec),
                                hard=now + self.ttl(rec), base=f.base(self, st, tid, rec),
                                self_check=self.owner(turn.team, node) in self.judged(st, turn.team, rec))
@@ -271,7 +279,7 @@ class Hub:
                   for f, st, t in held()]
         member, status, reason = turn.team["members"][node], turn.status(), ""
         if not leases:
-            reason = ("this node is not qualified: run `ham join` again" if not member.get("qualified") else
+            reason = ("this node is not qualified: run `ham join` again" if not (member.get("qualified") or inline) else
                       f"the run is {status}" if status != "running" else
                       "no open task matches this node's roles right now")
         return {"ok": True, "leases": leases, "reason": reason, "status": status,

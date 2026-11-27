@@ -12,9 +12,12 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import board, engine, render
+from . import board, engine, mcp, render
 from .hub import Turn
 from .ws import HamError
+
+
+MAX_BODY = 1_000_000
 
 
 def status_json(hub) -> dict:
@@ -107,20 +110,39 @@ def make_handler(hub):
             auth = self.headers.get("Authorization", "")
             member, why = hub.token_member(auth[7:] if auth.startswith("Bearer ") else "")
             if member is None:
-                self.reply(401, {"error": why})
+                data = json.dumps({"error": why}).encode()
+                self.send_response(401)
+                self.send_header("WWW-Authenticate", "Bearer")
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
             return member
 
         def api(self):
             """The API path, whatever prefix a reverse proxy mounted the hub under; None for the status page."""
             path = urlparse(self.path).path
-            i = path.find("/v1/")
-            return path[i:] if i >= 0 else None
+            for mark in ("/v1/", "/mcp", "/.well-known/", "/a2a"):
+                i = path.find(mark)
+                if i >= 0:
+                    return path[i:]
+            return None
+
+        def cross_site(self) -> bool:
+            """A browser page from somewhere else calling in. Agents send no Origin; pages always do."""
+            origin = self.headers.get("Origin")
+            return bool(origin) and urlparse(origin).netloc != self.headers.get("Host")
 
         def do_GET(self):
             url, api = urlparse(self.path), self.api()
             try:
                 if api is None:
                     return self.reply(200, status_html(hub), "text/html; charset=utf-8")
+                if api.startswith("/mcp"):
+                    self.send_response(405)             # this server answers POST only: no stream to listen to
+                    self.send_header("Allow", "POST")
+                    self.send_header("Content-Length", "0")
+                    return self.end_headers()
                 node = self.node()
                 if node is None:
                     return
@@ -144,14 +166,38 @@ def make_handler(hub):
             except HamError as e:
                 self.reply(500, {"error": str(e)})
 
+        do_DELETE = do_GET
+
         def do_POST(self):
             try:
+                if self.cross_site():
+                    return self.reply(403, {"error": "cross-origin requests are not accepted"})
+                size = int(self.headers.get("Content-Length") or 0)
+                if size > MAX_BODY:
+                    left = size if size <= 8 * MAX_BODY else 0      # read a moderate excess so the sender gets the
+                    while left > 0:                                 # answer; beyond that just hang up
+                        left -= len(self.rfile.read(min(left, 65536)) or b"x" * left)
+                    self.close_connection = True
+                    return self.reply(413, {"error": f"a request is at most {MAX_BODY} bytes"})
+                raw = self.rfile.read(size) or b"{}"
                 node = self.node()
                 if node is None:
                     return
-                if self.api() != "/v1/envelope":
+                api = self.api() or ""
+                if api.startswith("/mcp"):
+                    try:
+                        req = json.loads(raw)
+                    except ValueError:
+                        return self.reply(400, mcp._err(None, -32700, "the body is not JSON"))
+                    status, body = mcp.dispatch(hub, node, req, dict(self.headers))
+                    if body is None:
+                        self.send_response(status)
+                        self.send_header("Content-Length", "0")
+                        return self.end_headers()
+                    return self.reply(status, body)
+                if api != "/v1/envelope":
                     return self.reply(404, {"error": "not found"})
-                env = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                env = json.loads(raw)
                 env["node"] = node               # the token, not the body, says who is speaking
                 self.reply(200, hub.handle([env], via="http")[0])
             except (ValueError, HamError) as e:

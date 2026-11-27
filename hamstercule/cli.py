@@ -306,6 +306,12 @@ def cmd_hub(args):
               f"or just this line:\n\n  {join}\n")
         if not args.url:
             print("No --url given, so this member will use the git bus. Add --url http://host:port to offer HTTP.")
+        else:
+            print(f"An agent without a clone can take text-only work (reviews, questions) over MCP instead:\n"
+                  f"  URL     {args.url.rstrip('/')}/mcp\n"
+                  f"  header  Authorization: Bearer {token}\n"
+                  f"  e.g.    claude mcp add --transport http hamstercule {args.url.rstrip('/')}/mcp "
+                  f"--header \"Authorization: Bearer {token}\"\n")
     elif args.action == "revoke":
         if not args.name:
             raise HamError("usage: ham hub revoke NAME")

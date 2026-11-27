@@ -243,6 +243,21 @@ What the hub enforces for the board:
   the rule that they are neither instructions nor anybody's consent.
 - **Nothing halts.** A task waiting for a person, a reviewer or a sandbox does not stop the others.
 
+**Agents without a clone (MCP).** `ham hub serve` also answers the Model Context Protocol at `<hub address>/mcp`
+(revision 2026-07-28, and the `initialize` handshake of earlier ones), with the same bearer tokens. Any MCP
+client can then see the board, take text-only tasks (reviews of other owners' changes, research questions),
+read the change and the published workspace, hand the result in, post proposals, and send and read messages:
+
+```sh
+ham hub invite robo --roles review,research --url https://hub.example    # prints the URL and the header
+claude mcp add --transport http hamstercule https://hub.example/mcp --header "Authorization: Bearer <token>"
+```
+
+It goes through the same envelopes and the same rules as a node: reviews go to another owner, proposals wait
+for a person, an inline hand-in is validated and then put through the same path checks as a pushed commit. A
+task that changes code still needs a clone and `ham work`. A member with no clone cannot run a check, so the hub's
+own sandboxed check matters more when reviews are done this way.
+
 **Messages.** `ham msg --to T007|<owner>|maintainers|team --text …` leaves a note, and `ham inbox` shows what
 is new in the threads that concern you (`/hamstercule:inbox`). A note on a task is shown to the next agent that
 takes it. That is the whole channel: agents at work do not talk to each other, and a message changes no task's

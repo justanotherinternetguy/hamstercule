@@ -55,6 +55,10 @@ of a person's work go to somebody else's node, and the hub can only tell if it k
 
 Invite the owner as a node too if their agents will do tasks: the hub itself never does.
 
+With `--url`, the command also prints how an agent with no clone connects over MCP (`<url>/mcp` and the token as
+a bearer header). Such a member can review other owners' changes and answer research tasks, and nothing else;
+`--roles review,research` says so on the roster.
+
 ## 4. Serve
 
     ham hub serve --port 8790                               # add --host 0.0.0.0 only behind a private network
