@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Set up the Hamstercule harness in the current repository - write the problem statement, choose and freeze the evaluator, score the baseline, seed the ledger. Use when the user wants to start using Hamstercule on a project, competition or long technical task that has no .cogentic/ workspace yet.
+description: Set up the Hamstercule harness in the current repository - write the problem statement, choose and freeze the evaluator, score the baseline, seed the ledger. Use when the user wants to start using Hamstercule on a project, competition or long technical task that has no .hamstercule/ workspace yet.
 argument-hint: "[what to optimise or achieve]"
 ---
 
@@ -10,7 +10,7 @@ Hamstercule runs rounds of independent provers and adversarial verifiers and kee
 ledger. Its guarantees rest on three things you fix now: a complete problem statement, an evaluator no agent can
 change, and a baseline scored by that evaluator. Take care here; every later agent trusts this setup blindly.
 
-`cog` is `${CLAUDE_PLUGIN_ROOT}/bin/cog`. Two worked examples are in `${CLAUDE_PLUGIN_ROOT}/examples/`: a toy
+`ham` is `${CLAUDE_PLUGIN_ROOT}/bin/ham`. Two worked examples are in `${CLAUDE_PLUGIN_ROOT}/examples/`: a toy
 problem with an exact score, and a noisy cross-validated metric.
 
 What the user asked for: `$ARGUMENTS`
@@ -36,11 +36,11 @@ the resources, the current best result and where it lives, and what has already 
 
 ## 3. Create and fill the workspace
 
-1. `cog init --mode <max|min|satisfy> --eval '<command with {artifact}>'`
-2. Write `.cogentic/problem.md`, every section. Agents know nothing else about the problem. Copy rules verbatim
+1. `ham init --mode <max|min|satisfy> --eval '<command with {artifact}>'`
+2. Write `.hamstercule/problem.md`, every section. Agents know nothing else about the problem. Copy rules verbatim
    from the repository's own documents. Always include: never submit, never push, and which files are
    production files that must not be edited in place.
-3. Edit `.cogentic/config.toml`:
+3. Edit `.hamstercule/config.toml`:
    - `eval.protected`: the evaluator, the data it reads, anything that defines the rules.
    - `round.provers`, `budget.rounds`, `budget.calls` (a three-prover round costs about 16 agent calls).
    - `limits`: how long one prover should work, compute included. Longer jobs are started in the background and
@@ -48,8 +48,8 @@ the resources, the current best result and where it lives, and what has already 
    - `round.isolation`: `dir` (provers write only in their own scratch directory; right when large untracked data
      must stay where it is) or `worktree` (each prover gets a git worktree and branch started from the champion's
      code; list untracked data directories under `round.link`).
-4. `cog doctor`, fix what it reports, then `cog freeze`.
-5. `cog baseline <artifact>` on the current best artifact. Check that the score matches what the repository
+4. `ham doctor`, fix what it reports, then `ham freeze`.
+5. `ham baseline <artifact>` on the current best artifact. Check that the score matches what the repository
    believes its score to be. A mismatch means the evaluator or the baseline is not what you think: stop and resolve
    it before going on.
 
@@ -58,7 +58,7 @@ the resources, the current best result and where it lives, and what has already 
 Experiments the repository has already closed should not be repeated. List them for the user with the document and
 numbers behind each, and add the ones the user confirms:
 
-`cog ledger add --kind dead_end --statement '<self-contained statement>' --conditions '<scope>' --evidence '<path>'`
+`ham ledger add --kind dead_end --statement '<self-contained statement>' --conditions '<scope>' --evidence '<path>'`
 
 These entries are recorded as vouched for by the human, so add only what the user confirmed, and only what a
 document in the repository backs with a measurement. Verified facts about the problem go in as `--kind fact`.
@@ -67,7 +67,7 @@ document in the repository backs with a measurement. Verified facts about the pr
 
 Tell the user what you set up: the mode, the evaluator command, the baseline score, the protected files, the
 budget and roughly how many agent calls it allows, and anything the evaluator cannot see. Suggest committing
-`.cogentic/` (its `.gitignore` already leaves out scratch work). Then start the run with the `hamstercule:run` skill
+`.hamstercule/` (its `.gitignore` already leaves out scratch work). Then start the run with the `hamstercule:run` skill
 if the user asked for that, or tell them how. If other people's agents are to work on it too, the next step is the
 `hamstercule:share` skill instead: a shared run needs the evaluator and its data to be obtainable by every member,
 and the candidate artifact to be a file a prover can place in its own slot directory.

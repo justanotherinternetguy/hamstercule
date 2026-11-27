@@ -9,7 +9,7 @@ What is to be achieved, and what "better" means.
 ## Metric and evaluator
 
 How a candidate is scored, what a candidate artifact is (a file or directory, and its format), and what makes one
-invalid. The command agents use to score an artifact is `cog score <artifact>`.
+invalid. The command agents use to score an artifact is `ham score <artifact>`.
 
 ## Current state
 

@@ -1,4 +1,4 @@
-"""Workspace: the on-disk state every Cogentic agent shares (.cogentic/ in the target repo)."""
+"""Workspace: the on-disk state every agent shares (.hamstercule/ in the target repository)."""
 from __future__ import annotations
 
 import contextlib
@@ -13,7 +13,8 @@ import tomllib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-WS = ".cogentic"
+WS = ".hamstercule"
+LEGACY = ".cogentic"   # workspaces made before the rename still open; `ham migrate` converts one
 _GUARD = threading.RLock()  # one mutator at a time per process; flock extends that across processes
 
 DEFAULTS = {
@@ -34,35 +35,43 @@ DEFAULTS = {
 }
 
 
-class CogError(Exception):
+class HamError(Exception):
     pass
 
 
 def find_root(start=None) -> Path:
-    env = os.environ.get("COG_ROOT")
+    env = os.environ.get("HAM_ROOT") or os.environ.get("COG_ROOT")
     if env:
         return Path(env).resolve()
     here = Path(start or os.getcwd()).resolve()
     for d in [here, *here.parents]:
-        if (d / WS / "config.toml").exists():
+        if any((d / name / "config.toml").exists() for name in (WS, LEGACY)):
             return d
-    raise CogError(f"no {WS}/config.toml here or in any parent directory; run `cog init` first")
+    raise HamError(f"no {WS}/config.toml here or in any parent directory; run `ham init` first")
+
+
+def ws_dir(root) -> Path:
+    """The workspace directory of a repository: the current name, or the old one if that is what exists."""
+    root = Path(root)
+    if not (root / WS).exists() and (root / LEGACY / "config.toml").exists():
+        return root / LEGACY
+    return root / WS
 
 
 def load_config(path: Path) -> dict:
     try:
         user = tomllib.loads(path.read_text())
     except (OSError, tomllib.TOMLDecodeError) as e:
-        raise CogError(f"cannot read {path}: {e}")
+        raise HamError(f"cannot read {path}: {e}")
     cfg = {k: dict(v) for k, v in DEFAULTS.items()}
     for section, values in user.items():
         if section not in cfg or not isinstance(values, dict):
-            raise CogError(f"{path}: unknown section [{section}]")
+            raise HamError(f"{path}: unknown section [{section}]")
         cfg[section].update(values)
     if cfg["problem"]["mode"] not in ("max", "min", "satisfy"):
-        raise CogError(f"{path}: problem.mode must be max, min or satisfy")
+        raise HamError(f"{path}: problem.mode must be max, min or satisfy")
     if cfg["round"]["isolation"] not in ("dir", "worktree"):
-        raise CogError(f"{path}: round.isolation must be dir or worktree")
+        raise HamError(f"{path}: round.isolation must be dir or worktree")
     return cfg
 
 
@@ -83,7 +92,8 @@ def fingerprint(path: Path, old: dict | None = None) -> dict:
 class Workspace:
     def __init__(self, root):
         self.root = Path(root).resolve()
-        self.dir = self.root / WS
+        self.dir = ws_dir(self.root)
+        self.legacy = self.dir.name == LEGACY
         self.cfg = load_config(self.dir / "config.toml")
 
     # ---- paths and file io -------------------------------------------------
@@ -175,7 +185,7 @@ class Workspace:
     def state(self) -> dict:
         st = self.read_json(self.p("state.json"))
         if st is None:
-            raise CogError("state.json is missing or corrupt; restore it from git")
+            raise HamError("state.json is missing or corrupt; restore it from git")
         return st
 
     def save_state(self, st):

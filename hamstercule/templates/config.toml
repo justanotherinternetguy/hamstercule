@@ -1,4 +1,4 @@
-# Hamstercule configuration. This file and problem.md are protected: after editing either, run `cog freeze`.
+# Hamstercule configuration. This file and problem.md are protected: after editing either, run `ham freeze`.
 
 [problem]
 name = "{{name}}"
@@ -14,7 +14,7 @@ score_json = ""              # optional: stdout's last JSON line is an object an
 timeout = 900                # seconds
 min_delta = 0.0              # a new champion must beat the old one by more than this (set it to the noise floor)
 # target = 0.0               # optional: stop once the champion reaches this
-copy_champion = true         # keep a copy of each champion artifact under .cogentic/champion/
+copy_champion = true         # keep a copy of each champion artifact under .hamstercule/champion/
 # Files no agent may change: the evaluator, its data, the rules. Globs, relative to the repository root.
 protected = []
 
@@ -43,18 +43,18 @@ verifier_minutes = 20
 # prover = { model = "opus", effort = "high" }
 
 [team]
-# Only used once the run is shared (`cog hub init`).
+# Only used once the run is shared (`ham hub init`).
 # solo_fallback_minutes = 30   # how long a check waits for an independent node before its author's node may take it
 # unclaimed_halt_hours = 48    # a task nobody claims for this long halts the run for a human
 # lease_slack = 2.0            # a lease lasts this many times the role's time limit (never under lease_floor_minutes)
 # lease_floor_minutes = 30
 # max_expiries = 3             # a task abandoned this many times is failed
 # max_file_mb = 20             # largest file a submission may carry
-# poll_seconds = 30            # how often `cog hub serve` reads the git bus
+# poll_seconds = 30            # how often `ham hub serve` reads the git bus
 # setup_cmd = ""               # run in a member's clone when they join (fetch data, build)
 
 [drive]
-# `cog drive` runs every task as a headless `claude -p`. Provers need to run commands unattended, so choose the
+# `ham drive` runs every task as a headless `claude -p`. Provers need to run commands unattended, so choose the
 # permission flags deliberately, e.g. ["--permission-mode", "bypassPermissions"] inside a sandbox.
 claude = "claude"
 args = ["--permission-mode", "acceptEdits"]

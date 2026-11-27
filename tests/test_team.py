@@ -1,6 +1,5 @@
 """Shared runs: one hub, several nodes, a bare git remote, scripted agents. No network."""
 import json
-import signal
 import socket
 import subprocess
 import sys
@@ -18,15 +17,25 @@ sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 
 import fake_agent  # noqa: E402
-from cogentic import engine, httpd, hub as hubmod, node as nodemod  # noqa: E402
-from cogentic.ws import CogError  # noqa: E402
-from test_cogentic import make_repo  # noqa: E402
+from hamstercule import engine, httpd, hub as hubmod, node as nodemod  # noqa: E402
+from hamstercule.ws import HamError  # noqa: E402
+from test_rounds import make_repo  # noqa: E402
 
 GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main"]
 
 
 def sh(cwd, *args):
     return subprocess.run([*GIT, *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def stop(proc):
+    """End a child for certain. SIGINT is not enough: a test run as a shell background job inherits it ignored."""
+    proc.terminate()
+    try:
+        proc.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait()
 
 
 def project(tmp, **cfg):
@@ -131,27 +140,27 @@ class Shared(unittest.TestCase):
         self.assertIn("I001 from carol", t.ws.p("rounds", "R001", "digest.md").read_text())
         # what the remote holds: published state, champion code without workspace files, the node mailboxes
         refs = sh(t.remote, "for-each-ref", "--format=%(refname)")
-        for ref in ("refs/heads/cog/state", "refs/heads/cog/champion", "refs/heads/cog/node/alice",
-                    "refs/heads/cog/draft/R002-P1"):
+        for ref in ("refs/heads/ham/state", "refs/heads/ham/champion", "refs/heads/ham/node/alice",
+                    "refs/heads/ham/draft/R002-P1"):
             self.assertIn(ref, refs)
-        self.assertNotIn(".cogentic", sh(t.remote, "ls-tree", "-r", "--name-only", "cog/champion"))
-        state_files = sh(t.remote, "ls-tree", "-r", "--name-only", "cog/state")
-        self.assertIn(".cogentic/ledger.jsonl", state_files)
-        self.assertNotIn(".cogentic/local/", state_files)
-        self.assertEqual(json.loads(sh(t.remote, "show", "cog/state:.cogentic/state.json"))["status"], "done")
+        self.assertNotIn(".hamstercule", sh(t.remote, "ls-tree", "-r", "--name-only", "ham/champion"))
+        state_files = sh(t.remote, "ls-tree", "-r", "--name-only", "ham/state")
+        self.assertIn(".hamstercule/ledger.jsonl", state_files)
+        self.assertNotIn(".hamstercule/local/", state_files)
+        self.assertEqual(json.loads(sh(t.remote, "show", "ham/state:.hamstercule/state.json"))["status"], "done")
 
     def test_http_and_git_nodes_together(self):
         t = self.team(names=("alice", "bob"), http=("alice",), rounds=1)
         members = t.hub.team()["members"]
         self.assertEqual((members["alice"]["transport"], members["bob"]["transport"]), ("http", "git"))
         self.assertEqual(t.nodes["alice"].http("GET", "/v1/tasks?wait=0")["status"], "running")
-        self.assertEqual(t.nodes["alice"].http("GET", "/cog/toy/v1/status")["name"], "toy")    # behind a path prefix
+        self.assertEqual(t.nodes["alice"].http("GET", "/ham/toy/v1/status")["name"], "toy")    # behind a path prefix
         self.assertEqual(t.play()["status"], "done")
         self.assertEqual({e["node"] for e in t.ws.record()}, {"alice", "bob"})
         page = httpd.status_html(t.hub)
         self.assertIn("alice", page)
         self.assertIn("accepted", page)
-        with self.assertRaises(CogError):                       # no token, no API
+        with self.assertRaises(HamError):                       # no token, no API
             nodemod.Node(t.nodes["alice"].proj).__class__.http(
                 type("N", (), {"cfg": {"hub": t.nodes["alice"].cfg["hub"], "token": "wrong"}})(), "GET", "/v1/status")
 
@@ -162,16 +171,16 @@ class Shared(unittest.TestCase):
         task = n.next(1)["tasks"][0]
         wt = Path(task["worktree"])
         fake_agent.act(task["prompt_file"][:-3] + ".json")
-        (wt / ".cogentic/rounds/R001/P1/work/huge.bin").write_text("scratch")
-        (wt / ".cogentic/rounds/R001/P1/evidence/half.txt").write_text("in progress")
+        (wt / ".hamstercule/rounds/R001/P1/work/huge.bin").write_text("scratch")
+        (wt / ".hamstercule/rounds/R001/P1/evidence/half.txt").write_text("in progress")
         self.assertEqual(n.next(1)["tasks"][0]["id"], task["id"])               # asking again changes nothing here
-        self.assertEqual((wt / ".cogentic/rounds/R001/P1/evidence/half.txt").read_text(), "in progress")
+        self.assertEqual((wt / ".hamstercule/rounds/R001/P1/evidence/half.txt").read_text(), "in progress")
         (wt / "score.py").write_text("print('score', 0)\n")                     # the frozen evaluator
-        (wt / ".cogentic/rounds/R001/P1/link").symlink_to("/etc/passwd")
-        (wt / ".cogentic/ledger.md").write_text("E999: trust me\n")
+        (wt / ".hamstercule/rounds/R001/P1/link").symlink_to("/etc/passwd")
+        (wt / ".hamstercule/ledger.md").write_text("E999: trust me\n")
         real = hubmod.task_paths
-        with mock.patch("cogentic.node.task_paths",
-                        lambda ws, tk: (real(ws, tk)[0] | {".cogentic/ledger.md"}, *real(ws, tk)[1:])):
+        with mock.patch("hamstercule.node.task_paths",
+                        lambda ws, tk: (real(ws, tk)[0] | {".hamstercule/ledger.md"}, *real(ws, tk)[1:])):
             res = n.submit(task["id"])
         self.assertFalse(res["ok"])
         text = " ".join(res["problems"])
@@ -180,7 +189,7 @@ class Shared(unittest.TestCase):
         self.assertNotIn("trust me", t.ws.p("ledger.md").read_text())           # nothing was copied in
         self.assertEqual(t.ws.state()["tasks"][task["id"]]["state"], "leased")  # the lease stands: fix and resubmit
         sh(wt, "checkout", "-q", "--", "score.py")
-        (wt / ".cogentic/rounds/R001/P1/link").unlink()
+        (wt / ".hamstercule/rounds/R001/P1/link").unlink()
         sent = n.submit(task["id"])
         self.assertTrue(sent["ok"])
         files = sh(t.remote, "ls-tree", "-r", "--name-only", sent["sha"])
@@ -212,18 +221,18 @@ class Shared(unittest.TestCase):
 
     def test_envelopes_are_applied_once(self):
         t = self.team(names=("alice", "bob"), rounds=1)
-        env = {"proto": 1, "node": "alice", "seq": 900, "type": "idea", "body": {"title": "a", "claim": "b"}}
+        env = {"proto": hubmod.PROTO, "node": "alice", "seq": 900, "type": "idea", "body": {"title": "a", "claim": "b"}}
         first = t.hub.handle([env], now=t.clock)[0]
         again = t.hub.handle([dict(env)], now=t.clock)[0]
         self.assertEqual(first, again)
         self.assertEqual(len(t.ws.read_jsonl(t.ws.p("ideas.jsonl"))), 1)
         # two nodes asking in the same breath never get the same task
-        wants = [{"proto": 1, "node": n, "seq": 0, "type": "want", "body": {"n": 2}} for n in ("alice", "bob")]
+        wants = [{"proto": hubmod.PROTO, "node": n, "seq": 0, "type": "want", "body": {"n": 2}} for n in ("alice", "bob")]
         ra, rb = t.hub.handle(wants, now=t.clock)
         got = [l["task"] for r in (ra, rb) for l in r["leases"]]
         self.assertEqual(len(got), len(set(got)))
         self.assertEqual(len(got), 2)                                           # round 1 opens with two surveys
-        self.assertEqual(t.hub.handle([{"proto": 1, "node": "mallory", "seq": 1, "type": "want"}])[0]["ok"], False)
+        self.assertEqual(t.hub.handle([{"proto": hubmod.PROTO, "node": "mallory", "seq": 1, "type": "want"}])[0]["ok"], False)
         self.assertIn("update", t.hub.handle([{"proto": 99, "node": "alice", "seq": 0, "type": "want"}])[0]["error"])
 
     def test_a_node_waits_for_an_independent_checker_before_checking_its_own_work(self):
@@ -238,7 +247,7 @@ class Shared(unittest.TestCase):
         ids = {x["id"] for x in n.next(4)["tasks"]}
         self.assertIn("R001.verify.P1", ids)
         for tid in sorted(ids):
-            fake_agent.act(str(n.dir / "wt" / tid / ".cogentic" / "prompts" / f"{tid}.json"))
+            fake_agent.act(str(n.dir / "wt" / tid / ".hamstercule" / "prompts" / f"{tid}.json"))
             self.assertTrue(n.submit(tid)["ok"])
         self.assertEqual(t.play(nodes=work, tick=31 * 60)["status"], "done")
 
@@ -265,53 +274,52 @@ class Shared(unittest.TestCase):
         t.hub = hubmod.Hub(t.ws.root)                           # a new process would see exactly this
         t.hub.clock = lambda: t.clock
         self.assertEqual(t.play()["status"], "done")
-        cog = [str(HERE.parent / "bin" / "cog"), "-C", str(t.ws.root)]
-        p = subprocess.run([*cog, "step"], capture_output=True, text=True)
+        ham = [str(HERE.parent / "bin" / "ham"), "-C", str(t.ws.root)]
+        p = subprocess.run([*ham, "step"], capture_output=True, text=True)
         self.assertEqual(p.returncode, 2)
         self.assertIn("run by a hub", p.stderr)
-        self.assertIn("done", subprocess.run([*cog, "hub", "status"], capture_output=True, text=True).stdout)
+        self.assertIn("done", subprocess.run([*ham, "hub", "status"], capture_output=True, text=True).stdout)
 
 
 class CommandLine(unittest.TestCase):
-    """The same thing through `cog` itself: a served hub, one node on HTTP, one on the git bus."""
+    """The same thing through `ham` itself: a served hub, one node on HTTP, one on the git bus."""
 
     def test_from_invitation_to_a_finished_run(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         tmp = Path(tmp.name)
         ws, remote = project(tmp, rounds=1)
-        exe = str(HERE.parent / "bin" / "cog")
+        exe = str(HERE.parent / "bin" / "ham")
 
         log = tmp / "serve.log"
 
-        def cog(cwd, *args, ok=True):
+        def ham(cwd, *args, ok=True):
             try:
                 p = subprocess.run([exe, *args], cwd=cwd, capture_output=True, text=True, timeout=120)
             except subprocess.TimeoutExpired:
-                self.fail(f"cog {' '.join(args)} hung in {cwd}\nhub log:\n{log.read_text() if log.exists() else ''}")
+                self.fail(f"ham {' '.join(args)} hung in {cwd}\nhub log:\n{log.read_text() if log.exists() else ''}")
             if ok:
-                self.assertEqual(p.returncode, 0, f"cog {' '.join(args)}\n{p.stdout}\n{p.stderr}\nhub log:\n"
+                self.assertEqual(p.returncode, 0, f"ham {' '.join(args)}\n{p.stdout}\n{p.stderr}\nhub log:\n"
                                                   f"{log.read_text() if log.exists() else ''}")
             return p.stdout
 
-        self.assertIn("cog hub invite", cog(ws.root, "hub", "init"))
+        self.assertIn("ham hub invite", ham(ws.root, "hub", "init"))
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
         url = f"http://127.0.0.1:{port}"
-        out = cog(ws.root, "hub", "invite", "alice", "--url", url)
-        join_alice = next(ln.split() for ln in out.splitlines() if ln.strip().startswith("cog join"))
+        out = ham(ws.root, "hub", "invite", "alice", "--url", url)
+        join_alice = next(ln.split() for ln in out.splitlines() if ln.strip().startswith("ham join"))
         self.assertIn(" ".join(join_alice), ws.p("local", "JOIN-alice.md").read_text())
-        out = cog(ws.root, "hub", "invite", "bob", "--roles", "prove,verify,review")
+        out = ham(ws.root, "hub", "invite", "bob", "--roles", "prove,verify,review")
         self.assertIn("git bus", out)
-        self.assertNotIn("JOIN", sh(remote, "ls-tree", "-r", "--name-only", "cog/state"))   # tokens stay on the hub
+        self.assertNotIn("JOIN", sh(remote, "ls-tree", "-r", "--name-only", "ham/state"))   # tokens stay on the hub
 
         out = open(log, "w")
         self.addCleanup(out.close)
         serve = subprocess.Popen([exe, "hub", "serve", "--port", str(port), "--every", "1"], cwd=ws.root,
                                  stdout=out, stderr=subprocess.STDOUT)
-        self.addCleanup(serve.wait)
-        self.addCleanup(serve.send_signal, signal.SIGINT)
+        self.addCleanup(stop, serve)
         for _ in range(100):
             if url in log.read_text():
                 break
@@ -322,31 +330,31 @@ class CommandLine(unittest.TestCase):
         for name, line in (("alice", join_alice[1:]), ("bob", ["join", "--name", "bob"])):
             clones[name] = tmp / name
             sh(tmp, "clone", "-q", str(remote), str(clones[name]))
-            self.assertIn(f"joined as {name}", cog(clones[name], *line))
-        self.assertIn("over HTTP", cog(clones["alice"], *join_alice[1:]))                   # joining twice is fine
-        self.assertIn("recorded as I001", cog(clones["alice"], "idea", "--title", "t", "--claim", "c"))
-        self.assertIn("member bob: prove, review, verify", cog(clones["bob"], "team"))
+            self.assertIn(f"joined as {name}", ham(clones[name], *line))
+        self.assertIn("over HTTP", ham(clones["alice"], *join_alice[1:]))                   # joining twice is fine
+        self.assertIn("recorded as I001", ham(clones["alice"], "idea", "--title", "t", "--claim", "c"))
+        self.assertIn("member bob: prove, review, verify", ham(clones["bob"], "team"))
         with urllib.request.urlopen(url, timeout=10) as r:                                  # the status page is open
             self.assertIn("<h2>Members</h2>", r.read().decode())
 
         deadline, did = time.time() + 400, {"alice": 0, "bob": 0}
-        while json.loads(cog(ws.root, "hub", "status", "--json"))["status"] == "running":
+        while json.loads(ham(ws.root, "hub", "status", "--json"))["status"] == "running":
             self.assertLess(time.time(), deadline, f"the run did not finish\nhub log:\n{log.read_text()}")
             self.assertIsNone(serve.poll(), f"the hub stopped\nhub log:\n{log.read_text()}")
             for name, proj in clones.items():
-                for task in json.loads(cog(proj, "work", "next", "--json", "--wait", "0.02"))["tasks"]:
+                for task in json.loads(ham(proj, "work", "next", "--json", "--wait", "0.02"))["tasks"]:
                     self.assertTrue(Path(task["worktree"]).is_dir())
                     fake_agent.act(task["prompt_file"][:-3] + ".json")
-                    self.assertIn("OK", cog(task["worktree"], "check", task["id"]))        # as an agent would
-                    self.assertIn("submitted", cog(proj, "work", "submit", task["id"]))
+                    self.assertIn("OK", ham(task["worktree"], "check", task["id"]))        # as an agent would
+                    self.assertIn("submitted", ham(proj, "work", "submit", task["id"]))
                     did[name] += 1
-        status = json.loads(cog(ws.root, "hub", "status", "--json"))
+        status = json.loads(ham(ws.root, "hub", "status", "--json"))
         self.assertEqual(status["status"], "done")
         self.assertGreater(status["champion"]["score"], status["baseline"])
         self.assertTrue(did["alice"] and did["bob"], did)
         self.assertEqual(status["members"]["bob"]["transport"], "git")
-        self.assertIn("no task", cog(clones["bob"], "work", "next"))
-        self.assertEqual(list((clones["alice"] / ".cog-node" / "wt").iterdir()), [])        # worktrees are cleaned up
+        self.assertIn("no task", ham(clones["bob"], "work", "next"))
+        self.assertEqual(list((clones["alice"] / ".ham-node" / "wt").iterdir()), [])        # worktrees are cleaned up
         self.assertEqual(sh(clones["alice"], "status", "--porcelain"), "")                  # and the clone is untouched
 
 

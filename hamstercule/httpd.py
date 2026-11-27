@@ -13,7 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 from . import engine, render
-from .ws import CogError
+from .ws import HamError
 
 
 def status_json(hub) -> dict:
@@ -131,7 +131,7 @@ def make_handler(hub):
                                  and hub.eligible(st, team, node, t, r, now)],
                         "mine": [t for t, r in tasks.items() if r["state"] == "leased" and r["node"] == node]})
                 self.reply(404, {"error": "not found"})
-            except CogError as e:
+            except HamError as e:
                 self.reply(500, {"error": str(e)})
 
         def do_POST(self):
@@ -144,7 +144,7 @@ def make_handler(hub):
                 env = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
                 env["node"] = node               # the token, not the body, says who is speaking
                 self.reply(200, hub.handle([env])[0])
-            except (ValueError, CogError) as e:
+            except (ValueError, HamError) as e:
                 self.reply(400, {"error": str(e)})
     return Handler
 

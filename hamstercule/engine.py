@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import gate, render
-from .ws import CogError, Workspace
+from .ws import WS, HamError, Workspace
 
 ROUND_PHASES = ["survey", "plan", "literature", "brief", "prove", "verify", "audit", "ledger_verify", "advise"]
 FINAL_PHASES = ["compare", "write", "final_audit"]
@@ -519,7 +519,7 @@ def exit_reviews(ws, st):
 
 def make_worktree(ws, st, name):
     """A git worktree on its own branch, started from the champion's branch, with data dirs linked in."""
-    wt, branch = ws.p("wt", name), f"cog/{name}"
+    wt, branch = ws.p("wt", name), f"ham/{name}"
     if wt.exists():
         return wt, branch
     base = (st.get("champion") or {}).get("branch") or "HEAD"
@@ -540,7 +540,7 @@ def exit_plan(ws, st):
     r, rd = st["round"], rdir(ws, st["round"])
     if f"{rid(r)}.plan" in st["failed"]:
         halt(ws, st, f"no valid plan for round {r}; write {rd / 'plan.json'} by hand (see the prompt in "
-                     f"{ws.p('prompts', rid(r) + '.plan.md')}), then run `cog resume`")
+                     f"{ws.p('prompts', rid(r) + '.plan.md')}), then run `ham resume`")
         return None
     plan = ws.read_json(rd / "plan.json")
     dirs = ws.directions()
@@ -748,7 +748,7 @@ def exit_advise(ws, st):
 
 
 def budget(ws, st) -> dict:
-    """The live budget: config.toml plus whatever `cog extend` added."""
+    """The live budget: config.toml plus whatever `ham extend` added."""
     b, x = ws.cfg["budget"], st.get("extra", {})
     return {"rounds": b["rounds"] + x.get("rounds", 0), "calls": b["calls"] + x.get("calls", 0)}
 
@@ -859,7 +859,7 @@ def step(ws: Workspace, peek=False, settle=True, now=None) -> dict:
         if isinstance(out, dict):
             return out
         run_gates(ws, out)   # outside the lock; the next pass finds gate.json and moves on
-    raise CogError("step() did not settle; state.json is inconsistent")
+    raise HamError("step() did not settle; state.json is inconsistent")
 
 
 def _step_locked(ws, peek, settle, now):
@@ -868,13 +868,13 @@ def _step_locked(ws, peek, settle, now):
     if st["status"] in ("done", "halted"):
         return view(ws, st)
     if not ws.p("frozen.json").exists():
-        raise CogError("the evaluator is not frozen yet: review config.toml and problem.md, then run `cog freeze`")
+        raise HamError("the evaluator is not frozen yet: review config.toml and problem.md, then run `ham freeze`")
     retries = int(ws.cfg["round"]["retries"])
     for _ in range(64):
         bad = ws.tampered()
         if bad:
-            halt(ws, st, "protected files changed since `cog freeze`: " + "; ".join(bad[:8]) +
-                 ". If the change is yours, run `cog freeze` then `cog resume`; otherwise restore the files.")
+            halt(ws, st, "protected files changed since `ham freeze`: " + "; ".join(bad[:8]) +
+                 ". If the change is yours, run `ham freeze` then `ham resume`; otherwise restore the files.")
             if not peek:
                 ws.save_state(st)
             return view(ws, st)
@@ -899,7 +899,7 @@ def _step_locked(ws, peek, settle, now):
             ids = [{"id": t.id, "role": t.role, "attempt": st["issued"].get(t.id, 0),
                     "problems": errs[:5]} for t, errs in pending]
             return view(ws, st, ids, "peek only: nothing was issued or advanced" if pending or waiting
-                        else "phase is complete; `cog step` will advance", waiting)
+                        else "phase is complete; `ham step` will advance", waiting)
         issued = []
         for t, errs in pending:
             if st["issued"].get(t.id, 0) <= retries:
@@ -927,16 +927,16 @@ def _step_locked(ws, peek, settle, now):
         ws.save_state(st)
         if st["status"] != "running":
             return view(ws, st)
-    raise CogError("step() did not settle; state.json is inconsistent")
+    raise HamError("step() did not settle; state.json is inconsistent")
 
 
 # --------------------------------------------------------------------------- setup and human controls
 
 def init(root, name, mode, eval_cmd) -> Workspace:
     root = Path(root).resolve()
-    d = root / ".cogentic"
+    d = root / WS
     if (d / "config.toml").exists():
-        raise CogError(f"{d} already exists")
+        raise HamError(f"{d} already exists")
     for sub in ("rounds", "literature", "standing", "prompts", "final"):
         (d / sub).mkdir(parents=True, exist_ok=True)
     tpl = render.HERE / "templates"
@@ -965,10 +965,10 @@ def set_baseline(ws, artifact) -> dict:
     st = ws.state()
     res = gate.run_eval(ws, artifact)
     if not res["ok"]:
-        raise CogError(f"baseline failed the gate: {res.get('error')}\n{res.get('stdout_tail', '')}{res.get('stderr_tail', '')}")
+        raise HamError(f"baseline failed the gate: {res.get('error')}\n{res.get('stdout_tail', '')}{res.get('stderr_tail', '')}")
     champ = st.get("champion")
     if champ and not gate.better(res["score"], champ["score"], ws.cfg["problem"]["mode"]):
-        raise CogError(f"baseline scores {res['score']}, which does not beat the current champion {champ['score']}")
+        raise HamError(f"baseline scores {res['score']}, which does not beat the current champion {champ['score']}")
     stored = gate.store_copy(ws, resolve(ws, artifact), "baseline") if ws.cfg["eval"]["copy_champion"] else None
     st["champion"] = {"score": res["score"], "artifact": ws.rel(artifact), "stored": ws.rel(stored),
                       "source": "baseline", "round": 0, "branch": None, "previous": (champ or {}).get("score")}
@@ -984,7 +984,7 @@ def ledger_add(ws, kind, statement, conditions, evidence, excludes=()) -> str:
     dirs = ws.directions()
     for d in excludes:
         if d not in dirs:
-            raise CogError(f"unknown direction {d}")
+            raise HamError(f"unknown direction {d}")
     eid = next_id("E", [e["id"] for e in ws.ledger()])
     ws.append_jsonl(ws.p("ledger.jsonl"), {
         "id": eid, "kind": kind, "statement": statement, "conditions": conditions, "evidence": list(evidence),
@@ -1018,7 +1018,7 @@ def extend(ws, rounds=0, calls=0):
     st["extra"]["calls"] += calls
     if st["status"] == "done" or st["phase"] in FINAL_PHASES:
         if stop_reason(ws, {**st, "stop": False, "solved": False}):
-            raise CogError("still over budget or at target after extending; add more rounds/calls")
+            raise HamError("still over budget or at target after extending; add more rounds/calls")
         st.update(status="running", phase="plan", round=st["round"] + 1, stop=False, solved=False, final_try=1)
         archive = ws.p("final", f"upto-{rid(st['round'] - 1)}")
         if ws.p("final").exists() and not archive.exists():
@@ -1037,14 +1037,14 @@ def extend(ws, rounds=0, calls=0):
 def resume(ws):
     st = ws.state()
     if st["status"] != "halted":
-        raise CogError(f"the run is {st['status']}, not halted")
+        raise HamError(f"the run is {st['status']}, not halted")
     r = st["round"]
     tid = f"{rid(r)}.plan"
     if st["phase"] == "plan" and tid in st["failed"]:
         t = tasks_for(ws, st)[0]
         errs = t.check(ws, st, t)
         if errs:
-            raise CogError("plan.json is still not valid:\n  " + "\n  ".join(errs))
+            raise HamError("plan.json is still not valid:\n  " + "\n  ".join(errs))
         st["failed"].remove(tid)
     st["status"] = "running"
     st.pop("halt_reason", None)

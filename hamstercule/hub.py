@@ -4,12 +4,12 @@ One hub process owns the workspace. Nodes (people's agents) ask it for tasks, do
 worktrees, and push commits. The hub leases tasks, validates what comes back against a per-task path allow-list,
 copies the outputs into the workspace, runs the gate, and publishes the state. It never runs a model.
 
-Refs on the shared remote, all under refs/heads/cog/ so branch rules can protect them:
-  cog/state                 hub only: the workspace (.cogentic/), one commit per change
-  cog/champion              hub only: the champion's code, without workspace files
-  cog/draft/<R>-<P>         hub only: the validated submission of a prover, for verifiers to start from
-  cog/node/<name>           that node: its mailbox, a single commit of pending envelopes (git bus)
-  cog/sub/<name>/<task>.<n> that node: a submission, commits on top of the lease's base
+Refs on the shared remote, all under refs/heads/ham/ so branch rules can protect them:
+  ham/state                 hub only: the workspace (.hamstercule/), one commit per change
+  ham/champion              hub only: the champion's code, without workspace files
+  ham/draft/<R>-<P>         hub only: the validated submission of a prover, for verifiers to start from
+  ham/node/<name>           that node: its mailbox, a single commit of pending envelopes (git bus)
+  ham/sub/<name>/<task>.<n> that node: a submission, commits on top of the lease's base
 """
 from __future__ import annotations
 
@@ -24,23 +24,23 @@ import time
 from pathlib import Path
 
 from . import engine
-from .ws import CogError, Workspace
+from .ws import HamError, Workspace
 
-PROTO = 1
-STATE, CHAMPION = "refs/heads/cog/state", "refs/heads/cog/champion"
+PROTO = 2    # 2: refs under ham/, workspace published as .hamstercule/
+STATE, CHAMPION = "refs/heads/ham/state", "refs/heads/ham/champion"
 UNPUBLISHED = ("local", "wt", "logs", "sub", ".lock")
 MEMBER_ROLES = ("plan", "prove", "verify", "review")
 ROLE_OF = {"planner": "plan", "prover": "prove", "verifier": "verify", "panel": "verify", "ledger_verifier": "verify",
            "reviewer": "review", "summarizer": "review", "auditor": "review", "advisor": "review",
            "comparator": "review", "writer": "review", "final_auditor": "review"}
-IDENT = {"GIT_AUTHOR_NAME": "cog", "GIT_AUTHOR_EMAIL": "cog@localhost",
-         "GIT_COMMITTER_NAME": "cog", "GIT_COMMITTER_EMAIL": "cog@localhost"}
+IDENT = {"GIT_AUTHOR_NAME": "ham", "GIT_AUTHOR_EMAIL": "ham@localhost",
+         "GIT_COMMITTER_NAME": "ham", "GIT_COMMITTER_EMAIL": "ham@localhost"}
 
 
 def git(cwd, *args, check=True, env=None, binary=False):
     p = subprocess.run(["git", *args], cwd=cwd, capture_output=True, env={**os.environ, **(env or {})})
     if check and p.returncode:
-        raise CogError(f"git {' '.join(args[:3])} failed: {p.stderr.decode(errors='replace').strip()[-400:]}")
+        raise HamError(f"git {' '.join(args[:3])} failed: {p.stderr.decode(errors='replace').strip()[-400:]}")
     return p.stdout if binary else p.stdout.decode(errors="replace").strip()
 
 
@@ -49,11 +49,11 @@ def rev(cwd, name):
 
 
 def strip_workspace(cwd, sha, parent, message, index) -> str:
-    """A commit with sha's tree minus .cogentic/: code and workspace state never share a commit."""
+    """A commit with sha's tree minus .hamstercule/: code and workspace state never share a commit."""
     env = {"GIT_INDEX_FILE": str(index), **IDENT}
     Path(index).unlink(missing_ok=True)
     git(cwd, "read-tree", sha, env=env)
-    git(cwd, "rm", "-r", "-q", "--cached", "--ignore-unmatch", "--", ".cogentic", env=env)
+    git(cwd, "rm", "-r", "-q", "--cached", "--ignore-unmatch", "--", ".hamstercule", env=env)
     tree = git(cwd, "write-tree", env=env)
     if parent and git(cwd, "rev-parse", f"{parent}^{{tree}}") == tree:
         return parent
@@ -86,7 +86,10 @@ class Hub:
         self.clock = lambda: int(time.time())   # the only clock that decides lease expiry; tests replace it
         self.pushed, self.push_error = None, ""
         if self.ws.team() is None:
-            raise CogError("this workspace has no team: run `cog hub init` first")
+            raise HamError("this workspace has no team: run `ham hub init` first")
+        if self.ws.legacy:
+            raise HamError("this shared run was started before the rename to .hamstercule/ and ham/ refs: finish it "
+                           "with the release that started it, or start a new shared run")
 
     # ---- roster and secrets ------------------------------------------------
     def team(self) -> dict:
@@ -100,10 +103,10 @@ class Hub:
 
     def invite(self, name, roles, maintainer=False, remote=None) -> str:
         if not name.replace("-", "").isalnum():
-            raise CogError("a node name is letters, digits and dashes")
+            raise HamError("a node name is letters, digits and dashes")
         bad = [r for r in roles if r not in MEMBER_ROLES]
         if bad:
-            raise CogError(f"unknown role(s) {', '.join(bad)}; roles are {', '.join(MEMBER_ROLES)}")
+            raise HamError(f"unknown role(s) {', '.join(bad)}; roles are {', '.join(MEMBER_ROLES)}")
         with self.ws.lock():
             team = self.team()
             team["members"][name] = {**team["members"].get(name, {}), "roles": sorted(roles),
@@ -177,7 +180,7 @@ class Hub:
                  and now - r.get("opened", now) > self.cfg("unclaimed_halt_hours") * 3600]
         if stale and st["status"] == "running":
             engine.halt(self.ws, st, f"no node has claimed {', '.join(stale[:5])} for "
-                                     f"{self.cfg('unclaimed_halt_hours')} hours; `cog resume` once nodes are back")
+                                     f"{self.cfg('unclaimed_halt_hours')} hours; `ham resume` once nodes are back")
 
     # ---- envelopes ---------------------------------------------------------
     def apply(self, st, team, env, now) -> dict:
@@ -185,7 +188,7 @@ class Hub:
         node, seq = env.get("node"), int(env.get("seq") or 0)
         m = team["members"].get(node)
         if m is None:
-            return {"ok": False, "error": "unknown node: ask a maintainer to run `cog hub invite`"}
+            return {"ok": False, "error": "unknown node: ask a maintainer to run `ham hub invite`"}
         if env.get("proto") != PROTO:
             return {"ok": False, "error": f"protocol {env.get('proto')} is not {PROTO}: update hamstercule"}
         box = self.ws.read_json(self.ws.p("outbox", f"{node}.json"), {"acked": 0, "replies": {}})
@@ -204,7 +207,7 @@ class Hub:
 
     def on_register(self, st, team, node, body, now):
         frozen = self.ws.read_json(self.ws.p("frozen.json"), {})
-        want = {p: f.get("sha") for p, f in frozen.items() if not p.startswith(".cogentic/")}
+        want = {p: f.get("sha") for p, f in frozen.items() if not p.startswith(".hamstercule/")}
         got = body.get("hashes") or {}
         wrong = sorted(p for p, sha in want.items() if got.get(p) != sha)
         team["members"][node].update(qualified=not wrong, transport=body.get("transport"), agent=body.get("agent"),
@@ -228,7 +231,7 @@ class Hub:
         reason = ""
         if not leases:
             m = team["members"][node]
-            reason = ("this node is not qualified: run `cog join` again" if not m.get("qualified") else
+            reason = ("this node is not qualified: run `ham join` again" if not m.get("qualified") else
                       f"the run is {st['status']}" if st["status"] != "running" else
                       "no open task matches this node's roles right now")
         return {"ok": True, "leases": leases, "reason": reason, "status": st["status"],
@@ -259,7 +262,7 @@ class Hub:
             return {"ok": False, "error": "the submission was refused", "problems": errors[:20]}
         rec.update(state="submitted", node=node, sub=sha, until=0)
         if task.role == "prover":
-            git(self.root, "update-ref", f"refs/heads/cog/draft/{tid[:4]}-{task.ctx['slot']['slot']}", sha)
+            git(self.root, "update-ref", f"refs/heads/ham/draft/{tid[:4]}-{task.ctx['slot']['slot']}", sha)
         self.ws.event("submitted", task=tid, node=node, sha=sha)
         return {"ok": True}
 
@@ -290,7 +293,7 @@ class Hub:
         fields = raw.split("\0")
         for meta, path in zip(fields[0::2], fields[1::2]):
             _, mode, _, blob, status = meta.lstrip(":").split()
-            inside = path.startswith(".cogentic/")
+            inside = path.startswith(".hamstercule/")
             if mode in ("120000", "160000"):
                 errors.append(f"{path}: symlinks and submodules are not accepted")
             elif inside and not (path in files or any(path.startswith(p) for p in prefixes)):
@@ -310,7 +313,7 @@ class Hub:
             claim = next((b for p, b in take if p == self.ws.rel(task.outputs["claim"])), None)
             try:
                 art = (json.loads(git(self.root, "cat-file", "blob", claim)).get("candidate") or {}).get("artifact")
-            except (ValueError, CogError, AttributeError):
+            except (ValueError, HamError, AttributeError):
                 art = None
             if art and not str(art).startswith(task.ctx["slot"]["dir"] + "/"):
                 errors.append(f"candidate.artifact must be under {task.ctx['slot']['dir']}/ in a shared run, "
@@ -336,14 +339,14 @@ class Hub:
         names = [node] if node else list(team["members"])
         forks = [n for n in names if team["members"][n].get("remote")]
         if len(forks) < len(names):
-            git(self.root, "fetch", "-q", "--no-tags", shared, "+refs/heads/cog/node/*:refs/cog/mail/*",
-                "+refs/heads/cog/sub/*:refs/cog/in/*", check=False)
+            git(self.root, "fetch", "-q", "--no-tags", shared, "+refs/heads/ham/node/*:refs/ham/mail/*",
+                "+refs/heads/ham/sub/*:refs/ham/in/*", check=False)
         for name in forks:      # a fork speaks only for its owner
             remote = team["members"][name]["remote"]
             git(self.root, "fetch", "-q", "--no-tags", remote,
-                f"+refs/heads/cog/sub/{name}/*:refs/cog/in/{name}/*", check=False)
+                f"+refs/heads/ham/sub/{name}/*:refs/ham/in/{name}/*", check=False)
             git(self.root, "fetch", "-q", "--no-tags", remote,
-                f"+refs/heads/cog/node/{name}:refs/cog/mail/{name}", check=False)
+                f"+refs/heads/ham/node/{name}:refs/ham/mail/{name}", check=False)
 
     def mailbox(self, team) -> tuple[list, dict]:
         """Envelopes waiting in the nodes' git mailboxes, and the marks to save once they have been applied.
@@ -351,21 +354,21 @@ class Hub:
         self.fetch_from(team)
         seen = self.ws.read_json(self.ws.p("local", "mail_seen.json"), {})
         envs = []
-        for line in git(self.root, "for-each-ref", "--format=%(refname) %(objectname)", "refs/cog/mail/").splitlines():
+        for line in git(self.root, "for-each-ref", "--format=%(refname) %(objectname)", "refs/ham/mail/").splitlines():
             ref, sha = line.split()
             node = ref.rsplit("/", 1)[-1]
             if seen.get(node) == sha or node not in team["members"]:
                 continue
             try:
                 box = json.loads(git(self.root, "show", f"{sha}:mailbox.json"))
-            except (ValueError, CogError):
+            except (ValueError, HamError):
                 continue
             envs += [{**e, "node": node} for e in box if isinstance(e, dict)]
             seen[node] = sha
         return sorted(envs, key=lambda e: int(e.get("seq") or 0)), seen
 
     def publish(self, st, push=True):
-        """Commit the workspace to cog/state, move cog/champion if the champion changed, push both."""
+        """Commit the workspace to ham/state, move ham/champion if the champion changed, push both."""
         index = self.ws.p("local", "index")
         index.parent.mkdir(parents=True, exist_ok=True)
         champ = st.get("champion") or {}
@@ -377,8 +380,8 @@ class Hub:
             self.ws.save_state(st)
         env = {"GIT_INDEX_FILE": str(index), **IDENT}
         index.unlink(missing_ok=True)
-        git(self.root, "add", "-f", "-A", "--", ".cogentic",
-            *[f":(exclude).cogentic/{x}" for x in UNPUBLISHED], ":(exclude)*.tmp", env=env)
+        git(self.root, "add", "-f", "-A", "--", ".hamstercule",
+            *[f":(exclude).hamstercule/{x}" for x in UNPUBLISHED], ":(exclude)*.tmp", env=env)
         tree, parent = git(self.root, "write-tree", env=env), rev(self.root, STATE)
         if not parent or git(self.root, "rev-parse", f"{parent}^{{tree}}") != tree:
             commit = git(self.root, "commit-tree", tree, *(["-p", parent] if parent else []), "-m",
@@ -392,15 +395,15 @@ class Hub:
         """Send the hub's refs to the shared remote, if they moved. A failure is recorded, not raised: the run
         goes on locally and the next cycle tries again, but nodes see nothing new until it succeeds."""
         refs = git(self.root, "for-each-ref", "--format=%(refname) %(objectname)", STATE, CHAMPION,
-                   "refs/heads/cog/draft/")
+                   "refs/heads/ham/draft/")
         if refs == self.pushed:
             return
         try:
             git(self.root, "push", "-q", "--force", self.team().get("remote") or "origin",
-                "refs/heads/cog/state:refs/heads/cog/state", "refs/heads/cog/champion:refs/heads/cog/champion",
-                "refs/heads/cog/draft/*:refs/heads/cog/draft/*")
+                "refs/heads/ham/state:refs/heads/ham/state", "refs/heads/ham/champion:refs/heads/ham/champion",
+                "refs/heads/ham/draft/*:refs/heads/ham/draft/*")
             self.pushed, error = refs, ""
-        except CogError as e:
+        except HamError as e:
             error = str(e)
         if error != self.push_error:
             self.ws.event("push_failed" if error else "push_recovered", error=error)
@@ -453,13 +456,15 @@ class Hub:
 def init(root, remote="origin", base="HEAD") -> Hub:
     """Turn a set-up workspace into a shared run: roster, champion code branch, first published state."""
     ws = Workspace(root)
+    if ws.legacy:
+        raise HamError("this workspace uses the old .cogentic/ layout: run `ham migrate` before sharing it")
     if ws.team() is not None:
-        raise CogError("this workspace already has a team")
+        raise HamError("this workspace already has a team")
     if not ws.p("frozen.json").exists():
-        raise CogError("set the run up first: `cog doctor`, `cog freeze`, `cog baseline`")
+        raise HamError("set the run up first: `ham doctor`, `ham freeze`, `ham baseline`")
     sha = rev(ws.root, base)
     if sha is None:
-        raise CogError(f"{base} is not a commit; commit the project before sharing it")
+        raise HamError(f"{base} is not a commit; commit the project before sharing it")
     with ws.lock():
         ws.write_json(ws.p("team.json"), {"proto": PROTO, "remote": remote, "members": {}})
         ws.p("local").mkdir(exist_ok=True)

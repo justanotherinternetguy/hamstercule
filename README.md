@@ -2,7 +2,7 @@
 
 A multi-agent harness for work that is too long and too easy to get wrong for one agent: research problems,
 hill-climbing a score, Kaggle-style competitions, optimisation, any task where progress is a sequence of claims
-that can be checked. It runs inside Claude Code as a plugin, and its `cog` CLI works with any agent that can read a
+that can be checked. It runs inside Claude Code as a plugin, and its `ham` CLI works with any agent that can read a
 file and run a command.
 
 The design follows Cogentic (Cai, Gupta, Jiang, Liaw, Mehta, Velegkas and Wang, "Cogentic: Multi-Agent
@@ -25,20 +25,24 @@ claude plugin marketplace add justanotherinternetguy/hamstercule
 claude plugin install hamstercule@hamstercule
 ```
 
-To put `cog` on your PATH, symlink `bin/cog` from a clone of this repository. Every agent finishes by running
-`cog check <task>`, so if your sessions prompt for Bash commands, allow `cog` in the target repository's settings.
+To put `ham` on your PATH, symlink `bin/ham` from a clone of this repository. Every agent finishes by running
+`ham check <task>`, so if your sessions prompt for Bash commands, allow `ham` in the target repository's settings.
 To run from a clone without installing: `claude --plugin-dir /path/to/hamstercule`.
+
+Earlier releases called the command `cog`, the workspace `.cogentic/` and the git refs `cog/*`. `cog` still works
+as an alias for one release, a workspace under the old name still opens, and `ham migrate` converts one in place
+(solo runs; a shared run is finished with the release that started it).
 
 ## Use
 
 In the repository you want to work on:
 
-1. `/hamstercule:setup` — Claude reads the repository, writes `.cogentic/problem.md`, picks and freezes the
+1. `/hamstercule:setup` — Claude reads the repository, writes `.hamstercule/problem.md`, picks and freezes the
    evaluator, scores the baseline, and seeds the ledger with what you confirm is already closed.
 2. `/hamstercule:run` — Claude orchestrates rounds until the budget ends, with an update after each round.
    `/hamstercule:run workflow` runs the same rounds in the background through a Workflow script;
-   `/hamstercule:run headless` runs them as `claude -p` processes (`cog drive`).
-3. `cog status`, `cog record`, `cog ledger` to look; `cog extend --rounds 4` to keep climbing; `cog stop` to wrap up.
+   `/hamstercule:run headless` runs them as `claude -p` processes (`ham drive`).
+3. `ham status`, `ham record`, `ham ledger` to look; `ham extend --rounds 4` to keep climbing; `ham stop` to wrap up.
 
 To work on one run with other people's agents, see [Shared runs](#shared-runs).
 
@@ -66,7 +70,7 @@ against the ledger. A rejected report is rewritten once.
 
 ## What the harness enforces in code
 
-These are rules of `cog`, not requests in a prompt.
+These are rules of `ham`, not requests in a prompt.
 
 - **Acceptance.** A draft is accepted only if every solo verifier accepts, the panel verifier accepts, and its
   candidate (if any) passes the gate. A verdict of accept with a fatal or major objection is refused as malformed.
@@ -75,22 +79,22 @@ These are rules of `cog`, not requests in a prompt.
 - **The champion never regresses.** It changes only to an accepted candidate whose gate score beats it by more
   than `eval.min_delta`.
 - **The evaluator is frozen.** The evaluator, its data, `config.toml` and `problem.md` are fingerprinted by
-  `cog freeze`. Any change halts the run until a human re-freezes.
+  `ham freeze`. Any change halts the run until a human re-freezes.
 - **The ledger has one door.** Entries come from the auditor, re-verified in isolation, or from the human
-  (`cog ledger add`, recorded as such). Only a ledger dead end can exclude a direction, and a plan that assigns
+  (`ham ledger add`, recorded as such). Only a ledger dead end can exclude a direction, and a plan that assigns
   an excluded direction is refused.
 - **Stalls force reading.** After `budget.stall_rounds` rounds without a better champion, a plan is refused
   unless it dispatches a targeted literature review.
-- **Malformed output is retried, then failed.** Each task ends with `cog check <task>`; `cog step` re-issues a task
+- **Malformed output is retried, then failed.** Each task ends with `ham check <task>`; `ham step` re-issues a task
   whose output is missing or invalid with the problems appended to its prompt, `round.retries` times.
 
 ## State on disk
 
-Everything is in `.cogentic/` in the target repository, so a run survives context compaction, new sessions and
-crashes: `cog step` picks up from the files.
+Everything is in `.hamstercule/` in the target repository, so a run survives context compaction, new sessions and
+crashes: `ham step` picks up from the files.
 
 ```
-.cogentic/
+.hamstercule/
   config.toml  problem.md  frozen.json       setup (protected)
   state.json  events.jsonl                   where the run stands; every transition
   directions.json                            the claims being pursued and their status
@@ -106,14 +110,14 @@ crashes: `cog step` picks up from the files.
 
 ## Drivers
 
-`cog step` is the whole control surface: it prints the next batch of tasks, each a prompt of the form
+`ham step` is the whole control surface: it prints the next batch of tasks, each a prompt of the form
 "Read `<file>` and follow it exactly." Three drivers call it.
 
 - **In session** (`/hamstercule:run`): Claude Code is the orchestrator, plans each round itself, and runs every other
   task as a subagent.
 - **Workflow** (`workflows/rounds.js`): the loop as a Workflow script, in the background. A small relay agent runs
-  `cog step` between batches because workflow scripts cannot touch files.
-- **Headless** (`cog drive`): the loop as plain Python, each task its own `claude -p` process. Set the permission
+  `ham step` between batches because workflow scripts cannot touch files.
+- **Headless** (`ham drive`): the loop as plain Python, each task its own `claude -p` process. Set the permission
   flags under `[drive]` in `config.toml`; provers must be able to run commands unattended.
 
 ## Shared runs
@@ -125,31 +129,31 @@ Planning, proving, verifying and reviewing are all tasks any qualified node may 
 
 ```sh
 # the owner, on an always-on machine, in a set-up repository
-cog hub init                                  # publishes cog/state and cog/champion on the shared remote
-cog hub invite sam --url http://hub:8790      # writes .cogentic/local/JOIN-sam.md with sam's token
-cog hub serve --port 8790                     # HTTP API, status page, git-bus polling
+ham hub init                                  # publishes ham/state and ham/champion on the shared remote
+ham hub invite sam --url http://hub:8790      # writes .hamstercule/local/JOIN-sam.md with sam's token
+ham hub serve --port 8790                     # HTTP API, status page, git-bus polling
 
 # a member, in their clone of the project (after installing the plugin)
-cog join --name sam --hub http://hub:8790 --token …
-cog work next --wait 30                       # or /hamstercule:work, or `cog work run` unattended
-cog work submit R003.prove.P2
-cog idea --title … --claim … --why …          # reaches the next planner with sam's name on it
+ham join --name sam --hub http://hub:8790 --token …
+ham work next --wait 30                       # or /hamstercule:work, or `ham work run` unattended
+ham work submit R003.prove.P2
+ham idea --title … --claim … --why …          # reaches the next planner with sam's name on it
 ```
 
 In Claude Code the same steps are `/hamstercule:share`, `/hamstercule:join`, `/hamstercule:work` and
 `/hamstercule:idea`. `deploy/` has a systemd unit and a hosting guide.
 
 **Two transports, chosen per node.** With a hub address, a node talks HTTP and hand-offs are immediate. Without
-one it uses the git bus: it pushes its requests to a mailbox ref and reads the answers from `cog/state`, so the
+one it uses the git bus: it pushes its requests to a mailbox ref and reads the answers from `ham/state`, so the
 only thing anyone needs to reach is the git remote. Either way the work itself travels as git commits.
 
 | Ref on the shared remote | Written by | Holds |
 |---|---|---|
-| `cog/state` | the hub | the workspace: state, record, ledger, directions, drafts, verdicts. Browsable. |
-| `cog/champion` | the hub | the champion's code, which every new task starts from |
-| `cog/draft/R###-P#` | the hub | a prover's validated submission, which its verifiers start from |
-| `cog/node/<name>` | that node | its mailbox (git bus only) |
-| `cog/sub/<name>/<task>.<n>` | that node | a submission |
+| `ham/state` | the hub | the workspace: state, record, ledger, directions, drafts, verdicts. Browsable. |
+| `ham/champion` | the hub | the champion's code, which every new task starts from |
+| `ham/draft/R###-P#` | the hub | a prover's validated submission, which its verifiers start from |
+| `ham/node/<name>` | that node | its mailbox (git bus only) |
+| `ham/sub/<name>/<task>.<n>` | that node | a submission |
 
 What the hub enforces, on top of the rules above:
 
@@ -173,7 +177,7 @@ What the hub enforces, on top of the rules above:
 
 **Trust.** Members are trusted with code execution on each other's machines: a verifier runs a prover's commands,
 and the hub runs the evaluator on members' candidates. Share a run with people you would give commit access to.
-For less trust: have members push to their own forks (`--member-remote`), restrict `cog/state` and `cog/champion`
+For less trust: have members push to their own forks (`--member-remote`), restrict `ham/state` and `ham/champion`
 to the hub's key with a branch ruleset, and run nodes and the hub inside containers or VMs. The HTTP API has
 bearer tokens (stored hashed on the hub) and no TLS: keep it on a private network or behind a proxy that adds it.
 Sharing a run publishes its whole workspace to everyone who can read the remote.
@@ -195,23 +199,23 @@ Sharing a run publishes its whole workspace to everyone who can read the remote.
 
 - The protections are tripwires, not a sandbox. An agent can still edit files it was told not to; the harness
   notices protected-file changes and verifiers are told to check `git status`, but nothing prevents the write.
-- `cog step` must not be run while agents of the current batch are still working: it would re-issue their tasks.
-  `cog step --peek` is always safe.
+- `ham step` must not be run while agents of the current batch are still working: it would re-issue their tasks.
+  `ham step --peek` is always safe.
 - The evaluator sees only the artifact. Whatever it cannot see (leakage behind a predictions file, runtime limits
   of a submission notebook) is only as well checked as the verifiers check it. Say so in `problem.md`.
 - The harness never submits to a leaderboard and never touches your own branches. In worktree mode the
-  champion's code stays on its `cog/R###-P#` branch for you to merge. A shared run pushes, but only refs under
-  `cog/`; merging `cog/champion` is yours to do.
+  champion's code stays on its `ham/R###-P#` branch for you to merge. A shared run pushes, but only refs under
+  `ham/`; merging `ham/champion` is yours to do.
 - In a shared run the candidate artifact must be a file or directory inside the prover's slot directory, because
   the hub scores exactly what was submitted. An evaluator that scores the code tree itself (a test suite in
   `satisfy` mode) does not fit a shared run yet.
-- A shared run's `cog/state` history keeps every draft and candidate artifact. Keep large artifacts out of it
+- A shared run's `ham/state` history keeps every draft and candidate artifact. Keep large artifacts out of it
   (`team.max_file_mb` caps each file).
 
 ## Tests
 
 ```sh
-python3 -m unittest tests.test_cogentic        # the state machine, about 10 seconds
+python3 -m unittest tests.test_rounds        # the state machine, about 10 seconds
 python3 -m unittest tests.test_team            # shared runs, a few minutes (many git round-trips)
 ```
 
@@ -219,4 +223,4 @@ Both suites use scripted agents in place of models. The first covers acceptance 
 tampering, stalls, retries, the final stage, worktree isolation and the headless driver. The second builds a bare
 remote, a hub and several node clones in a temp directory and covers both transports, leases and expiry, late and
 duplicate requests, the independence rule, refused submissions, an unqualified node, a restarted hub, and one run
-driven end to end through the `cog` command line.
+driven end to end through the `ham` command line.

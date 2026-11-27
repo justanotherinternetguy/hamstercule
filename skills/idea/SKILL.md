@@ -10,7 +10,7 @@ Anyone on a shared run can propose where it should go next. An idea is not a res
 author's name, shown to every planner in the next round's digest, and a planner may adopt it as a direction.
 Nothing enters the verified ledger this way.
 
-`cog` is `${CLAUDE_PLUGIN_ROOT}/bin/cog`. Run it from the root of the joined clone.
+`ham` is `${CLAUDE_PLUGIN_ROOT}/bin/ham`. Run it from the root of the joined clone.
 
 The idea: `$ARGUMENTS`
 
@@ -31,8 +31,8 @@ Choose the kind:
 - `literature`: a paper, post or prior result the planners should read, with what it says.
 - `fact`: something the user believes is true about the problem and wants verified.
 
-Before posting, read `.cog-node/state/.cogentic/ledger.md` and `directions.json` in the same directory (run
-`cog team` first to refresh them). If the ledger already lists the idea as a dead end, or it is already an open
+Before posting, read `.ham-node/state/.hamstercule/ledger.md` and `directions.json` in the same directory (run
+`ham team` first to refresh them). If the ledger already lists the idea as a dead end, or it is already an open
 direction, tell the user that instead of posting a duplicate. If the user still wants it posted, their claim must
 say what is different this time.
 
@@ -40,7 +40,7 @@ If the idea is too vague to state as a claim, ask the user one question to pin i
 
 ## 2. Post it
 
-    cog idea --kind <kind> --title '<title>' --claim '<claim>' --why '<why>' --evidence '<evidence>'
+    ham idea --kind <kind> --title '<title>' --claim '<claim>' --why '<why>' --evidence '<evidence>'
 
 Over HTTP the hub answers at once with the idea's id (`I007`). Over the git bus it is recorded on the hub's next
 cycle.

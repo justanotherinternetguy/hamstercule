@@ -82,7 +82,7 @@ def reached(score, target, mode) -> bool:
 
 
 def store_copy(ws, artifact, tag, limit=500 * 1024 * 1024):
-    """Keep a copy of a champion artifact under .cogentic/champion/<tag>/ so later rounds cannot lose it."""
+    """Keep a copy of a champion artifact under .hamstercule/champion/<tag>/ so later rounds cannot lose it."""
     src = Path(artifact)
     try:
         if src.is_file():

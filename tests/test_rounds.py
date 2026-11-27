@@ -3,6 +3,7 @@ import json
 import os
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,8 +13,8 @@ sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 
 import fake_agent  # noqa: E402
-from cogentic import drive, engine, gate, render  # noqa: E402
-from cogentic.ws import CogError, Workspace  # noqa: E402
+from hamstercule import drive, engine, gate, migrate, render  # noqa: E402
+from hamstercule.ws import HamError, Workspace, find_root  # noqa: E402
 
 SCORE_PY = """import json, sys
 x = json.load(open(sys.argv[1]))["x"]
@@ -93,8 +94,8 @@ class Flow(unittest.TestCase):
         self.assertTrue(any(e["kind"] == "dead_end" and e["excludes"] == ["D2"] for e in led))
         self.assertTrue(all(e["verified_by"].startswith("R00") for e in led))
         # the advisor's standing instructions reach the next round's prompts
-        self.assertIn("Quote the output of cog score", ws.standing("prover"))
-        self.assertIn("Quote the output of cog score", ws.p("prompts", "R002.prove.P1.md").read_text())
+        self.assertIn("Quote the output of ham score", ws.standing("prover"))
+        self.assertIn("Quote the output of ham score", ws.p("prompts", "R002.prove.P1.md").read_text())
         self.assertIn("Collect unfinished work", ws.p("rounds", "R002", "digest.md").read_text())
         self.assertIn("job 42 running", ws.p("rounds", "R003", "digest.md").read_text())
         # final stage
@@ -155,8 +156,8 @@ class Flow(unittest.TestCase):
         root = str(ws.root)
         text = ws.p("prompts", "R001.verify.P1.md").read_text()
         self.assertIn("score -9.5", text.replace("score: -9.5", "score -9.5"))   # the gate result reached the verifier
-        self.assertIn(".cogentic/rounds/R001/P1/verify.R001.verify.P1/", text)
-        # the absolute root appears only where it must: the cd line and the cog command
+        self.assertIn(".hamstercule/rounds/R001/P1/verify.R001.verify.P1/", text)
+        # the absolute root appears only where it must: the cd line and the ham command
         self.assertEqual(text.count(root), text.count(f"`{root}`") + text.count(f"cd {root}") + text.count(f"-C {root}"))
         for f in ("record.jsonl", "state.json", "rounds/R001/slots.json", "prompts/R001.prove.P1.json",
                   "rounds/R001/digest.md", "record.md", "rounds/R001/P1/gate.json"):
@@ -208,7 +209,7 @@ class Flow(unittest.TestCase):
         self.assertEqual(v["status"], "halted")
         self.assertIn("score.py (changed)", v["note"])
         self.assertTrue(engine.step(ws)["done"])
-        with self.assertRaises(CogError):
+        with self.assertRaises(HamError):
             engine.set_baseline(ws, "nope.json")
         (ws.root / "score.py").write_text(SCORE_PY)
         engine.resume(ws)
@@ -337,17 +338,17 @@ class Flow(unittest.TestCase):
         git("init", "-q")
         (root / "data").mkdir()
         (root / "data" / "big.bin").write_text("x")
-        (root / ".gitignore").write_text("data/\n.cogentic/wt/\n")
+        (root / ".gitignore").write_text("data/\n.hamstercule/wt/\n")
         ws = make_repo(root, rounds=2, isolation="worktree", link=["data"])
         git("add", "-A")
         git("commit", "-qm", "init")
         run(ws)
         s = engine.slots(ws, 1)[0]
-        self.assertEqual(s["branch"], "cog/R001-P1")
+        self.assertEqual(s["branch"], "ham/R001-P1")
         self.assertTrue((ws.root / s["work"] / "score.py").exists())
         self.assertTrue((ws.root / s["work"] / "data").is_symlink())
         self.assertIn("git worktree", ws.p("prompts", "R001.prove.P1.md").read_text())
-        self.assertEqual(ws.state()["champion"]["branch"], "cog/R002-P1")
+        self.assertEqual(ws.state()["champion"]["branch"], "ham/R002-P1")
 
     def test_headless_driver(self):
         ws = make_repo(self.tmp.name, rounds=2)
@@ -359,8 +360,8 @@ class Flow(unittest.TestCase):
 
     def test_cli(self):
         ws = make_repo(self.tmp.name)
-        cog = [str(HERE.parent / "bin" / "cog"), "-C", str(ws.root)]
-        sh = lambda *a: subprocess.run([*cog, *a], capture_output=True, text=True)
+        ham = [str(HERE.parent / "bin" / "ham"), "-C", str(ws.root)]
+        sh = lambda *a: subprocess.run([*ham, *a], capture_output=True, text=True)
         self.assertIn("score -38.0", sh("score", "base.json").stdout)
         v = json.loads(sh("step", "--json").stdout)
         self.assertEqual([t["id"] for t in v["tasks"]], ["R001.survey.L001", "R001.survey.L002"])
@@ -371,7 +372,7 @@ class Flow(unittest.TestCase):
         self.assertEqual(sh("doctor").returncode, 0)
         # run from a subdirectory without -C: the workspace is found by walking up
         (ws.root / "sub").mkdir()
-        p = subprocess.run([cog[0], "status"], cwd=ws.root / "sub", capture_output=True, text=True)
+        p = subprocess.run([ham[0], "status"], cwd=ws.root / "sub", capture_output=True, text=True)
         self.assertIn("toy: running", p.stdout)
 
 
@@ -392,6 +393,57 @@ class Gate(unittest.TestCase):
         self.assertFalse(gate.better(2, 2, "min"))
         self.assertTrue(gate.better(5, None, "min"))
         self.assertFalse(gate.better(None, 1, "max"))
+
+
+class OldLayout(unittest.TestCase):
+    """A workspace made before the rename (.cogentic/, `cog`), stored as a fixture paused in round 2."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        with tarfile.open(HERE / "fixtures" / "workspace_v1.tar.gz") as tar:
+            tar.extractall(self.tmp.name, filter="data")
+        self.root = Path(self.tmp.name) / "proj"
+
+    def test_an_old_workspace_still_runs_as_it_is(self):
+        ws = Workspace(find_root(self.root))
+        self.assertTrue(ws.legacy)
+        self.assertEqual(ws.dir.name, ".cogentic")
+        self.assertEqual(ws.tampered(), [])
+        v = run(ws)
+        self.assertEqual(v["status"], "done")
+        self.assertTrue((self.root / ws.state()["champion"]["stored"]).exists())
+        self.assertFalse((self.root / ".hamstercule").exists())
+
+    def test_migrate_converts_it_and_the_run_carries_on(self):
+        before = Workspace(self.root).state()
+        res = migrate.migrate(self.root)
+        self.assertTrue(res["refrozen"])
+        self.assertFalse((self.root / ".cogentic").exists())
+        ws = Workspace(find_root(self.root))
+        self.assertFalse(ws.legacy)
+        st = ws.state()
+        self.assertEqual((st["round"], st["phase"], st["champion"]["score"]),
+                         (before["round"], before["phase"], before["champion"]["score"]))
+        self.assertEqual(ws.tampered(), [])
+        self.assertEqual(sorted(ws.read_json(ws.p("frozen.json"))),
+                         [".hamstercule/config.toml", ".hamstercule/problem.md", "score.py", "target.json"])
+        stale = [str(f.relative_to(self.root)) for f in ws.dir.rglob("*") if f.is_file()
+                 and f.suffix in (".json", ".jsonl") and ".cogentic" in f.read_text()]
+        self.assertEqual(stale, [])                             # every stored path follows the directory
+        self.assertTrue((self.root / st["champion"]["stored"]).exists())
+        self.assertEqual(len(ws.ledger()), 3)
+        self.assertEqual(run(ws)["status"], "done")
+        with self.assertRaises(HamError):                       # once only
+            migrate.migrate(self.root)
+
+    def test_the_old_command_name_still_works(self):
+        p = subprocess.run([str(HERE.parent / "bin" / "cog"), "-C", str(self.root), "status"],
+                           capture_output=True, text=True)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("round 2", p.stdout)
+        self.assertIn("now called ham", p.stderr)               # the notice never lands in stdout
+        self.assertNotIn("now called", p.stdout)
 
 
 if __name__ == "__main__":

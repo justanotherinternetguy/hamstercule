@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-COG = HERE.parent / "bin" / "cog"
+HAM = HERE.parent / "bin" / "ham"
 
 
 def rid(n):
@@ -49,30 +49,30 @@ def champion_line(st):
     return line + "."
 
 
-ROOT, COGCMD = "\x00root\x00", "\x00cog\x00"
+ROOT, HAMCMD = "\x00root\x00", "\x00cog\x00"
 
 
 def portable(ws, text, keep=False) -> str:
     """Rewrite absolute paths under the repository root as relative ones, so the text reads the same on any
-    machine. With keep=True the two places that must stay absolute (the root itself, the cog command) are
+    machine. With keep=True the two places that must stay absolute (the root itself, the ham command) are
     restored from their placeholders."""
     text = text.replace(str(ws.root) + "/", "")
     if keep:
-        text = text.replace(ROOT, str(ws.root)).replace(COGCMD, f"{COG} -C {ws.root}")
+        text = text.replace(ROOT, str(ws.root)).replace(HAMCMD, f"{HAM} -C {ws.root}")
     return text
 
 
 # --------------------------------------------------------------------------- prompts
 
 def prompt(ws, st, t, errors) -> str:
-    """The complete instructions for one task, written to .cogentic/prompts/<task id>.md."""
+    """The complete instructions for one task, written to .hamstercule/prompts/<task id>.md."""
     r = st["round"]
     rd = ws.p("rounds", rid(r))
     lim = ws.cfg["limits"]
     slot = t.ctx.get("slot") or {}
     d = ws.directions().get(slot.get("direction"), {})
     values = {
-        "task_id": t.id, "role": t.role, "root": ROOT, "ws": ws.dir, "cog": COGCMD, "round": r, "R": rid(r),
+        "task_id": t.id, "role": t.role, "root": ROOT, "ws": ws.dir, "ham": HAMCMD, "round": r, "R": rid(r),
         "problem": ws.p("problem.md"), "metric": metric_line(ws), "champion": champion_line(st),
         "eval_cmd": ws.cfg["eval"]["cmd"], "record": ws.p("record.md"), "ledger": ws.p("ledger.md"),
         "literature": ws.p("literature"), "rounds": ws.p("rounds"), "rd": rd,
@@ -442,4 +442,4 @@ def status_text(ws, st) -> str:
 
 
 if __name__ == "__main__":
-    sys.exit("render is a library; use bin/cog")
+    sys.exit("render is a library; use bin/ham")

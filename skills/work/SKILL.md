@@ -1,6 +1,6 @@
 ---
 name: work
-description: Take tasks from a shared Hamstercule run and do them with subagents - planning, proving, verifying, reviewing - then submit the results to the hub. Use when the user asks to work on, contribute to or pick up tasks from a shared run they have joined (a .cog-node/ directory exists).
+description: Take tasks from a shared Hamstercule run and do them with subagents - planning, proving, verifying, reviewing - then submit the results to the hub. Use when the user asks to work on, contribute to or pick up tasks from a shared run they have joined (a .ham-node/ directory exists).
 argument-hint: "[tasks N] [parallel N]"
 ---
 
@@ -10,18 +10,18 @@ This machine is a node of a shared run. The hub decides what needs doing and lea
 asks; you fetch tasks, run each as its own subagent, and submit what they produce. You are a dispatcher. The hub
 validates every submission and runs the only score that counts.
 
-`cog` is `${CLAUDE_PLUGIN_ROOT}/bin/cog`. Run it from the root of the joined clone.
+`ham` is `${CLAUDE_PLUGIN_ROOT}/bin/ham`. Run it from the root of the joined clone.
 
 Arguments: `$ARGUMENTS` (`tasks N`: stop after N tasks; `parallel N`: hold up to N tasks at once, default 2).
 
 ## Before the first task
 
-Run `cog team`. If it says this is not a joined project, use the `hamstercule:join` skill. If the run is `done` or
+Run `ham team`. If it says this is not a joined project, use the `hamstercule:join` skill. If the run is `done` or
 `halted`, tell the user what it says and stop.
 
 ## The loop
 
-1. `cog work next --json -n <parallel> --wait 9` with a Bash timeout of 600000 ms. It leases up to that many
+1. `ham work next --json -n <parallel> --wait 9` with a Bash timeout of 600000 ms. It leases up to that many
    tasks and waits up to nine minutes for one to open. The JSON has `tasks`, each with `id`, `role`, `worktree`,
    `prompt`, `until` (when the lease ends, Unix time), and sometimes `model` and `effort`.
 2. No tasks: read `reason` and `status`.
@@ -34,23 +34,23 @@ Run `cog team`. If it says this is not a joined project, use the `hamstercule:jo
    `subagent_type: "general-purpose"`, the task id as the description, and exactly the task's `prompt` (it reads
    `Read <file> and follow it exactly.`). Pass `model` and `effort` when the task has them. Planning tasks are
    ordinary tasks here: give them to an agent like the rest.
-4. When an agent reports back, run `cog work submit <task id>`. It validates the output, commits exactly the files
-   that task may write, pushes them under `cog/sub/`, and tells the hub.
+4. When an agent reports back, run `ham work submit <task id>`. It validates the output, commits exactly the files
+   that task may write, pushes them under `ham/sub/`, and tells the hub.
    - `submitted`: done. Over the git bus it may add that the hub will pick it up on its next cycle.
    - `not submitted: output is not valid yet`: the problems are now appended to the task's prompt file. Start a
-     fresh agent with the same prompt, then submit again. After two failed attempts, `cog work release <task id>`.
+     fresh agent with the same prompt, then submit again. After two failed attempts, `ham work release <task id>`.
    - `the submission was refused` with a list of paths: the agent wrote somewhere it may not (a protected file, a
      symlink, a path outside its task). Start a fresh agent with the same prompt and add one sentence naming the
      refused paths. Do not delete or repair files yourself.
    - `not leased to … any more`: the lease ran out and the task went to someone else. The work is discarded.
      Tell the user if this keeps happening: the limits in the run's configuration may be too short for this machine.
 5. Go to 1. Give the user a one-line update now and then: what was submitted, what the run's phase and champion
-   are (`cog team`).
+   are (`ham team`).
 
 A lease lasts about twice the time the task is expected to take. If an agent is still running near `until`, let it
 finish and submit anyway: the hub accepts a late submission as long as nobody else has taken the task.
 
-To stop early, `cog work release <task id>` for every task still held, so the hub can hand them on at once.
+To stop early, `ham work release <task id>` for every task still held, so the hub can hand them on at once.
 
 ## What you may not do
 
@@ -63,10 +63,10 @@ The run's guarantees depend on these, on every node.
   planners will see it with this node's name on it.
 - **No overriding.** Never edit an agent's output files before submitting, and never resubmit a task because you
   dislike its result.
-- **Nothing outside `cog`.** `cog work submit` is the only thing that pushes, and only under `cog/sub/`. Do not
+- **Nothing outside `ham`.** `ham work submit` is the only thing that pushes, and only under `ham/sub/`. Do not
   push to the project's branches, merge the champion, or submit to any leaderboard. Those stay with the humans.
 
 ## Unattended
 
-`cog work run --wait 60` is the same loop without a session: each task becomes a `claude -p` process, configured
+`ham work run --wait 60` is the same loop without a session: each task becomes a `claude -p` process, configured
 under `[drive]` in the run's `config.toml`. It stops when the run is over or nothing has opened for an hour.

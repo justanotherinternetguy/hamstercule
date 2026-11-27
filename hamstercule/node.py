@@ -1,6 +1,6 @@
 """A node: one person's agent taking part in a shared run.
 
-A node lives in a clone of the project (with its data and builds) and keeps its own files in .cog-node/. It talks
+A node lives in a clone of the project (with its data and builds) and keeps its own files in .ham-node/. It talks
 to the hub over HTTP when it was given a hub URL, and over the git bus otherwise; either way its work reaches the
 hub as pushed commits.
 """
@@ -17,9 +17,9 @@ from pathlib import Path
 
 from . import drive, engine, render
 from .hub import IDENT, PROTO, git, rev, task_paths
-from .ws import CogError, Workspace, fingerprint
+from .ws import HamError, Workspace, fingerprint
 
-DIR = ".cog-node"
+DIR = ".ham-node"
 
 
 def find_node(start=None) -> Path:
@@ -27,7 +27,7 @@ def find_node(start=None) -> Path:
     for d in [here, *here.parents]:
         if (d / DIR / "node.json").exists():
             return d
-    raise CogError(f"this is not a joined project (no {DIR}/node.json here or above); run `cog join` first")
+    raise HamError(f"this is not a joined project (no {DIR}/node.json here or above); run `ham join` first")
 
 
 class Node:
@@ -46,26 +46,26 @@ class Node:
 
     # ---- reading the hub's state ------------------------------------------
     def sync(self):
-        git(self.proj, "fetch", "-q", "--no-tags", self.cfg["remote"], "+refs/heads/cog/state:refs/cog/state",
-            "+refs/heads/cog/champion:refs/cog/champion", "+refs/heads/cog/draft/*:refs/cog/draft/*", check=False)
-        if rev(self.proj, "refs/cog/state") is None:
-            raise CogError(f"no shared run on remote {self.cfg['remote']!r} (cog/state is missing): "
-                           "has the hub run `cog hub init`, and can you fetch from the remote?")
+        git(self.proj, "fetch", "-q", "--no-tags", self.cfg["remote"], "+refs/heads/ham/state:refs/ham/state",
+            "+refs/heads/ham/champion:refs/ham/champion", "+refs/heads/ham/draft/*:refs/ham/draft/*", check=False)
+        if rev(self.proj, "refs/ham/state") is None:
+            raise HamError(f"no shared run on remote {self.cfg['remote']!r} (ham/state is missing): "
+                           "has the hub run `ham hub init`, and can you fetch from the remote?")
 
     def state_json(self, rel, default=None):
-        out = git(self.proj, "show", f"refs/cog/state:.cogentic/{rel}", check=False)
+        out = git(self.proj, "show", f"refs/ham/state:.hamstercule/{rel}", check=False)
         try:
             return json.loads(out)
         except ValueError:
             return default
 
     def materialise(self, dest, clean=False) -> Workspace:
-        """Unpack the hub's published workspace into dest/.cogentic and open it."""
+        """Unpack the hub's published workspace into dest/.hamstercule and open it."""
         dest = Path(dest)
         if clean:
-            shutil.rmtree(dest / ".cogentic", ignore_errors=True)
+            shutil.rmtree(dest / ".hamstercule", ignore_errors=True)
         dest.mkdir(parents=True, exist_ok=True)
-        tar = git(self.proj, "archive", "refs/cog/state", ".cogentic", binary=True)
+        tar = git(self.proj, "archive", "refs/ham/state", ".hamstercule", binary=True)
         subprocess.run(["tar", "-x", "-C", str(dest)], input=tar, check=True)
         return Workspace(dest)
 
@@ -116,7 +116,7 @@ class Node:
         git(self.proj, "update-index", "--add", "--cacheinfo", f"100644,{blob},mailbox.json", env=envg)
         commit = git(self.proj, "commit-tree", git(self.proj, "write-tree", env=envg), "-m", f"mailbox {time.time()}",
                      env=envg)
-        git(self.proj, "push", "-q", "--force", self.push_remote(), f"{commit}:refs/heads/cog/node/{self.cfg['name']}")
+        git(self.proj, "push", "-q", "--force", self.push_remote(), f"{commit}:refs/heads/ham/node/{self.cfg['name']}")
         return time.time()
 
     def http(self, method, path, body=None, timeout=60):
@@ -129,10 +129,10 @@ class Node:
                 return json.loads(r.read() or b"{}")
         except urllib.error.HTTPError as e:
             with e:
-                raise CogError(f"hub answered {e.code}: {e.read().decode(errors='replace')[:300]}")
+                raise HamError(f"hub answered {e.code}: {e.read().decode(errors='replace')[:300]}")
         except (urllib.error.URLError, OSError) as e:
-            raise CogError(f"cannot reach the hub at {self.cfg['hub']}: {e}. To use the git bus instead, "
-                           "run `cog join` again without --hub")
+            raise HamError(f"cannot reach the hub at {self.cfg['hub']}: {e}. To use the git bus instead, "
+                           "run `ham join` again without --hub")
 
     def push_remote(self):
         return self.cfg.get("push") or self.cfg["remote"]
@@ -145,15 +145,15 @@ class Node:
         if setup:
             p = subprocess.run(setup, shell=True, cwd=self.proj)
             if p.returncode:
-                raise CogError(f"the project's setup command failed ({setup!r}); fix that, then run `cog join` again")
+                raise HamError(f"the project's setup command failed ({setup!r}); fix that, then run `ham join` again")
         frozen = ws.read_json(ws.p("frozen.json"), {})
         hashes = {}
         for rel in frozen:
             f = self.proj / rel
-            if not rel.startswith(".cogentic/") and f.is_file():
+            if not rel.startswith(".hamstercule/") and f.is_file():
                 hashes[rel] = fingerprint(f)["sha"]
         reply = self.send("register", {"hashes": hashes, "transport": "http" if self.cfg.get("hub") else "git",
-                                       "agent": os.environ.get("COG_AGENT", "claude-code")})
+                                       "agent": os.environ.get("HAM_AGENT", "claude-code")})
         if reply and reply.get("ok") and reply.get("qualified"):
             champ = (ws.state().get("champion") or {})
             art = champ.get("stored") or champ.get("artifact")
@@ -166,7 +166,7 @@ class Node:
         """Score the champion with this node's evaluator and data, to catch an environment that differs."""
         from . import gate
         wt = self.dir / "wt" / "_qualify"
-        self.worktree(wt, rev(self.proj, "refs/cog/champion"), ws.cfg["round"]["link"])
+        self.worktree(wt, rev(self.proj, "refs/ham/champion"), ws.cfg["round"]["link"])
         try:
             local = self.materialise(wt)
             return gate.run_eval(local, artifact).get("score")
@@ -202,7 +202,7 @@ class Node:
             now = self.http("GET", "/v1/tasks?wait=0")
             if not now.get("open") and now.get("status") == "running":
                 self.http("GET", f"/v1/tasks?since={now['version']}&wait={min(seconds, 25):.0f}")
-        except CogError:
+        except HamError:
             time.sleep(min(seconds, 20))    # the hub is restarting or out of reach: try again shortly
 
     def ask(self, n=1) -> dict:
@@ -210,7 +210,7 @@ class Node:
         if reply is None:
             return {"tasks": [], "reason": "the hub has not answered yet (git bus); try again shortly"}
         if not reply.get("ok"):
-            raise CogError(reply.get("error", "the hub refused"))
+            raise HamError(reply.get("error", "the hub refused"))
         self.sync()
         self.materialise(self.dir / "state", clean=True)
         out = []
@@ -231,8 +231,8 @@ class Node:
         tid = lease["task"]
         wt = self.dir / "wt" / tid
         if rev(self.proj, lease["base"] or "none") is None:
-            raise CogError(f"base commit {lease['base']} of {tid} is not on the remote yet; run `cog work next` again")
-        if held and (wt / ".cogentic" / "state.json").exists():
+            raise HamError(f"base commit {lease['base']} of {tid} is not on the remote yet; run `ham work next` again")
+        if held and (wt / ".hamstercule" / "state.json").exists():
             ws = Workspace(wt)
         else:
             ws0 = Workspace(self.dir / "state")
@@ -241,7 +241,7 @@ class Node:
         st = ws.state()
         task = next((t for t in engine.tasks_for(ws, st) if t.id == tid), None)
         if task is None:
-            raise CogError(f"{tid} is not in the hub's current phase any more; release it with `cog work release {tid}`")
+            raise HamError(f"{tid} is not in the hub's current phase any more; release it with `ham work release {tid}`")
         path = ws.p("prompts", f"{tid}.md")
         if not held or not path.exists():
             for p in task.outputs.values():
@@ -259,13 +259,13 @@ class Node:
         """Validate locally, commit exactly what the task may write, push it, and tell the hub."""
         lease = self.cfg["leases"].get(tid)
         if not lease:
-            raise CogError(f"this node holds no lease on {tid}")
+            raise HamError(f"this node holds no lease on {tid}")
         wt = self.dir / "wt" / tid
         ws = Workspace(wt)
         st = ws.state()
         task = next((t for t in engine.tasks_for(ws, st) if t.id == tid), None)
         if task is None:
-            raise CogError(f"{tid} is no longer a current task; release it")
+            raise HamError(f"{tid} is no longer a current task; release it")
         problems = task.check(ws, st, task)
         if problems:        # the next agent to read the prompt file sees what was wrong
             ws.write_text(ws.p("prompts", f"{tid}.md"), render.prompt(ws, st, task, problems))
@@ -276,7 +276,7 @@ class Node:
         idx.unlink(missing_ok=True)
         git(wt, "read-tree", lease["base"], env=env)
         if code:
-            git(wt, "add", "-A", "--", ".", ":(exclude).cogentic",
+            git(wt, "add", "-A", "--", ".", ":(exclude).hamstercule",
                 *[f":(exclude){x}" for x in ws.cfg["round"]["link"]], env=env)
         keep = [p for p in files if (wt / p).exists()] + [p.rstrip("/") for p in prefixes if (wt / p).exists()]
         slot = task.ctx.get("slot") or {}
@@ -290,7 +290,7 @@ class Node:
         tree = git(wt, "write-tree", env=env)
         idx.unlink(missing_ok=True)
         commit = git(wt, "commit-tree", tree, "-p", lease["base"], "-m", f"{tid} by {self.cfg['name']}", env=env)
-        ref = f"refs/heads/cog/sub/{self.cfg['name']}/{tid}.{lease['attempt']}"
+        ref = f"refs/heads/ham/sub/{self.cfg['name']}/{tid}.{lease['attempt']}"
         git(wt, "push", "-q", "--force", self.push_remote(), f"{commit}:{ref}")
         reply = self.send("submit", {"task": tid, "lease": lease["lease"], "sha": commit, "attempt": lease["attempt"]})
         if reply is None:
@@ -346,7 +346,7 @@ class Node:
 def join(proj, name, remote="origin", hub="", token="", push="", pump=None) -> tuple[Node, dict]:
     proj = Path(proj).resolve()
     if rev(proj, "HEAD") is None and git(proj, "rev-parse", "--git-dir", check=False) == "":
-        raise CogError(f"{proj} is not a git repository; clone the project first")
+        raise HamError(f"{proj} is not a git repository; clone the project first")
     d = proj / DIR
     d.mkdir(exist_ok=True)
     exclude = Path(git(proj, "rev-parse", "--git-common-dir"))
@@ -363,7 +363,7 @@ def join(proj, name, remote="origin", hub="", token="", push="", pump=None) -> t
     if hub:
         try:
             node.http("GET", "/v1/status", timeout=8)
-        except CogError as e:
+        except HamError as e:
             node.cfg["hub"] = ""        # the hub is out of reach from here: fall back to the git bus
             node.cfg["hub_unreachable"] = str(e)
     node.save()

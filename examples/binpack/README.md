@@ -5,12 +5,12 @@ possible. The baseline uses 32 bins and the volume lower bound is 25.
 
 ```sh
 cp -r examples/binpack /tmp/binpack && cd /tmp/binpack && git init -q
-cog init --name binpack --mode min --eval 'python3 tools/score.py {artifact}'
-cp problem.md .cogentic/problem.md
-# in .cogentic/config.toml set:  protected = ["tools/score.py", "data/items.json"]
+ham init --name binpack --mode min --eval 'python3 tools/score.py {artifact}'
+cp problem.md .hamstercule/problem.md
+# in .hamstercule/config.toml set:  protected = ["tools/score.py", "data/items.json"]
 #                                provers = 2, rounds = 2, survey = [], prover_minutes = 5, verifier_minutes = 3
 git add -A && git commit -qm init
-cog doctor && cog freeze && cog baseline baseline.json      # baseline score 32.0
+ham doctor && ham freeze && ham baseline baseline.json      # baseline score 32.0
 ```
 
 Then start Claude Code in that directory and run `/hamstercule:run`. One round costs about 16 agent calls.

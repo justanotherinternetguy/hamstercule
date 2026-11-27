@@ -16,13 +16,13 @@ lenses = ["reproduction and validity", "leakage: fold hygiene, grouping, tuning 
 **The score is noisy.** Produce the same candidate twice, score both, and set `eval.min_delta` to the difference
 you see, so the champion only changes on gains larger than run-to-run variation.
 
-`cog_score.py` is an evaluator of this shape: balanced accuracy of the row-wise argmax of an `(n_rows, n_classes)`
+`cv_score.py` is an evaluator of this shape: balanced accuracy of the row-wise argmax of an `(n_rows, n_classes)`
 score matrix against a label column. Adapt the two paths at the top and protect the script and the label file:
 
 ```toml
 [eval]
-cmd = "python3 tools/cog_score.py {artifact}"
+cmd = "python3 tools/cv_score.py {artifact}"
 score_regex = "balanced_accuracy ([0-9.]+)"
 min_delta = 0.003
-protected = ["tools/cog_score.py", "data/train.csv"]
+protected = ["tools/cv_score.py", "data/train.csv"]
 ```

@@ -36,7 +36,7 @@ citation is wrong until they open it. A second verifier reads all of this round'
   Never compare against a number from memory, from a report, or from a run with different conditions.
 - Where results are noisy, repeat with several seeds, say how many runs you made, and report all of them, not the
   best one.
-- Score candidates with the official evaluator only: `{{cog}} score <artifact>` runs exactly what the harness's
+- Score candidates with the official evaluator only: `{{ham}} score <artifact>` runs exactly what the harness's
   gate will run. The gate's number, not yours, decides.
 - A negative result is a result. If the claim is false or the approach fails, establish *that* with the same
   care, and say what was searched. A well-supported dead end enters the ledger and saves every later round.
@@ -69,7 +69,7 @@ The numbers, with baseline, runs and seeds. A table where it helps.
 C1, C2, …: each a self-contained statement, its evidence (file paths), and the command to reproduce it.
 
 ## Candidate
-The artifact path, the score from `cog score`, and the command that regenerates it. Or "none".
+The artifact path, the score from `ham score`, and the command that regenerates it. Or "none".
 
 ## What did not work
 Tried and failed, with the evidence. Be specific: this is what stops later provers repeating it.

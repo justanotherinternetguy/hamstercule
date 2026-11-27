@@ -1,4 +1,4 @@
-"""Evaluator for out-of-fold class scores:  python3 tools/cog_score.py <scores.npy>
+"""Evaluator for out-of-fold class scores:  python3 tools/cv_score.py <scores.npy>
 
 <scores.npy> is an (n_rows, n_classes) array, rows in LABELS_CSV order and columns in sorted label order. Prints
 the balanced accuracy (mean per-class recall) of the row-wise argmax. Exits 1 on a malformed array.

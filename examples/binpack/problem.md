@@ -7,7 +7,7 @@ Pack the 60 items in `data/items.json` into as few bins of capacity 100 as possi
 ## Metric and evaluator
 
 A candidate is a JSON file `{"assign": [b0, b1, ...]}` giving a bin index (a non-negative integer) for each item, in
-file order. `cog score <file>` exits non-zero if any bin's total weight exceeds 100, and otherwise prints the number
+file order. `ham score <file>` exits non-zero if any bin's total weight exceeds 100, and otherwise prints the number
 of distinct bins used.
 
 ## Current state

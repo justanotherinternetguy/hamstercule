@@ -30,5 +30,5 @@ worth keeping must be in your output files.
 
 {{outputs}}
 
-Before you stop, run `{{cog}} check {{task_id}}`. It validates your output files. Fix whatever it reports and
+Before you stop, run `{{ham}} check {{task_id}}`. It validates your output files. Fix whatever it reports and
 run it again until it prints OK. Then reply with one line saying what you wrote.

@@ -1,9 +1,9 @@
 export const meta = {
   name: 'rounds',
   description: 'Run Hamstercule rounds unattended: survey, plan, brief, prove, verify, audit, advise, until the budget ends',
-  whenToUse: 'After /hamstercule:setup, to run prove-verify rounds in the background. Args: {root, cog, max_batches?}',
+  whenToUse: 'After /hamstercule:setup, to run prove-verify rounds in the background. Args: {root, ham, max_batches?}',
   phases: [
-    { title: 'Control', detail: 'cog step: validate outputs, apply effects, issue the next tasks' },
+    { title: 'Control', detail: 'ham step: validate outputs, apply effects, issue the next tasks' },
     { title: 'survey', detail: 'literature reviewers before round 1' },
     { title: 'plan', detail: 'orchestrator assigns directions to prover slots' },
     { title: 'literature', detail: 'targeted reviews requested by the plan' },
@@ -19,11 +19,11 @@ export const meta = {
   ],
 }
 
-// All state lives in <root>/.cogentic, owned by the `cog` CLI. This script has no file access, so one cheap
-// control agent per batch runs `cog step` and relays which tasks to run; the script then fans those tasks out.
-// Do not resume this workflow from a run id: start it again instead. `cog step` continues from the files.
-if (!args || !args.root || !args.cog) throw new Error('args must be {root, cog, max_batches?}')
-const { root, cog } = args
+// All state lives in <root>/.hamstercule, owned by the `ham` CLI. This script has no file access, so one cheap
+// control agent per batch runs `ham step` and relays which tasks to run; the script then fans those tasks out.
+// Do not resume this workflow from a run id: start it again instead. `ham step` continues from the files.
+if (!args || !args.root || !args.ham) throw new Error('args must be {root, ham, max_batches?}')
+const { root, ham } = args
 const maxBatches = args.max_batches || 80
 
 const STEP = {
@@ -48,7 +48,7 @@ const STEP = {
 
 const control = `You are a relay. Run exactly this one command with the Bash tool, with a timeout of 600000 ms:
 
-${cog} -C ${root} step --json
+${ham} -C ${root} step --json
 
 It prints a single JSON object. Return it through StructuredOutput: copy done, status, round, phase and note as
 printed, and for tasks return one object per element of the printed tasks array holding only its id, model and
@@ -58,16 +58,16 @@ return done=true, status="relay_error", round=0, phase="", tasks=[], and put the
 
 let last = null
 for (let i = 1; i <= maxBatches; i++) {
-  const step = await agent(control, { schema: STEP, label: `cog step ${i}`, phase: 'Control', effort: 'low' })
+  const step = await agent(control, { schema: STEP, label: `ham step ${i}`, phase: 'Control', effort: 'low' })
   if (!step) {
-    log('the control agent returned nothing; stopping. Run `cog status` to see where the run stands.')
+    log('the control agent returned nothing; stopping. Run `ham status` to see where the run stands.')
     break
   }
   last = step
   if (step.done || step.tasks.length === 0) break
   log(`round ${step.round}, ${step.phase}: ${step.tasks.length} task(s)`)
   await parallel(step.tasks.map(t => () =>
-    agent(`Read ${root}/.cogentic/prompts/${t.id}.md and follow it exactly.`, {
+    agent(`Read ${root}/.hamstercule/prompts/${t.id}.md and follow it exactly.`, {
       label: t.id,
       phase: step.phase,
       ...(t.model ? { model: t.model } : {}),

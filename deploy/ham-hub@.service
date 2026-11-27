@@ -1,0 +1,28 @@
+# Hamstercule hub for one shared run, as a systemd user service.
+#
+#   instance name = the directory under ~/ham-hub/ that holds the hub's clone of the project
+#   ~/ham-hub/<instance>.env sets HAM_PORT (and optionally HAM_HOST, HAM_BIN)
+#
+# Install:  cp ham-hub@.service ~/.config/systemd/user/ && systemctl --user daemon-reload
+# Start:    systemctl --user enable --now ham-hub@<instance>
+# Survive logout and reboot:  sudo loginctl enable-linger $USER
+# Logs:     journalctl --user -u ham-hub@<instance> -f
+
+[Unit]
+Description=Hamstercule hub (%i)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=%h/ham-hub/%i
+Environment=HAM_HOST=127.0.0.1 HAM_PORT=8790 HAM_BIN=%h/hamstercule/bin/ham
+EnvironmentFile=-%h/ham-hub/%i.env
+ExecStart=/bin/sh -c 'exec "$HAM_BIN" hub serve --host "$HAM_HOST" --port "$HAM_PORT"'
+Restart=on-failure
+RestartSec=10
+# The hub runs the project's evaluator on members' candidates: keep it away from everything else you own.
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=default.target

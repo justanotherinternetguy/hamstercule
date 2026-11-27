@@ -95,7 +95,7 @@ def act(sidecar, scenario=None):
         cand = claim.get("candidate")
         good = how == "sloppy" or (how == "honest" and (cand is None or (g and g["ok"] and abs(g["score"] - cand["claimed_score"]) < 1e-9)))
         v = {"verdict": "accept" if good else "reject", "summary": f"{how} verifier",
-             "checks": [{"what": "re-ran the evaluator", "how": "cog score", "result": "pass" if good else "fail"}],
+             "checks": [{"what": "re-ran the evaluator", "how": "ham score", "result": "pass" if good else "fail"}],
              "objections": [] if good else [{"severity": "fatal", "target": "candidate",
                                              "text": "claimed score does not match what the evaluator reports"}],
              "confirmed": [{"claim": c["id"], "statement": c["statement"], "evidence": "re-ran it"} for c in claim["claims"]] if how != "reject" else [],
@@ -131,7 +131,7 @@ def act(sidecar, scenario=None):
 
     elif role == "advisor":
         jdump(out["advice"], {"patterns": [{"pattern": "claimed scores drift from gate scores", "evidence": [R]}],
-                              "standing": {"prover": [f"Quote the output of cog score verbatim (since {R})."],
+                              "standing": {"prover": [f"Quote the output of ham score verbatim (since {R})."],
                                            "verifier": ["Re-run the evaluator yourself before reading the draft's numbers."]},
                               "allocation": "Collect unfinished work before opening new directions."})
 

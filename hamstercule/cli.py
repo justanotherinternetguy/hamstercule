@@ -1,4 +1,4 @@
-"""cog: command-line surface of the Hamstercule harness."""
+"""ham: command-line surface of the Hamstercule harness."""
 from __future__ import annotations
 
 import argparse
@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import drive as driver
 from . import engine, gate, render
-from .ws import CogError, Workspace, find_root
+from .ws import HamError, Workspace, find_root
 
 JOIN_MD = """# Joining the shared run "{name}"
 
@@ -23,7 +23,7 @@ Give this file to your agent, or follow it yourself. It takes about ten minutes.
        claude plugin marketplace add justanotherinternetguy/hamstercule
        claude plugin install hamstercule@hamstercule
 
-   With any other agent: clone https://github.com/justanotherinternetguy/hamstercule and put its `bin/cog` on
+   With any other agent: clone https://github.com/justanotherinternetguy/hamstercule and put its `bin/ham` on
    your PATH.
 3. In your clone of the project, join (this checks your setup against the hub's and registers you):
 
@@ -32,15 +32,15 @@ Give this file to your agent, or follow it yourself. It takes about ten minutes.
    If it reports mismatched files, your data or evaluator differs from the hub's: fix that and join again.
 4. Work. With Claude Code: `/hamstercule:work`. With any agent, loop over:
 
-       cog work next --wait 30  # leases a task; prints a worktree and a prompt file to follow
+       ham work next --wait 30  # leases a task; prints a worktree and a prompt file to follow
        ... the agent reads the prompt file and does what it says, inside that worktree ...
-       cog work submit <task>   # validates, commits what the task may write, pushes it, tells the hub
+       ham work submit <task>   # validates, commits what the task may write, pushes it, tells the hub
 
-   `cog work run --wait 60` does the same unattended with `claude -p`.
-5. Have an idea for the run? `cog idea --title "..." --claim "..." --why "..."` (or `/hamstercule:idea`). Planners
+   `ham work run --wait 60` does the same unattended with `claude -p`.
+5. Have an idea for the run? `ham idea --title "..." --claim "..." --why "..."` (or `/hamstercule:idea`). Planners
    see every idea, with your name on it.
 
-Your roles: {roles}. `cog team` shows the run. Rules of the run are in `.cogentic/problem.md` of every task
+Your roles: {roles}. `ham team` shows the run. Rules of the run are in `.hamstercule/problem.md` of every task
 worktree: read them once.
 """
 
@@ -48,6 +48,8 @@ worktree: read them once.
 def _ws(args) -> Workspace:
     if getattr(args, "_ws", None) is None:      # one instance per process: the workspace lock is tied to it
         args._ws = Workspace(find_root(args.C))
+        if args._ws.legacy and not getattr(args, "json", False):
+            print("note: this workspace uses the old .cogentic/ layout; `ham migrate` converts it", file=sys.stderr)
     return args._ws
 
 
@@ -65,9 +67,9 @@ def cmd_init(args):
     print(f"created {ws.dir}\n"
           f"next: 1. write {ws.p('problem.md')}\n"
           f"      2. set eval.cmd and eval.protected in {ws.p('config.toml')}\n"
-          f"      3. cog doctor && cog freeze\n"
-          f"      4. cog baseline <artifact>   (hill-climbing modes: the starting champion)\n"
-          f"      5. cog step")
+          f"      3. ham doctor && ham freeze\n"
+          f"      4. ham baseline <artifact>   (hill-climbing modes: the starting champion)\n"
+          f"      5. ham step")
 
 
 def cmd_doctor(args):
@@ -99,18 +101,18 @@ def cmd_doctor(args):
     else:
         say("OK", "problem.md is written")
     if not ws.p("frozen.json").exists():
-        say("WARN", "not frozen yet: run `cog freeze` once config.toml and problem.md are final")
+        say("WARN", "not frozen yet: run `ham freeze` once config.toml and problem.md are final")
     elif ws.tampered():
         say("FAIL", "protected files differ from the frozen baseline: " + "; ".join(ws.tampered()[:6]))
     else:
         say("OK", f"{len(ws.protected_files())} protected file(s) match the frozen baseline")
     if cfg["problem"]["mode"] != "satisfy" and not st.get("champion"):
-        say("WARN", "no baseline: run `cog baseline <artifact>` so improvements are measured from a known score")
+        say("WARN", "no baseline: run `ham baseline <artifact>` so improvements are measured from a known score")
     git = subprocess.run(["git", "rev-parse", "--git-dir"], cwd=ws.root, capture_output=True).returncode == 0
     if cfg["round"]["isolation"] == "worktree" and not git:
         say("FAIL", "round.isolation = worktree needs a git repository")
     if not shutil.which(str(cfg["drive"]["claude"]).split()[0]):
-        say("WARN", f"`{cfg['drive']['claude']}` is not on PATH; `cog drive` will not work (in-session use still will)")
+        say("WARN", f"`{cfg['drive']['claude']}` is not on PATH; `ham drive` will not work (in-session use still will)")
     print("ready" if not bad else f"{bad} problem(s) to fix")
     return 1 if bad else 0
 
@@ -124,7 +126,7 @@ def cmd_freeze(args):
 def cmd_baseline(args):
     ws = _ws(args)
     if not ws.p("frozen.json").exists():
-        raise CogError("run `cog freeze` first, so the baseline is scored by the frozen evaluator")
+        raise HamError("run `ham freeze` first, so the baseline is scored by the frozen evaluator")
     res = engine.set_baseline(ws, args.artifact)
     print(f"baseline score {res['score']} from {args.artifact}")
 
@@ -132,8 +134,8 @@ def cmd_baseline(args):
 def cmd_step(args):
     ws = _ws(args)
     if ws.team() and not args.peek:
-        raise CogError("this workspace is run by a hub: tasks are leased to nodes. Use `cog hub cycle` here, "
-                       "or `cog work` on a node")
+        raise HamError("this workspace is run by a hub: tasks are leased to nodes. Use `ham hub cycle` here, "
+                       "or `ham work` on a node")
     v = engine.step(ws, peek=args.peek)
     if args.json:
         print(json.dumps(v))
@@ -149,7 +151,7 @@ def cmd_step(args):
             hint = "".join(f" [{k}={t[k]}]" for k in ("model", "effort") if t.get(k))
             print(f"  {t['id']} ({t['role']}, attempt {t['attempt']}){hint}\n    {t['prompt']}")
     if v["tasks"] and not args.peek:
-        print("Run every task above as its own agent, in parallel, then run `cog step` again.")
+        print("Run every task above as its own agent, in parallel, then run `ham step` again.")
     return 0
 
 
@@ -195,7 +197,7 @@ def cmd_ledger(args):
     ws = _ws(args)
     if args.action == "add":
         if not (args.kind and args.statement):
-            raise CogError("ledger add needs --kind and --statement")
+            raise HamError("ledger add needs --kind and --statement")
         eid = engine.ledger_add(ws, args.kind, args.statement, args.conditions or "", args.evidence or [],
                                 args.excludes or [])
         print(f"added {eid} (vouched for by the human)")
@@ -226,7 +228,7 @@ def cmd_stop(args):
 def cmd_resume(args):
     ws = _ws(args)
     engine.resume(ws)
-    print("resumed; run `cog step`")
+    print("resumed; run `ham step`")
 
 
 def cmd_drive(args):
@@ -243,11 +245,20 @@ def cmd_gc(args):
     keep = (st.get("champion") or {}).get("branch") or ""
     n = 0
     for wt in sorted(ws.p("wt").glob("R*-P*")):
-        if wt.name.startswith(engine.rid(st["round"])) and st["status"] == "running" or f"cog/{wt.name}" == keep:
+        if wt.name.startswith(engine.rid(st["round"])) and st["status"] == "running" or keep.split("/", 1)[-1] == wt.name:
             continue
         p = subprocess.run(["git", "worktree", "remove", "--force", str(wt)], cwd=ws.root, capture_output=True)
         n += p.returncode == 0
     print(f"removed {n} worktree(s)")
+
+
+def cmd_migrate(args):
+    from . import migrate
+    res = migrate.migrate(find_root(args.C))
+    print(f"migrated to .hamstercule/: {res['files']} file(s) rewritten"
+          + (f", {len(res['branches'])} branch(es) renamed to ham/" if res["branches"] else "")
+          + (", protected files frozen again under their new paths" if res["refrozen"] else "")
+          + ". Prompts written before this still name the old paths; `ham step` writes new ones.")
 
 
 def cmd_hub(args):
@@ -255,20 +266,20 @@ def cmd_hub(args):
     root = find_root(args.C)
     if args.action == "init":
         h = hubmod.init(root, args.remote, args.base)
-        print(f"shared run created; state published to {args.remote} as cog/state.\n"
-              f"next: cog hub invite <name>   then   cog hub serve")
+        print(f"shared run created; state published to {args.remote} as ham/state.\n"
+              f"next: ham hub invite <name>   then   ham hub serve")
         return 0
     h = hubmod.Hub(root)
     if args.action == "invite":
         if not args.name:
-            raise CogError("usage: cog hub invite NAME [--roles plan,prove,verify,review] [--url HUB_URL]")
+            raise HamError("usage: ham hub invite NAME [--roles plan,prove,verify,review] [--url HUB_URL]")
         roles = [r for r in args.roles.split(",") if r]
         token = h.invite(args.name, roles, args.maintainer, args.member_remote)
         with h.ws.lock():
             h.publish(h.ws.state())
         remote = h.team().get("remote") or "origin"
         remote_url = hubmod.git(h.root, "remote", "get-url", remote, check=False) or remote
-        join = f"cog join --name {args.name}" + (f" --hub {args.url} --token {token}" if args.url else "")
+        join = f"ham join --name {args.name}" + (f" --hub {args.url} --token {token}" if args.url else "")
         text = JOIN_MD.format(name=h.ws.cfg["problem"]["name"] or h.root.name, remote_url=remote_url, join=join,
                               roles=", ".join(roles))
         out = h.ws.p("local", f"JOIN-{args.name}.md")
@@ -297,21 +308,21 @@ def cmd_join(args):
     if n.cfg.get("hub_unreachable"):
         print(f"note: {n.cfg['hub_unreachable']}\n      continuing over the git bus")
     if reply is None:
-        print(f"registration sent over {how}; the hub has not answered yet. Run `cog team` in a minute.")
+        print(f"registration sent over {how}; the hub has not answered yet. Run `ham team` in a minute.")
         return 0
     if not reply.get("ok"):
-        raise CogError(reply.get("error", "the hub refused the registration"))
+        raise HamError(reply.get("error", "the hub refused the registration"))
     if not reply.get("qualified"):
         print("NOT QUALIFIED: these protected files differ from the hub's (or are missing here):")
         for p in reply.get("mismatched", []):
             print(f"  {p}")
-        print("Bring them in line with the hub (same data, same evaluator), then run `cog join` again.")
+        print("Bring them in line with the hub (same data, same evaluator), then run `ham join` again.")
         return 1
     rs = reply.get("rescore")
     if rs and not rs["match"]:
         print(f"warning: the champion scores {rs['here']} here but {rs['hub']} on the hub. The files match, so the "
               "environment differs (interpreter, libraries). Sort that out before trusting local scores.")
-    print(f"joined as {args.name} over {how}; roles: {', '.join(reply.get('roles', []))}. Next: `cog work next`.")
+    print(f"joined as {args.name} over {how}; roles: {', '.join(reply.get('roles', []))}. Next: `ham work next`.")
     return 0
 
 
@@ -330,7 +341,7 @@ def cmd_work(args):
             print(f"{t['id']} ({t['role']}, attempt {t['attempt']}, lease ends in {left} min)\n"
                   f"  worktree: {t['worktree']}\n  {t['prompt']}")
         if got["tasks"]:
-            print("Run each task as its own agent inside its worktree, then `cog work submit <task>`.")
+            print("Run each task as its own agent inside its worktree, then `ham work submit <task>`.")
     elif args.action == "submit":
         res = n.submit(args.task)
         if res.get("ok"):
@@ -358,7 +369,7 @@ def cmd_idea(args):
     elif reply.get("ok"):
         print(f"recorded as {reply['id']}; planners will see it in the next digest")
     else:
-        raise CogError(reply.get("error", "the hub refused the idea"))
+        raise HamError(reply.get("error", "the hub refused the idea"))
 
 
 def cmd_team(args):
@@ -375,8 +386,8 @@ def cmd_team(args):
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="cog", description="Hamstercule: multi-agent prove-verify rounds with a verified ledger")
-    ap.add_argument("-C", metavar="DIR", help="repository root (default: search upward for .cogentic/)")
+    ap = argparse.ArgumentParser(prog="ham", description="Hamstercule: multi-agent prove-verify rounds with a verified ledger")
+    ap.add_argument("-C", metavar="DIR", help="repository root (default: search upward for .hamstercule/)")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     def add(name, fn, help):
@@ -384,7 +395,7 @@ def main(argv=None) -> int:
         p.set_defaults(fn=fn)
         return p
 
-    p = add("init", cmd_init, "create .cogentic/ in a repository")
+    p = add("init", cmd_init, "create .hamstercule/ in a repository")
     p.add_argument("--name")
     p.add_argument("--mode", choices=("max", "min", "satisfy"), default="max")
     p.add_argument("--eval", help="evaluator command with an {artifact} placeholder")
@@ -418,6 +429,7 @@ def main(argv=None) -> int:
     add("resume", locked(cmd_resume), "continue a halted run")
     add("drive", cmd_drive, "run unattended, each task as `claude -p`").add_argument("--max-steps", type=int, default=0)
     add("gc", cmd_gc, "remove worktrees of closed rounds")
+    add("migrate", cmd_migrate, "convert a workspace made before the rename (.cogentic/, `cog`) to the current layout")
 
     p = add("hub", cmd_hub, "run a shared run: init | invite NAME | cycle | serve | status")
     p.add_argument("action", choices=("init", "invite", "cycle", "serve", "status"))
@@ -457,8 +469,8 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     try:
         return args.fn(args) or 0
-    except CogError as e:
-        print(f"cog: {e}", file=sys.stderr)
+    except HamError as e:
+        print(f"ham: {e}", file=sys.stderr)
         return 2
 
 
