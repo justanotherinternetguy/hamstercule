@@ -568,6 +568,12 @@ def exit_plan(ws, st):
     for d in plan.get("directions", []):
         dirs[d["id"]] = {"id": d["id"], "title": d["title"], "claim": d["claim"], "kind": d.get("kind", ""),
                          "source": d["source"], "status": "open", "round": r}
+        if str(d["source"]).startswith("library:"):     # a shared idea or problem a round now works on
+            from . import library
+            try:
+                library.mark(ws, d["source"][8:], "adopted", direction=d["id"])
+            except HamError:
+                pass
     for x in plan.get("park", []):
         dirs[x["id"]].update(status="parked", parked_reason=x["reason"])
     for x in plan.get("reopen", []):

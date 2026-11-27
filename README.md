@@ -259,6 +259,8 @@ ham library --kind problem          # the open problems
 - **In front of every agent.** `library/INDEX.md`, open problems first, is named in every task's instructions,
   next to the verified ledger, with `ham recall` and `ham read`. An agent that learns something others should
   know can `ham share` it.
+- **Into the work.** On the board, triage turns shared ideas and problems into tasks. In rounds, the planner's
+  digest lists them, and a direction adopted from one names it as its source (`library:K007`).
 - **Two tiers, kept apart.** The library is what members said; the ledger is what passed independent
   verification. Search results and instructions say which is which. An entry is never edited: a newer one
   supersedes it and the old one stays.

@@ -365,6 +365,16 @@ def digest(ws, st) -> str:
             mark = " (already adopted)" if f"idea:{i['id']}" in adopted else ""
             out.append(f"- {i['id']} from {i['node']} [{i.get('kind', 'direction')}]{mark}: "
                        f"{clip(i.get('title'), 100)}: {clip(i.get('claim'), 300)}")
+    from . import library
+    shared = [e for e in library.entries(ws) if e["status"] == "open" and e["kind"] != "note"]
+    if shared:
+        out += ["", "## Shared in the library", "",
+                "Ideas, open problems, papers and findings that members put in the run's library. Unverified. Read "
+                "one in full with `ham read <id>` before building on it; adopt one as a direction with "
+                "`source: library:<id>`. Open problems come first.", ""]
+        shared.sort(key=lambda e: (e["kind"] != "problem", -e["t"]))
+        out += [f"- {e['id']} from {e['by']} [{e['kind']}]: {clip(e['title'], 100)}: {clip(e['summary'], 300)}"
+                for e in shared[:25]]
     return portable(ws, "\n".join(out) + "\n")
 
 

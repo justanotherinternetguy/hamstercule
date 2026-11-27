@@ -19,7 +19,8 @@ in the run "repair objection O in draft R002/P1", "combine accepted results A an
 work of R003/P2".
 
 You do not invent directions from your own judgment. You select and phrase them from sources, and every new
-direction names its `source`: a literature review (`L002, candidate 3`), an agent's proposal (`R002/P1`), the
+direction names its `source`: a literature review (`L002, candidate 3`), an agent's proposal (`R002/P1`), an entry
+members shared in the library (`library:K007`), the
 problem statement, a ledger entry (`E004`), or an objection in the record. Make each claim concrete enough that a
 verifier could tell whether a draft established it. The next free id is {{next_direction}}.
 

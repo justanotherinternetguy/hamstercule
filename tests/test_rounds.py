@@ -395,6 +395,27 @@ class Gate(unittest.TestCase):
         self.assertFalse(gate.better(None, 1, "max"))
 
 
+class SharedMaterial(unittest.TestCase):
+    def test_what_members_shared_reaches_the_planner_and_can_become_a_direction(self):
+        from hamstercule import library
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = make_repo(tmp, rounds=1)
+            k = library.share(ws, "problem", "is the optimum unique?", summary="Two x could score the same.",
+                              by="sam", now=5)["id"]
+            library.share(ws, "note", "lunch", summary="Not research.", by="sam", now=6)
+            run(ws, {"plan": {"R001": {"directions": [
+                {"id": "D1", "title": "descend", "claim": "moving x toward the target raises the score", "source": f"library:{k}"},
+                {"id": "D2", "title": "random", "claim": "random x beats the champion", "source": "L002"}]}}},
+                until=lambda v: v["phase"] == "brief")
+            digest = ws.p("rounds", "R001", "digest.md").read_text()
+            self.assertIn(f"- {k} from sam [problem]: is the optimum unique?", digest)
+            self.assertNotIn("lunch", digest)                   # a note is not research material
+            self.assertEqual(ws.directions()["D1"]["source"], f"library:{k}")
+            entry = library.get(ws, k)
+            self.assertEqual((entry["status"], entry["direction"]), ("adopted", "D1"))
+            self.assertEqual(run(ws)["status"], "done")
+
+
 class Scoring(unittest.TestCase):
     def test_a_hub_never_runs_the_evaluator_while_advancing(self):
         with tempfile.TemporaryDirectory() as tmp:
