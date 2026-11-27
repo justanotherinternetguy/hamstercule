@@ -42,6 +42,17 @@ verifier_minutes = 20
 # panel, auditor, ledger_verifier, advisor, comparator, writer, final_auditor, default.
 # prover = { model = "opus", effort = "high" }
 
+[team]
+# Only used once the run is shared (`cog hub init`).
+# solo_fallback_minutes = 30   # how long a check waits for an independent node before its author's node may take it
+# unclaimed_halt_hours = 48    # a task nobody claims for this long halts the run for a human
+# lease_slack = 2.0            # a lease lasts this many times the role's time limit (never under lease_floor_minutes)
+# lease_floor_minutes = 30
+# max_expiries = 3             # a task abandoned this many times is failed
+# max_file_mb = 20             # largest file a submission may carry
+# poll_seconds = 30            # how often `cog hub serve` reads the git bus
+# setup_cmd = ""               # run in a member's clone when they join (fetch data, build)
+
 [drive]
 # `cog drive` runs every task as a headless `claude -p`. Provers need to run commands unattended, so choose the
 # permission flags deliberately, e.g. ["--permission-mode", "bypassPermissions"] inside a sandbox.

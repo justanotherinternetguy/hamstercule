@@ -28,7 +28,7 @@ DEFAULTS = {
     "models": {},
     "team": {"remote": "origin", "lease_slack": 2.0, "lease_floor_minutes": 30, "max_expiries": 3,
              "solo_fallback_minutes": 30, "unclaimed_halt_hours": 48, "max_file_mb": 20, "poll_seconds": 30,
-             "setup_cmd": "", "blob_put": "", "blob_get": ""},
+             "setup_cmd": ""},
     "drive": {"claude": "claude", "args": ["--permission-mode", "acceptEdits"], "concurrency": 4,
               "task_timeout": 10800},
 }

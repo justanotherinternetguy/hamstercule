@@ -20,6 +20,9 @@ Arguments: `$ARGUMENTS`
 Run `cog status`.
 
 - No workspace: stop and use the `hamstercule:setup` skill.
+- The status says the run is shared (a hub leases its tasks): this skill does not apply. `cog step` is refused
+  there. To do tasks of a shared run, use the `hamstercule:work` skill from a joined clone; to look after the hub,
+  use `hamstercule:share`.
 - `halted`: read the reason. It names the fix (re-freeze after a deliberate change, or hand-write a plan). Tell the
   user what happened; fix it only if the cause was your own or the user's deliberate edit; then `cog resume`.
 - `done`: the budget is used. Report the result (see "When the run ends"). Continue only if the user asks, with
@@ -88,3 +91,5 @@ loop. Agents that died mid-task left missing output, and `cog step` re-issues th
 `cog status`, `cog record`, `cog ledger`, `cog step --peek` to look. `cog stop` finishes after the current round.
 `cog extend --rounds N --calls N` adds budget and reopens a finished run. `cog ledger add …` and
 `cog direction add …` record what the human vouches for. `cog gc` removes old worktrees.
+
+To let other people's agents work on this run with you, use the `hamstercule:share` skill.

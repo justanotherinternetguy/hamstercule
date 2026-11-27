@@ -1,0 +1,179 @@
+"""The hub's HTTP front door: the same envelopes as the git bus, answered at once, plus a status page.
+
+Standard library only. It binds to localhost by default; put it behind a private network (a tailnet, a VPN, a
+reverse proxy with TLS) rather than on the open internet. Every API call needs a member's bearer token.
+"""
+from __future__ import annotations
+
+import html
+import json
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+
+from . import engine, render
+from .ws import CogError
+
+
+def status_json(hub) -> dict:
+    ws = hub.ws
+    st, team = ws.state(), hub.team()
+    now = hub.clock()
+    credit = {}
+    for e in ws.record():
+        if e.get("node"):
+            c = credit.setdefault(e["node"], {"drafts": 0, "accepted": 0, "champions": 0})
+            c["drafts"] += 1
+            c["accepted"] += e["status"] == "accepted"
+            c["champions"] += bool(e.get("champion"))
+    return {"name": ws.cfg["problem"]["name"], "status": st["status"], "round": st["round"], "phase": st["phase"],
+            "budget": engine.budget(ws, st), "calls": st["calls"], "champion": st.get("champion"),
+            "baseline": st.get("baseline"),
+            "note": " ".join(x for x in (st.get("halt_reason", ""), hub.push_error and
+                                         f"The hub cannot push to the shared remote: {hub.push_error}") if x),
+            "tasks": [{"id": t, "role": r["role"], "state": r["state"], "node": r.get("node"),
+                       "minutes_left": max(0, (r["until"] - now) // 60) if r["state"] == "leased" else None}
+                      for t, r in sorted(st.get("tasks", {}).items())],
+            "members": {n: {"roles": m["roles"], "qualified": m.get("qualified", False),
+                            "transport": m.get("transport"), "last_seen_minutes": (now - m["last_seen"]) // 60
+                            if m.get("last_seen") else None, **credit.get(n, {})}
+                        for n, m in team["members"].items()},
+            "directions": list(ws.directions().values()), "ledger": len(ws.ledger()),
+            "ideas": ws.read_jsonl(ws.p("ideas.jsonl"))[-20:],
+            "attempts": [{k: e.get(k) for k in ("round", "slot", "direction", "status", "gate_score", "node", "champion")}
+                         for e in ws.record()[-30:]]}
+
+
+def status_html(hub) -> str:
+    s = status_json(hub)
+    esc = lambda x: html.escape(str(x if x is not None else ""))
+    rows = lambda items, cols: "".join(
+        "<tr>" + "".join(f"<td>{esc(i.get(c))}</td>" for c in cols) + "</tr>" for i in items)
+    head = lambda cols: "<tr>" + "".join(f"<th>{esc(c)}</th>" for c in cols) + "</tr>"
+    champ = s["champion"] or {}
+    members = [{"name": n, **m, "roles": ", ".join(m["roles"])} for n, m in s["members"].items()]
+    parts = [
+        "<!doctype html><meta charset=utf-8><meta http-equiv=refresh content=20>",
+        f"<title>{esc(s['name'])}: round {s['round']}</title>",
+        "<style>body{font:14px/1.45 system-ui,sans-serif;max-width:1000px;margin:2em auto;padding:0 1em}"
+        "table{border-collapse:collapse;margin:.5em 0 1.5em;width:100%}td,th{border-bottom:1px solid #8884;"
+        "padding:.25em .6em;text-align:left;vertical-align:top}h2{font-size:1.05em;margin-top:1.6em}</style>",
+        f"<h1>{esc(s['name'])}</h1>",
+        f"<p><b>{esc(s['status'])}</b>, round {s['round']} of {s['budget']['rounds']}, phase {esc(s['phase'])}, "
+        f"{s['calls']} of {s['budget']['calls']} agent calls. {esc(s['note'])}</p>",
+        f"<p>Champion: <b>{esc(champ.get('score'))}</b> from {esc(champ.get('source'))}"
+        f"{' by ' + esc(champ.get('node')) if champ.get('node') else ''}; baseline {esc(s['baseline'])}. "
+        f"Ledger: {s['ledger']} verified entries.</p>",
+        "<h2>Tasks in this phase</h2><table>", head(["task", "role", "state", "node", "minutes left"]),
+        rows(s["tasks"], ["id", "role", "state", "node", "minutes_left"]), "</table>",
+        "<h2>Members</h2><table>",
+        head(["node", "roles", "qualified", "transport", "last seen (min)", "drafts", "accepted", "champions"]),
+        rows(members, ["name", "roles", "qualified", "transport", "last_seen_minutes", "drafts", "accepted", "champions"]),
+        "</table><h2>Directions</h2><table>", head(["id", "status", "title", "claim", "source"]),
+        rows(s["directions"], ["id", "status", "title", "claim", "source"]), "</table>",
+        "<h2>Recent attempts</h2><table>", head(["round", "slot", "direction", "status", "gate score", "node"]),
+        rows(reversed(s["attempts"]), ["round", "slot", "direction", "status", "gate_score", "node"]), "</table>",
+        "<h2>Ideas</h2><table>", head(["id", "from", "kind", "title", "claim"]),
+        rows(reversed(s["ideas"]), ["id", "node", "kind", "title", "claim"]), "</table>",
+    ]
+    return "".join(parts)
+
+
+def make_handler(hub):
+    class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def log_message(self, *a):
+            pass
+
+        def reply(self, code, body, ctype="application/json"):
+            data = body.encode() if isinstance(body, str) else json.dumps(body).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def node(self):
+            auth = self.headers.get("Authorization", "")
+            return hub.node_for_token(auth[7:] if auth.startswith("Bearer ") else "")
+
+        def api(self):
+            """The API path, whatever prefix a reverse proxy mounted the hub under; None for the status page."""
+            path = urlparse(self.path).path
+            i = path.find("/v1/")
+            return path[i:] if i >= 0 else None
+
+        def do_GET(self):
+            url, api = urlparse(self.path), self.api()
+            try:
+                if api is None:
+                    return self.reply(200, status_html(hub), "text/html; charset=utf-8")
+                node = self.node()
+                if node is None:
+                    return self.reply(401, {"error": "missing or unknown bearer token"})
+                if api == "/v1/status":
+                    return self.reply(200, status_json(hub))
+                if api == "/v1/tasks":           # long-poll: returns as soon as anything changes on the hub
+                    q = parse_qs(url.query)
+                    seen, wait = int(q.get("since", ["-1"])[0]), min(float(q.get("wait", ["25"])[0]), 55)
+                    with hub.changed:
+                        if hub.version == seen:
+                            hub.changed.wait(wait)
+                        version = hub.version
+                    st, team = hub.ws.state(), hub.team()
+                    now = hub.clock()
+                    tasks = st.get("tasks", {})
+                    return self.reply(200, {
+                        "version": version, "status": st["status"],
+                        "open": [t for t, r in tasks.items() if r["state"] == "open"
+                                 and hub.eligible(st, team, node, t, r, now)],
+                        "mine": [t for t, r in tasks.items() if r["state"] == "leased" and r["node"] == node]})
+                self.reply(404, {"error": "not found"})
+            except CogError as e:
+                self.reply(500, {"error": str(e)})
+
+        def do_POST(self):
+            try:
+                node = self.node()
+                if node is None:
+                    return self.reply(401, {"error": "missing or unknown bearer token"})
+                if self.api() != "/v1/envelope":
+                    return self.reply(404, {"error": "not found"})
+                env = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                env["node"] = node               # the token, not the body, says who is speaking
+                self.reply(200, hub.handle([env])[0])
+            except (ValueError, CogError) as e:
+                self.reply(400, {"error": str(e)})
+    return Handler
+
+
+def serve(hub, host="127.0.0.1", port=8790, every=None, out=None):
+    """Serve HTTP and, in the background, keep running git-bus cycles. Blocks until interrupted."""
+    out = out or (lambda *a: print(*a, flush=True))     # a service's log is a pipe: do not sit in a buffer
+    every = every or hub.cfg("poll_seconds")
+    server = ThreadingHTTPServer((host, port), make_handler(hub))
+    server.daemon_threads = True
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    out(f"hub for {hub.ws.cfg['problem']['name'] or hub.root.name}: http://{host}:{server.server_address[1]}/ "
+        f"(git bus polled every {every}s)")
+    last = ""
+    try:
+        while True:
+            try:
+                v = hub.cycle()
+                line = (f"cannot push to the shared remote, nodes see nothing new: {hub.push_error}" if hub.push_error
+                        else render.status_text(hub.ws, hub.ws.state()).splitlines()[-1] if v["status"] != "running"
+                        else "")
+                if line and line != last:
+                    out(line)
+                last = line
+            except Exception as e:      # one bad cycle must not take the hub down; the next one tries again
+                out(f"cycle failed: {type(e).__name__}: {e}")
+            time.sleep(every)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.shutdown()
+    return server

@@ -13,7 +13,7 @@ be understood and checked from its own text and evidence, it is not self-contain
 ### What to check
 
 1. Is it true? Open the evidence and re-run what can be re-run (about {{verifier_minutes}} minutes; work in
-   `{{rd}}/audit/scratch/`). Assume it is false until your own check says otherwise.
+   `{{rd}}/audit/scratch.{{task_id}}/`). Assume it is false until your own check says otherwise.
 2. Does the evidence support exactly this statement under exactly these conditions, and not something narrower?
 3. Is it self-contained: every term defined, every condition stated?
 4. For a dead end: is the negative established by a reason or an adequate search, or did one attempt just fail?

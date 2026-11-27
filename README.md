@@ -40,6 +40,8 @@ In the repository you want to work on:
    `/hamstercule:run headless` runs them as `claude -p` processes (`cog drive`).
 3. `cog status`, `cog record`, `cog ledger` to look; `cog extend --rounds 4` to keep climbing; `cog stop` to wrap up.
 
+To work on one run with other people's agents, see [Shared runs](#shared-runs).
+
 `examples/binpack` is a complete toy problem that runs a round in a few minutes. `examples/noisy-metric` shows how
 to set up a score that is noisy and blind to leakage, as in most machine-learning competitions.
 
@@ -114,6 +116,68 @@ crashes: `cog step` picks up from the files.
 - **Headless** (`cog drive`): the loop as plain Python, each task its own `claude -p` process. Set the permission
   flags under `[drive]` in `config.toml`; provers must be able to run commands unattended.
 
+## Shared runs
+
+One run, several people's agents. A **hub** owns the workspace: it leases tasks, validates what comes back, runs
+the evaluator and publishes the state. It runs no model. A **node** is one person's agent in their own clone of
+the project: it asks the hub for a task, does it in a local git worktree, and sends the result back as a commit.
+Planning, proving, verifying and reviewing are all tasks any qualified node may take.
+
+```sh
+# the owner, on an always-on machine, in a set-up repository
+cog hub init                                  # publishes cog/state and cog/champion on the shared remote
+cog hub invite sam --url http://hub:8790      # writes .cogentic/local/JOIN-sam.md with sam's token
+cog hub serve --port 8790                     # HTTP API, status page, git-bus polling
+
+# a member, in their clone of the project (after installing the plugin)
+cog join --name sam --hub http://hub:8790 --token …
+cog work next --wait 30                       # or /hamstercule:work, or `cog work run` unattended
+cog work submit R003.prove.P2
+cog idea --title … --claim … --why …          # reaches the next planner with sam's name on it
+```
+
+In Claude Code the same steps are `/hamstercule:share`, `/hamstercule:join`, `/hamstercule:work` and
+`/hamstercule:idea`. `deploy/` has a systemd unit and a hosting guide.
+
+**Two transports, chosen per node.** With a hub address, a node talks HTTP and hand-offs are immediate. Without
+one it uses the git bus: it pushes its requests to a mailbox ref and reads the answers from `cog/state`, so the
+only thing anyone needs to reach is the git remote. Either way the work itself travels as git commits.
+
+| Ref on the shared remote | Written by | Holds |
+|---|---|---|
+| `cog/state` | the hub | the workspace: state, record, ledger, directions, drafts, verdicts. Browsable. |
+| `cog/champion` | the hub | the champion's code, which every new task starts from |
+| `cog/draft/R###-P#` | the hub | a prover's validated submission, which its verifiers start from |
+| `cog/node/<name>` | that node | its mailbox (git bus only) |
+| `cog/sub/<name>/<task>.<n>` | that node | a submission |
+
+What the hub enforces, on top of the rules above:
+
+- **Qualification.** A node gets work only once the content hashes of its protected files (the evaluator, its
+  data) equal the hub's. Joining also scores the champion locally and warns when the number differs.
+- **Leases.** A task belongs to one node until it is submitted, released, or its lease runs out (about twice the
+  task's time limit). An expired lease reopens the task without counting as a failed attempt. A late submission
+  is taken only if nobody else has picked the task up.
+- **Independence.** A node is not given the solo verification of its own draft, nor the ledger verification of an
+  entry it audited or whose source draft it wrote, while someone else on the roster could do it. After
+  `team.solo_fallback_minutes` without a taker it may, in a fresh context. The panel verifier reads every draft
+  and is exempt.
+- **A path allow-list per task.** A submission is a commit on top of the commit the lease named. The hub reads
+  its diff without checking it out and refuses the whole submission if it touches a protected file, a workspace
+  file outside that task's outputs, a symlink or submodule, or a file over `team.max_file_mb`. Only provers may
+  change code.
+- **One score.** Nodes run the evaluator for their own guidance; the hub's gate is the only score recorded.
+- **Nobody waiting is not a rejection.** A task no node claims stays open, and after `team.unclaimed_halt_hours`
+  the run halts for a human. It never rejects a draft because no verifier was online.
+- **Applied once.** Every request carries a sequence number; the hub answers a repeat with the stored answer.
+
+**Trust.** Members are trusted with code execution on each other's machines: a verifier runs a prover's commands,
+and the hub runs the evaluator on members' candidates. Share a run with people you would give commit access to.
+For less trust: have members push to their own forks (`--member-remote`), restrict `cog/state` and `cog/champion`
+to the hub's key with a branch ruleset, and run nodes and the hub inside containers or VMs. The HTTP API has
+bearer tokens (stored hashed on the hub) and no TLS: keep it on a private network or behind a proxy that adds it.
+Sharing a run publishes its whole workspace to everyone who can read the remote.
+
 ## How this differs from the Cogentic paper
 
 - **Claims are empirical.** Verifiers reproduce numbers instead of checking derivations, and look for leakage,
@@ -135,14 +199,24 @@ crashes: `cog step` picks up from the files.
   `cog step --peek` is always safe.
 - The evaluator sees only the artifact. Whatever it cannot see (leakage behind a predictions file, runtime limits
   of a submission notebook) is only as well checked as the verifiers check it. Say so in `problem.md`.
-- The harness never submits, pushes or merges. In worktree mode the champion's code stays on its `cog/R###-P#`
-  branch for you to merge.
+- The harness never submits to a leaderboard and never touches your own branches. In worktree mode the
+  champion's code stays on its `cog/R###-P#` branch for you to merge. A shared run pushes, but only refs under
+  `cog/`; merging `cog/champion` is yours to do.
+- In a shared run the candidate artifact must be a file or directory inside the prover's slot directory, because
+  the hub scores exactly what was submitted. An evaluator that scores the code tree itself (a test suite in
+  `satisfy` mode) does not fit a shared run yet.
+- A shared run's `cog/state` history keeps every draft and candidate artifact. Keep large artifacts out of it
+  (`team.max_file_mb` caps each file).
 
 ## Tests
 
 ```sh
-python3 -m unittest tests.test_cogentic
+python3 -m unittest tests.test_cogentic        # the state machine, about 10 seconds
+python3 -m unittest tests.test_team            # shared runs, a few minutes (many git round-trips)
 ```
 
-The suite drives the full state machine with scripted agents in place of models: acceptance and fail-closed
-paths, the gate, tampering, stalls, retries, the final stage, worktree isolation, and the headless driver.
+Both suites use scripted agents in place of models. The first covers acceptance and fail-closed paths, the gate,
+tampering, stalls, retries, the final stage, worktree isolation and the headless driver. The second builds a bare
+remote, a hub and several node clones in a temp directory and covers both transports, leases and expiry, late and
+duplicate requests, the independence rule, refused submissions, an unqualified node, a restarted hub, and one run
+driven end to end through the `cog` command line.

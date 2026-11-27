@@ -10,8 +10,8 @@ Hamstercule runs rounds of independent provers and adversarial verifiers and kee
 ledger. Its guarantees rest on three things you fix now: a complete problem statement, an evaluator no agent can
 change, and a baseline scored by that evaluator. Take care here; every later agent trusts this setup blindly.
 
-`cog` is `${CLAUDE_PLUGIN_ROOT}/bin/cog`. Templates and worked examples for two Kaggle competitions (an exact
-combinatorial score and a noisy cross-validated one) are in `${CLAUDE_PLUGIN_ROOT}/examples/`.
+`cog` is `${CLAUDE_PLUGIN_ROOT}/bin/cog`. Two worked examples are in `${CLAUDE_PLUGIN_ROOT}/examples/`: a toy
+problem with an exact score, and a noisy cross-validated metric.
 
 What the user asked for: `$ARGUMENTS`
 
@@ -68,4 +68,6 @@ document in the repository backs with a measurement. Verified facts about the pr
 Tell the user what you set up: the mode, the evaluator command, the baseline score, the protected files, the
 budget and roughly how many agent calls it allows, and anything the evaluator cannot see. Suggest committing
 `.cogentic/` (its `.gitignore` already leaves out scratch work). Then start the run with the `hamstercule:run` skill
-if the user asked for that, or tell them how.
+if the user asked for that, or tell them how. If other people's agents are to work on it too, the next step is the
+`hamstercule:share` skill instead: a shared run needs the evaluator and its data to be obtainable by every member,
+and the candidate artifact to be a file a prover can place in its own slot directory.

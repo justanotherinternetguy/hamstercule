@@ -1,0 +1,354 @@
+"""Shared runs: one hub, several nodes, a bare git remote, scripted agents. No network."""
+import json
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+import urllib.request
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from unittest import mock
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE))
+
+import fake_agent  # noqa: E402
+from cogentic import engine, httpd, hub as hubmod, node as nodemod  # noqa: E402
+from cogentic.ws import CogError  # noqa: E402
+from test_cogentic import make_repo  # noqa: E402
+
+GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main"]
+
+
+def sh(cwd, *args):
+    return subprocess.run([*GIT, *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def project(tmp, **cfg):
+    """A set-up project in tmp/hub, committed and pushed to a bare remote next to it."""
+    remote = tmp / "remote.git"
+    sh(tmp, "init", "-q", "--bare", str(remote))
+    root = tmp / "hub"
+    root.mkdir()
+    sh(root, "init", "-q")
+    ws = make_repo(root, **cfg)
+    sh(root, "add", "-A")
+    sh(root, "commit", "-qm", "project")
+    sh(root, "remote", "add", "origin", str(remote))
+    sh(root, "push", "-q", "origin", "main")
+    return ws, remote
+
+
+class Team:
+    """A hub and some nodes sharing a bare remote in a temp dir, with a clock the test controls."""
+
+    def __init__(self, tmp, names=("alice", "bob", "carol"), http=(), **cfg):
+        self.tmp, self.clock = Path(tmp), 1_000_000
+        ws, remote = project(self.tmp, **cfg)
+        root = ws.root
+        self.hub = hubmod.init(root)
+        self.hub.clock = lambda: self.clock
+        self.ws, self.remote, self.nodes, self.server = ws, remote, {}, None
+        if http:
+            self.server = ThreadingHTTPServer(("127.0.0.1", 0), httpd.make_handler(self.hub))
+            threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        for name in names:
+            self.add(name, http=name in http)
+
+    def add(self, name, http=False, roles=("plan", "prove", "verify", "review"), spoil=None):
+        token = self.hub.invite(name, list(roles))
+        self.hub.handle([], now=self.clock)
+        proj = self.tmp / name
+        sh(self.tmp, "clone", "-q", str(self.remote), str(proj))
+        if spoil:
+            spoil(proj)
+        url = f"http://127.0.0.1:{self.server.server_address[1]}" if http else ""
+        node, reply = nodemod.join(proj, name, hub=url, token=token, pump=self.pump)
+        self.nodes[name] = node
+        return reply
+
+    def pump(self):
+        self.hub.cycle(now=self.clock)
+
+    def events(self, kind):
+        return [e for e in self.ws.read_jsonl(self.ws.p("events.jsonl")) if e["event"] == kind]
+
+    def play(self, scenario=None, until=None, nodes=None, tick=0):
+        """Cycle the hub and let every node take and finish one task at a time, until done."""
+        for _ in range(300):
+            v = self.hub.cycle(now=self.clock)
+            if v["done"] or (until and until(v)):
+                return v
+            for n in (nodes or self.nodes.values()):
+                for t in n.next(1)["tasks"]:
+                    fake_agent.act(t["prompt_file"][:-3] + ".json", scenario)
+                    res = n.submit(t["id"])
+                    assert res.get("ok"), res
+            self.clock += tick
+        raise AssertionError("the shared run did not finish")
+
+    def close(self):
+        if self.server:
+            self.server.shutdown()
+            self.server.server_close()
+
+
+class Shared(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def team(self, *a, **k):
+        t = Team(self.tmp.name, *a, **k)
+        self.addCleanup(t.close)
+        return t
+
+    def test_three_nodes_over_the_git_bus(self):
+        t = self.team(rounds=2)
+        self.assertTrue(all(m["qualified"] for m in t.hub.team()["members"].values()))
+        idea = t.nodes["carol"].idea("warm start", "starting from the champion beats starting from zero", "it is closer")
+        self.assertEqual(idea, {"ok": True, "id": "I001"})
+        v = t.play()
+        st = t.ws.state()
+        self.assertEqual(v["status"], "done")
+        self.assertAlmostEqual(st["champion"]["score"], -38 * 0.25 ** 2)
+        rec = t.ws.record()
+        self.assertTrue(all(e["node"] in t.nodes for e in rec))
+        self.assertIn(st["champion"]["node"], t.nodes)
+        # independence: nobody solo-verified their own draft
+        prover = {e["task"]: e["node"] for e in t.events("leased") if ".prove." in e["task"]}
+        checks = [(e["task"], e["node"]) for e in t.events("leased") if ".verify." in e["task"]]
+        self.assertGreaterEqual(len(checks), 5)
+        for task, who in checks:
+            r, _, slot = task.split(".")[:3]
+            self.assertNotEqual(who, prover[f"{r}.prove.{slot}"], task)
+        # the idea reached the planner with its author's name
+        self.assertIn("I001 from carol", t.ws.p("rounds", "R001", "digest.md").read_text())
+        # what the remote holds: published state, champion code without workspace files, the node mailboxes
+        refs = sh(t.remote, "for-each-ref", "--format=%(refname)")
+        for ref in ("refs/heads/cog/state", "refs/heads/cog/champion", "refs/heads/cog/node/alice",
+                    "refs/heads/cog/draft/R002-P1"):
+            self.assertIn(ref, refs)
+        self.assertNotIn(".cogentic", sh(t.remote, "ls-tree", "-r", "--name-only", "cog/champion"))
+        state_files = sh(t.remote, "ls-tree", "-r", "--name-only", "cog/state")
+        self.assertIn(".cogentic/ledger.jsonl", state_files)
+        self.assertNotIn(".cogentic/local/", state_files)
+        self.assertEqual(json.loads(sh(t.remote, "show", "cog/state:.cogentic/state.json"))["status"], "done")
+
+    def test_http_and_git_nodes_together(self):
+        t = self.team(names=("alice", "bob"), http=("alice",), rounds=1)
+        members = t.hub.team()["members"]
+        self.assertEqual((members["alice"]["transport"], members["bob"]["transport"]), ("http", "git"))
+        self.assertEqual(t.nodes["alice"].http("GET", "/v1/tasks?wait=0")["status"], "running")
+        self.assertEqual(t.nodes["alice"].http("GET", "/cog/toy/v1/status")["name"], "toy")    # behind a path prefix
+        self.assertEqual(t.play()["status"], "done")
+        self.assertEqual({e["node"] for e in t.ws.record()}, {"alice", "bob"})
+        page = httpd.status_html(t.hub)
+        self.assertIn("alice", page)
+        self.assertIn("accepted", page)
+        with self.assertRaises(CogError):                       # no token, no API
+            nodemod.Node(t.nodes["alice"].proj).__class__.http(
+                type("N", (), {"cfg": {"hub": t.nodes["alice"].cfg["hub"], "token": "wrong"}})(), "GET", "/v1/status")
+
+    def test_submission_outside_the_allow_list_is_refused(self):
+        t = self.team(names=("alice", "bob"), rounds=1)
+        t.play(until=lambda v: v["phase"] == "prove")
+        n = t.nodes["alice"]
+        task = n.next(1)["tasks"][0]
+        wt = Path(task["worktree"])
+        fake_agent.act(task["prompt_file"][:-3] + ".json")
+        (wt / ".cogentic/rounds/R001/P1/work/huge.bin").write_text("scratch")
+        (wt / ".cogentic/rounds/R001/P1/evidence/half.txt").write_text("in progress")
+        self.assertEqual(n.next(1)["tasks"][0]["id"], task["id"])               # asking again changes nothing here
+        self.assertEqual((wt / ".cogentic/rounds/R001/P1/evidence/half.txt").read_text(), "in progress")
+        (wt / "score.py").write_text("print('score', 0)\n")                     # the frozen evaluator
+        (wt / ".cogentic/rounds/R001/P1/link").symlink_to("/etc/passwd")
+        (wt / ".cogentic/ledger.md").write_text("E999: trust me\n")
+        real = hubmod.task_paths
+        with mock.patch("cogentic.node.task_paths",
+                        lambda ws, tk: (real(ws, tk)[0] | {".cogentic/ledger.md"}, *real(ws, tk)[1:])):
+            res = n.submit(task["id"])
+        self.assertFalse(res["ok"])
+        text = " ".join(res["problems"])
+        for needle in ("score.py: protected file", "symlinks and submodules", "ledger.md: outside what"):
+            self.assertIn(needle, text)
+        self.assertNotIn("trust me", t.ws.p("ledger.md").read_text())           # nothing was copied in
+        self.assertEqual(t.ws.state()["tasks"][task["id"]]["state"], "leased")  # the lease stands: fix and resubmit
+        sh(wt, "checkout", "-q", "--", "score.py")
+        (wt / ".cogentic/rounds/R001/P1/link").unlink()
+        sent = n.submit(task["id"])
+        self.assertTrue(sent["ok"])
+        files = sh(t.remote, "ls-tree", "-r", "--name-only", sent["sha"])
+        self.assertIn("rounds/R001/P1/evidence/half.txt", files)
+        self.assertNotIn("huge.bin", files)                                     # scratch is not sent
+        self.assertTrue(t.ws.p("rounds", "R001", "P1", "evidence", "half.txt").exists())
+        self.assertEqual(t.play()["status"], "done")
+
+    def test_a_vanished_node_loses_its_lease_and_a_late_submission_is_refused(self):
+        t = self.team(names=("alice", "bob"), rounds=1)
+        t.play(until=lambda v: v["phase"] == "prove")
+        a, b = t.nodes["alice"], t.nodes["bob"]
+        task = a.next(1)["tasks"][0]
+        fake_agent.act(task["prompt_file"][:-3] + ".json")       # alice does the work but never submits
+        issued = t.ws.state()["issued"][task["id"]]
+        t.clock += 3 * 3600
+        t.hub.cycle(now=t.clock)
+        rec = t.ws.state()["tasks"][task["id"]]
+        self.assertEqual((rec["state"], rec["expiries"], rec["node"]), ("open", 1, None))
+        self.assertEqual(t.ws.state()["issued"][task["id"]], issued)            # expiry is not a failed attempt
+        got = b.next(1)["tasks"][0]
+        self.assertEqual(got["id"], task["id"])
+        late = a.submit(task["id"])
+        self.assertFalse(late["ok"])
+        self.assertIn("not leased to alice", late["error"])
+        fake_agent.act(got["prompt_file"][:-3] + ".json")
+        self.assertTrue(b.submit(got["id"])["ok"])
+        self.assertEqual(t.play()["status"], "done")
+
+    def test_envelopes_are_applied_once(self):
+        t = self.team(names=("alice", "bob"), rounds=1)
+        env = {"proto": 1, "node": "alice", "seq": 900, "type": "idea", "body": {"title": "a", "claim": "b"}}
+        first = t.hub.handle([env], now=t.clock)[0]
+        again = t.hub.handle([dict(env)], now=t.clock)[0]
+        self.assertEqual(first, again)
+        self.assertEqual(len(t.ws.read_jsonl(t.ws.p("ideas.jsonl"))), 1)
+        # two nodes asking in the same breath never get the same task
+        wants = [{"proto": 1, "node": n, "seq": 0, "type": "want", "body": {"n": 2}} for n in ("alice", "bob")]
+        ra, rb = t.hub.handle(wants, now=t.clock)
+        got = [l["task"] for r in (ra, rb) for l in r["leases"]]
+        self.assertEqual(len(got), len(set(got)))
+        self.assertEqual(len(got), 2)                                           # round 1 opens with two surveys
+        self.assertEqual(t.hub.handle([{"proto": 1, "node": "mallory", "seq": 1, "type": "want"}])[0]["ok"], False)
+        self.assertIn("update", t.hub.handle([{"proto": 99, "node": "alice", "seq": 0, "type": "want"}])[0]["error"])
+
+    def test_a_node_waits_for_an_independent_checker_before_checking_its_own_work(self):
+        t = self.team(names=("alice", "bob"), rounds=1)         # bob is on the roster but never turns up
+        work = [t.nodes["alice"]]
+        t.play(until=lambda v: v["phase"] == "verify", nodes=work)
+        n = t.nodes["alice"]
+        first = [x["id"] for x in n.next(4)["tasks"]]
+        self.assertEqual(first, ["R001.panel"])                 # the panel is exempt; solo verification is withheld
+        t.clock += 31 * 60
+        t.hub.cycle(now=t.clock)
+        ids = {x["id"] for x in n.next(4)["tasks"]}
+        self.assertIn("R001.verify.P1", ids)
+        for tid in sorted(ids):
+            fake_agent.act(str(n.dir / "wt" / tid / ".cogentic" / "prompts" / f"{tid}.json"))
+            self.assertTrue(n.submit(tid)["ok"])
+        self.assertEqual(t.play(nodes=work, tick=31 * 60)["status"], "done")
+
+    def test_a_lone_node_is_not_made_to_wait_for_nobody(self):
+        t = self.team(names=("alice",), rounds=1)
+        self.assertEqual(t.play()["status"], "done")            # the clock never moves: no fallback was needed
+        self.assertEqual({e["node"] for e in t.ws.record()}, {"alice"})
+
+    def test_a_node_whose_data_differs_is_not_given_work(self):
+        t = self.team(names=("alice",), rounds=1)
+        reply = t.add("eve", spoil=lambda proj: (proj / "target.json").write_text("[0.0, 0.0, 0.0]"))
+        self.assertEqual((reply["qualified"], reply["mismatched"]), (False, ["target.json"]))
+        got = t.nodes["eve"].next(1)
+        self.assertEqual(got["tasks"], [])
+        self.assertIn("not qualified", got["reason"])
+        viewer = t.add("dan", roles=("review",))
+        self.assertTrue(viewer["qualified"])
+        t.play(until=lambda v: v["phase"] == "prove")
+        self.assertEqual(t.nodes["dan"].next(3)["tasks"], [])   # a reviewer is never handed a prover's task
+
+    def test_a_restarted_hub_carries_on_and_local_stepping_is_refused(self):
+        t = self.team(names=("alice", "bob"), rounds=1)
+        t.play(until=lambda v: v["phase"] == "verify")
+        t.hub = hubmod.Hub(t.ws.root)                           # a new process would see exactly this
+        t.hub.clock = lambda: t.clock
+        self.assertEqual(t.play()["status"], "done")
+        cog = [str(HERE.parent / "bin" / "cog"), "-C", str(t.ws.root)]
+        p = subprocess.run([*cog, "step"], capture_output=True, text=True)
+        self.assertEqual(p.returncode, 2)
+        self.assertIn("run by a hub", p.stderr)
+        self.assertIn("done", subprocess.run([*cog, "hub", "status"], capture_output=True, text=True).stdout)
+
+
+class CommandLine(unittest.TestCase):
+    """The same thing through `cog` itself: a served hub, one node on HTTP, one on the git bus."""
+
+    def test_from_invitation_to_a_finished_run(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        tmp = Path(tmp.name)
+        ws, remote = project(tmp, rounds=1)
+        exe = str(HERE.parent / "bin" / "cog")
+
+        log = tmp / "serve.log"
+
+        def cog(cwd, *args, ok=True):
+            try:
+                p = subprocess.run([exe, *args], cwd=cwd, capture_output=True, text=True, timeout=120)
+            except subprocess.TimeoutExpired:
+                self.fail(f"cog {' '.join(args)} hung in {cwd}\nhub log:\n{log.read_text() if log.exists() else ''}")
+            if ok:
+                self.assertEqual(p.returncode, 0, f"cog {' '.join(args)}\n{p.stdout}\n{p.stderr}\nhub log:\n"
+                                                  f"{log.read_text() if log.exists() else ''}")
+            return p.stdout
+
+        self.assertIn("cog hub invite", cog(ws.root, "hub", "init"))
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        url = f"http://127.0.0.1:{port}"
+        out = cog(ws.root, "hub", "invite", "alice", "--url", url)
+        join_alice = next(ln.split() for ln in out.splitlines() if ln.strip().startswith("cog join"))
+        self.assertIn(" ".join(join_alice), ws.p("local", "JOIN-alice.md").read_text())
+        out = cog(ws.root, "hub", "invite", "bob", "--roles", "prove,verify,review")
+        self.assertIn("git bus", out)
+        self.assertNotIn("JOIN", sh(remote, "ls-tree", "-r", "--name-only", "cog/state"))   # tokens stay on the hub
+
+        out = open(log, "w")
+        self.addCleanup(out.close)
+        serve = subprocess.Popen([exe, "hub", "serve", "--port", str(port), "--every", "1"], cwd=ws.root,
+                                 stdout=out, stderr=subprocess.STDOUT)
+        self.addCleanup(serve.wait)
+        self.addCleanup(serve.send_signal, signal.SIGINT)
+        for _ in range(100):
+            if url in log.read_text():
+                break
+            time.sleep(0.1)
+        self.assertIn(url, log.read_text())
+
+        clones = {}
+        for name, line in (("alice", join_alice[1:]), ("bob", ["join", "--name", "bob"])):
+            clones[name] = tmp / name
+            sh(tmp, "clone", "-q", str(remote), str(clones[name]))
+            self.assertIn(f"joined as {name}", cog(clones[name], *line))
+        self.assertIn("over HTTP", cog(clones["alice"], *join_alice[1:]))                   # joining twice is fine
+        self.assertIn("recorded as I001", cog(clones["alice"], "idea", "--title", "t", "--claim", "c"))
+        self.assertIn("member bob: prove, review, verify", cog(clones["bob"], "team"))
+        with urllib.request.urlopen(url, timeout=10) as r:                                  # the status page is open
+            self.assertIn("<h2>Members</h2>", r.read().decode())
+
+        deadline, did = time.time() + 400, {"alice": 0, "bob": 0}
+        while json.loads(cog(ws.root, "hub", "status", "--json"))["status"] == "running":
+            self.assertLess(time.time(), deadline, f"the run did not finish\nhub log:\n{log.read_text()}")
+            self.assertIsNone(serve.poll(), f"the hub stopped\nhub log:\n{log.read_text()}")
+            for name, proj in clones.items():
+                for task in json.loads(cog(proj, "work", "next", "--json", "--wait", "0.02"))["tasks"]:
+                    self.assertTrue(Path(task["worktree"]).is_dir())
+                    fake_agent.act(task["prompt_file"][:-3] + ".json")
+                    self.assertIn("OK", cog(task["worktree"], "check", task["id"]))        # as an agent would
+                    self.assertIn("submitted", cog(proj, "work", "submit", task["id"]))
+                    did[name] += 1
+        status = json.loads(cog(ws.root, "hub", "status", "--json"))
+        self.assertEqual(status["status"], "done")
+        self.assertGreater(status["champion"]["score"], status["baseline"])
+        self.assertTrue(did["alice"] and did["bob"], did)
+        self.assertEqual(status["members"]["bob"]["transport"], "git")
+        self.assertIn("no task", cog(clones["bob"], "work", "next"))
+        self.assertEqual(list((clones["alice"] / ".cog-node" / "wt").iterdir()), [])        # worktrees are cleaned up
+        self.assertEqual(sh(clones["alice"], "status", "--porcelain"), "")                  # and the clone is untouched
+
+
+if __name__ == "__main__":
+    unittest.main()

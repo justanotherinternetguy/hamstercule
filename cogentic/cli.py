@@ -12,6 +12,38 @@ from . import drive as driver
 from . import engine, gate, render
 from .ws import CogError, Workspace, find_root
 
+JOIN_MD = """# Joining the shared run "{name}"
+
+Give this file to your agent, or follow it yourself. It takes about ten minutes.
+
+1. You need: git with push access to `{remote_url}`, Python 3.11 or newer, and a clone of that repository with
+   the project's data in place (see the project's own setup notes).
+2. Install the harness. With Claude Code:
+
+       claude plugin marketplace add justanotherinternetguy/hamstercule
+       claude plugin install hamstercule@hamstercule
+
+   With any other agent: clone https://github.com/justanotherinternetguy/hamstercule and put its `bin/cog` on
+   your PATH.
+3. In your clone of the project, join (this checks your setup against the hub's and registers you):
+
+       {join}
+
+   If it reports mismatched files, your data or evaluator differs from the hub's: fix that and join again.
+4. Work. With Claude Code: `/hamstercule:work`. With any agent, loop over:
+
+       cog work next --wait 30  # leases a task; prints a worktree and a prompt file to follow
+       ... the agent reads the prompt file and does what it says, inside that worktree ...
+       cog work submit <task>   # validates, commits what the task may write, pushes it, tells the hub
+
+   `cog work run --wait 60` does the same unattended with `claude -p`.
+5. Have an idea for the run? `cog idea --title "..." --claim "..." --why "..."` (or `/hamstercule:idea`). Planners
+   see every idea, with your name on it.
+
+Your roles: {roles}. `cog team` shows the run. Rules of the run are in `.cogentic/problem.md` of every task
+worktree: read them once.
+"""
+
 
 def _ws(args) -> Workspace:
     if getattr(args, "_ws", None) is None:      # one instance per process: the workspace lock is tied to it
@@ -218,6 +250,130 @@ def cmd_gc(args):
     print(f"removed {n} worktree(s)")
 
 
+def cmd_hub(args):
+    from . import httpd, hub as hubmod
+    root = find_root(args.C)
+    if args.action == "init":
+        h = hubmod.init(root, args.remote, args.base)
+        print(f"shared run created; state published to {args.remote} as cog/state.\n"
+              f"next: cog hub invite <name>   then   cog hub serve")
+        return 0
+    h = hubmod.Hub(root)
+    if args.action == "invite":
+        if not args.name:
+            raise CogError("usage: cog hub invite NAME [--roles plan,prove,verify,review] [--url HUB_URL]")
+        roles = [r for r in args.roles.split(",") if r]
+        token = h.invite(args.name, roles, args.maintainer, args.member_remote)
+        with h.ws.lock():
+            h.publish(h.ws.state())
+        remote = h.team().get("remote") or "origin"
+        remote_url = hubmod.git(h.root, "remote", "get-url", remote, check=False) or remote
+        join = f"cog join --name {args.name}" + (f" --hub {args.url} --token {token}" if args.url else "")
+        text = JOIN_MD.format(name=h.ws.cfg["problem"]["name"] or h.root.name, remote_url=remote_url, join=join,
+                              roles=", ".join(roles))
+        out = h.ws.p("local", f"JOIN-{args.name}.md")
+        out.write_text(text)
+        print(f"invited {args.name} ({', '.join(roles)}). Send them {out} (it holds their token; keep it private), "
+              f"or just this line:\n\n  {join}\n")
+        if not args.url:
+            print("No --url given, so this member will use the git bus. Add --url http://host:port to offer HTTP.")
+    elif args.action == "cycle":
+        v = h.cycle()
+        print(render.status_text(h.ws, h.ws.state()))
+        for w in v["waiting"]:
+            print(f"  {w['id']} ({w['role']}): {w['state']}" + (f" by {w['node']}" if w["node"] else ""))
+    elif args.action == "serve":
+        httpd.serve(h, args.host, args.port, args.every)
+    elif args.action == "status":
+        print(json.dumps(httpd.status_json(h), indent=1) if args.json else render.status_text(h.ws, h.ws.state()))
+    return 0
+
+
+def cmd_join(args):
+    from . import node as nodemod
+    proj = Path(args.C or ".").resolve()
+    n, reply = nodemod.join(proj, args.name, args.remote, args.hub or "", args.token or "", args.push or "")
+    how = "HTTP" if n.cfg.get("hub") else "the git bus"
+    if n.cfg.get("hub_unreachable"):
+        print(f"note: {n.cfg['hub_unreachable']}\n      continuing over the git bus")
+    if reply is None:
+        print(f"registration sent over {how}; the hub has not answered yet. Run `cog team` in a minute.")
+        return 0
+    if not reply.get("ok"):
+        raise CogError(reply.get("error", "the hub refused the registration"))
+    if not reply.get("qualified"):
+        print("NOT QUALIFIED: these protected files differ from the hub's (or are missing here):")
+        for p in reply.get("mismatched", []):
+            print(f"  {p}")
+        print("Bring them in line with the hub (same data, same evaluator), then run `cog join` again.")
+        return 1
+    rs = reply.get("rescore")
+    if rs and not rs["match"]:
+        print(f"warning: the champion scores {rs['here']} here but {rs['hub']} on the hub. The files match, so the "
+              "environment differs (interpreter, libraries). Sort that out before trusting local scores.")
+    print(f"joined as {args.name} over {how}; roles: {', '.join(reply.get('roles', []))}. Next: `cog work next`.")
+    return 0
+
+
+def cmd_work(args):
+    from . import node as nodemod
+    n = nodemod.Node(nodemod.find_node(args.C))
+    if args.action == "next":
+        got = n.next(args.n, args.wait * 60)
+        if args.json:
+            print(json.dumps(got))
+            return 0
+        if not got["tasks"]:
+            print(f"no task for this node: {got['reason']}")
+        for t in got["tasks"]:
+            left = max(0, (t["until"] - int(__import__("time").time())) // 60)
+            print(f"{t['id']} ({t['role']}, attempt {t['attempt']}, lease ends in {left} min)\n"
+                  f"  worktree: {t['worktree']}\n  {t['prompt']}")
+        if got["tasks"]:
+            print("Run each task as its own agent inside its worktree, then `cog work submit <task>`.")
+    elif args.action == "submit":
+        res = n.submit(args.task)
+        if res.get("ok"):
+            print("submitted" + (" (the hub will pick it up on its next cycle)" if res.get("pending") else ""))
+            return 0
+        print(f"not submitted: {res.get('error')}")
+        for p in res.get("problems", []):
+            print(f"- {p}")
+        return 1
+    elif args.action == "release":
+        n.release(args.task)
+        print(f"released {args.task}")
+    elif args.action == "run":
+        done = n.run(max_tasks=args.max, wait=args.wait * 60)
+        print(f"{done} task(s) done")
+    return 0
+
+
+def cmd_idea(args):
+    from . import node as nodemod
+    n = nodemod.Node(nodemod.find_node(args.C))
+    reply = n.idea(args.title, args.claim, args.why or "", args.kind, args.evidence or "")
+    if reply is None:
+        print("idea sent; the hub will record it on its next cycle")
+    elif reply.get("ok"):
+        print(f"recorded as {reply['id']}; planners will see it in the next digest")
+    else:
+        raise CogError(reply.get("error", "the hub refused the idea"))
+
+
+def cmd_team(args):
+    from . import node as nodemod
+    n = nodemod.Node(nodemod.find_node(args.C))
+    n.sync()
+    ws = n.materialise(n.dir / "state")
+    st, team = ws.state(), ws.team()
+    print(render.status_text(ws, st))
+    for tid, r in sorted(st.get("tasks", {}).items()):
+        print(f"  {tid} ({r['role']}): {r['state']}" + (f" by {r['node']}" if r.get("node") else ""))
+    for name, m in team["members"].items():
+        print(f"  member {name}: {', '.join(m['roles'])}" + ("" if m.get("qualified") else " (not qualified yet)"))
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="cog", description="Hamstercule: multi-agent prove-verify rounds with a verified ledger")
     ap.add_argument("-C", metavar="DIR", help="repository root (default: search upward for .cogentic/)")
@@ -262,6 +418,41 @@ def main(argv=None) -> int:
     add("resume", locked(cmd_resume), "continue a halted run")
     add("drive", cmd_drive, "run unattended, each task as `claude -p`").add_argument("--max-steps", type=int, default=0)
     add("gc", cmd_gc, "remove worktrees of closed rounds")
+
+    p = add("hub", cmd_hub, "run a shared run: init | invite NAME | cycle | serve | status")
+    p.add_argument("action", choices=("init", "invite", "cycle", "serve", "status"))
+    p.add_argument("name", nargs="?")
+    p.add_argument("--remote", default="origin", help="init: the git remote every member can reach")
+    p.add_argument("--base", default="HEAD", help="init: the commit whose code the run starts from")
+    p.add_argument("--roles", default="plan,prove,verify,review")
+    p.add_argument("--maintainer", action="store_true")
+    p.add_argument("--member-remote", help="invite: a fork this member pushes to instead of the shared remote")
+    p.add_argument("--url", help="invite: the hub's HTTP address to put in the join line")
+    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--port", type=int, default=8790)
+    p.add_argument("--every", type=int, help="serve: seconds between git-bus cycles")
+    p.add_argument("--json", action="store_true")
+    p = add("join", cmd_join, "join a shared run from a clone of the project")
+    p.add_argument("--name", required=True)
+    p.add_argument("--remote", default="origin")
+    p.add_argument("--push", help="a remote to push to instead (your fork)")
+    p.add_argument("--hub", help="the hub's HTTP address; omit to use the git bus")
+    p.add_argument("--token")
+    p = add("work", cmd_work, "do tasks of a shared run: next | submit TASK | release TASK | run")
+    p.add_argument("action", choices=("next", "submit", "release", "run"))
+    p.add_argument("task", nargs="?")
+    p.add_argument("-n", type=int, default=1, help="next: how many tasks to hold at once")
+    p.add_argument("--max", type=int, default=0, help="run: stop after this many tasks")
+    p.add_argument("--wait", type=float, default=0, metavar="MINUTES",
+                   help="next, run: wait this long for a task to open up before giving up (default: do not wait)")
+    p.add_argument("--json", action="store_true")
+    p = add("idea", cmd_idea, "propose a direction, a literature note or a candidate fact to the shared run")
+    p.add_argument("--title", required=True)
+    p.add_argument("--claim", required=True)
+    p.add_argument("--why")
+    p.add_argument("--evidence")
+    p.add_argument("--kind", choices=("direction", "literature", "fact"), default="direction")
+    add("team", cmd_team, "show the shared run from a node")
 
     args = ap.parse_args(argv)
     try:

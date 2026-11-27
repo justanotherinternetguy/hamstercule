@@ -12,7 +12,7 @@ sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 
 import fake_agent  # noqa: E402
-from cogentic import drive, engine, gate  # noqa: E402
+from cogentic import drive, engine, gate, render  # noqa: E402
 from cogentic.ws import CogError, Workspace  # noqa: E402
 
 SCORE_PY = """import json, sys
@@ -57,6 +57,18 @@ class Flow(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
+
+    def test_no_placeholder_is_left_in_any_prompt(self):
+        ws = make_repo(self.tmp.name, rounds=2)
+        run(ws, {"malformed_once": ["R001.prove.P1"]})          # one retry, so the retry section is rendered too
+        prompts = sorted(ws.p("prompts").glob("*.md"))
+        roles = {json.loads(p.with_suffix(".json").read_text())["role"] for p in prompts}
+        self.assertEqual(roles, set(render.EXTRA))              # every role's template was exercised
+        for p in prompts:
+            text = p.read_text()
+            self.assertNotIn("{{", text, p.name)
+            self.assertNotIn("\x00", text, p.name)
+            self.assertIn(f"check {p.stem}", text, p.name)       # the closing instruction names the real command
 
     def test_full_run(self):
         ws = make_repo(self.tmp.name, rounds=3)

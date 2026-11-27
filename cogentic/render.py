@@ -100,6 +100,16 @@ def prompt(ws, st, t, errors) -> str:
 
 
 def _isolation(ws, t, v):
+    if ws.team():
+        return ("You are in your own git worktree of the champion's code; this run is shared with other people's "
+                f"agents. Put your draft, evidence and candidate artifact under `{v['slot_dir']}/`. You may also "
+                "change the project's code anywhere outside the protected files. When the task is submitted, your "
+                "code changes, that directory and the candidate are committed and sent to the hub, and a verifier on "
+                "another machine must be able to reproduce your result from that commit alone: do not rely on files "
+                f"elsewhere on this machine. `{v['work']}/` is scratch for bulky intermediate files: it is not sent "
+                "(only the candidate artifact is, if you leave it there), so anything in it that a claim rests on "
+                "needs a command in your draft that regenerates it. Data directories are symlinked in: read them, "
+                "never write through them.")
     if v["branch"]:
         return (f"Your working directory is the git worktree `{v['work']}` on branch `{v['branch']}`, started from the "
                 "champion's code. Change code only inside it, and commit your changes on that branch before you "
@@ -414,6 +424,12 @@ def status_text(ws, st) -> str:
            champion_line(st) + (f" Baseline was {st['baseline']}." if st.get("baseline") is not None else ""),
            f"Directions: {', '.join(f'{n} {s}' for s, n in counts.items()) or 'none'}. "
            f"Ledger: {len(ws.ledger())} entries. Attempts: {len(ws.record())}. Stall: {st['stall']} round(s)."]
+    team = ws.team()
+    if team:
+        held = [f"{t} ({r['node']})" for t, r in sorted(st.get("tasks", {}).items()) if r["state"] == "leased"]
+        opened = [t for t, r in sorted(st.get("tasks", {}).items()) if r["state"] == "open"]
+        out.append(f"Shared run: a hub leases the tasks to {len(team['members'])} member(s). "
+                   f"Held: {', '.join(held) or 'none'}. Open: {', '.join(opened) or 'none'}.")
     if st["status"] == "halted":
         out.append(f"HALTED: {st.get('halt_reason')}")
     if st["status"] == "done":
