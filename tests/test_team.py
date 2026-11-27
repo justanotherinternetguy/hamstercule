@@ -219,7 +219,7 @@ class Shared(unittest.TestCase):
         task = a.next(1)["tasks"][0]
         fake_agent.act(task["prompt_file"][:-3] + ".json")       # alice does the work but never submits
         issued = t.ws.state()["issued"][task["id"]]
-        t.clock += 3 * 3600
+        t.clock += 95 * 60                                      # past the 90-minute lease, inside the round's time
         t.hub.cycle(now=t.clock)
         rec = t.ws.state()["tasks"][task["id"]]
         self.assertEqual((rec["state"], rec["expiries"], rec["node"]), ("open", 1, None))
@@ -232,6 +232,52 @@ class Shared(unittest.TestCase):
         fake_agent.act(got["prompt_file"][:-3] + ".json")
         self.assertTrue(b.submit(got["id"])["ok"])
         self.assertEqual(t.play()["status"], "done")
+
+    def test_a_finished_draft_is_verified_while_slower_provers_are_still_writing(self):
+        t = self.team(rounds=1)
+        t.play(until=lambda v: v["phase"] == "prove")
+        alice, bob, carol = (t.nodes[n] for n in ("alice", "bob", "carol"))
+        held = {n.cfg["name"]: n.next(1)["tasks"][0] for n in (alice, bob, carol)}     # one prover each
+        fake_agent.act(held["alice"]["prompt_file"][:-3] + ".json")
+        self.assertTrue(alice.submit(held["alice"]["id"])["ok"])
+        v = t.hub.cycle(now=t.clock)
+        slot = held["alice"]["id"].rsplit(".", 1)[1]
+        self.assertEqual(v["phase"], "prove")                   # the round is still waiting for two drafts,
+        self.assertTrue(t.ws.p("rounds", "R001", slot, "gate.json").exists())           # but this one is scored
+        check = [x for x in bob.next(2)["tasks"] if x["role"] == "verifier"]            # and bob can check it now
+        self.assertEqual([x["id"] for x in check], [f"R001.verify.{slot}"])
+        fake_agent.act(check[0]["prompt_file"][:-3] + ".json")
+        self.assertTrue(bob.submit(check[0]["id"])["ok"])
+        self.assertEqual(t.hub.cycle(now=t.clock)["phase"], "prove")
+        for name in ("bob", "carol"):
+            fake_agent.act(held[name]["prompt_file"][:-3] + ".json")
+            self.assertTrue(t.nodes[name].submit(held[name]["id"])["ok"])
+        self.assertEqual(t.play()["status"], "done")
+        order = [(e["event"], e.get("task")) for e in t.ws.read_jsonl(t.ws.p("events.jsonl"))]
+        self.assertLess(order.index(("submitted", f"R001.verify.{slot}")),
+                        order.index(("submitted", held["carol"]["id"])))
+        self.assertEqual(len([e for e in t.ws.record() if e["status"] == "accepted"]), 3)
+
+    def test_a_round_stops_waiting_for_a_prover_who_never_delivers(self):
+        t = self.team(names=("alice", "bob"), rounds=1)
+        t.play(until=lambda v: v["phase"] == "prove")
+        alice, bob = t.nodes["alice"], t.nodes["bob"]
+        gone = bob.next(1)["tasks"][0]                          # bob takes a slot and is never heard from again
+        for _ in range(2):
+            task = alice.next(1)["tasks"][0]
+            fake_agent.act(task["prompt_file"][:-3] + ".json")
+            self.assertTrue(alice.submit(task["id"])["ok"])
+        t.clock += 100 * 60                                     # the lease has run out once; the round still waits
+        self.assertEqual(t.hub.cycle(now=t.clock)["phase"], "prove")
+        t.clock += 40 * 60                                      # three times the 45 minutes a draft should take
+        v = t.hub.cycle(now=t.clock)
+        self.assertNotEqual(v["phase"], "prove")                # it goes on with the two drafts it has
+        self.assertIn(gone["id"], t.ws.state()["failed"])
+        self.assertFalse(bob.submit(gone["id"]).get("ok", False) if gone["id"] in bob.cfg["leases"] else False)
+        self.assertEqual(t.play(tick=31 * 60)["status"], "done")
+        status = {e["slot"]: e["status"] for e in t.ws.record()}
+        self.assertEqual(status[gone["id"].rsplit(".", 1)[1]], "no_draft")
+        self.assertEqual(sorted(status.values()), ["accepted", "accepted", "no_draft"])
 
     def test_envelopes_are_applied_once(self):
         t = self.team(names=("alice", "bob"), rounds=1)

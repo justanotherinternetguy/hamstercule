@@ -27,6 +27,8 @@ max_ledger_entries = 6       # ledger proposals per round
 retries = 1                  # re-issues of a task whose output is missing or malformed
 isolation = "dir"            # dir: provers write only in their own scratch directory.  worktree: one git worktree each
 link = []                    # worktree mode: untracked paths (data, .venv) to symlink into each worktree
+prove_deadline_minutes = 0   # shared runs: a round stops waiting for drafts after this long and goes on with the
+                             # ones it has (0: three times limits.prover_minutes). A solo run never times out.
 
 [budget]
 rounds = 6

@@ -460,6 +460,15 @@ def tasks_for(ws, st) -> list[Task]:
             d = rd / s["slot"]
             out.append(Task(f"{R}.prove.{s['slot']}", "prover", {"draft": d / "draft.md", "claim": d / "claim.json"},
                             check_claim, {"slot": s}))
+        if ws.team():       # a shared run does not make a finished draft wait for the slowest prover: its solo
+            by = {s["slot"]: s for s in slots(ws, r)}       # verification opens as soon as it has been scored
+            for slot in complete_slots(ws, st, r):
+                claim = read_claim(ws, st, r, slot) or {}
+                scored = not isinstance(claim.get("candidate"), dict) or (rd / slot / "gate.json").exists()
+                if task_field(st, f"{R}.prove.{slot}", "state") == "done" and scored:
+                    for tid, path, lens in solo_tasks(ws, r, slot):
+                        out.append(Task(tid, "verifier", {"verdict": path}, check_verdict,
+                                        {"slot": by[slot], "lens": lens, "early": True}))
     elif ph == "verify":
         done = complete_slots(ws, st, r)
         by = {s["slot"]: s for s in slots(ws, r)}
@@ -595,11 +604,15 @@ def exit_brief(ws, st):
     return None
 
 
-def pending_gates(ws, st) -> list:
-    """Complete drafts with a candidate that the gate has not scored yet (gate.json is a write-once cache)."""
+def pending_gates(ws, st, settled_only=False) -> list:
+    """Complete drafts with a candidate that the gate has not scored yet (gate.json is a write-once cache).
+    With settled_only, only drafts whose prove task is finished for good: a draft that may still be redone must
+    not be scored, because its score would outlive it."""
     r = st["round"]
     todo = []
     for s in slots(ws, r):
+        if settled_only and task_field(st, f"{rid(r)}.prove.{s['slot']}", "state") != "done":
+            continue
         claim = read_claim(ws, st, r, s["slot"])
         gpath = rdir(ws, r) / s["slot"] / "gate.json"
         if claim and claim["status"] == "complete" and isinstance(claim.get("candidate"), dict) and not gpath.exists():
@@ -964,13 +977,22 @@ def _step_locked(ws, peek, settle, now):
                 ws.save_state(st)
             return view(ws, st)
         ensure_survey(ws, st)
-        pending, waiting = [], []
+        st.setdefault("phase_since", now)
+        shared = not settle and ws.team() is not None
+        limit = (ws.cfg["round"]["prove_deadline_minutes"] or 3 * ws.cfg["limits"]["prover_minutes"]) * 60
+        pending, waiting, blocking = [], [], 0
         for t in tasks_for(ws, st):
             if t.id in st["failed"]:
                 continue
             rec = st["tasks"].get(t.id)
             if not settle and rec and rec["state"] in ("open", "leased"):
+                if shared and t.role == "prover" and now - st["phase_since"] > limit:
+                    st["failed"].append(t.id)       # the round goes on with the drafts it has; this slot is
+                    rec["state"] = "failed"         # recorded as having produced none
+                    ws.event("task_failed", task=t.id, problems=["no draft within the round's time for drafts"])
+                    continue
                 waiting.append({"id": t.id, "role": t.role, "state": rec["state"], "node": rec["node"]})
+                blocking += not t.ctx.get("early")  # a verification opened early does not hold the phase
                 continue
             if not settle and rec is None:
                 pending.append((t, ["not issued yet"]))
@@ -993,7 +1015,13 @@ def _step_locked(ws, peek, settle, now):
                 st["failed"].append(t.id)
                 st["tasks"].setdefault(t.id, {})["state"] = "failed"
                 ws.event("task_failed", task=t.id, problems=errs[:5])
-        if issued or waiting:
+        if shared and st["phase"] == "prove" and not issued:
+            todo = pending_gates(ws, st, settled_only=True)     # score finished drafts while others are written
+            st["gates_due"] = bool(todo)
+            if todo:
+                ws.save_state(st)
+                return todo
+        if issued or blocking:
             ws.save_state(st)
             return view(ws, st, issued, f"waiting on {len(waiting)} task(s)" if waiting else "", waiting)
         phase = st["phase"]
@@ -1008,7 +1036,7 @@ def _step_locked(ws, peek, settle, now):
             if nxt is None:
                 order = ROUND_PHASES if phase in ROUND_PHASES else FINAL_PHASES
                 nxt = order[order.index(phase) + 1]
-            st["phase"] = nxt
+            st["phase"], st["phase_since"] = nxt, now
             ws.event("phase", round=st["round"], phase=nxt)
         ws.save_state(st)
         if st["status"] != "running":

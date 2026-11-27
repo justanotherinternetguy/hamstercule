@@ -127,6 +127,10 @@ What the hub enforces, on top of the rules above:
   file outside that task's outputs, a symlink or submodule, or a file over `team.max_file_mb`. Only provers may
   change code.
 - **One score.** Nodes run the evaluator for their own guidance; the hub's gate is the only score recorded.
+- **Nobody waits for the slowest prover.** In a shared round a finished draft is scored and its solo verification
+  opens at once, while other provers are still writing. A prover who has delivered nothing after
+  `round.prove_deadline_minutes` (three times the time a draft should take, by default) is recorded as having
+  produced no draft, and the round goes on with the drafts it has.
 - **Nobody waiting is not a rejection.** A task no node claims stays open, and after `team.unclaimed_halt_hours`
   the run halts for a human. It never rejects a draft because no verifier was online.
 - **Applied once.** Every request carries a sequence number; the hub answers a repeat with the stored answer.
