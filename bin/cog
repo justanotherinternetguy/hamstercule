@@ -1,5 +1,0 @@
-#!/bin/sh
-# cog: the old name of `ham`. Kept for one release so existing scripts and prompts keep working.
-self=$(readlink -f "$0")
-echo "cog is now called ham (same arguments); this alias will be removed in the next release" >&2
-exec "$(dirname "$self")/ham" "$@"

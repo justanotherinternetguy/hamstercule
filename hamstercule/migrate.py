@@ -1,7 +1,7 @@
-"""Convert a workspace made before the rename: .cogentic/ becomes .hamstercule/, `cog` becomes `ham`.
+"""Convert a workspace made by the first release, which kept its files in .cogentic/ and called the command
+`cog`: the directory, the paths stored in it, the command in its texts and its git branches all get today's names.
 
-Offline and for solo runs only. A shared run has other machines reading its refs and its published layout, so it
-is finished with the release that started it.
+Offline and for solo runs only. This is the one place that still knows the old names.
 """
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from .ws import LEGACY, WS, HamError, Workspace
 TEXT = {".json", ".jsonl", ".md", ".toml", ".txt"}
 SKIP = {"wt", "logs", "local"}                  # git worktrees and machine-local files: not ours to rewrite
 OLD_NAME = re.compile(r"(?<![\w.])\.cogentic\b")
-OLD_CMD = re.compile(r"(?<![\w./-])cog(?=[ /])")   # the command and the branch prefix, not `bin/cog` or a word
+OLD_CMD = re.compile(r"(?<![\w./-])cog(?=[ /])")   # the old command and branch prefix, never part of a word
 
 
 def rewrite(text: str) -> str:
@@ -31,7 +31,7 @@ def migrate(root) -> dict:
         raise HamError(f"{new} already exists; remove one of the two workspaces by hand")
     ws = Workspace(root)
     if ws.team() is not None:
-        raise HamError("this is a shared run: finish it with the release that started it, then migrate")
+        raise HamError("this is a shared run from the first release; start a new shared run instead of migrating it")
     bad = ws.tampered() if ws.p("frozen.json").exists() else []
     if bad:
         raise HamError("protected files differ from the frozen baseline, so migrating now would hide that: "

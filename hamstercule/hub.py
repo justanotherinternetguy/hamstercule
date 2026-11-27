@@ -75,8 +75,7 @@ class Hub:
         if self.ws.team() is None:
             raise HamError("this workspace has no team: run `ham hub init` first")
         if self.ws.legacy:
-            raise HamError("this shared run was started before the rename to .hamstercule/ and ham/ refs: finish it "
-                           "with the release that started it, or start a new shared run")
+            raise HamError("this shared run was made by the first release and uses its layout: start a new shared run")
 
     # ---- roster and secrets ------------------------------------------------
     def team(self) -> dict:

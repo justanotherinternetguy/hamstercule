@@ -49,7 +49,7 @@ def champion_line(st):
     return line + "."
 
 
-ROOT, HAMCMD = "\x00root\x00", "\x00cog\x00"
+ROOT, HAMCMD = "\x00root\x00", "\x00ham\x00"
 
 
 def portable(ws, text, keep=False) -> str:

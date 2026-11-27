@@ -41,9 +41,8 @@ To put `ham` on your PATH, symlink `bin/ham` from a clone of this repository. Ev
 `ham check <task>`, so if your sessions prompt for Bash commands, allow `ham` in the target repository's settings.
 To run from a clone without installing: `claude --plugin-dir /path/to/hamstercule`.
 
-Earlier releases called the command `cog`, the workspace `.cogentic/` and the git refs `cog/*`. `cog` still works
-as an alias for one release, a workspace under the old name still opens, and `ham migrate` converts one in place
-(solo runs; a shared run is finished with the release that started it).
+A workspace made by the first release, which kept its files in `.cogentic/`, still opens, and `ham migrate`
+converts one in place (solo runs only).
 
 ## Use
 

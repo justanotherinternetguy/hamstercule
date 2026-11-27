@@ -479,7 +479,7 @@ class Knowledge(unittest.TestCase):
 
 
 class OldLayout(unittest.TestCase):
-    """A workspace made before the rename (.cogentic/, `cog`), stored as a fixture paused in round 2."""
+    """A workspace made by the first release (.cogentic/), stored as a fixture paused in round 2."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -519,14 +519,6 @@ class OldLayout(unittest.TestCase):
         self.assertEqual(run(ws)["status"], "done")
         with self.assertRaises(HamError):                       # once only
             migrate.migrate(self.root)
-
-    def test_the_old_command_name_still_works(self):
-        p = subprocess.run([str(HERE.parent / "bin" / "cog"), "-C", str(self.root), "status"],
-                           capture_output=True, text=True)
-        self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertIn("round 2", p.stdout)
-        self.assertIn("now called ham", p.stderr)               # the notice never lands in stdout
-        self.assertNotIn("now called", p.stdout)
 
 
 if __name__ == "__main__":

@@ -43,7 +43,7 @@ class HamError(Exception):
 
 
 def find_root(start=None) -> Path:
-    env = os.environ.get("HAM_ROOT") or os.environ.get("COG_ROOT")
+    env = os.environ.get("HAM_ROOT")
     if env:
         return Path(env).resolve()
     here = Path(start or os.getcwd()).resolve()

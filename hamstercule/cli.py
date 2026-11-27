@@ -662,7 +662,7 @@ def main(argv=None) -> int:
     add("gc", cmd_gc, "remove worktrees of closed rounds")
     add("metrics", cmd_metrics, "what the run can say about itself: lapsed leases, rework, disagreement, self-checks"
         ).add_argument("--json", action="store_true")
-    add("migrate", cmd_migrate, "convert a workspace made before the rename (.cogentic/, `cog`) to the current layout")
+    add("migrate", cmd_migrate, "convert a workspace made by the first release (.cogentic/) to the current layout")
 
     p = add("hub", cmd_hub, "run a shared run: init | invite NAME | revoke NAME | cycle | serve | status")
     p.add_argument("action", choices=("init", "invite", "revoke", "cycle", "serve", "status"))
