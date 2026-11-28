@@ -231,6 +231,12 @@ class Hub:
         return {self.owner(team, n) for n in nodes - {None}}
 
     @staticmethod
+    def twin(tid, rec):
+        """What a round's parallel tasks have in common (`R003.prove` for R003.prove.P1 and .P2); None for a task
+        that has no twin."""
+        return tid.rsplit(".", 1)[0] if "item" not in rec and tid.count(".") == 2 else None
+
+    @staticmethod
     def text_only(rec) -> bool:
         """A task whose whole output is text the hub can take in a call: no clone, evaluator or data needed."""
         return not rec.get("code") and "item" in rec
@@ -384,12 +390,27 @@ class Hub:
         held = [t for t, r in leased if r["node"] == node]
         owned = sum(1 for _, r in leased if self.owner(turn.team, r["node"]) == mine)   # one person may not corner
         up = {f.name: f.running(st) for f, st in turn.tables()}                        # the board
+        twins = {self.twin(t, r) for t, r in leased if self.owner(turn.team, r["node"]) == mine} - {None}
+        around = None
         for _, tid in sorted((r.get("opened", 0), t) for t, r in turn.tasks.items() if r["state"] == "open"):
             if len(held) >= want or owned >= self.cfg("max_leases"):
                 break
             rec = turn.tasks[tid]
             flow, st = turn.of(rec)
             if up[flow.name] and self.eligible(st, turn.team, node, tid, rec, now, inline):
+                # Two drafts of a round, two briefings, two entries to verify: better done by two owners than
+                # by whoever asked first. So a task whose twin this owner already holds is left, for a moment,
+                # to another owner who is around and could take it.
+                group = self.twin(tid, rec)
+                if group in twins and now - rec.get("opened", now) < self.cfg("spread_seconds"):
+                    around = self.seen() if around is None else around
+                    if any(self.owner(turn.team, n) != mine and rec.get("cap") in x.get("roles", [])
+                           and x.get("qualified") and now - (around.get(n) or 0) <= 120
+                           and self.owner(turn.team, n) not in self.judged(st, turn.team, rec)
+                           for n, x in turn.team["members"].items()):
+                        continue
+                if group:
+                    twins.add(group)
                 rec.update(state="leased", node=node, lease=secrets.token_hex(4), until=now + self.ttl(rec),
                            hard=now + self.ttl(rec), base=flow.base(self, st, tid, rec),
                            self_check=self.owner(turn.team, node) in self.judged(st, turn.team, rec))
@@ -588,8 +609,8 @@ class Hub:
     def fetch_from(self, team, node):
         """Bring in a member's submissions, from the shared remote or from the fork they push to."""
         remote = team["members"][node].get("remote") or team.get("remote") or "origin"
-        git(self.root, "fetch", "-q", "--no-tags", remote, f"+refs/heads/ham/sub/{node}/*:refs/ham/in/{node}/*",
-            check=False, timeout=NET)
+        git(self.root, "fetch", "-q", "--no-tags", "--prune", remote,      # a node removes a branch once the hub
+            f"+refs/heads/ham/sub/{node}/*:refs/ham/in/{node}/*", check=False, timeout=NET)     # has taken it in
 
     def publish(self, turn=None, push=True):
         """Save the turn, commit the workspace to ham/state, let each workflow move its own refs, push."""

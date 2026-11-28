@@ -97,6 +97,8 @@ def compute(ws) -> dict:
     for e in ev:
         if e["event"] == "message" and e.get("node"):
             who.setdefault(owner(e["node"]), Counter())["messages"] += 1
+        elif e["event"] == "submitted" and e.get("node"):       # everything they did, of whatever kind
+            who.setdefault(owner(e["node"]), Counter())["tasks_handed_in"] += 1
     out["owners"] = {o: dict(c) for o, c in sorted(who.items())}
     out["not_measured"] = NOT_MEASURED
     return out

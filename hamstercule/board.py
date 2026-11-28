@@ -629,6 +629,9 @@ def work(hub, now) -> bool:
             if item and item["state"] == snap["state"] and item.get("sub") == snap.get("sub"):
                 if (res.get("check") or {}).get("cmd"):         # a fresh run, not the gist carried in the state
                     ws.write_json(ws.p("board", item_id, f"check.{item['attempt']}.json"), res["check"])
+                    if res["check"].get("ok") is not None:
+                        ws.event("checked", task=item_id, name=res["check"].get("name"), ok=res["check"]["ok"],
+                                 seconds=res["check"].get("seconds"))
                 item.update({k: res[k] for k in ("state", "cand", "main_at", "why", "landed") if k in res})
                 if res.get("check"):                    # the file has the whole result; the state keeps the gist
                     item["check"] = {k: res["check"].get(k) for k in ("ok", "name", "unchecked", "exit")}
@@ -686,12 +689,17 @@ def text(ws, st) -> str:
         return "Board: no tasks."
     lines = [f"Board: {len(items) + len(research)} task(s)" + (f". BLOCKED: {st['blocked']}" if st.get("blocked") else "")]
     for r in items:
-        lines.append(f"  {r['id']} [{r['state']}] {r['title']}"
+        # A task somebody holds is being worked on, whatever it waited as before.
+        state = {"open": "working", "rework": "working again", "review": "in review"}.get(r["state"], r["state"]) \
+            if r["holder"] else r["state"]
+        lines.append(f"  {r['id']} [{state}] {r['title']}"
                      + (f" (held by {r['holder']})" if r["holder"] else "")
                      + (f" (done by {r['by']})" if r["state"] == "completed" and r["by"] else ""))
+    phase = (ws.read_json(ws.p("state.json")) or {}).get("phase", "")
     for name in sorted({r["round"] for r in research}):
         mine = [r for r in research if r["round"] == name]
-        lines.append(f"  {name} [round] {sum(r['state'] == 'done' for r in mine)} of {len(mine)} tasks of this phase done")
+        lines.append(f"  {name} [{'round' if name != 'F' else 'final report'}, phase {phase}] "
+                     f"{sum(r['state'] == 'done' for r in mine)} of the {len(mine)} tasks issued so far are done")
         for r in mine:
             lines.append(f"    {r['id']} [{r['state']}] {r['kind']}"
                          + (f" (held by {r['holder']})" if r["holder"] else "") + (f" (by {r['by']})" if r["by"] else ""))

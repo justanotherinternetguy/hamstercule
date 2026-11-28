@@ -631,6 +631,9 @@ def run_gates(ws, todo):
     with ThreadPoolExecutor(max_workers=min(4, len(todo))) as ex:
         for (gpath, _), res in zip(todo, ex.map(lambda x: gate.run_eval(ws, x[1]), todo)):
             ws.write_json(gpath, res)
+            ws.event("scored", source=f"{gpath.parent.parent.name}/{gpath.parent.name}", ok=bool(res.get("ok")),
+                     score=res.get("score"), seconds=res.get("seconds"),
+                     **({} if res.get("ok") else {"error": str(res.get("error", ""))[:300]}))
 
 
 def exit_prove(ws, st):

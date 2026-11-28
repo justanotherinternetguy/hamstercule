@@ -358,6 +358,20 @@ class Flow(unittest.TestCase):
         self.assertAlmostEqual(ws.state()["champion"]["score"], -38 * 0.25 ** 2)
         self.assertTrue(ws.p("logs", "R001.prove.P1.1.json").exists())
 
+    def test_an_agents_log_is_kept_where_it_is_told_and_its_summary_says_what_it_used(self):
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as logs:
+            ws = make_repo(tmp, rounds=1)
+            ws.cfg["drive"].update(claude=f"{sys.executable} {HERE / 'fake_agent.py'}", args=[])
+            task = engine.step(ws)["tasks"][0]
+            line = drive.run_task(ws, task, logs=logs)
+            self.assertTrue(line.startswith(f"{task['id']} ok ("))
+            self.assertTrue((Path(logs) / f"{task['id']}.1.json").exists())     # not in the worktree, which goes
+            self.assertFalse(ws.p("logs", f"{task['id']}.1.json").exists())
+        report = json.dumps({"num_turns": 7, "total_cost_usd": 0.412, "permission_denials": [{}, {}]})
+        self.assertEqual(drive.usage(report), ", 7 turns, $0.41, 2 call(s) refused for lack of permission")
+        self.assertEqual(drive.usage("not json"), "")
+        self.assertEqual(drive.usage(json.dumps({"result": "ok"})), "")
+
     def test_cli(self):
         ws = make_repo(self.tmp.name)
         ham = [str(HERE.parent / "bin" / "ham"), "-C", str(ws.root)]

@@ -92,6 +92,14 @@ class Rounds:
                                   f"champion {champ['source']} ({champ['score']})", index)
             git(hub.root, "update-ref", CHAMPION, new)
             st["champion_code"] = champ["commit"]
+        closed = st["round"] if st["status"] == "done" else st["round"] - 1
+        if closed > st.get("drafts_pruned", 0):     # once per closed round: a draft nobody accepted is not evidence
+            kept = {f"{engine.rid(e['round'])}-{e['slot']}" for e in hub.ws.record() if e["status"] == "accepted"}
+            for ref in git(hub.root, "for-each-ref", "--format=%(refname)", "refs/heads/ham/draft/").split():
+                name = ref.rsplit("/", 1)[1]
+                if name not in kept and int(name[1:].split("-")[0]) <= closed:
+                    git(hub.root, "update-ref", "-d", ref, check=False)
+            st["drafts_pruned"] = closed
 
     # ---- node side ---------------------------------------------------------
     def prompt(self, ws, st, task, errors) -> str:

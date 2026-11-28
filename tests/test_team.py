@@ -295,11 +295,16 @@ class Shared(unittest.TestCase):
         self.assertEqual({r["flow"] for r in table.values()}, {"rounds", "board"})
         listing = board.text(t.ws, board.load(t.ws))
         self.assertIn(f"{item} [open] what does score.py measure?", listing)
-        self.assertIn("R001 [round] 0 of 2 tasks of this phase done", listing)                      # a round is on the board
+        self.assertIn("R001 [round, phase survey] 0 of the 2 tasks issued so far are done", listing)   # a round is on the board
         self.assertIn("R001.survey.L001 [open] reviewer", listing)
         alice, bob = t.nodes["alice"], t.nodes["bob"]
-        got = [x["id"] for x in alice.next(3)["tasks"]]                # one request takes work of both kinds
-        self.assertEqual(sorted(got), sorted(table))
+        got = [x["id"] for x in alice.next(3)["tasks"]]                # one request takes work of both kinds,
+        self.assertEqual(sorted(got), ["R001.survey.L001", f"{item}.do"])
+        other, = bob.next(3)["tasks"]                                  # and the second review is left for bob
+        self.assertEqual(other["id"], "R001.survey.L002")
+        fake_agent.act(other["prompt_file"][:-3] + ".json")
+        self.assertTrue(bob.submit(other["id"])["ok"])
+        self.assertIn(f"{item} [working] what does score.py measure? (held by alice)", board.text(t.ws, board.load(t.ws)))
         heard = {e["task"] for e in bob.events(key="fresh", start=0) if e["event"] == "task_open"}
         self.assertTrue(set(table) <= heard)                           # and one stream announces both
         for tid in got:
@@ -316,6 +321,11 @@ class Shared(unittest.TestCase):
         self.assertEqual(st["items"][item]["state"], "completed")      # the board task was reviewed and accepted,
         self.assertEqual(st["items"][item]["reviews"][-1]["by"], "bob")
         self.assertEqual(st["tasks"], {})                              # and the table is empty again
+        from hamstercule import metrics
+        handed = {o: c.get("tasks_handed_in", 0) for o, c in metrics.compute(t.ws)["owners"].items()}
+        self.assertEqual(sum(handed.values()), len(t.events("submitted")))      # every task counts, of either kind
+        self.assertTrue(all(handed.values()))
+        self.assertTrue(t.events("scored"))                            # each candidate's score is in the log
 
     def test_a_draft_that_changed_the_code_comes_with_a_checkout_for_whoever_reads_it(self):
         t = self.team(rounds=1)
@@ -340,9 +350,18 @@ class Shared(unittest.TestCase):
                 self.assertNotIn("Code that is not in your worktree", Path(x["prompt_file"]).read_text())
             fake_agent.act(x["prompt_file"][:-3] + ".json", sc)
             self.assertTrue(m.submit(tid)["ok"])
-        t.play(sc, until=lambda v: v["phase"] == "audit")
+        m = x = None
+        while x is None or x["id"] != "R001.audit":                     # on, until somebody is given the audit
+            t.hub.cycle(now=t.clock)
+            for m in t.nodes.values():
+                x = next(iter(m.next(1)["tasks"]), None)
+                if x is None:
+                    continue
+                if x["id"] == "R001.audit":
+                    break
+                fake_agent.act(x["prompt_file"][:-3] + ".json", sc)
+                self.assertTrue(m.submit(x["id"])["ok"])
         self.assertEqual(t.ws.state()["champion"]["source"], "R001/P1")
-        (m, x), = [(m, x) for m in t.nodes.values() for x in m.next(1)["tasks"]]
         index = json.loads((Path(x["worktree"]) / ".hamstercule/trees/index.json").read_text())
         self.assertEqual(sorted(index), ["R001-P2"])                    # the champion's code is the worktree's own
         fake_agent.act(x["prompt_file"][:-3] + ".json", sc)
@@ -350,6 +369,15 @@ class Shared(unittest.TestCase):
         self.assertEqual(t.play(sc)["status"], "done")
         for m in t.nodes.values():                                      # and nothing of it is left behind
             self.assertEqual(len(sh(m.proj, "worktree", "list").splitlines()), 1, m.cfg["name"])
+        t.hub.cycle(now=t.clock)
+        record = {f"R001-{e['slot']}": e["status"] for e in t.ws.record()}
+        drafts = lambda repo: {r.rsplit("/", 1)[1] for r in sh(repo, "for-each-ref", "--format=%(refname)",
+                                                               "refs/heads/ham/draft/").split()}
+        self.assertEqual(drafts(t.ws.root), {k for k, v in record.items() if v == "accepted"})   # accepted drafts stay
+        self.assertEqual(drafts(t.remote), drafts(t.ws.root))
+        for m in t.nodes.values():                                      # a node's next hand-in clears its old refs
+            t.hub.fetch_from(t.hub.team(), m.cfg["name"])
+        self.assertEqual(sh(t.ws.root, "for-each-ref", "--format=%(refname)", "refs/ham/in/"), "")
 
     def test_the_final_comparison_and_audit_go_to_someone_who_did_not_write_what_they_judge(self):
         t = self.team(names=("alice", "bob"), rounds=1)
@@ -521,6 +549,25 @@ class Shared(unittest.TestCase):
         self.assertTrue(reply["qualified"])
         self.assertGreaterEqual(again.cfg["seq"], 6)            # it carries on after the old clone's numbers
         self.assertEqual(again.idea("after re-joining", "still heard")["id"], "I006")
+
+    def test_a_rounds_parallel_tasks_are_spread_over_the_owners_who_are_around(self):
+        t = self.team(rounds=1)
+        alice, bob, carol = (t.nodes[n] for n in ("alice", "bob", "carol"))
+        t.play(until=lambda v: v["phase"] == "prove", nodes=[carol])    # three drafts to write
+        for n in (alice, bob):
+            n.next(1)                                                   # the others are around, with nothing to do yet
+        t.hub.cycle(now=t.clock)
+        self.assertEqual(len(alice.next(3)["tasks"]), 1)                # the first to ask does not take all three:
+        self.assertEqual(len(bob.next(3)["tasks"]), 1)                  # one draft each, three owners, three views
+        self.assertEqual(len(carol.next(3)["tasks"]), 1)
+
+    def test_a_twin_nobody_else_comes_for_is_not_held_back_for_long(self):
+        t = self.team(names=("dora", "erin"), rounds=1)
+        dora = t.nodes["dora"]
+        t.play(until=lambda v: v["phase"] == "prove", nodes=[dora])     # erin is around and takes nothing
+        self.assertEqual(len(dora.next(3)["tasks"]), 1)                 # the other drafts are left for erin,
+        t.clock += 16
+        self.assertEqual(len(dora.next(3)["tasks"]), 3)                 # for a quarter of a minute, no longer
 
     def test_one_owner_cannot_corner_the_tasks(self):
         t = self.team(names=("alice", "bob"), rounds=1)

@@ -448,8 +448,8 @@ class Node:
         return done[0]
 
     def headless(self, t):
-        ws = Workspace(t["worktree"])
-        print("  " + drive.run_task(ws, t))
+        ws = Workspace(t["worktree"])         # the worktree goes when the task is handed in; its log stays
+        print("  " + drive.run_task(ws, t, logs=self.dir / "logs"), flush=True)
 
     def beat(self, tid=None, note=None, wait=20) -> dict:
         """Tell the hub this node is still at work on what it holds. The note is one line on where the work
