@@ -226,6 +226,13 @@ def make_handler(hub):
                 if self.cross_site():
                     return self.reply(403, {"error": "cross-origin requests are not accepted"})
                 size = int(self.headers.get("Content-Length") or 0)
+                if size < 0:
+                    self.close_connection = True
+                    return self.reply(400, {"error": "Content-Length is not a size"})
+                node = self.node()              # before a byte of the body is read
+                if node is None:
+                    self.close_connection = True
+                    return
                 blob = (self.api() or "") == "/v1/blob"         # an attachment may be as large as a submitted file
                 if size > (hub.cfg("max_file_mb") * 1024 * 1024 if blob else MAX_BODY):
                     left = size if size <= 8 * MAX_BODY else 0      # read a moderate excess so the sender gets the
@@ -234,9 +241,6 @@ def make_handler(hub):
                     self.close_connection = True
                     return self.reply(413, {"error": f"a request is at most {MAX_BODY} bytes"})
                 raw = self.rfile.read(size) or b"{}"
-                node = self.node()
-                if node is None:
-                    return
                 api = self.api() or ""
                 if blob:
                     return self.reply(200, {"sha256": library.put_blob(hub.ws, raw), "bytes": len(raw)})
@@ -266,6 +270,7 @@ def serve(hub, host="127.0.0.1", port=8790, every=None, out=None):
     out, a silent node is noticed). Blocks until interrupted."""
     out = out or (lambda *a: print(*a, flush=True))     # a service's log is a pipe: do not sit in a buffer
     every = every or hub.cfg("poll_seconds")
+    hub.serve_alone()
     server = ThreadingHTTPServer((host, port), make_handler(hub))
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -273,10 +278,13 @@ def serve(hub, host="127.0.0.1", port=8790, every=None, out=None):
     hub.inline = False                  # merging, checking and landing board tasks gets a thread of its own:
 
     def worker():                       # a check can take minutes and no request should wait for it
+        log, seen = hub.ws.p("events.jsonl"), 0
         while True:
             try:
-                if hub.work():
+                size = log.stat().st_size if log.exists() else 0    # a command run beside this hub leaves its
+                if hub.work() or size != seen:                      # change in the files: pick it up here
                     hub.handle([])
+                seen = size
             except Exception as e:
                 out(f"board work failed: {type(e).__name__}: {e}")
             with hub.changed:

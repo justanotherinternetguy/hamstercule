@@ -12,9 +12,11 @@ Refs on the shared remote, all under refs/heads/ham/ so branch rules can protect
 """
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import json
 import os
+import re
 import secrets
 import subprocess
 import threading
@@ -63,6 +65,9 @@ class Events:
             return self.items
 
 
+HEX40 = re.compile(r"[0-9a-f]{40}")
+
+
 def log_line(e) -> str | None:
     """One event as a line of the hub's own log, for whoever runs it. None for what would only be noise there."""
     k, task, who = e.get("event"), e.get("task", ""), e.get("node") or e.get("by") or ""
@@ -86,6 +91,7 @@ def log_line(e) -> str | None:
         "ledger_added": f"ledger {e.get('id')} ({e.get('what')}, {e.get('how')})",
         "round_closed": f"round {e.get('round')} closed, " + ("improved" if e.get("improved") else f"no improvement ({e.get('stall')} in a row)"),
         "halted": f"HALTED: {e.get('reason')}", "done": f"rounds finished: {e.get('reason')}",
+        "step_failed": f"ERROR in {e.get('flow')}: {e.get('error')} (the hub goes on; this needs a person)",
         "push_failed": f"cannot push to the shared remote: {e.get('error', '')}"[:300],
         "shared": f"{who} shared {e.get('what')} {e.get('id')}: {e.get('title')}",
     }.get(k)
@@ -136,6 +142,8 @@ class Hub:
         self.root = self.ws.root
         self.version = 0
         self.changed = threading.Condition()
+        self.step_error = ""
+        self.serving = None
         self.clock = lambda: int(time.time())   # the only clock that decides lease expiry; tests replace it
         self.pushed, self.push_error = None, ""
         self.events = Events(self.ws.p("events.jsonl"))
@@ -197,6 +205,10 @@ class Hub:
         raw = self.ws.read_json(self.ws.p("local", "tokens.json"), {})
         return {h: r if isinstance(r, dict) else {"member": r, "created": 0, "expires": None} for h, r in raw.items()}
 
+    def reachable(self, now) -> set:
+        """Members who still hold a token that works: only they can turn up for a task."""
+        return {r["member"] for r in self.tokens().values() if not r.get("expires") or r["expires"] >= now}
+
     def save_tokens(self, tokens):
         path = self.ws.p("local", "tokens.json")
         self.ws.write_json(path, tokens)
@@ -242,7 +254,7 @@ class Hub:
     @staticmethod
     def text_only(rec) -> bool:
         """A task whose whole output is text the hub can take in a call: no clone, evaluator or data needed."""
-        return not rec.get("code") and "item" in rec
+        return not rec.get("code") and "item" in rec and rec.get("role") != "steward"
 
     def eligible(self, st, team, node, tid, rec, now, inline=False) -> bool:
         """May this node be given this task now? A member without a clone has no evaluator to qualify with: it
@@ -258,7 +270,8 @@ class Hub:
         # than the first. If nobody on the roster is independent, waiting helps no one: a fresh context is the
         # only independence available. Otherwise give the others time to turn up. Whoever could take the task
         # counts, with or without a clone.
-        others = [n for n, x in team["members"].items() if self.owner(team, n) not in authors
+        live = self.reachable(now)
+        others = [n for n, x in team["members"].items() if self.owner(team, n) not in authors and n in live
                   and cap in x.get("roles", []) and (x.get("qualified") or self.text_only(rec))]
         if rec.get("strict"):               # never handed back to its author's owner just because time passed
             return not others
@@ -443,7 +456,9 @@ class Hub:
         if not rec or rec.get("lease") != body.get("lease") or rec["state"] not in ("leased", "open") \
                 or (rec["node"] or rec.get("last_node")) != node:
             return {"ok": False, "error": f"{tid} is not leased to {node} under that lease any more; discard the work"}
-        if rev(self.root, sha or "none") is None:       # handle() fetched it before taking the lock, if it exists
+        if not (isinstance(sha, str) and HEX40.fullmatch(sha)):         # never a ref name: a ref can be moved later
+            return {"ok": False, "error": "a submission is named by its full commit id"}
+        if rev(self.root, sha) is None:                 # handle() fetched it before taking the lock, if it exists
             return {"ok": False, "error": f"commit {sha} is not on the remote: push it, then submit again"}
         task = flow.task(self.ws, st, tid)
         if task is None:
@@ -561,7 +576,7 @@ class Hub:
         return {"ok": True, "status": turn.status(), "flows": {f.name: f.label(st) for f, st in turn.tables()}}
 
     # ---- submissions -------------------------------------------------------
-    def scan(self, base, sha, files, prefixes, code, who) -> tuple[list, list]:
+    def scan(self, base, sha, files, prefixes, code, who, deny=()) -> tuple[list, list]:
         """What is wrong with the change from base to sha, and which workspace files it carries."""
         cap = self.cfg("max_file_mb") * 1024 * 1024
         errors, take = [], []
@@ -570,9 +585,13 @@ class Hub:
         for meta, path in zip(fields[0::2], fields[1::2]):
             _, mode, _, blob, status = meta.lstrip(":").split()
             inside = path.startswith(WS + "/")
-            if mode in ("120000", "160000"):
+            parts = path.split("/")
+            if ".." in parts or "." in parts or "" in parts or ".git" in parts or path.startswith("/"):
+                errors.append(f"{path!r}: not a path a submission may carry")      # git itself never makes one
+            elif mode in ("120000", "160000"):
                 errors.append(f"{path}: symlinks and submodules are not accepted")
-            elif inside and not (path in files or any(path.startswith(p) for p in prefixes)):
+            elif inside and (not (path in files or any(path.startswith(p) for p in prefixes))
+                             or any(path.startswith(p) for p in deny)):     # the hub's own files in a task's directory
                 errors.append(f"{path}: outside what {who} may write")
             elif inside and status == "D":
                 errors.append(f"{path}: a task may not delete workspace files")
@@ -593,16 +612,19 @@ class Hub:
         if not base or git_rc(self.root, "merge-base", "--is-ancestor", base, sha)[0]:
             return ["the submission is not built on the lease's base commit"]
         errors, take = self.scan(base, sha, set(rec.get("files", [])), rec.get("prefixes", []),
-                                 rec.get("code", False), task.id)
+                                 rec.get("code", False), task.id, rec.get("deny", []))
         if not errors:
             blobs = dict(take)
             errors = flow.vet(self.ws, task, lambda path: git(self.root, "cat-file", "blob", blobs[path], binary=True)
                               if path in blobs else None)
         if errors:
             return errors
+        home = self.ws.dir.resolve()
         for path, blob in take:
             dst = self.root / path
             dst.parent.mkdir(parents=True, exist_ok=True)
+            if home not in dst.parent.resolve().parents and dst.parent.resolve() != home:
+                return [f"{path}: resolves outside the workspace"]      # a directory there is a symlink
             tmp = dst.with_name(dst.name + ".tmp")
             tmp.write_bytes(git(self.root, "cat-file", "blob", blob, binary=True))
             os.replace(tmp, dst)
@@ -675,6 +697,9 @@ class Hub:
                 except Exception as e:
                     if out:
                         out(f"publishing failed: {type(e).__name__}: {e}")
+                if self.push_error:             # nodes are waiting for this state: keep trying
+                    time.sleep(10)
+                    self.dirty.set()
         threading.Thread(target=loop, daemon=True).start()
 
     def push(self):
@@ -700,8 +725,13 @@ class Hub:
 
     def advance(self, now):
         for f in flows.of(self.ws):
-            if f.running(f.state(self.ws)):
-                f.step(self.ws, now)
+            try:
+                if f.running(f.state(self.ws)):
+                    f.step(self.ws, now)
+            except Exception as e:              # recorded, and the hub goes on answering: a person can see it
+                if str(e) != self.step_error:
+                    self.ws.event("step_failed", flow=f.name, error=f"{type(e).__name__}: {e}"[:400])
+                self.step_error = str(e)
 
     def work(self, now=None) -> bool:
         """The hub's own slow work: merging, checking and landing board tasks. One caller at a time; a second
@@ -714,12 +744,34 @@ class Hub:
         finally:
             self.busy.release()
 
+    def serve_alone(self):
+        """Claim this workspace for one serving process. Checks, landings and generation numbers are counted
+        in the process that serves: two of them would run a check twice and publish two states under one number."""
+        self.serving = open(self.ws.p("local", "serving.lock"), "w")
+        try:
+            fcntl.flock(self.serving, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            self.serving = None
+            raise HamError("this workspace is already being served by another `ham hub serve`")
+
+    def served_elsewhere(self) -> bool:
+        if self.serving:
+            return False
+        try:
+            with open(self.ws.p("local", "serving.lock"), "a") as f:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return False
+        except OSError:
+            return True
+
     # ---- the cycle ---------------------------------------------------------
     def handle(self, envelopes=(), now=None, push=True) -> list:
         """Apply envelopes, advance every workflow, grant leases, publish. The one way anything changes. The
         network is never touched while the workspace lock is held."""
         now = self.clock() if now is None else now
         envelopes = list(envelopes)
+        if not envelopes and self.served_elsewhere():   # a command beside a serving hub has changed the files;
+            return []                                   # the hub that serves steps, checks and publishes, once
         replies = {}
         team = None
         for env in envelopes:                   # bring in submitted commits first, outside the lock

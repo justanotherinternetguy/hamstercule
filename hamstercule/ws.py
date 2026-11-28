@@ -34,7 +34,7 @@ DEFAULTS = {
              "public_status": False, "publish_seconds": 2, "spread_seconds": 15},
     "board": {"reviewers": 1, "do_minutes": 45, "research_minutes": 30, "review_minutes": 20, "retries": 2,
               "check_timeout": 900, "checks": {}, "proposals_per_day": 6, "max_open": 8, "triage": True,
-              "min_ready": 2, "triage_minutes": 30, "triage_max": 5},
+              "min_ready": 2, "triage_minutes": 30, "triage_max": 5, "max_rework": 3},
     "runner": {"wrap": ""},
     "drive": {"claude": "claude", "args": ["--permission-mode", "acceptEdits"], "concurrency": 4,
               "task_timeout": 10800},

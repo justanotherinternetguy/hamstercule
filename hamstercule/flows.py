@@ -9,6 +9,7 @@ is copied into the task's record when the task is issued, so the hub only ever r
 from __future__ import annotations
 
 import json
+import posixpath
 
 from . import board, engine, render
 from .gitio import CHAMPION, IDENT, git, git_rc, rev, strip_workspace
@@ -72,7 +73,7 @@ class Rounds:
             art = (claim.get("candidate") or {}).get("artifact")
         except (ValueError, AttributeError):
             art = None
-        if art and not str(art).startswith(task.ctx["slot"]["dir"] + "/"):
+        if art and not posixpath.normpath(str(art)).startswith(task.ctx["slot"]["dir"] + "/"):
             return [f"candidate.artifact must be under {task.ctx['slot']['dir']}/ in a shared run, "
                     "so that the hub can score exactly what was submitted"]
         return []
@@ -99,13 +100,15 @@ class Rounds:
         waiting = st.get("champion_unmerged") or {}
         if waiting.get("commit") == commit:
             if ((turn.board["items"] if turn else {}).get(waiting["item"]) or {}).get("state") == "completed":
-                st["main_has"] = commit
+                st.update(main_has=commit, main_from=rev(root, CHAMPION))
                 del st["champion_unmerged"]
             return
         main = rev(root, board.MAIN)
         if main is None:
             return
-        code, start = rev(root, CHAMPION), rev(root, f"{commit}^")
+        # Everything the champions changed since the last one that reached the branch: a champion built on one
+        # that is still waiting to be merged carries that one's changes too.
+        code, start = rev(root, CHAMPION), st.get("main_from") or rev(root, f"{commit}^")
         rc, out, _ = git_rc(root, "merge-tree", "--write-tree", "--name-only", "--merge-base", start, main, code)
         lines = out.splitlines()
         if rc == 0 and lines:
@@ -115,7 +118,7 @@ class Rounds:
                 if git_rc(root, "update-ref", board.MAIN, new, main)[0]:
                     return                              # the branch moved under us: the next pass merges again
                 hub.ws.event("champion_landed", source=champ["source"], commit=new)
-            st["main_has"] = commit
+            st.update(main_has=commit, main_from=code)
             st.pop("champion_unmerged", None)
         elif rc == 1 and turn is not None:
             names = [ln for ln in lines[1:lines.index("")] if ln] if "" in lines else lines[1:]

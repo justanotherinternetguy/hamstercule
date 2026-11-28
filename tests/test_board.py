@@ -186,6 +186,36 @@ class Board(unittest.TestCase):
         self.assertIn("mul has no test of its own", t.ws.p("prompts", f"{a}.do.md").read_text())
         self.assertEqual(t.main().count("def mul"), 1)          # landed once, not once per attempt
 
+    def test_a_task_that_keeps_coming_back_waits_for_a_person(self):
+        t = self.team()
+        a = t.post("add mul", check="tests")
+        sc = {"worker": {a: {"append": {"calc.py": MUL}}}, "reviewer": {a: "still not right"}}
+        st = t.go(sc, until=lambda st: st["items"][a]["state"] == "input-required")
+        item = st["items"][a]
+        self.assertEqual((item["attempt"], item["asked_by"]), (3, "hub"))       # board.max_rework rejections, no more
+        self.assertEqual([r["verdict"] for r in item["reviews"]], ["reject"] * 3)
+        self.assertNotIn(f"{a}.do", st["tasks"])                                # nobody is sent in a fourth time
+        self.assertIn("Sent back 3 times in a row", [m["text"] for m in messages.read(t.ws, a)][-1])
+        self.assertEqual(t.events("task_asked")[-1]["node"], "hub")
+        t.human(board.answer, a, "the reviewer is right: add a test for mul", "human", t.clock)
+        st = t.go({**sc, "reviewer": {a: "accept"}})
+        self.assertEqual(st["items"][a]["state"], "completed")
+
+    def test_what_an_answer_relies_on_is_handed_in_with_it_and_litter_is_not(self):
+        t = self.team()
+        q = t.post("how big is calc.py?", kind="research")
+        c = t.post("add mul")
+        sc = {"worker": {q: {"files": {"count.py": "print(42)\n", "out/log.txt": "42\n"}},
+                         c: {"append": {"calc.py": MUL}, "write": {"__pycache__/calc.cpython-314.pyc": "junk",
+                                                                    "pkg/__pycache__/x.pyc": "junk", "pkg/a.py": "A = 1\n"}}}}
+        (t.ws.root / ".gitignore").unlink()                     # a project that ignores nothing
+        t.go(sc)
+        self.assertEqual(t.ws.p("board", q, "files", "count.py").read_text(), "print(42)\n")    # the hub has it,
+        self.assertEqual(t.ws.p("board", q, "files", "out", "log.txt").read_text(), "42\n")     # so the reviewer did
+        files = sh(t.ws.root, "ls-tree", "-r", "--name-only", "ham/main").split()
+        self.assertIn("pkg/a.py", files)
+        self.assertEqual([f for f in files if "pycache" in f or f.endswith(".pyc")], [])
+
     def test_an_agent_proposes_and_only_a_person_on_the_hub_approves(self):
         t = self.team(board={"proposals_per_day": 0})           # a run where every proposal waits for a person
         t.add("carol", roles=("build", "review", "post"))

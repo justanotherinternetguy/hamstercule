@@ -249,7 +249,7 @@ def tool_task_submit(hub, member, task, output):
         probe.write_text(output)
         real = dict(t.outputs)
         t.outputs = {k: probe for k in real}
-        problems = t.check(ws, st, t)
+        problems = t.problems(ws, st)
         t.outputs = real
     if problems:
         raise ToolError("the output is not acceptable yet:\n- " + "\n- ".join(str(p).replace(str(probe), rec["files"][0])

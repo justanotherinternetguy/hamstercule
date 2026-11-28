@@ -9,6 +9,7 @@ import contextlib
 import fcntl
 import json
 import os
+import re
 import shutil
 import subprocess
 import threading
@@ -17,7 +18,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from . import drive, flows
+from . import drive, flows, library
 from .gitio import IDENT, NET, git, rev
 from .hub import PROTO
 from .ws import WS, HamError, Workspace, fingerprint
@@ -33,30 +34,72 @@ def find_node(start=None) -> Path:
     raise HamError(f"this is not a joined project (no {DIR}/node.json here or above); run `ham join` first")
 
 
+MUTABLE = ("seq", "outbox", "leases")
+TASK = re.compile(r"[A-Za-z0-9]+(\.[A-Za-z0-9]+){0,3}")       # a task id, safe as a directory and a ref name
+HEX40 = re.compile(r"[0-9a-f]{40}")
+LITTER = ("__pycache__/**", "*.pyc", ".pytest_cache/**", ".DS_Store")      # never part of a change
+
+
+class Refused(HamError):
+    """The hub answered, and the answer was no."""
+
+
 class Node:
     def __init__(self, proj):
         self.proj = Path(proj).resolve()
         self.dir = self.proj / DIR
+        self.var = self.dir / "var"     # what changes as the node works; all a sandboxed agent may write here
+        self.var.mkdir(exist_ok=True)
         self.beat_every = 300       # seconds between heartbeats of `ham work run`
-        self.box = None             # the sandbox prefix headless agents run under, when asked for
-        self.cfg = json.loads((self.dir / "node.json").read_text())
+        self.box = None             # what headless agents may read and write inside the sandbox, when asked for
+        self.load()
+
+    def load(self):
+        """node.json says who this node is: its name, the hub, the token, the git remotes. It is written when
+        joining and never again. Sequence number, outbox and leases live in var/state.json, which an agent in
+        the sandbox can write: so nothing from there is used as a path or handed to git before it is checked."""
+        who = json.loads((self.dir / "node.json").read_text())
+        for k in ("remote", "push"):
+            if str(who.get(k) or "").startswith("-"):
+                raise HamError(f"node.json: {k} is not a git remote")
+        try:
+            now = json.loads((self.var / "state.json").read_text())
+        except (OSError, ValueError):
+            now = {k: who[k] for k in MUTABLE if k in who}      # a clone joined before the two were apart
+        leases = now.get("leases") if isinstance(now.get("leases"), dict) else {}
+        self.cfg = {**{k: v for k, v in who.items() if k not in MUTABLE},
+                    "seq": int(now.get("seq") or 0), "outbox": list(now.get("outbox") or []),
+                    "leases": {t: x for t, x in leases.items() if TASK.fullmatch(t) and isinstance(x, dict)
+                               and HEX40.fullmatch(str(x.get("base") or "")) and isinstance(x.get("attempt"), int)}}
 
     def save(self):
-        tmp = self.dir / "node.json.tmp"
-        tmp.write_text(json.dumps(self.cfg, indent=1))
-        os.replace(tmp, self.dir / "node.json")
-        os.chmod(self.dir / "node.json", 0o600)
+        tmp = self.var / "state.json.tmp"
+        tmp.write_text(json.dumps({k: self.cfg[k] for k in MUTABLE}, indent=1))
+        os.replace(tmp, self.var / "state.json")
 
     @contextlib.contextmanager
     def edit(self):
-        """Change node.json under a lock, starting from what is on disk now. Several `ham` processes share this
-        file (a dispatcher asking for work while another submits), and a sequence number must never be used
+        """Change the node's state under a lock, starting from what is on disk now. Several `ham` processes
+        share it (a dispatcher asking for work while another submits), and a sequence number must never be used
         twice: the hub would answer the second envelope with the first one's reply."""
-        with open(self.dir / ".lock", "w") as lock:
+        with open(self.var / ".lock", "w") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
-            self.cfg = json.loads((self.dir / "node.json").read_text())
+            self.load()
             yield self.cfg
             self.save()
+
+    def genuine(self, wt) -> bool:
+        """Is this still the worktree git made? A sandboxed agent can write inside it, and the node runs git
+        there afterwards: git must be reading this clone's repository, not one the agent pointed it at."""
+        dot = Path(wt) / ".git"
+        try:
+            if dot.is_symlink() or not dot.is_file():
+                return False
+            admin = Path(dot.read_text().strip().removeprefix("gitdir: ")).resolve()
+            return (self.proj / ".git" / "worktrees").resolve() in admin.parents \
+                and (admin / "gitdir").read_text().strip() == str(dot)
+        except OSError:
+            return False
 
     # ---- reading the hub's state ------------------------------------------
     def sync(self, gen=0, wait=90):
@@ -109,7 +152,14 @@ class Node:
             cfg["outbox"].append(env)
         reply = None
         for e in list(self.cfg["outbox"]):
-            r = self.http("POST", "/v1/envelope", e)
+            try:
+                r = self.http("POST", "/v1/envelope", e)
+            except Refused:                     # the hub heard it and said no: sending it again changes nothing
+                with self.edit() as cfg:
+                    cfg["outbox"] = [x for x in cfg["outbox"] if x["seq"] != e["seq"]]
+                if e["seq"] == env["seq"]:
+                    raise
+                continue
             with self.edit() as cfg:
                 cfg["outbox"] = [x for x in cfg["outbox"] if x["seq"] != e["seq"]]
             if e["seq"] == env["seq"]:
@@ -126,7 +176,7 @@ class Node:
                 return json.loads(r.read() or b"{}")
         except urllib.error.HTTPError as e:
             with e:
-                raise HamError(f"hub answered {e.code}: {e.read().decode(errors='replace')[:300]}")
+                raise Refused(f"hub answered {e.code}: {e.read().decode(errors='replace')[:300]}")
         except (urllib.error.URLError, OSError) as e:
             raise HamError(f"cannot reach the hub at {self.cfg['hub']}: {e}")
 
@@ -173,6 +223,9 @@ class Node:
             git(self.proj, "worktree", "remove", "--force", str(wt), check=False)
 
     def worktree(self, wt, base, links):
+        if Path(wt).exists() and not self.genuine(wt):      # something else is in the way: not git's, so not kept
+            shutil.rmtree(wt, ignore_errors=True)
+            git(self.proj, "worktree", "prune", check=False)
         if not Path(wt).exists():
             git(self.proj, "worktree", "add", "-q", "--detach", str(wt), base)
             for link in links:
@@ -260,7 +313,7 @@ class Node:
         if rev(self.proj, lease["base"] or "none") is None:
             raise HamError(f"base commit {lease['base']} of {tid} is not on the remote yet; run `ham work next` again")
         flow = flows.get(lease.get("flow"))
-        if held and (wt / WS / "state.json").exists():
+        if held and (wt / WS / "state.json").exists() and self.genuine(wt):
             ws = Workspace(wt)
         else:
             ws0 = Workspace(self.dir / "state")
@@ -289,13 +342,15 @@ class Node:
         if not lease:
             raise HamError(f"this node holds no lease on {tid}")
         wt = self.dir / "wt" / tid
+        if not self.genuine(wt):
+            raise HamError(f"{wt} is not the worktree this node made for {tid}; `ham work release {tid}`")
         ws = Workspace(wt)
         flow = flows.get(lease.get("flow"))
         st = flow.state(ws)
         task, rec = flow.task(ws, st, tid), st["tasks"].get(tid)
         if task is None or rec is None:
             raise HamError(f"{tid} is no longer a current task; release it")
-        problems = task.check(ws, st, task)
+        problems = task.problems(ws, st)
         if problems:        # the next agent to read the prompt file sees what was wrong
             ws.write_text(ws.p("prompts", f"{tid}.md"), flow.prompt(ws, st, task, problems))
             return {"ok": False, "error": "output is not valid yet", "problems": problems}
@@ -303,14 +358,15 @@ class Node:
         env = {"GIT_INDEX_FILE": str(idx), **IDENT}
         idx.unlink(missing_ok=True)
         git(wt, "read-tree", lease["base"], env=env)
-        if rec.get("code"):
-            git(wt, "add", "-A", "--", ".", f":(exclude){WS}",
+        if rec.get("code"):         # the change, without what running it left behind
+            git(wt, "add", "-A", "--", ".", f":(exclude){WS}", *[f":(exclude,glob)**/{x}" for x in LITTER],
                 *[f":(exclude){x}" for x in ws.cfg["round"]["link"]], env=env)
         keep = [p for p in rec.get("files", []) if (wt / p).exists()] \
             + [p.rstrip("/") for p in rec.get("prefixes", []) if (wt / p).exists()]
         scratch, also = flow.scratch(ws, task)      # bulky scratch stays here, except the candidate itself
-        if keep:
-            git(wt, "add", "-f", "-A", "--", *keep, *[f":(exclude){x}" for x in scratch], env=env)
+        if keep:                    # its outputs, without scratch and without the hub's own files beside them
+            mine = [f":(exclude,glob){d}{tail}" for d in rec.get("deny", []) for tail in ("*", "*/**")]
+            git(wt, "add", "-f", "-A", "--", *keep, *[f":(exclude){x}" for x in scratch], *mine, env=env)
         if also and (wt / also).exists():
             git(wt, "add", "-f", "-A", "--", also, env=env)
         tree = git(wt, "write-tree", env=env)
@@ -343,7 +399,7 @@ class Node:
             if tree.is_dir():
                 git(self.proj, "worktree", "remove", "--force", str(tree), check=False)
         git(self.proj, "worktree", "remove", "--force", str(wt), check=False)
-        (self.dir / f"hook.{tid}").unlink(missing_ok=True)
+        (self.var / f"hook.{tid}").unlink(missing_ok=True)
 
     def run(self, agent=None, max_tasks=0, out=print, wait=0) -> int:
         """Unattended loop: take a task, run it with an agent, submit. Stops when the hub has had nothing for this
@@ -456,8 +512,8 @@ class Node:
         """Set how this node's headless agents run. Returns a warning when they could not run a command."""
         if sandbox:
             from .render import HERE
-            # The clone is writable (the worktrees are in it); its repository is not: git runs hooks from there.
-            self.box = drive.sandbox(write=[self.proj], read=[HERE.parent, self.proj / ".git", *read])
+            drive.sandbox(self.proj)            # fails here, with the reason, when bubblewrap is missing
+            self.box = {"read": [self.proj, HERE.parent, *read], "write": [self.var]}
             return None
         args = Workspace(self.dir / "state").cfg["drive"]["args"]
         return None if drive.can_run_commands(args) else drive.UNATTENDED
@@ -471,16 +527,17 @@ class Node:
                 continue
             said = note
             if said is None:
-                f = self.dir / "wt" / t / WS / "progress.md"
-                said = " ".join(f.read_text().split())[:300] if f.exists() else ""
+                f = self.dir / "wt" / t / WS / "progress.md"        # the agent's file: never followed out of
+                inside = (self.dir / "wt" / t).resolve() in f.resolve().parents     # its worktree by a link
+                said = " ".join(f.read_text().split())[:300] if inside and f.is_file() and not f.is_symlink() else ""
             out[t] = self.send("beat", {"task": t, "flow": lease.get("flow"), "lease": lease["lease"], "note": said}, wait)
         return out
 
     # ---- hearing from the hub ----------------------------------------------
     def cursor(self, key, value=None, default=0):
         """Where this node has read up to: the event stream (`watch`, `inbox`) and each task's notes."""
-        path = self.dir / "cursors.json"
-        with open(self.dir / ".lock", "w") as lock:
+        path = self.var / "cursors.json"
+        with open(self.var / ".lock", "w") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             cur = json.loads(path.read_text()) if path.exists() else {}
             if value is not None:
@@ -518,7 +575,7 @@ class Node:
         n, quiet_since, beat_at = 0, time.time(), 0.0
         while not passes or n < passes:
             n += 1
-            self.cfg = json.loads((self.dir / "node.json").read_text())      # other processes take and drop leases
+            self.load()             # other processes take and drop leases
             if self.cfg["leases"] and time.time() - beat_at >= (every or 300):
                 replies = self.beat()
                 every = every or next((r["every"] for r in replies.values() if r.get("every")), 300)
@@ -567,7 +624,7 @@ class Node:
         e = self.http("GET", f"/v1/library/{entry_id}")
         if fetch:
             for a in e.get("attachments", []):
-                dest = self.dir / "library" / entry_id / a["name"]
+                dest = self.dir / "library" / library.plain_name(entry_id) / library.plain_name(a["name"])
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 req = urllib.request.Request(self.cfg["hub"].rstrip("/") + f"/v1/blob/{a['sha256']}",
                                              headers={"Authorization": f"Bearer {self.cfg.get('token', '')}"})
@@ -645,10 +702,11 @@ def join(proj, name, remote="origin", hub="", token="", push="") -> tuple[Node, 
     if DIR not in (exclude.read_text() if exclude.exists() else ""):
         with open(exclude, "a") as f:
             f.write(f"\n{DIR}/\n")
-    old = json.loads((d / "node.json").read_text()) if (d / "node.json").exists() else {}
-    cfg = {"name": name, "remote": remote, "push": push, "hub": hub, "token": token,
-           "seq": old.get("seq", 0), "outbox": [], "leases": old.get("leases", {})}
-    (d / "node.json").write_text(json.dumps(cfg, indent=1))
-    node = Node(proj)
+    (d / "node.json").write_text(json.dumps({"name": name, "remote": remote, "push": push, "hub": hub,
+                                             "token": token}, indent=1))
+    os.chmod(d / "node.json", 0o600)
+    node = Node(proj)               # a clone that joined before keeps its sequence number and its leases
+    with node.edit() as cfg:
+        cfg["outbox"] = []
     node.http("GET", "/v1/status", timeout=15)      # fails here, with the reason, if the hub cannot be reached
     return node, node.register()

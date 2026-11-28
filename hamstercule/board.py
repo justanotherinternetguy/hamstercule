@@ -153,7 +153,7 @@ def answer(ws, st, item_id, text, by, now):
         raise HamError(f"no such task: {item_id}")
     messages.append(ws, item_id, by, "answer" if item["state"] == "input-required" else "note", text, now)
     if item["state"] == "input-required":
-        item["state"] = "open"
+        item.update(state="open", bounces=0)
         ws.event("task_answered", task=item_id, by=by)
 
 
@@ -209,6 +209,8 @@ def check_triage(ws, st, t) -> list:
             errs.append(f"{w}source: no library entry {x['source']!r}")
         if not isinstance(x.get("after", []), list):
             errs.append(f"{w}after: a list of task ids")
+    if not isinstance(plan.get("close", []), list):
+        errs.append("close: a list of {id, why}")
     for i, x in enumerate(plan.get("close", []) if isinstance(plan.get("close", []), list) else []):
         if not isinstance(x, dict) or x.get("id") not in known:
             errs.append(f"close[{i}].id: no such library entry")
@@ -222,11 +224,13 @@ def apply_triage(ws, st, item_id, item, rec, t, now):
     tasks are approved as posted, up to the cap the plan was checked against."""
     plan = ws.read_json(t.outputs["plan"]) or {}
     made = []
+    members = (ws.team() or {}).get("members", {})
+    owner_of = lambda n: (members.get(n) or {}).get("owner") or n
     for x in plan.get("tasks", []):
         after = [a for a in x.get("after", []) if a in st["items"]]
-        try:
+        try:                # beyond the owner's quota a proposal waits for a person, whoever asked for the plan
             new = post(ws, st, x["title"], x.get("body", ""), x.get("kind", "do"), x.get("check"), after,
-                       rec["node"], True, now)
+                       rec["node"], within_quota(ws, st, owner_of, owner_of(rec["node"]), now), now)
         except HamError as e:
             messages.append(ws, item_id, "hub", "refused", f"{x.get('title')}: {e}", now)
             continue
@@ -298,7 +302,8 @@ def issue(ws, st, item_id, part, now, errors=()):
         rec.update(role="steward", cap="plan", judges=[], files=[f"{home}/plan.json"], prefixes=[], code=False,
                    minutes=cfg["research_minutes"])
     elif part == "do":
-        rec.update(role="worker", cap=KINDS[d["kind"]], judges=[], files=[f"{home}/report.md"], prefixes=[],
+        rec.update(role="worker", cap=KINDS[d["kind"]], judges=[], files=[f"{home}/report.md"],
+                   prefixes=[f"{home}/files/"],         # what the report relies on is handed in with it
                    code=d["kind"] == "do", minutes=cfg["do_minutes"] if d["kind"] == "do" else cfg["research_minutes"])
     else:       # strict: a review is never handed to its author's owner just because nobody else turned up
         rec.update(role="board_reviewer", cap="review", judges=[f"{item_id}.do"], strict=True, code=False,
@@ -352,7 +357,7 @@ def step(ws, st, now):
             item.update(state="failed", why=["nobody finished " + tid + ": it was taken and abandoned too many times"])
         elif rec["state"] == "submitted":
             t = task(ws, st, tid)
-            errs = t.check(ws, st, t)
+            errs = t.problems(ws, st)
             if errs and rec["try"] <= retries:
                 issue(ws, st, item_id, part, now, errs)
             elif errs:
@@ -388,6 +393,21 @@ def read_verdict(ws, st, item_id, item, d, rec, t, now):
         item.update(state="open", why=[f"the reviewer ({rec['node']}) rejected it: {x}" for x in serious[:8]])
         for x in serious[:8]:
             messages.append(ws, item_id, rec["node"], "objection", x, now)
+        bounce(ws, st, item_id, item, now)
+
+
+def bounce(ws, st, item_id, item, now):
+    """Count a rejection or a failed check. A task sent back `board.max_rework` times in a row is not converging:
+    another agent's attempt will not fix what the last ones could not, so it waits for a person."""
+    item["bounces"] = item.get("bounces", 0) + 1
+    if item["bounces"] >= ws.cfg["board"]["max_rework"]:
+        st["tasks"].pop(f"{item_id}.do", None)
+        item.update(state="input-required", asked_by="hub", bounces=0)
+        messages.append(ws, item_id, "hub", "question",
+                        f"Sent back {ws.cfg['board']['max_rework']} times in a row. A person should read the objections: "
+                        f"is the task as written possible? `ham task answer {item_id} --text …` reopens it with your "
+                        f"answer in front of the next agent; `ham task cancel {item_id}` drops it.", now)
+        ws.event("task_asked", task=item_id, node="hub")
 
 
 def keep_answer(ws, item_id, item, d, reviewer, now):
@@ -418,7 +438,8 @@ def prompt(ws, st, t, errors) -> str:
          "item_id": item_id, "title": d["title"], "body": d["body"] or "(no further text)",
          "posted_by": d["posted_by"], "protected": ", ".join(ws.cfg["eval"]["protected"]) or "(none listed)",
          "thread": messages.render(ws, item_id), "outputs": "\n".join(f"- `{p}`" for p in t.outputs.values()),
-         "report": report, "rework": "", "check_line": "", "subject": "", "scratch": ""}
+         "report": report, "files": ws.p("board", item_id, "files"), "rework": "", "check_line": "", "subject": "",
+         "scratch": ""}
     for k, p in t.outputs.items():
         v[f"out_{k}"] = p
     v["triage_max"] = ws.cfg["board"]["triage_max"]
@@ -593,6 +614,8 @@ def judge(hub, item_id, item) -> dict:
     if git(root, "symbolic-ref", "-q", "HEAD", check=False) == MAIN:
         return {"blocked": "the hub's own checkout is on ham/main; check out another branch there"}
     cand, check, seen = item.get("cand"), item.get("check"), item.get("cand")
+    if item["state"] == "integrating" and cand and not git_rc(root, "merge-base", "--is-ancestor", cand, main)[0]:
+        return {"state": "completed", "cand": cand, "main_at": main, "landed": cand}   # landed, never recorded
     moved = item["state"] == "integrating" and item.get("main_at") != main
     if item["state"] == "checking" or moved:                            # first time, or main moved since
         cand, code, problems = merge(hub, item_id, item, d, main, index)
@@ -663,6 +686,8 @@ def work(hub, now) -> bool:
                     for w in res["why"]:
                         messages.append(ws, item_id, "hub", "sent-back", w, now)
                     ws.event("task_sent_back", task=item_id, why=res["why"][:3])
+                    if res.get("check"):                # a failed check counts; a conflict is nobody's fault
+                        bounce(ws, st, item_id, item, now)
                 elif res["state"] == "completed":
                     item["done"] = now
                     for ref in git(hub.root, "for-each-ref", "--format=%(refname)",

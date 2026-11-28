@@ -24,6 +24,10 @@ from test_rounds import make_repo  # noqa: E402
 GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main"]
 
 
+def test_git():
+    return list(GIT)
+
+
 def sh(cwd, *args):
     return subprocess.run([*GIT, *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
 
@@ -508,6 +512,120 @@ class Shared(unittest.TestCase):
         self.assertEqual(sh(t.ws.root, "show", "ham/main:tools/helper.py"), "both, merged by hand")
         self.assertEqual(rounds.base(t.hub, st, "x", {"role": "auditor"}), sh(t.ws.root, "rev-parse", "ham/main"))
 
+    def test_a_submission_cannot_reach_outside_what_its_task_may_write(self):
+        t = self.team(names=("alice",), rounds=1)
+        root, run = t.ws.root, lambda *a, **k: subprocess.run([*test_git(), *a], cwd=t.ws.root, check=True,
+                                                              capture_output=True, text=True, **k).stdout.strip()
+        base = run("rev-parse", "ham/main")
+        blob = run("hash-object", "-w", "--stdin", input="x")
+        tree = run("mktree", input=f"100644 blob {blob}\tconfig\n")
+        for name in ("..", "panel", ".hamstercule"):            # .hamstercule/panel/../config, as only plumbing can make
+            tree = run("mktree", input=f"040000 tree {tree}\t{name}\n")
+        sha = run("commit-tree", tree, "-p", base, "-m", "crafted")
+        errors, take = t.hub.scan(base, sha, set(), [".hamstercule/panel/"], False, "X")
+        self.assertEqual(take, [])
+        self.assertTrue(any("not a path a submission may carry" in e for e in errors), errors)
+        t.play(until=lambda v: v["phase"] == "prove")
+        rec = t.ws.state()["tasks"]["R001.prove.P1"]
+        self.assertIn(".hamstercule/rounds/R001/P1/gate.json", rec["deny"])
+        forged = {".hamstercule/rounds/R001/P1/gate.json": json.dumps({"ok": True, "score": 999.0})}
+        self.assertEqual(t.play({"code": {"R001.P1": forged}})["status"], "done")
+        self.assertLess(t.ws.state()["champion"]["score"], 0)   # the score is the one the hub measured
+        self.assertEqual({e["score"] for e in t.events("scored")} & {999.0}, set())
+        blob = run("hash-object", "-w", "--stdin", input="{}")
+        tree = run("mktree", input=f"100644 blob {blob}\tgate.json\n")
+        for name in ("P1", "R001", "rounds", ".hamstercule"):
+            tree = run("mktree", input=f"040000 tree {tree}\t{name}\n")
+        sha = run("commit-tree", tree, "-p", base, "-m", "crafted")
+        errors, _ = t.hub.scan(base, sha, set(), rec["prefixes"], True, "X", rec["deny"])
+        self.assertIn(".hamstercule/rounds/R001/P1/gate.json: outside what X may write", errors)
+        reply, = t.hub.handle([{"proto": hubmod.PROTO, "node": "alice", "seq": 900, "type": "submit",
+                                "body": {"task": "x", "sha": "refs/heads/main", "lease": "y"}}], now=t.clock)
+        self.assertFalse(reply["ok"])                           # and never by a name that can be moved later
+
+    def test_what_members_send_is_never_used_as_a_path(self):
+        t = self.team(names=("alice",), rounds=1)
+        alice = t.nodes["alice"]
+        for bad in ("../local/tokens", "/etc/hostname", "K1/../x", ""):
+            with self.assertRaises(HamError):
+                library.get(t.ws, bad)
+        self.assertEqual(library.plain_name("../../.git/config"), "config")
+        with self.assertRaises(HamError):
+            library.plain_name("..")
+        sha = library.put_blob(t.ws, b"data")
+        reply = alice.send("share", {"kind": "note", "title": "n", "summary": "s", "attachments": [
+            {"name": "../../../.git/config", "sha256": sha, "bytes": 4}]})
+        entry = alice.read(reply["id"], fetch=True)
+        self.assertEqual(entry["attachments"][0]["name"], "config")
+        self.assertEqual(Path(entry["attachments"][0]["saved"]), alice.dir / "library" / reply["id"] / "config")
+        self.assertNotEqual((alice.proj / ".git" / "config").read_bytes(), b"data")
+
+    def test_a_refused_envelope_does_not_block_the_ones_after_it(self):
+        t = self.team(names=("alice",), rounds=1)
+        alice = t.nodes["alice"]
+        with self.assertRaises(nodemod.Refused):
+            alice.message("team", "x" * (httpd.MAX_BODY + 10))  # the hub hears it and says no
+        self.assertEqual(alice.cfg["outbox"], [])
+        self.assertTrue(alice.message("team", "short")["ok"])
+        req = urllib.request.Request(t.url + "/v1/envelope", data=b"{}", method="POST",
+                                     headers={"Content-Length": "-1", "Authorization": f"Bearer {t.tokens['alice']}"})
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(req, timeout=10)
+        self.assertEqual(e.exception.code, 400)
+
+    def test_who_a_node_is_is_kept_apart_from_what_an_agent_may_write(self):
+        t = self.team(names=("alice",), rounds=1)
+        alice = t.nodes["alice"]
+        who = json.loads((alice.dir / "node.json").read_text())
+        self.assertEqual(sorted(who), ["hub", "name", "push", "remote", "token"])       # written once, at joining
+        x, = alice.next(1)["tasks"]
+        state = alice.var / "state.json"
+        now = json.loads(state.read_text())
+        self.assertEqual(list(now["leases"]), [x["id"]])
+        now["leases"]["../../evil"] = dict(now["leases"][x["id"]])                      # as a sandboxed agent could
+        now["leases"]["T9.do"] = {**now["leases"][x["id"]], "base": "--upload-pack=touch /tmp/x"}
+        state.write_text(json.dumps(now))
+        self.assertEqual(list(nodemod.Node(alice.proj).cfg["leases"]), [x["id"]])       # neither is believed
+        wt = Path(x["worktree"])
+        self.assertTrue(alice.genuine(wt))
+        (wt / ".git").unlink()
+        (wt / ".git").write_text(f"gitdir: {t.tmp}/elsewhere\n")                        # git pointed somewhere else
+        self.assertFalse(alice.genuine(wt))
+        with self.assertRaises(HamError):
+            alice.submit(x["id"])
+        (alice.dir / "node.json").write_text(json.dumps({**who, "remote": "--upload-pack=touch /tmp/x"}))
+        with self.assertRaises(HamError):
+            nodemod.Node(alice.proj)
+
+    def test_a_command_beside_a_serving_hub_leaves_the_work_to_it(self):
+        t = self.team(names=("alice",), rounds=1)
+        t.hub.serve_alone()
+        other = hubmod.Hub(t.ws.root)                           # what a `ham` command on the hub machine opens
+        self.assertTrue(other.served_elsewhere())
+        gen = t.hub.gen
+        t.ws.event("something")
+        self.assertEqual(other.handle([]), [])
+        self.assertEqual((other.gen, t.hub.gen), (gen, gen))    # it did not step or publish; the serving hub will
+        with self.assertRaises(HamError):
+            other.serve_alone()
+        t.hub.handle([], now=t.clock)
+        self.assertEqual(t.hub.gen, gen + 1)
+
+    def test_a_checker_that_trips_over_an_answer_reports_it_instead_of_stopping_the_hub(self):
+        def trips(ws, st, task):
+            return [x["id"] for x in {"close": {"id": "K001"}}["close"]]       # a dict where a list was expected
+        task = engine.Task("X", "worker", {}, trips)
+        problems = task.problems(t_ws := self.team(names=("alice",), rounds=1).ws, {})
+        self.assertEqual(len(problems), 1)
+        self.assertIn("the output has the wrong shape (TypeError", problems[0])
+        st = engine.halt(t_ws, t_ws.state(), "no node has claimed x") or t_ws.state()
+        t_ws.save_state({**t_ws.state(), "status": "halted"})
+        st = t_ws.state()
+        st["tasks"]["R001.survey.L001"]["opened"] = 5
+        t_ws.save_state(st)
+        engine.resume(t_ws)
+        self.assertGreater(t_ws.state()["tasks"]["R001.survey.L001"]["opened"], 5)     # the wait starts again
+
     def test_envelopes_are_applied_once(self):
         t = self.team(names=("alice", "bob"), rounds=1)
         env = {"proto": hubmod.PROTO, "node": "alice", "seq": 900, "type": "idea", "body": {"title": "a", "claim": "b"}}
@@ -597,7 +715,7 @@ class Shared(unittest.TestCase):
             th.join()
         self.assertEqual(len(set(replies)), 24)                 # a reused number would get an earlier idea's reply
         self.assertEqual(len(t.ws.read_jsonl(t.ws.p("ideas.jsonl"))), 24)
-        self.assertEqual(json.loads((proj / ".ham-node" / "node.json").read_text())["seq"],
+        self.assertEqual(json.loads((proj / ".ham-node" / "var" / "state.json").read_text())["seq"],
                          nodemod.Node(proj).cfg["seq"])
 
     def test_idle_nodes_do_not_wake_each_other(self):

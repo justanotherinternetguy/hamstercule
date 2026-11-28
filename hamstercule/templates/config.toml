@@ -73,6 +73,7 @@ verifier_minutes = 20
 # review_minutes = 20
 # research_minutes = 30
 # retries = 2                  # re-issues of a task whose output files are missing or malformed
+# max_rework = 3               # a task rejected or failing its check this many times in a row waits for a person
 # check_timeout = 900          # seconds
 # proposals_per_day = 6        # tasks one owner's agents may put on the board a day without a person approving
 #                              # each; beyond that, and at 0, a proposal waits for `ham board approve`

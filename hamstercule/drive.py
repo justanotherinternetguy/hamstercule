@@ -24,39 +24,55 @@ def can_run_commands(args) -> bool:
 
 UNATTENDED = ("as [drive] args stand, a task's agent may edit files but is refused every command it tries to run "
               "(the evaluator, `ham check`), unless this machine's Claude Code settings allow them. Use "
-              "`--sandbox` (agents may do anything, inside a sandbox that can write only to this clone), or put "
+              "`--sandbox` (agents may do anything, inside a sandbox that can write only to their task's worktree), or put "
               "an allow-list in [drive] args (config.toml has an example)")
 
 
-def sandbox(write=(), read=()) -> list:
-    """The command prefix that runs an agent inside bubblewrap: the system read-only, the home directory and /tmp
-    empty, the network as it is. Writable: `write` (the node's clone, where the worktrees are) and Claude Code's
-    own state. Readable besides: `read`, and the agent executable if it lives under the home directory. What it
-    does not keep in: what the agent can read (this clone, its own credentials) can leave over the network."""
+GUARDED = ("settings.json", "settings.local.json", "CLAUDE.md", "hooks", "plugins", "skills", "agents", "commands",
+           "keybindings.json")     # in ~/.claude: what a later, unsandboxed session would load or run
+
+
+def sandbox(cwd, read=(), write=(), pins=(), scratch=None) -> list:
+    """The command prefix that runs an agent inside bubblewrap. The system is read-only, the home directory and
+    /tmp are empty, the network is as it is. Readable besides: `read`. Writable: `cwd` (the task's worktree) and
+    `write`. `pins` stay read-only inside what is writable. Claude Code's own directory is writable, because it
+    keeps its login and its transcripts there, except for the parts a later session would load or run; its
+    top-level config file is a private copy under `scratch`, since it lists commands to start.
+    What this does not keep in: whatever the agent can read (the clone, the node's token, its own login) can
+    leave over the network, and it can still write transcripts and new files into Claude Code's directory."""
     if not shutil.which("bwrap"):
         raise HamError("--sandbox needs bubblewrap (the `bwrap` command), which is not installed here")
     home = Path.home()
+    ro = lambda path: ["--ro-bind", str(path), str(path)] if Path(path).exists() else []
+    rw = lambda path: ["--bind", str(path), str(path)] if Path(path).exists() else []
     out = ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp", "--tmpfs", str(home)]
-    state = [home / ".claude", home / ".claude.json"]
-    if os.environ.get("CLAUDE_CONFIG_DIR"):
-        state.append(Path(os.environ["CLAUDE_CONFIG_DIR"]))
-    for path in [*map(Path, write), *state]:
-        if path.exists():
-            out += ["--bind", str(path), str(path)]
-    for path in map(Path, read):
-        if path.exists():
-            out += ["--ro-bind", str(path), str(path)]
-    return [*out, "--die-with-parent"]
+    for path in read:
+        out += ro(path)
+    state = Path(os.environ.get("CLAUDE_CONFIG_DIR") or home / ".claude")
+    out += rw(state)
+    for name in GUARDED:
+        out += ro(state / name)
+    top = home / ".claude.json"
+    if top.exists() and scratch:
+        copy = Path(scratch) / "claude.json"
+        shutil.copyfile(top, copy)
+        os.chmod(copy, 0o600)
+        out += ["--bind", str(copy), str(top)]
+    for path in [cwd, *write]:
+        out += rw(path)
+    for path in pins:
+        out += ro(path)
+    return [*out, "--die-with-parent", "--chdir", str(cwd)]
 
 
 def run_task(ws, task, logs=None, box=None) -> str:
     """Run one task as a headless agent. Its log (what the agent said, turns, cost, refused calls) goes to
-    `logs`, or to the workspace's own logs/. With `box` (a prefix from `sandbox`) it runs inside the sandbox and
-    with no permission prompts: the sandbox is the limit."""
+    `logs`, or to the workspace's own logs/. With `box` ({"read": [...], "write": [...]}) it runs inside the
+    sandbox and with no permission prompts: the sandbox is the limit."""
     cfg = ws.cfg["drive"]
     base = cfg["claude"] if isinstance(cfg["claude"], list) else shlex.split(cfg["claude"])
     args = list(cfg["args"])
-    if box:
+    if box is not None:
         while "--permission-mode" in args:
             i = args.index("--permission-mode")
             del args[i:i + 2]
@@ -65,8 +81,8 @@ def run_task(ws, task, logs=None, box=None) -> str:
         # The node runs git in this worktree afterwards, outside the sandbox: what tells git where its
         # repository and hooks are must not be the agent's to rewrite.
         pins = [g for g in [ws.root / ".git", *ws.p("trees").glob("*/.git")] if g.exists()]
-        base = [*box, *[x for d in [*seen, *pins] for x in ("--ro-bind", str(d), str(d))],
-                "--chdir", str(ws.root), *base]
+        scratch = next(iter(box.get("write", [])), None)
+        base = [*sandbox(ws.root, [*box.get("read", []), *seen], box.get("write", []), pins, scratch), *base]
         args += ["--permission-mode", "bypassPermissions"]
     cmd = [*base, "-p", task["prompt"], "--output-format", "json", *args]
     if task.get("model"):

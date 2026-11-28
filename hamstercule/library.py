@@ -23,8 +23,21 @@ MAX_BODY = 2_000_000
 WORD = re.compile(r"[a-z0-9][a-z0-9_+-]{1,}")
 
 
+ID = re.compile(r"K\d{3,}")
+
+
 def path(ws, entry_id, ext="json"):
+    if not ID.fullmatch(str(entry_id)):         # an id from a member is never part of a path as it came
+        raise HamError(f"no library entry {str(entry_id)[:40]!r}")
     return ws.p("library", f"{entry_id}.{ext}")
+
+
+def plain_name(name) -> str:
+    """An attachment's name as a single path component, whatever was sent."""
+    name = str(name).replace("\\", "/").rsplit("/", 1)[-1].strip()
+    if name in ("", ".", "..") or len(name) > 200:
+        raise HamError("an attachment needs a plain file name")
+    return name
 
 
 def entries(ws) -> list:
@@ -71,7 +84,8 @@ def share(ws, kind, title, text="", summary="", tags=(), links=(), by="human", o
     entry = {"id": eid, "kind": kind, "title": title, "summary": summary, "tags": sorted({str(t).lower() for t in tags}),
              "links": [str(x) for x in links], "by": by, "owner": owner or by, "t": now, "status": "open",
              "chars": len(text), "supersedes": list(supersedes),
-             "attachments": [{"name": a["name"], "sha256": a["sha256"], "bytes": a["bytes"]} for a in attachments]}
+             "attachments": [{"name": plain_name(a["name"]), "sha256": a["sha256"], "bytes": int(a["bytes"])}
+                             for a in attachments]}
     ws.write_json(path(ws, eid), entry)
     if text:
         ws.write_text(path(ws, eid, "md"), text)

@@ -13,5 +13,8 @@ Make the change the task describes, in this worktree. It is a checkout of the pr
 
 {{rework}}
 
+Your change to the project's files is handed in, with `{{out_report}}` and anything you put under `{{files}}/`
+(a log or a result the report relies on). Nothing else under the workspace is, and no build artefacts.
+
 Then write `{{out_report}}`: what you changed and why, how you checked it (commands and what they printed), and
 anything the reviewer should look at closely. A reviewer on another machine reads this next to your diff.

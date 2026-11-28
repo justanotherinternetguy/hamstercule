@@ -41,6 +41,14 @@ class Task:
     check: object  # (ws, st, task) -> list of problems; empty means the output is acceptable
     ctx: dict = field(default_factory=dict)
 
+    def problems(self, ws, st) -> list:
+        """What is wrong with this task's output. An agent can write anything, and a checker that trips over it
+        (a list where a string was expected) has found a problem with the output, not a reason to stop."""
+        try:
+            return self.check(ws, st, self)
+        except Exception as e:
+            return [f"the output has the wrong shape ({type(e).__name__}: {e}); follow the format in the instructions"]
+
 
 # --------------------------------------------------------------------------- validation helpers
 
@@ -918,8 +926,10 @@ def policy(ws, st, t: Task) -> dict:
     R, rd = rid(st["round"]), ws.rel(rdir(ws, st["round"]))
     lim, slot = ws.cfg["limits"], t.ctx.get("slot") or {}
     prefixes, judges, authors, code, minutes = [], [], [], False, 0
-    if t.role == "prover":
+    deny = []
+    if t.role == "prover":      # its directory also holds what the hub and its verifiers write: not the prover's
         prefixes, code, minutes = [slot["dir"] + "/"], True, lim["prover_minutes"]
+        deny = [f"{slot['dir']}/{x}" for x in ("gate.json", "briefing.md", "verdict", "verify.")]
     elif t.role == "verifier":
         prefixes, judges, minutes = [f"{slot['dir']}/verify.{t.id}/"], [f"{R}.prove.{slot['slot']}"], lim["verifier_minutes"]
     elif t.role == "panel":         # reads every draft: best done by someone who wrote none of them
@@ -939,6 +949,8 @@ def policy(ws, st, t: Task) -> dict:
            "prefixes": prefixes, "code": code, "minutes": minutes}
     if authors:                             # their tasks are history by now: named, not looked up
         out["authors"] = authors
+    if deny:
+        out["deny"] = deny
     if t.role == "ledger_verifier":         # the verdict will be about this wording and no other
         out["wording"] = wording(t.ctx.get("entry") or {})
     return out
@@ -1053,7 +1065,7 @@ def _step_locked(ws, peek, settle, now):
             if not settle and rec is None:
                 pending.append((t, ["not issued yet"]))
                 continue
-            errs = t.check(ws, st, t)
+            errs = t.problems(ws, st)
             if errs:
                 pending.append((t, errs))
             elif rec:
@@ -1233,12 +1245,15 @@ def resume(ws):
     tid = f"{rid(r)}.plan"
     if st["phase"] == "plan" and tid in st["failed"]:
         t = tasks_for(ws, st)[0]
-        errs = t.check(ws, st, t)
+        errs = t.problems(ws, st)
         if errs:
             raise HamError("plan.json is still not valid:\n  " + "\n  ".join(errs))
         st["failed"].remove(tid)
     st["status"] = "running"
     st.pop("halt_reason", None)
+    for rec in st["tasks"].values():        # nodes are back, the person says: open tasks wait afresh
+        if rec["state"] == "open":
+            rec["opened"] = int(time.time())
     ws.save_state(st)
     ws.event("resumed")
     return st

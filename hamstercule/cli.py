@@ -183,7 +183,7 @@ def cmd_check(args):
         st = flow.state(ws)
         t = flow.task(ws, st, args.task)
         if t is not None:
-            errs = t.check(ws, st, t)
+            errs = t.problems(ws, st)
             print("OK" if not errs else "NOT OK\n" + "\n".join(f"- {e}" for e in errs))
             _late_notes(args)
             return 1 if errs else 0
@@ -726,7 +726,7 @@ def cmd_hook(args):
         tid = m.group(2).rstrip(".")
         if tid not in n.cfg["leases"]:
             return 0
-        stamp = n.dir / f"hook.{tid}"
+        stamp = n.var / f"hook.{tid}"
         if stamp.exists() and time.time() - stamp.stat().st_mtime < 20:     # at most one question to the hub per
             return 0                                                        # task every 20 seconds
         stamp.touch()

@@ -163,6 +163,10 @@ def act(sidecar, scenario=None):
                 (root / path).unlink()
         Path(out["report"]).parent.mkdir(parents=True, exist_ok=True)
         Path(out["report"]).write_text(f"# {tid}\n\n{FILLER}\n")
+        for name, text in plan.get("files", {}).items():       # what the report relies on, handed in with it
+            f = Path(out["report"]).parent / "files" / name
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(text)
 
     elif role == "steward":
         lib = sorted((ws / "library").glob("K*.json"))
