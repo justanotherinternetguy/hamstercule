@@ -130,6 +130,9 @@ def cmd_doctor(args):
     git = subprocess.run(["git", "rev-parse", "--git-dir"], cwd=ws.root, capture_output=True).returncode == 0
     if cfg["round"]["isolation"] == "worktree" and not git:
         say("FAIL", "round.isolation = worktree needs a git repository")
+    from . import drive
+    if not drive.can_run_commands(cfg["drive"]["args"]):
+        say("WARN", "unattended agents (`ham agent`, `ham work run`, `ham drive`): " + drive.UNATTENDED)
     if not shutil.which(str(cfg["drive"]["claude"]).split()[0]):
         say("WARN", f"`{cfg['drive']['claude']}` is not on PATH; `ham drive` will not work (in-session use still will)")
     print("ready" if not bad else f"{bad} problem(s) to fix")
@@ -413,6 +416,9 @@ def cmd_work(args):
             raise HamError(reply.get("error", "the hub refused"))
         print(f"asked; {args.task} now waits for a person's answer and is no longer yours. Stop working on it.")
     elif args.action == "run":
+        warn = n.unattended(args.sandbox, args.bind or [])
+        if warn:
+            print(f"WARNING: {warn}", flush=True)
         done = n.run(max_tasks=args.max, wait=args.wait * 60)
         print(f"{done} task(s) done")
     return 0
@@ -490,6 +496,14 @@ def cmd_task(args):
               f"kind {d['kind']}, check {d['check'] or 'none'}, after {', '.join(d['deps']) or 'nothing'}, "
               f"posted by {d['posted_by']}, attempt {item['attempt']}"
               + (f", held by {row['holder']}" if row["holder"] else "") + f"\n\n{d['body'] or '(no further text)'}")
+        report = ws.p("board", args.task, "report.md")
+        if report.exists() and item.get("by"):
+            print(f"\n{'answer' if d['kind'] == 'research' else 'report'} by {item['by']}"
+                  + ("" if item["state"] == "completed" else " (not accepted yet)")
+                  + (f", kept in the library as {item['finding']}" if item.get("finding") else "")
+                  + f": {ws.rel(report)}\n")
+            lines = report.read_text().splitlines()
+            print("\n".join("  " + ln for ln in lines[:60]) + (f"\n  … {len(lines) - 60} more lines" if len(lines) > 60 else ""))
         for w in item.get("why", []):
             print(f"\nsent back: {w}")
         for r in item.get("reviews", []):
@@ -675,7 +689,11 @@ def cmd_agent(args):
     from . import node as nodemod
     n = nodemod.Node(nodemod.find_node(args.C))
     emit = lambda line: print(line, flush=True)
-    emit(f"{n.cfg['name']}: standing by for work from {n.cfg['hub']}, up to {args.parallel} task(s) at once")
+    warn = n.unattended(args.sandbox, args.bind or [])
+    emit(f"{n.cfg['name']}: standing by for work from {n.cfg['hub']}, up to {args.parallel} task(s) at once"
+         + (", each agent in a sandbox" if args.sandbox else ""))
+    if warn:
+        emit(f"WARNING: {warn}")
     try:
         done = n.serve(parallel=args.parallel, out=emit, idle=args.idle * 60 if args.idle else None)
     except KeyboardInterrupt:
@@ -776,6 +794,13 @@ def main(argv=None) -> int:
         p.set_defaults(fn=fn)
         return p
 
+    def sandbox_flags(p):
+        p.add_argument("--sandbox", action="store_true",
+                       help="run each task's agent inside bubblewrap with no permission prompts: it can write only "
+                            "to this clone and sees an empty home directory")
+        p.add_argument("--bind", action="append", metavar="PATH",
+                       help="with --sandbox: a path under your home directory the agents may read (data, a toolchain)")
+
     p = add("init", cmd_init, "create .hamstercule/ in a repository")
     p.add_argument("--name")
     p.add_argument("--mode", choices=("max", "min", "satisfy", "none"), default="max",
@@ -846,6 +871,7 @@ def main(argv=None) -> int:
     p.add_argument("text", nargs="?", help="ask: the question for a person.  beat: one line on where the work stands")
     p.add_argument("-n", type=int, default=1, help="next: how many tasks to hold at once")
     p.add_argument("--max", type=int, default=0, help="run: stop after this many tasks")
+    sandbox_flags(p)
     p.add_argument("--wait", type=float, default=0, metavar="MINUTES",
                    help="next, run: wait this long for a task to open up before giving up (default: do not wait)")
     p.add_argument("--json", action="store_true")
@@ -897,6 +923,7 @@ def main(argv=None) -> int:
     p = add("agent", cmd_agent, "a standing agent: take work as it opens and run each task unattended, until stopped")
     p.add_argument("--parallel", type=int, default=2, help="tasks to work on at once")
     p.add_argument("--idle", type=float, metavar="MINUTES", help="stop after this long with nothing to do (default: never)")
+    sandbox_flags(p)
     p = add("notes", cmd_notes, "notes left on the board task(s) this node holds since they were last read")
     p.add_argument("task", nargs="?")
     p.add_argument("--peek", action="store_true")

@@ -96,8 +96,18 @@ verifier_minutes = 20
 # wrap = "sh -c {cmd}"         # no sandbox: only when every member is trusted with this machine
 
 [drive]
-# `ham drive` runs every task as a headless `claude -p`. Provers need to run commands unattended, so choose the
-# permission flags deliberately, e.g. ["--permission-mode", "bypassPermissions"] inside a sandbox.
+# Unattended agents (`ham agent`, `ham work run`, `ham drive`) run every task as a headless `claude -p` with these
+# flags. A task's agent has to run commands (the evaluator, `ham check`, its own experiments), and nobody is there
+# to approve them. As shipped, `acceptEdits` lets it edit files and refuses every command. Two ways to change that:
+#   - On a member's machine: `ham agent --sandbox`. Each agent then runs inside bubblewrap with no permission
+#     prompts, can write only to the member's clone of the project, and sees an empty home directory. It replaces
+#     the permission mode below; nothing here needs changing.
+#   - Without a sandbox: add an allow-list for everyone, for example
+#       args = ["--permission-mode", "acceptEdits", "--allowedTools", "Read", "Write", "Edit", "Glob", "Grep",
+#               "Bash(ham:*)", "Bash(python3:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)",
+#               "Bash(ls:*)", "Bash(cat:*)", "Bash(mkdir:*)"]
+#     (`ham` as the full path the prompts name). Compound commands, shell variables, redirects and here-documents
+#     are still refused under an allow-list; agents work around that at the cost of a few calls per task.
 claude = "claude"
 args = ["--permission-mode", "acceptEdits"]
 concurrency = 4

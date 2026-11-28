@@ -251,7 +251,8 @@ def triage_due(ws, st, now):
     if any(kinds[i] == "triage" and x["state"] in LIVE for i, x in st["items"].items()):
         return False
     ready = sum(1 for i, x in st["items"].items() if x["state"] == "open" and kinds[i] in POSTABLE)
-    material = [e for e in library.entries(ws) if e["status"] == "open" and e["kind"] in ("idea", "problem", "finding")]
+    material = [e for e in library.entries(ws) if e["status"] == "open" and e["kind"] in ("idea", "problem", "finding")
+                and "answer" not in e.get("tags", [])]         # the board's own answers do not ask for more board
     last = st.get("triaged", 0)
     return ready < cfg["min_ready"] and bool(material) and (
         any(e["t"] > last for e in material) or now - last > cfg["triage_minutes"] * 60)
@@ -380,11 +381,30 @@ def read_verdict(ws, st, item_id, item, d, rec, t, now):
         item["state"] = "integrating" if d["kind"] == "do" else "completed"
         if item["state"] == "completed":
             item["done"] = now
+            if d["kind"] == "research":
+                keep_answer(ws, item_id, item, d, rec["node"], now)
             ws.event("task_completed", task=item_id, by=item.get("by"))
     else:
         item.update(state="open", why=[f"the reviewer ({rec['node']}) rejected it: {x}" for x in serious[:8]])
         for x in serious[:8]:
             messages.append(ws, item_id, rec["node"], "objection", x, now)
+
+
+def keep_answer(ws, item_id, item, d, reviewer, now):
+    """An accepted answer is something the run now knows. It goes into the library as a finding, where every
+    agent's index, the planner's digest and `ham recall` find it: a board nobody reads back is not memory."""
+    path = ws.p("board", item_id, "report.md")
+    if not path.exists() or item.get("finding"):
+        return
+    text = path.read_text()
+    said = " ".join(ln.strip() for ln in text.splitlines() if ln.strip() and not ln.lstrip().startswith(("#", "|", "```")))
+    try:
+        entry = library.share(ws, "finding", d["title"], text=text[:library.MAX_BODY],
+                              summary=f"Answer to {item_id}, accepted in review by {reviewer}. {said}"[:600],
+                              links=[item_id], by=item.get("by") or "hub", now=now, tags=["answer"])
+        item["finding"] = entry["id"]
+    except HamError:
+        pass                # the answer is still on the board
 
 
 # --------------------------------------------------------------------------- prompts

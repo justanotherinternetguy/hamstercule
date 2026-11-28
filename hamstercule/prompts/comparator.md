@@ -12,6 +12,10 @@ verified, minor objections left open, how far the score depends on conditions th
 (noise, a single seed, a quirk of the local data), and what the problem statement says matters in the end.
 Select exactly one, or `null` when the list is empty. Say what the runners-up have that the winner lacks.
 
+{{champion}} The result you select is the one the run stands behind: if it is not the champion and the champion
+does not score better, it becomes the champion. So between results with the same score, select another than the
+champion only for a reason of substance, and give it.
+
 ### Output: `{{out_comparison}}`
 
 ```json

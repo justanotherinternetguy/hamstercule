@@ -26,6 +26,9 @@ worth keeping must be in your output files.
 3. State only what you checked, and say how. Mark the rest as unverified. A wrong statement costs later rounds
    far more than a missing one, because other agents build on it.
 4. Stay inside your role. Do the task yourself; do not hand it to other agents.
+5. If a command is refused for lack of permission, do not send it again as it is. Split it into plain single
+   commands (no shell variables, loops, `$(...)`, redirects or here-documents) and write files with your
+   file-writing tool. If a plain command you need is still refused, say so in your output and stop.
 
 {{body}}
 

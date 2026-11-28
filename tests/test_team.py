@@ -17,7 +17,7 @@ sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 
 import fake_agent  # noqa: E402
-from hamstercule import engine, httpd, hub as hubmod, node as nodemod  # noqa: E402
+from hamstercule import engine, httpd, hub as hubmod, library, node as nodemod  # noqa: E402
 from hamstercule.ws import HamError  # noqa: E402
 from test_rounds import make_repo  # noqa: E402
 
@@ -321,6 +321,15 @@ class Shared(unittest.TestCase):
         self.assertEqual(st["items"][item]["state"], "completed")      # the board task was reviewed and accepted,
         self.assertEqual(st["items"][item]["reviews"][-1]["by"], "bob")
         self.assertEqual(st["tasks"], {})                              # and the table is empty again
+        entry = library.get(t.ws, st["items"][item]["finding"])       # the accepted answer is now something the run knows
+        self.assertEqual((entry["kind"], entry["by"], entry["links"]), ("finding", "alice", [item]))
+        self.assertIn(f"Answer to {item}, accepted in review by bob.", entry["summary"])
+        self.assertEqual(library.recall(t.ws, "filler text standing")[0]["id"], entry["id"])
+        self.assertIn(f"- {entry['id']} ", t.ws.p("library", "INDEX.md").read_text())
+        shown = subprocess.run([str(HERE.parent / "bin" / "ham"), "-C", str(t.ws.root), "task", "show", item],
+                               capture_output=True, text=True).stdout
+        self.assertIn(f"answer by alice, kept in the library as {entry['id']}: .hamstercule/board/{item}/report.md", shown)
+        self.assertIn("  This is filler text standing in", shown)
         from hamstercule import metrics
         handed = {o: c.get("tasks_handed_in", 0) for o, c in metrics.compute(t.ws)["owners"].items()}
         self.assertEqual(sum(handed.values()), len(t.events("submitted")))      # every task counts, of either kind
@@ -422,6 +431,82 @@ class Shared(unittest.TestCase):
                      "rounds finished: round budget (1) used"):
             self.assertIn(want, said)
         self.assertNotIn("task_open", said)                             # what is only noise in a service log is left out
+
+    def test_the_champions_code_and_the_boards_work_are_one_line_of_code(self):
+        from hamstercule import board
+        t = self.team(rounds=2)
+        with t.ws.lock():
+            bst = board.load(t.ws)
+            item = board.post(t.ws, bst, "add a notes file", now=t.clock)
+            board.save(t.ws, bst)
+        sc = {"code": {"R001.P1": {"tools/helper.py": "print('made by P1')\n"}}}
+        t.play(sc, until=lambda v: v["round"] == 2 and v["phase"] == "prove")
+        files = sh(t.ws.root, "ls-tree", "-r", "--name-only", "ham/main").split()
+        self.assertIn(f"notes/{item}.txt", files)                       # what the board landed
+        self.assertIn("tools/helper.py", files)                         # and the code of the round's champion
+        landed, = t.events("champion_landed")
+        self.assertEqual(landed["source"], "R001/P1")
+        self.assertEqual(sh(t.remote, "rev-parse", "ham/main"), sh(t.ws.root, "rev-parse", "ham/main"))
+        x = next(x for n in t.nodes.values() for x in n.next(1)["tasks"] if x["role"] == "prover")
+        wt = Path(x["worktree"])                                        # the next round's prover starts from both
+        self.assertTrue((wt / "tools/helper.py").exists() and (wt / f"notes/{item}.txt").exists())
+
+    def test_a_champion_that_conflicts_with_the_branch_becomes_a_task_to_merge_it(self):
+        from hamstercule import board, flows
+        t = self.team(rounds=1)
+        t.play(until=lambda v: v["phase"] == "prove")
+        provers = [(n, x) for n in t.nodes.values() for x in n.next(1)["tasks"]]    # each starts from the branch as it is
+        self.assertEqual({x["role"] for _, x in provers}, {"prover"})
+        with t.ws.lock():                                               # and meanwhile the board lands a file
+            bst = board.load(t.ws)                                      # the champion is about to add as well
+            first = board.post(t.ws, bst, "add a helper", now=t.clock)
+            board.save(t.ws, bst)
+        t.add("dave")
+        t.add("erin")
+        sc = {"worker": {"T001": {"write": {"tools/helper.py": "the board's version\n"}},
+                         "T002": {"write": {"tools/helper.py": "both, merged by hand\n"}}},
+              "code": {"R001.P1": {"tools/helper.py": "the champion's version\n"}}}
+        for n in (t.nodes["dave"], t.nodes["erin"]):
+            t.hub.cycle(now=t.clock)
+            x, = n.next(1)["tasks"]
+            fake_agent.act(x["prompt_file"][:-3] + ".json", sc)
+            self.assertTrue(n.submit(x["id"])["ok"])
+        t.hub.cycle(now=t.clock)
+        self.assertEqual(sh(t.ws.root, "show", "ham/main:tools/helper.py"), "the board's version")
+        for n, x in provers:
+            fake_agent.act(x["prompt_file"][:-3] + ".json", sc)
+            self.assertTrue(n.submit(x["id"])["ok"])
+        for _ in range(40):                                             # on, until the champion is known
+            t.hub.cycle(now=t.clock)
+            if t.ws.state().get("champion_unmerged"):
+                break
+            for n in t.nodes.values():
+                for x in n.next(1)["tasks"]:
+                    fake_agent.act(x["prompt_file"][:-3] + ".json", sc)
+                    self.assertTrue(n.submit(x["id"])["ok"])
+        st = t.ws.state()
+        waiting = st["champion_unmerged"]
+        self.assertEqual((st["champion"]["source"], waiting["item"], waiting["files"]), ("R001/P1", "T002", ["tools/helper.py"]))
+        d = board.descriptor(t.ws, "T002")
+        self.assertEqual((d["posted_by"], d["kind"]), ("hub", "do"))
+        self.assertIn("conflicts with what has landed on the integration branch since: tools/helper.py", d["body"])
+        self.assertEqual(sh(t.ws.root, "show", "ham/main:tools/helper.py"), "the board's version")      # nothing forced
+        rounds = flows.REGISTRY["rounds"]
+        self.assertEqual(rounds.base(t.hub, st, "R001.audit", {"role": "auditor"}),     # a round builds on its
+                         sh(t.ws.root, "rev-parse", "ham/champion"))                    # champion in the meantime
+        self.assertEqual(t.play(sc)["status"], "done")
+        for _ in range(8):                                              # the board outlives the round
+            t.hub.cycle(now=t.clock)
+            for n in t.nodes.values():
+                for x in n.next(1)["tasks"]:
+                    fake_agent.act(x["prompt_file"][:-3] + ".json", sc)
+                    self.assertTrue(n.submit(x["id"])["ok"])
+        st = t.ws.state()
+        self.assertEqual(board.load(t.ws)["items"]["T002"]["state"], "completed")
+        self.assertNotIn("champion_unmerged", st)                       # merged by a member, reviewed by another
+        self.assertEqual(st["main_has"], st["champion"]["commit"])
+        self.assertEqual(sh(t.ws.root, "show", "ham/main:tools/helper.py"), "both, merged by hand")
+        self.assertEqual(rounds.base(t.hub, st, "x", {"role": "auditor"}), sh(t.ws.root, "rev-parse", "ham/main"))
 
     def test_envelopes_are_applied_once(self):
         t = self.team(names=("alice", "bob"), rounds=1)

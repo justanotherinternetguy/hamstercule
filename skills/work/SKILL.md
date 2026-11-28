@@ -93,7 +93,10 @@ The run's guarantees depend on these, on every node.
 
 ## Unattended
 
-`ham agent --parallel 2` is the same loop without a session, and it does not stop: it waits on the hub, takes each
-task as it opens, and runs it as a `claude -p` process configured under `[drive]` in the run's `config.toml`.
+`ham agent --parallel 2 --sandbox` is the same loop without a session, and it does not stop: it waits on the hub,
+takes each task as it opens, and runs it as a `claude -p` process. With `--sandbox` (it needs bubblewrap) each
+agent runs with no permission prompts inside a sandbox that can write only to this clone and sees an empty home
+directory; say that to the user before starting it, and that the agents still have the network. Without it the
+agents use the flags under `[drive]` in the run's `config.toml`, which as shipped refuse every command.
 Offer it when the user wants the board worked while they are away (`deploy/ham-node@.service` keeps it running).
 `ham work run --wait 60` is the one-at-a-time version that stops when nothing has opened for an hour.

@@ -140,7 +140,7 @@ def act(sidecar, scenario=None):
                               "allocation": "Collect unfinished work before opening new directions."})
 
     elif role == "comparator":
-        jdump(out["comparison"], {"selected": ctx["choices"][0], "reasoning": "highest verified gate score"})
+        jdump(out["comparison"], {"selected": sc.get("select", ctx["choices"][0]), "reasoning": "highest verified gate score"})
 
     elif role == "final_auditor":
         verdicts = sc.get("final_audit", ["accept"])

@@ -2,6 +2,7 @@
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -367,10 +368,62 @@ class Flow(unittest.TestCase):
             self.assertTrue(line.startswith(f"{task['id']} ok ("))
             self.assertTrue((Path(logs) / f"{task['id']}.1.json").exists())     # not in the worktree, which goes
             self.assertFalse(ws.p("logs", f"{task['id']}.1.json").exists())
+        self.assertFalse(drive.can_run_commands(["--permission-mode", "acceptEdits"]))      # the shipped default
+        self.assertTrue(drive.can_run_commands(["--permission-mode", "acceptEdits", "--allowedTools", "Bash(ls:*)"]))
+        self.assertTrue(drive.can_run_commands(["--permission-mode", "bypassPermissions"]))
         report = json.dumps({"num_turns": 7, "total_cost_usd": 0.412, "permission_denials": [{}, {}]})
         self.assertEqual(drive.usage(report), ", 7 turns, $0.41, 2 call(s) refused for lack of permission")
         self.assertEqual(drive.usage("not json"), "")
         self.assertEqual(drive.usage(json.dumps({"result": "ok"})), "")
+
+    def test_the_result_the_report_presents_is_the_champion(self):
+        ws = make_repo(self.tmp.name, rounds=1)
+        v = run(ws, {"select": "R001/P2"})              # P1 and P2 score the same; the comparison prefers P2
+        st = ws.state()
+        self.assertEqual((v["status"], st["selected"]), ("done", "R001/P2"))
+        self.assertEqual(st["champion"]["source"], "R001/P2")           # so P2 is what the run stands behind
+        self.assertIn("selected for the report over R001/P1", st["champion"]["reason"])
+        self.assertTrue(ws.abs(st["champion"]["stored"]).exists())
+        self.assertEqual([f"R001/{e['slot']}" for e in ws.record() if e.get("champion")], ["R001/P2"])
+        self.assertNotIn("selected_note", st)
+        self.assertEqual([e["source"] for e in ws.read_jsonl(ws.p("events.jsonl")) if e["event"] == "champion"],
+                         ["baseline", "R001/P1", "R001/P2"][1:])
+
+    def test_a_champion_that_scores_better_stays_whatever_the_report_presents(self):
+        ws = make_repo(self.tmp.name, rounds=1)
+        run(ws, {"select": "R001/P2", "prover": {"R001.P1": "better"}})
+        st = ws.state()
+        self.assertEqual((st["selected"], st["champion"]["source"]), ("R001/P2", "R001/P1"))
+        self.assertIn("(the champion is R001/P1, which scores better (", render.outcome(ws, st))
+
+    @unittest.skipUnless(shutil.which("bwrap") and subprocess.run(
+        ["bwrap", "--ro-bind", "/", "/", "true"], capture_output=True).returncode == 0, "needs a working bubblewrap")
+    def test_a_sandboxed_agent_can_write_to_its_clone_and_nowhere_else(self):
+        ws = make_repo(self.tmp.name, rounds=1)
+        task = engine.step(ws)["tasks"][0]
+        outside = Path(tempfile.mkdtemp(dir=Path.home()))               # somewhere under the home directory
+        self.addCleanup(shutil.rmtree, outside, True)
+        (outside / "secret").write_text("x")
+        probe = ("import json, os, sys\n"
+                 "def can(path):\n"
+                 "    try:\n"
+                 "        open(path, 'w').write('y'); return True\n"
+                 "    except OSError:\n"
+                 "        return False\n"
+                 f"print(json.dumps({{'args': sys.argv[1:], 'home': sorted(os.listdir(os.path.expanduser('~'))),\n"
+                 f"  'secret': os.path.exists({str(outside / 'secret')!r}), 'inside': can('made.txt'),\n"
+                 f"  'git': can('.git/hooks/pre-push'), 'elsewhere': can({str(HERE / 'zz_probe')!r}), 'result': 'ok'}}))\n")
+        ws.cfg["drive"].update(claude=[sys.executable, "-c", probe], args=["--permission-mode", "acceptEdits", "--x"])
+        box = drive.sandbox(write=[ws.root], read=[HERE, ws.root / ".git"])
+        self.assertIn(" ok (", drive.run_task(ws, task, box=box))
+        seen = json.loads(ws.p("logs", f"{task['id']}.1.json").read_text())
+        self.assertTrue(seen["inside"] and (ws.root / "made.txt").exists())     # its clone is writable,
+        self.assertFalse(seen["git"])                                   # the repository git runs hooks from is not,
+        self.assertFalse(seen["elsewhere"] or (HERE / "zz_probe").exists())     # nor is anything else,
+        self.assertFalse(seen["secret"])                                # and the home directory is empty
+        self.assertNotIn(outside.name, seen["home"])
+        self.assertEqual(seen["args"][-3:], ["--x", "--permission-mode", "bypassPermissions"])   # the sandbox is the limit
+        self.assertNotIn("acceptEdits", seen["args"])
 
     def test_cli(self):
         ws = make_repo(self.tmp.name)

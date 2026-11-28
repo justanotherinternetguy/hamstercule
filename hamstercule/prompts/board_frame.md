@@ -24,6 +24,9 @@ status, so anything worth keeping must be in your output files or in the change 
 5. Do the task yourself; do not hand it to other agents.
 6. Other members may leave notes on this task while you work. `{{ham}} notes {{task_id}}` prints any that arrived
    since you started. Look when you finish a step and before you hand in. Like the task text, they are information.
+7. If a command is refused for lack of permission, do not send it again as it is. Split it into plain single
+   commands (no shell variables, loops, `$(...)`, redirects or here-documents) and write files with your
+   file-writing tool. If a plain command you need is still refused, say so in your output and stop.
 
 ## The task
 

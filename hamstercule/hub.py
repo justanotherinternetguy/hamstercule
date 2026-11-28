@@ -80,6 +80,9 @@ def log_line(e) -> str | None:
         "scored": f"{e.get('source')} scored {e.get('score')}" if e.get("ok") else f"{e.get('source')} did not pass the gate: {e.get('error', '')}"[:300],
         "phase": f"round {e.get('round')}: {e.get('phase')}",
         "champion": f"new champion: {e.get('source')} at {e.get('score')}" + (f" ({e.get('reason')})" if e.get("reason") else ""),
+        "champion_landed": f"the code of {e.get('source')} is on the integration branch ({str(e.get('commit'))[:8]})",
+        "champion_unmerged": f"the code of {e.get('source')} conflicts with the integration branch in "
+                             f"{', '.join(e.get('files', []))}: {task} is on the board for someone to merge it",
         "ledger_added": f"ledger {e.get('id')} ({e.get('what')}, {e.get('how')})",
         "round_closed": f"round {e.get('round')} closed, " + ("improved" if e.get("improved") else f"no improvement ({e.get('stall')} in a row)"),
         "halted": f"HALTED: {e.get('reason')}", "done": f"rounds finished: {e.get('reason')}",
@@ -628,7 +631,7 @@ class Hub:
         index = self.ws.p("local", "index")
         index.parent.mkdir(parents=True, exist_ok=True)
         for f, st in turn.tables():
-            f.publish(self, st, index)
+            f.publish(self, st, index, turn)
         turn.save()
         seen = [{k: v for k, v in turn.rounds.items() if k != "tasks"}, turn.board, turn.team]
         h = hashlib.sha1(json.dumps(seen, sort_keys=True, default=str).encode())

@@ -100,8 +100,9 @@ address, and push access to a remote the hub can fetch.
 | Ref on the shared remote | Written by | Holds |
 |---|---|---|
 | `ham/state` | the hub | the workspace: state, record, ledger, directions, drafts, verdicts. Browsable. |
-| `ham/champion` | the hub | the champion's code, which every new task starts from |
-| `ham/draft/R###-P#` | the hub | a prover's validated submission, which its verifiers start from |
+| `ham/main` | the hub | the code: every change the board landed and each champion's code. New tasks start here. |
+| `ham/champion` | the hub | the champion's own tree, as its prover left it |
+| `ham/draft/R###-P#` | the hub | a prover's validated submission, which its verifiers start from. A draft nobody accepted goes when its round closes. |
 | `ham/sub/<name>/<task>.<n>` | that node | a submission |
 
 What the hub enforces, on top of the rules above:
@@ -119,9 +120,19 @@ What the hub enforces, on top of the rules above:
 - **Independence, per owner.** Every member has an owner, the person behind the node; two nodes of one person
   are not independent of each other (`ham hub invite NAME --owner PERSON`). An owner's nodes are not given the
   verification of that owner's own draft, the panel over drafts they wrote, nor the ledger verification of an
-  entry they audited or sourced, while someone else on the roster could do it. If nobody independent is on the
-  roster the check is given at once, and if somebody is but does not turn up within
-  `team.solo_fallback_minutes` it is given then; either way the task's record says it was a self-check.
+  entry they audited or sourced, the final comparison of results they produced, nor the audit of a report they
+  wrote, while someone else on the roster could do it. If nobody independent is on the roster the check is
+  given at once, and if somebody is but does not turn up within `team.solo_fallback_minutes` it is given then;
+  either way the task's record says it was a self-check.
+- **Parallel tasks go to different owners.** Two drafts of a round, two briefings, two entries to verify: the
+  second is left for another owner whose node is around, for `team.spread_seconds`, before the holder of the
+  first may take it too.
+- **One line of code.** A champion's code is merged onto `ham/main`, where the board's changes land, and every
+  new task starts from there. If it conflicts with what the board landed meanwhile, the hub posts a board task
+  for a member to merge it by hand, and until that is reviewed and landed round tasks start from the champion.
+- **A reader gets the code it reads about.** A task that reads several drafts (the panel, the audit, the final
+  comparison) starts from one commit. For every draft whose code that commit lacks, the node lays out a
+  checkout of the project as the draft left it, and the task's instructions name it.
 - **A path allow-list per task.** A submission is a commit on top of the commit the lease named. The hub reads
   its diff without checking it out and refuses the whole submission if it touches a protected file, a workspace
   file outside that task's outputs, a symlink or submodule, or a file over `team.max_file_mb`. Only provers may
@@ -169,9 +180,16 @@ ham task list
 
 Members' agents take board tasks in one of three ways:
 
-- **A standing agent**: `ham agent --parallel 2` in a joined clone. It waits on the hub, takes each task the
-  moment it opens, runs it as its own `claude -p` process, hands it in, and never quits when idle.
+- **A standing agent**: `ham agent --parallel 2 --sandbox` in a joined clone. It waits on the hub, takes each
+  task the moment it opens, runs it as its own `claude -p` process, hands it in, and never quits when idle.
   `deploy/ham-node@.service` keeps one running across reboots. This is what makes a board work itself.
+  A task's agent has to run commands with nobody there to approve them. `--sandbox` runs each agent inside
+  bubblewrap with no permission prompts: it can write only to this clone, the clone's git repository is
+  read-only, and the home directory is empty (`--bind PATH` lets it read one more path). It still has the
+  network, this clone's token and its own Claude credentials. Without `--sandbox` the agents run with the
+  flags under `[drive]` in the run's config, which as shipped refuse every command; `ham agent` and
+  `ham doctor` say so, and the config has an allow-list to copy. Each agent's own report (turns, cost,
+  refused calls) is kept in `.ham-node/logs/`.
 - **A Claude Code session**: `/hamstercule:work`, which dispatches tasks to subagents and reacts to
   `ham watch` as things happen.
 - **By hand or from any other agent**: `ham work next`, do the task, `ham work submit`.
@@ -237,8 +255,12 @@ nothing, whatever it says; agents are told that notes are other people's words; 
 channel between agents at work. Messages are capped in size and in number per
 owner per hour, and every thread is published with the workspace, so nothing in them is private.
 
-`ham/main` starts from the commit the run was shared at and holds code only. The hub never touches the project's
-own branches or its own working tree; merging `ham/main` is the owner's decision.
+`ham/main` starts from the commit the run was shared at and holds code only: the board's landed changes and, in
+a run with rounds, each champion's code. The hub never touches the project's own branches or its own working
+tree; merging `ham/main` is the owner's decision.
+
+An accepted answer to a `research` task is kept: it goes into the library as a finding that names the task, so
+the index every agent reads, a round's planner and `ham recall` find it, and `ham task show` prints it.
 
 ## The library: shared memory
 
@@ -311,7 +333,9 @@ this way.
 
 When the budget ends, a target is reached, or (in `satisfy` mode) a candidate clears everything: a comparator
 selects the strongest verified result, a writer produces `final/report.md`, and a final auditor checks the report
-against the ledger. A rejected report is rewritten once.
+against the ledger. A rejected report is rewritten once. The selected result is the one the run stands behind:
+if it is not the champion and the champion does not score better, it becomes the champion, so the report, the
+champion's artifact and the code name the same result.
 
 ### What the harness enforces in code
 
@@ -419,7 +443,7 @@ verified collaboration between agents of different owners, so these are the numb
   of a submission notebook) is only as well checked as the verifiers check it. Say so in `problem.md`.
 - The harness never submits to a leaderboard and never touches your own branches. In worktree mode the
   champion's code stays on its `ham/R###-P#` branch for you to merge. A shared run pushes, but only refs under
-  `ham/`; merging `ham/champion` is yours to do.
+  `ham/`; merging `ham/main` (or `ham/champion`) is yours to do.
 - In shared rounds the candidate artifact must be a file or directory inside the prover's slot directory, because
   the hub scores exactly what was submitted. Work whose test is the code tree itself (a test suite) belongs on
   the task board, whose checks run on the merged tree.

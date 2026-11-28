@@ -829,7 +829,39 @@ def exit_compare(ws, st):
     choices = final_choices(ws, st)
     sel = c.get("selected") if isinstance(c, dict) else None
     st["selected"] = sel if sel in choices else (choices[0] if choices else None)
+    adopt_selected(ws, st)
     return None
+
+
+def adopt_selected(ws, st):
+    """One result stands for the run. When the comparison selects a result other than the champion and the
+    champion does not score better, the selected result becomes the champion: the report, the champion's
+    artifact and the code later work starts from then name the same thing. When the champion does score
+    better, it stays, and the status says that the report presents another result."""
+    champ, sel = st.get("champion") or {}, st.get("selected")
+    st.pop("selected_note", None)
+    if not sel or not champ or champ.get("source") == sel:
+        return
+    rec = ws.record()
+    e = next((x for x in rec if f"{rid(x['round'])}/{x['slot']}" == sel), None)
+    if e is None:
+        return
+    if gate.better(champ.get("score"), e.get("gate_score"), ws.cfg["problem"]["mode"]):
+        st["selected_note"] = (f"the champion is {champ['source']}, which scores better "
+                               f"({champ['score']} against {e.get('gate_score')})")
+        return
+    stored = gate.store_copy(ws, resolve(ws, e["artifact"]), f"{rid(e['round'])}-{e['slot']}") \
+        if ws.cfg["eval"]["copy_champion"] and e.get("artifact") else None
+    st["champion"] = {"score": e["gate_score"], "artifact": e.get("artifact"), "stored": ws.rel(stored) if stored else None,
+                      "source": sel, "round": e["round"], "branch": e.get("branch"), "commit": e.get("commit"),
+                      "node": e.get("node"), "previous": champ.get("score"),
+                      "reason": f"selected for the report over {champ['source']}, which scores the same"}
+    for x in rec:
+        if x.get("champion") != (x is e):
+            x["champion"] = x is e
+            ws.append_jsonl(ws.p("record.jsonl"), x)
+    ws.write_text(ws.p("record.md"), render.record_md(ws))
+    ws.event("champion", **st["champion"])
 
 
 def exit_write(ws, st):

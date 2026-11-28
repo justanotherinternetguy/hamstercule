@@ -69,9 +69,13 @@ cp ~/hamstercule/deploy/ham-node@.service ~/.config/systemd/user/ && systemctl -
 systemctl --user enable --now ham-node@<run>
 ```
 
-It takes tasks as they open and runs each as an unattended `claude -p` process with the flags under `[drive]` in
-the run's `config.toml`. Those agents run commands in task worktrees, so give the service a user, or a container,
-you are willing to give them. `HAM_PARALLEL` in `~/ham-node/<run>.env` sets how many tasks it works on at once.
+It takes tasks as they open and runs each as an unattended `claude -p` process. The unit starts it with
+`--sandbox`, which needs bubblewrap (`bwrap`): each agent runs with no permission prompts inside a sandbox that
+can write only to this clone and sees an empty home directory. It still has the network, the clone's token and
+the service user's Claude credentials, so give the service a user you are willing to give them. `HAM_PARALLEL` in
+`~/ham-node/<run>.env` sets how many tasks it works on at once; `HAM_AGENT_FLAGS=` there turns the sandbox off,
+and the agents then run with the flags under `[drive]` in the run's `config.toml`. Each agent's own report is
+kept in `.ham-node/logs/`.
 
 ## Day to day
 

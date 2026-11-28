@@ -472,8 +472,8 @@ def outcome(ws, st) -> str | None:
     if st["status"] == "halted":
         return f"HALTED: {st.get('halt_reason')}"
     if st["status"] == "done":
-        return (f"Finished ({st.get('stop_reason')}). Result selected for the report: {st.get('selected') or 'none'}. "
-                f"Report: {ws.p('final', 'report.md')}"
+        return (f"Finished ({st.get('stop_reason')}). Result selected for the report: {st.get('selected') or 'none'}"
+                + (f" ({st['selected_note']})" if st.get("selected_note") else "") + f". Report: {ws.p('final', 'report.md')}"
                 + ("" if st.get("report_audited") else " (it did NOT pass its final audit; treat with care)"))
     return None
 

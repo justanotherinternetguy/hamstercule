@@ -38,6 +38,7 @@ class Node:
         self.proj = Path(proj).resolve()
         self.dir = self.proj / DIR
         self.beat_every = 300       # seconds between heartbeats of `ham work run`
+        self.box = None             # the sandbox prefix headless agents run under, when asked for
         self.cfg = json.loads((self.dir / "node.json").read_text())
 
     def save(self):
@@ -449,7 +450,17 @@ class Node:
 
     def headless(self, t):
         ws = Workspace(t["worktree"])         # the worktree goes when the task is handed in; its log stays
-        print("  " + drive.run_task(ws, t, logs=self.dir / "logs"), flush=True)
+        print("  " + drive.run_task(ws, t, logs=self.dir / "logs", box=self.box), flush=True)
+
+    def unattended(self, sandbox=False, read=()) -> str | None:
+        """Set how this node's headless agents run. Returns a warning when they could not run a command."""
+        if sandbox:
+            from .render import HERE
+            # The clone is writable (the worktrees are in it); its repository is not: git runs hooks from there.
+            self.box = drive.sandbox(write=[self.proj], read=[HERE.parent, self.proj / ".git", *read])
+            return None
+        args = Workspace(self.dir / "state").cfg["drive"]["args"]
+        return None if drive.can_run_commands(args) else drive.UNATTENDED
 
     def beat(self, tid=None, note=None, wait=20) -> dict:
         """Tell the hub this node is still at work on what it holds. The note is one line on where the work

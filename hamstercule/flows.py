@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 
 from . import board, engine, render
-from .gitio import CHAMPION, git, rev, strip_workspace
+from .gitio import CHAMPION, IDENT, git, git_rc, rev, strip_workspace
 
 
 class Rounds:
@@ -57,7 +57,11 @@ class Rounds:
             sub = (st["tasks"].get(rec["judges"][0]) or {}).get("sub")
             if sub:
                 return sub
-        return rev(hub.root, CHAMPION)
+        # Everything else starts from the one line of code, the integration branch: it has every change the
+        # board landed and the champion's code. While the champion's code is not on it yet (it conflicted, and
+        # someone is merging it by hand), from the champion: a round builds on its best result first.
+        main = rev(hub.root, board.MAIN)
+        return main if main and not st.get("champion_unmerged") else rev(hub.root, CHAMPION)
 
     def vet(self, ws, task, read) -> list:
         """Rules for a submission beyond its paths. `read(path)` returns a submitted file's bytes, or None."""
@@ -84,14 +88,58 @@ class Rounds:
         engine.step(hub.ws, settle=False, now=now)
         return True
 
-    def publish(self, hub, st, index):
-        """Move ham/champion when the champion changed."""
+    def land(self, hub, st, turn):
+        """Bring the champion's code onto the integration branch, so that the board's work and the round's start
+        from the same code. A clean merge lands at once. A conflict becomes a board task for a member to merge
+        by hand, and until that is done round tasks keep starting from the champion."""
+        champ = st.get("champion") or {}
+        commit, root = champ.get("commit"), hub.root
+        if not commit or st.get("main_has") == commit:      # nearly every pass ends here, without a git process
+            return
+        waiting = st.get("champion_unmerged") or {}
+        if waiting.get("commit") == commit:
+            if ((turn.board["items"] if turn else {}).get(waiting["item"]) or {}).get("state") == "completed":
+                st["main_has"] = commit
+                del st["champion_unmerged"]
+            return
+        main = rev(root, board.MAIN)
+        if main is None:
+            return
+        code, start = rev(root, CHAMPION), rev(root, f"{commit}^")
+        rc, out, _ = git_rc(root, "merge-tree", "--write-tree", "--name-only", "--merge-base", start, main, code)
+        lines = out.splitlines()
+        if rc == 0 and lines:
+            if lines[0] != git(root, "rev-parse", f"{main}^{{tree}}"):
+                new = git(root, "commit-tree", lines[0], "-p", main, "-m",
+                          f"champion {champ['source']} ({champ['score']})", env=IDENT)
+                if git_rc(root, "update-ref", board.MAIN, new, main)[0]:
+                    return                              # the branch moved under us: the next pass merges again
+                hub.ws.event("champion_landed", source=champ["source"], commit=new)
+            st["main_has"] = commit
+            st.pop("champion_unmerged", None)
+        elif rc == 1 and turn is not None:
+            names = [ln for ln in lines[1:lines.index("")] if ln] if "" in lines else lines[1:]
+            item = board.post(
+                hub.ws, turn.board, f"Bring the champion's code ({champ['source']}) onto the integration branch",
+                f"The round's champion {champ['source']} (score {champ['score']}) changed the project's code, and that "
+                f"change conflicts with what has landed on the integration branch since: {', '.join(names[:12])}.\n\n"
+                f"The champion's code is commit {code} (`git show {code}:<path>` prints a file; "
+                f"`git diff {start} {code}` shows what the champion changed). Your worktree starts from the "
+                "integration branch. Bring the champion's change onto it: keep what the branch has gained, and where "
+                "the two disagree keep the behaviour the champion's result depends on. Done when the champion's own "
+                "commands run from the merged tree.", kind="do", by="hub", now=hub.clock())
+            st["champion_unmerged"] = {"commit": commit, "item": item, "files": names[:12]}
+            hub.ws.event("champion_unmerged", source=champ["source"], task=item, files=names[:12])
+
+    def publish(self, hub, st, index, turn=None):
+        """Move ham/champion when the champion changed, and bring its code onto the integration branch."""
         champ = st.get("champion") or {}
         if champ.get("commit") and champ["commit"] != st.get("champion_code"):
             new = strip_workspace(hub.root, champ["commit"], rev(hub.root, CHAMPION),
                                   f"champion {champ['source']} ({champ['score']})", index)
             git(hub.root, "update-ref", CHAMPION, new)
             st["champion_code"] = champ["commit"]
+        self.land(hub, st, turn)
         closed = st["round"] if st["status"] == "done" else st["round"] - 1
         if closed > st.get("drafts_pruned", 0):     # once per closed round: a draft nobody accepted is not evidence
             kept = {f"{engine.rid(e['round'])}-{e['slot']}" for e in hub.ws.record() if e["status"] == "accepted"}
@@ -175,7 +223,7 @@ class Board:
     def accepted(self, hub, task, sha):
         pass
 
-    def publish(self, hub, st, index):
+    def publish(self, hub, st, index, turn=None):
         pass                                        # ham/main and ham/try/* are moved by work()
 
     def prompt(self, ws, st, task, errors) -> str:

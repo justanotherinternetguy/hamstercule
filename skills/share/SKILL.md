@@ -35,7 +35,8 @@ candidate artifacts) to the git remote under `ham/state`, where everyone with re
 
     ham hub init            # --remote <name> if the shared remote is not origin
 
-This publishes `ham/state` (the workspace) and `ham/champion` (the code every task starts from). From now on
+This publishes `ham/state` (the workspace), `ham/main` (the code every task starts from) and `ham/champion`
+(the champion's own tree). From now on
 `ham step` and `/hamstercule:run` are refused in this workspace: tasks are leased to nodes.
 
 ## 3. Invite people
@@ -105,8 +106,9 @@ A workspace made with `ham init --mode none` has only the board. In `config.toml
 - A task nobody claims waits. After `[team] unclaimed_halt_hours` the run halts with a message instead of
   failing work that nobody was there to check.
 - A node that vanishes loses its lease after about twice the task's time limit, and the task reopens.
-- `ham/champion` holds the champion's code. Merging it into the project's own branch is the owner's decision; the
-  harness never does it.
+- `ham/main` holds the code: each champion's, and whatever the board landed. Merging it into the project's own
+  branch is the owner's decision; the harness never does it.
+- `ham hub serve` logs each event as it happens (a task taken, handed in, a score, a new champion).
 
 ## What to tell the user at the end
 
