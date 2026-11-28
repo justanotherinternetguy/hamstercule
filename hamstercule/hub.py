@@ -16,12 +16,13 @@ import fcntl
 import hashlib
 import json
 import os
+import posixpath
 import re
 import secrets
 import threading
 import time
 
-from . import board, engine, flows, library, messages
+from . import board, engine, library, messages
 from .gitio import CHAMPION, IDENT, NET, STATE, git, git_rc, rev, strip_workspace  # noqa: F401  (re-exported)
 from .ws import WS, HamError, Workspace
 
@@ -98,35 +99,30 @@ def log_line(e) -> str | None:
 
 class Turn:
     """One locked pass over the hub's state, loaded once and saved once: the roster, the one lease table, and
-    what each workflow keeps besides (a round's progress, the board's items). Both workflow states hold the same
-    table object, so a task leased through one is leased for the other."""
+    what a round and the board each keep besides (a round's progress, the board's items). Both states hold the
+    same table object. A task of the board belongs to an item; any other task in the table is a round's."""
 
     def __init__(self, hub):
         self.hub, self.team = hub, hub.team()
         self.board = board.load(hub.ws)
         self.rounds = hub.ws.state()
         self.rounds["tasks"] = self.tasks = self.board["tasks"]
-        self.st = {"rounds": self.rounds, "board": self.board}
 
-    def tables(self) -> list:
-        """(workflow, its state) pairs: for what a workflow does as a whole. Never to walk tasks: there is one
-        table, and each state shows all of it."""
-        return [(flows.REGISTRY[name], st) for name, st in self.st.items()]
+    def state(self, rec) -> dict:
+        return self.board if "item" in rec else self.rounds
 
-    def of(self, rec) -> tuple:
-        flow = flows.for_record(rec)
-        return flow, self.st[flow.name]
-
-    def find(self, tid, name=None):
-        rec = self.tasks.get(tid)
-        if rec is None:
-            return None, None, None
-        flow, st = self.of(rec)
-        return (flow, st, rec) if not name or flow.name == name else (None, None, None)
+    def open(self, rec) -> bool:
+        """Is the side this task belongs to handing out work: the board unless blocked, a round while it runs."""
+        return not self.board.get("blocked") if "item" in rec else self.rounds["status"] == "running"
 
     def status(self) -> str:
-        """`running` while any workflow can still hand out work; otherwise why the rounds cannot."""
-        return "running" if any(f.running(st) for f, st in self.tables()) else self.rounds["status"]
+        """`running` while there is anything that can still hand out work; otherwise why the rounds cannot."""
+        return "running" if not self.board.get("blocked") or self.rounds["status"] == "running" else self.rounds["status"]
+
+    def labels(self) -> dict:
+        live = sum(1 for x in self.board["items"].values() if x["state"] in board.LIVE)
+        return {"rounds": f"round {self.rounds['round']} {self.rounds['phase']} ({self.rounds['status']})",
+                "board": f"board {live} live of {len(self.board['items'])}"}
 
     def save(self):
         self.hub.ws.save_state(self.rounds)
@@ -282,11 +278,11 @@ class Hub:
         """Reopen leases that ran out. A lease runs to its ceiling (`hard`) unless its holder has sent a
         heartbeat; from then on it lapses `team.beat_minutes` after the last one. A lapse says the node went
         silent, not that the task was abandoned, so it does not count toward max_expiries."""
-        live, touched, stale = self.live(), False, {}
+        live, touched, stale = self.live(), False, []
         for tid, rec in list(turn.tasks.items()):
-            flow, st = turn.of(rec)
-            if rec["state"] == "open" and now - rec.get("opened", now) > self.cfg("unclaimed_halt_hours") * 3600:
-                stale.setdefault(flow.name, []).append(tid)
+            if rec["state"] == "open" and "item" not in rec \
+                    and now - rec.get("opened", now) > self.cfg("unclaimed_halt_hours") * 3600:
+                stale.append(tid)               # a round's task nobody takes; a board task waits as long as it takes
             if rec["state"] != "leased":
                 continue
             beat = live.get(tid) if (live.get(tid) or {}).get("lease") == rec["lease"] else None
@@ -296,18 +292,21 @@ class Hub:
             lapsed = bool(beat) and now <= rec["until"]
             rec.update(state="open", last_node=rec["node"], node=None, expiries=rec["expiries"] + (0 if lapsed else 1))
             self.ws.event("lease_expired", task=tid, node=rec["last_node"], lapsed=lapsed)
-            if beat and beat.get("note"):
-                flow.left_off(self.ws, st, tid, rec, beat["note"], now)
+            if beat and beat.get("note") and "item" in rec:     # where it stood, for the next holder
+                messages.append(self.ws, rec["item"], rec["last_node"] or "hub", "progress", beat["note"], now)
             if tid in live:
                 del live[tid]
                 touched = True
             if rec["expiries"] > self.cfg("max_expiries"):
-                flow.fail(self.ws, st, tid, ["leased and abandoned too many times"])
+                rec["state"] = "failed"         # the board's step marks the item; a round counts the task as failed
+                if "item" not in rec:
+                    turn.rounds["failed"].append(tid)
+                self.ws.event("task_failed", task=tid, problems=["leased and abandoned too many times"])
         if touched:
             self.ws.write_json(self.ws.p("local", "live.json"), live)
-        for flow, st in turn.tables():
-            if stale.get(flow.name) and flow.running(st):
-                flow.unclaimed(self.ws, st, stale[flow.name], self.cfg("unclaimed_halt_hours"))
+        if stale and turn.rounds["status"] == "running":    # a round stops for a human; it never fails unseen work
+            engine.halt(self.ws, turn.rounds, f"no node has claimed {', '.join(stale[:5])} for "
+                        f"{self.cfg('unclaimed_halt_hours')} hours; `ham resume` once nodes are back")
 
     # ---- the event stream --------------------------------------------------
     def stream(self, member, since, kinds=None, everything=False) -> dict:
@@ -399,15 +398,14 @@ class Hub:
         leased = [(t, r) for t, r in turn.tasks.items() if r["state"] == "leased"]
         held = [t for t, r in leased if r["node"] == node]
         owned = sum(1 for _, r in leased if self.owner(turn.team, r["node"]) == mine)   # one person may not corner
-        up = {f.name: f.running(st) for f, st in turn.tables()}                        # the board
+                                                                                        # the board
         twins = {self.twin(t, r) for t, r in leased if self.owner(turn.team, r["node"]) == mine} - {None}
         around = None
         for _, tid in sorted((r.get("opened", 0), t) for t, r in turn.tasks.items() if r["state"] == "open"):
             if len(held) >= want or owned >= self.cfg("max_leases"):
                 break
-            rec = turn.tasks[tid]
-            flow, st = turn.of(rec)
-            if up[flow.name] and self.eligible(st, turn.team, node, tid, rec, now, inline):
+            rec, st = turn.tasks[tid], turn.rounds
+            if turn.open(rec) and self.eligible(st, turn.team, node, tid, rec, now, inline):
                 # Two drafts of a round, two briefings, two entries to verify: better done by two owners than
                 # by whoever asked first. So a task whose twin this owner already holds is left, for a moment,
                 # to another owner who is around and could take it.
@@ -422,13 +420,13 @@ class Hub:
                 if group:
                     twins.add(group)
                 rec.update(state="leased", node=node, lease=secrets.token_hex(4), until=now + self.ttl(rec),
-                           base=flow.base(self, st, tid, rec),
+                           base=self.base(turn, rec),
                            self_check=self.owner(turn.team, node) in self.judged(st, turn.team, rec))
                 self.ws.event("leased", task=tid, node=node)
                 held.append(tid)
                 owned += 1
-        leases = [{"task": t, "flow": turn.of(turn.tasks[t])[0].name,
-                   **{k: turn.tasks[t][k] for k in ("lease", "until", "base", "role", "attempt")}} for t in held]
+        leases = [{"task": t, **{k: turn.tasks[t][k] for k in ("lease", "until", "base", "role", "attempt")}}
+                  for t in held]
         member, status, reason = turn.team["members"][node], turn.status(), ""
         if not leases:
             reason = ("this node is not qualified: run `ham join` again" if not (member.get("qualified") or inline) else
@@ -438,7 +436,7 @@ class Hub:
                 "qualified": bool(member.get("qualified"))}
 
     def on_release(self, turn, node, body, now):
-        _, _, rec = turn.find(body.get("task"), body.get("flow"))
+        rec = turn.tasks.get(body.get("task"))
         if rec and rec["state"] == "leased" and rec["node"] == node and rec["lease"] == body.get("lease"):
             rec.update(state="open", last_node=node, node=None, opened=now)
             return {"ok": True}
@@ -446,7 +444,7 @@ class Hub:
 
     def on_submit(self, turn, node, body, now):
         tid, sha = body.get("task"), body.get("sha")
-        flow, st, rec = turn.find(tid, body.get("flow"))
+        rec = turn.tasks.get(tid)
         if not rec or rec.get("lease") != body.get("lease") or rec["state"] not in ("leased", "open") \
                 or (rec["node"] or rec.get("last_node")) != node:
             return {"ok": False, "error": f"{tid} is not leased to {node} under that lease any more; discard the work"}
@@ -454,14 +452,16 @@ class Hub:
             return {"ok": False, "error": "a submission is named by its full commit id"}
         if rev(self.root, sha) is None:                 # handle() fetched it before taking the lock, if it exists
             return {"ok": False, "error": f"commit {sha} is not on the remote: push it, then submit again"}
-        task = flow.task(self.ws, st, tid)
+        st = turn.state(rec)
+        task = board.task(self.ws, st, tid) if "item" in rec else engine.task(self.ws, st, tid)
         if task is None:
             return {"ok": False, "error": f"{tid} is no longer a current task"}
-        errors = self.ingest(flow, task, rec, sha)
+        errors = self.ingest(task, rec, sha)
         if errors:
             return {"ok": False, "error": "the submission was refused", "problems": errors[:20]}
         rec.update(state="submitted", node=node, sub=sha, until=0)
-        flow.accepted(self, task, sha)
+        if task.role == "prover":       # published so that a verifier on another machine can start from it
+            git(self.root, "update-ref", f"refs/heads/ham/draft/{tid[:4]}-{task.ctx['slot']['slot']}", sha)
         self.ws.event("submitted", task=tid, node=node, sha=sha)
         return {"ok": True}
 
@@ -502,13 +502,13 @@ class Hub:
 
     def on_ask(self, turn, node, body, now):
         """The agent doing a board task needs a person's decision: the task waits for an answer."""
-        flow, st, rec = turn.find(body.get("task"), "board")
-        if not rec or rec["state"] != "leased" or rec["node"] != node or rec["lease"] != body.get("lease") \
+        rec = turn.tasks.get(body.get("task"))
+        if not rec or "item" not in rec or rec["state"] != "leased" or rec["node"] != node or rec["lease"] != body.get("lease") \
                 or rec["role"] != "worker":
             return {"ok": False, "error": "no such lease on a board task"}
         if not str(body.get("question", "")).strip():
             return {"ok": False, "error": "a question needs text"}
-        board.ask(self.ws, st, rec["item"], node, body["question"], now)
+        board.ask(self.ws, turn.board, rec["item"], node, body["question"], now)
         return {"ok": True}
 
     def on_message(self, turn, node, body, now):
@@ -539,7 +539,7 @@ class Hub:
 
     def on_beat(self, turn, node, body, now):
         """A holder says it is still at work, optionally with a line on where it is. Changes nothing published."""
-        _, _, rec = turn.find(body.get("task"), body.get("flow"))
+        rec = turn.tasks.get(body.get("task"))
         if not rec or rec["state"] != "leased" or rec["node"] != node or rec["lease"] != body.get("lease"):
             return {"ok": False, "error": "no such lease any more"}
         live = self.live()
@@ -551,7 +551,7 @@ class Hub:
         return {"ok": True, "until": until, "every": self.cfg("beat_minutes") * 20}
 
     def on_ping(self, turn, node, body, now):
-        return {"ok": True, "status": turn.status(), "flows": {f.name: f.label(st) for f, st in turn.tables()}}
+        return {"ok": True, "status": turn.status(), **turn.labels()}
 
     # ---- submissions -------------------------------------------------------
     def scan(self, base, sha, files, prefixes, code, who, deny=()) -> tuple[list, list]:
@@ -584,7 +584,7 @@ class Hub:
                 take.append((path, blob))
         return errors, take
 
-    def ingest(self, flow, task, rec, sha) -> list:
+    def ingest(self, task, rec, sha) -> list:
         """Check a submission's diff against the task's allow-list, then copy its outputs into the workspace."""
         base = rec.get("base")
         if not base or git_rc(self.root, "merge-base", "--is-ancestor", base, sha)[0]:
@@ -593,7 +593,7 @@ class Hub:
                                  rec.get("code", False), task.id, rec.get("deny", []))
         if not errors:
             blobs = dict(take)
-            errors = flow.vet(self.ws, task, lambda path: git(self.root, "cat-file", "blob", blobs[path], binary=True)
+            errors = self.vet(task, lambda path: git(self.root, "cat-file", "blob", blobs[path], binary=True)
                               if path in blobs else None)
         if errors:
             return errors
@@ -607,6 +607,107 @@ class Hub:
             tmp.write_bytes(git(self.root, "cat-file", "blob", blob, binary=True))
             os.replace(tmp, dst)
         return []
+
+    # ---- where a round's task and the board's differ ----------------------
+    def base(self, turn, rec):
+        """The commit a task's worktree starts from, decided when the lease is granted."""
+        if "item" in rec:
+            item = turn.board["items"][rec["item"]]
+            if rec["role"] == "board_reviewer" and item.get("cand"):
+                return item["cand"]                     # the change as it would land, merged and checked
+        elif rec["role"] == "verifier" and rec.get("judges"):   # a verifier starts from the draft it checks
+            sub = (turn.tasks.get(rec["judges"][0]) or {}).get("sub")
+            if sub:
+                return sub
+        # Everything else starts from the one line of code, the integration branch: it has every change the
+        # board landed and the champion's code. While the champion's code is not on it yet (it conflicted, and
+        # someone is merging it by hand), a round's tasks start from the champion: a round builds on its best
+        # result first.
+        main = rev(self.root, board.MAIN)
+        return rev(self.root, CHAMPION) if "item" not in rec and (turn.rounds.get("champion_unmerged") or not main) \
+            else main
+
+    def vet(self, task, read) -> list:
+        """Rules for a submission beyond its paths. `read(path)` returns a submitted file's bytes, or None."""
+        if task.role != "prover":
+            return []
+        try:
+            claim = json.loads(read(self.ws.rel(task.outputs["claim"])) or b"{}")
+            art = (claim.get("candidate") or {}).get("artifact")
+        except (ValueError, AttributeError):
+            art = None
+        if art and not posixpath.normpath(str(art)).startswith(task.ctx["slot"]["dir"] + "/"):
+            return [f"candidate.artifact must be under {task.ctx['slot']['dir']}/ in a shared run, "
+                    "so that the hub can score exactly what was submitted"]
+        return []
+
+
+    def land(self, turn):
+        """Bring the champion's code onto the integration branch, so that the board's work and the round's start
+        from the same code. A clean merge lands at once. A conflict becomes a board task for a member to merge
+        by hand, and until that is done round tasks keep starting from the champion."""
+        st = turn.rounds
+        champ = st.get("champion") or {}
+        commit, root = champ.get("commit"), self.root
+        if not commit or st.get("main_has") == commit:      # nearly every pass ends here, without a git process
+            return
+        waiting = st.get("champion_unmerged") or {}
+        if waiting.get("commit") == commit:
+            if (turn.board["items"].get(waiting["item"]) or {}).get("state") == "completed":
+                st.update(main_has=commit, main_from=rev(root, CHAMPION))
+                del st["champion_unmerged"]
+            return
+        main = rev(root, board.MAIN)
+        if main is None:
+            return
+        # Everything the champions changed since the last one that reached the branch: a champion built on one
+        # that is still waiting to be merged carries that one's changes too.
+        code, start = rev(root, CHAMPION), st.get("main_from") or rev(root, f"{commit}^")
+        rc, out, _ = git_rc(root, "merge-tree", "--write-tree", "--name-only", "--merge-base", start, main, code)
+        lines = out.splitlines()
+        if rc == 0 and lines:
+            if lines[0] != git(root, "rev-parse", f"{main}^{{tree}}"):
+                new = git(root, "commit-tree", lines[0], "-p", main, "-m",
+                          f"champion {champ['source']} ({champ['score']})", env=IDENT)
+                if git_rc(root, "update-ref", board.MAIN, new, main)[0]:
+                    return                              # the branch moved under us: the next pass merges again
+                self.ws.event("champion_landed", source=champ["source"], commit=new)
+            st.update(main_has=commit, main_from=code)
+            st.pop("champion_unmerged", None)
+        elif rc == 1:
+            names = [ln for ln in lines[1:lines.index("")] if ln] if "" in lines else lines[1:]
+            item = board.post(
+                self.ws, turn.board, f"Bring the champion's code ({champ['source']}) onto the integration branch",
+                f"The round's champion {champ['source']} (score {champ['score']}) changed the project's code, and that "
+                f"change conflicts with what has landed on the integration branch since: {', '.join(names[:12])}.\n\n"
+                f"The champion's code is commit {code} (`git show {code}:<path>` prints a file; "
+                f"`git diff {start} {code}` shows what the champion changed). Your worktree starts from the "
+                "integration branch. Bring the champion's change onto it: keep what the branch has gained, and where "
+                "the two disagree keep the behaviour the champion's result depends on. Done when the champion's own "
+                "commands run from the merged tree.", kind="do", by="hub", now=self.clock())
+            st["champion_unmerged"] = {"commit": commit, "item": item, "files": names[:12]}
+            self.ws.event("champion_unmerged", source=champ["source"], task=item, files=names[:12])
+
+
+    def move_refs(self, turn, index):
+        """Move ham/champion when the champion changed, bring its code onto the integration branch, and drop the
+        drafts of a closed round that nobody accepted."""
+        st = turn.rounds
+        champ = st.get("champion") or {}
+        if champ.get("commit") and champ["commit"] != st.get("champion_code"):
+            new = strip_workspace(self.root, champ["commit"], rev(self.root, CHAMPION),
+                                  f"champion {champ['source']} ({champ['score']})", index)
+            git(self.root, "update-ref", CHAMPION, new)
+            st["champion_code"] = champ["commit"]
+        self.land(turn)
+        closed = st["round"] if st["status"] == "done" else st["round"] - 1
+        if closed > st.get("drafts_pruned", 0):     # once per closed round: a draft nobody accepted is not evidence
+            kept = {f"{engine.rid(e['round'])}-{e['slot']}" for e in self.ws.record() if e["status"] == "accepted"}
+            for ref in git(self.root, "for-each-ref", "--format=%(refname)", "refs/heads/ham/draft/").split():
+                name = ref.rsplit("/", 1)[1]
+                if name not in kept and int(name[1:].split("-")[0]) <= closed:
+                    git(self.root, "update-ref", "-d", ref, check=False)
+            st["drafts_pruned"] = closed
 
     # ---- git plumbing ------------------------------------------------------
     def fetch_from(self, team, node):
@@ -630,8 +731,7 @@ class Hub:
         been published."""
         index = self.ws.p("local", "index")
         index.parent.mkdir(parents=True, exist_ok=True)
-        for f, st in turn.tables():
-            f.publish(self, st, index, turn)
+        self.move_refs(turn, index)
         turn.save()
         seen = [{k: v for k, v in turn.rounds.items() if k != "tasks"}, turn.board, turn.team]
         h = hashlib.sha1(json.dumps(seen, sort_keys=True, default=str).encode())
@@ -655,7 +755,7 @@ class Hub:
         tree, parent = git(self.root, "write-tree", env=env), rev(self.root, STATE)
         if not parent or git(self.root, "rev-parse", f"{parent}^{{tree}}") != tree:
             commit = git(self.root, "commit-tree", tree, *(["-p", parent] if parent else []), "-m",
-                         f"gen {self.gen}: " + "; ".join(f.label(st) for f, st in turn.tables()), env=env)
+                         f"gen {self.gen}: " + "; ".join(turn.labels().values()), env=env)
             git(self.root, "update-ref", STATE, commit)
 
     def start_publisher(self, out=None):
@@ -702,13 +802,22 @@ class Hub:
         self.push_error = error
 
     def advance(self, now):
-        for f in flows.of(self.ws):
+        """Let the round and the board each go as far as they can without running anything slow."""
+        def round_step():
+            if self.ws.state()["status"] == "running":
+                engine.step(self.ws, settle=False, now=now, gates=False)    # never the evaluator: that is work()
+
+        def board_step():
+            with self.ws.lock():
+                st = board.load(self.ws)
+                board.step(self.ws, st, now)
+                board.save(self.ws, st)
+        for name, step in (("rounds", round_step), ("board", board_step)):
             try:
-                if f.running(f.state(self.ws)):
-                    f.step(self.ws, now)
+                step()
             except Exception as e:              # recorded, and the hub goes on answering: a person can see it
                 if str(e) != self.step_error:
-                    self.ws.event("step_failed", flow=f.name, error=f"{type(e).__name__}: {e}"[:400])
+                    self.ws.event("step_failed", flow=name, error=f"{type(e).__name__}: {e}"[:400])
                 self.step_error = str(e)
 
     def work(self, now=None) -> bool:
@@ -718,7 +827,10 @@ class Hub:
             return False
         try:
             now = self.clock() if now is None else now
-            return any([f.work(self, now) for f in flows.of(self.ws)])
+            scored = bool(self.ws.state().get("gates_due"))
+            if scored:                          # the candidates of a finished draft: minutes, sometimes
+                engine.step(self.ws, settle=False, now=now)
+            return board.work(self, now) or scored
         finally:
             self.busy.release()
 

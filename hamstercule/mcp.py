@@ -188,10 +188,10 @@ def _send(hub, member, kind, body) -> dict:
 def _held(hub, member, tid):
     from .hub import Turn
     turn = Turn(hub)
-    flow, st, rec = turn.find(tid)
+    rec = turn.tasks.get(tid)
     if not rec or rec["state"] != "leased" or rec["node"] != member:
         raise ToolError(f"you do not hold {tid}")
-    return flow, st, rec
+    return turn.state(rec), rec
 
 
 # --------------------------------------------------------------------------- tools
@@ -199,7 +199,7 @@ def _held(hub, member, tid):
 def tool_status(hub, member):
     from .hub import Turn
     turn = Turn(hub)
-    return {"status": turn.status(), "workflows": {f.name: f.label(st) for f, st in turn.tables()},
+    return {"status": turn.status(), "workflows": turn.labels(),
             "board": tool_task_list(hub, member)["tasks"],
             "you_hold": [t for t, r in turn.tasks.items() if r["state"] == "leased" and r["node"] == member],
             "you_are": {"name": member, **{k: (turn.team["members"][member]).get(k) for k in ("owner", "roles")}}}
@@ -228,20 +228,20 @@ def tool_task_next(hub, member, n=1):
     reply = _send(hub, member, "want", {"n": n, "inline": True})
     out = []
     for lease in reply["leases"]:
-        flow, st, rec = _held(hub, member, lease["task"])
-        if rec.get("code") or flow.name != "board":
+        st, rec = _held(hub, member, lease["task"])
+        if rec.get("code") or "item" not in rec:
             continue                                        # held through a clone, not through here
-        t = flow.task(hub.ws, st, lease["task"])
+        t = board.task(hub.ws, st, lease["task"])
         out.append({"task": lease["task"], "role": rec["role"], "until": lease["until"],
                     "instructions": board.inline_prompt(hub.ws, st, t)})
     return {"tasks": out, "note": reply.get("reason") or ("" if out else "nothing text-only is open to you right now")}
 
 
 def tool_task_submit(hub, member, task, output):
-    flow, st, rec = _held(hub, member, task)
-    if rec.get("code") or flow.name != "board":
+    st, rec = _held(hub, member, task)
+    if rec.get("code") or "item" not in rec:
         raise ToolError(f"{task} changes code: hand it in from a clone with `ham work submit {task}`")
-    ws, t = hub.ws, flow.task(hub.ws, st, task)
+    ws, t = hub.ws, board.task(hub.ws, st, task)
     with tempfile.TemporaryDirectory() as tmp:              # validate before anything is recorded
         probe = Path(tmp) / Path(rec["files"][0]).name
         probe.write_text(output)
@@ -253,7 +253,7 @@ def tool_task_submit(hub, member, task, output):
         raise ToolError("the output is not acceptable yet:\n- " + "\n- ".join(str(p).replace(str(probe), rec["files"][0])
                                                                               for p in problems))
     sha = synthesise(hub, rec["base"], rec["files"][0], output, f"{task} by {member} (inline)")
-    _send(hub, member, "submit", {"task": task, "flow": flow.name, "lease": rec["lease"], "sha": sha})
+    _send(hub, member, "submit", {"task": task, "lease": rec["lease"], "sha": sha})
     return {"submitted": task, "commit": sha}
 
 
@@ -271,18 +271,18 @@ def synthesise(hub, base, path, text, message) -> str:
 
 
 def tool_task_release(hub, member, task):
-    _, _, rec = _held(hub, member, task)
+    _, rec = _held(hub, member, task)
     _send(hub, member, "release", {"task": task, "lease": rec["lease"]})
     return {"released": task}
 
 
 def tool_task_beat(hub, member, task, note=""):
-    _, _, rec = _held(hub, member, task)
+    _, rec = _held(hub, member, task)
     return {"still_yours_until": _send(hub, member, "beat", {"task": task, "lease": rec["lease"], "note": note})["until"]}
 
 
 def tool_task_ask(hub, member, task, question):
-    _, _, rec = _held(hub, member, task)
+    _, rec = _held(hub, member, task)
     _send(hub, member, "ask", {"task": task, "lease": rec["lease"], "question": question})
     return {"asked": task, "note": "the task now waits for a person and is no longer yours"}
 
@@ -346,7 +346,7 @@ def tool_read_file(hub, member, path, task=None):
     if ".." in Path(path).parts or path.startswith("/"):
         raise ToolError("a path is relative and stays inside the project")
     if task:
-        _, st, rec = _held(hub, member, task)
+        st, rec = _held(hub, member, task)
         ref = rec.get("base")
     else:
         if not (path == WS or path.startswith(WS + "/")):
@@ -360,7 +360,7 @@ def tool_read_file(hub, member, path, task=None):
 
 
 def tool_read_diff(hub, member, task):
-    _, st, rec = _held(hub, member, task)
+    st, rec = _held(hub, member, task)
     item = st["items"].get(rec.get("item")) if "items" in st else None
     if not item or not item.get("cand") or rec["role"] != "board_reviewer":
         raise ToolError(f"{task} is not a review of a change")

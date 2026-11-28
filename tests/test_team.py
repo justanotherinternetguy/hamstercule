@@ -296,7 +296,7 @@ class Shared(unittest.TestCase):
         self.assertEqual(sorted(table), ["R001.survey.L001", "R001.survey.L002", f"{item}.do"])   # one table
         self.assertEqual(t.ws.state()["tasks"], board.load(t.ws)["tasks"])                          # seen from both
         self.assertNotIn("tasks", json.loads(t.ws.p("state.json").read_text()))                     # stored once
-        self.assertEqual({r["flow"] for r in table.values()}, {"rounds", "board"})
+        self.assertEqual({"item" in r for r in table.values()}, {True, False})         # the board's and the round's
         listing = board.text(t.ws, board.load(t.ws))
         self.assertIn(f"{item} [open] what does score.py measure?", listing)
         self.assertIn("R001 [round, phase survey] 0 of the 2 tasks issued so far are done", listing)   # a round is on the board
@@ -456,7 +456,7 @@ class Shared(unittest.TestCase):
         self.assertTrue((wt / "tools/helper.py").exists() and (wt / f"notes/{item}.txt").exists())
 
     def test_a_champion_that_conflicts_with_the_branch_becomes_a_task_to_merge_it(self):
-        from hamstercule import board, flows
+        from hamstercule import board
         t = self.team(rounds=1)
         t.play(until=lambda v: v["phase"] == "prove")
         provers = [(n, x) for n in t.nodes.values() for x in n.next(1)["tasks"]]    # each starts from the branch as it is
@@ -495,9 +495,8 @@ class Shared(unittest.TestCase):
         self.assertEqual((d["posted_by"], d["kind"]), ("hub", "do"))
         self.assertIn("conflicts with what has landed on the integration branch since: tools/helper.py", d["body"])
         self.assertEqual(sh(t.ws.root, "show", "ham/main:tools/helper.py"), "the board's version")      # nothing forced
-        rounds = flows.REGISTRY["rounds"]
-        self.assertEqual(rounds.base(t.hub, st, "R001.audit", {"role": "auditor"}),     # a round builds on its
-                         sh(t.ws.root, "rev-parse", "ham/champion"))                    # champion in the meantime
+        start = lambda: t.hub.base(hubmod.Turn(t.hub), {"role": "auditor"})     # where a round's task would start
+        self.assertEqual(start(), sh(t.ws.root, "rev-parse", "ham/champion"))   # on its champion, in the meantime
         self.assertEqual(t.play(sc)["status"], "done")
         for _ in range(8):                                              # the board outlives the round
             t.hub.cycle(now=t.clock)
@@ -510,7 +509,7 @@ class Shared(unittest.TestCase):
         self.assertNotIn("champion_unmerged", st)                       # merged by a member, reviewed by another
         self.assertEqual(st["main_has"], st["champion"]["commit"])
         self.assertEqual(sh(t.ws.root, "show", "ham/main:tools/helper.py"), "both, merged by hand")
-        self.assertEqual(rounds.base(t.hub, st, "x", {"role": "auditor"}), sh(t.ws.root, "rev-parse", "ham/main"))
+        self.assertEqual(start(), sh(t.ws.root, "rev-parse", "ham/main"))
 
     def test_a_submission_cannot_reach_outside_what_its_task_may_write(self):
         t = self.team(names=("alice",), rounds=1)

@@ -212,8 +212,7 @@ def make_handler(hub):
                     return self.reply(200, {
                         "version": version, "status": turn.status(),
                         "open": [t for t, r in turn.tasks.items() if r["state"] == "open"
-                                 and turn.of(r)[0].running(turn.of(r)[1])
-                                 and hub.eligible(turn.of(r)[1], turn.team, node, t, r, now)],
+                                 and turn.open(r) and hub.eligible(turn.rounds, turn.team, node, t, r, now)],
                         "mine": [t for t, r in turn.tasks.items() if r["state"] == "leased" and r["node"] == node]})
                 self.reply(404, {"error": "not found"})
             except HamError as e:

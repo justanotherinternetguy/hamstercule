@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 from . import drive as driver
-from . import board, engine, flows, gate, library, messages, render
+from . import board, engine, gate, library, messages, render
 from .ws import HamError, Workspace, find_root, ws_dir
 
 JOIN_MD = """# Joining the shared run "{name}"
@@ -179,16 +179,17 @@ def cmd_step(args):
 
 def cmd_check(args):
     ws = _ws(args)
-    for flow in flows.of(ws):
-        st = flow.state(ws)
-        t = flow.task(ws, st, args.task)
-        if t is not None:
-            errs = t.problems(ws, st)
-            print("OK" if not errs else "NOT OK\n" + "\n".join(f"- {e}" for e in errs))
-            _late_notes(args)
-            return 1 if errs else 0
-    print(f"{args.task} is not a current task here; nothing to check")
-    return 1
+    t, st, _ = board.find(ws, args.task)
+    if t is None:
+        t = engine.task(ws, ws.state(), args.task)      # a solo run's task is in no lease table
+        st = ws.state()
+    if t is None:
+        print(f"{args.task} is not a current task here; nothing to check")
+        return 1
+    errs = t.problems(ws, st)
+    print("OK" if not errs else "NOT OK\n" + "\n".join(f"- {e}" for e in errs))
+    _late_notes(args)
+    return 1 if errs else 0
 
 
 def _late_notes(args):
@@ -715,7 +716,7 @@ def cmd_agent(args):
 def cmd_notes(args):
     from . import node as nodemod
     n = nodemod.Node(nodemod.find_node(args.C))
-    tasks = [args.task] if args.task else [t for t, l in n.cfg["leases"].items() if l.get("flow") == "board"]
+    tasks = [args.task] if args.task else [t for t, l in n.cfg["leases"].items() if l.get("role") in ("worker", "board_reviewer")]
     notes = [m for t in tasks for m in n.notes(t, peek=args.peek)]
     _print_messages(notes, "no new notes")
     return 0

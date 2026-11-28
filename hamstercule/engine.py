@@ -446,6 +446,11 @@ def final_choices(ws, st) -> list:
     return [f"{rid(e['round'])}/{e['slot']}" for e in acc[:5]]
 
 
+def task(ws, st, tid):
+    """One of the current phase's tasks, by its id."""
+    return next((t for t in tasks_for(ws, st) if t.id == tid), None)
+
+
 def tasks_for(ws, st) -> list[Task]:
     r, ph = st["round"], st["phase"]
     R, rd = rid(r), rdir(ws, r)
@@ -982,7 +987,7 @@ def issue(ws, st, t: Task, errors, now=0):
     st["tasks"][t.id] = {"state": "open", "attempt": n, "role": t.role, "node": None, "lease": None, "until": 0,
                          "expiries": old.get("expiries", 0), "base": None, "sub": None, "opened": now,
                          "errors": list(errors[:12]) if n > 1 else [], "last_node": old.get("node"),
-                         "flow": "rounds", **policy(ws, st, t)}
+                         **policy(ws, st, t)}
     ws.event("task_open", task=t.id, cap=st["tasks"][t.id]["cap"])
     if t.role == "planner":
         ws.write_text(t.ctx["digest"], render.digest(ws, st))

@@ -18,7 +18,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from . import drive, flows, library
+from . import board, drive, library, render
 from .gitio import IDENT, NET, git, rev
 from .hub import PROTO
 from .ws import WS, HamError, Workspace, fingerprint
@@ -305,29 +305,35 @@ class Node:
         wt = self.dir / "wt" / tid
         if rev(self.proj, lease["base"] or "none") is None:
             raise HamError(f"base commit {lease['base']} of {tid} is not on the remote yet; run `ham work next` again")
-        flow = flows.get(lease.get("flow"))
         if held and (wt / WS / "state.json").exists() and self.genuine(wt):
             ws = Workspace(wt)
         else:
             ws0 = Workspace(self.dir / "state")
             self.worktree(wt, lease["base"], ws0.cfg["round"]["link"])
             ws = self.materialise(wt)
-        st = flow.state(ws)
-        task = flow.task(ws, st, tid)
+        task, st, rec = board.find(ws, tid)
         if task is None:
             raise HamError(f"{tid} is not a current task on the hub any more; release it with `ham work release {tid}`")
         path = ws.p("prompts", f"{tid}.md")
         if not held or not path.exists():
-            if lease.get("flow") != "board" and task.role not in ("prover", "verifier"):
-                self.draft_trees(ws, lease["base"])
-            if lease.get("flow") == "board":        # the prompt shows the notes so far: later ones are news
+            if "item" in rec:                       # the prompt shows the notes so far: later ones are news
                 self.notes(tid)
-            flow.lay_out(ws, task)
-            ws.write_text(path, flow.prompt(ws, st, task, (st["tasks"].get(tid) or {}).get("errors", [])))
+            elif task.role not in ("prover", "verifier"):
+                self.draft_trees(ws, lease["base"])
+            for out in task.outputs.values():       # git carries no empty directories: a fresh worktree lacks
+                out.parent.mkdir(parents=True, exist_ok=True)       # the ones the prompt names
+            if task.ctx.get("slot"):
+                ws.abs(task.ctx["slot"]["work"]).mkdir(parents=True, exist_ok=True)
+                (ws.abs(task.ctx["slot"]["dir"]) / "evidence").mkdir(parents=True, exist_ok=True)
+            ws.write_text(path, self.prompt(ws, st, task, rec, rec.get("errors", [])))
         hint = ws.cfg["models"].get(task.role) or ws.cfg["models"].get("default") or {}
         return {"id": tid, "role": task.role, "attempt": lease["attempt"], "worktree": str(wt), "prompt_file": str(path),
                 "prompt": f"Read {path} and follow it exactly.", "model": hint.get("model"), "effort": hint.get("effort"),
                 "until": lease["until"]}
+
+    @staticmethod
+    def prompt(ws, st, task, rec, errors) -> str:
+        return (board.prompt if "item" in rec else render.prompt)(ws, st, task, errors)
 
     def submit(self, tid) -> dict:
         """Validate locally, commit exactly what the task may write, push it, and tell the hub."""
@@ -338,14 +344,12 @@ class Node:
         if not self.genuine(wt):
             raise HamError(f"{wt} is not the worktree this node made for {tid}; `ham work release {tid}`")
         ws = Workspace(wt)
-        flow = flows.get(lease.get("flow"))
-        st = flow.state(ws)
-        task, rec = flow.task(ws, st, tid), st["tasks"].get(tid)
+        task, st, rec = board.find(ws, tid)
         if task is None or rec is None:
             raise HamError(f"{tid} is no longer a current task; release it")
         problems = task.problems(ws, st)
         if problems:        # the next agent to read the prompt file sees what was wrong
-            ws.write_text(ws.p("prompts", f"{tid}.md"), flow.prompt(ws, st, task, problems))
+            ws.write_text(ws.p("prompts", f"{tid}.md"), self.prompt(ws, st, task, rec, problems))
             return {"ok": False, "error": "output is not valid yet", "problems": problems}
         idx = self.dir / f"index.{tid}"
         env = {"GIT_INDEX_FILE": str(idx), **IDENT}
@@ -356,7 +360,11 @@ class Node:
                 *[f":(exclude){x}" for x in ws.cfg["round"]["link"]], env=env)
         keep = [p for p in rec.get("files", []) if (wt / p).exists()] \
             + [p.rstrip("/") for p in rec.get("prefixes", []) if (wt / p).exists()]
-        scratch, also = flow.scratch(ws, task)      # bulky scratch stays here, except the candidate itself
+        scratch, also = [], None                    # a prover's bulky scratch stays here, except the candidate itself
+        if task.role == "prover":
+            slot = task.ctx["slot"]
+            art = ((ws.read_json(task.outputs["claim"]) or {}).get("candidate") or {}).get("artifact")
+            scratch, also = [slot["work"]], str(art) if art and str(art).startswith(slot["dir"] + "/") else None
         if keep:                    # its outputs, without scratch and without the hub's own files beside them
             mine = [f":(exclude,glob){d}{tail}" for d in rec.get("deny", []) for tail in ("*", "*/**")]
             git(wt, "add", "-f", "-A", "--", *keep, *[f":(exclude){x}" for x in scratch], *mine, env=env)
@@ -367,7 +375,7 @@ class Node:
         commit = git(wt, "commit-tree", tree, "-p", lease["base"], "-m", f"{tid} by {self.cfg['name']}", env=env)
         ref = f"refs/heads/ham/sub/{self.cfg['name']}/{tid}.{lease['attempt']}"
         git(wt, "push", "-q", "--force", self.push_remote(), f"{commit}:{ref}", timeout=NET)
-        reply = self.send("submit", {"task": tid, "flow": lease.get("flow"), "lease": lease["lease"], "sha": commit,
+        reply = self.send("submit", {"task": tid, "lease": lease["lease"], "sha": commit,
                                      "attempt": lease["attempt"]})
         if reply.get("ok") or "not leased" in reply.get("error", ""):
             self.drop(tid)
@@ -378,7 +386,7 @@ class Node:
     def release(self, tid):
         lease = self.cfg["leases"].get(tid)
         if lease:
-            self.send("release", {"task": tid, "flow": lease.get("flow"), "lease": lease["lease"]})
+            self.send("release", {"task": tid, "lease": lease["lease"]})
         self.drop(tid)
 
     def drop(self, tid):
@@ -485,7 +493,7 @@ class Node:
                 f = self.dir / "wt" / t / WS / "progress.md"        # the agent's file: never followed out of
                 inside = (self.dir / "wt" / t).resolve() in f.resolve().parents     # its worktree by a link
                 said = " ".join(f.read_text().split())[:300] if inside and f.is_file() and not f.is_symlink() else ""
-            out[t] = self.send("beat", {"task": t, "flow": lease.get("flow"), "lease": lease["lease"], "note": said}, wait)
+            out[t] = self.send("beat", {"task": t, "lease": lease["lease"], "note": said}, wait)
         return out
 
     # ---- hearing from the hub ----------------------------------------------

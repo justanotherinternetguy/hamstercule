@@ -36,6 +36,20 @@ HERE = Path(__file__).resolve().parent
 
 # --------------------------------------------------------------------------- state
 
+def find(ws, tid) -> tuple:
+    """A task of either kind, by its id: (the task, the state it belongs to, its lease record). A board task
+    belongs to an item; anything else in the table is a round's."""
+    st = load(ws)
+    rec = st["tasks"].get(tid)
+    if rec is None:
+        return None, st, None
+    if "item" in rec:
+        return task(ws, st, tid), st, rec
+    from . import engine
+    st = ws.state()
+    return engine.task(ws, st, tid), st, st["tasks"].get(tid)
+
+
 def load(ws) -> dict:
     st = ws.read_json(ws.p("board", "state.json")) or {"version": 1, "tasks": {}, "items": {}, "blocked": ""}
     st.setdefault("tasks", {})
@@ -289,7 +303,7 @@ def issue(ws, st, item_id, part, now, errors=()):
     tid, home = f"{item_id}.{part}", ws.rel(ws.p("board", item_id))
     old = st["tasks"].get(tid) or {}
     fresh = old.get("for") != item["attempt"]           # a new attempt at the item, not a retry of bad output
-    rec = {"flow": "board", "state": "open", "attempt": old.get("attempt", 0) + 1,
+    rec = {"state": "open", "attempt": old.get("attempt", 0) + 1,
            "try": 1 if fresh else old.get("try", 1) + 1,
            "for": item["attempt"], "item": item_id, "node": None, "lease": None, "until": 0,
            "expiries": 0 if fresh else old.get("expiries", 0), "base": None, "sub": None, "opened": now,
