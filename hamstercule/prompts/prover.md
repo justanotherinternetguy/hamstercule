@@ -26,7 +26,9 @@ You are told what to work on and where to start, not how.
    an earlier attempt already did nearly that. If one did, choose again, or keep your choice and be ready to say
    what you change and why the result that ended the earlier attempt does not apply.
 
-Open your draft's Method section with the list, the estimates and the choice.
+The list goes into `claim.json` under `considered`, not into your draft: it is planning, and verifiers are told
+that it claims nothing. The label in `claim.json` names what you did in the end. If you change course while
+working, ask `approach` again with the new label.
 
 ### Where you work
 
@@ -76,8 +78,7 @@ These come from the process advisor and reflect mistakes earlier provers in this
 Direction {{direction_id}} and exactly which part of its claim this draft establishes, refutes or leaves open.
 
 ## Method
-The approaches you considered, with your estimates, and the one you chose. Then what you did and why, in enough
-detail to redo it. Ledger entries used, by id.
+What you did and why, in enough detail to redo it. Ledger entries used, by id.
 
 ## Results
 The numbers, with baseline, runs and seeds. A table where it helps.
@@ -101,6 +102,7 @@ what stops a later prover repeating the one or putting the other back.
 {
   "status": "complete | partial | in_progress | abandoned",
   "approach": "<method family>: <what this attempt changes>",
+  "considered": ["<another approach you listed>: rough odds", "at least three, the chosen one included"],
   "differs": "only when `ham approach` named an earlier attempt: what you change, and why its outcome does not apply",
   "method": "the approach, in a few sentences",
   "summary": "what this draft establishes, in a few sentences, with the key numbers",

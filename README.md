@@ -362,9 +362,10 @@ starts:
   refused.
 - **A prover is shown what was tried, to differ from it.** Its prompt carries a short list of the approaches
   already taken and how each ended, the evaluator's own output on its starting point, and a first step: list
-  several approaches that differ in kind, then choose. `ham approach <task> "<family>: <change>"` says whether
-  the run already tried nearly that, before the time is spent. A draft whose label repeats an earlier attempt
-  is not accepted until it says how it differs.
+  several approaches that differ in kind, with rough odds, then choose. The list is kept in `claim.json` as
+  planning, which verifiers are told not to judge. `ham approach <task> "<family>: <change>"` says whether the
+  run already tried nearly that, before the time is spent. A draft whose label repeats an earlier attempt is
+  not accepted until it says how it differs.
 - **A stall changes the next round, in steps.** One round without a better champion: one more slot explores.
   Every `budget.stall_rounds`-th such round: the plan must ask the literature a question, and the harness adds a
   slot that combines the best results of two different method families, kept only if the gate scores it better

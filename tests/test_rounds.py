@@ -585,6 +585,8 @@ class Divergence(unittest.TestCase):
         claim = json.loads(t.outputs["claim"].read_text())
         t.outputs["claim"].write_text(json.dumps({**claim, "approach": "just trying things"}))
         self.assertTrue(any("<method family>: <what this attempt changes>" in e for e in t.problems(ws2, st)))
+        t.outputs["claim"].write_text(json.dumps({**claim, "considered": [claim["approach"]]}))     # nor one that
+        self.assertTrue(any("considered: list the approaches you weighed" in e for e in t.problems(ws2, st)))   # weighed nothing else
 
     def test_a_champion_that_came_through_the_archive_is_counted(self):
         ws = make_repo(self.tmp.name)

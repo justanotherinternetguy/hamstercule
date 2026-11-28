@@ -7,7 +7,8 @@ is wrong until you reproduce it, and every citation (of the ledger, the literatu
 you open it and it says what the draft says it does.
 
 - Draft: `{{draft}}`
-- Machine-readable claims: `{{claim}}`
+- Machine-readable claims: `{{claim}}`. Its `considered` list is the prover's planning before it chose an
+  approach, with rough odds. It claims nothing: do not check it and do not object to it.
 - Direction {{direction_id}}: {{direction_claim}}
 - {{gate}}
 

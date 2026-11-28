@@ -65,7 +65,8 @@ def act(sidecar, scenario=None):
         Path(out["draft"]).write_text(f"# {slot['slot']} draft\n\n{FILLER}\n")
         label = sc.get("approach", {}).get(key(slot["slot"]), f"family{R}{slot['slot']}: variant{R}{slot['slot']}")
         claim = {"status": "complete", "method": f"scripted prover ({how})", "summary": f"{how} attempt",
-                 "approach": label, **({"differs": sc["differs"][key(slot["slot"])]} if key(slot["slot"]) in sc.get("differs", {}) else {}),
+                 "approach": label, "considered": [label, "random restarts: 20%", "exact search: 10%"],
+                 **({"differs": sc["differs"][key(slot["slot"])]} if key(slot["slot"]) in sc.get("differs", {}) else {}),
                  "claims": [{"id": "C1", "statement": "stepping x halfway to the target raises the score",
                              "evidence": "evidence/run.log", "repro": "python3 score.py x.json"}],
                  "candidate": None, "proposed_directions": [{"title": "finer step", "claim": "a smaller step also helps"}]}

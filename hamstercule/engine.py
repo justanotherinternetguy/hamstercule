@@ -213,6 +213,9 @@ def check_claim(ws, st, t):
     label = _req(c, "approach", str, errs)
     if label and (":" not in label or len(label) > 200):
         errs.append('approach: write it as "<method family>: <what this attempt changes>", in at most 200 characters')
+    if len([x for x in _list(c, "considered", errs) if isinstance(x, str) and x.strip()]) < 3:
+        errs.append("considered: list the approaches you weighed before choosing, each with rough odds: at least "
+                    "three, the chosen one included")
     slot = t.ctx.get("slot") or {}
     mine = {slot.get("base"), *(slot.get("also") or [])}        # building on these is the assignment
     twin = nearest(label, [e for e in ws.record() if e["round"] < st["round"] and key(e) not in mine])

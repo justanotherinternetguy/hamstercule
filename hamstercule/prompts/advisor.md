@@ -33,7 +33,9 @@ change:
   did harm. To change an instruction's wording, retire it and add the new one.
 
 At most 25 are in force per role, and fewer is better: retire before you add once a list is long. Leave both
-lists empty when nothing needs to change.
+lists empty when nothing needs to change. The harness asks every prover for an approach label and for the list
+of approaches it considered, with rough odds (`approach` and `considered` in `claim.json`): never add an
+instruction against either.
 
 ### Allocation advice
 

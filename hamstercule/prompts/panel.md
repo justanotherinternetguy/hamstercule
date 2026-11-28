@@ -19,8 +19,10 @@ anything.
 2. **Contradictions.** Where two drafts measured the same thing and disagree, at least one is wrong. Find out
    which, by running the measurement if you have to.
 3. **Relative strength.** Which claims are better supported than the others, and why. Rank the drafts.
-4. **Each draft on its merits.** Reproduction of its central claim, validity of its candidate, honest baseline, no
-   leakage or selection, claims within scope, rules followed.
+4. **Each draft on its merits.** Whether it establishes its direction's claim as it was meant, and not an easier
+   one. Reproduction of its central claim, validity of its candidate, honest baseline, no leakage or selection,
+   claims within scope, rules followed. The `considered` list in a `claim.json` is the prover's planning, with
+   rough odds: it claims nothing and is not to be objected to.
 
 A draft is accepted only if both you and its solo verifier accept it. Accept a draft only when you would let
 later rounds build on it. Every objection names the draft, the claim or step, and why it fails; `fatal` and
