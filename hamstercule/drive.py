@@ -29,12 +29,12 @@ GUARDED = ("settings.json", "settings.local.json", "CLAUDE.md", "hooks", "plugin
            "keybindings.json")     # in ~/.claude: what a later, unsandboxed session would load or run
 
 
-def sandbox(cwd, read=(), write=(), pins=(), scratch=None) -> list:
+def sandbox(cwd, read=(), write=(), pins=(), config=None) -> list:
     """The command prefix that runs an agent inside bubblewrap. The system is read-only, the home directory and
     /tmp are empty, the network is as it is. Readable besides: `read`. Writable: `cwd` (the task's worktree) and
     `write`. `pins` stay read-only inside what is writable. Claude Code's own directory is writable, because it
     keeps its login and its transcripts there, except for the parts a later session would load or run; its
-    top-level config file is a private copy under `scratch`, since it lists commands to start.
+    top-level config file is a private copy at `config`, since it lists commands to start.
     What this does not keep in: whatever the agent can read (the clone, the node's token, its own login) can
     leave over the network, and it can still write transcripts and new files into Claude Code's directory."""
     if not shutil.which("bwrap"):
@@ -50,11 +50,10 @@ def sandbox(cwd, read=(), write=(), pins=(), scratch=None) -> list:
     for name in GUARDED:
         out += ro(state / name)
     top = home / ".claude.json"
-    if top.exists() and scratch:
-        copy = Path(scratch) / "claude.json"
-        shutil.copyfile(top, copy)
-        os.chmod(copy, 0o600)
-        out += ["--bind", str(copy), str(top)]
+    if top.exists() and config:
+        shutil.copyfile(top, config)
+        os.chmod(config, 0o600)
+        out += ["--bind", str(config), str(top)]
     for path in [cwd, *write]:
         out += rw(path)
     for path in pins:
@@ -68,7 +67,7 @@ def run_task(ws, task, logs=None, box=None) -> str:
     sandbox and with no permission prompts: the sandbox is the limit."""
     cfg = ws.cfg["drive"]
     base = cfg["claude"] if isinstance(cfg["claude"], list) else shlex.split(cfg["claude"])
-    args = list(cfg["args"])
+    args, copy = list(cfg["args"]), None
     if box is not None:
         while "--permission-mode" in args:
             i = args.index("--permission-mode")
@@ -78,8 +77,9 @@ def run_task(ws, task, logs=None, box=None) -> str:
         # The node runs git in this worktree afterwards, outside the sandbox: what tells git where its
         # repository and hooks are must not be the agent's to rewrite.
         pins = [g for g in [ws.root / ".git", *ws.p("trees").glob("*/.git")] if g.exists()]
-        scratch = next(iter(box.get("write", [])), None)
-        base = [*sandbox(ws.root, [*box.get("read", []), *seen], box.get("write", []), pins, scratch), *base]
+        if box.get("write"):            # this agent's own copy of the config, gone when it is done
+            copy = Path(box["write"][0]) / f"claude.{task['id']}.{task['attempt']}.json"
+        base = [*sandbox(ws.root, [*box.get("read", []), *seen], box.get("write", []), pins, copy), *base]
         args += ["--permission-mode", "bypassPermissions"]
     cmd = [*base, "-p", task["prompt"], "--output-format", "json", *args]
     if task.get("model"):
@@ -98,6 +98,9 @@ def run_task(ws, task, logs=None, box=None) -> str:
         note = "timed out"
     except OSError as e:
         note = f"could not start: {e}"
+    finally:
+        if copy:
+            copy.unlink(missing_ok=True)
     return f"{task['id']} {note} ({time.time() - t0:.0f}s)"
 
 

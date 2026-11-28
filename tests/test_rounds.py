@@ -405,7 +405,8 @@ class Flow(unittest.TestCase):
         self.assertTrue(seen["transcript"])                             # the agent program keeps its own records,
         self.assertFalse(seen["settings"])                              # but not the settings a later session runs,
         self.assertTrue(seen["top"])
-        self.assertEqual((home / ".claude.json").read_text(), '{"real": true}')    # and its config is a copy
+        self.assertEqual((home / ".claude.json").read_text(), '{"real": true}')    # and its config is a copy,
+        self.assertEqual(list(var.glob("claude*")), [])                 # which does not outlive the agent
         self.assertEqual(seen["args"][-3:], ["--x", "--permission-mode", "bypassPermissions"])   # the sandbox is the limit
         self.assertNotIn("acceptEdits", seen["args"])
 
