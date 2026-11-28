@@ -184,6 +184,8 @@ class Hub:
                                      "qualified": old.get("qualified", False)}
             self.save_team(team)
             token = secrets.token_urlsafe(24)
+            while token.startswith("-"):        # it is pasted after `--token`, where a leading dash reads as an option
+                token = secrets.token_urlsafe(24)
             tokens = {h: r for h, r in self.tokens().items() if r["member"] != name}
             tokens[hashlib.sha256(token.encode()).hexdigest()] = {
                 "member": name, "created": self.clock(), "expires": self.clock() + days * 86400 if days else None}

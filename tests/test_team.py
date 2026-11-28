@@ -7,6 +7,7 @@ import tempfile
 import threading
 import time
 import unittest
+import unittest.mock
 import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
@@ -674,6 +675,8 @@ class Shared(unittest.TestCase):
 
     def test_tokens_expire_and_can_be_revoked(self):
         t = self.team(names=("alice", "bob"), http=("alice",), rounds=1)
+        with unittest.mock.patch("secrets.token_urlsafe", side_effect=["-starts-with-a-dash", "fine-token"]):
+            self.assertEqual(t.hub.invite("dana", ["review"]), "fine-token")    # a token is pasted after `--token`
         a = t.nodes["alice"]
         self.assertEqual(a.http("GET", "/v1/status")["members"]["alice"]["owner"], "alice")
         self.assertNotIn(t.tokens["alice"], t.ws.p("local", "tokens.json").read_text())     # only a hash is kept
