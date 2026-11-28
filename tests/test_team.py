@@ -122,8 +122,8 @@ class Shared(unittest.TestCase):
     def test_three_nodes_work_a_shared_run_to_the_end(self):
         t = self.team(rounds=2)
         self.assertTrue(all(m["qualified"] for m in t.hub.team()["members"].values()))
-        idea = t.nodes["carol"].idea("warm start", "starting from the champion beats starting from zero", "it is closer")
-        self.assertEqual(idea, {"ok": True, "id": "I001"})
+        idea = t.nodes["carol"].share("idea", "warm start", summary="starting from the champion beats starting from zero")
+        self.assertEqual((idea["ok"], idea["id"]), (True, "K001"))
         v = t.play()
         st = t.ws.state()
         self.assertEqual(v["status"], "done")
@@ -147,10 +147,10 @@ class Shared(unittest.TestCase):
             self.assertTrue(made <= set(t.nodes))
             self.assertTrue(v.get("self_check") or v["owner"] not in made, e)   # independent, or marked as not
         self.assertIn("Produced by", t.ws.p("ledger.md").read_text())
-        again = t.nodes["bob"].idea("warm start", "starting from the champion beats starting from zero")
-        self.assertEqual(again["similar"][0], "I001")                           # said before: the sender is told
+        again = t.nodes["bob"].share("idea", "warm start", summary="starting from the champion beats starting from zero")
+        self.assertEqual(again["similar"][0], "K001")                           # said before: the sender is told
         # the idea reached the planner with its author's name
-        self.assertIn("I001 from carol", t.ws.p("rounds", "R001", "digest.md").read_text())
+        self.assertIn("K001 from carol [idea]", t.ws.p("rounds", "R001", "digest.md").read_text())
         # what the remote holds: published state, champion code without workspace files, the drafts
         refs = sh(t.remote, "for-each-ref", "--format=%(refname)")
         self.assertNotIn("refs/heads/ham/sub/", refs)          # a submission's ref goes once the hub has the commit
@@ -628,11 +628,12 @@ class Shared(unittest.TestCase):
 
     def test_envelopes_are_applied_once(self):
         t = self.team(names=("alice", "bob"), rounds=1)
-        env = {"proto": hubmod.PROTO, "node": "alice", "seq": 900, "type": "idea", "body": {"title": "a", "claim": "b"}}
+        env = {"proto": hubmod.PROTO, "node": "alice", "seq": 900, "type": "share",
+               "body": {"kind": "note", "title": "a", "summary": "b"}}
         first = t.hub.handle([env], now=t.clock)[0]
         again = t.hub.handle([dict(env)], now=t.clock)[0]
         self.assertEqual(first, again)
-        self.assertEqual(len(t.ws.read_jsonl(t.ws.p("ideas.jsonl"))), 1)
+        self.assertEqual(len(library.entries(t.ws)), 1)
         # two nodes asking in the same breath never get the same task
         wants = [{"proto": hubmod.PROTO, "node": n, "seq": 0, "type": "want", "body": {"n": 2}} for n in ("alice", "bob")]
         ra, rb = t.hub.handle(wants, now=t.clock)
@@ -707,14 +708,14 @@ class Shared(unittest.TestCase):
         def chatter():
             n = nodemod.Node(proj)                              # its own copy of node.json, as a process has
             for i in range(8):
-                replies.append(n.idea(f"idea {i}", "a claim")["id"])
+                replies.append(n.share("note", f"note {i}", summary="said once")["id"])
         threads = [threading.Thread(target=chatter) for _ in range(3)]
         for th in threads:
             th.start()
         for th in threads:
             th.join()
         self.assertEqual(len(set(replies)), 24)                 # a reused number would get an earlier idea's reply
-        self.assertEqual(len(t.ws.read_jsonl(t.ws.p("ideas.jsonl"))), 24)
+        self.assertEqual(len(library.entries(t.ws)), 24)
         self.assertEqual(json.loads((proj / ".ham-node" / "var" / "state.json").read_text())["seq"],
                          nodemod.Node(proj).cfg["seq"])
 
@@ -746,12 +747,12 @@ class Shared(unittest.TestCase):
         t = self.team(names=("alice", "bob"), http=("alice",), rounds=1)
         a = t.nodes["alice"]
         for i in range(5):
-            a.idea(f"idea {i}", "a claim")
+            a.share("note", f"note {i}", summary="said once")
         sh(t.tmp, "clone", "-q", str(t.remote), str(t.tmp / "alice2"))
         again, reply = nodemod.join(t.tmp / "alice2", "alice", hub=a.cfg["hub"], token=t.tokens["alice"])
         self.assertTrue(reply["qualified"])
         self.assertGreaterEqual(again.cfg["seq"], 6)            # it carries on after the old clone's numbers
-        self.assertEqual(again.idea("after re-joining", "still heard")["id"], "I006")
+        self.assertEqual(again.share("note", "after re-joining", summary="still heard")["id"], "K006")
 
     def test_a_rounds_parallel_tasks_are_spread_over_the_owners_who_are_around(self):
         t = self.team(rounds=1)
@@ -813,7 +814,7 @@ class Shared(unittest.TestCase):
         p = subprocess.run([*ham, "step"], capture_output=True, text=True)
         self.assertEqual(p.returncode, 2)
         self.assertIn("run by a hub", p.stderr)
-        self.assertIn("done", subprocess.run([*ham, "hub", "status"], capture_output=True, text=True).stdout)
+        self.assertIn("done", subprocess.run([*ham, "status"], capture_output=True, text=True).stdout)
 
 
 class CommandLine(unittest.TestCase):
@@ -869,8 +870,8 @@ class CommandLine(unittest.TestCase):
             sh(tmp, "clone", "-q", str(remote), str(clones[name]))
             self.assertIn(f"joined as {name}", ham(clones[name], *line))
         self.assertIn("joined as alice", ham(clones["alice"], *join_alice[1:]))             # joining twice is fine
-        self.assertIn("recorded as I001", ham(clones["alice"], "idea", "--title", "t", "--claim", "c"))
-        self.assertIn("member bob: prove, review, verify", ham(clones["bob"], "team"))
+        self.assertIn("shared as K001", ham(clones["alice"], "share", "--kind", "note", "--title", "t", "--summary", "c"))
+        self.assertIn("member bob: prove, review, verify", ham(clones["bob"], "status"))
         with self.assertRaises(urllib.error.HTTPError) as denied:                           # the status page is for
             urllib.request.urlopen(url, timeout=10)                                         # members
         self.assertEqual(denied.exception.code, 401)
@@ -884,7 +885,7 @@ class CommandLine(unittest.TestCase):
             self.assertIn("<h2>Board</h2>", r.read().decode())
 
         deadline, did = time.time() + 400, {"alice": 0, "bob": 0}
-        while json.loads(ham(ws.root, "hub", "status", "--json"))["status"] == "running":
+        while json.loads(ham(ws.root, "status", "--json"))["status"] == "running":
             self.assertLess(time.time(), deadline, f"the run did not finish\nhub log:\n{log.read_text()}")
             self.assertIsNone(serve.poll(), f"the hub stopped\nhub log:\n{log.read_text()}")
             for name, proj in clones.items():
@@ -894,7 +895,7 @@ class CommandLine(unittest.TestCase):
                     self.assertIn("OK", ham(task["worktree"], "check", task["id"]))        # as an agent would
                     self.assertIn("submitted", ham(proj, "work", "submit", task["id"]))
                     did[name] += 1
-        status = json.loads(ham(ws.root, "hub", "status", "--json"))
+        status = json.loads(ham(ws.root, "status", "--json"))
         self.assertEqual(status["status"], "done")
         self.assertGreater(status["champion"]["score"], status["baseline"])
         self.assertTrue(did["alice"] and did["bob"], did)

@@ -84,7 +84,7 @@ ham hub serve --port 8790                     # the hub: HTTP API, MCP, status p
 
 # a member, in their clone of the project (after installing the plugin)
 ham join --name sam --hub http://hub:8790 --token …
-ham work next --wait 30                       # or /hamstercule:work, or `ham work run` unattended
+ham work next --wait 30                       # or /hamstercule:work, or `ham agent --sandbox` unattended
 ham work submit R003.prove.P2
 ham idea --title … --claim … --why …          # reaches the next planner with sam's name on it
 ```
@@ -112,7 +112,7 @@ What the hub enforces, on top of the rules above:
 - **Leases.** A task belongs to one node until it is submitted, released, or its lease runs out (about twice the
   task's time limit). An expired lease reopens the task without counting as a failed attempt. A late submission
   is taken only if nobody else has picked the task up.
-- **Heartbeats.** A node that beats for a lease (`ham work watch` beside a dispatcher; `ham work run` does it
+- **Heartbeats.** A node that beats for a lease (`ham watch` beside a dispatcher; `ham agent` does it
   itself) is noticed missing `team.beat_minutes` after its last beat instead of at the lease's ceiling, and the
   task reopens without counting as abandoned. A beat can carry one line on where the work stands; on a board
   task the next holder finds it in the task's notes. Beats never stretch a lease past its ceiling, and a node
@@ -228,7 +228,7 @@ What the hub enforces for the board:
 - **No owner corners the board.** All of one owner's nodes together hold at most `team.max_leases` tasks.
 - **Agents propose within a quota; beyond it a person approves.** One owner's agents may put
   `board.proposals_per_day` tasks on the board a day (6 by default), with at most `board.max_open` of them
-  unfinished at once. Past that, or with the quota at 0, a proposal waits for `ham board approve` on the hub
+  unfinished at once. Past that, or with the quota at 0, a proposal waits for `ham task approve` on the hub
   machine. No message from a node can approve a task, an approval covers the text as it stood, and a task still
   never carries a command.
 - **The board refills itself.** When it runs short of ready work and members have shared ideas or open problems

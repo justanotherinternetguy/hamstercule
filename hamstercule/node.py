@@ -50,7 +50,7 @@ class Node:
         self.dir = self.proj / DIR
         self.var = self.dir / "var"     # what changes as the node works; all a sandboxed agent may write here
         self.var.mkdir(exist_ok=True)
-        self.beat_every = 300       # seconds between heartbeats of `ham work run`
+        self.beat_every = 300       # seconds between heartbeats while agents work
         self.box = None             # what headless agents may read and write inside the sandbox, when asked for
         self.load()
 
@@ -109,7 +109,7 @@ class Node:
         while True:
             git(self.proj, "fetch", "-q", "--no-tags", self.cfg["remote"], "+refs/heads/ham/state:refs/ham/state",
                 "+refs/heads/ham/champion:refs/ham/champion", "+refs/heads/ham/draft/*:refs/ham/draft/*",
-                "+refs/heads/ham/main*:refs/ham/main*", "+refs/heads/ham/try/*:refs/ham/try/*", check=False, timeout=NET)
+                "+refs/heads/ham/main:refs/ham/main", "+refs/heads/ham/try/*:refs/ham/try/*", check=False, timeout=NET)
             if rev(self.proj, "refs/ham/state") is None:
                 raise HamError(f"no shared run on remote {self.cfg['remote']!r} (ham/state is missing): "
                                "has the hub run `ham hub init`, and can you fetch from the remote?")
@@ -123,13 +123,6 @@ class Node:
                 raise HamError(f"the hub has not published what it told this node about within {wait}s (it is at "
                                f"generation {have}, the task needs {gen}): is the hub able to push to the remote?")
             time.sleep(0.5)
-
-    def state_json(self, rel, default=None):
-        out = git(self.proj, "show", f"refs/ham/state:{WS}/{rel}", check=False)
-        try:
-            return json.loads(out)
-        except ValueError:
-            return default
 
     def materialise(self, dest, clean=False) -> Workspace:
         """Unpack the hub's published workspace into dest/.hamstercule and open it."""
@@ -401,44 +394,6 @@ class Node:
         git(self.proj, "worktree", "remove", "--force", str(wt), check=False)
         (self.var / f"hook.{tid}").unlink(missing_ok=True)
 
-    def run(self, agent=None, max_tasks=0, out=print, wait=0) -> int:
-        """Unattended loop: take a task, run it with an agent, submit. Stops when the hub has had nothing for this
-        node for `wait` seconds, or the run is over."""
-        done = 0
-        while not max_tasks or done < max_tasks:
-            got = self.next(1, wait)
-            if not got["tasks"]:
-                out(f"nothing to do: {got['reason']}")
-                break
-            t = got["tasks"][0]
-            out(f"{t['id']} ({t['role']}) in {t['worktree']}")
-            stop = threading.Event()
-
-            def beater():           # this process outlives its agent, so it can vouch for the machine
-                while not stop.wait(self.beat_every):
-                    try:
-                        self.beat(t["id"])
-                    except HamError:
-                        pass
-            if agent is None:
-                self.beat(t["id"])
-                threading.Thread(target=beater, daemon=True).start()
-            try:
-                for attempt in (1, 2):
-                    (agent or self.headless)(t)
-                    res = self.submit(t["id"])      # on invalid output it appends the problems to the prompt file
-                    if res.get("ok") or not res.get("problems") or attempt == 2:
-                        break
-            finally:
-                stop.set()
-            if not res.get("ok"):
-                out(f"  could not submit: {res.get('error')} {res.get('problems', '')}")
-                self.release(t["id"])
-            else:
-                out("  submitted" + (" (waiting for the hub to pick it up)" if res.get("pending") else ""))
-            done += 1
-        return done
-
     def serve(self, parallel=2, agent=None, out=print, stop=None, idle=None) -> int:
         """A standing agent: take work the moment it opens, run each task as its own agent, hand it in, keep
         going. It waits on the hub when there is nothing to do and does not quit, so the board is worked without
@@ -650,8 +605,6 @@ class Node:
     def post(self, title, body="", kind="do", check=None, deps=()) -> dict:
         return self.send("post", {"title": title, "body": body, "kind": kind, "check": check, "deps": list(deps)})
 
-    def idea(self, title, claim, why="", kind="direction", evidence="") -> dict:
-        return self.send("idea", {"title": title, "claim": claim, "why": why, "kind": kind, "evidence": evidence})
 
 
 def describe(e) -> str:
@@ -678,7 +631,7 @@ def describe(e) -> str:
             "task_reopened": "was reopened", "task_rereview": "goes back to review: " + str(e.get("why", "")),
             "task_failed": "failed: " + "; ".join(e.get("problems", []))[:300],
             "submitted": f"was handed in by {who}", "task_approved": "was approved and is on the board",
-            "task_posted": f"was proposed by {who} and waits for approval (`ham board approve {task}`)",
+            "task_posted": f"was proposed by {who} and waits for approval (`ham task approve {task}`)",
             "lease_expired": f"is no longer held by {who}: the lease ran out"}.get(k)
     if said:
         return f"{task} {said}"

@@ -46,7 +46,7 @@ def status_json(hub) -> dict:
                         for n, m in team["members"].items()},
             "board": board.rows(ws, board.load(ws)),
             "directions": list(ws.directions().values()), "ledger": len(ws.ledger()),
-            "ideas": ws.read_jsonl(ws.p("ideas.jsonl"))[-20:],
+            "library": [e for e in library.entries(ws) if e["status"] == "open"][-20:],
             "attempts": [{k: e.get(k) for k in ("round", "slot", "direction", "status", "gate_score", "node", "champion")}
                          for e in ws.record()[-30:]]}
 
@@ -83,8 +83,8 @@ def status_html(hub) -> str:
         rows(s["directions"], ["id", "status", "title", "claim", "source"]), "</table>",
         "<h2>Recent attempts</h2><table>", head(["round", "slot", "direction", "status", "gate score", "node"]),
         rows(reversed(s["attempts"]), ["round", "slot", "direction", "status", "gate_score", "node"]), "</table>",
-        "<h2>Ideas</h2><table>", head(["id", "from", "kind", "title", "claim"]),
-        rows(reversed(s["ideas"]), ["id", "node", "kind", "title", "claim"]), "</table>",
+        "<h2>Library</h2><table>", head(["id", "from", "kind", "title", "summary"]),
+        rows(reversed(s["library"]), ["id", "by", "kind", "title", "summary"]), "</table>",
     ]
     return "".join(parts)
 

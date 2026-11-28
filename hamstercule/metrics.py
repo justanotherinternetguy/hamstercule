@@ -39,7 +39,7 @@ def compute(ws) -> dict:
                   "already_present" if "already there" in " ".join(e.get("why", [])) else "other" for e in back)
     reviews = [e for e in ev if e["event"] == "task_reviewed"]
     rejected = sum(1 for e in reviews if e.get("verdict") != "accept")
-    st = board.load(ws) if board.exists(ws) else {"items": {}}
+    st = board.load(ws)
     self_reviews = sum(1 for x in st["items"].values() for r in x.get("reviews", []) if r.get("self_check"))
     attempts = n["task_completed"] + len(back) + rejected
     out["board"] = {"posted": n["task_posted"], "completed": n["task_completed"],

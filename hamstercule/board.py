@@ -36,10 +36,6 @@ HERE = Path(__file__).resolve().parent
 
 # --------------------------------------------------------------------------- state
 
-def exists(ws) -> bool:
-    return ws.p("board", "state.json").exists()
-
-
 def load(ws) -> dict:
     st = ws.read_json(ws.p("board", "state.json")) or {"version": 1, "tasks": {}, "items": {}, "blocked": ""}
     st.setdefault("tasks", {})

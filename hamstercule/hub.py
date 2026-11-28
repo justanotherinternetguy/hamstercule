@@ -18,10 +18,8 @@ import json
 import os
 import re
 import secrets
-import subprocess
 import threading
 import time
-from pathlib import Path
 
 from . import board, engine, flows, library, messages
 from .gitio import CHAMPION, IDENT, NET, STATE, git, git_rc, rev, strip_workspace  # noqa: F401  (re-exported)
@@ -76,7 +74,7 @@ def log_line(e) -> str | None:
         "lease_expired": f"{task} is open again: {who} " + ("went silent" if e.get("lapsed") else "let the lease run out"),
         "task_failed": f"{task} FAILED: " + "; ".join(map(str, e.get("problems", [])))[:300],
         "task_sent_back": f"{task} sent back: " + "; ".join(map(str, e.get("why", [])))[:300],
-        "task_posted": f"{task} posted by {who}" + ("" if e.get("approved") else ", waiting for `ham board approve`"),
+        "task_posted": f"{task} posted by {who}" + ("" if e.get("approved") else ", waiting for `ham task approve`"),
         "task_reviewed": f"{task} reviewed by {who}: {e.get('verdict')}",
         "task_completed": f"{task} completed" + (f", landed as {str(e.get('commit'))[:8]}" if e.get("commit") else ""),
         "task_asked": f"{task} waits for a person: {who} asked a question (`ham task show {task}`)",
@@ -202,8 +200,7 @@ class Hub:
         return len(tokens) - len(keep)
 
     def tokens(self) -> dict:
-        raw = self.ws.read_json(self.ws.p("local", "tokens.json"), {})
-        return {h: r if isinstance(r, dict) else {"member": r, "created": 0, "expires": None} for h, r in raw.items()}
+        return self.ws.read_json(self.ws.p("local", "tokens.json"), {})
 
     def reachable(self, now) -> set:
         """Members who still hold a token that works: only they can turn up for a task."""
@@ -222,9 +219,6 @@ class Hub:
         if rec.get("expires") and rec["expires"] < self.clock():
             return None, f"the token of {rec['member']} has expired: ask the hub's owner to invite you again"
         return rec["member"], None
-
-    def node_for_token(self, token):
-        return self.token_member(token)[0]
 
     def seen(self, node=None, now=None) -> dict:
         """When each node was last heard from. Kept out of the published state: it changes with every request."""
@@ -299,7 +293,7 @@ class Hub:
             deadline = beat["until"] if beat else rec["until"]
             if deadline >= now:
                 continue
-            lapsed = bool(beat) and now <= rec.get("hard", rec["until"])
+            lapsed = bool(beat) and now <= rec["until"]
             rec.update(state="open", last_node=rec["node"], node=None, expiries=rec["expiries"] + (0 if lapsed else 1))
             self.ws.event("lease_expired", task=tid, node=rec["last_node"], lapsed=lapsed)
             if beat and beat.get("note"):
@@ -327,7 +321,7 @@ class Hub:
         me = team["members"].get(member) or {}
         mine = me.get("owner") or member
         kin = {n for n, m in team["members"].items() if (m.get("owner") or n) == mine} | {member}
-        st = board.load(self.ws) if board.exists(self.ws) else None
+        st = board.load(self.ws)
         threads = set(messages.mine(self.ws, st, team, member))
         out = []
         for n, e in enumerate(log[since:], since + 1):
@@ -349,7 +343,7 @@ class Hub:
     def notes(self, member, tid, since) -> dict:
         """Notes on the thread of a board task, after the first `since`, leaving out the asker's own."""
         item = str(tid).split(".")[0]
-        st = board.load(self.ws) if board.exists(self.ws) else {"items": {}}
+        st = board.load(self.ws)
         if item not in st["items"]:
             return {"notes": [], "next": 0}
         team = self.team()
@@ -396,7 +390,7 @@ class Hub:
         got = body.get("hashes") or {}
         wrong = sorted(p for p, sha in want.items() if got.get(p) != sha)
         member = turn.team["members"][node]
-        member.update(qualified=not wrong, agent=body.get("agent"), registered=now)
+        member.update(qualified=not wrong, agent=body.get("agent"))
         return {"ok": True, "qualified": not wrong, "mismatched": wrong[:20], "roles": member["roles"]}
 
     def on_want(self, turn, node, body, now):
@@ -428,7 +422,7 @@ class Hub:
                 if group:
                     twins.add(group)
                 rec.update(state="leased", node=node, lease=secrets.token_hex(4), until=now + self.ttl(rec),
-                           hard=now + self.ttl(rec), base=flow.base(self, st, tid, rec),
+                           base=flow.base(self, st, tid, rec),
                            self_check=self.owner(turn.team, node) in self.judged(st, turn.team, rec))
                 self.ws.event("leased", task=tid, node=node)
                 held.append(tid)
@@ -470,22 +464,6 @@ class Hub:
         flow.accepted(self, task, sha)
         self.ws.event("submitted", task=tid, node=node, sha=sha)
         return {"ok": True}
-
-    def on_idea(self, turn, node, body, now):
-        if not (body.get("title") and body.get("claim")):
-            return {"ok": False, "error": "an idea needs a title and a claim"}
-        import difflib
-        ideas = self.ws.read_jsonl(self.ws.p("ideas.jsonl"))
-        said = f"{body['title']} {body['claim']}".lower()
-        near = [i["id"] for i in ideas if difflib.SequenceMatcher(
-            None, said, f"{i['title']} {i['claim']}".lower()).ratio() > 0.8]
-        near += [d["id"] for d in self.ws.directions().values() if difflib.SequenceMatcher(
-            None, body["claim"].lower(), str(d.get("claim", "")).lower()).ratio() > 0.8]
-        iid = engine.next_id("I", [i["id"] for i in ideas])
-        self.ws.append_jsonl(self.ws.p("ideas.jsonl"), {
-            "id": iid, "node": node, "kind": body.get("kind") or "direction", "title": body["title"],
-            "claim": body["claim"], "why": body.get("why", ""), "evidence": body.get("evidence", ""), "t": now})
-        return {"ok": True, "id": iid, **({"similar": near} if near else {})}
 
     def on_post(self, turn, node, body, now):
         """A member puts a task on the board. Without the `post` role it waits for a person to approve it."""
@@ -566,7 +544,7 @@ class Hub:
             return {"ok": False, "error": "no such lease any more"}
         live = self.live()
         old = live.get(body["task"]) if (live.get(body["task"]) or {}).get("lease") == rec["lease"] else {}
-        until = min(rec.get("hard", rec["until"]), now + self.cfg("beat_minutes") * 60)
+        until = min(rec["until"], now + self.cfg("beat_minutes") * 60)
         live[body["task"]] = {"lease": rec["lease"], "until": until, "t": now, "node": node,
                               "note": str(body.get("note") or old.get("note") or "")[:500]}
         self.ws.write_json(self.ws.p("local", "live.json"), live)
@@ -841,8 +819,6 @@ def init(root, remote="origin", base="HEAD") -> Hub:
                 strip_workspace(ws.root, sha, None, "code at the start of the shared run", ws.p("local", "index")))
         if rev(ws.root, board.MAIN) is None:        # the board's integration branch starts from the same code
             git(ws.root, "update-ref", board.MAIN, rev(ws.root, CHAMPION))
-        if not board.exists(ws):
-            board.save(ws, board.load(ws))
         hub = Hub(root)
         hub.publish()
     ws.event("team_init", remote=remote, base=sha)

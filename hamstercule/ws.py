@@ -32,7 +32,7 @@ DEFAULTS = {
              "solo_fallback_minutes": 30, "unclaimed_halt_hours": 48, "max_file_mb": 20, "poll_seconds": 30,
              "setup_cmd": "", "token_days": 30, "beat_minutes": 15, "messages_per_hour": 30, "max_leases": 4,
              "public_status": False, "publish_seconds": 2, "spread_seconds": 15},
-    "board": {"reviewers": 1, "do_minutes": 45, "research_minutes": 30, "review_minutes": 20, "retries": 2,
+    "board": {"do_minutes": 45, "research_minutes": 30, "review_minutes": 20, "retries": 2,
               "check_timeout": 900, "checks": {}, "proposals_per_day": 6, "max_open": 8, "triage": True,
               "min_ready": 2, "triage_minutes": 30, "triage_max": 5, "max_rework": 3},
     "runner": {"wrap": ""},
@@ -217,10 +217,7 @@ class Workspace:
         st = self.read_json(self.p("state.json"))
         if st is None:
             raise HamError("state.json is missing or corrupt; restore it from git")
-        table = self.tasks()
-        for tid, rec in (st.pop("tasks", None) or {}).items():      # a run from before the tables were one
-            table.setdefault(tid, rec)
-        st["tasks"] = table
+        st["tasks"] = self.tasks()
         return st
 
     def save_state(self, st):

@@ -52,12 +52,12 @@ verifier_minutes = 20
 # lease_slack = 2.0            # a lease lasts this many times the role's time limit (never under lease_floor_minutes)
 # lease_floor_minutes = 30
 # max_expiries = 3             # a task abandoned this many times is failed
-# beat_minutes = 15            # once a node has sent a heartbeat for a lease (`ham work watch`, `ham work run`),
+# beat_minutes = 15            # once a node has sent a heartbeat for a lease (`ham watch`, `ham agent`),
 #                              # the lease lapses this long after the last one, without counting as abandoned
 # max_file_mb = 20             # largest file a submission may carry
 # publish_seconds = 2          # `ham hub serve` commits and pushes the state this long after a change, in the
 #                              # background; requests themselves never wait for git
-# poll_seconds = 30            # how often `ham hub serve` reads the git bus
+# poll_seconds = 30            # how often `ham hub serve` lets the clock act (leases running out)
 # setup_cmd = ""               # run in a member's clone when they join (fetch data, build)
 # max_leases = 4               # tasks all of one owner's nodes may hold at once
 # spread_seconds = 15          # a round's parallel tasks (two drafts, two briefings) go to different owners when
@@ -76,7 +76,7 @@ verifier_minutes = 20
 # max_rework = 3               # a task rejected or failing its check this many times in a row waits for a person
 # check_timeout = 900          # seconds
 # proposals_per_day = 6        # tasks one owner's agents may put on the board a day without a person approving
-#                              # each; beyond that, and at 0, a proposal waits for `ham board approve`
+#                              # each; beyond that, and at 0, a proposal waits for `ham task approve`
 # max_open = 8                 # ... and never more than this many of that owner's proposals unfinished at once
 # triage = true                # when the board runs short and members have shared ideas or open problems, the hub
 #                              # posts a task for an agent to turn them into tasks
@@ -97,7 +97,7 @@ verifier_minutes = 20
 # wrap = "sh -c {cmd}"         # no sandbox: only when every member is trusted with this machine
 
 [drive]
-# Unattended agents (`ham agent`, `ham work run`, `ham drive`) run every task as a headless `claude -p` with these
+# Unattended agents (`ham agent`) run every task as a headless `claude -p` with these
 # flags. A task's agent has to run commands (the evaluator, `ham check`, its own experiments), and nobody is there
 # to approve them. As shipped, `acceptEdits` lets it edit files and refuses every command. Two ways to change that:
 #   - On a member's machine: `ham agent --sandbox`. Each agent then runs inside bubblewrap with no permission

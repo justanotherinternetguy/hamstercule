@@ -37,11 +37,11 @@ Give this file to your agent, or follow it yourself. It takes about ten minutes.
        ... the agent reads the prompt file and does what it says, inside that worktree ...
        ham work submit <task>   # validates, commits what the task may write, pushes it, tells the hub
 
-   `ham work run --wait 60` does the same unattended with `claude -p`.
-5. Have an idea for the run? `ham idea --title "..." --claim "..." --why "..."` (or `/hamstercule:idea`). Planners
-   see every idea, with your name on it.
+   `ham agent --sandbox` does the same unattended, each task as its own `claude -p`.
+5. Have an idea, a paper or an open problem for the run? `ham share --kind idea --title "..." --summary "..."`
+   (or `/hamstercule:library`). Every agent sees it in the library, and planners can adopt it, with your name on it.
 
-Your roles: {roles}. `ham team` shows the run. Rules of the run are in `.hamstercule/problem.md` of every task
+Your roles: {roles}. `ham status` shows the run. Rules of the run are in `.hamstercule/problem.md` of every task
 worktree: read them once.
 
 No clone, or only reviewing and answering questions? Any MCP client can connect instead of steps 1 to 4:
@@ -132,7 +132,7 @@ def cmd_doctor(args):
         say("FAIL", "round.isolation = worktree needs a git repository")
     from . import drive
     if not drive.can_run_commands(cfg["drive"]["args"]):
-        say("WARN", "unattended agents (`ham agent`, `ham work run`, `ham drive`): " + drive.UNATTENDED)
+        say("WARN", "unattended agents (`ham agent`): " + drive.UNATTENDED)
     if not shutil.which(str(cfg["drive"]["claude"]).split()[0]):
         say("WARN", f"`{cfg['drive']['claude']}` is not on PATH; `ham drive` will not work (in-session use still will)")
     print("ready" if not bad else f"{bad} problem(s) to fix")
@@ -217,13 +217,28 @@ def cmd_score(args):
 
 
 def cmd_status(args):
-    ws = _ws(args)
-    st = ws.state()
-    if args.json:
-        print(json.dumps({**engine.view(ws, st), "champion": st.get("champion"), "budget": engine.budget(ws, st),
-                          "stall": st["stall"], "failed": st["failed"]}))
+    """Where the run stands: from the workspace itself, or in a joined clone from what the hub last published."""
+    from . import httpd, hub as hubmod, node as nodemod
+    try:
+        n = nodemod.Node(nodemod.find_node(args.C))
+    except HamError:
+        n = None
+    if n:
+        n.sync()
+        ws = n.materialise(n.dir / "state")
     else:
-        print(render.status_text(ws, st))
+        ws = _ws(args)
+    st, team = ws.state(), ws.team()
+    if args.json:
+        print(json.dumps(httpd.status_json(hubmod.Hub(ws.root)) if team and not n else
+                         {**engine.view(ws, st), "champion": st.get("champion"), "budget": engine.budget(ws, st),
+                          "stall": st["stall"], "failed": st["failed"]}))
+        return
+    print(render.status_text(ws, st))
+    for name, m in (team or {}).get("members", {}).items():
+        print(f"  member {name}: {', '.join(m['roles'])}"
+              + (f", owner {m['owner']}" if m.get("owner", name) != name else "")
+              + ("" if m.get("qualified") else " (not qualified yet)"))
 
 
 def cmd_record(args):
@@ -352,8 +367,6 @@ def cmd_hub(args):
             print(f"  {w['id']} ({w['role']}): {w['state']}" + (f" by {w['node']}" if w["node"] else ""))
     elif args.action == "serve":
         httpd.serve(h, args.host, args.port, args.every)
-    elif args.action == "status":
-        print(json.dumps(httpd.status_json(h), indent=1) if args.json else render.status_text(h.ws, h.ws.state()))
     return 0
 
 
@@ -415,12 +428,6 @@ def cmd_work(args):
         if not reply.get("ok"):
             raise HamError(reply.get("error", "the hub refused"))
         print(f"asked; {args.task} now waits for a person's answer and is no longer yours. Stop working on it.")
-    elif args.action == "run":
-        warn = n.unattended(args.sandbox, args.bind or [])
-        if warn:
-            print(f"WARNING: {warn}", flush=True)
-        done = n.run(max_tasks=args.max, wait=args.wait * 60)
-        print(f"{done} task(s) done")
     return 0
 
 
@@ -454,8 +461,6 @@ def _hub_only(where, what):
 
 def cmd_task(args):
     where, x, ws = _board_view(args)
-    if not board.exists(ws):
-        raise HamError("this shared run has no task board (it was shared before boards existed: `ham hub init` again)")
     a = args.action
     if a == "add":
         if not args.title:
@@ -477,7 +482,7 @@ def cmd_task(args):
                 state = st["items"][tid]["state"]
             x.handle([])
         print(f"{tid} is on the board" if state == "open" else
-              f"{tid} is proposed: a person approves it on the hub machine with `ham board approve {tid}`")
+              f"{tid} is proposed: a person approves it on the hub machine with `ham task approve {tid}`")
         if near:
             print(f"note: similar task(s) already there: {', '.join(near)}")
         return 0
@@ -518,7 +523,12 @@ def cmd_task(args):
     _hub_only(where, f"`ham task {a}`")
     with ws.lock():
         st = board.load(ws)
-        if a == "answer":
+        if a == "approve":
+            d = board.descriptor(ws, args.task) or {}
+            mark = board.approve(ws, st, args.task)
+            board.save(ws, st)
+            print(f"approved {args.task} ({d.get('title')}), as its text stands now [{mark}]")
+        elif a == "answer":
             if not args.text:
                 raise HamError('usage: ham task answer TASK --text "the answer"')
             board.answer(ws, st, args.task, args.text, "human", x.clock())
@@ -555,7 +565,7 @@ def cmd_msg(args):
         return 0
     ws = x.ws
     with ws.lock():
-        items = board.load(ws)["items"] if board.exists(ws) else {}
+        items = board.load(ws)["items"]
         thread, why = messages.address(args.to, items, x.team())
         if thread is None:
             raise HamError(why)
@@ -741,49 +751,6 @@ def cmd_hook(args):
     return 0
 
 
-def cmd_board(args):
-    where, x, ws = _board_view(args)
-    if args.action == "approve":
-        _hub_only(where, "approving a task")
-        if not args.task:
-            raise HamError("usage: ham board approve TASK")
-        with ws.lock():
-            st = board.load(ws)
-            d = board.descriptor(ws, args.task) or {}
-            mark = board.approve(ws, st, args.task)
-            board.save(ws, st)
-        x.handle([])
-        print(f"approved {args.task} ({d.get('title')}), as its text stands now [{mark}]")
-        return 0
-    print(board.text(ws, board.load(ws)) if board.exists(ws) else "this shared run has no task board")
-    return 0
-
-
-def cmd_idea(args):
-    from . import node as nodemod
-    n = nodemod.Node(nodemod.find_node(args.C))
-    reply = n.idea(args.title, args.claim, args.why or "", args.kind, args.evidence or "")
-    if reply.get("ok"):
-        print(f"recorded as {reply['id']}; planners will see it in the next digest")
-    else:
-        raise HamError(reply.get("error", "the hub refused the idea"))
-
-
-def cmd_team(args):
-    from . import node as nodemod
-    n = nodemod.Node(nodemod.find_node(args.C))
-    n.sync()
-    ws = n.materialise(n.dir / "state")
-    st, team = ws.state(), ws.team()
-    print(render.status_text(ws, st))
-    for tid, r in sorted(st.get("tasks", {}).items()):
-        print(f"  {tid} ({r['role']}): {r['state']}" + (f" by {r['node']}" if r.get("node") else ""))
-    for name, m in team["members"].items():
-        print(f"  member {name}: {', '.join(m['roles'])}"
-              + (f", owner {m['owner']}" if m.get("owner", name) != name else "")
-              + ("" if m.get("qualified") else " (not qualified yet)"))
-
-
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="ham", description="Hamstercule: multi-agent prove-verify rounds with a verified ledger")
     ap.add_argument("-C", metavar="DIR", help="repository root (default: search upward for .hamstercule/)")
@@ -842,7 +809,7 @@ def main(argv=None) -> int:
         ).add_argument("--json", action="store_true")
 
     p = add("hub", cmd_hub, "run a shared run: init | invite NAME | revoke NAME | cycle | serve | status")
-    p.add_argument("action", choices=("init", "invite", "revoke", "cycle", "serve", "status"))
+    p.add_argument("action", choices=("init", "invite", "revoke", "cycle", "serve"))
     p.add_argument("name", nargs="?")
     p.add_argument("--remote", default="origin", help="init: the git remote every member can reach")
     p.add_argument("--base", default="HEAD", help="init: the commit whose code the run starts from")
@@ -865,25 +832,17 @@ def main(argv=None) -> int:
     p.add_argument("--hub", help="the hub's HTTP address (in your invitation)")
     p.add_argument("--token")
     p = add("work", cmd_work, "do tasks of a shared run: next | submit TASK | release TASK | ask TASK QUESTION | "
-                              "beat [TASK [NOTE]] | run")
-    p.add_argument("action", choices=("next", "submit", "release", "ask", "beat", "run"))
+                              "beat [TASK [NOTE]]")
+    p.add_argument("action", choices=("next", "submit", "release", "ask", "beat"))
     p.add_argument("task", nargs="?")
     p.add_argument("text", nargs="?", help="ask: the question for a person.  beat: one line on where the work stands")
     p.add_argument("-n", type=int, default=1, help="next: how many tasks to hold at once")
-    p.add_argument("--max", type=int, default=0, help="run: stop after this many tasks")
-    sandbox_flags(p)
     p.add_argument("--wait", type=float, default=0, metavar="MINUTES",
-                   help="next, run: wait this long for a task to open up before giving up (default: do not wait)")
+                   help="next: wait this long for a task to open up before giving up (default: do not wait)")
     p.add_argument("--json", action="store_true")
-    p = add("idea", cmd_idea, "propose a direction, a literature note or a candidate fact to the shared run")
-    p.add_argument("--title", required=True)
-    p.add_argument("--claim", required=True)
-    p.add_argument("--why")
-    p.add_argument("--evidence")
-    p.add_argument("--kind", choices=("direction", "literature", "fact"), default="direction")
-    add("team", cmd_team, "show the shared run from a node")
-    p = add("task", cmd_task, "the shared task board: add | list | show TASK | answer TASK | cancel TASK | reopen TASK")
-    p.add_argument("action", choices=("add", "list", "show", "answer", "cancel", "reopen"))
+    p = add("task", cmd_task, "the shared task board: add | list | show TASK | approve TASK | answer TASK | "
+                              "cancel TASK | reopen TASK (approve, answer, cancel, reopen: on the hub machine)")
+    p.add_argument("action", choices=("add", "list", "show", "approve", "answer", "cancel", "reopen"))
     p.add_argument("task", nargs="?")
     p.add_argument("--title")
     p.add_argument("--body", help="add: what is wanted, and how one would tell it is done")
@@ -931,9 +890,6 @@ def main(argv=None) -> int:
     p = add("inbox", cmd_inbox, "what others have written since you last looked")
     p.add_argument("--peek", action="store_true", help="show without marking as read")
     p.add_argument("--json", action="store_true")
-    p = add("board", cmd_board, "the board as a whole: status | approve TASK (on the hub machine)")
-    p.add_argument("action", choices=("status", "approve"), nargs="?", default="status")
-    p.add_argument("task", nargs="?")
 
     args = ap.parse_args(argv)
     try:

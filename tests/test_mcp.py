@@ -207,7 +207,6 @@ class Mcp(unittest.TestCase):
         self.assertEqual((e.exception.code, e.exception.headers.get("Allow")), (405, "POST"))
         e.exception.close()
         self.assertEqual(len(t.ws.read_json(t.ws.p("local", "tokens.json"))), 2)
-        self.assertTrue(board.exists(t.ws))
 
 
 if __name__ == "__main__":

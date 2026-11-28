@@ -644,10 +644,6 @@ def run_gates(ws, todo):
                      **({} if res.get("ok") else {"error": str(res.get("error", ""))[:300]}))
 
 
-def exit_prove(ws, st):
-    return None
-
-
 def exit_verify(ws, st):
     """Decide acceptance, update the champion, write the record."""
     r, rd, R = st["round"], rdir(ws, st["round"]), rid(st["round"])
@@ -725,10 +721,6 @@ def exit_verify(ws, st):
         ws.append_jsonl(ws.p("record.jsonl"), e)
     ws.write_json(rd / "results.json", entries)
     ws.write_text(ws.p("record.md"), render.record_md(ws))
-    return None
-
-
-def exit_audit(ws, st):
     return None
 
 
@@ -894,9 +886,8 @@ def exit_final_audit(ws, st):
     return None
 
 
-EXIT = {"survey": lambda ws, st: exit_reviews(ws, st), "plan": exit_plan,
-        "literature": lambda ws, st: exit_reviews(ws, st), "brief": exit_brief, "prove": exit_prove,
-        "verify": exit_verify, "audit": exit_audit, "ledger_verify": exit_ledger_verify, "advise": exit_advise,
+EXIT = {"survey": exit_reviews, "plan": exit_plan, "literature": exit_reviews, "brief": exit_brief,     # a phase
+        "verify": exit_verify, "ledger_verify": exit_ledger_verify, "advise": exit_advise,     # not here just ends
         "compare": exit_compare, "write": exit_write, "final_audit": exit_final_audit}
 
 
@@ -1099,7 +1090,7 @@ def _step_locked(ws, peek, settle, now):
             if todo:
                 ws.save_state(st)
                 return todo
-        nxt = EXIT[phase](ws, st)
+        nxt = EXIT[phase](ws, st) if phase in EXIT else None
         if st["status"] == "running":
             if nxt is None:
                 order = ROUND_PHASES if phase in ROUND_PHASES else FINAL_PHASES

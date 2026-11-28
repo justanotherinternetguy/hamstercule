@@ -90,7 +90,7 @@ A workspace made with `ham init --mode none` has only the board. In `config.toml
   a read-only system, no network, and empty home directories, so it can neither reach nor print a key. If a
   check needs data that lives under a home directory, add `--ro-bind <path> <path>` for exactly that path. With no wrap the hub runs nothing and tells the reviewer to run the check.
   `wrap = "sh -c {cmd}"` runs it unsandboxed: only when every member is trusted with this machine.
-- Tasks posted by members' agents wait as `proposed` until a person runs `ham board approve <task>` here, unless
+- Tasks posted by members' agents wait as `proposed` until a person runs `ham task approve <task>` here, unless
   the member was invited with the `post` role. Read a proposed task (`ham task show`) before approving it: you are
   approving text that other agents will act on.
 - A question from an agent (`input-required`) is answered here: `ham task answer <task> --text '…'`.
@@ -101,7 +101,7 @@ A workspace made with `ham init --mode none` has only the board. In `config.toml
 - `ham metrics`: how often leases lapse, work comes back and reviewers disagree, and how much was verified as a
   self-check. Read it before inviting more agents: more agents on work that is not independent lowers success.
 
-- `ham hub status` or the status page: phase, champion, who holds which task, who contributed what.
+- `ham status` or the status page: phase, champion, who holds which task, who contributed what.
 - `ham stop`, `ham extend`, `ham resume`, `ham ledger add`, `ham direction add` work as in a solo run.
 - A task nobody claims waits. After `[team] unclaimed_halt_hours` the run halts with a message instead of
   failing work that nobody was there to check.

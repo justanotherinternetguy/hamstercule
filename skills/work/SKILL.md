@@ -16,7 +16,7 @@ Arguments: `$ARGUMENTS` (`tasks N`: stop after N tasks; `parallel N`: hold up to
 
 ## Before the first task
 
-Run `ham team`. If it says this is not a joined project, use the `hamstercule:join` skill. If the run is `done` or
+Run `ham status`. If it says this is not a joined project, use the `hamstercule:join` skill. If the run is `done` or
 `halted`, tell the user what it says and stop.
 
 ## The loop
@@ -61,7 +61,7 @@ When it prints `open for this node`, go to step 1 at once instead of waiting out
      waits for an answer on the hub and is no longer held here. Tell the user the question (`ham task show <task>`
      prints it); do not answer it yourself and do not restart the task.
 5. Go to 1. Give the user a one-line update now and then: what was submitted, what the run's phase and champion
-   are (`ham team`).
+   are (`ham status`).
 
 A lease lasts about twice the time the task is expected to take. If an agent is still running near `until`, let it
 finish and submit anyway: the hub accepts a late submission as long as nobody else has taken the task.
@@ -99,4 +99,4 @@ agent runs with no permission prompts inside a sandbox that can write only to th
 directory; say that to the user before starting it, and that the agents still have the network. Without it the
 agents use the flags under `[drive]` in the run's `config.toml`, which as shipped refuse every command.
 Offer it when the user wants the board worked while they are away (`deploy/ham-node@.service` keeps it running).
-`ham work run --wait 60` is the one-at-a-time version that stops when nothing has opened for an hour.
+`ham agent --parallel 1 --idle 60` is the one-at-a-time version that stops when nothing has opened for an hour.

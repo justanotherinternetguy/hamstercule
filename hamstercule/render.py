@@ -91,7 +91,7 @@ def prompt(ws, st, t, errors) -> str:
         values[f"standing_{role}"] = ws.standing(role)
     values.update(EXTRA.get(t.role, lambda *a: {})(ws, st, t, values))
     values["other_code"] = other_code(ws)
-    body = fill((HERE / "prompts" / f"{TEMPLATE.get(t.role, t.role)}.md").read_text(), values)
+    body = fill((HERE / "prompts" / f"{t.role}.md").read_text(), values)
     text = fill((HERE / "prompts" / "_frame.md").read_text(), {**values, "body": body})
     if errors:
         text += ("\n\n## This is a retry\n\nA previous attempt at this task left output the harness could not accept:\n\n"
@@ -236,7 +236,6 @@ def _final_auditor(ws, st, t, v):
     return {"report": t.ctx["report"], "selected": st.get("selected") or "none"}
 
 
-TEMPLATE = {}
 EXTRA = {"prover": _prover, "summarizer": _summarizer, "verifier": _verifier, "panel": _panel, "auditor": _auditor,
          "ledger_verifier": _ledger_verifier, "advisor": _advisor, "planner": _planner, "reviewer": _reviewer,
          "comparator": _comparator, "writer": _writer, "final_auditor": _final_auditor}
@@ -376,16 +375,6 @@ def digest(ws, st) -> str:
     out += ["", "## Process advice from the advisor", "", st.get("advice") or "None yet.", "",
             "## Where to read more", "", f"- Record of every attempt: `{ws.p('record.md')}`",
             f"- Last round's summary: `{ws.p('rounds', rid(r - 1), 'summary.md')}`" if r > 1 else "- (first round)"]
-    ideas = ws.read_jsonl(ws.p("ideas.jsonl"))
-    if ideas:
-        out += ["", "## Ideas from team members", "",
-                "Submitted by people or their agents. Unverified. Adopt one as a direction with "
-                "`source: idea:<id>`; the full text is in `" + str(ws.p("ideas.jsonl")) + "`.", ""]
-        adopted = " ".join(d.get("source", "") for d in dirs.values())
-        for i in ideas[-20:]:
-            mark = " (already adopted)" if f"idea:{i['id']}" in adopted else ""
-            out.append(f"- {i['id']} from {i['node']} [{i.get('kind', 'direction')}]{mark}: "
-                       f"{clip(i.get('title'), 100)}: {clip(i.get('claim'), 300)}")
     from . import library
     shared = [e for e in library.entries(ws) if e["status"] == "open" and e["kind"] != "note"]
     if shared:
@@ -504,10 +493,7 @@ def status_text(ws, st) -> str:
         out.append(outcome(ws, st))
     if st["failed"]:
         out.append(f"Tasks that never produced acceptable output: {', '.join(st['failed'][-8:])}")
-    if board.exists(ws) and board.load(ws)["items"]:
+    if board.load(ws)["items"]:
         out.append(board.text(ws, board.load(ws)))
     return "\n".join(out)
 
-
-if __name__ == "__main__":
-    sys.exit("render is a library; use bin/ham")

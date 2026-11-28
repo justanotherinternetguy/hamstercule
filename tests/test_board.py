@@ -564,7 +564,7 @@ class Board(unittest.TestCase):
         alice, bob = t.nodes["alice"], t.nodes["bob"]
         task = alice.next(1)["tasks"][0]
         rec = t.board()["tasks"][task["id"]]
-        self.assertEqual(rec["hard"] - t.clock, 90 * 60)        # the ceiling: twice the task's 45 minutes
+        self.assertEqual(rec["until"] - t.clock, 90 * 60)        # the ceiling: twice the task's 45 minutes
         (Path(task["worktree"]) / ".hamstercule" / "progress.md").write_text("mul written, tests not yet\n")
         t.clock += 600
         reply = alice.beat()[task["id"]]
@@ -763,12 +763,12 @@ class Board(unittest.TestCase):
         self.assertIn("T001 [open] add mul", ham(root, "task", "list"))
         self.assertIn("T001 [open] add mul", ham(alice, "task", "list"))        # a node reads the published board
         self.assertIn("kind do, check tests", ham(alice, "task", "show", "T001"))
-        self.assertIn("on the hub machine", ham(alice, "board", "approve", "T001", code=2))
+        self.assertIn("on the hub machine", ham(alice, "task", "approve", "T001", code=2))
         self.assertIn("on the hub machine", ham(alice, "task", "cancel", "T001", code=2))
         self.assertIn("T001: canceled", ham(root, "task", "cancel", "T001"))
         self.assertIn("T001: open", ham(root, "task", "reopen", "T001"))
         self.assertIn("board check `tests`", ham(root, "doctor"))
-        self.assertIn("Board: 1 task(s)", ham(root, "hub", "status"))
+        self.assertIn("Board: 1 task(s)", ham(root, "status"))
         self.assertIn("recorded as T001#1", ham(root, "msg", "--to", "T001", "--text", "see also the README"))
         self.assertIn("no such recipient", ham(root, "msg", "--to", "nobody", "--text", "x", code=2))
         self.assertIn("recorded as team#1", ham(root, "msg", "--to", "team", "--text", "freeze on Friday"))

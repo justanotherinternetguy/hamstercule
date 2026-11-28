@@ -81,7 +81,7 @@ kept in `.ham-node/logs/`.
 
 | To | Run, in the hub's clone |
 |---|---|
-| see the run | `ham hub status`, or open the address in a browser |
+| see the run | `ham status`, or open the address in a browser |
 | stop after this round | `ham stop` |
 | add budget | `ham extend --rounds 4` |
 | carry on after a halt | read `ham status`, fix what it names, `ham resume` |

@@ -164,13 +164,12 @@ def documents(ws) -> list:
         docs.append({"id": e["id"], "where": "ledger", "kind": e["kind"], "title": e["statement"][:120],
                      "summary": e["statement"], "status": e.get("claim_type", "verified"),
                      "text": f"{e['statement']} {e.get('conditions', '')}"})
-    if board.exists(ws):
-        st = board.load(ws)
-        for item_id, item in st["items"].items():
-            d = board.descriptor(ws, item_id) or {}
-            docs.append({"id": item_id, "where": "board", "kind": d.get("kind"), "title": d.get("title", ""),
-                         "summary": (d.get("body") or "")[:300], "status": item["state"],
-                         "text": f"{d.get('title', '')} {d.get('title', '')} {d.get('body', '')}"})
+    st = board.load(ws)
+    for item_id, item in st["items"].items():
+        d = board.descriptor(ws, item_id) or {}
+        docs.append({"id": item_id, "where": "board", "kind": d.get("kind"), "title": d.get("title", ""),
+                     "summary": (d.get("body") or "")[:300], "status": item["state"],
+                     "text": f"{d.get('title', '')} {d.get('title', '')} {d.get('body', '')}"})
     return docs
 
 
