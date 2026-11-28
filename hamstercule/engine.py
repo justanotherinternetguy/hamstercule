@@ -882,7 +882,7 @@ def policy(ws, st, t: Task) -> dict:
     capability it takes, the tasks whose authors it judges, what it may write, how long it should take."""
     R, rd = rid(st["round"]), ws.rel(rdir(ws, st["round"]))
     lim, slot = ws.cfg["limits"], t.ctx.get("slot") or {}
-    prefixes, judges, code, minutes = [], [], False, 0
+    prefixes, judges, authors, code, minutes = [], [], [], False, 0
     if t.role == "prover":
         prefixes, code, minutes = [slot["dir"] + "/"], True, lim["prover_minutes"]
     elif t.role == "verifier":
@@ -894,8 +894,16 @@ def policy(ws, st, t: Task) -> dict:
         sources = [str(src).split("/")[-1].split(":")[0] for src in (t.ctx.get("entry") or {}).get("sources", [])]
         judges = [f"{R}.audit"] + [f"{R}.prove.{s}" for s in sources]
         prefixes, minutes = [f"{rd}/audit/scratch.{t.id}/"], lim["verifier_minutes"]
+    elif t.role == "comparator":    # chooses among results: best done by someone who produced none of them
+        chosen = set(t.ctx.get("choices") or [])
+        authors = sorted({e.get("node") for e in ws.record() if f"{rid(e['round'])}/{e['slot']}" in chosen} - {None})
+    elif t.role == "final_auditor":         # audits the report: not by whoever wrote it
+        n = t.ctx.get("n", 1)
+        judges = ["F.write" if n == 1 else f"F.write.{n}"]
     out = {"cap": CAP.get(t.role, "review"), "judges": judges, "files": sorted(ws.rel(p) for p in t.outputs.values()),
            "prefixes": prefixes, "code": code, "minutes": minutes}
+    if authors:                             # their tasks are history by now: named, not looked up
+        out["authors"] = authors
     if t.role == "ledger_verifier":         # the verdict will be about this wording and no other
         out["wording"] = wording(t.ctx.get("entry") or {})
     return out

@@ -14,6 +14,7 @@ worth keeping must be in your output files.
 - {{metric}}
 - {{champion}}
 
+{{other_code}}
 ## Rules for every agent
 
 1. Write only your outputs (listed at the end) and scratch files where your role allows them. Never edit the

@@ -90,6 +90,7 @@ def prompt(ws, st, t, errors) -> str:
     for role in ("prover", "verifier", "summarizer"):
         values[f"standing_{role}"] = ws.standing(role)
     values.update(EXTRA.get(t.role, lambda *a: {})(ws, st, t, values))
+    values["other_code"] = other_code(ws)
     body = fill((HERE / "prompts" / f"{TEMPLATE.get(t.role, t.role)}.md").read_text(), values)
     text = fill((HERE / "prompts" / "_frame.md").read_text(), {**values, "body": body})
     if errors:
@@ -97,6 +98,26 @@ def prompt(ws, st, t, errors) -> str:
                  + "\n".join(f"- {e}" for e in errors[:12])
                  + "\n\nKeep whatever earlier work is sound (files may already exist at the output paths) and fix these.\n")
     return portable(ws, text, keep=True)
+
+
+def other_code(ws) -> str:
+    """Drafts whose code the task's worktree does not have, each with the checkout a node laid out for it."""
+    trees = ws.read_json(ws.p("trees", "index.json"), {}) or {}
+    if not trees:
+        return ""
+    word = {"A": "added", "M": "changed", "D": "deleted"}
+    out = ["## Code that is not in your worktree", "",
+           "Your worktree has the project's code as of the commit this task started from. The drafts below changed "
+           "code outside their own directories, and your worktree does not have those changes. Each one has a "
+           "checkout of the whole project as that draft left it:", ""]
+    for name, t in sorted(trees.items()):
+        files = ", ".join(f"`{c.split(' ', 1)[1]}` ({word.get(c[0], 'changed')})" for c in t["changed"])
+        more = f" and {t['more']} more" if t.get("more") else ""
+        out.append(f"- {name.replace('-', '/')}: {files}{more}. Its tree: `{ws.p('trees', name)}`")
+    out += ["", "A file one of these drafts names is in its tree. It is not missing, and its absence from your "
+            "worktree is not an objection. To run a draft's commands, `cd` into its tree first: its paths are "
+            "relative to that tree. Never edit a tree.", ""]
+    return "\n".join(out)
 
 
 def _isolation(ws, t, v):
@@ -446,6 +467,17 @@ def fallback_briefing(ws, st, slot) -> str:
         f"- Literature reviews: `{ws.p('literature')}`", f"- {champion_line(st)}", ""]).replace(str(ws.root) + "/", "")
 
 
+def outcome(ws, st) -> str | None:
+    """How the rounds ended, in one line; None while they run."""
+    if st["status"] == "halted":
+        return f"HALTED: {st.get('halt_reason')}"
+    if st["status"] == "done":
+        return (f"Finished ({st.get('stop_reason')}). Result selected for the report: {st.get('selected') or 'none'}. "
+                f"Report: {ws.p('final', 'report.md')}"
+                + ("" if st.get("report_audited") else " (it did NOT pass its final audit; treat with care)"))
+    return None
+
+
 def status_text(ws, st) -> str:
     from .engine import budget
     b = budget(ws, st)
@@ -468,12 +500,8 @@ def status_text(ws, st) -> str:
         opened = [t for t, r in sorted(st.get("tasks", {}).items()) if r["state"] == "open"]
         out.append(f"Shared run: a hub leases the tasks to {len(team['members'])} member(s). "
                    f"Held: {', '.join(held) or 'none'}. Open: {', '.join(opened) or 'none'}.")
-    if st["status"] == "halted":
-        out.append(f"HALTED: {st.get('halt_reason')}")
-    if st["status"] == "done":
-        out.append(f"Finished ({st.get('stop_reason')}). Result selected for the report: {st.get('selected') or 'none'}. "
-                   f"Report: {ws.p('final', 'report.md')}"
-                   + ("" if st.get("report_audited") else " (it did NOT pass its final audit; treat with care)"))
+    if outcome(ws, st):
+        out.append(outcome(ws, st))
     if st["failed"]:
         out.append(f"Tasks that never produced acceptable output: {', '.join(st['failed'][-8:])}")
     if board.exists(ws) and board.load(ws)["items"]:

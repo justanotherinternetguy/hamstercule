@@ -63,6 +63,32 @@ class Events:
             return self.items
 
 
+def log_line(e) -> str | None:
+    """One event as a line of the hub's own log, for whoever runs it. None for what would only be noise there."""
+    k, task, who = e.get("event"), e.get("task", ""), e.get("node") or e.get("by") or ""
+    said = {
+        "leased": f"{task} taken by {who}", "submitted": f"{task} handed in by {who}",
+        "lease_expired": f"{task} is open again: {who} " + ("went silent" if e.get("lapsed") else "let the lease run out"),
+        "task_failed": f"{task} FAILED: " + "; ".join(map(str, e.get("problems", [])))[:300],
+        "task_sent_back": f"{task} sent back: " + "; ".join(map(str, e.get("why", [])))[:300],
+        "task_posted": f"{task} posted by {who}" + ("" if e.get("approved") else ", waiting for `ham board approve`"),
+        "task_reviewed": f"{task} reviewed by {who}: {e.get('verdict')}",
+        "task_completed": f"{task} completed" + (f", landed as {str(e.get('commit'))[:8]}" if e.get("commit") else ""),
+        "task_asked": f"{task} waits for a person: {who} asked a question (`ham task show {task}`)",
+        "task_rereview": f"{task} goes back to review: {e.get('why', '')}",
+        "checked": f"{task} check `{e.get('name')}` " + ("passed" if e.get("ok") else "FAILED") + f" in {e.get('seconds', 0)}s",
+        "scored": f"{e.get('source')} scored {e.get('score')}" if e.get("ok") else f"{e.get('source')} did not pass the gate: {e.get('error', '')}"[:300],
+        "phase": f"round {e.get('round')}: {e.get('phase')}",
+        "champion": f"new champion: {e.get('source')} at {e.get('score')}" + (f" ({e.get('reason')})" if e.get("reason") else ""),
+        "ledger_added": f"ledger {e.get('id')} ({e.get('what')}, {e.get('how')})",
+        "round_closed": f"round {e.get('round')} closed, " + ("improved" if e.get("improved") else f"no improvement ({e.get('stall')} in a row)"),
+        "halted": f"HALTED: {e.get('reason')}", "done": f"rounds finished: {e.get('reason')}",
+        "push_failed": f"cannot push to the shared remote: {e.get('error', '')}"[:300],
+        "shared": f"{who} shared {e.get('what')} {e.get('id')}: {e.get('title')}",
+    }.get(k)
+    return f"{time.strftime('%H:%M:%S', time.localtime(e.get('t', 0)))} {said}" if said else None
+
+
 class Turn:
     """One locked pass over the hub's state, loaded once and saved once: the roster, the one lease table, and
     what each workflow keeps besides (a round's progress, the board's items). Both workflow states hold the same
@@ -201,8 +227,8 @@ class Hub:
 
     def judged(self, st, team, rec) -> set:
         """The owners whose own work this task would be judging."""
-        nodes = {(st["tasks"].get(j) or {}).get("node") for j in rec.get("judges", [])} - {None}
-        return {self.owner(team, n) for n in nodes}
+        nodes = {(st["tasks"].get(j) or {}).get("node") for j in rec.get("judges", [])} | set(rec.get("authors", []))
+        return {self.owner(team, n) for n in nodes - {None}}
 
     @staticmethod
     def text_only(rec) -> bool:

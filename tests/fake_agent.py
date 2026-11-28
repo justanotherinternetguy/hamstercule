@@ -85,6 +85,9 @@ def act(sidecar, scenario=None):
             claim["candidate"] = {"artifact": os.path.relpath(art, root), "claimed_score": real + (10 if how == "liar" else 0),
                                   "repro": "python3 step.py"}
         jdump(out["claim"], claim)
+        for name, text in sc.get("code", {}).get(key(slot["slot"]), {}).items():    # a prover that changes the project
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_text(text)
 
     elif role == "verifier":
         slot = ctx["slot"]

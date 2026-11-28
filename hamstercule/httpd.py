@@ -284,14 +284,27 @@ def serve(hub, host="127.0.0.1", port=8790, every=None, out=None):
     threading.Thread(target=worker, daemon=True).start()
     out(f"hub for {hub.ws.cfg['problem']['name'] or hub.root.name}: http://{host}:{server.server_address[1]}/ "
         f"(clock tick every {every}s)")
+    stop = threading.Event()
+
+    def journal():                      # the log of a service says what happened, as it happens
+        from .hub import Events, log_line
+        log = Events(hub.ws.p("events.jsonl"))
+        seen = len(log.read())
+        while not stop.wait(1):
+            items = log.read()
+            for e in items[seen:]:
+                line = log_line(e)
+                if line:
+                    out(line)
+            seen = len(items)
+    threading.Thread(target=journal, daemon=True).start()
     last = ""
     try:
         while True:
             try:
-                v = hub.cycle()
+                hub.cycle()
                 line = (f"cannot push to the shared remote, nodes see nothing new: {hub.push_error}" if hub.push_error
-                        else render.status_text(hub.ws, hub.ws.state()).splitlines()[-1]
-                        if v["status"] in ("done", "halted") else "")
+                        else render.outcome(hub.ws, hub.ws.state()) or "")
                 if line and line != last:
                     out(line)
                 last = line
@@ -301,6 +314,7 @@ def serve(hub, host="127.0.0.1", port=8790, every=None, out=None):
     except KeyboardInterrupt:
         pass
     finally:
+        stop.set()
         server.shutdown()
         try:                            # leave nothing unpublished behind
             hub.publish()

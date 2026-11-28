@@ -180,6 +180,29 @@ class Node:
                     dst.parent.mkdir(parents=True, exist_ok=True)
                     os.symlink(src, dst)
 
+    def draft_trees(self, ws, base):
+        """A task that reads several drafts starts from one commit, and a draft may have changed the project's
+        code. Give each such draft a checkout of its own inside the task's worktree, and say so in an index the
+        prompt is written from: otherwise a reader reports the draft's code as missing."""
+        found = {}
+        refs = git(self.proj, "for-each-ref", "--format=%(refname) %(objectname)", "refs/ham/draft/", check=False)
+        for line in refs.splitlines():
+            ref, sha = line.split()
+            changed = git(self.proj, "diff", "--name-status", "--no-renames", f"{sha}^", sha, "--", ".",
+                          f":(exclude){WS}", check=False).splitlines()
+            blob = lambda commit, c: git(self.proj, "rev-parse", "-q", "--verify", f"{commit}:{c.split(None, 1)[1]}", check=False)
+            differs = [c for c in changed if blob(base, c) != blob(sha, c)]     # the champion's code is already here
+            if not differs:
+                continue
+            name = ref.rsplit("/", 1)[1]
+            tree = ws.p("trees", name)
+            self.worktree(tree, sha, ws.cfg["round"]["link"])
+            self.materialise(tree)
+            found[name] = {"commit": sha, "changed": [" ".join(c.split(None, 1)) for c in differs[:30]],
+                           "more": max(0, len(differs) - 30)}
+        if found:
+            ws.write_json(ws.p("trees", "index.json"), found)
+
     # ---- working -----------------------------------------------------------
     def next(self, n=1, wait=0) -> dict:
         """Ask for work; prepare a worktree and a locally rendered prompt for every lease held. With wait (seconds),
@@ -248,6 +271,8 @@ class Node:
             raise HamError(f"{tid} is not a current task on the hub any more; release it with `ham work release {tid}`")
         path = ws.p("prompts", f"{tid}.md")
         if not held or not path.exists():
+            if lease.get("flow") != "board" and task.role not in ("prover", "verifier"):
+                self.draft_trees(ws, lease["base"])
             if lease.get("flow") == "board":        # the prompt shows the notes so far: later ones are news
                 self.notes(tid)
             flow.lay_out(ws, task)
@@ -312,7 +337,12 @@ class Node:
         self.unlink(tid)
 
     def unlink(self, tid):
-        git(self.proj, "worktree", "remove", "--force", str(self.dir / "wt" / tid), check=False)
+        wt = self.dir / "wt" / tid
+        for tree in sorted((wt / WS / "trees").glob("*")):      # the checkouts of other drafts go with it
+            if tree.is_dir():
+                git(self.proj, "worktree", "remove", "--force", str(tree), check=False)
+        git(self.proj, "worktree", "remove", "--force", str(wt), check=False)
+        (self.dir / f"hook.{tid}").unlink(missing_ok=True)
 
     def run(self, agent=None, max_tasks=0, out=print, wait=0) -> int:
         """Unattended loop: take a task, run it with an agent, submit. Stops when the hub has had nothing for this

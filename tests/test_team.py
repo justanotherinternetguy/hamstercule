@@ -317,6 +317,84 @@ class Shared(unittest.TestCase):
         self.assertEqual(st["items"][item]["reviews"][-1]["by"], "bob")
         self.assertEqual(st["tasks"], {})                              # and the table is empty again
 
+    def test_a_draft_that_changed_the_code_comes_with_a_checkout_for_whoever_reads_it(self):
+        t = self.team(rounds=1)
+        sc = {"code": {"R001.P1": {"tools/helper.py": "print('made by P1')\n"},
+                       "R001.P2": {"tools/helper.py": "print('made by P2')\n"}}}
+        t.play(sc, until=lambda v: v["phase"] == "verify")
+        held = {x["id"]: (n, x) for n in t.nodes.values() for x in n.next(4)["tasks"]}
+        n, task = held["R001.panel"]
+        wt = Path(task["worktree"])
+        self.assertFalse((wt / "tools/helper.py").exists())             # the panel starts from the old champion,
+        index = json.loads((wt / ".hamstercule/trees/index.json").read_text())
+        self.assertEqual(sorted(index), ["R001-P1", "R001-P2"])         # so each draft that changed code has a tree
+        self.assertTrue((wt / ".hamstercule/trees/R001-P1/tools/helper.py").exists())
+        self.assertTrue((wt / ".hamstercule/trees/R001-P1/.hamstercule/config.toml").exists())   # where `ham` works
+        prompt = Path(task["prompt_file"]).read_text()
+        self.assertIn("## Code that is not in your worktree", prompt)
+        self.assertIn("- R001/P1: `tools/helper.py` (added). Its tree: `.hamstercule/trees/R001-P1`", prompt)
+        self.assertIn("It is not missing", prompt)
+        self.assertNotIn("R001/P3", prompt.split("## Rules for every agent")[0].split("## Code that is not")[1])
+        for tid, (m, x) in held.items():
+            if x["role"] == "verifier":                                 # a verifier starts from its draft
+                self.assertNotIn("Code that is not in your worktree", Path(x["prompt_file"]).read_text())
+            fake_agent.act(x["prompt_file"][:-3] + ".json", sc)
+            self.assertTrue(m.submit(tid)["ok"])
+        t.play(sc, until=lambda v: v["phase"] == "audit")
+        self.assertEqual(t.ws.state()["champion"]["source"], "R001/P1")
+        (m, x), = [(m, x) for m in t.nodes.values() for x in m.next(1)["tasks"]]
+        index = json.loads((Path(x["worktree"]) / ".hamstercule/trees/index.json").read_text())
+        self.assertEqual(sorted(index), ["R001-P2"])                    # the champion's code is the worktree's own
+        fake_agent.act(x["prompt_file"][:-3] + ".json", sc)
+        self.assertTrue(m.submit(x["id"])["ok"])
+        self.assertEqual(t.play(sc)["status"], "done")
+        for m in t.nodes.values():                                      # and nothing of it is left behind
+            self.assertEqual(len(sh(m.proj, "worktree", "list").splitlines()), 1, m.cfg["name"])
+
+    def test_the_final_comparison_and_audit_go_to_someone_who_did_not_write_what_they_judge(self):
+        t = self.team(names=("alice", "bob"), rounds=1)
+        t.add("carol", roles=("review",))                               # carol reviews; she writes no drafts
+        alice, bob, carol = (t.nodes[n] for n in ("alice", "bob", "carol"))
+        t.play(until=lambda v: v["phase"] == "compare", nodes=[alice, bob])     # where the two of them must stop
+        rec = t.ws.state()["tasks"]["F.compare"]
+        self.assertEqual(rec["authors"], ["alice", "bob"])              # whose drafts are compared
+        self.assertEqual(alice.next(1)["tasks"] + bob.next(1)["tasks"], [])
+        for want in ("F.compare", "F.write"):
+            x, = carol.next(1)["tasks"]
+            self.assertEqual(x["id"], want)
+            fake_agent.act(x["prompt_file"][:-3] + ".json")
+            self.assertTrue(carol.submit(want)["ok"])
+            t.hub.cycle(now=t.clock)
+        self.assertEqual(t.ws.state()["tasks"]["F.audit"]["judges"], ["F.write"])
+        self.assertEqual(carol.next(1)["tasks"], [])                    # she wrote the report: not hers to audit
+        x, = alice.next(1)["tasks"]
+        self.assertEqual(x["id"], "F.audit")
+        self.assertFalse(t.ws.state()["tasks"]["F.audit"]["self_check"])
+        fake_agent.act(x["prompt_file"][:-3] + ".json")
+        self.assertTrue(alice.submit("F.audit")["ok"])
+        self.assertEqual(t.hub.cycle(now=t.clock)["status"], "done")
+
+    def test_the_hub_log_says_what_happened_and_how_it_ended(self):
+        from hamstercule import board, render
+        from hamstercule.hub import log_line
+        t = self.team(names=("alice",), rounds=1)
+        with t.ws.lock():
+            bst = board.load(t.ws)
+            board.post(t.ws, bst, "a question", kind="research", now=t.clock)
+            board.save(t.ws, bst)
+        self.assertEqual(t.play()["status"], "done")
+        st = t.ws.state()
+        self.assertIsNone(render.outcome(t.ws, {**st, "status": "running"}))
+        self.assertTrue(render.outcome(t.ws, st).startswith("Finished (round budget (1) used). Result selected"))
+        self.assertIn(render.outcome(t.ws, st), render.status_text(t.ws, st))
+        lines = [x for x in map(log_line, t.ws.read_jsonl(t.ws.p("events.jsonl"))) if x]
+        said = "\n".join(x.split(" ", 1)[1] for x in lines)            # each line starts with the time of day
+        for want in ("R001.plan taken by alice", "R001.plan handed in by alice", "round 1: prove",
+                     "new champion: R001/P1 at ", "ledger E001 (", "round 1 closed, improved",
+                     "rounds finished: round budget (1) used"):
+            self.assertIn(want, said)
+        self.assertNotIn("task_open", said)                             # what is only noise in a service log is left out
+
     def test_envelopes_are_applied_once(self):
         t = self.team(names=("alice", "bob"), rounds=1)
         env = {"proto": hubmod.PROTO, "node": "alice", "seq": 900, "type": "idea", "body": {"title": "a", "claim": "b"}}
