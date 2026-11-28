@@ -40,7 +40,7 @@ def status_json(hub) -> dict:
                        "minutes_left": max(0, (r["until"] - now) // 60) if r["state"] == "leased" else None}
                       for t, r in sorted(st.get("tasks", {}).items()) if "item" not in r],
             "members": {n: {"roles": m["roles"], "owner": m.get("owner") or n, "qualified": m.get("qualified", False),
-                            "agent": m.get("agent"),
+                            "agent": m.get("agent"), "family": m.get("family"),
                             "last_seen_minutes": (now - seen[n]) // 60 if seen.get(n) else None,
                             **credit.get(n, {})}
                         for n, m in team["members"].items()},
@@ -76,9 +76,10 @@ def status_html(hub) -> str:
         "<h2>Round tasks in this phase</h2><table>", head(["task", "role", "state", "node", "minutes left"]),
         rows(s["tasks"], ["id", "role", "state", "node", "minutes_left"]), "</table>",
         "<h2>Members</h2><table>",
-        head(["node", "owner", "roles", "qualified", "agent", "last seen (min)", "drafts", "accepted", "champions"]),
-        rows(members, ["name", "owner", "roles", "qualified", "agent", "last_seen_minutes", "drafts", "accepted",
-                       "champions"]),
+        head(["node", "owner", "roles", "qualified", "agent", "model family", "last seen (min)", "drafts", "accepted",
+              "champions"]),
+        rows(members, ["name", "owner", "roles", "qualified", "agent", "family", "last_seen_minutes", "drafts",
+                       "accepted", "champions"]),
         "</table><h2>Directions</h2><table>", head(["id", "status", "title", "claim", "source"]),
         rows(s["directions"], ["id", "status", "title", "claim", "source"]), "</table>",
         "<h2>Recent attempts</h2><table>", head(["round", "slot", "direction", "status", "gate score", "node"]),

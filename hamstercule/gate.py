@@ -35,18 +35,19 @@ def parse_score(stdout: str, cfg: dict):
         return None
 
 
-def run_eval(ws, artifact) -> dict:
-    """Run eval.cmd on one artifact from the repo root. No state changes."""
+def run_eval(ws, artifact, cmd=None) -> dict:
+    """Run the evaluator (eval.cmd, or the command given) on one artifact from the repo root. No state changes."""
     cfg, mode = ws.cfg["eval"], ws.cfg["problem"]["mode"]
-    if not cfg["cmd"]:
+    template = cmd or cfg["cmd"]
+    if not template:
         return {"ok": False, "error": "eval.cmd is not set in config.toml"}
     path = Path(artifact)
     if not path.is_absolute():
         path = ws.root / path
     shown = ws.rel(path)   # the evaluator runs from the repository root, so a relative path is portable
-    cmd = cfg["cmd"].replace("{artifact}", shlex.quote(shown))
+    cmd = template.replace("{artifact}", shlex.quote(shown))
     res = {"cmd": cmd, "artifact": shown, "ok": False, "score": None}
-    if "{artifact}" in cfg["cmd"] and not path.exists():
+    if "{artifact}" in template and not path.exists():
         return {**res, "error": "artifact path does not exist"}
     t0 = time.time()
     try:

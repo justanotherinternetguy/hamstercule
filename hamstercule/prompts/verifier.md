@@ -11,6 +11,16 @@ you open it and it says what the draft says it does.
 - Direction {{direction_id}}: {{direction_claim}}
 - {{gate}}
 
+### First: is this the claim that was asked for?
+
+Before you reproduce anything, read the direction's claim and the draft's own statement of what it establishes,
+and decide whether the draft addresses the claim as it was meant: the non-trivial reading, with every condition
+of the problem statement in force. A draft can be correct in every step and still answer an easier question
+(a special case, a weaker bound, a relaxed constraint, a restated goal). Write your answer down as `reading`
+before the other checks: `yes`, `partly` (it establishes a stated part of the claim and says so) or `no`, with
+one sentence. A draft whose reading is `no` is rejected, whatever else holds; list what it does establish under
+`confirmed`.
+
 ### What to check
 
 1. **Reproduction.** Run the draft's commands yourself, in `{{slot_dir}}/verify.{{task_id}}/` (create it). Reading a log the
@@ -52,6 +62,7 @@ them into ledger entries. List only pieces you checked yourself, restated so the
 
 ```json
 {
+  "reading": "yes | partly | no, then one sentence: does the draft establish the claim as it was meant?",
   "verdict": "accept | reject",
   "summary": "what you concluded and the main reason",
   "checks": [{"what": "what you checked", "how": "command run or file read", "result": "pass | fail | not_checked",

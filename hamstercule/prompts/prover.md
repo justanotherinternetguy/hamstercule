@@ -5,12 +5,28 @@ You are assigned direction **{{direction_id}}: {{direction_title}}**.
 - Claim to establish: {{direction_claim}}
 - Orchestrator's scope note: {{note}}
 
-You are told what to work on, not how. Read your briefing, `{{briefing}}`, then choose your own next step. Open
-whatever it points to. Two shared documents are always worth a look:
+You are told what to work on and where to start, not how.
 
-- `{{ledger}}`: verified results. Reuse them without re-establishing them, citing the entry id, and stay within
-  each entry's stated conditions. Dead ends listed there are excluded: do not revisit them.
-- `{{record}}`: every earlier attempt and the objection it failed on.
+### Where you start
+
+{{start}}
+
+{{context}}
+
+### Choose an approach before you spend your time
+
+{{tried}}
+
+1. List four or five ways to go at the claim that differ in kind, each with a rough estimate of its chance of
+   working in the time you have. Mark the ones the list above already covers.
+2. Choose one. An approach nobody has tried is worth more to the run than a slightly safer one somebody already
+   took: several provers work on this problem, and the run gains from their difference.
+3. Name it `<method family>: <what this attempt changes>`, in a few words. When it belongs to a family in the list
+   above, use that family's name as it is written there. Run `{{ham}} approach {{task_id}} "<your label>"`: it says whether
+   an earlier attempt already did nearly that. If one did, choose again, or keep your choice and be ready to say
+   what you change and why the result that ended the earlier attempt does not apply.
+
+Open your draft's Method section with the list, the estimates and the choice.
 
 ### Where you work
 
@@ -60,7 +76,8 @@ These come from the process advisor and reflect mistakes earlier provers in this
 Direction {{direction_id}} and exactly which part of its claim this draft establishes, refutes or leaves open.
 
 ## Method
-What you did and why, in enough detail to redo it. Ledger entries used, by id.
+The approaches you considered, with your estimates, and the one you chose. Then what you did and why, in enough
+detail to redo it. Ledger entries used, by id.
 
 ## Results
 The numbers, with baseline, runs and seeds. A table where it helps.
@@ -72,7 +89,8 @@ C1, C2, …: each a self-contained statement, its evidence (file paths), and the
 The artifact path, the score from `ham score`, and the command that regenerates it. Or "none".
 
 ## What did not work
-Tried and failed, with the evidence. Be specific: this is what stops later provers repeating it.
+Tried and failed, with the evidence. Also what you took out of your starting point, and why. Be specific: this is
+what stops a later prover repeating the one or putting the other back.
 
 ## Open issues and next steps
 ```
@@ -82,6 +100,8 @@ Tried and failed, with the evidence. Be specific: this is what stops later prove
 ```json
 {
   "status": "complete | partial | in_progress | abandoned",
+  "approach": "<method family>: <what this attempt changes>",
+  "differs": "only when `ham approach` named an earlier attempt: what you change, and why its outcome does not apply",
   "method": "the approach, in a few sentences",
   "summary": "what this draft establishes, in a few sentences, with the key numbers",
   "claims": [

@@ -20,11 +20,11 @@ _GUARD = threading.RLock()  # one mutator at a time per process; flock extends t
 DEFAULTS = {
     "problem": {"name": "", "mode": "max"},
     "eval": {"cmd": "", "score_regex": "", "score_json": "", "timeout": 900, "min_delta": 0.0,
-             "protected": [], "copy_champion": True},
+             "protected": [], "copy_champion": True, "confirm": 1, "final_cmd": ""},
     "round": {"provers": 3, "solo_verifiers": 1,
               "lenses": ["reproduction and validity", "methodology, leakage and scope"],
               "max_ledger_entries": 6, "retries": 1, "link": [],
-              "prove_deadline_minutes": 0},
+              "prove_deadline_minutes": 0, "explore": 1, "control": ""},
     "budget": {"rounds": 6, "calls": 150, "stall_rounds": 2, "survey": ["internal", "external"]},
     "limits": {"prover_minutes": 45, "verifier_minutes": 20},
     "models": {},
@@ -71,6 +71,8 @@ def load_config(path: Path) -> dict:
         cfg[section].update(values)
     if cfg["problem"]["mode"] not in ("max", "min", "satisfy", "none"):
         raise HamError(f"{path}: problem.mode must be max, min, satisfy or none")
+    if cfg["round"]["control"] not in ("", "independent", "random"):
+        raise HamError(f'{path}: round.control must be "", "independent" or "random"')
     return cfg
 
 

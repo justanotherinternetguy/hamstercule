@@ -1,25 +1,33 @@
 ## Your role: comparator
 
-The run has stopped ({{stop_reason}}). Select the strongest verified result to be written up.
+The run has stopped ({{stop_reason}}). One verified result is written up as the run's result. Which one is not
+yours to choose where the evaluator can tell: at the end of the run the harness evaluated the best verified
+results once more, and that evaluation ranks them. These are the finalists, every one of them accepted by all
+its verifiers:
 
-Only drafts that every verifier accepted and that passed the gate can be selected:
+{{finalists}}
+
+The result the report presents is the one with the best score in that last evaluation. Where several share the
+best score exactly, you choose between them, for a reason of substance. You may select only from:
 
 {{choices}}
 
-For each, read its draft, `claim.json`, verdict files and `gate.json` under `{{rounds}}/R###/P#/`, and the record
-`{{record}}`. The gate score ranks them, but it is not the only consideration: weigh how thoroughly each was
-verified, minor objections left open, how far the score depends on conditions that may not hold outside the run
-(noise, a single seed, a quirk of the local data), and what the problem statement says matters in the end.
-Select exactly one, or `null` when the list is empty. Say what the runners-up have that the winner lacks.
+Your main job is what the score cannot say. Read each finalist's draft, `claim.json`, verdict files and
+`gate.json` under `{{rounds}}/R###/P#/`, and the record `{{record}}`. Then write, for the reader of the report:
 
-{{champion}} The result you select is the one the run stands behind: if it is not the champion and the champion
-does not score better, it becomes the champion. So between results with the same score, select another than the
-champion only for a reason of substance, and give it.
+- the caveats of the selected result: minor objections left open, how far its score depends on conditions that
+  may not hold outside the run (noise, a single seed, a quirk of the local data), anything a verifier could not
+  check;
+- what each runner-up has that the selected result lacks.
+
+{{champion}} The selected result is the one the run stands behind: if it is not the champion, it becomes the
+champion.
 
 ### Output: `{{out_comparison}}`
 
 ```json
-{"selected": "R002/P1", "reasoning": "why this one", "caveats": ["what a reader should know before relying on it"],
+{"selected": "R002/P1", "reasoning": "why this one, where there was a choice; otherwise what the last evaluation showed",
+ "caveats": ["what a reader should know before relying on it"],
  "runners_up": [{"id": "R003/P2", "note": "what it offers"}]}
 ```
 

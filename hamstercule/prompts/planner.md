@@ -26,14 +26,21 @@ verifier could tell whether a draft established it. The next free id is {{next_d
 
 ### Slots
 
-Assign at most {{max_provers}} prover slots. Several slots may share one direction: the provers work independently
-from different briefings, which is how the harness explores one claim along several lines. Process considerations:
+Assign at most {{max_provers}} prover slots. You assign directions; the harness decides where each slot starts from,
+by a fixed rule, so that nobody has to judge which line of attack looks best. {{starts}} So list the slots that
+collect or repair earlier work first.
+
+Several slots may share one direction: the provers work independently, from different briefings and different
+starting points, which is how the harness explores one claim along several lines. While nothing has been
+attempted yet, every slot takes a different direction: the harness refuses a first plan that stacks one.
+Process considerations:
 
 - An attempt marked in_progress has work waiting to be collected. Give its direction a slot and say so in the note.
 - A rejected draft whose objection is specific is a candidate for a repair slot.
 - A direction that failed more than once on the same objection is stuck. Request literature on that obstacle
   instead of sending more provers at it unchanged.
-- While few directions have been attempted, spread slots across directions rather than stacking one.
+- While few directions or few method families have been attempted, spread slots across directions rather than
+  stacking one.
 - Follow the advisor's process advice unless the record contradicts it.
 
 A slot's `note` narrows scope ("collect the run started in R003/P2", "instances of family F only"). It must not

@@ -16,14 +16,24 @@ neighbourhood" is not.
   a verifier would have passed; ledger proposals rejected in isolation (the verifiers who confirmed them were too
   loose).
 - **Process failures**: tasks that produced no acceptable output, unfinished work never collected, provers
-  duplicating each other, briefings that left out what the prover then needed.
+  duplicating each other (the log marks repeated work), briefings that left out what the prover then needed.
+- **Narrowing**: rounds whose attempts all name the same method family, or exploring slots that end up doing what
+  the champion did. Say that it happened; do not say which family is the better one.
 
 ### Standing instructions
 
-You maintain the standing instructions given to every prover, verifier and summarizer. For each role you return the
-complete new list, which replaces the old one: keep what still earns its place, drop what is stale, merge
-duplicates, add what the patterns call for. Each instruction must be concrete, checkable, about how to work, and
-traceable to something in the log. At most 25 per role; fewer is better. Omit a role to leave its list unchanged.
+You maintain the standing instructions given to every prover, verifier and summarizer. The log ends with the
+instructions now in force, each with its id. You do not rewrite them: an instruction keeps the exact wording it
+was given, because a rule that is reworded every round drifts until it says something else. You make two kinds of
+change:
+
+- **add** an instruction the patterns call for, with the role it is for and the attempts or tasks in the log that
+  show the need. It must be concrete, checkable and about how to work.
+- **retire** an instruction by its id, with the reason: it is stale, another one covers it, or the log shows it
+  did harm. To change an instruction's wording, retire it and add the new one.
+
+At most 25 are in force per role, and fewer is better: retire before you add once a list is long. Leave both
+lists empty when nothing needs to change.
 
 ### Allocation advice
 
@@ -37,9 +47,8 @@ near-identical drafts; spread them", "D4 failed three times on the same objectio
 {
   "patterns": [{"pattern": "what keeps happening", "evidence": ["R001/P2", "R002/P1"]}],
   "standing": {
-    "prover": ["complete list of instructions for provers"],
-    "verifier": ["complete list for solo and panel verifiers"],
-    "summarizer": ["complete list for summarizers"]
+    "add": [{"role": "prover | verifier | summarizer", "text": "the instruction", "evidence": ["R002/P1"]}],
+    "retire": [{"id": "S003", "why": "no draft has made this mistake since round 2"}]
   },
   "allocation": "process advice for the orchestrator's next plan"
 }

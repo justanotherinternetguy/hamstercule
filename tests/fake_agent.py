@@ -48,8 +48,9 @@ def act(sidecar, scenario=None):
         if not dirs:
             plan["directions"] = [
                 {"id": "D1", "title": "descend", "claim": "moving x toward the target raises the score", "source": "L001"},
+                {"id": "D3", "title": "descend faster", "claim": "a longer step raises the score more", "source": "L001"},
                 {"id": "D2", "title": "random", "claim": "random x beats the champion", "source": "L002"}]
-            plan["slots"] = [{"direction": "D1"}, {"direction": "D1", "note": "second line"}, {"direction": "D2"}]
+            plan["slots"] = [{"direction": "D1"}, {"direction": "D3", "note": "second line"}, {"direction": "D2"}]
         else:
             live = [d for d, v in dirs.items() if v["status"] == "open"]
             plan["slots"] = [{"direction": live[i % len(live)]} for i in range(sc.get("slots", 2))]
@@ -62,7 +63,9 @@ def act(sidecar, scenario=None):
         slot = ctx["slot"]
         how = sc.get("prover", {}).get(key(slot["slot"]), "good")
         Path(out["draft"]).write_text(f"# {slot['slot']} draft\n\n{FILLER}\n")
+        label = sc.get("approach", {}).get(key(slot["slot"]), f"family{R}{slot['slot']}: variant{R}{slot['slot']}")
         claim = {"status": "complete", "method": f"scripted prover ({how})", "summary": f"{how} attempt",
+                 "approach": label, **({"differs": sc["differs"][key(slot["slot"])]} if key(slot["slot"]) in sc.get("differs", {}) else {}),
                  "claims": [{"id": "C1", "statement": "stepping x halfway to the target raises the score",
                              "evidence": "evidence/run.log", "repro": "python3 score.py x.json"}],
                  "candidate": None, "proposed_directions": [{"title": "finer step", "claim": "a smaller step also helps"}]}
@@ -75,6 +78,10 @@ def act(sidecar, scenario=None):
             target = json.loads((root / "target.json").read_text())
             champ = st.get("champion") or {}
             src = champ.get("stored") or champ.get("artifact")
+            base = slot.get("base")             # a slot that starts elsewhere than the champion builds on that
+            if base and base != champ.get("source"):
+                r0, p0 = base.split("/")
+                src = json.loads((ws / "rounds" / r0 / p0 / "claim.json").read_text())["candidate"]["artifact"]
             x = json.loads(Path(src if os.path.isabs(src) else root / src).read_text())["x"] if src else [0.0] * len(target)
             frac = {"good": 0.5, "better": 0.9, "regress": -0.5}.get(how, 0.5)
             x = [a + frac * (b - a) for a, b in zip(x, target)]
@@ -97,7 +104,7 @@ def act(sidecar, scenario=None):
         g = json.loads((d / "gate.json").read_text()) if (d / "gate.json").exists() else None
         cand = claim.get("candidate")
         good = how == "sloppy" or (how == "honest" and (cand is None or (g and g["ok"] and abs(g["score"] - cand["claimed_score"]) < 1e-9)))
-        v = {"verdict": "accept" if good else "reject", "summary": f"{how} verifier",
+        v = {"verdict": "accept" if good else "reject", "summary": f"{how} verifier", "reading": "yes: it is the claim",
              "checks": [{"what": "re-ran the evaluator", "how": "ham score", "result": "pass" if good else "fail"}],
              "objections": [] if good else [{"severity": "fatal", "target": "candidate",
                                              "text": "claimed score does not match what the evaluator reports"}],
@@ -134,10 +141,12 @@ def act(sidecar, scenario=None):
                                **({"basis": sc["lverify_basis"]} if sc.get("lverify_basis") else {})})
 
     elif role == "advisor":
+        change = sc.get("standing", {}).get(R) or {"add": [
+            {"role": "prover", "text": f"Quote the output of ham score verbatim (since {R}).", "evidence": [R]},
+            {"role": "verifier", "text": f"Re-run the evaluator yourself before reading the draft's numbers ({R}).",
+             "evidence": [R]}]}
         jdump(out["advice"], {"patterns": [{"pattern": "claimed scores drift from gate scores", "evidence": [R]}],
-                              "standing": {"prover": [f"Quote the output of ham score verbatim (since {R})."],
-                                           "verifier": ["Re-run the evaluator yourself before reading the draft's numbers."]},
-                              "allocation": "Collect unfinished work before opening new directions."})
+                              "standing": change, "allocation": "Collect unfinished work before opening new directions."})
 
     elif role == "comparator":
         jdump(out["comparison"], {"selected": sc.get("select", ctx["choices"][0]), "reasoning": "highest verified gate score"})

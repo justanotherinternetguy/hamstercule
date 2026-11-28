@@ -103,7 +103,7 @@ class Flow(unittest.TestCase):
         # the verified dead end excluded D2, and later plans could not assign it
         dirs = ws.directions()
         self.assertEqual(dirs["D2"]["status"], "excluded")
-        self.assertTrue(all(e["direction"] == "D1" for e in rec if e["round"] > 1))
+        self.assertTrue(all(e["direction"] != "D2" for e in rec if e["round"] > 1))
         led = ws.ledger()
         self.assertTrue(any(e["kind"] == "dead_end" and e["excludes"] == ["D2"] for e in led))
         self.assertTrue(all(e["verified_by"].startswith("R00") for e in led))
@@ -357,17 +357,22 @@ class Flow(unittest.TestCase):
         self.assertEqual(st["champion"]["source"], "R001/P2")           # so P2 is what the run stands behind
         self.assertIn("selected for the report over R001/P1", st["champion"]["reason"])
         self.assertTrue(ws.abs(st["champion"]["stored"]).exists())
-        self.assertEqual([f"R001/{e['slot']}" for e in ws.record() if e.get("champion")], ["R001/P2"])
-        self.assertNotIn("selected_note", st)
+        self.assertEqual([f"R001/{e['slot']}" for e in ws.record() if e.get("champion")], ["R001/P1", "R001/P2"])
         self.assertEqual([e["source"] for e in ws.read_jsonl(ws.p("events.jsonl")) if e["event"] == "champion"],
                          ["baseline", "R001/P1", "R001/P2"][1:])
 
-    def test_a_champion_that_scores_better_stays_whatever_the_report_presents(self):
+    def test_the_gate_chooses_the_result_and_the_comparator_only_between_equals(self):
         ws = make_repo(self.tmp.name, rounds=1)
-        run(ws, {"select": "R001/P2", "prover": {"R001.P1": "better"}})
+        run(ws, {"select": "R001/P2", "prover": {"R001.P1": "better"}})     # the comparator prefers the lower score
         st = ws.state()
-        self.assertEqual((st["selected"], st["champion"]["source"]), ("R001/P2", "R001/P1"))
-        self.assertIn("(the champion is R001/P1, which scores better (", render.outcome(ws, st))
+        self.assertEqual((st["selected"], st["champion"]["source"]), ("R001/P1", "R001/P1"))
+        self.assertIn("F.compare", st["failed"])                # its choice was not one it had
+        prompt = ws.p("prompts", "F.compare.md").read_text()
+        self.assertRegex(prompt, r"- R001/P1: -0\.3\d+ in the run's last evaluation")
+        self.assertIn('`selected` must be one of: ["R001/P1"]', prompt)
+        # every finalist was evaluated once more at the end, and that is on the event log
+        final = [e["source"] for e in ws.read_jsonl(ws.p("events.jsonl")) if e["event"] == "scored" and e.get("final")]
+        self.assertEqual(sorted(final), ["R001/P1", "R001/P2", "R001/P3"])
 
     @unittest.skipUnless(shutil.which("bwrap") and subprocess.run(
         ["bwrap", "--ro-bind", "/", "/", "true"], capture_output=True).returncode == 0, "needs a working bubblewrap")
@@ -430,6 +435,258 @@ class Flow(unittest.TestCase):
         self.assertIn("toy: running", p.stdout)
 
 
+class Divergence(unittest.TestCase):
+    """What keeps a run from narrowing onto its first good idea: where slots start, what they are shown, what a
+    stall changes, and who chooses the result."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def slots(self, ws, r):
+        return ws.read_json(ws.p("rounds", f"R00{r}", "slots.json"))
+
+    def test_a_first_round_spreads_over_directions(self):
+        ws = make_repo(self.tmp.name)
+        run(ws, until=lambda v: v["phase"] == "plan")
+        st = ws.state()
+        t = engine.tasks_for(ws, st)[0]
+        dirs = [{"id": d, "title": d, "claim": "c", "source": "L001"} for d in ("D1", "D2")]
+        t.outputs["plan"].write_text(json.dumps({"rationale": "r", "directions": dirs,
+                                                 "slots": [{"direction": "D1"}, {"direction": "D1"}]}))
+        self.assertTrue(any("every slot of this round takes a different direction" in e for e in t.problems(ws, st)))
+        t.outputs["plan"].write_text(json.dumps({"rationale": "r", "directions": dirs,
+                                                 "slots": [{"direction": "D1"}, {"direction": "D2"}]}))
+        self.assertEqual(t.problems(ws, st), [])
+
+    def test_slots_start_in_different_places_and_an_explorer_is_kept_away_from_the_champion(self):
+        ws = make_repo(self.tmp.name)                       # six rounds: the first two are not the last third
+        sc = {"prover": {"R001.P1": "better"}, "slots": 3}
+        run(ws, sc, until=lambda v: v["round"] == 2 and v["phase"] == "prove")
+        ham = lambda *a: subprocess.run([str(HERE.parent / "bin" / "ham"), "-C", str(ws.root), "approach", *a],
+                                        capture_output=True, text=True).stdout
+        mine = "familyR001P1: variantR001P1"                # to build on one's own starting point is not to repeat it
+        self.assertIn("No earlier attempt is close", ham("R002.prove.P1", mine))
+        self.assertIn("R001/P1 already tried nearly this", ham("R002.prove.P3", mine))
+        run(ws, sc, until=lambda v: v["round"] == 2 and v["phase"] == "verify")
+        first, second = self.slots(ws, 1), self.slots(ws, 2)
+        # round 1: nothing to start from but the baseline, and the last slot starts from nothing at all
+        self.assertEqual([(s["mode"], s["base"]) for s in first], [("refine", "baseline"), ("refine", "baseline"), ("explore", None)])
+        p = lambda tid: ws.p("prompts", f"{tid}.md").read_text()
+        self.assertIn("Nothing has been tried in this run yet.", p("R001.prove.P1"))
+        self.assertIn("- baseline (the champion): gate score -38.0", p("R001.prove.P1"))
+        self.assertIn("The evaluator's output on baseline, exactly as the harness captured it:\n\n```\nscore -38.0", p("R001.prove.P1"))
+        self.assertIn("It starts from the problem statement and from no earlier result.", p("R001.prove.P3"))
+        # round 2: the champion is R001/P1; two slots refine it, one of them shown the other lines; the third
+        # starts from a result that was not the best
+        self.assertEqual([s["mode"] for s in second], ["refine", "refine", "explore"])
+        self.assertEqual([second[0]["base"], second[1]["base"]], ["R001/P1", "R001/P1"])
+        self.assertEqual((second[0]["also"], second[1]["also"]), ([], ["R001/P2", "R001/P3"]))
+        self.assertIn(second[2]["base"], ("R001/P2", "R001/P3"))
+        refine, explore, base = p("R002.prove.P1"), p("R002.prove.P3"), second[2]["base"]
+        self.assertIn("This slot **refines**", refine)
+        self.assertIn("- R001/P1 (the champion): gate score", refine)
+        self.assertIn("The evaluator's output on R001/P1, exactly as the harness captured it:\n\n```\nscore", refine)
+        self.assertIn("- R001/P2 [familyR001P2: variantR001P2] accepted, gate -9.5", refine)   # what was tried, to differ from
+        self.assertIn("not as examples to copy", p("R002.prove.P2"))
+        self.assertIn("This slot **explores**", explore)
+        self.assertIn(f"The evaluator's output on {base}", explore)
+        self.assertIn("The score to beat is the champion's", explore)
+        for text in (explore, p("R002.brief.P3")):          # nothing leads an explorer to the champion's work
+            self.assertNotIn("champion/R001-P1", text)
+            self.assertNotIn("rounds/R001/P1/", text)
+        self.assertIn("Leave the champion out", p("R002.brief.P3"))
+        self.assertIn("The starting point named above", p("R002.brief.P1"))
+        self.assertIn("With 3 slots, the last one explores: it starts", p("R002.plan"))
+        # what an attempt started from and what it tried go on the record
+        run(ws, sc, until=lambda v: v["round"] == 3)
+        by = {engine.key(e): e for e in ws.record()}
+        self.assertEqual((by["R002/P3"]["mode"], by["R002/P3"]["parent"]), ("explore", base))
+        self.assertEqual(by["R002/P3"]["approach"], "familyR002P3: variantR002P3")
+        self.assertAlmostEqual(by["R002/P3"]["gate_score"], -9.5 * 0.25)        # it did build on that result
+        self.assertIn("Approach: familyR002P3: variantR002P3; explore from " + base, ws.p("record.md").read_text())
+        self.assertIn("Method families tried so far: 6", ws.p("rounds", "R003", "digest.md").read_text())
+
+    def test_a_stall_adds_an_explorer_then_a_combination_and_the_end_of_the_budget_exploits(self):
+        ws = make_repo(self.tmp.name, rounds=9)
+        sc = {"prover": {f"R00{r}.P{p}": "regress" for r in range(1, 9) for p in range(1, 4)}, "slots": 3}
+        sc["prover"]["R003.P4"] = "better"
+        run(ws, sc, until=lambda v: v["round"] == 4)
+        self.assertEqual([s["mode"] for s in self.slots(ws, 1)], ["refine", "refine", "explore"])
+        self.assertEqual([s["mode"] for s in self.slots(ws, 2)], ["refine", "explore", "explore"])     # stalled once
+        self.assertIn("With 3 slots, the last 2 explore: each starts", ws.p("prompts", "R002.plan.md").read_text())
+        third = self.slots(ws, 3)                               # stalled twice: the harness adds a slot of its own
+        self.assertEqual([s["mode"] for s in third], ["refine", "explore", "explore", "combine"])
+        self.assertIn("The harness adds one slot of its own this round", ws.p("prompts", "R003.plan.md").read_text())
+        combo = third[3]
+        d = ws.directions()[combo["direction"]]
+        self.assertEqual((d["kind"], d["source"]), ("combine", "stall"))
+        self.assertEqual(len({combo["base"], *combo["also"]}), 2)
+        self.assertIn("This slot **combines** two results", ws.p("prompts", "R003.prove.P4.md").read_text())
+        by = {engine.key(e): e for e in ws.record()}
+        self.assertEqual((by["R003/P4"]["status"], by["R003/P4"]["champion"]), ("accepted", True))
+        self.assertEqual(ws.state()["stall"], 0)
+        # a combination that does not beat both of its parents is not kept
+        ws2 = make_repo(self.tmp.name + "/b", rounds=9) if os.makedirs(self.tmp.name + "/b") is None else None
+        sc["prover"]["R003.P4"] = "regress"
+        run(ws2, sc, until=lambda v: v["round"] == 4)
+        e = next(e for e in ws2.record() if engine.key(e) == "R003/P4")
+        self.assertEqual(e["status"], "rejected")
+        self.assertIn("a combination is kept only if it scores better than both", e["objections"][0]["text"])
+        # the last third of the budget: nothing explores, and the slots start from the best verified results
+        run(ws, sc, until=lambda v: v["round"] == 7 and v["phase"] == "brief")
+        late = self.slots(ws, 7)
+        self.assertEqual({s["mode"] for s in late}, {"refine"})
+        self.assertEqual(late[0]["base"], ws.state()["champion"]["source"])
+        self.assertEqual(len({s["base"] for s in late}), 3)
+        self.assertIn("No slot explores this round", ws.p("prompts", "R007.plan.md").read_text())
+
+    def test_an_entry_nobody_improved_on_three_times_is_no_longer_drawn(self):
+        ws = make_repo(self.tmp.name)
+        run(ws, {"prover": {"R001.P1": "better"}}, until=lambda v: v["round"] == 2 and v["phase"] == "plan")
+        import random
+        st = ws.state()
+        draws = {engine.pick_start(ws, st, random.Random(i), set()) for i in range(40)}
+        self.assertEqual(draws, {"R001/P2", "R001/P3"})         # never the champion
+        for n in range(3):                                      # three attempts built on P2, none better
+            ws.append_jsonl(ws.p("record.jsonl"), {**ws.record()[1], "round": 2, "slot": f"P{n + 1}", "parent": "R001/P2",
+                                                   "gate_score": -20.0, "objections": [{"severity": "fatal", "text": "x"}]})
+        self.assertEqual({engine.pick_start(ws, st, random.Random(i), set()) for i in range(40)}, {"R001/P3"})
+        self.assertIsNone(engine.pick_start(ws, st, random.Random(0), {"R001/P3"}))
+
+    def test_an_approach_someone_already_took_has_to_say_how_it_differs(self):
+        ws = make_repo(self.tmp.name)
+        same = {"approach": {"R002.P1": "familyR001P2: variantR001P2"}}
+        run(ws, same, until=lambda v: v["round"] == 2 and v["phase"] == "verify")
+        self.assertIn("R002.prove.P1", ws.state()["failed"])    # it repeated R001/P2 and never said why
+        again = ws.p("prompts", "R002.prove.P1.md").read_text()
+        self.assertIn("approach: R001/P2 already tried nearly this ('familyR001P2: variantR001P2'; it ended accepted)", again)
+        ham = lambda *a: subprocess.run([str(HERE.parent / "bin" / "ham"), "-C", str(ws.root), "approach", *a],
+                                        capture_output=True, text=True).stdout
+        self.assertIn("R001/P2 already tried nearly this", ham("R002.prove.P1", "familyR001P2: variantR001P2 again"))
+        self.assertIn("is new to the run", ham("R002.prove.P1", "simulated annealing: swap two coordinates"))
+        self.assertIn("Write the label as", ham("R002.prove.P1", "annealing"))
+        ws2 = make_repo(self.tmp.name + "/b") if os.makedirs(self.tmp.name + "/b") is None else None
+        run(ws2, {**same, "differs": {"R002.P1": "a different step length, so the plateau P2 hit does not apply"}},
+            until=lambda v: v["round"] == 3)
+        e = next(e for e in ws2.record() if engine.key(e) == "R002/P1")
+        self.assertEqual((e["status"], e["near"]), ("accepted", "R001/P2"))
+        from hamstercule import metrics
+        m = metrics.compute(ws2)["rounds"]
+        self.assertEqual((m["attempts_repeating_an_earlier_approach"], m["method_families_per_round"]), (1, {1: 3, 2: 2}))
+        self.assertEqual(m["started_away_from_the_champion"], 2)        # R001/P3 and R002/P2 explored
+        self.assertIn("**Repeated work**: its approach says nearly the same as that of R001/P2",
+                      render.verification_log(ws2, ws2.state()))
+        # a claim without a label is not accepted
+        run(ws2, until=lambda v: v["phase"] == "prove")
+        st = ws2.state()
+        t = engine.task(ws2, st, "R003.prove.P1")
+        fake_agent.act(str(ws2.p("prompts", "R003.prove.P1.json")))
+        claim = json.loads(t.outputs["claim"].read_text())
+        t.outputs["claim"].write_text(json.dumps({**claim, "approach": "just trying things"}))
+        self.assertTrue(any("<method family>: <what this attempt changes>" in e for e in t.problems(ws2, st)))
+
+    def test_a_champion_that_came_through_the_archive_is_counted(self):
+        ws = make_repo(self.tmp.name)
+        run(ws, {"prover": {"R002.P2": "better"}}, until=lambda v: v["round"] == 3)     # R002/P2 explores, and wins
+        e = next(e for e in ws.record() if engine.key(e) == "R002/P2")
+        self.assertEqual((e["mode"], e["champion"]), ("explore", True))
+        from hamstercule import metrics
+        m = metrics.compute(ws)
+        self.assertEqual((m["rounds"]["champions"], m["rounds"]["champions_through_the_archive"]), (2, 1))
+        self.assertIn("1 of 2 champions came that way (50%)", metrics.text(m))
+
+    def test_a_noisy_score_is_confirmed_before_it_promotes_and_the_last_evaluation_chooses(self):
+        ws = make_repo(self.tmp.name, rounds=1, confirm=3)
+        # an evaluator whose score moves from run to run, and a second one that only the end of the run uses
+        (ws.root / "score.py").write_text(SCORE_PY.replace(
+            'print("score",', 'import os\nn = len(os.listdir("runs"))\nopen(f"runs/{n}", "w").close()\nprint("score", (n % 3 - 1) * 0.3 +'))
+        (ws.root / "runs").mkdir()
+        (ws.root / "final.py").write_text(SCORE_PY.replace('print("score", -sum', 'print("score", sum'))    # prefers far from the target
+        cfg = ws.p("config.toml").read_text().replace('final_cmd = ""', 'final_cmd = "python3 final.py {artifact}"')
+        ws.p("config.toml").write_text(cfg)
+        ws = Workspace(ws.root)
+        ws.freeze()
+        run(ws, {"prover": {"R001.P1": "better", "R001.P2": "regress"},         # verifiers who do not mind the noise
+                 "verifier": {f"R001.P{n}": "sloppy" for n in (1, 2, 3)}})
+        g = ws.read_json(ws.p("rounds", "R001", "P1", "gate.json"))
+        self.assertEqual(len(g["runs"]), 3)                     # it would have replaced the champion: scored three times
+        self.assertAlmostEqual(g["score"], sum(g["runs"]) / 3)
+        self.assertNotIn("runs", ws.read_json(ws.p("rounds", "R001", "P2", "gate.json")))      # no threat to the champion
+        st = ws.state()
+        # the run's last evaluation used the second evaluator, and its ranking decided what the report presents
+        self.assertIn("final.py", ws.read_json(ws.p("final", "rescore.R001-P1.json"))["cmd"])
+        self.assertEqual(st["selected"], "R001/P3")
+        self.assertEqual(st["champion"]["source"], "R001/P3")
+        self.assertIn("which the run's last evaluation put behind it", st["champion"]["reason"])
+
+    def test_a_verifier_says_first_whether_the_draft_answers_the_claim_it_was_given(self):
+        ws = make_repo(self.tmp.name, rounds=1)
+        run(ws, {"prover": {"R001.P1": "better"}}, until=lambda v: v["phase"] == "verify")
+        st = ws.state()
+        t = engine.task(ws, st, "R001.verify.P1")
+        self.assertIn("### First: is this the claim that was asked for?", ws.p("prompts", "R001.verify.P1.md").read_text())
+        self.assertIn("That would be the best score of the run", ws.p("prompts", "R001.verify.P1.md").read_text())
+        fake_agent.act(str(ws.p("prompts", "R001.verify.P1.json")))
+        v = json.loads(t.outputs["verdict"].read_text())
+        self.assertEqual(t.problems(ws, st), [])
+        t.outputs["verdict"].write_text(json.dumps({k: x for k, x in v.items() if k != "reading"}))
+        self.assertTrue(any("reading: expected str" in e for e in t.problems(ws, st)))
+        t.outputs["verdict"].write_text(json.dumps({**v, "reading": "no: it bounds an easier problem"}))
+        self.assertTrue(any("verdict accept contradicts reading no" in e for e in t.problems(ws, st)))
+        t.outputs["verdict"].write_text(json.dumps({**v, "reading": "it looks fine"}))
+        self.assertTrue(any("start with yes, partly or no" in e for e in t.problems(ws, st)))
+
+    def test_standing_instructions_are_added_and_retired_and_never_reworded(self):
+        ws = make_repo(self.tmp.name, rounds=3)
+        sc = {"standing": {"R002": {"retire": [{"id": "S001", "why": "no draft has drifted since"}],
+                                    "add": [{"role": "prover", "text": "Say how many seeds you ran.", "evidence": ["R002/P1"]}]},
+                           "R003": {"add": []}}}
+        run(ws, sc, until=lambda v: v["round"] == 2)
+        self.assertEqual(ws.standing("prover"), "- [S001] Quote the output of ham score verbatim (since R001).")
+        verifier = ws.standing("verifier")
+        run(ws, sc)
+        self.assertEqual(ws.standing("prover"), "- [S003] Say how many seeds you ran.")
+        self.assertEqual(ws.standing("verifier"), verifier)                 # untouched: the same words, two rounds on
+        log = {x["id"]: x for x in engine.standing_items(ws)}
+        self.assertEqual(log["S001"]["retired"], {"round": 2, "why": "no draft has drifted since"})
+        self.assertEqual((log["S003"]["round"], log["S003"]["evidence"]), (2, ["R002/P1"]))
+        self.assertIn("- [S003] Say how many seeds you ran.", ws.p("prompts", "R003.prove.P1.md").read_text())
+        self.assertIn("- [S002] Re-run the evaluator", ws.p("rounds", "R003", "verification_log.md").read_text())
+        # what the advisor may not do
+        st = ws.state()
+        st.update(status="running", phase="advise")
+        t = engine.tasks_for(ws, st)[0]
+        bad = lambda standing: (t.outputs["advice"].write_text(json.dumps(
+            {"patterns": [], "allocation": "", "standing": standing})), t.problems(ws, st))[1]
+        self.assertTrue(any("complete new list per role is not accepted" in e for e in bad({"prover": ["Rewritten."]})))
+        self.assertTrue(any("not an instruction in force" in e for e in bad({"retire": [{"id": "S001", "why": "again"}]})))
+        self.assertTrue(any("evidence: name the attempts" in e for e in bad({"add": [{"role": "prover", "text": "x"}]})))
+        many = [{"role": "verifier", "text": f"rule {i}", "evidence": ["R001"]} for i in range(25)]
+        self.assertTrue(any("verifier would have 26 instructions" in e for e in bad({"add": many})))
+        self.assertEqual(bad({"add": many, "retire": [{"id": "S002", "why": "covered by the new ones"}]}), [])
+
+    def test_a_control_run_gives_every_prover_the_same_bare_start(self):
+        ws = make_repo(self.tmp.name, rounds=2, control="independent")
+        run(ws)
+        issued = ws.state()["issued"]
+        self.assertFalse([t for t in issued if ".brief." in t])            # nobody summarises a history for them
+        self.assertEqual({s["mode"] for r in (1, 2) for s in self.slots(ws, r)}, {"control"})
+        prompt = ws.p("prompts", "R002.prove.P1.md").read_text()
+        self.assertIn("This round is a control", prompt)
+        self.assertIn("the list of approaches already tried is withheld", prompt)
+        self.assertIn("The score to beat is the champion's", prompt)
+        self.assertNotIn("briefing", prompt)
+        self.assertNotIn("R001/P", prompt)
+        self.assertEqual(ws.state()["status"], "done")
+        ws2 = make_repo(self.tmp.name + "/b", rounds=2, control="random") if os.makedirs(self.tmp.name + "/b") is None else None
+        run(ws2)
+        self.assertEqual([len(s["also"]) for s in self.slots(ws2, 2)], [3, 3])
+        self.assertIn("except these earlier accepted results, drawn at random", ws2.p("prompts", "R002.prove.P1.md").read_text())
+        with self.assertRaises(HamError):
+            make_repo(self.tmp.name + "/c", control="debate") if os.makedirs(self.tmp.name + "/c") is None else None
+
+
 class Gate(unittest.TestCase):
     def test_parse_score(self):
         plain = {"score_json": "", "score_regex": ""}
@@ -459,6 +716,7 @@ class SharedMaterial(unittest.TestCase):
             library.share(ws, "note", "lunch", summary="Not research.", by="sam", now=6)
             run(ws, {"plan": {"R001": {"directions": [
                 {"id": "D1", "title": "descend", "claim": "moving x toward the target raises the score", "source": f"library:{k}"},
+                {"id": "D3", "title": "descend faster", "claim": "a longer step raises the score more", "source": "L001"},
                 {"id": "D2", "title": "random", "claim": "random x beats the champion", "source": "L002"}]}}},
                 until=lambda v: v["phase"] == "brief")
             digest = ws.p("rounds", "R001", "digest.md").read_text()

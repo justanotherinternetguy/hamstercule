@@ -191,8 +191,9 @@ class Node:
             f = self.proj / rel
             if not rel.startswith(WS + "/") and f.is_file():
                 hashes[rel] = fingerprint(f)["sha"]
-        reply = self.send("register", {"hashes": hashes,
-                                       "agent": os.environ.get("HAM_AGENT", "claude-code")})
+        agent = os.environ.get("HAM_AGENT", "claude-code")     # what works here, and whose model it runs on:
+        reply = self.send("register", {"hashes": hashes, "agent": agent,        # a check by another family of
+                                       "family": os.environ.get("HAM_FAMILY") or agent.split("-")[0]})  # model sees more
         if reply and reply.get("acked"):
             with self.edit() as cfg:        # a fresh clone of a known node: carry on after its last number
                 cfg["seq"] = max(cfg["seq"], reply["acked"])
@@ -227,14 +228,17 @@ class Node:
                     dst.parent.mkdir(parents=True, exist_ok=True)
                     os.symlink(src, dst)
 
-    def draft_trees(self, ws, base):
+    def draft_trees(self, ws, base, only=None):
         """A task that reads several drafts starts from one commit, and a draft may have changed the project's
         code. Give each such draft a checkout of its own inside the task's worktree, and say so in an index the
-        prompt is written from: otherwise a reader reports the draft's code as missing."""
+        prompt is written from: otherwise a reader reports the draft's code as missing. With `only`, just the
+        drafts named: the ones a prover starts from or is shown."""
         found = {}
         refs = git(self.proj, "for-each-ref", "--format=%(refname) %(objectname)", "refs/ham/draft/", check=False)
         for line in refs.splitlines():
             ref, sha = line.split()
+            if only is not None and ref.rsplit("/", 1)[1] not in only:
+                continue
             changed = git(self.proj, "diff", "--name-status", "--no-renames", f"{sha}^", sha, "--", ".",
                           f":(exclude){WS}", check=False).splitlines()
             blob = lambda commit, c: git(self.proj, "rev-parse", "-q", "--verify", f"{commit}:{c.split(None, 1)[1]}", check=False)
@@ -318,7 +322,10 @@ class Node:
         if not held or not path.exists():
             if "item" in rec:                       # the prompt shows the notes so far: later ones are news
                 self.notes(tid)
-            elif task.role not in ("prover", "verifier"):
+            elif task.role == "prover":             # the results its slot starts from, and no others
+                slot = task.ctx["slot"]
+                self.draft_trees(ws, lease["base"], {str(k).replace("/", "-") for k in [slot.get("base"), *slot.get("also", [])]})
+            elif task.role != "verifier":
                 self.draft_trees(ws, lease["base"])
             for out in task.outputs.values():       # git carries no empty directories: a fresh worktree lacks
                 out.parent.mkdir(parents=True, exist_ok=True)       # the ones the prompt names

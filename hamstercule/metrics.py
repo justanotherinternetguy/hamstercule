@@ -10,11 +10,14 @@ import json
 from collections import Counter
 
 from . import board
-from .engine import superseded
+from .engine import family, key, superseded
 
 NOT_MEASURED = [
     "catch rate on planted errors: plant a known-wrong change or entry and see whether review rejects it",
     "the same work by one agent on the same budget: the baseline every multi-agent number should be read against",
+    'what the rounds add over plain sampling: run the same problem with round.control = "independent" (provers '
+    'share nothing) and "random" (each sees three earlier accepted results drawn at random), and compare the '
+    "champions at the same number of agent calls",
 ]
 
 
@@ -69,10 +72,33 @@ def compute(ws) -> dict:
         if verdicts:
             drafts += 1
             split += len(verdicts) > 1
+    # How wide the rounds went, and whether starting away from the champion ever paid: an improvement counts as
+    # coming through the archive when it, or an attempt it descends from, did not start from the champion of
+    # its time.
+    by, champ_at = {key(e): e for e in rec}, {}
+    champ = "baseline" if ws.state().get("baseline") is not None else None
+    for r in sorted({e["round"] for e in rec}):
+        champ_at[r] = champ
+        champ = next((key(e) for e in rec if e["round"] == r and e.get("champion")), champ)
+
+    def off_line(e, seen=()):
+        if e is None or key(e) in seen:
+            return False
+        return e.get("parent") != champ_at[e["round"]] or off_line(by.get(e.get("parent")), (*seen, key(e)))
+    wins = [e for e in rec if e.get("champion")]
+    labelled = [e for e in rec if e.get("approach")]
+    per_round = {r: len({family(e) for e in labelled if e["round"] == r}) for r in sorted({e["round"] for e in labelled})}
     out["rounds"] = {"attempts": len(rec), "accepted": sum(1 for e in rec if e["status"] == "accepted"),
-                     "champions": sum(1 for e in rec if e.get("champion")),
+                     "champions": len(wins),
                      "drafts_verified": drafts, "drafts_where_verifiers_disagreed": split,
-                     "verifier_disagreement_rate": rate(split, drafts)}
+                     "verifier_disagreement_rate": rate(split, drafts),
+                     "method_families": len({family(e) for e in labelled}),
+                     "method_families_per_round": per_round,
+                     "attempts_repeating_an_earlier_approach": sum(1 for e in rec if e.get("near")),
+                     "repeat_rate": rate(sum(1 for e in rec if e.get("near")), len(labelled)),
+                     "started_away_from_the_champion": sum(1 for e in rec if e.get("mode") in ("explore", "combine")),
+                     "champions_through_the_archive": sum(1 for e in wins if off_line(e)),
+                     "archive_share_of_champions": rate(sum(1 for e in wins if off_line(e)), len(wins))}
 
     # ---- ledger
     led = ws.ledger()
@@ -118,6 +144,12 @@ def text(m) -> str:
         f"Rounds: {r['attempts']} attempts, {r['accepted']} accepted, {r['champions']} became champion. Verifiers "
         f"disagreed on {r['drafts_where_verifiers_disagreed']} of {r['drafts_verified']} drafts "
         f"({pct(r['verifier_disagreement_rate'])}).",
+        f"Spread: {r['method_families']} method families in all"
+        + (f" ({', '.join(f'round {k}: {v}' for k, v in r['method_families_per_round'].items())})" if r["method_families_per_round"] else "")
+        + f"; {r['attempts_repeating_an_earlier_approach']} attempt(s) repeated an earlier approach ({pct(r['repeat_rate'])}). "
+        f"{r['started_away_from_the_champion']} attempt(s) started away from the champion; "
+        f"{r['champions_through_the_archive']} of {r['champions']} champions came that way "
+        f"({pct(r['archive_share_of_champions'])}).",
         f"Ledger: {led['entries']} entries ({', '.join(f'{k} {v}' for k, v in led['by_how_known'].items()) or 'none'}), "
         f"{led['superseded']} superseded, {led['verified_as_a_self_check']} verified as a self-check "
         f"({pct(led['self_check_share'])}).",

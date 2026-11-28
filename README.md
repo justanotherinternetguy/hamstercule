@@ -103,7 +103,7 @@ address, and push access to a remote the hub can fetch.
 | `ham/state` | the hub | the workspace: state, record, ledger, directions, drafts, verdicts. Browsable. |
 | `ham/main` | the hub | the code: every change the board landed and each champion's code. New tasks start here. |
 | `ham/champion` | the hub | the champion's own tree, as its prover left it |
-| `ham/draft/R###-P#` | the hub | a prover's validated submission, which its verifiers start from. A draft nobody accepted goes when its round closes. |
+| `ham/draft/R###-P#` | the hub | a prover's validated submission, which its verifiers start from. It stays if it was accepted, or if a later prover may build on it (the gate scored its candidate and no checker found it fatally wrong); other drafts go when their round closes. |
 | `ham/sub/<name>/<task>.<n>` | that node | a submission |
 
 What the hub enforces, on top of the rules above:
@@ -324,7 +324,7 @@ this way.
 | Phase | Agents | What is written |
 |---|---|---|
 | survey (round 1 only) | one literature reviewer per kind (internal: the repository; external: the web) | `literature/L###.md` |
-| plan | the orchestrator | `rounds/R###/plan.json`: new directions with their source, slot assignment, literature requests |
+| plan | the orchestrator | `rounds/R###/plan.json`: new directions with their source, slot assignment, literature requests. The harness then gives every slot its starting point (`slots.json`) |
 | literature | targeted reviewers the plan asked for | `literature/L###.md` |
 | brief | one summarizer per prover, working alone | `P#/briefing.md` |
 | prove | provers in parallel, each in its own scratch directory or git worktree | `P#/draft.md`, `P#/claim.json` |
@@ -332,13 +332,52 @@ this way.
 | verify | one or more solo verifiers per draft, plus a panel verifier over all drafts | `P#/verdict.solo.json`, `panel.json` |
 | audit | an auditor extracts confirmed fragments and dead ends | `audit.json` |
 | ledger verify | one fresh verifier per proposed entry, seeing only that entry | `audit/A#.json` |
-| advise | the process advisor, reading every verdict of the run | `advisor.json`, `standing/*.md` |
+| advise | the process advisor, reading every verdict of the run | `advisor.json`, `standing/log.json`, `standing/*.md` |
 
-When the budget ends, a target is reached, or (in `satisfy` mode) a candidate clears everything: a comparator
-selects the strongest verified result, a writer produces `final/report.md`, and a final auditor checks the report
-against the ledger. A rejected report is rewritten once. The selected result is the one the run stands behind:
-if it is not the champion and the champion does not score better, it becomes the champion, so the report, the
-champion's artifact and the code name the same result.
+When the budget ends, a target is reached, or (in `satisfy` mode) a candidate clears everything, the harness
+evaluates the best verified results once more (the champion and up to two others), and that evaluation decides
+which one the run presents. A comparator writes the caveats and what the runners-up offer, and chooses only
+between results that score exactly the same. A writer produces `final/report.md` and a final auditor checks the
+report against the ledger; a rejected report is rewritten once. The selected result is the one the run stands
+behind: if it is not the champion, it becomes the champion, so the report, the champion's artifact and the code
+name the same result.
+
+### Keeping a run from narrowing
+
+A run that only ever improves its best result so far tends to stop on the first idea that worked. The best score
+so far is a weak guide to where the next improvement comes from, and a group of agents shown the same winner
+converges on it. So the champion decides what counts as progress, and several other things decide where work
+starts:
+
+- **The record is an archive.** Every candidate the gate scored stays available to build on, unless a checker
+  found it fatally wrong: not only the champion. Each attempt records what it started from (`parent`), in what
+  role (`mode`) and what it tried (`approach`).
+- **Slots start in different places.** After the orchestrator has assigned directions, the harness gives every
+  slot a starting point, by a fixed rule and with no agent ranking the options. The first slots refine the
+  champion; every second one of them is also shown the best results of other method families, with their gate
+  scores. The last slot (`round.explore`) explores: it starts from an archive entry that is not the champion,
+  drawn with a weight that favours a good score and few attempts already built on it, or from nothing when the
+  archive has no other entry. Its briefing and its prompt leave the champion's method out.
+- **A first round spreads.** While nothing has been attempted, a plan that puts two slots on one direction is
+  refused.
+- **A prover is shown what was tried, to differ from it.** Its prompt carries a short list of the approaches
+  already taken and how each ended, the evaluator's own output on its starting point, and a first step: list
+  several approaches that differ in kind, then choose. `ham approach <task> "<family>: <change>"` says whether
+  the run already tried nearly that, before the time is spent. A draft whose label repeats an earlier attempt
+  is not accepted until it says how it differs.
+- **A stall changes the next round, in steps.** One round without a better champion: one more slot explores.
+  Every `budget.stall_rounds`-th such round: the plan must ask the literature a question, and the harness adds a
+  slot that combines the best results of two different method families, kept only if the gate scores it better
+  than both. An entry that three attempts built on without one of them scoring better is no longer drawn as a
+  starting point. In the last third of the round budget nothing explores, and the slots refine the three best
+  verified results.
+
+This follows the published evidence as far as it goes: diversity across agents comes from what each is asked
+and shown, not from temperature or personas; keeping every scored attempt and choosing starting points
+non-greedily beat extending only the best in the systems that tested it; and exploration tied to a measured
+stall is how the 2026 evolutionary systems do it. The thresholds (one slot, three attempts, the last third) are
+borrowed from systems with other budgets and are not tuned for this one. `ham metrics` and the control runs
+below are there to check whether any of it pays on a given problem.
 
 ### What the harness enforces in code
 
@@ -349,7 +388,14 @@ These are rules of `ham`, not requests in a prompt.
 - **Fail closed.** A verifier that produces no valid verdict leaves the draft rejected. A missing ledger verdict
   rejects the entry. A prover with no valid output is recorded as `no_draft`.
 - **The champion never regresses.** It changes only to an accepted candidate whose gate score beats it by more
-  than `eval.min_delta`.
+  than `eval.min_delta`. With `eval.confirm` above 1, a candidate that would replace the champion is evaluated
+  that many times and its score is the mean, so one lucky run of a noisy evaluator promotes nothing.
+- **The gate chooses the result.** The run's last evaluation ranks the finalists, with `eval.final_cmd` when one
+  is set (a held-out split, extra validity checks). The comparator's selection is refused unless it is one of
+  the results that share the best score.
+- **A verifier first says what was established.** A solo verdict opens with `reading`: does the draft establish
+  the direction's claim as it was meant, or an easier one? A verdict that accepts a draft it reads as `no` is
+  refused as malformed.
 - **The evaluator is frozen.** The evaluator, its data, `config.toml` and `problem.md` are fingerprinted by
   `ham freeze`. Any change halts the run until a human re-freezes.
 - **The ledger has one door.** Entries come from the auditor, re-verified in isolation, or from the human
@@ -359,8 +405,9 @@ These are rules of `ham`, not requests in a prompt.
   `reproduced`: the auditor said a verifier re-ran it and the ledger verifier re-ran it too. `interpretive`:
   anything else that passed verification, which later agents are told to treat as a lead. `vouched`: a person
   said so. A label cannot be claimed upward: the harness assigns `checked` itself, and `reproduced` needs both
-  agents to say so. Each entry also records the owners who produced and who verified it, and whether that was a
-  self-check.
+  agents to say so. Each entry also records the owners who produced and who verified it, whether that was a
+  self-check, and how many of its checkers (its own verifier, and the verifiers of an accepted draft it comes
+  from) answer to an owner other than its producers. An entry no independent checker passed is marked as a lead.
 - **A verdict covers the wording it was given.** If a proposed entry's text changes after its verifier saw it,
   the verdict is void and the entry does not enter.
 - **Nothing in the ledger is deleted.** An entry that turns out wrong is superseded by a new one (from the
@@ -368,6 +415,9 @@ These are rules of `ham`, not requests in a prompt.
   that agents load. A direction that only an overturned dead end had excluded is open again.
 - **Stalls force reading.** After `budget.stall_rounds` rounds without a better champion, a plan is refused
   unless it dispatches a targeted literature review.
+- **Standing instructions keep their wording.** The advisor adds an instruction, with the attempts that call
+  for it, or retires one by its id, with the reason. It cannot rewrite the list: a rule reworded every round
+  drifts. At most 25 are in force per role; `standing/log.json` keeps every one ever given.
 - **Malformed output is retried, then failed.** Each task ends with `ham check <task>`; a task handed in with
   output that is missing or invalid is issued again with the problems appended to its prompt, `round.retries`
   times.
@@ -393,6 +443,11 @@ board is quiet. `ham up --agents 0` only serves, for a session that dispatches t
 - **The human can seed the ledger** with what a project already closed, marked as vouched for by the human.
 - **Budgets are in rounds and agent calls.** A three-prover round is about 16 calls, so the paper's "O(100) calls
   for most problems" is six or seven rounds.
+- **Provers do not all start from the best result.** The paper's provers start from the shared record; here
+  each slot has a starting point of its own, one of them away from the champion (see "Keeping a run from
+  narrowing"). The paper reports no ablations, so neither design is shown to be the better one.
+- **The final choice is an evaluation, not a judgement.** The paper's comparator selects the result. Here it can
+  only break exact ties, because this harness has a gate to ask.
 
 ## State on disk
 
@@ -403,15 +458,18 @@ crashes: the hub picks up from the files.
 .hamstercule/
   config.toml  problem.md  frozen.json       setup (protected)
   state.json  events.jsonl                   where a round stands (its tasks are in the lease table); every transition
+  baseline.json                              the evaluator's output on the baseline
   directions.json                            the claims being pursued and their status
-  record.jsonl  record.md                    every attempt, pooled by direction: method, outcome, objections
+  record.jsonl  record.md                    every attempt, pooled by direction: approach, what it started from,
+                                             method, outcome, objections
   ledger.jsonl  ledger.md                    verified results, facts and dead ends
-  standing/{prover,verifier,summarizer}.md   the advisor's standing instructions
+  standing/{prover,verifier,summarizer}.md   the advisor's standing instructions now in force
+  standing/log.json                          every instruction ever given: when added, on what evidence, when retired
   literature/                                reviews and their index
   prompts/<task id>.md                       the full instructions of every task issued
   rounds/R###/                               plan, digest, per-slot drafts and verdicts, audit, summary
   champion/                                  a copy of each champion artifact
-  final/                                     comparison, report, audit
+  final/                                     the last evaluation of each finalist, comparison, report, audit
   team.json                                  the roster
   board/state.json  board/T###.json          the lease table (every task up for an agent, a round's included) and
                                              where every board task stands; one descriptor per board task
@@ -430,9 +488,19 @@ In a shared run everything above except `local/` (and scratch directories) is pu
 `ham metrics` reports what a run's own files say about it: how many leases ran out and how many of those
 because a node went silent; how often work came back, and why (a failed check, a merge conflict, a rejecting
 review); how often verifiers disagreed about a draft; how the ledger's entries are known and how many were
-verified as a self-check; who did what. It also lists what it cannot measure, chiefly the catch rate on
-deliberately planted errors and the same work done by one agent on the same budget. No published study covers
-verified collaboration between agents of different owners, so these are the numbers to watch before adding agents.
+verified as a self-check; who did what. For the rounds it also says how wide they went: the number of method
+families per round, how many attempts repeated an earlier approach, how many started away from the champion,
+and how many champions came through such a start. That last number says whether the archive earns its keep.
+It also lists what it cannot measure, chiefly the catch rate on deliberately planted errors and the same work
+done by one agent on the same budget. No published study covers verified collaboration between agents of
+different owners, so these are the numbers to watch before adding agents.
+
+Two control runs are built in, because published audits found that plain sampling matched elaborate search on
+about half the problems they tried. `round.control = "independent"` gives every prover the problem statement
+and nothing else: no briefing, no record, no ledger. `round.control = "random"` shows each prover three earlier
+accepted results drawn at random, with no selection by score. Verification and the gate work as usual. Run the
+same problem each way with the same budget of agent calls and compare the champions: if the full rounds do not
+beat the controls, the machinery is overhead on that problem.
 
 ## Limits
 
@@ -442,6 +510,16 @@ verified collaboration between agents of different owners, so these are the numb
   of a submission notebook) is only as well checked as the verifiers check it. Say so in `problem.md`.
 - The harness never submits to a leaderboard and never touches your own branches. It pushes only refs under
   `ham/`; merging `ham/main` (or `ham/champion`) is yours to do.
+- An exploring prover's worktree is the same as everyone's: the integration branch, which has the champion's
+  code on it. Its prompt and briefing leave the champion out and its starting result comes with its own tree,
+  but nothing stops it reading the champion's code. A result built away from the champion's code still has to
+  merge onto the one branch when it wins.
+- Whether two approaches are the same is decided by the words their labels share. A prover that words a
+  repeated approach differently is not caught, and one that reuses a family's words for something new is asked
+  to say how it differs.
+- A node's model family is what the node says it is (`HAM_FAMILY`, or the first word of `HAM_AGENT`). The hub
+  prefers a verifier of another family for a moment when one is around, as it does for another owner; it never
+  waits long for one.
 - A note to a working agent arrives when the tool call it is in returns. An agent inside a three-minute
   computation hears nothing for three minutes.
 - A sandboxed agent still has the network, its node's token and its own Claude login, and it can add new files

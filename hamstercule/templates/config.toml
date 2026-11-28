@@ -14,6 +14,12 @@ score_regex = ""             # optional: regex with one group; the last match in
 score_json = ""              # optional: stdout's last JSON line is an object and this key holds the score
 timeout = 900                # seconds
 min_delta = 0.0              # a new champion must beat the old one by more than this (set it to the noise floor)
+confirm = 1                  # evaluations of a candidate that would replace the champion; above 1 its score is
+                             # their mean. Raise it when the score is noisy: one lucky run then promotes nothing.
+final_cmd = ""               # optional: a second evaluator, used only for the last evaluation of the run, which
+                             # decides the result the report presents (a held-out split, extra validity checks).
+                             # No draft is scored with it during the run. Agents can read this file: keep what
+                             # the command reads where they cannot.
 # target = 0.0               # optional: stop once the champion reaches this
 copy_champion = true         # keep a copy of each champion artifact under .hamstercule/champion/
 # Files no agent may change: the evaluator, its data, the rules. Globs, relative to the repository root.
@@ -28,11 +34,18 @@ retries = 1                  # re-issues of a task whose output is missing or ma
 link = []                    # untracked paths (data, .venv) to symlink into every task's worktree
 prove_deadline_minutes = 0   # shared runs: a round stops waiting for drafts after this long and goes on with the
                              # ones it has (0: three times limits.prover_minutes).
+explore = 1                  # slots of a round that start away from the champion: from an earlier result that was
+                             # not the best, or from nothing. One more while the champion has stopped improving;
+                             # none in the last third of the round budget. 0: every slot refines the champion.
+control = ""                 # a control run, to see what the rounds add on this problem: "independent" (every
+                             # prover works from the problem statement alone) or "random" (each is shown three
+                             # earlier accepted results drawn at random). Compare champions at equal agent calls.
 
 [budget]
 rounds = 6
 calls = 150                  # agent calls; a 3-prover round costs about 16
-stall_rounds = 2             # rounds without a better champion before a literature review is forced
+stall_rounds = 2             # rounds without a better champion before a literature review is forced and one
+                             # slot is added that combines the best results of two different method families
 survey = ["internal", "external"]   # literature reviews before round 1; [] to skip
 
 [limits]

@@ -12,6 +12,18 @@ def rid(n):
     return f"R{n:03d}"
 
 
+def key(e) -> str:
+    """How an attempt is named everywhere: R002/P1."""
+    return f"{rid(e['round'])}/{e['slot']}"
+
+
+def free_direction(dirs) -> str:
+    n = 1
+    while f"D{n}" in dirs:
+        n += 1
+    return f"D{n}"
+
+
 def clip(text, n=240):
     text = " ".join(str(text or "").split())
     return text if len(text) <= n else text[: n - 1] + "…"
@@ -35,10 +47,14 @@ def metric_line(ws):
     return line
 
 
-def champion_line(st):
+def champion_line(st, bare=False):
+    """The champion in one line. `bare` gives its score and nothing that leads to it: what a prover who is meant
+    to work apart from the champion is shown."""
     c = st.get("champion")
     if not c:
         return "No champion yet."
+    if bare:
+        return f"The score to beat is the champion's: {c['score']}."
     where = c.get("stored") or c["artifact"]
     line = f"Champion: score {c['score']} from {c['source']}; artifact at {where}"
     if c.get("node"):
@@ -70,7 +86,7 @@ def prompt(ws, st, t, errors) -> str:
     d = ws.directions().get(slot.get("direction"), {})
     values = {
         "task_id": t.id, "role": t.role, "root": ROOT, "ws": ws.dir, "ham": HAMCMD, "round": r, "R": rid(r),
-        "problem": ws.p("problem.md"), "metric": metric_line(ws), "champion": champion_line(st),
+        "problem": ws.p("problem.md"), "metric": metric_line(ws), "champion": champion_line(st, apart(t)),
         "eval_cmd": ws.cfg["eval"]["cmd"], "record": ws.p("record.md"), "ledger": ws.p("ledger.md"),
         "literature": ws.p("literature"), "rounds": ws.p("rounds"), "rd": rd,
         "prover_minutes": lim["prover_minutes"], "verifier_minutes": lim["verifier_minutes"],
@@ -129,12 +145,96 @@ def _isolation(ws, t, v):
             "never write through them.")
 
 
+def apart(t) -> bool:
+    """Does this task belong to a slot that works away from the champion?"""
+    return t.role in ("prover", "summarizer") and (t.ctx.get("slot") or {}).get("mode") in ("explore", "control")
+
+
+def shown(ws, st, source, said=False) -> str:
+    """One earlier result as a prover is shown it: what the gate measured on it, what it tried, where it is.
+    With `said`, also the evaluator's own output on it, exactly as the harness captured it."""
+    e = next((x for x in ws.record() if key(x) == source), None)
+    champ = st.get("champion") or {}
+    mark = " (the champion)" if source == champ.get("source") else ""
+    if e:
+        line = (f"- {source}{mark}: gate score {e['gate_score']}; approach \"{e.get('approach') or clip(e['method'], 120)}\"; "
+                f"{e['status']}; artifact `{e['artifact']}`, draft `{e['draft']}`")
+        gate_file = ws.abs(e["draft"]).with_name("gate.json")
+    elif mark:                                  # the baseline: the champion before any draft was accepted
+        line = f"- {source}{mark}: gate score {champ['score']}; artifact `{champ.get('stored') or champ['artifact']}`"
+        gate_file = ws.p("baseline.json")
+    else:
+        return f"- {source}"
+    out = str((ws.read_json(gate_file, {}) or {}).get("stdout_tail") or "").strip() if said else ""
+    if out:
+        line += (f"\n\nThe evaluator's output on {source}, exactly as the harness captured it:\n\n```\n{out[-1200:]}\n```")
+    return line
+
+
+def start(ws, st, slot) -> str:
+    """Where a slot starts from and what it is for, in words its summarizer and its prover both read."""
+    mode, base, also = slot.get("mode", "refine"), slot.get("base"), slot.get("also") or []
+    others = "\n".join(shown(ws, st, k) for k in also)
+    if mode == "control":
+        return ("This round is a control: it measures what a prover gets from the problem statement alone, without "
+                "the run's shared memory. Work from the problem statement. Do not read the record, the ledger, the "
+                "library, the literature reviews or any other attempt's directory"
+                + (f", except these earlier accepted results, drawn at random:\n\n{others}" if also else "."))
+    if mode == "combine":
+        return ("This slot **combines** two results that came from different lines of attack:\n\n"
+                f"{shown(ws, st, base, True)}\n{others}\n\nBuild one result that keeps what makes each of them work. "
+                "It is kept only if the gate scores it better than both.")
+    if mode == "explore":
+        return ("This slot **explores**. It is there to find a line of attack different from the champion's, so it "
+                "does not start from the champion: the champion's draft, artifact and method are no part of this "
+                "slot's material and stay unopened. "
+                + (f"It starts from an earlier result that was not the best:\n\n{shown(ws, st, base, True)}" if base else
+                   "It starts from the problem statement and from no earlier result."))
+    if not base:
+        return "There is no earlier result to start from: this slot starts from the problem statement."
+    return ("This slot **refines**. It starts from the result below. Make one change at a time, and measure each "
+            f"change against that starting point with the official evaluator.\n\n{shown(ws, st, base, True)}"
+            + (f"\n\nFor ideas, the best results of other lines of attack. They are here for what the gate measured "
+               f"on them, not as examples to copy:\n\n{others}" if also else ""))
+
+
+def tried(ws, slot, cap=10) -> str:
+    """The approaches the run has tried, one line each with how it ended: this slot's direction first, then the
+    most recent. A capped list to steer away from, in place of the whole history."""
+    if slot.get("mode") == "control":
+        return "This round is a control: the list of approaches already tried is withheld."
+    rec = sorted((e for e in ws.record() if e.get("approach")),
+                 key=lambda e: (e["direction"] != slot.get("direction"), -e["round"], e["slot"]))
+    if not rec:
+        return "Nothing has been tried in this run yet."
+    lines = []
+    for e in rec[:cap]:
+        worst = next((o for o in e["objections"] if o.get("severity") in ("fatal", "major")), None)
+        lines.append(f"- {key(e)} [{e['approach']}] {e['status']}"
+                     + (f", gate {e['gate_score']}" if e.get("gate_score") is not None else "")
+                     + (f". Objection ({worst.get('by')}): {clip(worst.get('text'), 180)}" if worst else ""))
+    if len(rec) > cap:
+        lines.append(f"- … and {len(rec) - cap} more, in `{ws.p('record.md')}`")
+    return "Approaches this run has already tried, and how each ended:\n\n" + "\n".join(lines)
+
+
 def _prover(ws, st, t, v):
-    return {"isolation": _isolation(ws, t, v), "briefing": Path(v["slot_dir"]) / "briefing.md"}
+    slot = t.ctx["slot"]
+    briefing = Path(v["slot_dir"]) / "briefing.md"
+    context = "" if slot.get("mode") == "control" else (
+        f"Read your briefing, `{briefing}`, and open what it points to. Verified results are in `{v['ledger']}`: "
+        "reuse them without re-establishing them, citing the entry id, and stay within each entry's stated "
+        "conditions. Dead ends listed there are excluded: do not revisit them. The record of every attempt, "
+        f"`{v['record']}`, is there to look something up in; you do not need to read it through.")
+    return {"isolation": _isolation(ws, t, v), "start": start(ws, st, slot), "tried": tried(ws, slot), "context": context}
 
 
 def _summarizer(ws, st, t, v):
-    return {"isolation": _isolation(ws, t, v)}
+    slot = t.ctx["slot"]
+    reuse = ("Leave the champion out: do not describe its method or point to its draft or artifact. This prover is "
+             "there to find a different line." if slot.get("mode") == "explore" else
+             "The starting point named above, and what in its draft and verdicts bears on building further on it.")
+    return {"isolation": _isolation(ws, t, v), "start": start(ws, st, slot), "reuse": reuse}
 
 
 def _verifier(ws, st, t, v):
@@ -143,8 +243,13 @@ def _verifier(ws, st, t, v):
     if g is None:
         gate_text = "This draft carries no candidate artifact, so the gate did not run. Judge its claims."
     elif g.get("ok"):
+        from . import gate
         gate_text = (f"The harness ran the frozen evaluator on the candidate itself: score {g['score']}. "
                      f"Command: `{g['cmd']}`. Compare it with the score the draft claims.")
+        if gate.better(g["score"], (st.get("champion") or {}).get("score"), ws.cfg["problem"]["mode"]):
+            gate_text += (" That would be the best score of the run. A new best is where an evaluator's blind spots "
+                          "get found: check with extra care that the candidate meets every condition of the problem "
+                          "statement, including the ones the evaluator does not test.")
     else:
         gate_text = (f"The harness ran the frozen evaluator on the candidate and it FAILED: {g.get('error')}. "
                      "The candidate cannot be accepted; still check the claims, because sound fragments are kept.")
@@ -177,11 +282,24 @@ def _advisor(ws, st, t, v):
 
 
 def _planner(ws, st, t, v):
-    dirs = ws.directions()
-    n = 1
-    while f"D{n}" in dirs:
-        n += 1
-    return {"digest": t.ctx["digest"], "next_direction": f"D{n}"}
+    from .engine import explorers
+    n = ws.cfg["round"]["provers"]
+    k = explorers(ws, st, n)
+    if ws.cfg["round"]["control"]:
+        how = "This run is a control (round.control): every prover works from the problem statement alone."
+    elif k:
+        how = (f"With {n} slots, the last {'one explores: it starts' if k == 1 else f'{k} explore: each starts'} from an "
+               "earlier result that is not the champion, or from nothing, and is briefed without the champion. The "
+               "other slots refine the champion. With fewer slots the last still explores, as long as one refines.")
+    elif n > 1 and ws.record():
+        how = ("No slot explores this round: the run is in the last third of its round budget, and the slots refine "
+               "its best verified results.")
+    else:
+        how = "Every slot starts from the champion, or from the problem statement while there is none."
+    if st.get("combine_due"):
+        how += (" The harness adds one slot of its own this round, beyond yours: it combines the best results of two "
+                "different method families.")
+    return {"digest": t.ctx["digest"], "next_direction": free_direction(ws.directions()), "starts": how}
 
 
 def _reviewer(ws, st, t, v):
@@ -205,7 +323,10 @@ def _reviewer(ws, st, t, v):
 
 def _comparator(ws, st, t, v):
     ch = [c for c in t.ctx["choices"] if c]
+    rows = [f"- {f['id']}: {f['score']} in the run's last evaluation" + ("" if f["fresh"] else " (not re-evaluated)")
+            + (f"; approach \"{f['approach']}\"" if f.get("approach") else "") for f in t.ctx.get("finalists") or []]
     return {"choices": "\n".join(f"- {c}" for c in ch) or "- (no verified candidate exists; select null)",
+            "finalists": "\n".join(rows) or "- (none)",
             "choices_json": json.dumps(t.ctx["choices"]), "stop_reason": st.get("stop_reason", "")}
 
 
@@ -230,6 +351,12 @@ EXTRA = {"prover": _prover, "summarizer": _summarizer, "verifier": _verifier, "p
 
 # --------------------------------------------------------------------------- views
 
+def _began(e) -> str:
+    """Where an attempt started, for the record: 'refine from R001/P1'."""
+    mode, parent = e.get("mode") or "refine", e.get("parent")
+    return mode + (f" from {parent}" if parent else "") + (f" with {', '.join(e['also'])}" if e.get("also") else "")
+
+
 def _attempt_line(e):
     score = ""
     if e.get("gate_score") is not None:
@@ -251,8 +378,11 @@ def record_md(ws) -> str:
         if not mine:
             out += ["No attempts yet.", ""]
         for e in mine:
-            out += [f"### {_attempt_line(e)}", "", f"- Method: {clip(e['method'], 600) or '(none recorded)'}",
+            out += [f"### {_attempt_line(e)}", "", f"- Approach: {e.get('approach') or '(none recorded)'}; {_began(e)}",
+                    f"- Method: {clip(e['method'], 600) or '(none recorded)'}",
                     f"- Outcome: {clip(e['summary'], 600) or '(none recorded)'}", f"- Draft: `{e['draft']}`"]
+            if e.get("near"):
+                out.append(f"- Its approach repeats that of {e['near']}")
             if e.get("resume"):
                 out.append(f"- Unfinished work to collect: {clip(e['resume'], 600)}")
             for o in e["objections"]:
@@ -288,6 +418,11 @@ def ledger_md(ws) -> str:
             made = ", ".join(sorted({w["owner"] for w in e.get("produced_by", [])})) or "unrecorded"
             lines.append(f"- Produced by {made}; verified by {v['owner'] if v else 'unrecorded'}"
                          + (" (a self-check: nobody independent was available)" if v and v.get("self_check") else ""))
+        if "independent" in e:      # how many of its checkers answer to someone other than its producers
+            lines.append(f"- Independent checkers it passed: {e['independent']}"
+                         + (f" (model families: {', '.join(e['families'])})" if e.get("families") else "")
+                         + ("" if e["independent"] else ". Everyone who checked it answers to the owner who produced "
+                            "it: treat it as a lead until someone else has checked it"))
         if e.get("excludes"):
             lines.append(f"- Excludes directions: {', '.join(e['excludes'])}")
         if e.get("supersedes"):
@@ -320,6 +455,9 @@ def digest(ws, st) -> str:
            f"- Rounds since the champion last improved: {st['stall']}."]
     if st.get("lit_due"):
         out.append("- **Stalled: this plan must include at least one targeted literature request.**")
+    from .engine import family
+    fams = sorted({family(e) for e in rec if family(e)})
+    out.append(f"- Method families tried so far: {len(fams)}" + (f" ({', '.join(fams)})." if fams else "."))
     out += ["", "## Directions", ""]
     if not dirs:
         out += ["None yet. This plan must open the first directions, each with a source.", ""]
@@ -336,7 +474,7 @@ def digest(ws, st) -> str:
         if d.get("parked_reason") and d["status"] == "parked":
             out.append(f"- Parked: {d['parked_reason']}")
         for e in mine[-3:]:
-            line = f"- {_attempt_line(e)}: {clip(e['summary'] or e['method'], 260)}"
+            line = f"- {_attempt_line(e)} [{e.get('approach') or 'no approach recorded'}; {_began(e)}]: {clip(e['summary'] or e['method'], 260)}"
             worst = [o for o in e["objections"] if o.get("severity") in ("fatal", "major")]
             if worst:
                 line += f" Objection ({worst[0].get('by')}): {clip(worst[0].get('text'), 260)}"
@@ -382,7 +520,10 @@ def verification_log(ws, st) -> str:
            "One block per attempt, oldest first. `by` says which checker raised an objection: the gate (the frozen "
            "evaluator), a solo verifier (P1, P1.v2 …) or the panel verifier.", ""]
     for e in sorted(rec, key=lambda e: (e["round"], e["slot"])):
-        out += [f"## {_attempt_line(e)} on {e['direction']}", "", f"- Method: {clip(e['method'], 300)}"]
+        out += [f"## {_attempt_line(e)} on {e['direction']}", "", f"- Approach: {e.get('approach') or '(none recorded)'}; {_began(e)}",
+                f"- Method: {clip(e['method'], 300)}"]
+        if e.get("near"):
+            out.append(f"- **Repeated work**: its approach says nearly the same as that of {e['near']}.")
         solo_ok = not any(o.get("by") not in ("panel", "gate") and o.get("severity") in ("fatal", "major")
                           for o in e["objections"])
         panel_ok = not any(o.get("by") == "panel" and o.get("severity") in ("fatal", "major") for o in e["objections"])
@@ -405,7 +546,8 @@ def verification_log(ws, st) -> str:
         p = ws.read_json(ws.p("rounds", rid(r), "panel.json"), {})
         for s in (p.get("shared_blind_spots") or []) if isinstance(p, dict) else []:
             out.append(f"- {rid(r)}: {clip(s, 500)}")
-    out += ["", "## Standing instructions now in force", ""]
+    out += ["", "## Standing instructions now in force", "",
+            "Each has an id. An instruction is retired by its id and never reworded.", ""]
     for role in ("prover", "verifier", "summarizer"):
         out += [f"### {role}", "", ws.standing(role), ""]
     return portable(ws, "\n".join(out) + "\n")
@@ -440,7 +582,8 @@ def fallback_briefing(ws, st, slot) -> str:
         f"- Planner's scope note: {slot.get('note') or '(none)'}",
         f"- Every earlier attempt and why it failed: `{ws.p('record.md')}`",
         f"- Results you may reuse without re-establishing, and excluded dead ends: `{ws.p('ledger.md')}`",
-        f"- Literature reviews: `{ws.p('literature')}`", f"- {champion_line(st)}", ""]).replace(str(ws.root) + "/", "")
+        f"- Literature reviews: `{ws.p('literature')}`", f"- {champion_line(st, slot.get('mode') == 'explore')}",
+        ""]).replace(str(ws.root) + "/", "")
 
 
 def outcome(ws, st) -> str | None:
@@ -449,7 +592,7 @@ def outcome(ws, st) -> str | None:
         return f"HALTED: {st.get('halt_reason')}"
     if st["status"] == "done":
         return (f"Finished ({st.get('stop_reason')}). Result selected for the report: {st.get('selected') or 'none'}"
-                + (f" ({st['selected_note']})" if st.get("selected_note") else "") + f". Report: {ws.p('final', 'report.md')}"
+                f". Report: {ws.p('final', 'report.md')}"
                 + ("" if st.get("report_audited") else " (it did NOT pass its final audit; treat with care)"))
     return None
 

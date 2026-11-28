@@ -7,7 +7,8 @@ copies the outputs into the workspace, runs the gate, and publishes the state. I
 Refs on the shared remote, all under refs/heads/ham/ so branch rules can protect them:
   ham/state                 hub only: the workspace (.hamstercule/), one commit per change
   ham/champion              hub only: the champion's code, without workspace files
-  ham/draft/<R>-<P>         hub only: the validated submission of a prover, for verifiers to start from
+  ham/draft/<R>-<P>         hub only: the validated submission of a prover, for verifiers to start from and,
+                            while the gate's score of it stands, for later provers to build on
   ham/sub/<name>/<task>.<n> that node: a submission, commits on top of the lease's base
 """
 from __future__ import annotations
@@ -81,7 +82,9 @@ def log_line(e) -> str | None:
         "task_asked": f"{task} waits for a person: {who} asked a question (`ham task show {task}`)",
         "task_rereview": f"{task} goes back to review: {e.get('why', '')}",
         "checked": f"{task} check `{e.get('name')}` " + ("passed" if e.get("ok") else "FAILED") + f" in {e.get('seconds', 0)}s",
-        "scored": f"{e.get('source')} scored {e.get('score')}" if e.get("ok") else f"{e.get('source')} did not pass the gate: {e.get('error', '')}"[:300],
+        "scored": (f"{e.get('source')} scored {e.get('score')}" if e.get("ok") else
+                   f"{e.get('source')} did not pass the gate: {e.get('error', '')}"[:300])
+                  + (" in the run's last evaluation" if e.get("final") else ""),
         "phase": f"round {e.get('round')}: {e.get('phase')}",
         "champion": f"new champion: {e.get('source')} at {e.get('score')}" + (f" ({e.get('reason')})" if e.get("reason") else ""),
         "champion_landed": f"the code of {e.get('source')} is on the integration branch ({str(e.get('commit'))[:8]})",
@@ -389,7 +392,7 @@ class Hub:
         got = body.get("hashes") or {}
         wrong = sorted(p for p, sha in want.items() if got.get(p) != sha)
         member = turn.team["members"][node]
-        member.update(qualified=not wrong, agent=body.get("agent"))
+        member.update(qualified=not wrong, agent=body.get("agent"), family=body.get("family"))
         return {"ok": True, "qualified": not wrong, "mismatched": wrong[:20], "roles": member["roles"]}
 
     def on_want(self, turn, node, body, now):
@@ -400,7 +403,8 @@ class Hub:
         owned = sum(1 for _, r in leased if self.owner(turn.team, r["node"]) == mine)   # one person may not corner
                                                                                         # the board
         twins = {self.twin(t, r) for t, r in leased if self.owner(turn.team, r["node"]) == mine} - {None}
-        around = None
+        around, members = None, turn.team["members"]
+        family = lambda n: (members.get(n) or {}).get("family")
         for _, tid in sorted((r.get("opened", 0), t) for t, r in turn.tasks.items() if r["state"] == "open"):
             if len(held) >= want or owned >= self.cfg("max_leases"):
                 break
@@ -408,14 +412,19 @@ class Hub:
             if turn.open(rec) and self.eligible(st, turn.team, node, tid, rec, now, inline):
                 # Two drafts of a round, two briefings, two entries to verify: better done by two owners than
                 # by whoever asked first. So a task whose twin this owner already holds is left, for a moment,
-                # to another owner who is around and could take it.
+                # to another owner who is around and could take it. The same goes for a check of work that a
+                # model of this node's own family wrote, when a node of another family is around.
                 group = self.twin(tid, rec)
-                if group in twins and now - rec.get("opened", now) < self.cfg("spread_seconds"):
+                wrote = {family(turn.tasks[j].get("node")) for j in rec.get("judges", []) if j in turn.tasks} - {None}
+                better = [lambda n: self.owner(turn.team, n) != mine] if group in twins else []
+                if family(node) in wrote:
+                    better.append(lambda n: family(n) and family(n) not in wrote)
+                if better and now - rec.get("opened", now) < self.cfg("spread_seconds"):
                     around = self.seen() if around is None else around
-                    if any(self.owner(turn.team, n) != mine and rec.get("cap") in x.get("roles", [])
+                    if any(any(ok(n) for ok in better) and rec.get("cap") in x.get("roles", [])
                            and x.get("qualified") and now - (around.get(n) or 0) <= 120
                            and self.owner(turn.team, n) not in self.judged(st, turn.team, rec)
-                           for n, x in turn.team["members"].items()):
+                           for n, x in members.items()):
                         continue
                 if group:
                     twins.add(group)
@@ -691,7 +700,7 @@ class Hub:
 
     def move_refs(self, turn, index):
         """Move ham/champion when the champion changed, bring its code onto the integration branch, and drop the
-        drafts of a closed round that nobody accepted."""
+        drafts of a closed round that no later prover may start from."""
         st = turn.rounds
         champ = st.get("champion") or {}
         if champ.get("commit") and champ["commit"] != st.get("champion_code"):
@@ -701,8 +710,9 @@ class Hub:
             st["champion_code"] = champ["commit"]
         self.land(turn)
         closed = st["round"] if st["status"] == "done" else st["round"] - 1
-        if closed > st.get("drafts_pruned", 0):     # once per closed round: a draft nobody accepted is not evidence
-            kept = {f"{engine.rid(e['round'])}-{e['slot']}" for e in self.ws.record() if e["status"] == "accepted"}
+        if closed > st.get("drafts_pruned", 0):     # once per closed round. What stays: the accepted drafts, which
+            rec = self.ws.record()                  # are evidence, and the archive, which later provers build on
+            kept = {engine.key(e).replace("/", "-") for e in engine.archive(self.ws) + [e for e in rec if e["status"] == "accepted"]}
             for ref in git(self.root, "for-each-ref", "--format=%(refname)", "refs/heads/ham/draft/").split():
                 name = ref.rsplit("/", 1)[1]
                 if name not in kept and int(name[1:].split("-")[0]) <= closed:

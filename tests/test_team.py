@@ -790,6 +790,8 @@ class Shared(unittest.TestCase):
         t = self.team(names=("alice",), rounds=1)
         self.assertEqual(t.play()["status"], "done")            # the clock never moves: no fallback was needed
         self.assertEqual({e["node"] for e in t.ws.record()}, {"alice"})
+        self.assertEqual({e["independent"] for e in t.ws.ledger()}, {0})       # and the ledger says nobody else looked
+        self.assertIn("treat it as a lead until someone else has checked it", t.ws.p("ledger.md").read_text())
 
     def test_a_node_whose_data_differs_is_not_given_work(self):
         t = self.team(names=("alice",), rounds=1)
@@ -811,6 +813,66 @@ class Shared(unittest.TestCase):
         self.assertEqual(t.play()["status"], "done")
         ham = [str(HERE.parent / "bin" / "ham"), "-C", str(t.ws.root)]
         self.assertIn("done", subprocess.run([*ham, "status"], capture_output=True, text=True).stdout)
+
+
+    def test_a_draft_a_later_prover_may_build_on_keeps_its_ref_and_comes_with_its_tree(self):
+        t = self.team()                                         # six rounds: the second one still explores
+        sc = {"prover": {"R001.P1": "better", "R001.P3": "liar"}, "panel": {"R001.P2": "reject"},
+              "code": {"R001.P2": {"tools/p2.py": "print('made by P2')\n"}}}
+        t.play(sc, until=lambda v: v["round"] == 2 and v["phase"] == "brief")
+        status = {e["slot"]: e["status"] for e in t.ws.record()}
+        self.assertEqual(status, {"P1": "accepted", "P2": "rejected", "P3": "rejected"})
+        drafts = lambda repo: {r.rsplit("/", 1)[1] for r in sh(repo, "for-each-ref", "--format=%(refname)",
+                                                               "refs/heads/ham/draft/").split()}
+        # P2 was rejected on a major objection, but the gate scored its candidate: it stays to be built on.
+        # P3 lied about its score, which is fatal: its draft goes.
+        self.assertEqual(drafts(t.ws.root), {"R001-P1", "R001-P2"})
+        self.assertEqual(drafts(t.remote), {"R001-P1", "R001-P2"})
+        slots = t.ws.read_json(t.ws.p("rounds", "R002", "slots.json"))
+        self.assertEqual([(s["mode"], s["base"]) for s in slots], [("refine", "R001/P1"), ("explore", "R001/P2")])
+        prompts = {}
+        while not {"R002.prove.P1", "R002.prove.P2"} <= set(prompts):   # on, until both drafts have been written
+            t.hub.cycle(now=t.clock)
+            for n in t.nodes.values():
+                for x in n.next(1)["tasks"]:
+                    prompts[x["id"]] = Path(x["prompt_file"]).read_text()
+                    if x["id"] == "R002.prove.P2":
+                        wt = Path(x["worktree"])
+                        self.assertTrue((wt / ".hamstercule/trees/R001-P2/tools/p2.py").exists())   # what it starts from, as a tree
+                        self.assertFalse((wt / "tools/p2.py").exists())     # its worktree is the one line of code
+                    fake_agent.act(x["prompt_file"][:-3] + ".json", sc)
+                    self.assertTrue(n.submit(x["id"])["ok"], x["id"])
+        self.assertIn("This slot **explores**", prompts["R002.prove.P2"])
+        self.assertIn("- R001/P2: `tools/p2.py` (added). Its tree: `.hamstercule/trees/R001-P2`", prompts["R002.prove.P2"])
+        self.assertNotIn("trees/", prompts["R002.prove.P1"])            # the champion's code is its worktree's own
+        t.play(sc, until=lambda v: v["round"] == 3)
+        e = next(e for e in t.ws.record() if (e["round"], e["slot"]) == (2, "P2"))
+        self.assertEqual((e["mode"], e["parent"], e["status"]), ("explore", "R001/P2", "accepted"))
+        self.assertAlmostEqual(e["gate_score"], -9.5 * 0.25)            # built on P2's candidate, not the champion's
+
+    def test_a_check_goes_to_another_family_of_model_when_one_is_around(self):
+        t = self.team(rounds=1)
+        alice, bob, carol = (t.nodes[n] for n in ("alice", "bob", "carol"))
+        team = t.hub.team()
+        self.assertEqual({m["family"] for m in team["members"].values()}, {"claude"})  # what a node says of itself
+        team["members"]["carol"]["family"] = "other"
+        t.hub.save_team(team)
+        t.play(until=lambda v: v["phase"] == "verify", nodes=[alice])   # alice wrote every draft, on a claude model
+        carol.next(1)                                                   # carol is around
+        t.hub.cycle(now=t.clock)
+        self.assertEqual(bob.next(4)["tasks"], [])                      # bob runs the same family as the drafts:
+        self.assertEqual(len(carol.next(1)["tasks"]), 1)                # the checks are left to carol, for a moment
+        t.clock += 16
+        self.assertGreaterEqual(len(bob.next(4)["tasks"]), 2)           # no longer: nobody waits for a family
+        for n in (bob, carol):
+            for tid in list(n.cfg["leases"]):
+                fake_agent.act(str(n.dir / "wt" / tid / ".hamstercule" / "prompts" / f"{tid}.json"))
+                self.assertTrue(n.submit(tid)["ok"], tid)
+        self.assertEqual(t.play()["status"], "done")
+        led = t.ws.ledger()
+        self.assertTrue(all(e["independent"] >= 1 for e in led))        # nobody checked their own work here
+        self.assertTrue(any("other" in e["families"] for e in led))
+        self.assertIn("Independent checkers it passed: ", t.ws.p("ledger.md").read_text())
 
 
 class OneMachine(unittest.TestCase):
