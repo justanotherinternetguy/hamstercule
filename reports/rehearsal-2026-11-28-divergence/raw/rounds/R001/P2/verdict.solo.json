@@ -1,0 +1,21 @@
+{
+  "reading": "partly: the draft establishes a valid 26-bin packing and says plainly that 25 is undecided; direction D2 (find 25 or prove it infeasible) is not settled.",
+  "verdict": "accept",
+  "summary": "C1 reproduced: cand26.json is a valid packing into 26 bins (score 26.0, beats 32.0). The draft makes no claim about 25 beyond a timeout, and it states that. The candidate violates no rule in the problem statement.",
+  "checks": [
+    {"what": "Candidate validity, checked independently of tools/score.py", "how": "Python script read data/items.json and cand26.json, summed loads per bin", "result": "pass", "detail": "capacity 100, 60 items, assign length 60, all ints >= 0, 26 distinct bins, max load 100, sum of weights 2459"},
+    {"what": "Frozen evaluator on candidate", "how": "python3 tools/score.py .hamstercule/rounds/R001/P2/cand26.json", "result": "pass", "detail": "prints 'bins 26', matching the claimed 26.0 and the gate score"},
+    {"what": "Regeneration of the candidate", "how": "python3 solve.py 26 15 <out> in the verify directory, then score.py on the output", "result": "pass", "detail": "FEASIBLE after 61 nodes, bins 26"},
+    {"what": "K=25 timeout claim (C2)", "how": "read evidence/run25.txt; did not rerun the 150 s search", "result": "not_checked", "detail": "log reads 'TIMEOUT 132313088'. The claim is weak and negative, and nothing builds on it."},
+    {"what": "Protected files and rules", "how": "git status --short filtered for tracked changes; tools/score.py and data/items.json read", "result": "pass", "detail": "no tracked file modified; standard-library Python only"},
+    {"what": "Lower bound used", "how": "sum 2459 recomputed; 23 items above 50 counted", "result": "pass", "detail": "ceil(2459/100) = 25, so 25 is the counting lower bound and 26 is within 1 of it. 25 stays open."}
+  ],
+  "objections": [
+    {"severity": "minor", "target": "C2", "text": "The draft proves nothing about K=25 and says so. The 150 s timeout was not rerun here."}
+  ],
+  "confirmed": [
+    {"claim": "C1", "statement": "The 60 weights in data/items.json can be packed into 26 bins of capacity 100, with every load at most 100. The packing in cand26.json does this, and the frozen evaluator scores it 26.0.", "evidence": "independent per-bin load sum (26 bins, max load 100), tools/score.py printed 'bins 26', and solve.py 26 regenerated a valid packing."},
+    {"claim": "C1", "statement": "The total weight is 2459, so at least 25 bins are needed. The best proven range is therefore 25 to 26.", "evidence": "sum computed from data/items.json"}
+  ],
+  "refuted": []
+}

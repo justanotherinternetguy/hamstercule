@@ -1,0 +1,26 @@
+{
+  "summary": "Neither draft produced a 25-bin packing or an infeasibility proof; both are honest negative/inconclusive results. Reproduced: the counts (23 items >50 sum 1328; 37 items <=50 sum 1131; gaps 972; total 2459), P2's seed-1 annealing (final overload 1 in 40 s, 37.9M iters vs 39.8M claimed), and P1's solve2.py timing out at 25 bins (20 s rerun, 12.2M nodes; the 200 s run was not repeated). Champion stays 26. The counting structure in P2 (exactly 2 bins without a big item, each big bin holds at most 2 small items since the smallest small item is 20) is correct and is the most useful reusable fact; the annealing plateau at overload 1 is only weak evidence of tightness.",
+  "shared_blind_spots": [
+    "Both treat 25 as the only open question and neither tries to prove 25 infeasible by counting: the slack is only 41 and the two big-item-free bins plus at most 2 small items per big bin give a strong structure that both drafts leave unexploited (P2 notes it but does not use it).",
+    "Both rely on single short runs with no seeds for the exact search (P1) or one schedule (P2); neither evidence supports any claim about feasibility, so later rounds must not read either as a hint that 25 is infeasible."
+  ],
+  "ranking": ["P2", "P1"],
+  "drafts": [
+    {
+      "slot": "P1",
+      "verdict": "accept",
+      "objections": [
+        {"severity": "minor", "target": "C1", "text": "Single 200 s run; I reproduced only a 20 s prefix (timeout, 12.2M nodes), not the full 200 s. The claim is stated as inconclusive, which is appropriate."},
+        {"severity": "minor", "target": "method", "text": "Forcing the 23 big items one per bin is valid (no two exceed 100 total since each >50), but the draft gives no new pruning beyond R001/P2, so it adds little information."}
+      ]
+    },
+    {
+      "slot": "P2",
+      "verdict": "accept",
+      "objections": [
+        {"severity": "minor", "target": "method", "text": "Registered label says tabu with big-item anchors, but the run is plain annealing; the draft discloses this."},
+        {"severity": "minor", "target": "C2", "text": "Seed 1 rerun gave final overload 1 (matches), iteration count 37.9M vs 39.8M (timing noise). The 'hints 25 may be infeasible' remark is speculation, not evidence."}
+      ]
+    }
+  ]
+}

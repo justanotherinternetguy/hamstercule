@@ -1,0 +1,119 @@
+{"t": 1795860296, "event": "init", "name": "binpack", "mode": "min"}
+{"t": 1795860297, "event": "baseline", "score": 32.0, "artifact": "baseline.json"}
+{"t": 1795860806, "event": "team_init", "remote": "ham-local", "base": "df41b9c355f17a824d3ca7060dde5734d9393fbc"}
+{"t": 1795860806, "event": "task_open", "task": "R001.survey.L001", "cap": "review"}
+{"t": 1795860806, "event": "leased", "task": "R001.survey.L001", "node": "local"}
+{"t": 1795860838, "event": "submitted", "task": "R001.survey.L001", "node": "local", "sha": "6cf819c83436452119b32e816b599b3eb3566cb1"}
+{"t": 1795860838, "event": "phase", "round": 1, "phase": "plan"}
+{"t": 1795860838, "event": "task_open", "task": "R001.plan", "cap": "plan"}
+{"t": 1795860838, "event": "leased", "task": "R001.plan", "node": "local"}
+{"t": 1795860854, "event": "submitted", "task": "R001.plan", "node": "local", "sha": "110f73b64a9928295a21d99078b45702b795c82b"}
+{"t": 1795860854, "event": "phase", "round": 1, "phase": "literature"}
+{"t": 1795860854, "event": "phase", "round": 1, "phase": "brief"}
+{"t": 1795860854, "event": "task_open", "task": "R001.brief.P1", "cap": "review"}
+{"t": 1795860854, "event": "task_open", "task": "R001.brief.P2", "cap": "review"}
+{"t": 1795860854, "event": "leased", "task": "R001.brief.P1", "node": "local"}
+{"t": 1795860854, "event": "leased", "task": "R001.brief.P2", "node": "local"}
+{"t": 1795860875, "event": "submitted", "task": "R001.brief.P1", "node": "local", "sha": "57eb631a7522807d26f3c16b16252bca8c98dc1e"}
+{"t": 1795860878, "event": "submitted", "task": "R001.brief.P2", "node": "local", "sha": "3d00c2f03db7b571fb20b3262957cd3cb2d6f940"}
+{"t": 1795860878, "event": "phase", "round": 1, "phase": "prove"}
+{"t": 1795860878, "event": "task_open", "task": "R001.prove.P1", "cap": "prove"}
+{"t": 1795860878, "event": "task_open", "task": "R001.prove.P2", "cap": "prove"}
+{"t": 1795860878, "event": "leased", "task": "R001.prove.P1", "node": "local"}
+{"t": 1795860878, "event": "leased", "task": "R001.prove.P2", "node": "local"}
+{"t": 1795860901, "event": "submitted", "task": "R001.prove.P1", "node": "local", "sha": "c49688cd4e290b75092c02ac5666d365550d9f95"}
+{"t": 1795860901, "event": "scored", "source": "R001/P1", "ok": true, "score": 26.0, "seconds": 0.1}
+{"t": 1795860901, "event": "task_open", "task": "R001.verify.P1", "cap": "verify"}
+{"t": 1795860901, "event": "leased", "task": "R001.verify.P1", "node": "local"}
+{"t": 1795860934, "event": "submitted", "task": "R001.verify.P1", "node": "local", "sha": "4a01a13c102e886fd90a43f9ad8aad7f648c5ac6"}
+{"t": 1795861063, "event": "submitted", "task": "R001.prove.P2", "node": "local", "sha": "0c87d58f6ac7ab6ecef8959b39cbf8cd6a342b00"}
+{"t": 1795861063, "event": "scored", "source": "R001/P2", "ok": true, "score": 26.0, "seconds": 0.1}
+{"t": 1795861063, "event": "task_open", "task": "R001.verify.P2", "cap": "verify"}
+{"t": 1795861063, "event": "phase", "round": 1, "phase": "verify"}
+{"t": 1795861063, "event": "task_open", "task": "R001.panel", "cap": "verify"}
+{"t": 1795861063, "event": "leased", "task": "R001.panel", "node": "local"}
+{"t": 1795861063, "event": "leased", "task": "R001.verify.P2", "node": "local"}
+{"t": 1795861085, "event": "submitted", "task": "R001.panel", "node": "local", "sha": "70fa50ad8753fa83d62369fda4ab283633b4b06b"}
+{"t": 1795861089, "event": "submitted", "task": "R001.verify.P2", "node": "local", "sha": "c29c4d13b79756238ad81ee1ae973e24160477af"}
+{"t": 1795861089, "event": "champion", "score": 26.0, "artifact": ".hamstercule/rounds/R001/P1/candidate.json", "stored": ".hamstercule/champion/R001-P1/candidate.json", "source": "R001/P1", "round": 1, "commit": "c49688cd4e290b75092c02ac5666d365550d9f95", "node": "local", "previous": 32.0}
+{"t": 1795861089, "event": "phase", "round": 1, "phase": "audit"}
+{"t": 1795861089, "event": "task_open", "task": "R001.audit", "cap": "review"}
+{"t": 1795861089, "event": "leased", "task": "R001.audit", "node": "local"}
+{"t": 1795861108, "event": "submitted", "task": "R001.audit", "node": "local", "sha": "023c1febe1f499516e781e0521fbb9c05ceee29e"}
+{"t": 1795861108, "event": "phase", "round": 1, "phase": "ledger_verify"}
+{"t": 1795861108, "event": "task_open", "task": "R001.lverify.A1", "cap": "verify"}
+{"t": 1795861108, "event": "task_open", "task": "R001.lverify.A2", "cap": "verify"}
+{"t": 1795861108, "event": "leased", "task": "R001.lverify.A1", "node": "local"}
+{"t": 1795861108, "event": "leased", "task": "R001.lverify.A2", "node": "local"}
+{"t": 1795861125, "event": "submitted", "task": "R001.lverify.A2", "node": "local", "sha": "3da65b67082242fdd42c8c223ed6bd28d3049125"}
+{"t": 1795861130, "event": "submitted", "task": "R001.lverify.A1", "node": "local", "sha": "b28fb511dd842f7e1ed8009200b268b3ff452b3f"}
+{"t": 1795861130, "event": "ledger_added", "id": "E001", "what": "result", "how": "checked", "statement": "The 60 items in data/items.json can be packed into 26 bins of capacity 100. The file .hamstercule/rounds/R001/P1/candidate.json (also .hamstercule/rounds/R001/P2/cand26.json) is such a packing: it has 60 assignments, bin ids 0..25, maximum bin load 100, and tools/score.py prints 'bins 26' (the harne"}
+{"t": 1795861130, "event": "ledger_added", "id": "E002", "what": "fact", "how": "reproduced", "statement": "The item weights in data/items.json sum to 2459 with bin capacity 100, so any valid packing needs at least ceil(2459/100) = 25 bins. Together with a known 26-bin packing, the best proven range for the optimum is 25 to 26. Whether 25 bins is feasible is undecided."}
+{"t": 1795861130, "event": "phase", "round": 1, "phase": "advise"}
+{"t": 1795861130, "event": "task_open", "task": "R001.advise", "cap": "review"}
+{"t": 1795861130, "event": "leased", "task": "R001.advise", "node": "local"}
+{"t": 1795861150, "event": "submitted", "task": "R001.advise", "node": "local", "sha": "4da995bb88cfef6b34c77d904220a879bfc8a4fd"}
+{"t": 1795861150, "event": "round_closed", "round": 1, "improved": true, "stall": 0}
+{"t": 1795861150, "event": "phase", "round": 2, "phase": "plan"}
+{"t": 1795861150, "event": "task_open", "task": "R002.plan", "cap": "plan"}
+{"t": 1795861150, "event": "leased", "task": "R002.plan", "node": "local"}
+{"t": 1795861170, "event": "submitted", "task": "R002.plan", "node": "local", "sha": "48320c8127f5f370954097bbc0cb13ad3c98dcc1"}
+{"t": 1795861170, "event": "phase", "round": 2, "phase": "literature"}
+{"t": 1795861170, "event": "phase", "round": 2, "phase": "brief"}
+{"t": 1795861170, "event": "task_open", "task": "R002.brief.P1", "cap": "review"}
+{"t": 1795861170, "event": "task_open", "task": "R002.brief.P2", "cap": "review"}
+{"t": 1795861170, "event": "leased", "task": "R002.brief.P1", "node": "local"}
+{"t": 1795861170, "event": "leased", "task": "R002.brief.P2", "node": "local"}
+{"t": 1795861204, "event": "submitted", "task": "R002.brief.P1", "node": "local", "sha": "52dd3760ecc9374fccfdf34b95513b469af7be79"}
+{"t": 1795861206, "event": "submitted", "task": "R002.brief.P2", "node": "local", "sha": "59b02c4588355d65ea09e68a73e693e5e300c978"}
+{"t": 1795861206, "event": "phase", "round": 2, "phase": "prove"}
+{"t": 1795861206, "event": "task_open", "task": "R002.prove.P1", "cap": "prove"}
+{"t": 1795861206, "event": "task_open", "task": "R002.prove.P2", "cap": "prove"}
+{"t": 1795861206, "event": "leased", "task": "R002.prove.P1", "node": "local"}
+{"t": 1795861206, "event": "leased", "task": "R002.prove.P2", "node": "local"}
+{"t": 1795861410, "event": "submitted", "task": "R002.prove.P2", "node": "local", "sha": "4b2d21f127326da789ced4c941d98a4ddc6f65cf"}
+{"t": 1795861410, "event": "task_open", "task": "R002.verify.P2", "cap": "verify"}
+{"t": 1795861410, "event": "leased", "task": "R002.verify.P2", "node": "local"}
+{"t": 1795861430, "event": "submitted", "task": "R002.prove.P1", "node": "local", "sha": "ff6fd088817a740cb67a8586cb4018f51263d005"}
+{"t": 1795861430, "event": "phase", "round": 2, "phase": "verify"}
+{"t": 1795861430, "event": "task_open", "task": "R002.verify.P1", "cap": "verify"}
+{"t": 1795861430, "event": "task_open", "task": "R002.panel", "cap": "verify"}
+{"t": 1795861430, "event": "leased", "task": "R002.panel", "node": "local"}
+{"t": 1795861430, "event": "leased", "task": "R002.verify.P1", "node": "local"}
+{"t": 1795861477, "event": "submitted", "task": "R002.verify.P2", "node": "local", "sha": "1ebda89e0e762d24cbbf74289b9a04b4166a5627"}
+{"t": 1795861478, "event": "submitted", "task": "R002.verify.P1", "node": "local", "sha": "969e6faa7f6fbc14a5e838511daf0f00b9eb9372"}
+{"t": 1795861516, "event": "submitted", "task": "R002.panel", "node": "local", "sha": "51f1192d3239802f9c41e4933248195f630b4b68"}
+{"t": 1795861516, "event": "phase", "round": 2, "phase": "audit"}
+{"t": 1795861516, "event": "task_open", "task": "R002.audit", "cap": "review"}
+{"t": 1795861516, "event": "leased", "task": "R002.audit", "node": "local"}
+{"t": 1795861537, "event": "submitted", "task": "R002.audit", "node": "local", "sha": "da0fad96e2a19fc1ba74fad1c3f2d123fa0d77f4"}
+{"t": 1795861537, "event": "phase", "round": 2, "phase": "ledger_verify"}
+{"t": 1795861537, "event": "task_open", "task": "R002.lverify.A1", "cap": "verify"}
+{"t": 1795861537, "event": "task_open", "task": "R002.lverify.A2", "cap": "verify"}
+{"t": 1795861537, "event": "leased", "task": "R002.lverify.A1", "node": "local"}
+{"t": 1795861537, "event": "leased", "task": "R002.lverify.A2", "node": "local"}
+{"t": 1795861553, "event": "submitted", "task": "R002.lverify.A1", "node": "local", "sha": "6cd1c82a9163a0331494995b9c573151725725fc"}
+{"t": 1795861555, "event": "submitted", "task": "R002.lverify.A2", "node": "local", "sha": "763f4aec3359c2cb01260d8e7bd5a6d4abce513c"}
+{"t": 1795861555, "event": "ledger_added", "id": "E003", "what": "fact", "how": "reproduced", "statement": "In data/items.json (bin capacity 100) there are 23 items with weight above 50 (weights sum to 1328) and 37 items with weight at most 50 (weights sum to 1131). The gaps left beside the 23 big items (100 minus weight, summed) total 972. The smallest item weight is 20."}
+{"t": 1795861555, "event": "ledger_added", "id": "E004", "what": "fact", "how": "interpretive", "statement": "For data/items.json with capacity 100: every bin holds at most one item above 50 (two such items exceed 100), so a packing into 25 bins leaves exactly 2 bins with no item above 50 (23 big items, one per bin). Each bin that holds a big item has a gap of at most 48 and every item weighs at least 20, s"}
+{"t": 1795861555, "event": "phase", "round": 2, "phase": "advise"}
+{"t": 1795861555, "event": "task_open", "task": "R002.advise", "cap": "review"}
+{"t": 1795861555, "event": "leased", "task": "R002.advise", "node": "local"}
+{"t": 1795861576, "event": "submitted", "task": "R002.advise", "node": "local", "sha": "233c02a6a53bbe09696020f9e3a36f0f12e940ab"}
+{"t": 1795861576, "event": "round_closed", "round": 2, "improved": false, "stall": 1}
+{"t": 1795861576, "event": "phase", "round": 2, "phase": "rescore"}
+{"t": 1795861576, "event": "scored", "source": "R001/P1", "ok": true, "score": 26.0, "seconds": 0.1, "final": true}
+{"t": 1795861576, "event": "scored", "source": "R001/P2", "ok": true, "score": 26.0, "seconds": 0.1, "final": true}
+{"t": 1795861576, "event": "phase", "round": 2, "phase": "compare"}
+{"t": 1795861576, "event": "task_open", "task": "F.compare", "cap": "review"}
+{"t": 1795861576, "event": "leased", "task": "F.compare", "node": "local"}
+{"t": 1795861596, "event": "submitted", "task": "F.compare", "node": "local", "sha": "393ff507681426d26d3597fc9485a808a7a7698b"}
+{"t": 1795861596, "event": "phase", "round": 2, "phase": "write"}
+{"t": 1795861596, "event": "task_open", "task": "F.write", "cap": "review"}
+{"t": 1795861596, "event": "leased", "task": "F.write", "node": "local"}
+{"t": 1795861624, "event": "submitted", "task": "F.write", "node": "local", "sha": "51a5370f4d60bdf6d92cb06c54b2be43e9934084"}
+{"t": 1795861624, "event": "phase", "round": 2, "phase": "final_audit"}
+{"t": 1795861624, "event": "task_open", "task": "F.audit", "cap": "review"}
+{"t": 1795861624, "event": "leased", "task": "F.audit", "node": "local"}
+{"t": 1795861656, "event": "submitted", "task": "F.audit", "node": "local", "sha": "d2f4b2b9fb1f652d1b0186879b36afe9767eef76"}
+{"t": 1795861656, "event": "done", "reason": "stop requested", "audited": true}

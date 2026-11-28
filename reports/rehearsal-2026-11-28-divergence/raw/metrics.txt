@@ -1,0 +1,10 @@
+Leases: 28 granted, 0 ran out (0%), 0 of those because the node went silent.
+Board: 0 posted, 0 completed, 0 waiting for a person. Rework rate n/a: the hub sent back 0 (none), reviewers rejected 0 of 0 (n/a). 0 review(s) were self-checks. Duplicate work: 0.
+Rounds: 4 attempts, 2 accepted, 1 became champion. Verifiers disagreed on 2 of 4 drafts (50%).
+Spread: 3 method families in all (round 1: 2, round 2: 2); 1 attempt(s) repeated an earlier approach (25%). 2 attempt(s) started away from the champion; 0 of 1 champions came that way (0%).
+Ledger: 4 entries (checked 1, reproduced 2, interpretive 1), 0 superseded, 4 verified as a self-check (100%).
+  local: drafts 4, drafts accepted 2, tasks handed in 28
+Not measured here:
+  - catch rate on planted errors: plant a known-wrong change or entry and see whether review rejects it
+  - the same work by one agent on the same budget: the baseline every multi-agent number should be read against
+  - what the rounds add over plain sampling: run the same problem with round.control = "independent" (provers share nothing) and "random" (each sees three earlier accepted results drawn at random), and compare the champions at the same number of agent calls

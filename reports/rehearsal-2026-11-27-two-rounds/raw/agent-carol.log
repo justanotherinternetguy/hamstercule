@@ -1,0 +1,49 @@
+carol: standing by for work from http://127.0.0.1:40425, up to 2 task(s) at once, each agent in a sandbox
+T004.do (worker) started in carol/.ham-node/wt/T004.do
+T005.do (worker) started in carol/.ham-node/wt/T005.do
+  T004.do ok, 6 turns, $0.11 (14s)
+T004.do handed in
+T003.review (board_reviewer) started in carol/.ham-node/wt/T003.review
+  T003.review ok, 6 turns, $0.11 (14s)
+T003.review handed in
+T003.do (worker) started in carol/.ham-node/wt/T003.do
+  T003.do ok, 5 turns, $0.10 (13s)
+T003.do handed in
+R001.brief.P1 (summarizer) started in carol/.ham-node/wt/R001.brief.P1
+  R001.brief.P1 ok, 7 turns, $0.16 (27s)
+R001.brief.P1 handed in
+R001.verify.P1 (verifier) started in carol/.ham-node/wt/R001.verify.P1
+  R001.verify.P1 ok, 6 turns, $0.13 (18s)
+R001.verify.P1 handed in
+  T005.do ok, 10 turns, $0.16 (202s)
+T005.do handed in
+T005.do (worker) started in carol/.ham-node/wt/T005.do
+  T005.do ok, 7 turns, $0.14 (206s)
+T005.do handed in
+R001.panel (panel) started in carol/.ham-node/wt/R001.panel
+  R001.panel ok, 7 turns, $0.13 (19s)
+R001.panel handed in
+R001.lverify.A1 (ledger_verifier) started in carol/.ham-node/wt/R001.lverify.A1
+R001.lverify.A2 (ledger_verifier) started in carol/.ham-node/wt/R001.lverify.A2
+  R001.lverify.A2 ok, 6 turns, $0.10 (15s)
+R001.lverify.A2 handed in
+  R001.lverify.A1 ok, 6 turns, $0.11 (15s)
+R001.lverify.A1 handed in
+T005.do (worker) started in carol/.ham-node/wt/T005.do
+R002.brief.P2 (summarizer) started in carol/.ham-node/wt/R002.brief.P2
+  R002.brief.P2 ok, 6 turns, $0.18 (34s)
+R002.brief.P2 handed in
+  T005.do ok, 9 turns, $0.14 (205s)
+T005.do handed in
+R002.verify.P1 (verifier) started in carol/.ham-node/wt/R002.verify.P1
+  R002.verify.P1 ok, 7 turns, $0.14 (114s)
+R002.verify.P1 handed in
+R002.panel (panel) started in carol/.ham-node/wt/R002.panel
+  R002.panel ok, 7 turns, $0.14 (80s)
+R002.panel handed in
+R002.audit (auditor) started in carol/.ham-node/wt/R002.audit
+  R002.audit ok, 6 turns, $0.13 (16s)
+R002.audit handed in
+F.audit (final_auditor) started in carol/.ham-node/wt/F.audit
+  F.audit ok, 11 turns, $0.26 (35s)
+F.audit handed in

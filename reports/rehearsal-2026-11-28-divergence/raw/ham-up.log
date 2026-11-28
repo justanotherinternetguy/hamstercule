@@ -1,0 +1,181 @@
+hub for binpack: http://127.0.0.1:49109/ (clock tick every 30s)
+hub at http://127.0.0.1:49109/?token=r-jAukf2qefyzb0h-gkiWhvJ9iJmkO2N  (open it to watch)
+node in reh8/proj/.hamstercule/local/node
+05:13:26 R001.survey.L001 taken by local
+R001.survey.L001 (reviewer) started in reh8/proj/.hamstercule/local/node/.ham-node/wt/R001.survey.L001
+  R001.survey.L001 ok, 7 turns, $0.16 (29s)
+R001.survey.L001 handed in
+05:13:58 R001.survey.L001 handed in by local
+05:13:58 round 1: plan
+05:13:58 R001.plan taken by local
+R001.plan (planner) started in reh8/proj/.hamstercule/local/node/.ham-node/wt/R001.plan
+  R001.plan ok, 6 turns, $0.11 (14s)
+R001.plan handed in
+05:14:14 R001.plan handed in by local
+05:14:14 round 1: literature
+05:14:14 round 1: brief
+05:14:14 R001.brief.P1 taken by local
+05:14:14 R001.brief.P2 taken by local
+R001.brief.P1 (summarizer) started in reh8/proj/.hamstercule/local/node/.ham-node/wt/R001.brief.P1
+R001.brief.P2 (summarizer) started in reh8/proj/.hamstercule/local/node/.ham-node/wt/R001.brief.P2
+  R001.brief.P1 ok, 6 turns, $0.13 (19s)
+R001.brief.P1 handed in
+05:14:35 R001.brief.P1 handed in by local
+  R001.brief.P2 ok, 6 turns, $0.13 (22s)
+R001.brief.P2 handed in
+05:14:38 R001.brief.P2 handed in by local
+05:14:38 round 1: prove
+05:14:38 R001.prove.P1 taken by local
+05:14:38 R001.prove.P2 taken by local
+R001.prove.P1 (prover) started in reh8/proj/.hamstercule/local/node/.ham-node/wt/R001.prove.P1
+R001.prove.P2 (prover) started in reh8/proj/.hamstercule/local/node/.ham-node/wt/R001.prove.P2
+  R001.prove.P1 ok, 5 turns, $0.13 (20s)
+R001.prove.P1 handed in
+05:15:01 R001.prove.P1 handed in by local
+05:15:01 R001/P1 scored 26.0
+05:15:01 R001.verify.P1 taken by local
+R001.verify.P1 (verifier) started in reh8/proj/.hamstercule/local/node/.ham-node/wt/R001.verify.P1
+  R001.verify.P1 ok, 8 turns, $0.16 (31s)
+R001.verify.P1 handed in
+05:15:34 R001.verify.P1 handed in by local
+  R001.prove.P2 ok, 11 turns, $0.20 (182s)
+R001.prove.P2 handed in
+05:17:43 R001.prove.P2 handed in by local
+05:17:43 R001/P2 scored 26.0
+05:17:43 round 1: verify
+05:17:43 R001.panel taken by local
+05:17:43 R001.verify.P2 taken by local
+R001.panel (panel) started in reh8/proj/.hamstercule/local/node/.ham-node/wt/R001.panel
+R001.verify.P2 (verifier) started in reh8/proj/.hamstercule/local/node/.ham-node/wt/R001.verify.P2
+  R001.panel ok, 5 turns, $0.13 (20s)
+R001.panel handed in
+05:18:05 R001.panel handed in by local
+  R001.verify.P2 ok, 7 turns, $0.14 (24s)
+R001.verify.P2 handed in
+05:18:09 R001.verify.P2 handed in by local
+05:18:09 new champion: R001/P1 at 26.0
+05:18:09 round 1: audit
+05:18:09 R001.audit taken by local
+R001.audit (auditor) started in reh8/proj/.hamstercule/local/node/.ham-node/wt/R001.audit
+  R001.audit ok, 6 turns, $0.14 (16s)
+R001.audit handed in
+05:18:28 R001.audit handed in by local
+05:18:28 round 1: ledger_verify
+05:18:28 R001.lverify.A1 taken by local
+05:18:28 R001.lverify.A2 taken by local
+R001.lverify.A1 (ledger_verifier) started in reh8/proj/.hamstercule/local/node/.ham-node/wt/R001.lverify.A1
+R001.lverify.A2 (ledger_verifier) started in reh8/proj/.hamstercule/local/node/.ham-node/wt/R001.lverify.A2
+  R001.lverify.A2 ok, 6 turns, $0.10 (15s)
+R001.lverify.A2 handed in
+05:18:45 R001.lverify.A2 handed in by local
+  R001.lverify.A1 ok, 5 turns, $0.12 (20s)
+R001.lverify.A1 handed in
+05:18:50 R001.lverify.A1 handed in by local
+05:18:50 ledger E001 (result, checked)
+05:18:50 ledger E002 (fact, reproduced)
+05:18:50 round 1: advise
+05:18:50 R001.advise taken by local
+R001.advise (advisor) started in reh8/proj/.hamstercule/local/node/.ham-node/wt/R001.advise
+  R001.advise ok, 6 turns, $0.11 (18s)
+R001.advise handed in
+05:19:10 R001.advise handed in by local
+05:19:10 round 1 closed, improved
+05:19:10 round 2: plan
+05:19:10 R002.plan taken by local
+R002.plan (planner) started in reh8/proj/.hamstercule/local/node/.ham-node/wt/R002.plan
+  R002.plan ok, 6 turns, $0.11 (18s)
+R002.plan handed in
+05:19:30 R002.plan handed in by local
+05:19:30 round 2: literature
+05:19:30 round 2: brief
+05:19:30 R002.brief.P1 taken by local
+05:19:30 R002.brief.P2 taken by local
+R002.brief.P1 (summarizer) started in reh8/proj/.hamstercule/local/node/.ham-node/wt/R002.brief.P1
+R002.brief.P2 (summarizer) started in reh8/proj/.hamstercule/local/node/.ham-node/wt/R002.brief.P2
+  R002.brief.P1 ok, 7 turns, $0.18 (32s)
+R002.brief.P1 handed in
+05:20:04 R002.brief.P1 handed in by local
+  R002.brief.P2 ok, 6 turns, $0.17 (33s)
+R002.brief.P2 handed in
+05:20:06 R002.brief.P2 handed in by local
+05:20:06 round 2: prove
+05:20:06 R002.prove.P1 taken by local
+05:20:06 R002.prove.P2 taken by local
+R002.prove.P1 (prover) started in reh8/proj/.hamstercule/local/node/.ham-node/wt/R002.prove.P1
+R002.prove.P2 (prover) started in reh8/proj/.hamstercule/local/node/.ham-node/wt/R002.prove.P2
+  R002.prove.P2 ok, 8 turns, $0.21 (204s)
+R002.prove.P2 handed in
+05:23:30 R002.prove.P2 handed in by local
+05:23:30 R002.verify.P2 taken by local
+R002.verify.P2 (verifier) started in reh8/proj/.hamstercule/local/node/.ham-node/wt/R002.verify.P2
+  R002.prove.P1 ok, 5 turns, $0.15 (224s)
+R002.prove.P1 handed in
+05:23:50 R002.prove.P1 handed in by local
+05:23:50 round 2: verify
+05:23:50 R002.panel taken by local
+05:23:50 R002.verify.P1 taken by local
+R002.panel (panel) started in reh8/proj/.hamstercule/local/node/.ham-node/wt/R002.panel
+R002.verify.P1 (verifier) started in reh8/proj/.hamstercule/local/node/.ham-node/wt/R002.verify.P1
+  R002.verify.P2 ok, 6 turns, $0.14 (64s)
+R002.verify.P2 handed in
+05:24:37 R002.verify.P2 handed in by local
+  R002.verify.P1 ok, 7 turns, $0.14 (46s)
+R002.verify.P1 handed in
+05:24:38 R002.verify.P1 handed in by local
+  R002.panel ok, 7 turns, $0.14 (84s)
+R002.panel handed in
+05:25:16 R002.panel handed in by local
+05:25:16 round 2: audit
+05:25:16 R002.audit taken by local
+R002.audit (auditor) started in reh8/proj/.hamstercule/local/node/.ham-node/wt/R002.audit
+  R002.audit ok, 6 turns, $0.15 (18s)
+R002.audit handed in
+05:25:37 R002.audit handed in by local
+05:25:37 round 2: ledger_verify
+05:25:37 R002.lverify.A1 taken by local
+05:25:37 R002.lverify.A2 taken by local
+R002.lverify.A1 (ledger_verifier) started in reh8/proj/.hamstercule/local/node/.ham-node/wt/R002.lverify.A1
+R002.lverify.A2 (ledger_verifier) started in reh8/proj/.hamstercule/local/node/.ham-node/wt/R002.lverify.A2
+  R002.lverify.A1 ok, 5 turns, $0.10 (14s)
+R002.lverify.A1 handed in
+05:25:53 R002.lverify.A1 handed in by local
+  R002.lverify.A2 ok, 5 turns, $0.11 (16s)
+R002.lverify.A2 handed in
+05:25:55 R002.lverify.A2 handed in by local
+05:25:55 ledger E003 (fact, reproduced)
+05:25:55 ledger E004 (fact, interpretive)
+05:25:55 round 2: advise
+05:25:55 R002.advise taken by local
+R002.advise (advisor) started in reh8/proj/.hamstercule/local/node/.ham-node/wt/R002.advise
+  R002.advise ok, 5 turns, $0.12 (19s)
+R002.advise handed in
+05:26:16 R002.advise handed in by local
+05:26:16 round 2 closed, no improvement (1 in a row)
+05:26:16 round 2: rescore
+05:26:16 R001/P1 scored 26.0 in the run's last evaluation
+05:26:16 R001/P2 scored 26.0 in the run's last evaluation
+05:26:16 round 2: compare
+05:26:16 F.compare taken by local
+F.compare (comparator) started in reh8/proj/.hamstercule/local/node/.ham-node/wt/F.compare
+  F.compare ok, 7 turns, $0.14 (18s)
+F.compare handed in
+05:26:36 F.compare handed in by local
+05:26:36 round 2: write
+05:26:36 F.write taken by local
+F.write (writer) started in reh8/proj/.hamstercule/local/node/.ham-node/wt/F.write
+  F.write ok, 5 turns, $0.16 (26s)
+F.write handed in
+05:27:04 F.write handed in by local
+05:27:04 round 2: final_audit
+05:27:04 F.audit taken by local
+F.audit (final_auditor) started in reh8/proj/.hamstercule/local/node/.ham-node/wt/F.audit
+  F.audit ok, 8 turns, $0.23 (30s)
+F.audit handed in
+05:27:36 F.audit handed in by local
+05:27:36 rounds finished: stop requested
+binpack: done, round 2 of 3, phase final_audit, 28 of 150 agent calls
+Champion: score 26.0 from R001/P1; artifact at .hamstercule/champion/R001-P1/candidate.json; by local. Baseline was 32.0.
+Directions: 3 open. Ledger: 4 entries. Attempts: 4. Stall: 1 round(s).
+Shared run: a hub leases the tasks to 1 member(s). Held: none. Open: none.
+Finished (stop requested). Result selected for the report: R001/P1. Report: reh8/proj/.hamstercule/final/report.md
+ham up exited 0

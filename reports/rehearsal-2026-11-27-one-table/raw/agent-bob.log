@@ -1,0 +1,19 @@
+bob: standing by for work from http://127.0.0.1:56943, up to 2 task(s) at once
+T002.do (worker) started in bob/.ham-node/wt/T002.do
+  T002.do ok (27s)
+T002.do handed in
+R001.plan (planner) started in bob/.ham-node/wt/R001.plan
+  R001.plan ok (18s)
+R001.plan handed in
+R001.prove.P2 (prover) started in bob/.ham-node/wt/R001.prove.P2
+R001.verify.P1 (verifier) started in bob/.ham-node/wt/R001.verify.P1
+  R001.verify.P1 ok (39s)
+R001.verify.P1 handed in
+  R001.prove.P2 ok (251s)
+R001.prove.P2 handed in
+R001.advise (advisor) started in bob/.ham-node/wt/R001.advise
+  R001.advise ok (27s)
+R001.advise handed in
+T001.review (board_reviewer) started in bob/.ham-node/wt/T001.review
+  T001.review ok (28s)
+T001.review handed in

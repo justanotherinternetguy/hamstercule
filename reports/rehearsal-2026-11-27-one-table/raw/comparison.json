@@ -1,0 +1,13 @@
+{
+  "selected": "R001/P2",
+  "reasoning": "Both drafts were accepted by their verifier and gate-scored 26.0 (baseline 32), so the score does not separate them. P2 is selected because its method is saved with the draft (solve.py in the prover directory), and its verifier reran it and got 26 bins in 61 nodes. P1's repro depends on tools/ffd.py, which the audit reported missing from the worktree, so only its candidate file can be re-scored. P2 also states the lower bounds (weights sum to 2459, so at least 25 bins; 23 items over 50) and says plainly that 25 bins is undecided.",
+  "caveats": [
+    "26 is not shown optimal: the lower bound is 25 and no 25-bin packing was found or refuted.",
+    "P2's K=25 DFS timed out at 200 s with no answer; the verifier did not rerun that, so it is not evidence of infeasibility.",
+    "Each draft had one deterministic run and one verifier verdict; the scorer is deterministic, so noise is not a concern.",
+    "I did not rescore either candidate myself; this rests on gate.json, the verdict files and the audit."
+  ],
+  "runners_up": [
+    {"id": "R001/P1", "note": "Same 26.0 score from first-fit decreasing, a simpler and faster method; its verifier recomputed bin loads independently (max load 100) and regenerated the candidate byte-identically. Its weakness: tools/ffd.py was reportedly not saved in the deliverable, and the draft did not read the scorer exit code directly."}
+  ]
+}

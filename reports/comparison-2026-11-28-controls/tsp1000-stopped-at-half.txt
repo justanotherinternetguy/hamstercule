@@ -1,0 +1,17 @@
+full-1         running  calls  41  final 23062.3  | R1:23087@16  R2:23062@32
+               attempts 6 accepted 5 no_draft 0 families 3 repeats 0 runs 38 turns 278 api-equiv $6.82 RUNNING explore-wins ['R001/P3', 'R002/P3']
+full-2         running  calls  39  final 23135.8  | R1:23136@16  R2:23136@28
+               attempts 6 accepted 3 no_draft 0 families 4 repeats 0 runs 37 turns 250 api-equiv $6.23 RUNNING explore-wins ['R001/P3']
+independent-1  running  calls  31  final 23087.7  | R1:23137@13  R2:23088@26
+               attempts 6 accepted 4 no_draft 0 families 2 repeats 2 runs 28 turns 221 api-equiv $4.93 RUNNING
+independent-2  running  calls  20  final 23136.9  | R1:23137@12
+               attempts 3 accepted 3 no_draft 0 families 1 repeats 0 runs 19 turns 136 api-equiv $3.3 RUNNING
+random-1       running  calls  38  final 23195.1  | R1:23195@13  R2:23195@26
+               attempts 9 accepted 4 no_draft 0 families 5 repeats 2 runs 37 turns 239 api-equiv $6.42 RUNNING
+random-2       running  calls  33  final 23141.5  | R1:23141@12  R2:23141@24
+               attempts 9 accepted 5 no_draft 0 families 4 repeats 1 runs 31 turns 214 api-equiv $4.71 RUNNING
+
+champion at           16 calls        32 calls        48 calls        60 calls       final
+full              23111 (2)      23099 (2)              -              -              -
+independent       23137 (2)              -              -              -              -
+random            23168 (2)      23168 (2)              -              -              -

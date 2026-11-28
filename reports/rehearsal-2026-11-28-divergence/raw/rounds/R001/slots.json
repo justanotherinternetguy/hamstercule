@@ -1,0 +1,22 @@
+[
+ {
+  "slot": "P1",
+  "direction": "D1",
+  "note": "",
+  "dir": ".hamstercule/rounds/R001/P1",
+  "work": ".hamstercule/rounds/R001/P1/work",
+  "mode": "refine",
+  "base": "baseline",
+  "also": []
+ },
+ {
+  "slot": "P2",
+  "direction": "D2",
+  "note": "",
+  "dir": ".hamstercule/rounds/R001/P2",
+  "work": ".hamstercule/rounds/R001/P2/work",
+  "mode": "explore",
+  "base": null,
+  "also": []
+ }
+]

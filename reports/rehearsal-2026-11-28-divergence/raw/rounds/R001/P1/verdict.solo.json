@@ -1,0 +1,24 @@
+{
+  "reading": "yes: D1 asks for a valid packing scoring strictly below 32, and the draft delivers a valid 26-bin packing and does not claim optimality.",
+  "verdict": "accept",
+  "summary": "The candidate is a valid 26-bin packing under the frozen evaluator. I regenerated it byte-for-byte from gen.py and checked every problem-statement condition myself. The only claim, C1, holds.",
+  "checks": [
+    {"what": "Candidate score under the frozen evaluator", "how": "python3 tools/score.py .hamstercule/rounds/R001/P1/candidate.json", "result": "pass", "detail": "prints 'bins 26', exit 0; matches claimed 26.0 and the gate's 26.0"},
+    {"what": "Candidate meets every problem condition, not only those the evaluator tests", "how": "inline python: loaded data/items.json and candidate.json, checked assign length, bin ids and per-bin load", "result": "pass", "detail": "60 items, 60 assignments, bin ids are exactly 0..25, max load 100 (capacity 100), min load 61, 8 bins at exactly 100; total weight 2459. No item is missing or duplicated, since each item has one assignment. The Rules section has only two further conditions (protected files, standard library only)."},
+    {"what": "Reproduction of gen.py", "how": "ran a copy of gen.py with only the output path changed to verify.R001.verify.P1/cand.json, then cmp with candidate.json and scored it", "result": "pass", "detail": "prints '26 26' (plain BFD gives 26, restarts best 26); output byte-identical to candidate.json; scores bins 26"},
+    {"what": "Baseline score", "how": "read evidence/baseline.txt and the run header (champion 32.0)", "result": "pass", "detail": "32.0. The baseline is a deterministic next-fit packing, so run-to-run noise does not apply; the gap of 6 bins is far larger than any variation (gen.py is deterministic, seeded)."},
+    {"what": "Protected files untouched", "how": "git status --short data tools; git diff --stat", "result": "pass", "detail": "no changes to tools/score.py or data/items.json"},
+    {"what": "Standard library only", "how": "read gen.py imports", "result": "pass", "detail": "imports only json and random"},
+    {"what": "Citation L001 (volume lower bound 25, sum 2459)", "how": "grep 2459 in .hamstercule/literature/L001.md, and sum recomputed in my inline python", "result": "pass", "detail": "L001 states sum 2459 and bound 25; I recomputed sum 2459, ceil(24.59)=25"},
+    {"what": "Leakage and selection", "how": "read gen.py and draft", "result": "pass", "detail": "no labels or held-out data exist; the objective is the score itself. The draft reports a single seed and says restarts gave no improvement, so it makes no best-of-many claim."}
+  ],
+  "objections": [
+    {"severity": "minor", "target": "method", "text": "The draft says 'BFD + 20000 restarts: 26 (no restart improved it)' from one seed, and the 'approaches considered' percentages are unsupported guesses. Neither affects C1. The draft says only that 25 is left open, which is accurate. I did not check whether 25 is feasible."},
+    {"severity": "minor", "target": "C1", "text": "The draft quotes 'score 26.0' as output of tools/score.py. The raw script prints 'bins 26'; the .0 form comes from the harness wrapper. This is cosmetic."}
+  ],
+  "confirmed": [
+    {"claim": "C1", "statement": "gen.py (deterministic best-fit decreasing, seed 1) produces a packing of the 60 items into 26 bins of capacity 100. All 26 bins are within capacity, with max load 100, and the packing scores 26 under tools/score.py. The baseline scores 32.", "evidence": "Regenerated with a path-adjusted copy of gen.py, cmp showed byte-identical output to candidate.json, and tools/score.py printed 'bins 26'. I also recomputed per-bin loads independently."},
+    {"claim": "C1", "statement": "The volume lower bound for the instance is 25 bins: item weights sum to 2459 with capacity 100. A 26-bin packing is therefore at most 1 bin above the volume bound.", "evidence": "Summed data/items.json weights in python (2459) and matched L001."}
+  ],
+  "refuted": []
+}

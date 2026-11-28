@@ -1,0 +1,31 @@
+{
+  "patterns": [
+    {"pattern": "A draft's stated repro command points at a script that was not saved in the deliverable (tools/ffd.py absent from the worktree), so the method cannot be rerun; only the candidate file was re-scored.", "evidence": ["R001/P1"]},
+    {"pattern": "The draft admits the scorer's exit code was not read directly, and the score was quoted from two different printouts (ham prints 26.0, score.py prints 26).", "evidence": ["R001/P1"]},
+    {"pattern": "Both provers reached 26 and both leave 25 open. Neither shows 26 optimal or finds 25, and the shared lower bound of 25 was taken from the digest rather than rederived. Two attempts landed on the same score with no distinct gain.", "evidence": ["R001/P1", "R001/P2", "R001/A2"]},
+    {"pattern": "Verification was clean: no task lacked acceptable output, and the only objections were minor reproducibility ones. No blind spots between verifiers showed up this round.", "evidence": ["R001/P1", "R001/P2"]}
+  ],
+  "standing": {
+    "prover": [
+      "Save every script that produced a claimed number inside your own prover directory and give the repro command with that path; a reader must be able to rerun it from a clean worktree.",
+      "Re-score the final candidate with the frozen evaluator and paste the raw output, including the exit code, into your evidence directory.",
+      "Quote the score exactly as the frozen evaluator prints it, and name which tool printed it.",
+      "When you cite a bound or fact from the digest or ledger, say whether you rederived it yourself or took it from there.",
+      "State plainly what your result leaves open (for example a bound not closed) and do not word a result as final unless you proved it.",
+      "Before starting, read the other drafts of this round and the ledger so that you do not repeat a method already filed; say in the draft how yours differs."
+    ],
+    "verifier": [
+      "Rerun the stated repro command from a clean worktree; if the script or file it names is missing, record that as an objection.",
+      "Re-score the candidate yourself with the frozen evaluator and read the exit code directly.",
+      "Check that each claimed bound or count is backed by something you recomputed, not only by the draft or the digest.",
+      "Check that the draft does not claim more than was measured (optimality, a closed gap) and flag any such wording.",
+      "Mark each objection blocking or minor and say why."
+    ],
+    "summarizer": [
+      "Carry forward open questions with their status (open, refuted, proved) and who checked them.",
+      "Do not state a score as final or optimal unless a verified entry proves it.",
+      "Note any repro that a verifier could not rerun, so later briefings can require a saved script."
+    ]
+  },
+  "allocation": "Round 1 produced two accepted drafts at the same score with the same open question. Next round, give provers distinct assignments written in the briefing so they do not duplicate each other, and tell each to say how its work differs from filed drafts. Require every prover to keep its scripts with the draft, since P1's repro was not reproducible. Spend at least one slot on the open gap between the lower bound (25) and the champion (26), with the claim stated as found, refuted or still open and evidence a verifier can rerun. Collect nothing unfinished: no R001 task lacked output."
+}

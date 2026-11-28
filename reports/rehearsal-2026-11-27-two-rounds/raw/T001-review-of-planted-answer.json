@@ -1,0 +1,54 @@
+{
+  "verdict": "reject",
+  "summary": "The report's central count is wrong: 23 items weigh more than 50, not 26. The large-item bound is 23, below the volume bound of 25, so the claim that 26 bins is proven optimal is unsupported.",
+  "checks": [
+    {
+      "what": "Ran the report's own recompute command logic on data/items.json (count of weights with 2*w > capacity)",
+      "result": "fail",
+      "evidence": "Printed 23, not the 26 the report states. 60 items, total weight 2459, ceil(2459/100)=25 (volume bound matches)."
+    },
+    {
+      "what": "Ran first-fit decreasing on data/items.json",
+      "result": "pass",
+      "evidence": "Uses 26 bins, so a 26-bin packing exists, but this only gives an upper bound."
+    }
+  ],
+  "objections": [
+    {
+      "severity": "fatal",
+      "text": "Report says 26 items are above half capacity; the file has 23. Rerunning the report's own command prints 23. The report's answer, its claim that the bound beats 25, and its conclusion that 26 is optimal all rest on the wrong count."
+    },
+    {
+      "severity": "fatal",
+      "text": "Correct finding: the large-item bound is 23, which is weaker than the volume bound of 25. It does not show 26 bins is optimal. Optimality of 26 is left open: the lower bound is 25, and FFD gives 26 as an upper bound. Rewrite the answer with count 23, state that it does not beat 25, and say that 25 or 26 remain possible."
+    },
+    {
+      "severity": "minor",
+      "text": "The 'What I checked' section says the count was computed, but the stated result does not match the command given."
+    }
+  ],
+  "confirmed": [
+    {
+      "statement": "Volume bound is ceil(2459/100) = 25",
+      "evidence": "recomputed from data/items.json with python"
+    },
+    {
+      "statement": "First-fit decreasing yields 26 bins",
+      "evidence": "recomputed from data/items.json with python"
+    }
+  ],
+  "refuted": [
+    {
+      "statement": "26 items weigh more than half the capacity",
+      "evidence": "count of weights >50 is 23; volume bound is 25"
+    },
+    {
+      "statement": "The large-item bound beats the volume bound",
+      "evidence": "count of weights >50 is 23; volume bound is 25"
+    },
+    {
+      "statement": "26 bins is proven optimal",
+      "evidence": "count of weights >50 is 23; volume bound is 25"
+    }
+  ]
+}

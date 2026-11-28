@@ -1,0 +1,20 @@
+{
+  "summary": "Both drafts reach 26 bins (baseline 32). I reproduced both: pack.py from the P1 tree gave 26 and tools/score.py accepted it; exact_pack.py 26 from the P2 tree gave 26 (61 nodes) and score.py accepted it; ham score on both committed candidates printed 26.0. Neither decides 25. I checked that sum of weights is 2459 (so 25 is the trivial lower bound) and that 23 items exceed 50, leaving 37 small items (sum 1131) for gaps of 972 plus two new bins. 25 is therefore not excluded by simple bounds, and still open.",
+  "shared_blind_spots": [
+    "Both stop at 26 and neither proves 25 infeasible or finds it. The 26 result is a fallback only; neither supports a claim about optimality.",
+    "Both use the same unproven lower bound ceil(2459/100)=25 and the same 23-item >50 observation; no stronger bound (e.g. dual feasible functions) was tried."
+  ],
+  "ranking": ["P2", "P1"],
+  "drafts": [
+    {"slot": "P1", "verdict": "accept",
+     "objections": [
+       {"severity": "minor", "target": "method", "text": "Claim that 20000 restarts never improved on 26 was not re-run by me (only the BFD run, which printed best 26); it is stated honestly as not evidence about 25."},
+       {"severity": "minor", "target": "candidate", "text": "Heuristic only; adds no information on whether 25 is feasible. Randomization perturbs weights by 0.8-1.2 with one seed, weak diversification."}
+     ]},
+    {"slot": "P2", "verdict": "accept",
+     "objections": [
+       {"severity": "minor", "target": "method", "text": "The K=25 run has no recorded result, which the draft says openly. The pruning rule's soundness is argued but untested, so no infeasibility claim can rest on it."},
+       {"severity": "minor", "target": "candidate", "text": "Same 26-bin score as P1; its value is the reusable exact-search tool, which is not yet proven sound for K=25."}
+     ]}
+  ]
+}

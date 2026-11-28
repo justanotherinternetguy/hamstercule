@@ -1,0 +1,19 @@
+alice: standing by for work from http://127.0.0.1:56943, up to 2 task(s) at once
+R001.survey.L001 (reviewer) started in alice/.ham-node/wt/R001.survey.L001
+T001.do (worker) started in alice/.ham-node/wt/T001.do
+  R001.survey.L001 ok (49s)
+R001.survey.L001 handed in
+R001.prove.P1 (prover) started in alice/.ham-node/wt/R001.prove.P1
+  R001.prove.P1 ok (40s)
+R001.prove.P1 handed in
+R001.verify.P2 (verifier) started in alice/.ham-node/wt/R001.verify.P2
+  R001.verify.P2 ok (31s)
+R001.verify.P2 handed in
+R001.audit (auditor) started in alice/.ham-node/wt/R001.audit
+  R001.audit ok (22s)
+R001.audit handed in
+F.compare (comparator) started in alice/.ham-node/wt/F.compare
+  F.compare ok (22s)
+F.compare handed in
+  T001.do ok (656s)
+T001.do handed in

@@ -1,0 +1,20 @@
+{
+  "verdict": "reject",
+  "summary": "The item facts are correct, but the report says search.py is now in the task directory and it is not there, so the 180 s 'not found' search (36M nodes, pruning soundness) still cannot be inspected or re-run.",
+  "checks": [
+    {"what": "Recomputed item stats from data/items.json with python", "result": "pass", "evidence": "60 items, total 2459, 23 items >50 (sum 1328), one item of weight 50; matches the report"},
+    {"what": "Listed .hamstercule/board/T005/ and searched the worktree (find) and git history for search.py", "result": "fail", "evidence": "directory holds only report.md and review.1.json; no search.py anywhere; git log finds none"},
+    {"what": "Looked for /tmp/p27.json, the K=26 file the report cites", "result": "fail", "evidence": "file does not exist, so the 'bins 26' claim cannot be checked either"},
+    {"what": "Re-derive 'TIMEOUT nodes 36372480 secs 180.3'", "result": "not_checked", "evidence": "no script to run"}
+  ],
+  "objections": [
+    {"severity": "major", "text": "report.md says the script is 'now in the task directory' at .hamstercule/board/T005/search.py, but that file is absent, the same defect as alice's earlier objection, now with a false statement. Add the actual search.py to the task directory so the node count, the waste-bound pruning and the 180 s run can be inspected and re-run."},
+    {"severity": "minor", "text": "The 26-bin packing (a fallback result) is only in /tmp, which is gone. Save it under the task directory with score.py output, or drop the claim."}
+  ],
+  "confirmed": [
+    {"statement": "60 items, total weight 2459, lower bound 25 bins; 23 items over 50; exactly one item of weight 50", "evidence": "python read of data/items.json"}
+  ],
+  "refuted": [
+    {"statement": "search.py is now in the task directory", "evidence": "ls and find show no such file"}
+  ]
+}

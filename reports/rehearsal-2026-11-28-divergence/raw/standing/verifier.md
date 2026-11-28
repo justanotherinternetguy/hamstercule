@@ -1,0 +1,2 @@
+- [S004] Rerun the draft's own evidence command where it is cheap, and say whether it reproduced. If you checked the artifact by another route instead, say so.
+- [S008] Check whether the draft resolves the direction it was registered under, and whether any alternative it names as cheap was left unrun. Raise an unresolved direction as a major objection, not a minor one.

@@ -1,0 +1,127 @@
+# Hamstercule configuration. This file and problem.md are protected: after editing either, run `ham freeze`.
+
+[problem]
+name = "binpack"
+mode = "min"            # max | min: hill-climb a score.  satisfy: stop when a candidate passes the evaluator.
+                             # none: no rounds, only the task board of a shared run.
+
+[eval]
+# The frozen evaluator. The harness runs it from the repository root on every candidate; {artifact} is replaced by
+# the candidate's path. Exit 0 means the candidate is valid. For max/min the score is read from stdout: the last
+# number on the last line, unless score_regex or score_json says otherwise.
+cmd = "python3 tools/score.py {artifact}"
+score_regex = ""             # optional: regex with one group; the last match in stdout is the score
+score_json = ""              # optional: stdout's last JSON line is an object and this key holds the score
+timeout = 900                # seconds
+min_delta = 0.0              # a new champion must beat the old one by more than this (set it to the noise floor)
+confirm = 1                  # evaluations of a candidate that would replace the champion; above 1 its score is
+                             # their mean. Raise it when the score is noisy: one lucky run then promotes nothing.
+final_cmd = ""               # optional: a second evaluator, used only for the last evaluation of the run, which
+                             # decides the result the report presents (a held-out split, extra validity checks).
+                             # No draft is scored with it during the run. Agents can read this file: keep what
+                             # the command reads where they cannot.
+# target = 0.0               # optional: stop once the champion reaches this
+copy_champion = true         # keep a copy of each champion artifact under .hamstercule/champion/
+# Files no agent may change: the evaluator, its data, the rules. Globs, relative to the repository root.
+protected = ["tools/score.py", "data/items.json"]
+
+[round]
+provers = 2                  # prover slots per round, at most
+solo_verifiers = 1           # verifiers per draft, each with its own lens; all must accept, and so must the panel
+lenses = ["reproduction and validity", "methodology, leakage and scope"]
+max_ledger_entries = 6       # ledger proposals per round
+retries = 1                  # re-issues of a task whose output is missing or malformed
+link = []                    # untracked paths (data, .venv) to symlink into every task's worktree
+prove_deadline_minutes = 0   # shared runs: a round stops waiting for drafts after this long and goes on with the
+                             # ones it has (0: three times limits.prover_minutes).
+explore = 1                  # slots of a round that start away from the champion: from an earlier result that was
+                             # not the best, or from nothing. One more while the champion has stopped improving;
+                             # none in the last third of the round budget. 0: every slot refines the champion.
+control = ""                 # a control run, to see what the rounds add on this problem: "independent" (every
+                             # prover works from the problem statement alone) or "random" (each is shown three
+                             # earlier accepted results drawn at random). Compare champions at equal agent calls.
+
+[budget]
+rounds = 3
+calls = 150                  # agent calls; a 3-prover round costs about 16
+stall_rounds = 2             # rounds without a better champion before a literature review is forced and one
+                             # slot is added that combines the best results of two different method families
+survey = ["internal"]   # literature reviews before round 1; [] to skip
+
+[limits]
+prover_minutes = 6          # wall-clock guidance given to provers, compute included
+verifier_minutes = 5
+
+[models]
+default = { model = "sonnet" }
+# Optional per-role model and effort, used by the drivers. Roles: planner, reviewer, summarizer, prover, verifier,
+# panel, auditor, ledger_verifier, advisor, comparator, writer, final_auditor, default.
+# prover = { model = "opus", effort = "high" }
+
+[team]
+# Only used once the run is shared (`ham hub init`).
+# solo_fallback_minutes = 30   # how long a check waits for an independent node before its author's node may take it
+# unclaimed_halt_hours = 48    # a task nobody claims for this long halts the run for a human
+# lease_slack = 2.0            # a lease lasts this many times the role's time limit (never under lease_floor_minutes)
+# lease_floor_minutes = 30
+# max_expiries = 3             # a task abandoned this many times is failed
+# beat_minutes = 15            # once a node has sent a heartbeat for a lease (`ham watch`, `ham agent`),
+#                              # the lease lapses this long after the last one, without counting as abandoned
+# max_file_mb = 20             # largest file a submission may carry
+# publish_seconds = 2          # `ham hub serve` commits and pushes the state this long after a change, in the
+#                              # background; requests themselves never wait for git
+# poll_seconds = 30            # how often `ham hub serve` lets the clock act (leases running out)
+# setup_cmd = ""               # run in a member's clone when they join (fetch data, build)
+# max_leases = 4               # tasks all of one owner's nodes may hold at once
+# spread_seconds = 15          # a round's parallel tasks (two drafts, two briefings) go to different owners when
+#                              # another owner's node is around: the second waits this long for one. 0: first come
+# public_status = false        # true: the status page needs no token (it shows titles, members and ideas)
+# messages_per_hour = 30       # per owner; a message is a note on a task, to an owner, the maintainers or the team
+# token_days = 30              # how long a member's token lasts; inviting them again issues a new one. 0: no expiry
+
+[board]
+# The task board of a shared run (`ham task add`). A task never carries a command: it names one of these checks,
+# which the hub runs on the task's change merged onto the integration branch ham/main, before anyone reviews it.
+# do_minutes = 45              # guidance for one task, and what its lease is sized from
+# review_minutes = 20
+# research_minutes = 30
+# retries = 2                  # re-issues of a task whose output files are missing or malformed
+# max_rework = 3               # a task rejected or failing its check this many times in a row waits for a person
+# check_timeout = 900          # seconds
+# proposals_per_day = 6        # tasks one owner's agents may put on the board a day without a person approving
+#                              # each; beyond that, and at 0, a proposal waits for `ham task approve`
+# max_open = 8                 # ... and never more than this many of that owner's proposals unfinished at once
+# triage = true                # when the board runs short and members have shared ideas or open problems, the hub
+#                              # posts a task for an agent to turn them into tasks
+# min_ready = 2                # "short" means fewer open tasks than this
+# triage_minutes = 30          # at most one triage this often when nothing new was shared
+# triage_max = 5               # tasks one triage may propose
+# [board.checks]
+# tests = "python3 -m pytest -q"
+
+[runner]
+# How the hub runs a check: a command line with {cmd} (the check) and {dir} (the scratch checkout it runs in).
+# The check executes code written by members' agents, on the machine that holds the hub's push credentials, so
+# give it a sandbox. With no wrap the hub runs nothing and tells the reviewer to run the check instead.
+# The example below gives it a read-only system, no network and empty home directories (its output is published
+# with the board, so it must not be able to read a key). Data it needs from under a home directory: add
+# --ro-bind <path> <path> for exactly that path.
+# wrap = "bwrap --ro-bind / / --tmpfs /tmp --tmpfs /home --tmpfs /root --bind {dir} {dir} --dev /dev --proc /proc --unshare-net --die-with-parent --chdir {dir} sh -c {cmd}"
+# wrap = "sh -c {cmd}"         # no sandbox: only when every member is trusted with this machine
+
+[drive]
+# Unattended agents (`ham agent`) run every task as a headless `claude -p` with these
+# flags. A task's agent has to run commands (the evaluator, `ham check`, its own experiments), and nobody is there
+# to approve them. As shipped, `acceptEdits` lets it edit files and refuses every command. Two ways to change that:
+#   - On a member's machine: `ham agent --sandbox`. Each agent then runs inside bubblewrap with no permission
+#     prompts, can write only to the member's clone of the project, and sees an empty home directory. It replaces
+#     the permission mode below; nothing here needs changing.
+#   - Without a sandbox: add an allow-list for everyone, for example
+#       args = ["--permission-mode", "acceptEdits", "--allowedTools", "Read", "Write", "Edit", "Glob", "Grep",
+#               "Bash(ham:*)", "Bash(python3:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)",
+#               "Bash(ls:*)", "Bash(cat:*)", "Bash(mkdir:*)"]
+#     (`ham` as the full path the prompts name). Compound commands, shell variables, redirects and here-documents
+#     are still refused under an allow-list; agents work around that at the cost of a few calls per task.
+claude = "claude"
+args = ["--permission-mode", "acceptEdits", "--plugin-dir", "<hamstercule>"]
+task_timeout = 1500

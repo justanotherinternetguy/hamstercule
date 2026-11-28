@@ -1,0 +1,186 @@
+hub for binpack: http://127.0.0.1:45085/ (clock tick every 30s)
+21:10:58 T001 posted by human
+21:10:58 T002 posted by human
+21:10:59 R001.survey.L001 taken by bob
+21:10:59 T001.do taken by bob
+21:10:59 T002.do taken by alice
+21:11:17 T002.do handed in by alice
+21:11:17 T002 check `tests` passed in 0.1s
+21:11:17 T002.review taken by carol
+21:11:32 T002.review handed in by carol
+21:11:32 T002 reviewed by carol: accept
+21:11:32 T002 completed, landed as ca0fa1d0
+21:11:33 R001.survey.L001 handed in by bob
+21:11:33 round 1: plan
+21:11:33 R001.plan taken by alice
+21:11:47 R001.plan handed in by alice
+21:11:47 round 1: literature
+21:11:47 round 1: brief
+21:11:47 R001.brief.P1 taken by alice
+21:11:47 R001.brief.P2 taken by bob
+21:12:08 R001.brief.P1 handed in by alice
+21:12:14 R001.brief.P2 handed in by bob
+21:12:14 round 1: prove
+21:12:14 R001.prove.P1 taken by alice
+21:12:14 R001.prove.P2 taken by carol
+21:12:39 R001.prove.P1 handed in by alice
+21:12:39 R001/P1 scored 26.0
+21:12:39 R001.verify.P1 taken by bob
+21:13:05 R001.verify.P1 handed in by bob
+21:16:35 R001.prove.P2 handed in by carol
+21:16:35 R001/P2 scored 26.0
+21:16:35 round 1: verify
+21:16:35 R001.panel taken by bob
+21:16:35 R001.verify.P2 taken by alice
+21:16:39 T001.do handed in by bob
+21:16:39 T001.review taken by alice
+21:16:59 T001.review handed in by alice
+21:16:59 T001 reviewed by alice: accept
+21:16:59 bob shared finding K001: What is the best provable lower bound on the number of bins for data/items.json?
+21:16:59 T001 completed
+21:17:01 R001.panel handed in by bob
+21:17:01 R001.verify.P2 handed in by alice
+21:17:01 new champion: R001/P1 at 26.0
+21:17:01 round 1: audit
+21:17:01 the code of R001/P1 is on the integration branch (f8f72bd9)
+21:17:01 R001.audit taken by carol
+21:17:20 R001.audit handed in by carol
+21:17:20 round 1: ledger_verify
+21:17:20 R001.lverify.A1 taken by bob
+21:17:20 R001.lverify.A2 taken by bob
+21:17:36 R001.lverify.A2 handed in by bob
+21:17:37 R001.lverify.A3 taken by bob
+21:17:37 R001.lverify.A1 handed in by bob
+21:18:01 R001.lverify.A3 handed in by bob
+21:18:01 ledger E001 (fact, reproduced)
+21:18:01 ledger E002 (result, checked)
+21:18:01 ledger E003 (fact, reproduced)
+21:18:01 round 1: advise
+21:18:01 R001.advise taken by alice
+21:18:25 R001.advise handed in by alice
+21:18:25 round 1 closed, improved
+21:18:25 round 1: compare
+21:18:25 F.compare taken by bob
+21:18:41 F.compare handed in by bob
+21:18:41 round 1: write
+21:18:41 F.write taken by alice
+21:19:15 F.write handed in by alice
+21:19:15 round 1: final_audit
+21:19:15 F.audit taken by carol
+21:19:50 F.audit handed in by carol
+21:19:50 round 1: write
+21:19:50 F.write.2 taken by bob
+21:20:08 F.write.2 handed in by bob
+21:20:08 round 1: final_audit
+21:20:08 F.audit.2 taken by alice
+21:20:41 F.audit.2 handed in by alice
+21:20:41 rounds finished: round budget (1) used
+Finished (round budget (1) used). Result selected for the report: R001/P1. Report: hub/.hamstercule/final/report.md
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 34120)
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 766, in __init__
+    self.handle()
+    ~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 500, in handle
+    self.handle_one_request()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 488, in handle_one_request
+    method()
+    ~~~~~~^^
+  File "/home/thinkies/NewGit/hamstercule/hamstercule/httpd.py", line 212, in do_GET
+    return self.reply(200, {
+           ~~~~~~~~~~^^^^^^^
+        "version": version, "status": turn.status(),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<2 lines>...
+                 and hub.eligible(turn.of(r)[1], turn.team, node, t, r, now)],
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        "mine": [t for t, r in turn.tasks.items() if r["state"] == "leased" and r["node"] == node]})
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/thinkies/NewGit/hamstercule/hamstercule/httpd.py", line 105, in reply
+    self.wfile.write(data)
+    ~~~~~~~~~~~~~~~~^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+    ~~~~~~~~~~~~~~~~~~^^^
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 34132)
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 766, in __init__
+    self.handle()
+    ~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 500, in handle
+    self.handle_one_request()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 488, in handle_one_request
+    method()
+    ~~~~~~^^
+  File "/home/thinkies/NewGit/hamstercule/hamstercule/httpd.py", line 212, in do_GET
+    return self.reply(200, {
+           ~~~~~~~~~~^^^^^^^
+        "version": version, "status": turn.status(),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<2 lines>...
+                 and hub.eligible(turn.of(r)[1], turn.team, node, t, r, now)],
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        "mine": [t for t, r in turn.tasks.items() if r["state"] == "leased" and r["node"] == node]})
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/thinkies/NewGit/hamstercule/hamstercule/httpd.py", line 105, in reply
+    self.wfile.write(data)
+    ~~~~~~~~~~~~~~~~^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+    ~~~~~~~~~~~~~~~~~~^^^
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 34144)
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 766, in __init__
+    self.handle()
+    ~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 500, in handle
+    self.handle_one_request()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 488, in handle_one_request
+    method()
+    ~~~~~~^^
+  File "/home/thinkies/NewGit/hamstercule/hamstercule/httpd.py", line 212, in do_GET
+    return self.reply(200, {
+           ~~~~~~~~~~^^^^^^^
+        "version": version, "status": turn.status(),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<2 lines>...
+                 and hub.eligible(turn.of(r)[1], turn.team, node, t, r, now)],
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        "mine": [t for t, r in turn.tasks.items() if r["state"] == "leased" and r["node"] == node]})
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/thinkies/NewGit/hamstercule/hamstercule/httpd.py", line 105, in reply
+    self.wfile.write(data)
+    ~~~~~~~~~~~~~~~~^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+    ~~~~~~~~~~~~~~~~~~^^^
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------

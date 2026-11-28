@@ -1,0 +1,47 @@
+[problem]
+name = "binpack"
+mode = "min"            # max | min: hill-climb a score.  satisfy: stop when a candidate passes the evaluator.
+                             # none: no rounds, only the task board of a shared run.
+[eval]
+cmd = "python3 tools/score.py {artifact}"
+score_regex = ""             # optional: regex with one group; the last match in stdout is the score
+score_json = ""              # optional: stdout's last JSON line is an object and this key holds the score
+timeout = 900                # seconds
+min_delta = 0.0              # a new champion must beat the old one by more than this (set it to the noise floor)
+copy_champion = true         # keep a copy of each champion artifact under .hamstercule/champion/
+protected = ["tools/score.py", "data/items.json", "check.sh"]
+[round]
+provers = 2                  # prover slots per round, at most
+solo_verifiers = 1           # verifiers per draft, each with its own lens; all must accept, and so must the panel
+lenses = ["reproduction and validity", "methodology, leakage and scope"]
+max_ledger_entries = 6       # ledger proposals per round
+retries = 1                  # re-issues of a task whose output is missing or malformed
+isolation = "dir"            # dir: provers write only in their own scratch directory.  worktree: one git worktree each
+link = []                    # worktree mode: untracked paths (data, .venv) to symlink into each worktree
+prove_deadline_minutes = 0   # shared runs: a round stops waiting for drafts after this long and goes on with the
+                             # ones it has (0: three times limits.prover_minutes). A solo run never times out.
+[budget]
+rounds = 1
+calls = 150                  # agent calls; a 3-prover round costs about 16
+stall_rounds = 2             # rounds without a better champion before a literature review is forced
+survey = ["internal"]   # literature reviews before round 1; [] to skip
+[limits]
+prover_minutes = 8          # wall-clock guidance given to provers, compute included
+verifier_minutes = 5
+[models]
+default = { model = "sonnet" }
+[team]
+[board]
+triage = false
+do_minutes = 10
+research_minutes = 8
+review_minutes = 5
+[board.checks]
+tests = "sh check.sh"
+[runner]
+wrap = "bwrap --ro-bind / / --tmpfs /tmp --tmpfs /home --tmpfs /root --bind {dir} {dir} --dev /dev --proc /proc --unshare-net --die-with-parent --chdir {dir} sh -c {cmd}"
+[drive]
+claude = "claude"
+args = ["--permission-mode", "acceptEdits", "--plugin-dir", "/home/thinkies/NewGit/hamstercule", "--allowedTools", "Read", "Write", "Edit", "Glob", "Grep", "Bash(/home/thinkies/NewGit/hamstercule/bin/ham:*)", "Bash(python3:*)", "Bash(sh check.sh:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)", "Bash(git status:*)", "Bash(ls:*)", "Bash(cat:*)", "Bash(head:*)", "Bash(tail:*)", "Bash(wc:*)", "Bash(mkdir:*)", "Bash(cp:*)", "Bash(diff:*)", "Bash(sort:*)", "Bash(grep:*)", "Bash(find:*)", "Bash(echo:*)", "Bash(timeout:*)", "Bash(time:*)"]
+concurrency = 4
+task_timeout = 1800

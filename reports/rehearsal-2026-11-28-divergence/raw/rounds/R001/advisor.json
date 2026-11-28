@@ -1,0 +1,50 @@
+{
+  "patterns": [
+    {
+      "pattern": "Both drafts rest on a single run (one seed, one 150 s timeout) and then report a negative result about 25 bins. Neither varied seeds or timeouts, so the negative results carry no information.",
+      "evidence": ["R001/P1", "R001/P2"]
+    },
+    {
+      "pattern": "Drafts include unsupported numbers (approach-odds percentages) and descriptive claims that go beyond what was measured, such as naming 'restarts' as part of the method when no restart changed the result.",
+      "evidence": ["R001/P1", "R001/P2"]
+    },
+    {
+      "pattern": "Reproducibility gap: a draft's evidence is a script that overwrites its own candidate file, so a verifier has to check the committed artifact by hand instead of rerunning the draft's command.",
+      "evidence": ["R001/P1"]
+    },
+    {
+      "pattern": "Narrowing risk: only two attempts so far. Both treated the single lower bound ceil(sum/capacity)=25 as the only reference and left the gap 25 to 26 open. Neither compared against the other's work. The panel recorded this as a shared blind spot.",
+      "evidence": ["R001/P1", "R001/P2"]
+    },
+    {
+      "pattern": "No task failed and no ledger proposal was rejected. Verification was consistent: solo and panel verifiers both found only minor issues and agreed on the central claims.",
+      "evidence": ["R001/P1", "R001/P2"]
+    }
+  ],
+  "standing": {
+    "add": [
+      {
+        "role": "prover",
+        "text": "Report every negative result (no improvement, timeout, infeasible) with the seeds, time limit and number of runs used, and label it as inconclusive unless those cover more than one seed or limit.",
+        "evidence": ["R001/P1", "R001/P2"]
+      },
+      {
+        "role": "prover",
+        "text": "Write each claim only as far as you measured it. Leave out probability estimates and method-name parts that you did not measure or ablate.",
+        "evidence": ["R001/P1", "R001/P2"]
+      },
+      {
+        "role": "prover",
+        "text": "Make the evidence command rerunnable without destroying the artifact: write script output to a new path, not over the submitted candidate file, and state the exact command that reproduces the reported score.",
+        "evidence": ["R001/P1"]
+      },
+      {
+        "role": "verifier",
+        "text": "Rerun the draft's own evidence command where it is cheap, and say whether it reproduced. If you checked the artifact by another route instead, say so.",
+        "evidence": ["R001/P1", "R001/P2"]
+      }
+    ],
+    "retire": []
+  },
+  "allocation": "Round 1 had two provers on two directions (D1 greedy, D2 exact search), and both ended at 26 with the gap to 25 undecided. For next round: (1) spread provers across directions that differ from the two already tried, and do not give two provers the same method family; (2) give at least one prover the open question 'is 25 reachable' with the explicit requirement to report seeds, time limits and run counts, so its result can be compared with R001/P2's single 150 s timeout; (3) tell provers that the R001/P2 timeout and the R001/P1 no-improvement result are inconclusive, so they do not build on them as evidence; (4) pass the panel's note about the unused extra bound (items above 50) to the briefing as an unexamined point, with no statement on what it implies; (5) keep at least one slot exploring, and check afterwards that it did not just reproduce the champion's method; (6) no unfinished work needs collecting."
+}

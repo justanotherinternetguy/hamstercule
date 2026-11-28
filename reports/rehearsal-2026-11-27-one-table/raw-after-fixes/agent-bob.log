@@ -1,0 +1,31 @@
+bob: standing by for work from http://127.0.0.1:45085, up to 2 task(s) at once, each agent in a sandbox
+R001.survey.L001 (reviewer) started in bob/.ham-node/wt/R001.survey.L001
+T001.do (worker) started in bob/.ham-node/wt/T001.do
+  R001.survey.L001 ok, 7 turns, $0.18 (34s)
+R001.survey.L001 handed in
+R001.brief.P2 (summarizer) started in bob/.ham-node/wt/R001.brief.P2
+  R001.brief.P2 ok, 6 turns, $0.15 (25s)
+R001.brief.P2 handed in
+R001.verify.P1 (verifier) started in bob/.ham-node/wt/R001.verify.P1
+  R001.verify.P1 ok, 7 turns, $0.14 (24s)
+R001.verify.P1 handed in
+R001.panel (panel) started in bob/.ham-node/wt/R001.panel
+  T001.do ok, 15 turns, $0.21 (340s)
+T001.do handed in
+  R001.panel ok, 6 turns, $0.13 (23s)
+R001.panel handed in
+R001.lverify.A1 (ledger_verifier) started in bob/.ham-node/wt/R001.lverify.A1
+R001.lverify.A2 (ledger_verifier) started in bob/.ham-node/wt/R001.lverify.A2
+  R001.lverify.A2 ok, 5 turns, $0.10 (13s)
+R001.lverify.A2 handed in
+  R001.lverify.A1 ok, 6 turns, $0.11 (14s)
+R001.lverify.A1 handed in
+R001.lverify.A3 (ledger_verifier) started in bob/.ham-node/wt/R001.lverify.A3
+  R001.lverify.A3 ok, 7 turns, $0.12 (22s)
+R001.lverify.A3 handed in
+F.compare (comparator) started in bob/.ham-node/wt/F.compare
+  F.compare ok, 6 turns, $0.12 (14s)
+F.compare handed in
+F.write.2 (writer) started in bob/.ham-node/wt/F.write.2
+  F.write.2 ok, 7 turns, $0.14 (16s)
+F.write.2 handed in

@@ -1,0 +1,18 @@
+{
+  "summary": "Both drafts independently reach a valid 26-bin packing (baseline 32). I re-scored both candidates with ham/score.py: 26 bins, max load 100, 60 assignments. 25 bins is unsettled: P1 did not try it, P2's DFS timed out at 200 s. The volume bound is ceil(2459/100)=25 (sum checked). 23 items exceed 50, so 23 bins hold one each.",
+  "shared_blind_spots": [
+    "Both take the 25-bin bound (ceil(2459/100)) from L001/digest without a proof that 25 is reachable. 26 may be optimal, and neither draft has shown otherwise. Neither says 26 is optimal, which is correct, so later rounds must not read 26 as final."
+  ],
+  "ranking": ["P2", "P1"],
+  "drafts": [
+    {"slot": "P1", "verdict": "accept",
+     "objections": [
+       {"severity": "minor", "target": "method", "text": "The stated repro python3 tools/ffd.py fails: tools/ffd.py does not exist in the worktree (find found no ffd*; tools/ holds only score.py). The method is not reproducible as written, though the candidate itself is valid (re-scored 26.0)."},
+       {"severity": "minor", "target": "C1", "text": "Exit code was not read directly, as the draft admits. I re-scored candidate.json myself: score 26.0, 26 bins, max load 100, so C1 holds."}
+     ]},
+    {"slot": "P2", "verdict": "accept",
+     "objections": [
+       {"severity": "minor", "target": "C1", "text": "None blocking. I re-ran solve.py 26: it printed feasible nodes 61 and score.py gave 26 bins. The 25-bin question is left open, which is accurate."}
+     ]}
+  ]
+}

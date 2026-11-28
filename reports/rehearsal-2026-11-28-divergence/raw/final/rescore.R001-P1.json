@@ -1,0 +1,10 @@
+{
+ "cmd": "python3 tools/score.py .hamstercule/rounds/R001/P1/candidate.json",
+ "artifact": ".hamstercule/rounds/R001/P1/candidate.json",
+ "ok": true,
+ "score": 26.0,
+ "seconds": 0.1,
+ "returncode": 0,
+ "stdout_tail": "bins 26\n",
+ "stderr_tail": ""
+}

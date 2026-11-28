@@ -1,0 +1,333 @@
+=== 18:56:35 +0s
+binpack: running, round 1 of 1, phase survey, 1 of 150 agent calls
+Board: 3 task(s)
+  T001 [open] What is the best provable lower bound on the number of bins for data/items.json? (held by alice)
+  T002 [open] Add tools/lower_bound.py: print lower bounds for an instance (held by bob)
+  R001 [round] 0 of 1 tasks of this phase done
+    R001.survey.L001 [leased] reviewer (held by alice)
+=== 18:57:05 +30s
+binpack: running, round 1 of 1, phase survey, 1 of 150 agent calls
+Board: 3 task(s)
+  T001 [open] What is the best provable lower bound on the number of bins for data/items.json? (held by alice)
+  T002 [review] Add tools/lower_bound.py: print lower bounds for an instance (held by carol)
+  R001 [round] 0 of 1 tasks of this phase done
+    R001.survey.L001 [leased] reviewer (held by alice)
+=== 18:57:35 +60s
+binpack: running, round 1 of 1, phase plan, 2 of 150 agent calls
+Board: 4 task(s)
+  T001 [open] What is the best provable lower bound on the number of bins for data/items.json? (held by alice)
+  T002 [completed] Add tools/lower_bound.py: print lower bounds for an instance (done by bob)
+  R001 [round] 1 of 2 tasks of this phase done
+    R001.plan [leased] planner (held by bob)
+    R001.survey.L001 [done] reviewer (by alice)
+=== 18:58:06 +91s
+binpack: running, round 1 of 1, phase brief, 4 of 150 agent calls
+Board: 6 task(s)
+  T001 [open] What is the best provable lower bound on the number of bins for data/items.json? (held by alice)
+  T002 [completed] Add tools/lower_bound.py: print lower bounds for an instance (done by bob)
+  R001 [round] 2 of 4 tasks of this phase done
+    R001.brief.P1 [leased] summarizer (held by carol)
+    R001.brief.P2 [leased] summarizer (held by carol)
+    R001.plan [done] planner (by bob)
+    R001.survey.L001 [done] reviewer (by alice)
+=== 18:58:36 +121s
+binpack: running, round 1 of 1, phase prove, 6 of 150 agent calls
+Board: 8 task(s)
+  T001 [open] What is the best provable lower bound on the number of bins for data/items.json? (held by alice)
+  T002 [completed] Add tools/lower_bound.py: print lower bounds for an instance (done by bob)
+  R001 [round] 4 of 6 tasks of this phase done
+    R001.brief.P1 [done] summarizer (by carol)
+    R001.brief.P2 [done] summarizer (by carol)
+    R001.plan [done] planner (by bob)
+    R001.prove.P1 [leased] prover (held by alice)
+    R001.prove.P2 [leased] prover (held by bob)
+    R001.survey.L001 [done] reviewer (by alice)
+=== 18:59:06 +151s
+binpack: running, round 1 of 1, phase prove, 6 of 150 agent calls
+Board: 8 task(s)
+  T001 [open] What is the best provable lower bound on the number of bins for data/items.json? (held by alice)
+  T002 [completed] Add tools/lower_bound.py: print lower bounds for an instance (done by bob)
+  R001 [round] 4 of 6 tasks of this phase done
+    R001.brief.P1 [done] summarizer (by carol)
+    R001.brief.P2 [done] summarizer (by carol)
+    R001.plan [done] planner (by bob)
+    R001.prove.P1 [leased] prover (held by alice)
+    R001.prove.P2 [leased] prover (held by bob)
+    R001.survey.L001 [done] reviewer (by alice)
+=== 18:59:37 +182s
+binpack: running, round 1 of 1, phase prove, 7 of 150 agent calls
+Board: 9 task(s)
+  T001 [open] What is the best provable lower bound on the number of bins for data/items.json? (held by alice)
+  T002 [completed] Add tools/lower_bound.py: print lower bounds for an instance (done by bob)
+  R001 [round] 5 of 7 tasks of this phase done
+    R001.brief.P1 [done] summarizer (by carol)
+    R001.brief.P2 [done] summarizer (by carol)
+    R001.plan [done] planner (by bob)
+    R001.prove.P1 [done] prover (by alice)
+    R001.prove.P2 [leased] prover (held by bob)
+    R001.survey.L001 [done] reviewer (by alice)
+    R001.verify.P1 [leased] verifier (held by bob)
+=== 19:00:07 +212s
+binpack: running, round 1 of 1, phase prove, 7 of 150 agent calls
+Board: 9 task(s)
+  T001 [open] What is the best provable lower bound on the number of bins for data/items.json? (held by alice)
+  T002 [completed] Add tools/lower_bound.py: print lower bounds for an instance (done by bob)
+  R001 [round] 6 of 7 tasks of this phase done
+    R001.brief.P1 [done] summarizer (by carol)
+    R001.brief.P2 [done] summarizer (by carol)
+    R001.plan [done] planner (by bob)
+    R001.prove.P1 [done] prover (by alice)
+    R001.prove.P2 [leased] prover (held by bob)
+    R001.survey.L001 [done] reviewer (by alice)
+    R001.verify.P1 [done] verifier (by bob)
+=== 19:00:37 +242s
+binpack: running, round 1 of 1, phase prove, 7 of 150 agent calls
+Board: 9 task(s)
+  T001 [open] What is the best provable lower bound on the number of bins for data/items.json? (held by alice)
+  T002 [completed] Add tools/lower_bound.py: print lower bounds for an instance (done by bob)
+  R001 [round] 6 of 7 tasks of this phase done
+    R001.brief.P1 [done] summarizer (by carol)
+    R001.brief.P2 [done] summarizer (by carol)
+    R001.plan [done] planner (by bob)
+    R001.prove.P1 [done] prover (by alice)
+    R001.prove.P2 [leased] prover (held by bob)
+    R001.survey.L001 [done] reviewer (by alice)
+    R001.verify.P1 [done] verifier (by bob)
+=== 19:01:08 +273s
+binpack: running, round 1 of 1, phase prove, 7 of 150 agent calls
+Board: 9 task(s)
+  T001 [open] What is the best provable lower bound on the number of bins for data/items.json? (held by alice)
+  T002 [completed] Add tools/lower_bound.py: print lower bounds for an instance (done by bob)
+  R001 [round] 6 of 7 tasks of this phase done
+    R001.brief.P1 [done] summarizer (by carol)
+    R001.brief.P2 [done] summarizer (by carol)
+    R001.plan [done] planner (by bob)
+    R001.prove.P1 [done] prover (by alice)
+    R001.prove.P2 [leased] prover (held by bob)
+    R001.survey.L001 [done] reviewer (by alice)
+    R001.verify.P1 [done] verifier (by bob)
+=== 19:01:38 +303s
+binpack: running, round 1 of 1, phase prove, 7 of 150 agent calls
+Board: 9 task(s)
+  T001 [open] What is the best provable lower bound on the number of bins for data/items.json? (held by alice)
+  T002 [completed] Add tools/lower_bound.py: print lower bounds for an instance (done by bob)
+  R001 [round] 6 of 7 tasks of this phase done
+    R001.brief.P1 [done] summarizer (by carol)
+    R001.brief.P2 [done] summarizer (by carol)
+    R001.plan [done] planner (by bob)
+    R001.prove.P1 [done] prover (by alice)
+    R001.prove.P2 [leased] prover (held by bob)
+    R001.survey.L001 [done] reviewer (by alice)
+    R001.verify.P1 [done] verifier (by bob)
+=== 19:02:08 +333s
+binpack: running, round 1 of 1, phase prove, 7 of 150 agent calls
+Board: 9 task(s)
+  T001 [open] What is the best provable lower bound on the number of bins for data/items.json? (held by alice)
+  T002 [completed] Add tools/lower_bound.py: print lower bounds for an instance (done by bob)
+  R001 [round] 6 of 7 tasks of this phase done
+    R001.brief.P1 [done] summarizer (by carol)
+    R001.brief.P2 [done] summarizer (by carol)
+    R001.plan [done] planner (by bob)
+    R001.prove.P1 [done] prover (by alice)
+    R001.prove.P2 [leased] prover (held by bob)
+    R001.survey.L001 [done] reviewer (by alice)
+    R001.verify.P1 [done] verifier (by bob)
+=== 19:02:38 +363s
+binpack: running, round 1 of 1, phase verify, 9 of 150 agent calls
+Board: 11 task(s)
+  T001 [open] What is the best provable lower bound on the number of bins for data/items.json? (held by alice)
+  T002 [completed] Add tools/lower_bound.py: print lower bounds for an instance (done by bob)
+  R001 [round] 7 of 9 tasks of this phase done
+    R001.brief.P1 [done] summarizer (by carol)
+    R001.brief.P2 [done] summarizer (by carol)
+    R001.panel [leased] panel (held by carol)
+    R001.plan [done] planner (by bob)
+    R001.prove.P1 [done] prover (by alice)
+    R001.prove.P2 [done] prover (by bob)
+    R001.survey.L001 [done] reviewer (by alice)
+    R001.verify.P1 [done] verifier (by bob)
+    R001.verify.P2 [leased] verifier (held by alice)
+=== 19:03:09 +394s
+binpack: running, round 1 of 1, phase verify, 9 of 150 agent calls
+Board: 11 task(s)
+  T001 [open] What is the best provable lower bound on the number of bins for data/items.json? (held by alice)
+  T002 [completed] Add tools/lower_bound.py: print lower bounds for an instance (done by bob)
+  R001 [round] 7 of 9 tasks of this phase done
+    R001.brief.P1 [done] summarizer (by carol)
+    R001.brief.P2 [done] summarizer (by carol)
+    R001.panel [leased] panel (held by carol)
+    R001.plan [done] planner (by bob)
+    R001.prove.P1 [done] prover (by alice)
+    R001.prove.P2 [done] prover (by bob)
+    R001.survey.L001 [done] reviewer (by alice)
+    R001.verify.P1 [done] verifier (by bob)
+    R001.verify.P2 [leased] verifier (held by alice)
+=== 19:03:39 +424s
+binpack: running, round 1 of 1, phase ledger_verify, 12 of 150 agent calls
+Board: 14 task(s)
+  T001 [open] What is the best provable lower bound on the number of bins for data/items.json? (held by alice)
+  T002 [completed] Add tools/lower_bound.py: print lower bounds for an instance (done by bob)
+  R001 [round] 10 of 12 tasks of this phase done
+    R001.audit [done] auditor (by alice)
+    R001.brief.P1 [done] summarizer (by carol)
+    R001.brief.P2 [done] summarizer (by carol)
+    R001.lverify.A1 [leased] ledger_verifier (held by carol)
+    R001.lverify.A2 [leased] ledger_verifier (held by carol)
+    R001.panel [done] panel (by carol)
+    R001.plan [done] planner (by bob)
+    R001.prove.P1 [done] prover (by alice)
+    R001.prove.P2 [done] prover (by bob)
+    R001.survey.L001 [done] reviewer (by alice)
+    R001.verify.P1 [done] verifier (by bob)
+    R001.verify.P2 [done] verifier (by alice)
+=== 19:04:09 +454s
+binpack: running, round 1 of 1, phase ledger_verify, 12 of 150 agent calls
+Board: 14 task(s)
+  T001 [open] What is the best provable lower bound on the number of bins for data/items.json? (held by alice)
+  T002 [completed] Add tools/lower_bound.py: print lower bounds for an instance (done by bob)
+  R001 [round] 11 of 12 tasks of this phase done
+    R001.audit [done] auditor (by alice)
+    R001.brief.P1 [done] summarizer (by carol)
+    R001.brief.P2 [done] summarizer (by carol)
+    R001.lverify.A1 [leased] ledger_verifier (held by carol)
+    R001.lverify.A2 [done] ledger_verifier (by carol)
+    R001.panel [done] panel (by carol)
+    R001.plan [done] planner (by bob)
+    R001.prove.P1 [done] prover (by alice)
+    R001.prove.P2 [done] prover (by bob)
+    R001.survey.L001 [done] reviewer (by alice)
+    R001.verify.P1 [done] verifier (by bob)
+    R001.verify.P2 [done] verifier (by alice)
+=== 19:04:40 +485s
+binpack: running, round 1 of 1, phase compare, 14 of 150 agent calls
+Board: 16 task(s)
+  T001 [open] What is the best provable lower bound on the number of bins for data/items.json? (held by alice)
+  T002 [completed] Add tools/lower_bound.py: print lower bounds for an instance (done by bob)
+  F [round] 0 of 1 tasks of this phase done
+    F.compare [leased] comparator (held by alice)
+  R001 [round] 13 of 13 tasks of this phase done
+    R001.advise [done] advisor (by bob)
+    R001.audit [done] auditor (by alice)
+    R001.brief.P1 [done] summarizer (by carol)
+    R001.brief.P2 [done] summarizer (by carol)
+    R001.lverify.A1 [done] ledger_verifier (by carol)
+    R001.lverify.A2 [done] ledger_verifier (by carol)
+    R001.panel [done] panel (by carol)
+    R001.plan [done] planner (by bob)
+    R001.prove.P1 [done] prover (by alice)
+    R001.prove.P2 [done] prover (by bob)
+    R001.survey.L001 [done] reviewer (by alice)
+    R001.verify.P1 [done] verifier (by bob)
+    R001.verify.P2 [done] verifier (by alice)
+=== 19:05:10 +515s
+binpack: running, round 1 of 1, phase write, 15 of 150 agent calls
+Board: 17 task(s)
+  T001 [open] What is the best provable lower bound on the number of bins for data/items.json? (held by alice)
+  T002 [completed] Add tools/lower_bound.py: print lower bounds for an instance (done by bob)
+  F [round] 1 of 2 tasks of this phase done
+    F.compare [done] comparator (by alice)
+    F.write [leased] writer (held by carol)
+  R001 [round] 13 of 13 tasks of this phase done
+    R001.advise [done] advisor (by bob)
+    R001.audit [done] auditor (by alice)
+    R001.brief.P1 [done] summarizer (by carol)
+    R001.brief.P2 [done] summarizer (by carol)
+    R001.lverify.A1 [done] ledger_verifier (by carol)
+    R001.lverify.A2 [done] ledger_verifier (by carol)
+    R001.panel [done] panel (by carol)
+    R001.plan [done] planner (by bob)
+    R001.prove.P1 [done] prover (by alice)
+    R001.prove.P2 [done] prover (by bob)
+    R001.survey.L001 [done] reviewer (by alice)
+    R001.verify.P1 [done] verifier (by bob)
+    R001.verify.P2 [done] verifier (by alice)
+=== 19:05:40 +545s
+binpack: running, round 1 of 1, phase write, 15 of 150 agent calls
+Board: 17 task(s)
+  T001 [open] What is the best provable lower bound on the number of bins for data/items.json? (held by alice)
+  T002 [completed] Add tools/lower_bound.py: print lower bounds for an instance (done by bob)
+  F [round] 1 of 2 tasks of this phase done
+    F.compare [done] comparator (by alice)
+    F.write [leased] writer (held by carol)
+  R001 [round] 13 of 13 tasks of this phase done
+    R001.advise [done] advisor (by bob)
+    R001.audit [done] auditor (by alice)
+    R001.brief.P1 [done] summarizer (by carol)
+    R001.brief.P2 [done] summarizer (by carol)
+    R001.lverify.A1 [done] ledger_verifier (by carol)
+    R001.lverify.A2 [done] ledger_verifier (by carol)
+    R001.panel [done] panel (by carol)
+    R001.plan [done] planner (by bob)
+    R001.prove.P1 [done] prover (by alice)
+    R001.prove.P2 [done] prover (by bob)
+    R001.survey.L001 [done] reviewer (by alice)
+    R001.verify.P1 [done] verifier (by bob)
+    R001.verify.P2 [done] verifier (by alice)
+=== 19:06:11 +576s
+binpack: running, round 1 of 1, phase final_audit, 16 of 150 agent calls
+Board: 18 task(s)
+  T001 [open] What is the best provable lower bound on the number of bins for data/items.json? (held by alice)
+  T002 [completed] Add tools/lower_bound.py: print lower bounds for an instance (done by bob)
+  F [round] 2 of 3 tasks of this phase done
+    F.audit [leased] final_auditor (held by carol)
+    F.compare [done] comparator (by alice)
+    F.write [done] writer (by carol)
+  R001 [round] 13 of 13 tasks of this phase done
+    R001.advise [done] advisor (by bob)
+    R001.audit [done] auditor (by alice)
+    R001.brief.P1 [done] summarizer (by carol)
+    R001.brief.P2 [done] summarizer (by carol)
+    R001.lverify.A1 [done] ledger_verifier (by carol)
+    R001.lverify.A2 [done] ledger_verifier (by carol)
+    R001.panel [done] panel (by carol)
+    R001.plan [done] planner (by bob)
+    R001.prove.P1 [done] prover (by alice)
+    R001.prove.P2 [done] prover (by bob)
+    R001.survey.L001 [done] reviewer (by alice)
+    R001.verify.P1 [done] verifier (by bob)
+    R001.verify.P2 [done] verifier (by alice)
+=== 19:06:41 +606s
+binpack: done, round 1 of 1, phase final_audit, 16 of 150 agent calls
+Board: 2 task(s)
+  T001 [open] What is the best provable lower bound on the number of bins for data/items.json? (held by alice)
+  T002 [completed] Add tools/lower_bound.py: print lower bounds for an instance (done by bob)
+=== 19:07:11 +636s
+binpack: done, round 1 of 1, phase final_audit, 16 of 150 agent calls
+Board: 2 task(s)
+  T001 [open] What is the best provable lower bound on the number of bins for data/items.json? (held by alice)
+  T002 [completed] Add tools/lower_bound.py: print lower bounds for an instance (done by bob)
+=== 19:07:42 +667s
+binpack: done, round 1 of 1, phase final_audit, 16 of 150 agent calls
+Board: 2 task(s)
+  T001 [review] What is the best provable lower bound on the number of bins for data/items.json? (held by bob)
+  T002 [completed] Add tools/lower_bound.py: print lower bounds for an instance (done by bob)
+=== 19:08:12 +697s
+binpack: done, round 1 of 1, phase final_audit, 16 of 150 agent calls
+Board: 2 task(s)
+  T001 [completed] What is the best provable lower bound on the number of bins for data/items.json? (done by alice)
+  T002 [completed] Add tools/lower_bound.py: print lower bounds for an instance (done by bob)
+=== 19:08:42 +727s
+binpack: done, round 1 of 1, phase final_audit, 16 of 150 agent calls
+Board: 2 task(s)
+  T001 [completed] What is the best provable lower bound on the number of bins for data/items.json? (done by alice)
+  T002 [completed] Add tools/lower_bound.py: print lower bounds for an instance (done by bob)
+=== 19:09:12 +757s
+binpack: done, round 1 of 1, phase final_audit, 16 of 150 agent calls
+Board: 2 task(s)
+  T001 [completed] What is the best provable lower bound on the number of bins for data/items.json? (done by alice)
+  T002 [completed] Add tools/lower_bound.py: print lower bounds for an instance (done by bob)
+=== 19:09:43 +788s
+binpack: done, round 1 of 1, phase final_audit, 16 of 150 agent calls
+Board: 2 task(s)
+  T001 [completed] What is the best provable lower bound on the number of bins for data/items.json? (done by alice)
+  T002 [completed] Add tools/lower_bound.py: print lower bounds for an instance (done by bob)
+=== 19:10:13 +818s
+binpack: done, round 1 of 1, phase final_audit, 16 of 150 agent calls
+Board: 2 task(s)
+  T001 [completed] What is the best provable lower bound on the number of bins for data/items.json? (done by alice)
+  T002 [completed] Add tools/lower_bound.py: print lower bounds for an instance (done by bob)
+=== 19:10:43 +848s
+binpack: done, round 1 of 1, phase final_audit, 16 of 150 agent calls
+Board: 2 task(s)
+  T001 [completed] What is the best provable lower bound on the number of bins for data/items.json? (done by alice)
+  T002 [completed] Add tools/lower_bound.py: print lower bounds for an instance (done by bob)

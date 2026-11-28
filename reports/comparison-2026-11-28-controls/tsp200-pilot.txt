@@ -1,0 +1,11 @@
+full-1         running  calls  53  final 10859.8  | R1:11419@14  R2:10892@29  R3:10860@44
+               attempts 9 accepted 6 no_draft 1 families 3 repeats 2 runs 50 turns 336 api-equiv $8.44 RUNNING failed ['R001.prove.P2']
+independent-1  done     calls  42  final 10859.8  | R1:10903@11  R2:10860@21  R3:10860@32  R4:10860@42
+               attempts 10 accepted 3 no_draft 0 families 5 repeats 3 runs 47 turns 322 api-equiv $7.48 done
+random-1       done     calls  50  final 10859.8  | R1:10860@12  R2:10860@24  R3:10860@35  R4:10860@50
+               attempts 13 accepted 6 no_draft 0 families 9 repeats 1 runs 53 turns 390 api-equiv $8.97 done
+
+champion at           16 calls        32 calls        48 calls        60 calls       final
+full              11419 (1)      10892 (1)      10860 (1)              -              -
+independent       10903 (1)      10860 (1)              -              -      10860 (1)
+random            10860 (1)      10860 (1)      10860 (1)              -      10860 (1)
