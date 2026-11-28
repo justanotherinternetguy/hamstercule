@@ -14,4 +14,4 @@ ham doctor && ham freeze && ham baseline baseline.json      # baseline score 32.
 ```
 
 Then `ham up --sandbox` works it unattended, or start Claude Code in that directory and run `/hamstercule:run`.
-One round costs about 16 agent calls.
+One round of two provers costs 3 to 5 agent calls.

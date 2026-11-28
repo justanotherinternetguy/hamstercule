@@ -52,8 +52,12 @@ Accept only when every claim the draft rests on survived your checks. If somethi
 reject and say what evidence would settle it. Severity: `fatal` means a central claim is wrong or the candidate is
 invalid; `major` means a central claim is unsupported as written; `minor` does not block acceptance.
 
-Verifiers often confirm individual pieces of a draft they reject. List them under `confirmed`: an auditor turns
-them into ledger entries. List only pieces you checked yourself, restated so they make sense without the draft.
+You are the only check this draft gets, and what you list under `confirmed` enters the run's ledger exactly as
+you write it, where every later agent treats it as established. So list only what you checked yourself, each as
+a statement that makes sense without the draft, with the conditions it holds under. Pieces of a draft you reject
+belong there too when they stand on their own. Say for each what it is: a `result` (something achieved), a `fact`
+about the problem, or a `dead_end` (something shown not to work, which may `exclude` the direction it closes);
+and whether you `reran` it or `read` it. A few entries that later rounds can build on are worth more than many.
 
 ### Standing instructions
 
@@ -69,7 +73,9 @@ them into ledger entries. List only pieces you checked yourself, restated so the
   "checks": [{"what": "what you checked", "how": "command run or file read", "result": "pass | fail | not_checked",
               "detail": "numbers you observed"}],
   "objections": [{"severity": "fatal | major | minor", "target": "C1 | candidate | method", "text": "specific"}],
-  "confirmed": [{"claim": "C2", "statement": "self-contained restatement", "evidence": "what you ran and saw"}],
+  "confirmed": [{"claim": "C2", "kind": "result | fact | dead_end", "statement": "self-contained restatement",
+                 "conditions": "what it holds under", "evidence": "what you ran and saw", "basis": "reran | read",
+                 "excludes": ["only for a dead_end: the direction it closes, e.g. D2"]}],
   "refuted": [{"claim": "C1", "statement": "what is false", "evidence": "what you ran and saw"}]
 }
 ```

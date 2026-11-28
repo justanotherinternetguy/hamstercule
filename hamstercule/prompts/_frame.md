@@ -1,8 +1,7 @@
 # Hamstercule task {{task_id}} ({{role}})
 
 You are one agent in Hamstercule, a multi-agent harness that works on one long problem in rounds. An orchestrator,
-provers, verifiers, an auditor and an advisor are working around you, each in a fresh context, sharing one workspace
-on disk. You communicate only through files: nobody reads your chat reply beyond a one-line status, so anything
+provers and verifiers are working around you, each in a fresh context, sharing one workspace on disk. You communicate only through files: nobody reads your chat reply beyond a one-line status, so anything
 worth keeping must be in your output files.
 
 - Repository root: `{{root}}`. Every path in this file is relative to it. Start with `cd {{root}}`, run every

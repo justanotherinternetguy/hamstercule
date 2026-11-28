@@ -42,7 +42,7 @@ the resources, the current best result and where it lives, and what has already 
    production files that must not be edited in place.
 3. Edit `.hamstercule/config.toml`:
    - `eval.protected`: the evaluator, the data it reads, anything that defines the rules.
-   - `round.provers`, `budget.rounds`, `budget.calls` (a three-prover round costs about 16 agent calls).
+   - `round.provers`, `budget.rounds`, `budget.calls` (a three-prover round costs 4 to 7 agent calls).
    - `limits`: how long one prover should work, compute included. Longer jobs are started in the background and
      collected by a later round.
    - `round.link`: untracked paths every task needs (data directories, a virtual environment). Each task runs in

@@ -27,25 +27,29 @@ protected = []
 
 [round]
 provers = 3                  # prover slots per round, at most
-solo_verifiers = 1           # verifiers per draft, each with its own lens; all must accept, and so must the panel
+solo_verifiers = 1           # verifiers per draft that is verified, each with its own lens; all must accept. A
+                             # draft is verified when its candidate would replace the champion, or when it makes
+                             # claims without a candidate; other candidates keep the gate's score and nothing more
 lenses = ["reproduction and validity", "methodology, leakage and scope"]
-max_ledger_entries = 6       # ledger proposals per round
+max_ledger_entries = 4       # what verifiers confirmed that enters the ledger, per round
 retries = 1                  # re-issues of a task whose output is missing or malformed
 link = []                    # untracked paths (data, .venv) to symlink into every task's worktree
 prove_deadline_minutes = 0   # shared runs: a round stops waiting for drafts after this long and goes on with the
                              # ones it has (0: three times limits.prover_minutes).
-explore = 1                  # slots of a round that start away from the champion: from an earlier result that was
-                             # not the best, or from nothing. One more while the champion has stopped improving;
-                             # none in the last third of the round budget. 0: every slot refines the champion.
+spread = 4                   # the run spreads out until this many method families have been scored and one
+                             # result is verified: every slot starts afresh and takes a family nobody has taken.
+                             # After that the slots build on the best result of each of the best families.
+explore = 1                  # once the run deepens: slots that still start afresh. One more after a round without
+                             # improvement; none in the last third of the round budget. 0: none.
 control = ""                 # a control run, to see what the rounds add on this problem: "independent" (every
                              # prover works from the problem statement alone) or "random" (each is shown three
                              # earlier accepted results drawn at random). Compare champions at equal agent calls.
 
 [budget]
 rounds = 6
-calls = 150                  # agent calls; a 3-prover round costs about 16
-stall_rounds = 2             # rounds without a better champion before a literature review is forced and one
-                             # slot is added that combines the best results of two different method families
+calls = 150                  # agent calls; a 3-prover round costs 4 to 7
+stall_rounds = 2             # rounds without a better champion before a literature review is forced, the run
+                             # spreads out again, and one slot combines the best results of two method families
 survey = ["internal", "external"]   # literature reviews before round 1; [] to skip
 
 [limits]
@@ -53,8 +57,8 @@ prover_minutes = 45          # wall-clock guidance given to provers, compute inc
 verifier_minutes = 20
 
 [models]
-# Optional per-role model and effort, used by the drivers. Roles: planner, reviewer, summarizer, prover, verifier,
-# panel, auditor, ledger_verifier, advisor, comparator, writer, final_auditor, default.
+# Optional per-role model and effort, used by the drivers. Roles: planner, reviewer, prover, verifier, writer,
+# final_auditor, default.
 # prover = { model = "opus", effort = "high" }
 
 [team]
@@ -86,6 +90,10 @@ verifier_minutes = 20
 # research_minutes = 30
 # retries = 2                  # re-issues of a task whose output files are missing or malformed
 # max_rework = 3               # a task rejected or failing its check this many times in a row waits for a person
+# review = "unchecked"         # which changes another owner's agent reviews before they land. "unchecked": those no
+#                              # check vouches for (no check named, or none could run); a change whose check passed
+#                              # lands at once. "always": every change, as well as its check. Research answers
+#                              # are always reviewed.
 # check_timeout = 900          # seconds
 # proposals_per_day = 6        # tasks one owner's agents may put on the board a day without a person approving
 #                              # each; beyond that, and at 0, a proposal waits for `ham task approve`

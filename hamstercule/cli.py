@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from . import board, engine, gate, library, messages, render
@@ -240,27 +241,23 @@ def cmd_check(args):
 
 
 def cmd_approach(args):
-    """Has the run already tried this? A prover asks before it spends its time, not after."""
-    ws = _ws(args)
-    t, st, _ = board.find(ws, args.task)
-    slot = (t.ctx.get("slot") if t else None) or {}
-    if ws.cfg["round"]["control"]:
-        print("This round is a control: approaches are not compared.")
+    """A prover names the approach it is about to take. It is told whether the run has tried it, and it has the
+    approach to itself for this round: no other prover of the round may take the same."""
+    from . import node as nodemod
+    try:
+        n = nodemod.Node(nodemod.find_node(args.C))
+    except HamError:
+        n = None
+    if n and args.task in n.cfg["leases"]:              # a joined clone: the hub knows what the others took
+        reply = n.send("approach", {"task": args.task, "lease": n.cfg["leases"][args.task]["lease"], "label": args.label})
+        print(reply.get("text") or reply.get("error", "the hub did not answer"))
         return
-    mine = {slot.get("base"), *(slot.get("also") or [])}        # building on these is the assignment
-    rec = [e for e in ws.record() if engine.key(e) not in mine]
-    twin, fam = engine.nearest(args.label, rec), engine.family({"approach": args.label})
-    if ":" not in args.label:
-        print('Write the label as "<method family>: <what this attempt changes>".')
-    elif twin:
-        print(f"{engine.key(twin)} already tried nearly this: [{twin['approach']}], which ended {twin['status']}"
-              + (f" at gate score {twin['gate_score']}" if twin.get("gate_score") is not None else "") + ".\n"
-              f"Its draft: {twin['draft']}\nChoose another approach. Or keep this one, and say in claim.json under "
-              "`differs` what you change and why that result does not apply to your attempt.")
-    else:
-        same = [engine.key(e) for e in rec if engine.family(e) == fam]
-        print("No earlier attempt is close to this. " + (f"Its method family ({fam}) was also used by "
-              f"{', '.join(same[:6])}." if same else f"Its method family ({fam}) is new to the run."))
+    ws = _ws(args)
+    with ws.lock():
+        st = ws.state()
+        _, text = engine.reserve(ws, st, args.task, args.label, int(time.time()))
+        ws.save_state(st)
+    print(text)
 
 
 def _late_notes(args):

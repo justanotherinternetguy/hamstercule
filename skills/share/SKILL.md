@@ -47,7 +47,7 @@ tasks are leased to whoever joins; `ham up` (one machine working it alone) is no
     ham hub invite <name> --member-remote <remote>          # they push to their fork, added here as a remote
     ham hub invite <name>-2 --owner <name>                  # a second machine of the same person
 
-Roles are `plan`, `prove`, `verify`, `review` (literature reviews, briefings, audits, the final report). The
+Roles are `plan`, `prove`, `verify`, `review` (literature reviews, the final report and its audit, reviews of board changes). The
 command writes `.hamstercule/local/JOIN-<name>.md` and prints a one-line join command. Give the user that file's path
 to send to the person over a private channel: it holds their token. Do not paste a token into anything that is
 committed or shared. A token lasts 30 days unless `--days` says otherwise; inviting the same name again replaces

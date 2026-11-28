@@ -336,6 +336,7 @@ def step(ws, st, now):
     if st["blocked"]:
         return
     retries = int(ws.cfg["board"]["retries"])
+    adopt(ws, st, now)
     if triage_due(ws, st, now):
         new = post(ws, st, "Turn what members have shared into tasks", "", "triage", None, (), "hub", True, now)
         st["items"][new]["auto"], st["triaged"] = True, now
@@ -384,6 +385,29 @@ def step(ws, st, now):
             else:
                 rec["state"] = "done"
                 read_verdict(ws, st, item_id, item, d, rec, t, now)
+
+
+def adopt(ws, st, now):
+    """Put on the board what a round's plan asked for: things to build or look into for a direction. They are an
+    agent's proposals like any other, so they count against its owner's quota; what the board then does for a
+    direction is shown to that direction's planner and provers."""
+    r = (ws.read_json(ws.p("state.json")) or {}).get("round", 0)
+    members = (ws.team() or {}).get("members", {})
+    owner_of = lambda n: (members.get(n) or {}).get("owner") or n
+    for name in (f"R{r - 1:03d}", f"R{r:03d}"):
+        for i, b in enumerate(ws.read_json(ws.p("rounds", name, "build.json"), None) or [], 1):
+            if f"{name}.{i}" in st.setdefault("asked", []):
+                continue
+            st["asked"].append(f"{name}.{i}")
+            by = b.get("by") or "planner"
+            why = f"\n\nAsked for by the plan of round {name}" + (f", for direction {b['direction']}." if b.get("direction") else ".")
+            try:
+                new = post(ws, st, b["title"], str(b.get("body", "")) + why, b.get("kind", "do"), b.get("check"), (), by,
+                           within_quota(ws, st, owner_of, owner_of(by), now), now)
+            except HamError as e:
+                ws.event("task_refused", by=by, title=str(b.get("title"))[:120], error=str(e)[:300])
+                continue
+            st["items"][new].update(auto=True, direction=b.get("direction"), round=name)
 
 
 def read_verdict(ws, st, item_id, item, d, rec, t, now):
@@ -642,8 +666,9 @@ def judge(hub, item_id, item) -> dict:
                             + (f" (timed out after {check['timed_out']}s)" if check.get("timed_out") else
                                f" (exit {check.get('exit')})") + ": " + " ".join(str(check.get("tail", "")).split())[-600:]]}
         git(root, "update-ref", tryref, cand)
-    if item["state"] == "checking":
-        return {"state": "review", "cand": cand, "main_at": main, "check": check}
+    if item["state"] == "checking":     # a change its check vouches for lands without waiting for a reviewer,
+        vouched = bool(check and check.get("ok")) and ws.cfg["board"]["review"] != "always"     # unless told otherwise
+        return {"state": "integrating" if vouched else "review", "cand": cand, "main_at": main, "check": check}
     if moved:
         # The reviewer accepted this change on an older branch. It merges and (if it has a check) passes on the
         # new one, but that only vouches for what the check covers. If the branch changed the same files, or

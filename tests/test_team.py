@@ -135,13 +135,13 @@ class Shared(unittest.TestCase):
         # independence: nobody solo-verified their own draft
         prover = {e["task"]: e["node"] for e in t.events("leased") if ".prove." in e["task"]}
         checks = [(e["task"], e["node"]) for e in t.events("leased") if ".verify." in e["task"]]
-        self.assertGreaterEqual(len(checks), 5)
+        self.assertGreaterEqual(len(checks), 4)
         for task, who in checks:
             r, _, slot = task.split(".")[:3]
             self.assertNotEqual(who, prover[f"{r}.prove.{slot}"], task)
         # every ledger entry says who produced it and who verified it, by owner
         led = t.ws.ledger()
-        self.assertGreaterEqual(len(led), 2)
+        self.assertGreaterEqual(len(led), 1)
         for e in led:
             v, made = e["verifier"], {w["owner"] for w in e["produced_by"]}
             self.assertIn(v["node"], t.nodes)
@@ -185,14 +185,14 @@ class Shared(unittest.TestCase):
         t.play(until=lambda v: v["phase"] == "prove")
         n = t.nodes["alice"]
         task = n.next(1)["tasks"][0]
-        wt = Path(task["worktree"])
+        wt, slot = Path(task["worktree"]), task["id"].rsplit(".", 1)[1]
         fake_agent.act(task["prompt_file"][:-3] + ".json")
-        (wt / ".hamstercule/rounds/R001/P1/work/huge.bin").write_text("scratch")
-        (wt / ".hamstercule/rounds/R001/P1/evidence/half.txt").write_text("in progress")
+        (wt / f".hamstercule/rounds/R001/{slot}/work/huge.bin").write_text("scratch")
+        (wt / f".hamstercule/rounds/R001/{slot}/evidence/half.txt").write_text("in progress")
         self.assertEqual(n.next(1)["tasks"][0]["id"], task["id"])               # asking again changes nothing here
-        self.assertEqual((wt / ".hamstercule/rounds/R001/P1/evidence/half.txt").read_text(), "in progress")
+        self.assertEqual((wt / f".hamstercule/rounds/R001/{slot}/evidence/half.txt").read_text(), "in progress")
         (wt / "score.py").write_text("print('score', 0)\n")                     # the frozen evaluator
-        (wt / ".hamstercule/rounds/R001/P1/link").symlink_to("/etc/passwd")
+        (wt / f".hamstercule/rounds/R001/{slot}/link").symlink_to("/etc/passwd")
         (wt / ".hamstercule/ledger.md").write_text("E999: trust me\n")
         # a node whose copy of the hub's state was altered to allow more: the hub checks against its own record
         local = wt / ".hamstercule/board/state.json"            # where the one lease table is kept
@@ -209,13 +209,13 @@ class Shared(unittest.TestCase):
         self.assertNotIn("trust me", t.ws.p("ledger.md").read_text())           # nothing was copied in
         self.assertEqual(t.ws.state()["tasks"][task["id"]]["state"], "leased")  # the lease stands: fix and resubmit
         sh(wt, "checkout", "-q", "--", "score.py")
-        (wt / ".hamstercule/rounds/R001/P1/link").unlink()
+        (wt / f".hamstercule/rounds/R001/{slot}/link").unlink()
         sent = n.submit(task["id"])
         self.assertTrue(sent["ok"])
         files = sh(t.remote, "ls-tree", "-r", "--name-only", sent["sha"])
-        self.assertIn("rounds/R001/P1/evidence/half.txt", files)
+        self.assertIn(f"rounds/R001/{slot}/evidence/half.txt", files)
         self.assertNotIn("huge.bin", files)                                     # scratch is not sent
-        self.assertTrue(t.ws.p("rounds", "R001", "P1", "evidence", "half.txt").exists())
+        self.assertTrue(t.ws.p("rounds", "R001", slot, "evidence", "half.txt").exists())
         self.assertEqual(t.play()["status"], "done")
 
     def test_a_vanished_node_loses_its_lease_and_a_late_submission_is_refused(self):
@@ -342,79 +342,51 @@ class Shared(unittest.TestCase):
         self.assertTrue(t.events("scored"))                            # each candidate's score is in the log
 
     def test_a_draft_that_changed_the_code_comes_with_a_checkout_for_whoever_reads_it(self):
-        t = self.team(rounds=1)
+        t = self.team(rounds=2)
         sc = {"code": {"R001.P1": {"tools/helper.py": "print('made by P1')\n"},
                        "R001.P2": {"tools/helper.py": "print('made by P2')\n"}}}
-        t.play(sc, until=lambda v: v["phase"] == "verify")
-        held = {x["id"]: (n, x) for n in t.nodes.values() for x in n.next(4)["tasks"]}
-        n, task = held["R001.panel"]
-        wt = Path(task["worktree"])
-        self.assertFalse((wt / "tools/helper.py").exists())             # the panel starts from the old champion,
-        index = json.loads((wt / ".hamstercule/trees/index.json").read_text())
-        self.assertEqual(sorted(index), ["R001-P1", "R001-P2"])         # so each draft that changed code has a tree
-        self.assertTrue((wt / ".hamstercule/trees/R001-P1/tools/helper.py").exists())
-        self.assertTrue((wt / ".hamstercule/trees/R001-P1/.hamstercule/config.toml").exists())   # where `ham` works
-        prompt = Path(task["prompt_file"]).read_text()
-        self.assertIn("## Code that is not in your worktree", prompt)
-        self.assertIn("- R001/P1: `tools/helper.py` (added). Its tree: `.hamstercule/trees/R001-P1`", prompt)
-        self.assertIn("It is not missing", prompt)
-        self.assertNotIn("R001/P3", prompt.split("## Rules for every agent")[0].split("## Code that is not")[1])
-        for tid, (m, x) in held.items():
-            if x["role"] == "verifier":                                 # a verifier starts from its draft
-                self.assertNotIn("Code that is not in your worktree", Path(x["prompt_file"]).read_text())
-            fake_agent.act(x["prompt_file"][:-3] + ".json", sc)
-            self.assertTrue(m.submit(tid)["ok"])
-        m = x = None
-        while x is None or x["id"] != "R001.audit":                     # on, until somebody is given the audit
+        seen = {}
+        while "R002.plan" not in seen:                                  # on, until somebody plans the second round
             t.hub.cycle(now=t.clock)
-            for m in t.nodes.values():
-                x = next(iter(m.next(1)["tasks"]), None)
-                if x is None:
-                    continue
-                if x["id"] == "R001.audit":
-                    break
-                fake_agent.act(x["prompt_file"][:-3] + ".json", sc)
-                self.assertTrue(m.submit(x["id"])["ok"])
-        self.assertEqual(t.ws.state()["champion"]["source"], "R001/P1")
-        index = json.loads((Path(x["worktree"]) / ".hamstercule/trees/index.json").read_text())
-        self.assertEqual(sorted(index), ["R001-P2"])                    # the champion's code is the worktree's own
-        fake_agent.act(x["prompt_file"][:-3] + ".json", sc)
-        self.assertTrue(m.submit(x["id"])["ok"])
+            for n in t.nodes.values():
+                for x in n.next(1)["tasks"]:
+                    seen[x["id"]] = (Path(x["worktree"]), Path(x["prompt_file"]).read_text())
+                    if x["id"] == "R002.plan":          # the planner reads every draft, and starts from one commit:
+                        wt = seen[x["id"]][0]           # the code line, which by now has the champion's code
+                        self.assertEqual(t.ws.state()["champion"]["source"], "R001/P1")
+                        self.assertIn("made by P1", (wt / "tools/helper.py").read_text())
+                        index = json.loads((wt / ".hamstercule/trees/index.json").read_text())
+                        self.assertEqual(sorted(index), ["R001-P2"])    # so the other draft that changed code has a tree
+                        self.assertIn("made by P2", (wt / ".hamstercule/trees/R001-P2/tools/helper.py").read_text())
+                        self.assertTrue((wt / ".hamstercule/trees/R001-P2/.hamstercule/config.toml").exists())   # where `ham` works
+                    fake_agent.act(x["prompt_file"][:-3] + ".json", sc)
+                    self.assertTrue(n.submit(x["id"])["ok"], x["id"])
+        prompt = seen["R002.plan"][1]
+        self.assertIn("## Code that is not in your worktree", prompt)
+        self.assertIn("- R001/P2: `tools/helper.py` (added). Its tree: `.hamstercule/trees/R001-P2`", prompt)
+        self.assertIn("It is not missing", prompt)
+        self.assertNotIn("Code that is not in your worktree", seen["R001.verify.P2"][1])     # a verifier starts from its draft
         self.assertEqual(t.play(sc)["status"], "done")
         for m in t.nodes.values():                                      # and nothing of it is left behind
             self.assertEqual(len(sh(m.proj, "worktree", "list").splitlines()), 1, m.cfg["name"])
         t.hub.cycle(now=t.clock)
-        record = {f"R001-{e['slot']}": e["status"] for e in t.ws.record()}
         drafts = lambda repo: {r.rsplit("/", 1)[1] for r in sh(repo, "for-each-ref", "--format=%(refname)",
                                                                "refs/heads/ham/draft/").split()}
-        self.assertEqual(drafts(t.ws.root), {k for k, v in record.items() if v == "accepted"})   # accepted drafts stay
+        kept = {f"R{e['round']:03d}-{e['slot']}" for e in t.ws.record() if e["status"] in ("accepted", "scored")}
+        self.assertEqual(drafts(t.ws.root), kept)                       # what was accepted or can be built on stays
         self.assertEqual(drafts(t.remote), drafts(t.ws.root))
         for m in t.nodes.values():                                      # a node's next hand-in clears its old refs
             t.hub.fetch_from(t.hub.team(), m.cfg["name"])
         self.assertEqual(sh(t.ws.root, "for-each-ref", "--format=%(refname)", "refs/ham/in/"), "")
 
-    def test_the_final_comparison_and_audit_go_to_someone_who_did_not_write_what_they_judge(self):
-        t = self.team(names=("alice", "bob"), rounds=1)
-        t.add("carol", roles=("review",))                               # carol reviews; she writes no drafts
-        alice, bob, carol = (t.nodes[n] for n in ("alice", "bob", "carol"))
-        t.play(until=lambda v: v["phase"] == "compare", nodes=[alice, bob])     # where the two of them must stop
-        rec = t.ws.state()["tasks"]["F.compare"]
-        self.assertEqual(rec["authors"], ["alice", "bob"])              # whose drafts are compared
-        self.assertEqual(alice.next(1)["tasks"] + bob.next(1)["tasks"], [])
-        for want in ("F.compare", "F.write"):
-            x, = carol.next(1)["tasks"]
-            self.assertEqual(x["id"], want)
-            fake_agent.act(x["prompt_file"][:-3] + ".json")
-            self.assertTrue(carol.submit(want)["ok"])
-            t.hub.cycle(now=t.clock)
-        self.assertEqual(t.ws.state()["tasks"]["F.audit"]["judges"], ["F.write"])
-        self.assertEqual(carol.next(1)["tasks"], [])                    # she wrote the report: not hers to audit
-        x, = alice.next(1)["tasks"]
-        self.assertEqual(x["id"], "F.audit")
-        self.assertFalse(t.ws.state()["tasks"]["F.audit"]["self_check"])
-        fake_agent.act(x["prompt_file"][:-3] + ".json")
-        self.assertTrue(alice.submit("F.audit")["ok"])
-        self.assertEqual(t.hub.cycle(now=t.clock)["status"], "done")
+    def test_the_reports_audit_goes_to_someone_who_did_not_write_it(self):
+        t = self.team(rounds=1)
+        self.assertEqual(t.play()["status"], "done")
+        took = {e["task"]: e["node"] for e in t.events("leased")}
+        self.assertNotIn("F.compare", took)                             # the last evaluation chose: nobody compares
+        self.assertNotEqual(took["F.write"], took["F.audit"])
+        final = [e["source"] for e in t.events("scored") if e.get("final")]
+        self.assertEqual(sorted(final), ["R001/P1", "R001/P2", "R001/P3"])
 
     def test_the_hub_log_says_what_happened_and_how_it_ended(self):
         from hamstercule import board, render
@@ -439,20 +411,32 @@ class Shared(unittest.TestCase):
 
     def test_the_champions_code_and_the_boards_work_are_one_line_of_code(self):
         from hamstercule import board
-        t = self.team(rounds=2)
+        t = self.team(rounds=4)
         with t.ws.lock():
             bst = board.load(t.ws)
             item = board.post(t.ws, bst, "add a notes file", now=t.clock)
             board.save(t.ws, bst)
         sc = {"code": {"R001.P1": {"tools/helper.py": "print('made by P1')\n"}}}
-        t.play(sc, until=lambda v: v["round"] == 2 and v["phase"] == "prove")
+        t.play(sc, until=lambda v: v["round"] >= 2 and board.load(t.ws)["items"][item]["state"] == "completed",
+               tick=1)                                                  # the clock moves: tasks are taken oldest first
         files = sh(t.ws.root, "ls-tree", "-r", "--name-only", "ham/main").split()
         self.assertIn(f"notes/{item}.txt", files)                       # what the board landed
         self.assertIn("tools/helper.py", files)                         # and the code of the round's champion
         landed, = t.events("champion_landed")
         self.assertEqual(landed["source"], "R001/P1")
         self.assertEqual(sh(t.remote, "rev-parse", "ham/main"), sh(t.ws.root, "rev-parse", "ham/main"))
-        x = next(x for n in t.nodes.values() for x in n.next(1)["tasks"] if x["role"] == "prover")
+        x = None
+        while x is None:
+            t.hub.cycle(now=t.clock)
+            for n in t.nodes.values():
+                for y in n.next(1)["tasks"]:
+                    if y["role"] == "prover":
+                        x = y
+                        break
+                    fake_agent.act(y["prompt_file"][:-3] + ".json", sc)
+                    self.assertTrue(n.submit(y["id"])["ok"], y["id"])
+                if x:
+                    break
         wt = Path(x["worktree"])                                        # the next round's prover starts from both
         self.assertTrue((wt / "tools/helper.py").exists() and (wt / f"notes/{item}.txt").exists())
 
@@ -649,14 +633,14 @@ class Shared(unittest.TestCase):
         t.play(until=lambda v: v["phase"] == "verify", nodes=work)
         n = t.nodes["alice"]
         self.assertEqual(n.next(4)["tasks"], [])                # every check here is of alice's own drafts,
-        waiting = {x: r["state"] for x, r in t.ws.state()["tasks"].items()      # the panel included: bob could
-                   if r["cap"] == "verify"}                                     # still turn up, so they wait
+        waiting = {x: r["state"] for x, r in t.ws.state()["tasks"].items()      # bob could still turn up,
+                   if r["cap"] == "verify"}                                     # so they wait
         self.assertEqual(set(waiting.values()), {"open"})
-        self.assertIn("R001.panel", waiting)
+        self.assertEqual(len(waiting), 3)
         t.clock += 31 * 60
         t.hub.cycle(now=t.clock)
         ids = {x["id"] for x in n.next(4)["tasks"]}
-        self.assertTrue({"R001.verify.P1", "R001.panel"} <= ids)
+        self.assertTrue({"R001.verify.P1", "R001.verify.P2"} <= ids)
         self.assertTrue(all(t.ws.state()["tasks"][x]["self_check"] for x in ids))     # and it is on the record
         for tid in sorted(ids):
             fake_agent.act(str(n.dir / "wt" / tid / ".hamstercule" / "prompts" / f"{tid}.json"))
@@ -670,7 +654,7 @@ class Shared(unittest.TestCase):
         t.play(until=lambda v: v["phase"] == "verify", nodes=[t.nodes["alice"]])        # alice wrote every draft
         self.assertEqual(t.nodes["alice-2"].next(4)["tasks"], [])       # her second machine is still her
         got = {x["id"] for x in t.nodes["bob"].next(8)["tasks"]}
-        self.assertTrue({"R001.panel", "R001.verify.P1"} <= got)
+        self.assertTrue({"R001.verify.P1", "R001.verify.P2"} <= got)
         self.assertFalse(any(t.ws.state()["tasks"][x]["self_check"] for x in got))
 
     def test_tokens_expire_and_can_be_revoked(self):
@@ -818,40 +802,57 @@ class Shared(unittest.TestCase):
         self.assertIn("done", subprocess.run([*ham, "status"], capture_output=True, text=True).stdout)
 
 
-    def test_a_draft_a_later_prover_may_build_on_keeps_its_ref_and_comes_with_its_tree(self):
-        t = self.team()                                         # six rounds: the second one still explores
-        sc = {"prover": {"R001.P1": "better", "R001.P3": "liar"}, "panel": {"R001.P2": "reject"},
+    def test_a_draft_a_later_prover_builds_on_keeps_its_ref_and_comes_with_its_tree(self):
+        t = self.team(spread=1)                                 # one family is enough here: round 2 deepens
+        sc = {"prover": {"R001.P1": "better", "R001.P3": "liar"}, "slots": 3,
               "code": {"R001.P2": {"tools/p2.py": "print('made by P2')\n"}}}
-        t.play(sc, until=lambda v: v["round"] == 2 and v["phase"] == "brief")
-        status = {e["slot"]: e["status"] for e in t.ws.record()}
-        self.assertEqual(status, {"P1": "accepted", "P2": "rejected", "P3": "rejected"})
-        drafts = lambda repo: {r.rsplit("/", 1)[1] for r in sh(repo, "for-each-ref", "--format=%(refname)",
-                                                               "refs/heads/ham/draft/").split()}
-        # P2 was rejected on a major objection, but the gate scored its candidate: it stays to be built on.
-        # P3 lied about its score, which is fatal: its draft goes.
-        self.assertEqual(drafts(t.ws.root), {"R001-P1", "R001-P2"})
-        self.assertEqual(drafts(t.remote), {"R001-P1", "R001-P2"})
-        slots = t.ws.read_json(t.ws.p("rounds", "R002", "slots.json"))
-        self.assertEqual([(s["mode"], s["base"]) for s in slots], [("refine", "R001/P1"), ("explore", "R001/P2")])
         prompts = {}
-        while not {"R002.prove.P1", "R002.prove.P2"} <= set(prompts):   # on, until both drafts have been written
+        while not {"R002.prove.P1", "R002.prove.P2"} <= set(prompts):   # on, until both of them have been written
             t.hub.cycle(now=t.clock)
             for n in t.nodes.values():
                 for x in n.next(1)["tasks"]:
                     prompts[x["id"]] = Path(x["prompt_file"]).read_text()
                     if x["id"] == "R002.prove.P2":
                         wt = Path(x["worktree"])
-                        self.assertTrue((wt / ".hamstercule/trees/R001-P2/tools/p2.py").exists())   # what it starts from, as a tree
+                        self.assertTrue((wt / ".hamstercule/trees/R001-P2/tools/p2.py").exists())   # what it builds on, as a tree
                         self.assertFalse((wt / "tools/p2.py").exists())     # its worktree is the one line of code
                     fake_agent.act(x["prompt_file"][:-3] + ".json", sc)
                     self.assertTrue(n.submit(x["id"])["ok"], x["id"])
-        self.assertIn("This slot **explores**", prompts["R002.prove.P2"])
+        slots = t.ws.read_json(t.ws.p("rounds", "R002", "slots.json"))
+        self.assertEqual([(s["mode"], s["base"]) for s in slots], [("refine", "R001/P1"), ("refine", "R001/P2"), ("explore", None)])
+        self.assertIn("This slot **builds on** the result below", prompts["R002.prove.P2"])
         self.assertIn("- R001/P2: `tools/p2.py` (added). Its tree: `.hamstercule/trees/R001-P2`", prompts["R002.prove.P2"])
         self.assertNotIn("trees/", prompts["R002.prove.P1"])            # the champion's code is its worktree's own
-        t.play(sc, until=lambda v: v["round"] == 3)
+        self.assertEqual({e["slot"]: e["status"] for e in t.ws.record() if e["round"] == 1},
+                         {"P1": "accepted", "P2": "accepted", "P3": "rejected"})
+        drafts = lambda repo: {r.rsplit("/", 1)[1] for r in sh(repo, "for-each-ref", "--format=%(refname)",
+                                                               "refs/heads/ham/draft/").split() if "R001" in r}
+        self.assertEqual(drafts(t.ws.root), {"R001-P1", "R001-P2"})     # P3 lied about its score, which is fatal:
+        self.assertEqual(drafts(t.remote), {"R001-P1", "R001-P2"})      # its draft went when the round closed
+        t.play(sc, until=lambda v: v["round"] >= 3)
         e = next(e for e in t.ws.record() if (e["round"], e["slot"]) == (2, "P2"))
-        self.assertEqual((e["mode"], e["parent"], e["status"]), ("explore", "R001/P2", "accepted"))
+        self.assertEqual((e["mode"], e["parent"], e["status"]), ("refine", "R001/P2", "scored"))
         self.assertAlmostEqual(e["gate_score"], -9.5 * 0.25)            # built on P2's candidate, not the champion's
+        self.assertNotIn("R002.verify.P2", t.ws.state()["issued"])      # it did not beat the champion: nobody verified it
+
+    def test_a_plan_asks_the_board_for_work_and_the_rounds_read_what_it_found(self):
+        from hamstercule import board
+        t = self.team(rounds=4)
+        want = [{"title": "Plot the score along the line to the target", "body": "A note with the numbers.",
+                 "kind": "research", "direction": "D1"}]
+        done = lambda: [(i, x) for i, x in board.load(t.ws)["items"].items() if x.get("direction") == "D1" and x["state"] == "completed"]
+        v = t.play({"plan": {"R002": {"build": want}}}, tick=1)         # the clock moves: both kinds of work get their turn
+        self.assertEqual(v["status"], "done")
+        (item_id, item), = done()                                       # asked once, posted once, done beside the rounds
+        d = board.descriptor(t.ws, item_id)
+        self.assertEqual((d["title"], d["kind"], item["round"]), (want[0]["title"], "research", "R002"))
+        self.assertIn("Asked for by the plan of round R002, for direction D1.", d["body"])
+        self.assertIn(d["posted_by"], t.nodes)                          # the planner's proposal, within its owner's quota
+        self.assertEqual(len(item["reviews"]), 1)                       # an answer is reviewed by another owner
+        later = [t.ws.p("rounds", f"R{r:03d}", "digest.md").read_text() for r in (3, 4)]
+        self.assertTrue(any(f"- Board {item_id} [completed] Plot the score along the line to the target" in x for x in later))
+        prompts = [p.read_text() for p in t.ws.p("prompts").glob("R00[34].prove.P*.md")]
+        self.assertTrue(any("The task board has worked for this direction" in x and item_id in x for x in prompts))
 
     def test_a_check_goes_to_another_family_of_model_when_one_is_around(self):
         t = self.team(rounds=1)

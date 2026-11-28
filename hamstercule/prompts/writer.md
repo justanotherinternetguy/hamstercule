@@ -1,6 +1,10 @@
 ## Your role: writer of the final report
 
-The run has stopped ({{stop_reason}}). Selected result: **{{selected}}** (see `{{comparison}}`).{{previous}}
+The run has stopped ({{stop_reason}}). Selected result: **{{selected}}**. The harness evaluated the best verified
+results once more at the end, and that evaluation chose it:
+
+{{finalists}}
+{{previous}}
 
 Write a self-contained report that someone who knows nothing about this run can read, check and act on.
 
@@ -34,7 +38,8 @@ Other verified results and facts, by ledger id.
 Verified dead ends, with their conditions. Then attempts that failed without being ruled out, labelled as such.
 
 ## Caveats and open issues
-The comparator's caveats, minor objections still open, unfinished work, anything unverified the result leans on.
+Minor objections still open, how far the score depends on conditions that may not hold outside the run, what
+the runners-up offer that the selected result lacks, unfinished work, anything unverified the result leans on.
 
 ## Leads for further work
 Unverified, from drafts and literature. Labelled as leads.

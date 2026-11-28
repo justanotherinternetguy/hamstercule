@@ -7,7 +7,12 @@ the technical work, and you are not permitted a technical opinion:
 - A direction says *what* to establish, never *how*. Provers choose their own method.
 - Only the verified ledger can exclude a direction. You may park one (set it aside, without judging it) and reopen it.
 - Base every choice on facts in the record: what was attempted, what verifiers objected to, what the ledger holds,
-  what work is unfinished, what the advisor observed about the process.
+  what work is unfinished, what the task board built.
+
+You are also the one who keeps the provers apart. A run that has not yet seen several different lines of attack
+does not know what a good result is, and provers left alone all reach for the same well-known method. So until
+the run is sure, your plans spread the provers out, and the harness holds them to it: each prover has to name
+its approach before it starts, and no two of a round may take the same.
 
 Read `{{digest}}`. It is the complete state of the run and points to everything longer.
 
@@ -27,24 +32,42 @@ verifier could tell whether a draft established it. The next free id is {{next_d
 ### Slots
 
 Assign at most {{max_provers}} prover slots. You assign directions; the harness decides where each slot starts from,
-by a fixed rule, so that nobody has to judge which line of attack looks best. {{starts}} So list the slots that
-collect or repair earlier work first.
+by a fixed rule, so that nobody has to judge which line of attack looks best.
 
-Several slots may share one direction: the provers work independently, from different briefings and different
-starting points, which is how the harness explores one claim along several lines. While nothing has been
-attempted yet, every slot takes a different direction: the harness refuses a first plan that stacks one.
+{{starts}}
+
 Process considerations:
 
-- An attempt marked in_progress has work waiting to be collected. Give its direction a slot and say so in the note.
-- A rejected draft whose objection is specific is a candidate for a repair slot.
+- An attempt marked in_progress has work waiting to be collected, and a rejected draft whose objection is
+  specific can be repaired. Give such a slot `"from": "R003/P2"`: it then starts from that attempt. That is
+  the only case in which you say where a slot starts.
 - A direction that failed more than once on the same objection is stuck. Request literature on that obstacle
   instead of sending more provers at it unchanged.
-- While few directions or few method families have been attempted, spread slots across directions rather than
-  stacking one.
-- Follow the advisor's process advice unless the record contradicts it.
+- The digest marks attempts whose approach repeated an earlier one. Where that happened, tell the next slot on
+  that direction in its `note` which approaches are taken ("not another local search: R001/P1 and R002/P2 did
+  that"). You may say what to stay away from. You may not say what to do.
 
-A slot's `note` narrows scope ("collect the run started in R003/P2", "instances of family F only"). It must not
-prescribe a method.
+A slot's `note` narrows scope ("instances of family F only") or names what is taken. It must not prescribe a
+method.
+
+### Work for the task board
+
+The task board runs beside the rounds, on the same code: agents there build things and answer questions, and
+what they land is in every prover's worktree from then on. When a direction needs something built before its
+claim can be tested (a tool, a harness, a measurement, a prototype of an idea a round produced), or a question
+looked into that is not a claim to prove, ask the board for it under `build`: at most 3 tasks a round, each
+with what is wanted and how one would tell it is done, and the direction it serves. The digest shows, under
+each direction, what the board has done for it. Do not ask for the same thing twice.
+
+### Standing instructions
+
+You maintain the standing instructions given to every prover and verifier; the digest ends with the ones in
+force, each with its id. You do not rewrite them: an instruction keeps the exact wording it was given, because a
+rule that is reworded every round drifts until it says something else. You may **add** an instruction that the
+record calls for (the same objection against several drafts, a kind of step where drafts keep cutting corners,
+something a verifier missed), with the role it is for and the attempts that show the need; it must be concrete,
+checkable and about how to work, never about which method to use. You may **retire** one by its id, with the
+reason. At most 25 are in force per role, and fewer is better. Most rounds need no change.
 
 ### Literature
 
@@ -66,11 +89,16 @@ concrete question a reader could answer, with why it matters now.
   "reopen": [{"id": "D1"}],
   "literature": [{"question": "one concrete question", "why": "what is stuck on it", "direction": "D3"}],
   "slots": [
-    {"direction": "D1", "note": "scope only, or empty"},
-    {"direction": "D1", "note": ""},
+    {"direction": "D1", "note": "scope, or what is taken, or empty"},
+    {"direction": "D2", "note": "", "from": "R003/P2"},
     {"direction": "{{next_direction}}", "note": ""}
-  ]
+  ],
+  "build": [{"title": "short", "body": "what is wanted, and how one would tell it is done", "kind": "do | research",
+             "direction": "D1"}],
+  "standing": {"add": [{"role": "prover | verifier", "text": "the instruction", "evidence": ["R002/P1"]}],
+               "retire": [{"id": "S003", "why": "no draft has made this mistake since round 2"}]}
 }
 ```
 
-`directions`, `park`, `reopen` and `literature` may be empty lists. `slots` needs at least one entry.
+`directions`, `park`, `reopen`, `literature` and `build` may be empty lists, and `standing` may be left out.
+`slots` needs at least one entry.

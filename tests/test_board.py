@@ -44,7 +44,7 @@ def board_project(tmp, wrap="sh -c {cmd}", board=None, **_):
                     ("[runner]\n", "[runner]\nwrap = " + json.dumps(wrap) + "\n")):
         assert off in cfg
         cfg = cfg.replace(off, on, 1)
-    for key, value in (board or {}).items():
+    for key, value in {"review": "always", **(board or {})}.items():    # most tests here are about the review
         cfg = cfg.replace("[board]\n", f"[board]\n{key} = {json.dumps(value)}\n", 1)
     ws.p("config.toml").write_text(cfg)
     ws.p("problem.md").write_text("# proj\n\nA calculator. Keep check.py passing.\n")
@@ -130,6 +130,23 @@ class Board(unittest.TestCase):
         self.assertTrue(t.ws.p("board", b, "report.md").exists())
         self.assertIn("task board only", subprocess.run([str(HERE.parent / "bin" / "ham"), "-C", str(t.ws.root), "status"],
                                                         capture_output=True, text=True).stdout)
+
+    def test_a_change_its_check_vouches_for_lands_without_a_reviewer(self):
+        t = self.team(board={"review": "unchecked"})            # the default
+        a = t.post("add mul", body="Add mul(a, b) to calc.py.", check="tests")
+        b = t.post("note the units", body="Say in notes/units.txt what the numbers mean.")    # nothing checks this one
+        c = t.post("break add", body="Change add.", check="tests")
+        st = t.go({"worker": {a: {"append": {"calc.py": MUL}},
+                              c: [{"write": {"calc.py": "def add(a, b):\n    return a - b\n"}}, {"append": {"calc.py": "\n# kept\n"}}]}})
+        self.assertEqual({x["state"] for x in st["items"].values()}, {"completed"})
+        self.assertIn("def mul", t.main())
+        self.assertEqual(st["items"][a]["reviews"], [])         # checked by the hub, landed, nobody waited
+        self.assertEqual(len(st["items"][b]["reviews"]), 1)     # no check: another owner's agent looked at it
+        self.assertNotEqual(st["items"][b]["reviews"][0]["by"], st["items"][b]["by"])
+        self.assertEqual(st["items"][c]["reviews"], [])         # the failed check sent it back; the second try landed
+        self.assertEqual(st["items"][c]["attempt"], 2)
+        leased = [e["task"] for e in t.ws.read_jsonl(t.ws.p("events.jsonl")) if e["event"] == "leased"]
+        self.assertNotIn(f"{a}.review", leased)
 
     def test_two_changes_that_collide_one_lands_and_the_other_is_redone_on_top(self):
         t = self.team()

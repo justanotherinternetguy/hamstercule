@@ -100,7 +100,7 @@ def prompt(ws, st, t, errors) -> str:
     }
     for k, p in t.outputs.items():
         values[f"out_{k}"] = p
-    for role in ("prover", "verifier", "summarizer"):
+    for role in ("prover", "verifier"):
         values[f"standing_{role}"] = ws.standing(role)
     values.update(EXTRA.get(t.role, lambda *a: {})(ws, st, t, values))
     values["other_code"] = other_code(ws)
@@ -147,7 +147,7 @@ def _isolation(ws, t, v):
 
 def apart(t) -> bool:
     """Does this task belong to a slot that works away from the champion?"""
-    return t.role in ("prover", "summarizer") and (t.ctx.get("slot") or {}).get("mode") in ("explore", "control")
+    return t.role == "prover" and (t.ctx.get("slot") or {}).get("mode") in ("explore", "control")
 
 
 def shown(ws, st, source, said=False) -> str:
@@ -157,8 +157,9 @@ def shown(ws, st, source, said=False) -> str:
     champ = st.get("champion") or {}
     mark = " (the champion)" if source == champ.get("source") else ""
     if e:
-        line = (f"- {source}{mark}: gate score {e['gate_score']}; approach \"{e.get('approach') or clip(e['method'], 120)}\"; "
-                f"{e['status']}; artifact `{e['artifact']}`, draft `{e['draft']}`")
+        line = (f"- {source}{mark}: " + (f"gate score {e['gate_score']}; " if e.get("gate_score") is not None else "")
+                + f"approach \"{e.get('approach') or clip(e['method'], 120)}\"; {e['status']}; "
+                + (f"artifact `{e['artifact']}`, " if e.get("artifact") else "") + f"draft `{e['draft']}`")
         gate_file = ws.abs(e["draft"]).with_name("gate.json")
     elif mark:                                  # the baseline: the champion before any draft was accepted
         line = f"- {source}{mark}: gate score {champ['score']}; artifact `{champ.get('stored') or champ['artifact']}`"
@@ -172,7 +173,7 @@ def shown(ws, st, source, said=False) -> str:
 
 
 def start(ws, st, slot) -> str:
-    """Where a slot starts from and what it is for, in words its summarizer and its prover both read."""
+    """Where a slot starts from and what it is for."""
     mode, base, also = slot.get("mode", "refine"), slot.get("base"), slot.get("also") or []
     others = "\n".join(shown(ws, st, k) for k in also)
     if mode == "control":
@@ -185,17 +186,32 @@ def start(ws, st, slot) -> str:
                 f"{shown(ws, st, base, True)}\n{others}\n\nBuild one result that keeps what makes each of them work. "
                 "It is kept only if the gate scores it better than both.")
     if mode == "explore":
-        return ("This slot **explores**. It is there to find a line of attack different from the champion's, so it "
-                "does not start from the champion: the champion's draft, artifact and method are no part of this "
-                "slot's material and stay unopened. "
-                + (f"It starts from an earlier result that was not the best:\n\n{shown(ws, st, base, True)}" if base else
-                   "It starts from the problem statement and from no earlier result."))
+        return ("This slot **starts afresh**: from the problem statement, not from any earlier result. The run does "
+                "not yet know which line of attack is best, and it finds out by having its provers take different "
+                "ones. So take a method family nobody in this run has taken (the list below says which are), and "
+                "leave the champion's draft, artifact and method unopened: a prover who has read the best result so "
+                "far tends to produce it again.")
     if not base:
         return "There is no earlier result to start from: this slot starts from the problem statement."
-    return ("This slot **refines**. It starts from the result below. Make one change at a time, and measure each "
-            f"change against that starting point with the official evaluator.\n\n{shown(ws, st, base, True)}"
-            + (f"\n\nFor ideas, the best results of other lines of attack. They are here for what the gate measured "
-               f"on them, not as examples to copy:\n\n{others}" if also else ""))
+    return ("This slot **builds on** the result below. Make one change at a time, and measure each change against "
+            f"that starting point with the official evaluator.\n\n{shown(ws, st, base, True)}")
+
+
+def built(ws, direction, cap=5) -> list:
+    """What the task board has done for a direction: tasks a plan asked for, and where each stands."""
+    from . import board
+    out = []
+    for item_id, item in board.load(ws)["items"].items():
+        if item.get("direction") != direction:
+            continue
+        d = board.descriptor(ws, item_id) or {}
+        try:
+            said = clip(ws.p("board", item_id, "report.md").read_text(), 300) if item["state"] == "completed" else ""
+        except OSError:
+            said = ""
+        out.append(f"- {item_id} [{item['state']}] {clip(d.get('title'), 100)}"
+                   + (f": {said} Report: `{ws.p('board', item_id, 'report.md')}`" if said else ""))
+    return out[-cap:]
 
 
 def tried(ws, slot, cap=10) -> str:
@@ -220,21 +236,17 @@ def tried(ws, slot, cap=10) -> str:
 
 def _prover(ws, st, t, v):
     slot = t.ctx["slot"]
-    briefing = Path(v["slot_dir"]) / "briefing.md"
-    context = "" if slot.get("mode") == "control" else (
-        f"Read your briefing, `{briefing}`, and open what it points to. Verified results are in `{v['ledger']}`: "
-        "reuse them without re-establishing them, citing the entry id, and stay within each entry's stated "
-        "conditions. Dead ends listed there are excluded: do not revisit them. The record of every attempt, "
-        f"`{v['record']}`, is there to look something up in; you do not need to read it through.")
+    context = ""
+    if slot.get("mode") != "control":
+        context = (f"Verified results are in `{v['ledger']}`: reuse them without re-establishing them, citing the "
+                   "entry id, and stay within each entry's stated conditions. Dead ends listed there are excluded: do "
+                   f"not revisit them. Literature reviews are under `{v['literature']}`. The record of every attempt, "
+                   f"`{v['record']}`, is there to look something up in; you do not need to read it through.")
+        done = built(ws, slot.get("direction"))
+        if done:
+            context += ("\n\nThe task board has worked for this direction. What it built is in your worktree; what "
+                        "it found is in its reports:\n\n" + "\n".join(done))
     return {"isolation": _isolation(ws, t, v), "start": start(ws, st, slot), "tried": tried(ws, slot), "context": context}
-
-
-def _summarizer(ws, st, t, v):
-    slot = t.ctx["slot"]
-    reuse = ("Leave the champion out: do not describe its method or point to its draft or artifact. This prover is "
-             "there to find a different line." if slot.get("mode") == "explore" else
-             "The starting point named above, and what in its draft and verdicts bears on building further on it.")
-    return {"isolation": _isolation(ws, t, v), "start": start(ws, st, slot), "reuse": reuse}
 
 
 def _verifier(ws, st, t, v):
@@ -256,46 +268,23 @@ def _verifier(ws, st, t, v):
     return {"lens": t.ctx["lens"], "gate": gate_text, "draft": d / "draft.md", "claim": d / "claim.json"}
 
 
-def _panel(ws, st, t, v):
-    lines = []
-    for s in t.ctx["slots"]:
-        d = Path(v["rd"]) / s
-        g = ws.read_json(d / "gate.json")
-        gs = "no candidate" if g is None else (f"gate score {g['score']}" if g.get("ok") else f"gate FAILED: {g.get('error')}")
-        lines.append(f"- {s}: `{d / 'draft.md'}`, `{d / 'claim.json'}` ({gs})")
-    return {"drafts": "\n".join(lines)}
-
-
-def _auditor(ws, st, t, v):
-    return {"results": Path(v["rd"]) / "results.json"}
-
-
-def _ledger_verifier(ws, st, t, v):
-    e = t.ctx["entry"]
-    return {"entry_kind": e.get("kind"), "entry_statement": e.get("statement"),
-            "entry_conditions": e.get("conditions") or "(none stated)",
-            "entry_evidence": "\n".join(f"- {x}" for x in e.get("evidence", [])) or "- (none given)"}
-
-
-def _advisor(ws, st, t, v):
-    return {"log": t.ctx["log"]}
-
-
 def _planner(ws, st, t, v):
-    from .engine import explorers
-    n = ws.cfg["round"]["provers"]
-    k = explorers(ws, st, n)
+    from .engine import stage
+    now, n, more = stage(ws, st), ws.cfg["round"]["provers"], ws.cfg["round"]["explore"]
     if ws.cfg["round"]["control"]:
         how = "This run is a control (round.control): every prover works from the problem statement alone."
-    elif k:
-        how = (f"With {n} slots, the last {'one explores: it starts' if k == 1 else f'{k} explore: each starts'} from an "
-               "earlier result that is not the champion, or from nothing, and is briefed without the champion. The "
-               "other slots refine the champion. With fewer slots the last still explores, as long as one refines.")
-    elif n > 1 and ws.record():
-        how = ("No slot explores this round: the run is in the last third of its round budget, and the slots refine "
-               "its best verified results.")
+    elif now == "spread":
+        how = ("**This round spreads out.** The run cannot yet be sure which line of attack is best, so every slot "
+               "starts afresh, from the problem statement, and has to take a method family nobody has taken. Give "
+               "every slot a different direction: the harness refuses a plan that stacks one while the run spreads.")
+    elif now == "deepen":
+        how = (f"**This round deepens.** At least {ws.cfg['round']['spread']} method families have been scored and one "
+               "result is verified, so the slots build on the best result of each of the best families, the "
+               "champion's first. " + ("The last slot still starts afresh, to keep one line of attack new; a round "
+               "without improvement adds a second." if more and n > 1 else ""))
     else:
-        how = "Every slot starts from the champion, or from the problem statement while there is none."
+        how = ("**This round finishes.** The run is in the last third of its round budget: every slot builds on one of "
+               "its best results.")
     if st.get("combine_due"):
         how += (" The harness adds one slot of its own this round, beyond yours: it combines the best results of two "
                 "different method families.")
@@ -321,32 +310,25 @@ def _reviewer(ws, st, t, v):
     return {"lit_id": e["id"], "lit_kind": e["kind"], "scope": scope, "question": q}
 
 
-def _comparator(ws, st, t, v):
-    ch = [c for c in t.ctx["choices"] if c]
-    rows = [f"- {f['id']}: {f['score']} in the run's last evaluation" + ("" if f["fresh"] else " (not re-evaluated)")
-            + (f"; approach \"{f['approach']}\"" if f.get("approach") else "") for f in t.ctx.get("finalists") or []]
-    return {"choices": "\n".join(f"- {c}" for c in ch) or "- (no verified candidate exists; select null)",
-            "finalists": "\n".join(rows) or "- (none)",
-            "choices_json": json.dumps(t.ctx["choices"]), "stop_reason": st.get("stop_reason", "")}
-
-
 def _writer(ws, st, t, v):
+    from .engine import finalists
     n = t.ctx["n"]
     prev = ""
     if n > 1:
         prev = (f"\n\nThis is rewrite {n}. The audit of the previous version (`{ws.p('final', f'report.v{n - 1}.md')}`) "
                 f"found errors, listed in `{ws.p('final', f'audit.v{n - 1}.json')}`. Fix every one of them.")
-    return {"selected": st.get("selected") or "none", "previous": prev,
-            "comparison": ws.p("final", "comparison.json"), "stop_reason": st.get("stop_reason", "")}
+    rows = [f"- {f['id']}: {f['score']}" + ("" if f["fresh"] else " (not evaluated again)")
+            + (f"; approach \"{f['approach']}\"" if f.get("approach") else "") for f in finalists(ws, st)]
+    return {"selected": st.get("selected") or "none", "previous": prev, "stop_reason": st.get("stop_reason", ""),
+            "finalists": "\n".join(rows) or "- (no verified result)"}
 
 
 def _final_auditor(ws, st, t, v):
     return {"report": t.ctx["report"], "selected": st.get("selected") or "none"}
 
 
-EXTRA = {"prover": _prover, "summarizer": _summarizer, "verifier": _verifier, "panel": _panel, "auditor": _auditor,
-         "ledger_verifier": _ledger_verifier, "advisor": _advisor, "planner": _planner, "reviewer": _reviewer,
-         "comparator": _comparator, "writer": _writer, "final_auditor": _final_auditor}
+EXTRA = {"prover": _prover, "verifier": _verifier, "planner": _planner, "reviewer": _reviewer, "writer": _writer,
+         "final_auditor": _final_auditor}
 
 
 # --------------------------------------------------------------------------- views
@@ -473,11 +455,14 @@ def digest(ws, st) -> str:
             out.append(f"- Excluded by ledger entry {d.get('excluded_by')}.")
         if d.get("parked_reason") and d["status"] == "parked":
             out.append(f"- Parked: {d['parked_reason']}")
+        out += [f"- Board {x[2:]}" for x in built(ws, did)]     # what the task board did for this direction
         for e in mine[-3:]:
             line = f"- {_attempt_line(e)} [{e.get('approach') or 'no approach recorded'}; {_began(e)}]: {clip(e['summary'] or e['method'], 260)}"
             worst = [o for o in e["objections"] if o.get("severity") in ("fatal", "major")]
             if worst:
                 line += f" Objection ({worst[0].get('by')}): {clip(worst[0].get('text'), 260)}"
+            if e.get("near"):
+                line += f" Its approach repeats that of {e['near']}."
             out.append(line)
             if e["status"] == "in_progress":
                 out.append(f"  - Unfinished work waiting to be collected: {clip(e.get('resume'), 300)}")
@@ -497,8 +482,17 @@ def digest(ws, st) -> str:
     lit = ws.literature()
     out += [f"- {e['id']} ({e['kind']}, round {e['round']}, {e['status']}): {clip(e['question'], 160)} → "
             f"`{ws.p('literature', e['file'])}`" for e in lit] or ["None."]
-    out += ["", "## Process advice from the advisor", "", st.get("advice") or "None yet.", "",
-            "## Where to read more", "", f"- Record of every attempt: `{ws.p('record.md')}`",
+    from . import board
+    landed = [(i, x) for i, x in board.load(ws)["items"].items() if x["state"] == "completed" and not x.get("direction")]
+    if landed:
+        out += ["", "## Landed on the task board", "",
+                "Work other than what a plan asked for. Changes to the project are in every prover's worktree.", ""]
+        out += [f"- {i}: {clip((board.descriptor(ws, i) or {}).get('title'), 140)}" for i, x in landed[-10:]]
+    out += ["", "## Standing instructions in force", "",
+            "Each has an id. You add an instruction or retire one by its id; none is ever reworded.", ""]
+    for role in ("prover", "verifier"):
+        out += [f"### {role}", "", ws.standing(role), ""]
+    out += ["## Where to read more", "", f"- Record of every attempt: `{ws.p('record.md')}`",
             f"- Last round's summary: `{ws.p('rounds', rid(r - 1), 'summary.md')}`" if r > 1 else "- (first round)"]
     from . import library
     shared = [e for e in library.entries(ws) if e["status"] == "open" and e["kind"] != "note"]
@@ -513,47 +507,7 @@ def digest(ws, st) -> str:
     return portable(ws, "\n".join(out) + "\n")
 
 
-def verification_log(ws, st) -> str:
-    """What the advisor sees: every verdict of the whole run, so patterns across rounds are visible."""
-    rec = ws.record()
-    out = ["# Verification log for the whole run", "",
-           "One block per attempt, oldest first. `by` says which checker raised an objection: the gate (the frozen "
-           "evaluator), a solo verifier (P1, P1.v2 …) or the panel verifier.", ""]
-    for e in sorted(rec, key=lambda e: (e["round"], e["slot"])):
-        out += [f"## {_attempt_line(e)} on {e['direction']}", "", f"- Approach: {e.get('approach') or '(none recorded)'}; {_began(e)}",
-                f"- Method: {clip(e['method'], 300)}"]
-        if e.get("near"):
-            out.append(f"- **Repeated work**: its approach says nearly the same as that of {e['near']}.")
-        solo_ok = not any(o.get("by") not in ("panel", "gate") and o.get("severity") in ("fatal", "major")
-                          for o in e["objections"])
-        panel_ok = not any(o.get("by") == "panel" and o.get("severity") in ("fatal", "major") for o in e["objections"])
-        if e["status"] == "rejected" and solo_ok != panel_ok:
-            out.append(f"- **Verifier disagreement**: {'the panel' if solo_ok else 'a solo verifier'} caught what "
-                       f"{'the solo verifier' if solo_ok else 'the panel'} passed.")
-        for o in e["objections"]:
-            out.append(f"- {o.get('by')} [{o.get('severity')}]: {clip(o.get('text'), 600)}")
-        out.append("")
-    rounds = sorted({e["round"] for e in rec})
-    out += ["## Ledger verification outcomes", ""]
-    for r in rounds:
-        for o in ws.read_json(ws.p("rounds", rid(r), "ledger_outcome.json"), []):
-            out.append(f"- {o['origin']} {'confirmed' if o['confirmed'] else 'REJECTED'}: {clip(o['statement'], 200)}"
-                       + ("" if o["confirmed"] else f" Reason: {clip(o.get('reason'), 300)}"))
-    out += ["", "## Tasks whose agent never produced acceptable output", ""]
-    out += [f"- {t}" for t in st["failed"]] or ["None."]
-    out += ["", "## Panel notes on shared blind spots", ""]
-    for r in rounds:
-        p = ws.read_json(ws.p("rounds", rid(r), "panel.json"), {})
-        for s in (p.get("shared_blind_spots") or []) if isinstance(p, dict) else []:
-            out.append(f"- {rid(r)}: {clip(s, 500)}")
-    out += ["", "## Standing instructions now in force", "",
-            "Each has an id. An instruction is retired by its id and never reworded.", ""]
-    for role in ("prover", "verifier", "summarizer"):
-        out += [f"### {role}", "", ws.standing(role), ""]
-    return portable(ws, "\n".join(out) + "\n")
-
-
-def round_summary(ws, st) -> str:
+def round_summary(ws, st, added=()) -> str:
     r = st["round"]
     rd = ws.p("rounds", rid(r))
     out = [f"# Round {r} summary", "", f"- {champion_line(st)}",
@@ -564,26 +518,12 @@ def round_summary(ws, st) -> str:
         worst = [o for o in e["objections"] if o.get("severity") in ("fatal", "major")]
         if worst:
             out.append(f"  - Objection ({worst[0].get('by')}): {clip(worst[0].get('text'), 300)}")
-    out += ["", "## Ledger", ""]
-    outcome = ws.read_json(rd / "ledger_outcome.json", [])
-    out += [f"- {'added' if o['confirmed'] else 'rejected'}: {clip(o['statement'], 240)}" for o in outcome] or ["No proposals."]
+    out += ["", "## Entered in the ledger", ""]
+    out += [f"- {e['id']} [{e['kind']}, {e['claim_type']}]: {clip(e['statement'], 240)}" for e in added] or ["Nothing."]
     failed = [t for t in st["failed"] if t.startswith(rid(r) + ".")]
     if failed:
         out += ["", "## Tasks that failed", ""] + [f"- {t}" for t in failed]
     return portable(ws, "\n".join(out) + "\n")
-
-
-def fallback_briefing(ws, st, slot) -> str:
-    d = ws.directions().get(slot["direction"], {})
-    return "\n".join([
-        f"# Briefing for {slot['slot']} (fallback)", "",
-        "No summarizer briefing was produced for this slot, so this is a plain list of where to look.", "",
-        f"- Direction {d.get('id')}: {d.get('title')}: {d.get('claim')}",
-        f"- Planner's scope note: {slot.get('note') or '(none)'}",
-        f"- Every earlier attempt and why it failed: `{ws.p('record.md')}`",
-        f"- Results you may reuse without re-establishing, and excluded dead ends: `{ws.p('ledger.md')}`",
-        f"- Literature reviews: `{ws.p('literature')}`", f"- {champion_line(st, slot.get('mode') == 'explore')}",
-        ""]).replace(str(ws.root) + "/", "")
 
 
 def outcome(ws, st) -> str | None:

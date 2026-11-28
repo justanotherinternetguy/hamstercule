@@ -237,7 +237,7 @@ class Hub:
 
     def judged(self, st, team, rec) -> set:
         """The owners whose own work this task would be judging."""
-        nodes = {(st["tasks"].get(j) or {}).get("node") for j in rec.get("judges", [])} | set(rec.get("authors", []))
+        nodes = {(st["tasks"].get(j) or {}).get("node") for j in rec.get("judges", [])}
         return {self.owner(team, n) for n in nodes - {None}}
 
     @staticmethod
@@ -412,7 +412,7 @@ class Hub:
                 break
             rec, st = turn.tasks[tid], turn.rounds
             if turn.open(rec) and self.eligible(st, turn.team, node, tid, rec, now, inline):
-                # Two drafts of a round, two briefings, two entries to verify: better done by two owners than
+                # Two drafts of a round, two drafts to verify: better done by two owners than
                 # by whoever asked first. So a task whose twin this owner already holds is left, for a moment,
                 # to another owner who is around and could take it. The same goes for a check of work that a
                 # model of this node's own family wrote, when a node of another family is around.
@@ -560,6 +560,14 @@ class Hub:
                               "note": str(body.get("note") or old.get("note") or "")[:500]}
         self.ws.write_json(self.ws.p("local", "live.json"), live)
         return {"ok": True, "until": until, "every": self.cfg("beat_minutes") * 20}
+
+    def on_approach(self, turn, node, body, now):
+        """A prover says which approach it is about to take. The first prover of a round to name one has it."""
+        rec = turn.tasks.get(body.get("task"))
+        if not rec or rec["state"] != "leased" or rec["node"] != node or rec["lease"] != body.get("lease"):
+            return {"ok": False, "error": "no such lease any more"}
+        free, text = engine.reserve(self.ws, turn.rounds, body["task"], str(body.get("label") or "")[:200], now)
+        return {"ok": True, "free": free, "text": text}
 
     def on_ping(self, turn, node, body, now):
         return {"ok": True, "status": turn.status(), **turn.labels()}

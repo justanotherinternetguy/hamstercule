@@ -38,7 +38,7 @@ def act(sidecar, scenario=None):
             Path(p).write_text("{not json")
         return
 
-    if role in ("reviewer", "summarizer", "writer"):
+    if role in ("reviewer", "writer"):
         Path(out["report"]).parent.mkdir(parents=True, exist_ok=True)
         Path(out["report"]).write_text(f"# {tid}\n\n{FILLER}\n\n## Candidate directions\n\n- move x toward the target\n")
 
@@ -52,8 +52,16 @@ def act(sidecar, scenario=None):
                 {"id": "D2", "title": "random", "claim": "random x beats the champion", "source": "L002"}]
             plan["slots"] = [{"direction": "D1"}, {"direction": "D3", "note": "second line"}, {"direction": "D2"}]
         else:
-            live = [d for d, v in dirs.items() if v["status"] == "open"]
-            plan["slots"] = [{"direction": live[i % len(live)]} for i in range(sc.get("slots", 2))]
+            live, n = [d for d, v in dirs.items() if v["status"] == "open"], sc.get("slots", 2)
+            while len(live) < n:            # a direction of its own for every slot
+                new = f"D{len(dirs) + len(plan['directions']) + 1}"
+                plan["directions"].append({"id": new, "title": f"line {new}", "claim": f"line {new} raises the score", "source": "L001"})
+                live.append(new)
+            plan["slots"] = [{"direction": live[i]} for i in range(n)]
+            plan["standing"] = sc.get("standing", {}).get(R) or {"add": [
+                {"role": "prover", "text": f"Quote the output of ham score verbatim (since {R}).", "evidence": [R]},
+                {"role": "verifier", "text": f"Re-run the evaluator yourself before reading the draft's numbers ({R}).",
+                 "evidence": [R]}]}
         if st.get("lit_due") and not sc.get("ignore_stall"):
             plan["literature"] = [{"question": "why has the score stopped improving?", "why": "stalled"}]
         plan.update(sc.get("plan", {}).get(R, {}))
@@ -104,53 +112,19 @@ def act(sidecar, scenario=None):
         claim = json.loads((d / "claim.json").read_text())
         g = json.loads((d / "gate.json").read_text()) if (d / "gate.json").exists() else None
         cand = claim.get("candidate")
+        neg = "negative" in claim["method"]
         good = how == "sloppy" or (how == "honest" and (cand is None or (g and g["ok"] and abs(g["score"] - cand["claimed_score"]) < 1e-9)))
         v = {"verdict": "accept" if good else "reject", "summary": f"{how} verifier", "reading": "yes: it is the claim",
              "checks": [{"what": "re-ran the evaluator", "how": "ham score", "result": "pass" if good else "fail"}],
              "objections": [] if good else [{"severity": "fatal", "target": "candidate",
                                              "text": "claimed score does not match what the evaluator reports"}],
-             "confirmed": [{"claim": c["id"], "statement": c["statement"], "evidence": "re-ran it"} for c in claim["claims"]] if how != "reject" else [],
+             "confirmed": [{"claim": c["id"], "statement": f"In {R}/{slot['slot']} it was verified that {c['statement']}",
+                            "kind": "dead_end" if neg else "result", "conditions": "toy quadratic objective, three coordinates",
+                            "evidence": "re-ran it", **({"basis": sc["basis"]} if sc.get("basis") else {}),
+                            **({"excludes": [slot["direction"]]} if neg else {}), **sc.get("confirm_extra", {})}
+                           for c in claim["claims"]] if how != "reject" else [],
              "refuted": []}
         jdump(out["verdict"], v)
-
-    elif role == "panel":
-        drafts = []
-        for slot in ctx["slots"]:
-            bad = sc.get("panel", {}).get(key(slot)) == "reject"
-            drafts.append({"slot": slot, "verdict": "reject" if bad else "accept",
-                           "objections": [{"severity": "major", "target": "method", "text": "shares a baseline with its sibling"}] if bad else []})
-        jdump(out["panel"], {"summary": "side by side", "shared_blind_spots": ["both drafts reuse one seed"],
-                             "ranking": ctx["slots"], "drafts": drafts})
-
-    elif role == "auditor":
-        results = json.loads((ws / "rounds" / R / "results.json").read_text())
-        entries = []
-        for e in results:
-            if e["status"] not in ("accepted", "rejected") or not e["confirmed"]:
-                continue
-            neg = "negative" in e["method"]
-            entries.append({"kind": "dead_end" if neg else "result",
-                            "statement": f"In round {e['round']} slot {e['slot']} it was verified that: {e['summary']} holds for the toy quadratic.",
-                            "conditions": "toy quadratic objective, three coordinates",
-                            "evidence": [e["draft"]], "sources": [f"{R}/{e['slot']}:C1"],
-                            "excludes": [e["direction"]] if neg else [], **sc.get("audit_extra", {})})
-        jdump(out["audit"], {"entries": entries[:6]})
-
-    elif role == "ledger_verifier":
-        bad = sc.get("lverify", {}).get(f"{R}.A{ctx['n']}") == "reject"
-        jdump(out["verdict"], {"verdict": "reject" if bad else "confirm", "reason": "checked the evidence in isolation",
-                               **({"basis": sc["lverify_basis"]} if sc.get("lverify_basis") else {})})
-
-    elif role == "advisor":
-        change = sc.get("standing", {}).get(R) or {"add": [
-            {"role": "prover", "text": f"Quote the output of ham score verbatim (since {R}).", "evidence": [R]},
-            {"role": "verifier", "text": f"Re-run the evaluator yourself before reading the draft's numbers ({R}).",
-             "evidence": [R]}]}
-        jdump(out["advice"], {"patterns": [{"pattern": "claimed scores drift from gate scores", "evidence": [R]}],
-                              "standing": change, "allocation": "Collect unfinished work before opening new directions."})
-
-    elif role == "comparator":
-        jdump(out["comparison"], {"selected": sc.get("select", ctx["choices"][0]), "reasoning": "highest verified gate score"})
 
     elif role == "final_auditor":
         verdicts = sc.get("final_audit", ["accept"])

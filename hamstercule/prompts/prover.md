@@ -22,9 +22,11 @@ You are told what to work on and where to start, not how.
 2. Choose one. An approach nobody has tried is worth more to the run than a slightly safer one somebody already
    took: several provers work on this problem, and the run gains from their difference.
 3. Name it `<method family>: <what this attempt changes>`, in a few words. When it belongs to a family in the list
-   above, use that family's name as it is written there. Run `{{ham}} approach {{task_id}} "<your label>"`: it says whether
-   an earlier attempt already did nearly that. If one did, choose again, or keep your choice and be ready to say
-   what you change and why the result that ended the earlier attempt does not apply.
+   above, use that family's name as it is written there. Run `{{ham}} approach {{task_id}} "<your label>"` before
+   you do anything else. It reserves the approach for you: no other prover of this round may take the same, and
+   if another already has, you are told to choose again. It also says whether an earlier attempt already did
+   nearly that; if one did, choose again, or keep your choice and be ready to say what you change and why the
+   result that ended the earlier attempt does not apply.
 
 The list goes into `claim.json` under `considered`, not into your draft: it is planning, and verifiers are told
 that it claims nothing. The label in `claim.json` names what you did in the end. If you change course while
@@ -44,8 +46,11 @@ and judge it. A later round collects it. Never report a result you have not seen
 
 ### What counts as establishing something
 
-Adversarial verifiers read your draft. They assume every number is wrong until they reproduce it and every
-citation is wrong until they open it. A second verifier reads all of this round's drafts side by side. So:
+A candidate that beats the champion, and any draft that makes claims without a candidate, goes to an adversarial
+verifier, who assumes every number is wrong until reproduced and every citation wrong until opened. A candidate
+that does not beat the champion keeps the score the gate gives it and is not verified: nothing it claims enters
+the ledger. So if what you found is a claim worth keeping (a bound, a dead end, a fact about the problem) and not
+a better candidate, file it with `candidate` set to `null`. Either way:
 
 - Give every claim as a falsifiable statement with the exact command that reproduces it. Write each command so it
   runs as given from the repository root, with paths relative to the root, and run it that way once yourself. Save the raw output
@@ -65,7 +70,7 @@ citation is wrong until they open it. A second verifier reads all of this round'
 
 ### Standing instructions
 
-These come from the process advisor and reflect mistakes earlier provers in this run made.
+These come from the orchestrator and reflect mistakes earlier provers in this run made.
 
 {{standing_prover}}
 
