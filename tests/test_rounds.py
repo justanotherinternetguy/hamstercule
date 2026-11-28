@@ -349,6 +349,28 @@ class Flow(unittest.TestCase):
         self.assertEqual(drive.usage("not json"), "")
         self.assertEqual(drive.usage(json.dumps({"result": "ok"})), "")
 
+    def test_an_agent_nobody_waits_for_any_more_is_ended_and_its_place_freed(self):
+        import threading
+        import time
+        from hamstercule import node as nodemod
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as logs:
+            ws = make_repo(tmp, rounds=1)
+            slow = Path(tmp) / "slow.py"            # an agent stuck on a request that never returns
+            slow.write_text("import subprocess, sys, time\nsubprocess.Popen(['sleep', '300'])\ntime.sleep(300)\n")
+            ws.cfg["drive"].update(claude=f"{sys.executable} {slow}", args=[])
+            task, stop, t0 = engine.step(ws)["tasks"][0], threading.Event(), time.time()
+            threading.Timer(1.0, stop.set).start()
+            line = drive.run_task(ws, task, logs=logs, stop=stop)
+            self.assertIn("stopped: its task is no longer this node's", line)
+            self.assertLess(time.time() - t0, 10)
+            n = nodemod.Node.__new__(nodemod.Node)      # the node sets that event when the lease is gone
+            n.proj, n.dir, n.var = Path(tmp), Path(tmp) / ".ham-node", Path(tmp) / ".ham-node" / "var"
+            n.var.mkdir(parents=True)
+            n.stops = {"R001.prove.P1": threading.Event()}
+            ev = n.stops["R001.prove.P1"]
+            n.unlink("R001.prove.P1")
+            self.assertTrue(ev.is_set())
+
     def test_the_result_the_report_presents_is_the_champion(self):
         ws = make_repo(self.tmp.name, rounds=1)
         v = run(ws, {"select": "R001/P2"})              # P1 and P2 score the same; the comparison prefers P2

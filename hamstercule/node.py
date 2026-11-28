@@ -52,6 +52,7 @@ class Node:
         self.var.mkdir(exist_ok=True)
         self.beat_every = 300       # seconds between heartbeats while agents work
         self.box = None             # what headless agents may read and write inside the sandbox, when asked for
+        self.stops = {}             # task -> event that ends the agent working on it
         self.load()
 
     def load(self):
@@ -402,6 +403,8 @@ class Node:
         self.unlink(tid)
 
     def unlink(self, tid):
+        if tid in self.stops:               # an agent still at work on it has nobody to hand it to: end it, so
+            self.stops.pop(tid).set()       # its place goes to work that is wanted
         wt = self.dir / "wt" / tid
         for tree in sorted((wt / WS / "trees").glob("*")):      # the checkouts of other drafts go with it
             if tree.is_dir():
@@ -421,6 +424,9 @@ class Node:
                 res = {}
                 for attempt in (1, 2):
                     (agent or self.headless)(t)
+                    if t["id"] not in self.cfg["leases"]:       # the hub gave up on it while the agent worked
+                        out(f"{t['id']} is no longer this node's: its agent was stopped")
+                        return
                     res = self.submit(t["id"])      # on invalid output it appends the problems to the prompt file
                     if res.get("ok") or not res.get("problems") or attempt == 2:
                         break
@@ -447,7 +453,9 @@ class Node:
                 busy = set(running)
             try:
                 if busy and time.time() - beat_at >= self.beat_every:
-                    self.beat()
+                    for tid, reply in self.beat().items():
+                        if "no such lease" in str(reply.get("error", "")):      # failed, expired or re-issued
+                            self.drop(tid)
                     beat_at = time.time()
                 if len(busy) >= parallel:
                     stop.wait(2)
@@ -476,7 +484,8 @@ class Node:
 
     def headless(self, t):
         ws = Workspace(t["worktree"])         # the worktree goes when the task is handed in; its log stays
-        print("  " + drive.run_task(ws, t, logs=self.dir / "logs", box=self.box), flush=True)
+        stop = self.stops.setdefault(t["id"], threading.Event())
+        print("  " + drive.run_task(ws, t, logs=self.dir / "logs", box=self.box, stop=stop), flush=True)
 
     def unattended(self, sandbox=False, read=()) -> str | None:
         """Set how this node's headless agents run. Returns a warning when they could not run a command."""

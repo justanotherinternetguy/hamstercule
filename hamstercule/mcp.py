@@ -81,7 +81,7 @@ TOOLS = [
     ("read_diff", "The change a review task you hold is about, as a patch against the integration branch.",
      need(S(task=STR), "task")),
 ]
-MUTATING = {"task_submit", "task_post", "message_send", "idea_post", "library_share"}
+MUTATING = {"task_submit", "task_post", "message_send", "library_share"}
 
 
 class ToolError(Exception):

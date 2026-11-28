@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import shlex
+import signal
 import shutil
 import subprocess
 import time
@@ -61,10 +62,11 @@ def sandbox(cwd, read=(), write=(), pins=(), config=None) -> list:
     return [*out, "--die-with-parent", "--chdir", str(cwd)]
 
 
-def run_task(ws, task, logs=None, box=None) -> str:
+def run_task(ws, task, logs=None, box=None, stop=None) -> str:
     """Run one task as a headless agent. Its log (what the agent said, turns, cost, refused calls) goes to
     `logs`, or to the workspace's own logs/. With `box` ({"read": [...], "write": [...]}) it runs inside the
-    sandbox and with no permission prompts: the sandbox is the limit."""
+    sandbox and with no permission prompts: the sandbox is the limit. `stop` is an event: once it is set the
+    agent is ended, because nobody is waiting for its work any more."""
     cfg = ws.cfg["drive"]
     base = cfg["claude"] if isinstance(cfg["claude"], list) else shlex.split(cfg["claude"])
     args, copy = list(cfg["args"]), None
@@ -90,12 +92,25 @@ def run_task(ws, task, logs=None, box=None) -> str:
     log.parent.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
     try:
-        p = subprocess.run(cmd, cwd=ws.root, capture_output=True, text=True, timeout=cfg["task_timeout"],
-                           stdin=subprocess.DEVNULL)        # nothing to read: do not make the agent wait for it
-        log.write_text(p.stdout or p.stderr)
-        note = ("ok" if p.returncode == 0 else f"exit {p.returncode}") + usage(p.stdout)
-    except subprocess.TimeoutExpired:
-        note = "timed out"
+        p = subprocess.Popen(cmd, cwd=ws.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                             stdin=subprocess.DEVNULL,      # nothing to read: do not make the agent wait for it
+                             start_new_session=True)        # its own group: ending it ends what it started
+        while True:
+            try:
+                out, err = p.communicate(timeout=1)
+                log.write_text(out or err)
+                note = ("ok" if p.returncode == 0 else f"exit {p.returncode}") + usage(out)
+                break
+            except subprocess.TimeoutExpired:
+                late = time.time() - t0 > cfg["task_timeout"]
+                if late or stop is not None and stop.is_set():
+                    try:
+                        os.killpg(p.pid, signal.SIGKILL)
+                    except OSError:
+                        pass
+                    p.communicate()
+                    note = "timed out" if late else "stopped: its task is no longer this node's"
+                    break
     except OSError as e:
         note = f"could not start: {e}"
     finally:
