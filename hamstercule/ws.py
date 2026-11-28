@@ -23,7 +23,7 @@ DEFAULTS = {
              "protected": [], "copy_champion": True},
     "round": {"provers": 3, "solo_verifiers": 1,
               "lenses": ["reproduction and validity", "methodology, leakage and scope"],
-              "max_ledger_entries": 6, "retries": 1, "isolation": "dir", "link": [],
+              "max_ledger_entries": 6, "retries": 1, "link": [],
               "prove_deadline_minutes": 0},
     "budget": {"rounds": 6, "calls": 150, "stall_rounds": 2, "survey": ["internal", "external"]},
     "limits": {"prover_minutes": 45, "verifier_minutes": 20},
@@ -36,8 +36,7 @@ DEFAULTS = {
               "check_timeout": 900, "checks": {}, "proposals_per_day": 6, "max_open": 8, "triage": True,
               "min_ready": 2, "triage_minutes": 30, "triage_max": 5, "max_rework": 3},
     "runner": {"wrap": ""},
-    "drive": {"claude": "claude", "args": ["--permission-mode", "acceptEdits"], "concurrency": 4,
-              "task_timeout": 10800},
+    "drive": {"claude": "claude", "args": ["--permission-mode", "acceptEdits"], "task_timeout": 10800},
 }
 
 
@@ -72,8 +71,6 @@ def load_config(path: Path) -> dict:
         cfg[section].update(values)
     if cfg["problem"]["mode"] not in ("max", "min", "satisfy", "none"):
         raise HamError(f"{path}: problem.mode must be max, min, satisfy or none")
-    if cfg["round"]["isolation"] not in ("dir", "worktree"):
-        raise HamError(f"{path}: round.isolation must be dir or worktree")
     return cfg
 
 

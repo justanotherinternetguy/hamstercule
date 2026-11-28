@@ -9,9 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import shutil
-import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -551,25 +549,6 @@ def exit_reviews(ws, st):
     ws.write_json(ws.p("literature", "index.json"), index)
 
 
-def make_worktree(ws, st, name):
-    """A git worktree on its own branch, started from the champion's branch, with data dirs linked in."""
-    wt, branch = ws.p("wt", name), f"ham/{name}"
-    if wt.exists():
-        return wt, branch
-    base = (st.get("champion") or {}).get("branch") or "HEAD"
-    p = subprocess.run(["git", "worktree", "add", "-b", branch, str(wt), base], cwd=ws.root,
-                       capture_output=True, text=True)
-    if p.returncode != 0:
-        ws.event("worktree_failed", name=name, error=p.stderr.strip()[-300:])
-        return None, None
-    for link in ws.cfg["round"]["link"]:
-        src, dst = ws.root / link, wt / link
-        if src.exists() and not dst.exists() and not dst.is_symlink():
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            os.symlink(src, dst)
-    return wt, branch
-
-
 def exit_plan(ws, st):
     r, rd = st["round"], rdir(ws, st["round"])
     if f"{rid(r)}.plan" in st["failed"]:
@@ -601,13 +580,9 @@ def exit_plan(ws, st):
         slot = f"P{i}"
         d = rd / slot
         (d / "evidence").mkdir(parents=True, exist_ok=True)
-        work, branch = d / "work", None
-        if ws.cfg["round"]["isolation"] == "worktree" and not ws.team():
-            wt, branch = make_worktree(ws, st, f"{rid(r)}-{slot}")
-            work = wt or work
-        work.mkdir(parents=True, exist_ok=True)
+        (d / "work").mkdir(parents=True, exist_ok=True)
         out.append({"slot": slot, "direction": s["direction"], "note": s.get("note", ""), "dir": ws.rel(d),
-                    "work": ws.rel(work), "branch": branch})
+                    "work": ws.rel(d / "work")})
     ws.write_json(rd / "slots.json", out)
     return None
 
@@ -662,7 +637,7 @@ def exit_verify(ws, st):
         e = {"round": r, "slot": slot, "direction": s["direction"], "status": "no_draft", "method": "",
              "summary": "", "claimed_score": None, "gate_ok": None, "gate_score": None, "champion": False,
              "objections": [], "confirmed": 0, "draft": ws.rel(d / "draft.md"), "work": s["work"],
-             "branch": s.get("branch"), "resume": "", "t": int(time.time()),
+             "resume": "", "t": int(time.time()),
              "node": task_field(st, f"{R}.prove.{slot}", "node"), "commit": task_field(st, f"{R}.prove.{slot}", "sub")}
         entries.append(e)
         if not claim:
@@ -714,7 +689,7 @@ def exit_verify(ws, st):
         if ws.cfg["eval"]["copy_champion"]:
             stored = gate.store_copy(ws, resolve(ws, best["artifact"]), tag)
         st["champion"] = {"score": best["gate_score"], "artifact": best["artifact"], "stored": ws.rel(stored),
-                          "source": f"{R}/{best['slot']}", "round": r, "branch": best.get("branch"),
+                          "source": f"{R}/{best['slot']}", "round": r,
                           "commit": best.get("commit"), "node": best.get("node"),
                           "previous": (champ or {}).get("score")}
         best["champion"] = True
@@ -858,7 +833,7 @@ def adopt_selected(ws, st):
     stored = gate.store_copy(ws, resolve(ws, e["artifact"]), f"{rid(e['round'])}-{e['slot']}") \
         if ws.cfg["eval"]["copy_champion"] and e.get("artifact") else None
     st["champion"] = {"score": e["gate_score"], "artifact": e.get("artifact"), "stored": ws.rel(stored) if stored else None,
-                      "source": sel, "round": e["round"], "branch": e.get("branch"), "commit": e.get("commit"),
+                      "source": sel, "round": e["round"], "commit": e.get("commit"),
                       "node": e.get("node"), "previous": champ.get("score"),
                       "reason": f"selected for the report over {champ['source']}, which scores the same"}
     for x in rec:
@@ -1003,19 +978,17 @@ def issue(ws, st, t: Task, errors, now=0):
             "prompt": f"Read {path} and follow it exactly.", "model": hint.get("model"), "effort": hint.get("effort")}
 
 
-def step(ws: Workspace, peek=False, settle=True, now=None, gates=True) -> dict:
-    """Advance as far as possible; return the tasks that must now be run (or done).
+def step(ws: Workspace, now=None, gates=True) -> dict:
+    """Advance the rounds as far as they go; return the tasks just issued.
 
-    settle=True is the single-driver contract: the caller says the last batch of agents has finished, so
-    any task whose output is still missing or invalid is re-issued. settle=False is the hub's: tasks are
-    leased to nodes and settle one by one, so a task is only looked at once it has been submitted, and the
-    call is safe at any time. With gates=False it stops where candidates need scoring instead of running the
-    evaluator itself, and leaves `gates_due` in the state for whoever does that work.
+    Tasks are leased to nodes and come back one by one, so a task is looked at only once it has been handed in,
+    and the call is safe at any time. With gates=False it stops where candidates need scoring instead of running
+    the evaluator itself, and leaves `gates_due` in the state for whoever does that work.
     """
     now = int(time.time()) if now is None else now
     for _ in range(64):
         with ws.lock():
-            out = _step_locked(ws, peek, settle, now)
+            out = _step_locked(ws, now)
         if isinstance(out, dict):
             return out
         if not gates:
@@ -1024,53 +997,44 @@ def step(ws: Workspace, peek=False, settle=True, now=None, gates=True) -> dict:
     raise HamError("step() did not settle; state.json is inconsistent")
 
 
-def _step_locked(ws, peek, settle, now):
+def _step_locked(ws, now):
     st = ws.state()
-    st.setdefault("tasks", {})
     if st["status"] in ("done", "halted", "off"):
         return view(ws, st)
     if not ws.p("frozen.json").exists():
         raise HamError("the evaluator is not frozen yet: review config.toml and problem.md, then run `ham freeze`")
     retries = int(ws.cfg["round"]["retries"])
+    limit = (ws.cfg["round"]["prove_deadline_minutes"] or 3 * ws.cfg["limits"]["prover_minutes"]) * 60
     for _ in range(64):
         bad = ws.tampered()
         if bad:
             halt(ws, st, "protected files changed since `ham freeze`: " + "; ".join(bad[:8]) +
                  ". If the change is yours, run `ham freeze` then `ham resume`; otherwise restore the files.")
-            if not peek:
-                ws.save_state(st)
+            ws.save_state(st)
             return view(ws, st)
         ensure_survey(ws, st)
         st.setdefault("phase_since", now)
-        shared = not settle and ws.team() is not None
-        limit = (ws.cfg["round"]["prove_deadline_minutes"] or 3 * ws.cfg["limits"]["prover_minutes"]) * 60
         pending, waiting, blocking = [], [], 0
         for t in tasks_for(ws, st):
             if t.id in st["failed"]:
                 continue
             rec = st["tasks"].get(t.id)
-            if not settle and rec and rec["state"] in ("open", "leased"):
-                if shared and t.role == "prover" and now - st["phase_since"] > limit:
+            if rec is None:
+                pending.append((t, ["not issued yet"]))
+            elif rec["state"] in ("open", "leased"):
+                if t.role == "prover" and now - st["phase_since"] > limit:
                     st["failed"].append(t.id)       # the round goes on with the drafts it has; this slot is
                     rec["state"] = "failed"         # recorded as having produced none
                     ws.event("task_failed", task=t.id, problems=["no draft within the round's time for drafts"])
                     continue
                 waiting.append({"id": t.id, "role": t.role, "state": rec["state"], "node": rec["node"]})
                 blocking += not t.ctx.get("early")  # a verification opened early does not hold the phase
-                continue
-            if not settle and rec is None:
-                pending.append((t, ["not issued yet"]))
-                continue
-            errs = t.problems(ws, st)
-            if errs:
-                pending.append((t, errs))
-            elif rec:
-                rec["state"] = "done"
-        if peek:
-            ids = [{"id": t.id, "role": t.role, "attempt": st["issued"].get(t.id, 0),
-                    "problems": errs[:5]} for t, errs in pending]
-            return view(ws, st, ids, "peek only: nothing was issued or advanced" if pending or waiting
-                        else "phase is complete; `ham step` will advance", waiting)
+            else:
+                errs = t.problems(ws, st)
+                if errs:
+                    pending.append((t, errs))
+                else:
+                    rec["state"] = "done"
         issued = []
         for t, errs in pending:
             if st["issued"].get(t.id, 0) <= retries:
@@ -1079,9 +1043,9 @@ def _step_locked(ws, peek, settle, now):
                 st["failed"].append(t.id)
                 st["tasks"].setdefault(t.id, {})["state"] = "failed"
                 ws.event("task_failed", task=t.id, problems=errs[:5])
-        if shared and st["phase"] == "prove" and not issued:
-            todo = pending_gates(ws, st, settled_only=True)     # score finished drafts while others are written
-            st["gates_due"] = bool(todo)
+        if st["phase"] == "prove" and not issued:
+            todo = pending_gates(ws, st, settled_only=bool(blocking))   # score finished drafts while others are
+            st["gates_due"] = bool(todo)                                # still being written
             if todo:
                 ws.save_state(st)
                 return todo
@@ -1089,12 +1053,6 @@ def _step_locked(ws, peek, settle, now):
             ws.save_state(st)
             return view(ws, st, issued, f"waiting on {len(waiting)} task(s)" if waiting else "", waiting)
         phase = st["phase"]
-        if phase == "prove":
-            todo = pending_gates(ws, st)
-            st["gates_due"] = bool(todo)
-            if todo:
-                ws.save_state(st)
-                return todo
         nxt = EXIT[phase](ws, st) if phase in EXIT else None
         if st["status"] == "running":
             if nxt is None:
@@ -1149,7 +1107,7 @@ def set_baseline(ws, artifact) -> dict:
         raise HamError(f"baseline scores {res['score']}, which does not beat the current champion {champ['score']}")
     stored = gate.store_copy(ws, resolve(ws, artifact), "baseline") if ws.cfg["eval"]["copy_champion"] else None
     st["champion"] = {"score": res["score"], "artifact": ws.rel(artifact), "stored": ws.rel(stored),
-                      "source": "baseline", "round": 0, "branch": None, "previous": (champ or {}).get("score")}
+                      "source": "baseline", "round": 0, "previous": (champ or {}).get("score")}
     st.setdefault("baseline", res["score"])
     ws.save_state(st)
     ws.event("baseline", score=res["score"], artifact=str(artifact))

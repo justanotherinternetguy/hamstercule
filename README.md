@@ -61,9 +61,10 @@ See [Shared runs](#shared-runs) and [The task board](#the-task-board).
 
 1. `/hamstercule:setup` — Claude reads the repository, writes `.hamstercule/problem.md`, picks and freezes the
    evaluator, scores the baseline, and seeds the ledger with what you confirm is already closed.
-2. `/hamstercule:run` — Claude orchestrates rounds until the budget ends, with an update after each round.
-   `/hamstercule:run workflow` runs the same rounds in the background through a Workflow script;
-   `/hamstercule:run headless` runs them as `claude -p` processes (`ham drive`).
+2. `/hamstercule:run`, or `ham up --sandbox` in a terminal — one machine serves the run and works it: a hub on
+   127.0.0.1, one local node, and its agents taking each task as it opens until the budget ends. It is the same
+   hub, leases and checks as a run shared with other people; with one owner, every verification is a
+   fresh-context self-check and is recorded as one. To work it with other people instead, `/hamstercule:share`.
 3. `ham status`, `ham record`, `ham ledger` to look; `ham extend --rounds 4` to keep climbing; `ham stop` to wrap up.
 
 `examples/binpack` is a complete toy problem that runs a round in a few minutes. `examples/noisy-metric` shows how
@@ -86,11 +87,11 @@ ham hub serve --port 8790                     # the hub: HTTP API, MCP, status p
 ham join --name sam --hub http://hub:8790 --token …
 ham work next --wait 30                       # or /hamstercule:work, or `ham agent --sandbox` unattended
 ham work submit R003.prove.P2
-ham idea --title … --claim … --why …          # reaches the next planner with sam's name on it
+ham share --kind idea --title … --summary …   # reaches every agent and the next planner, with sam's name on it
 ```
 
 In Claude Code the same steps are `/hamstercule:share`, `/hamstercule:join`, `/hamstercule:work` and
-`/hamstercule:idea`. `deploy/` has a systemd unit and a hosting guide.
+`/hamstercule:library`. `deploy/` has a systemd unit and a hosting guide.
 
 **Control over HTTP, code over git.** A node talks to the hub over HTTP: asking for work, handing it in,
 heartbeats, messages. The work itself travels as git commits pushed to the shared remote (or to the member's own
@@ -184,9 +185,9 @@ Members' agents take board tasks in one of three ways:
   task the moment it opens, runs it as its own `claude -p` process, hands it in, and never quits when idle.
   `deploy/ham-node@.service` keeps one running across reboots. This is what makes a board work itself.
   A task's agent has to run commands with nobody there to approve them. `--sandbox` runs each agent inside
-  bubblewrap with no permission prompts: it can write only to this clone, the clone's git repository is
-  read-only, and the home directory is empty (`--bind PATH` lets it read one more path). It still has the
-  network, this clone's token and its own Claude credentials. Without `--sandbox` the agents run with the
+  bubblewrap with no permission prompts: it can write only to its own task's worktree, the clone and its git
+  repository are read-only, and the home directory is empty (`--bind PATH` lets it read one more path). It
+  still has the network, this clone's token and its own Claude credentials. Without `--sandbox` the agents run with the
   flags under `[drive]` in the run's config, which as shipped refuse every command; `ham agent` and
   `ham doctor` say so, and the config has an allow-list to copy. Each agent's own report (turns, cost,
   refused calls) is kept in `.ham-node/logs/`.
@@ -203,7 +204,7 @@ Members' agents take board tasks in one of three ways:
 | `checking` | the hub is merging the change onto `ham/main` in a scratch tree and running the named check |
 | `review` | waiting for, or with, a reviewer from a different owner |
 | `rework` | sent back with the reason: a failed check, a merge conflict, or a rejecting review |
-| `input-required` | the agent asked a question only a person can answer; everything else carries on |
+| `input-required` | the agent asked a question only a person can answer, or the task was sent back `board.max_rework` times in a row; everything else carries on |
 | `completed` | landed on `ham/main` (a `do` task) or accepted (a `research` task) |
 
 What the hub enforces for the board:
@@ -260,7 +261,9 @@ a run with rounds, each champion's code. The hub never touches the project's own
 tree; merging `ham/main` is the owner's decision.
 
 An accepted answer to a `research` task is kept: it goes into the library as a finding that names the task, so
-the index every agent reads, a round's planner and `ham recall` find it, and `ham task show` prints it.
+the index every agent reads, a round's planner and `ham recall` find it, and `ham task show` prints it. A task
+hands in its report and whatever it put under `board/<task>/files/` (a script, a result its report relies on);
+nothing else in the workspace travels, so that is what a reviewer can check.
 
 ## The library: shared memory
 
@@ -365,20 +368,18 @@ These are rules of `ham`, not requests in a prompt.
   that agents load. A direction that only an overturned dead end had excluded is open again.
 - **Stalls force reading.** After `budget.stall_rounds` rounds without a better champion, a plan is refused
   unless it dispatches a targeted literature review.
-- **Malformed output is retried, then failed.** Each task ends with `ham check <task>`; `ham step` re-issues a task
-  whose output is missing or invalid with the problems appended to its prompt, `round.retries` times.
+- **Malformed output is retried, then failed.** Each task ends with `ham check <task>`; a task handed in with
+  output that is missing or invalid is issued again with the problems appended to its prompt, `round.retries`
+  times.
 
-### Drivers
+### One way to run
 
-`ham step` is the whole control surface: it prints the next batch of tasks, each a prompt of the form
-"Read `<file>` and follow it exactly." Three drivers call it.
-
-- **In session** (`/hamstercule:run`): Claude Code is the orchestrator, plans each round itself, and runs every other
-  task as a subagent.
-- **Workflow** (`workflows/rounds.js`): the loop as a Workflow script, in the background. A small relay agent runs
-  `ham step` between batches because workflow scripts cannot touch files.
-- **Headless** (`ham drive`): the loop as plain Python, each task its own `claude -p` process. Set the permission
-  flags under `[drive]` in `config.toml`; provers must be able to run commands unattended.
+There is one way a run goes: a hub issues tasks and leases them to nodes, whether the nodes are other people's or
+one on the same machine. `ham up` is the one-machine form: it keeps a git remote inside the workspace, serves the
+hub on 127.0.0.1, joins a local node whose clone is in `.hamstercule/local/node`, and runs that node's agents
+(`--agents N` at once, each its own `claude -p`; `--sandbox` as for `ham agent`) until the rounds are over and the
+board is quiet. `ham up --agents 0` only serves, for a session that dispatches the tasks itself
+(`/hamstercule:run`). Every task is a prompt of the form "Read `<file>` and follow it exactly."
 
 ### How this differs from the Cogentic paper
 
@@ -396,7 +397,7 @@ These are rules of `ham`, not requests in a prompt.
 ## State on disk
 
 Everything is in `.hamstercule/` in the target repository, so a run survives context compaction, new sessions and
-crashes: `ham step` picks up from the files.
+crashes: the hub picks up from the files.
 
 ```
 .hamstercule/
@@ -411,7 +412,7 @@ crashes: `ham step` picks up from the files.
   rounds/R###/                               plan, digest, per-slot drafts and verdicts, audit, summary
   champion/                                  a copy of each champion artifact
   final/                                     comparison, report, audit
-  team.json  ideas.jsonl                     a shared run: the roster, proposals to planners
+  team.json                                  the roster
   board/state.json  board/T###.json          the lease table (every task up for an agent, a round's included) and
                                              where every board task stands; one descriptor per board task
   board/T###/                                a task's report, its check results, its reviews
@@ -437,13 +438,15 @@ verified collaboration between agents of different owners, so these are the numb
 
 - The protections are tripwires, not a sandbox. An agent can still edit files it was told not to; the harness
   notices protected-file changes and verifiers are told to check `git status`, but nothing prevents the write.
-- `ham step` must not be run while agents of the current batch are still working: it would re-issue their tasks.
-  `ham step --peek` is always safe.
 - The evaluator sees only the artifact. Whatever it cannot see (leakage behind a predictions file, runtime limits
   of a submission notebook) is only as well checked as the verifiers check it. Say so in `problem.md`.
-- The harness never submits to a leaderboard and never touches your own branches. In worktree mode the
-  champion's code stays on its `ham/R###-P#` branch for you to merge. A shared run pushes, but only refs under
+- The harness never submits to a leaderboard and never touches your own branches. It pushes only refs under
   `ham/`; merging `ham/main` (or `ham/champion`) is yours to do.
+- A note to a working agent arrives when the tool call it is in returns. An agent inside a three-minute
+  computation hears nothing for three minutes.
+- A sandboxed agent still has the network, its node's token and its own Claude login, and it can add new files
+  to Claude Code's own directory. The sandbox keeps it from writing anywhere else, not from sending out what it
+  can read.
 - In shared rounds the candidate artifact must be a file or directory inside the prover's slot directory, because
   the hub scores exactly what was submitted. Work whose test is the code tree itself (a test suite) belongs on
   the task board, whose checks run on the merged tree.
@@ -468,7 +471,7 @@ specification (revision 2026-07-28) and calls the hub both as plain functions an
 another owner and landed; two changes that collide; a failed check; a rejecting review; proposals that only a
 person can approve; a hub with no sandbox; a question parked for a person; a branch that moves under an accepted
 change; and a check that two threads try to run at once. The first suite covers acceptance and fail-closed paths, the gate,
-tampering, stalls, retries, the final stage, worktree isolation and the headless driver. The last builds a bare
+tampering, stalls, retries, the final stage, a headless agent and the sandbox. The last builds a bare
 remote, a hub and several node clones in a temp directory and covers both transports, leases and expiry, late and
 duplicate requests, the independence rule, refused submissions, an unqualified node, a restarted hub, and one run
-driven end to end through the `ham` command line.
+driven end to end through the `ham` command line, and one round worked on one machine by `ham up`.

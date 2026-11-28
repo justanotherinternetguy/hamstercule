@@ -25,10 +25,9 @@ solo_verifiers = 1           # verifiers per draft, each with its own lens; all 
 lenses = ["reproduction and validity", "methodology, leakage and scope"]
 max_ledger_entries = 6       # ledger proposals per round
 retries = 1                  # re-issues of a task whose output is missing or malformed
-isolation = "dir"            # dir: provers write only in their own scratch directory.  worktree: one git worktree each
-link = []                    # worktree mode: untracked paths (data, .venv) to symlink into each worktree
+link = []                    # untracked paths (data, .venv) to symlink into every task's worktree
 prove_deadline_minutes = 0   # shared runs: a round stops waiting for drafts after this long and goes on with the
-                             # ones it has (0: three times limits.prover_minutes). A solo run never times out.
+                             # ones it has (0: three times limits.prover_minutes).
 
 [budget]
 rounds = 6
@@ -111,5 +110,4 @@ verifier_minutes = 20
 #     are still refused under an allow-list; agents work around that at the cost of a few calls per task.
 claude = "claude"
 args = ["--permission-mode", "acceptEdits"]
-concurrency = 4
 task_timeout = 10800

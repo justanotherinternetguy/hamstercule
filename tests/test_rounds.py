@@ -45,14 +45,26 @@ def make_repo(tmp, mode="max", **round_cfg):
     return ws
 
 
+def work(ws, scenario=None) -> list:
+    """Do every open task with the scripted agent and hand it in, as nodes and a hub would between them."""
+    with ws.lock():
+        st = ws.state()
+        todo = [tid for tid, rec in st["tasks"].items() if rec["state"] == "open"]
+        for tid in todo:
+            fake_agent.act(str(ws.p("prompts", f"{tid}.json")), scenario)
+            st["tasks"][tid]["state"] = "submitted"
+        ws.save_state(st)
+    return todo
+
+
 def run(ws, scenario=None, max_batches=200, until=None):
-    """Drive the state machine with the scripted agent. Returns the final view."""
+    """Drive the round engine with the scripted agent, with no hub: whatever is open is done and handed in at
+    once. Returns the final view."""
     for _ in range(max_batches):
         v = engine.step(ws)
         if v["done"] or (until and until(v)):
             return v
-        for t in v["tasks"]:
-            fake_agent.act(t["prompt_file"][:-3] + ".json", scenario)
+        work(ws, scenario)
     raise AssertionError("run did not finish")
 
 
@@ -167,19 +179,14 @@ class Flow(unittest.TestCase):
 
     def test_step_is_safe_while_tasks_are_leased(self):
         ws = make_repo(self.tmp.name)
-        v = engine.step(ws, settle=False, now=100)
+        v = engine.step(ws, now=100)
         self.assertEqual(len(v["tasks"]), 2)
         before = ws.state()
-        v = engine.step(ws, settle=False, now=200)                 # nothing submitted: nothing re-issued
+        v = engine.step(ws, now=200)                               # nothing handed in: nothing re-issued
         self.assertEqual((v["tasks"], len(v["waiting"])), ([], 2))
         self.assertEqual(ws.state()["issued"], before["issued"])
-        with ws.lock():
-            st = ws.state()
-            for tid in list(st["tasks"]):
-                fake_agent.act(str(ws.p("prompts", f"{tid}.json")))
-                st["tasks"][tid]["state"] = "submitted"
-            ws.save_state(st)
-        v = engine.step(ws, settle=False, now=300)
+        self.assertEqual(len(work(ws)), 2)
+        v = engine.step(ws, now=300)
         self.assertEqual((v["phase"], [t["id"] for t in v["tasks"]]), ("plan", ["R001.plan"]))
 
     def test_ids_come_from_files_not_counters(self):
@@ -194,14 +201,6 @@ class Flow(unittest.TestCase):
         ids = [e["id"] for e in ws.ledger()]
         self.assertEqual(len(ids), len(set(ids)))
         self.assertEqual(ids[:3], ["E001", "E002", "E003"])
-
-    def test_peek_changes_nothing(self):
-        ws = make_repo(self.tmp.name)
-        engine.step(ws)
-        before = ws.p("state.json").read_text()
-        v = engine.step(ws, peek=True)
-        self.assertEqual(len(v["tasks"]), 2)
-        self.assertEqual(before, ws.p("state.json").read_text())
 
     def test_tampering_halts_until_refrozen(self):
         ws = make_repo(self.tmp.name)
@@ -333,33 +332,6 @@ class Flow(unittest.TestCase):
         self.assertTrue(st["solved"])
         self.assertEqual(st["champion"]["source"], "R002/P2")
 
-    def test_worktree_isolation(self):
-        root = Path(self.tmp.name)
-        git = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=root,
-                                        check=True, capture_output=True)
-        git("init", "-q")
-        (root / "data").mkdir()
-        (root / "data" / "big.bin").write_text("x")
-        (root / ".gitignore").write_text("data/\n.hamstercule/wt/\n")
-        ws = make_repo(root, rounds=2, isolation="worktree", link=["data"])
-        git("add", "-A")
-        git("commit", "-qm", "init")
-        run(ws)
-        s = engine.slots(ws, 1)[0]
-        self.assertEqual(s["branch"], "ham/R001-P1")
-        self.assertTrue((ws.root / s["work"] / "score.py").exists())
-        self.assertTrue((ws.root / s["work"] / "data").is_symlink())
-        self.assertIn("git worktree", ws.p("prompts", "R001.prove.P1.md").read_text())
-        self.assertEqual(ws.state()["champion"]["branch"], "ham/R002-P1")
-
-    def test_headless_driver(self):
-        ws = make_repo(self.tmp.name, rounds=2)
-        ws.cfg["drive"].update(claude=f"{sys.executable} {HERE / 'fake_agent.py'}", concurrency=3, args=[])
-        v = drive.drive(ws, out=io.StringIO())
-        self.assertEqual(v["status"], "done")
-        self.assertAlmostEqual(ws.state()["champion"]["score"], -38 * 0.25 ** 2)
-        self.assertTrue(ws.p("logs", "R001.prove.P1.1.json").exists())
-
     def test_an_agents_log_is_kept_where_it_is_told_and_its_summary_says_what_it_used(self):
         with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as logs:
             ws = make_repo(tmp, rounds=1)
@@ -442,12 +414,14 @@ class Flow(unittest.TestCase):
         ham = [str(HERE.parent / "bin" / "ham"), "-C", str(ws.root)]
         sh = lambda *a: subprocess.run([*ham, *a], capture_output=True, text=True)
         self.assertIn("score -38.0", sh("score", "base.json").stdout)
-        v = json.loads(sh("step", "--json").stdout)
+        v = engine.step(ws)
         self.assertEqual([t["id"] for t in v["tasks"]], ["R001.survey.L001", "R001.survey.L002"])
         self.assertEqual(sh("check", "R001.survey.L001").returncode, 1)
         fake_agent.act(v["tasks"][0]["prompt_file"][:-3] + ".json")
         self.assertEqual(sh("check", "R001.survey.L001").stdout.strip(), "OK")
         self.assertIn("round 1 of 6", sh("status").stdout)
+        self.assertIn("not a git repository", sh("doctor").stdout)      # work travels as commits
+        subprocess.run(["git", "init", "-q"], cwd=ws.root, check=True)
         self.assertEqual(sh("doctor").returncode, 0)
         # run from a subdirectory without -C: the workspace is found by walking up
         (ws.root / "sub").mkdir()
@@ -500,8 +474,7 @@ class Scoring(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             ws = make_repo(tmp, rounds=1)
             run(ws, until=lambda v: v["phase"] == "prove" and v["tasks"])
-            for t in engine.tasks_for(ws, ws.state()):
-                fake_agent.act(str(ws.p("prompts", f"{t.id}.json")))
+            work(ws)
             gates = lambda: sorted(ws.p("rounds", "R001").glob("P*/gate.json"))
             v = engine.step(ws, gates=False)                    # what a hub does inside a request
             self.assertEqual((v["phase"], gates()), ("prove", []))

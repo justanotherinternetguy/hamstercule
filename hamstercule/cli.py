@@ -9,7 +9,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import drive as driver
 from . import board, engine, gate, library, messages, render
 from .ws import HamError, Workspace, find_root, ws_dir
 
@@ -79,7 +78,7 @@ def cmd_init(args):
           f"      2. set eval.cmd and eval.protected in {ws.p('config.toml')}\n"
           f"      3. ham doctor && ham freeze\n"
           f"      4. ham baseline <artifact>   (hill-climbing modes: the starting champion)\n"
-          f"      5. ham step")
+          f"      5. ham up   (this machine works it), or ham hub init / invite / serve (with other people)")
 
 
 def cmd_doctor(args):
@@ -128,13 +127,13 @@ def cmd_doctor(args):
     if cfg["problem"]["mode"] not in ("satisfy", "none") and not st.get("champion"):
         say("WARN", "no baseline: run `ham baseline <artifact>` so improvements are measured from a known score")
     git = subprocess.run(["git", "rev-parse", "--git-dir"], cwd=ws.root, capture_output=True).returncode == 0
-    if cfg["round"]["isolation"] == "worktree" and not git:
-        say("FAIL", "round.isolation = worktree needs a git repository")
+    if not git:
+        say("FAIL", "not a git repository: work travels as commits. `git init`, then commit the project")
     from . import drive
     if not drive.can_run_commands(cfg["drive"]["args"]):
         say("WARN", "unattended agents (`ham agent`): " + drive.UNATTENDED)
     if not shutil.which(str(cfg["drive"]["claude"]).split()[0]):
-        say("WARN", f"`{cfg['drive']['claude']}` is not on PATH; `ham drive` will not work (in-session use still will)")
+        say("WARN", f"`{cfg['drive']['claude']}` is not on PATH; `ham agent` and `ham up` cannot start agents")
     print("ready" if not bad else f"{bad} problem(s) to fix")
     return 1 if bad else 0
 
@@ -153,36 +152,84 @@ def cmd_baseline(args):
     print(f"baseline score {res['score']} from {args.artifact}")
 
 
-def cmd_step(args):
+def cmd_up(args):
+    """A run on one machine: share it with a remote kept in the workspace, serve it on this machine only, join
+    one local node, and let its agents work until the rounds are over and the board is quiet. The same hub,
+    leases and checks as a run shared with other people; with one owner, every check is a fresh-context
+    self-check and is recorded as one. Other people can still be invited: `ham hub invite`."""
+    import socket
+    import threading
+    from . import httpd, hub as hubmod, node as nodemod
+    from .gitio import git
     ws = _ws(args)
-    if ws.team() and not args.peek:
-        raise HamError("this workspace is run by a hub: tasks are leased to nodes. Use `ham hub cycle` here, "
-                       "or `ham work` on a node")
-    v = engine.step(ws, peek=args.peek)
-    if args.json:
-        print(json.dumps(v))
-        return 0
-    head = f"[{v['status']}] round {v['round']}, phase {v['phase']}, champion {v['champion']}, {v['calls']} calls"
-    print(head)
-    if v["note"]:
-        print(v["note"])
-    for t in v["tasks"]:
-        if args.peek:
-            print(f"  pending {t['id']} ({t['role']}, issued {t['attempt']}x): " + "; ".join(t["problems"][:2]))
-        else:
-            hint = "".join(f" [{k}={t[k]}]" for k in ("model", "effort") if t.get(k))
-            print(f"  {t['id']} ({t['role']}, attempt {t['attempt']}){hint}\n    {t['prompt']}")
-    if v["tasks"] and not args.peek:
-        print("Run every task above as its own agent, in parallel, then run `ham step` again.")
-    return 0
+    bare, clone = ws.p("local", "remote.git"), ws.p("local", "node")
+    if ws.team() is None:
+        bare.parent.mkdir(exist_ok=True)
+        git(ws.root, "init", "-q", "--bare", str(bare))
+        git(ws.root, "remote", "remove", "ham-local", check=False)
+        git(ws.root, "remote", "add", "ham-local", str(bare))
+        hubmod.init(ws.root, remote="ham-local")
+    hub = hubmod.Hub(ws.root)
+    port = args.port
+    if not port:
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+    url = f"http://127.0.0.1:{port}"
+    threading.Thread(target=httpd.serve, args=(hub, "127.0.0.1", port), daemon=True).start()
+    token = hub.invite("local", hubmod.WORK_ROLES.split(","))
+    hub.handle([])
+    if not clone.exists():                          # a member's clone of the project, with its code checked out:
+        git(ws.root, "clone", "-q", "--no-checkout", str(bare), str(clone))     # a node qualifies by its own copy
+        git(clone, "checkout", "-q", "--detach", "origin/ham/main")             # of the protected files
+    for link in ws.cfg["round"]["link"]:            # untracked data the project's tasks read: the same files
+        if (ws.root / link).exists() and not (clone / link).exists():
+            (clone / link).parent.mkdir(parents=True, exist_ok=True)
+            os.symlink(ws.root / link, clone / link)
+    for _ in range(100):                            # the hub is up when it answers
+        try:
+            node, _ = nodemod.join(clone, "local", remote="origin", hub=url, token=token)
+            break
+        except HamError:
+            import time
+            time.sleep(0.1)
+    else:
+        raise HamError(f"the hub did not come up at {url}")
+    print(f"hub at {url}/?token={token}  (open it to watch)\nnode in {clone}", flush=True)
+    if not args.agents:
+        print(f"serving only. Work it from a session with /hamstercule:work, or: ham -C {clone} work next\n"
+              "Ctrl-C stops the hub.", flush=True)
+        try:
+            threading.Event().wait()
+        except KeyboardInterrupt:
+            return 0
+    warn = node.unattended(args.sandbox, args.bind or [])
+    if warn:
+        print(f"WARNING: {warn}", flush=True)
+    stop = threading.Event()
+
+    def watch():                                    # done when the rounds are over and nothing on the board moves
+        while not stop.wait(2):
+            st, items = ws.state(), board.load(ws)["items"]
+            busy = any(x["state"] in ("open", "checking", "review", "integrating") for x in items.values())
+            if st["status"] != "running" and not busy and not ws.tasks():
+                stop.set()
+    threading.Thread(target=watch, daemon=True).start()
+    try:
+        node.serve(parallel=args.agents, out=lambda line: print(line, flush=True), stop=stop)
+    except KeyboardInterrupt:
+        pass
+    hub.publish()
+    print(render.status_text(ws, ws.state()))
+    return 0 if ws.state()["status"] != "halted" else 2
 
 
 def cmd_check(args):
     ws = _ws(args)
     t, st, _ = board.find(ws, args.task)
     if t is None:
-        t = engine.task(ws, ws.state(), args.task)      # a solo run's task is in no lease table
-        st = ws.state()
+        st = ws.state()                                 # a run nobody shares yet has no lease table
+        t = engine.task(ws, st, args.task)
     if t is None:
         print(f"{args.task} is not a current task here; nothing to check")
         return 1
@@ -287,28 +334,7 @@ def cmd_stop(args):
 def cmd_resume(args):
     ws = _ws(args)
     engine.resume(ws)
-    print("resumed; run `ham step`")
-
-
-def cmd_drive(args):
-    ws = _ws(args)
-    v = driver.drive(ws, args.max_steps)
-    print(render.status_text(ws, ws.state()))
-    return 0 if v["status"] != "halted" else 2
-
-
-def cmd_gc(args):
-    """Remove the git worktrees of closed rounds (their branches stay)."""
-    ws = _ws(args)
-    st = ws.state()
-    keep = (st.get("champion") or {}).get("branch") or ""
-    n = 0
-    for wt in sorted(ws.p("wt").glob("R*-P*")):
-        if wt.name.startswith(engine.rid(st["round"])) and st["status"] == "running" or keep.split("/", 1)[-1] == wt.name:
-            continue
-        p = subprocess.run(["git", "worktree", "remove", "--force", str(wt)], cwd=ws.root, capture_output=True)
-        n += p.returncode == 0
-    print(f"removed {n} worktree(s)")
+    print("resumed")
 
 
 def cmd_metrics(args):
@@ -777,9 +803,10 @@ def main(argv=None) -> int:
     add("doctor", cmd_doctor, "check the setup")
     add("freeze", locked(cmd_freeze), "fingerprint the protected files (after editing config.toml or problem.md)")
     add("baseline", locked(cmd_baseline), "score an existing artifact as the starting champion").add_argument("artifact")
-    p = add("step", cmd_step, "advance the run; prints the tasks to run next")
-    p.add_argument("--peek", action="store_true", help="show what is pending without issuing or advancing")
-    p.add_argument("--json", action="store_true")
+    p = add("up", cmd_up, "one machine, one command: serve this run here and work it with local agents")
+    p.add_argument("--agents", type=int, default=2, help="tasks worked on at once (0: only serve; work it yourself)")
+    p.add_argument("--port", type=int, default=0, help="where the hub listens on 127.0.0.1 (default: any free port)")
+    sandbox_flags(p)
     add("check", cmd_check, "validate the output files of a task (agents run this before finishing)").add_argument("task")
     p = add("score", cmd_score, "run the frozen evaluator on an artifact; changes nothing")
     p.add_argument("artifact")
@@ -804,8 +831,6 @@ def main(argv=None) -> int:
     p.add_argument("--calls", type=int, default=0)
     add("stop", locked(cmd_stop), "finish after the current round")
     add("resume", locked(cmd_resume), "continue a halted run")
-    add("drive", cmd_drive, "run unattended, each task as `claude -p`").add_argument("--max-steps", type=int, default=0)
-    add("gc", cmd_gc, "remove worktrees of closed rounds")
     add("metrics", cmd_metrics, "what the run can say about itself: lapsed leases, rework, disagreement, self-checks"
         ).add_argument("--json", action="store_true")
 

@@ -805,7 +805,7 @@ class Hub:
         """Let the round and the board each go as far as they can without running anything slow."""
         def round_step():
             if self.ws.state()["status"] == "running":
-                engine.step(self.ws, settle=False, now=now, gates=False)    # never the evaluator: that is work()
+                engine.step(self.ws, now=now, gates=False)    # never the evaluator: that is work()
 
         def board_step():
             with self.ws.lock():
@@ -829,7 +829,7 @@ class Hub:
             now = self.clock() if now is None else now
             scored = bool(self.ws.state().get("gates_due"))
             if scored:                          # the candidates of a finished draft: minutes, sometimes
-                engine.step(self.ws, settle=False, now=now)
+                engine.step(self.ws, now=now)
             return board.work(self, now) or scored
         finally:
             self.busy.release()

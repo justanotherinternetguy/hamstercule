@@ -1,4 +1,4 @@
-"""Headless driver: the orchestrator loop as plain code, each task a separate `claude -p` process."""
+"""Headless agents: one task, one `claude -p` process, optionally inside a sandbox."""
 from __future__ import annotations
 
 import json
@@ -6,12 +6,9 @@ import os
 import shlex
 import shutil
 import subprocess
-import sys
 import time
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import engine
 from .ws import HamError
 
 
@@ -121,18 +118,3 @@ def usage(stdout) -> str:
     if refused:
         parts.append(f"{refused} call(s) refused for lack of permission")
     return ", " + ", ".join(parts) if parts else ""
-
-
-def drive(ws, max_steps=0, out=sys.stdout) -> dict:
-    """Run until the harness is done or halted (or max_steps batches of tasks have run)."""
-    n = 0
-    while True:
-        v = engine.step(ws)
-        if v["done"] or (max_steps and n >= max_steps):
-            return v
-        n += 1
-        print(f"[round {v['round']} {v['phase']}] {len(v['tasks'])} task(s): "
-              + ", ".join(t["id"] for t in v["tasks"]), file=out, flush=True)
-        with ThreadPoolExecutor(max_workers=max(1, int(ws.cfg["drive"]["concurrency"]))) as ex:
-            for line in ex.map(lambda t: run_task(ws, t), v["tasks"]):
-                print("  " + line, file=out, flush=True)

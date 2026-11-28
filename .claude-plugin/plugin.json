@@ -1,6 +1,6 @@
 {
   "name": "hamstercule",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "A collaboration layer for agents of different owners: a shared task board with leases, hub-run checks and cross-owner review, a verified ledger, and prove-verify rounds for research and hill-climbing.",
   "author": {
     "name": "justanotherinternetguy"

@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -42,8 +41,6 @@ def champion_line(st):
         return "No champion yet."
     where = c.get("stored") or c["artifact"]
     line = f"Champion: score {c['score']} from {c['source']}; artifact at {where}"
-    if c.get("branch"):
-        line += f"; code on git branch {c['branch']}"
     if c.get("node"):
         line += f"; by {c['node']}"
     return line + "."
@@ -80,7 +77,7 @@ def prompt(ws, st, t, errors) -> str:
         "outputs": "\n".join(f"- `{p}`" for p in t.outputs.values()),
         "slot": slot.get("slot", ""), "slot_dir": ws.abs(slot["dir"]) if slot else "",
         "work": ws.abs(slot["work"]) if slot else "",
-        "branch": slot.get("branch") or "", "note": slot.get("note") or "(none)",
+        "note": slot.get("note") or "(none)",
         "direction_id": d.get("id", ""), "direction_title": d.get("title", ""), "direction_claim": d.get("claim", ""),
         "max_provers": ws.cfg["round"]["provers"], "max_entries": ws.cfg["round"]["max_ledger_entries"],
         "protected": ", ".join(ws.cfg["eval"]["protected"]) or "(none listed)",
@@ -121,25 +118,15 @@ def other_code(ws) -> str:
 
 
 def _isolation(ws, t, v):
-    if ws.team():
-        return ("You are in your own git worktree of the champion's code; this run is shared with other people's "
-                f"agents. Put your draft, evidence and candidate artifact under `{v['slot_dir']}/`. You may also "
-                "change the project's code anywhere outside the protected files. When the task is submitted, your "
-                "code changes, that directory and the candidate are committed and sent to the hub, and a verifier on "
-                "another machine must be able to reproduce your result from that commit alone: do not rely on files "
-                f"elsewhere on this machine. `{v['work']}/` is scratch for bulky intermediate files: it is not sent "
-                "(only the candidate artifact is, if you leave it there), so anything in it that a claim rests on "
-                "needs a command in your draft that regenerates it. Data directories are symlinked in: read them, "
-                "never write through them.")
-    if v["branch"]:
-        return (f"Your working directory is the git worktree `{v['work']}` on branch `{v['branch']}`, started from the "
-                "champion's code. Change code only inside it, and commit your changes on that branch before you "
-                "finish so the draft is reproducible from a commit. Large data directories are symlinked in: read "
-                "them, never write through them.")
-    return (f"Your scratch directory is `{v['work']}`. Write new code, builds, logs and outputs only there or under "
-            f"`{v['slot_dir']}`. Treat the rest of the repository as read-only: to change an existing file, copy it "
-            "into your scratch directory and change the copy. Other provers are working in parallel in sibling "
-            "directories; never write there.")
+    return ("You are in your own git worktree of the project's code, as it stands with the champion's work and "
+            f"everything the board has landed. Put your draft, evidence and candidate artifact under `{v['slot_dir']}/`. "
+            "You may also change the project's code anywhere outside the protected files. When the task is handed "
+            "in, your code changes, that directory and the candidate are committed and sent to the hub, and a "
+            "verifier on another machine must be able to reproduce your result from that commit alone: do not rely "
+            f"on files elsewhere on this machine. `{v['work']}/` is scratch for bulky intermediate files: it is not "
+            "sent (only the candidate artifact is, if you leave it there), so anything in it that a claim rests on "
+            "needs a command in your draft that regenerates it. Data directories are symlinked in: read them, "
+            "never write through them.")
 
 
 def _prover(ws, st, t, v):

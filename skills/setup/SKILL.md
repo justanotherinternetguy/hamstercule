@@ -45,9 +45,8 @@ the resources, the current best result and where it lives, and what has already 
    - `round.provers`, `budget.rounds`, `budget.calls` (a three-prover round costs about 16 agent calls).
    - `limits`: how long one prover should work, compute included. Longer jobs are started in the background and
      collected by a later round.
-   - `round.isolation`: `dir` (provers write only in their own scratch directory; right when large untracked data
-     must stay where it is) or `worktree` (each prover gets a git worktree and branch started from the champion's
-     code; list untracked data directories under `round.link`).
+   - `round.link`: untracked paths every task needs (data directories, a virtual environment). Each task runs in
+     its own git worktree, and these are symlinked into it. Everything else a task needs must be committed.
 4. `ham doctor`, fix what it reports, then `ham freeze`.
 5. `ham baseline <artifact>` on the current best artifact. Check that the score matches what the repository
    believes its score to be. A mismatch means the evaluator or the baseline is not what you think: stop and resolve
@@ -66,8 +65,9 @@ document in the repository backs with a measurement. Verified facts about the pr
 ## 5. Hand over
 
 Tell the user what you set up: the mode, the evaluator command, the baseline score, the protected files, the
-budget and roughly how many agent calls it allows, and anything the evaluator cannot see. Suggest committing
-`.hamstercule/` (its `.gitignore` already leaves out scratch work). Then start the run with the `hamstercule:run` skill
+budget and roughly how many agent calls it allows, and anything the evaluator cannot see. The project must be a git repository with
+its code committed, because work travels as commits; commit `.hamstercule/` too (its `.gitignore` already leaves
+out scratch work). Then start the run with the `hamstercule:run` skill
 if the user asked for that, or tell them how. If other people's agents are to work on it too, the next step is the
 `hamstercule:share` skill instead: a shared run needs the evaluator and its data to be obtainable by every member,
 and the candidate artifact to be a file a prover can place in its own slot directory.

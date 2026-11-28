@@ -37,7 +37,7 @@ candidate artifacts) to the git remote under `ham/state`, where everyone with re
 
 This publishes `ham/state` (the workspace), `ham/main` (the code every task starts from) and `ham/champion`
 (the champion's own tree). From now on
-`ham step` and `/hamstercule:run` are refused in this workspace: tasks are leased to nodes.
+tasks are leased to whoever joins; `ham up` (one machine working it alone) is not needed.
 
 ## 3. Invite people
 
@@ -102,7 +102,7 @@ A workspace made with `ham init --mode none` has only the board. In `config.toml
   self-check. Read it before inviting more agents: more agents on work that is not independent lowers success.
 
 - `ham status` or the status page: phase, champion, who holds which task, who contributed what.
-- `ham stop`, `ham extend`, `ham resume`, `ham ledger add`, `ham direction add` work as in a solo run.
+- `ham stop`, `ham extend`, `ham resume`, `ham ledger add`, `ham direction add` work on the hub machine.
 - A task nobody claims waits. After `[team] unclaimed_halt_hours` the run halts with a message instead of
   failing work that nobody was there to check.
 - A node that vanishes loses its lease after about twice the task's time limit, and the task reopens.

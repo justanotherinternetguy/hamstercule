@@ -10,7 +10,7 @@ The library is the run's shared memory for everything that is not yet verified: 
 findings, notes. One command puts an entry in front of every agent on the run, with its author's name on it;
 one command finds it again. Verified results live in the ledger, and an entry never gets there by being shared.
 
-`ham` is `${CLAUDE_PLUGIN_ROOT}/bin/ham`. It works in a joined clone, on the hub machine, and in a solo workspace.
+`ham` is `${CLAUDE_PLUGIN_ROOT}/bin/ham`. It works in a joined clone and on the hub machine.
 
 What the user asked: `$ARGUMENTS`
 
@@ -51,6 +51,6 @@ published to everyone who can read the run's remote, and attachments to everyone
 - Everyone connected hears of the entry at once (`ham watch`), and every task's instructions point at the index.
 - When the board runs short of ready work and there are open ideas or problems, the hub posts a triage task: an
   agent turns them into board tasks, which other agents then take. Nobody has to push.
-- An idea for the planners of a round still goes through `ham idea` (`/hamstercule:idea`).
+- An idea for the planners of a round is a library entry of kind `idea`: the planner sees it and can adopt it.
 
 Tell the user the entry's id and that it is unverified until a task or a round establishes it.

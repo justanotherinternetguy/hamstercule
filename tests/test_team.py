@@ -803,17 +803,40 @@ class Shared(unittest.TestCase):
         t.play(until=lambda v: v["phase"] == "prove")
         self.assertEqual(t.nodes["dan"].next(3)["tasks"], [])   # a reviewer is never handed a prover's task
 
-    def test_a_restarted_hub_carries_on_and_local_stepping_is_refused(self):
+    def test_a_restarted_hub_carries_on(self):
         t = self.team(names=("alice", "bob"), rounds=1)
         t.play(until=lambda v: v["phase"] == "verify")
         t.hub = hubmod.Hub(t.ws.root)                           # a new process would see exactly this
         t.hub.clock = lambda: t.clock
         self.assertEqual(t.play()["status"], "done")
         ham = [str(HERE.parent / "bin" / "ham"), "-C", str(t.ws.root)]
-        p = subprocess.run([*ham, "step"], capture_output=True, text=True)
-        self.assertEqual(p.returncode, 2)
-        self.assertIn("run by a hub", p.stderr)
         self.assertIn("done", subprocess.run([*ham, "status"], capture_output=True, text=True).stdout)
+
+
+class OneMachine(unittest.TestCase):
+    def test_one_command_serves_a_run_and_works_it_with_local_agents(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name) / "proj"
+        root.mkdir()
+        sh(root, "init", "-q")
+        ws = make_repo(root, rounds=1, claude=f"{sys.executable} {HERE / 'fake_agent.py'}", args=[])
+        sh(root, "add", "-A")
+        sh(root, "commit", "-qm", "project")
+        exe = str(HERE.parent / "bin" / "ham")
+        p = subprocess.run([exe, "-C", str(root), "up", "--agents", "2"], capture_output=True, text=True, timeout=400)
+        self.assertEqual(p.returncode, 0, p.stdout[-3000:] + p.stderr[-3000:])
+        self.assertIn("node in ", p.stdout)
+        self.assertIn("toy: done", p.stdout)
+        st = ws.state()
+        self.assertEqual(st["status"], "done")
+        self.assertGreater(st["champion"]["score"], st["baseline"])
+        self.assertEqual(list(ws.team()["members"]), ["local"])         # the same hub and leases as a shared run,
+        self.assertEqual({e["node"] for e in ws.record()}, {"local"})   # with one member
+        self.assertTrue(all(e["verifier"]["self_check"] for e in ws.ledger() if e.get("verifier")))    # and it says so
+        self.assertEqual(sh(root, "status", "--porcelain", "--untracked-files=no", "--", ".", ":(exclude).hamstercule"), "")
+        again = subprocess.run([exe, "-C", str(root), "status"], capture_output=True, text=True)
+        self.assertIn("member local", again.stdout)
 
 
 class CommandLine(unittest.TestCase):
