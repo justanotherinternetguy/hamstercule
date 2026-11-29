@@ -363,6 +363,25 @@ class Board(unittest.TestCase):
         t.hub.cycle(now=t.clock + 7 * 3600)                     # every six hours
         self.assertEqual(sum(board.descriptor(t.ws, i)["kind"] == "scout" for i in t.board()["items"]), 2)
 
+    def test_two_changes_to_the_same_files_are_not_worked_on_at_once(self):
+        t = self.team(board={"review": "unchecked"})
+        alice, bob = t.nodes["alice"], t.nodes["bob"]
+        a = t.post("add mul", check="tests", scope=["calc.py"])
+        b = t.post("add sub", check="tests", scope=["./calc.py"])
+        c = t.post("write docs", check="tests", scope=["docs/"])
+        t.hub.cycle(now=t.clock)
+        (x,) = alice.next(1)["tasks"]
+        self.assertEqual(x["id"], f"{a}.do")
+        (y,) = bob.next(1)["tasks"]
+        self.assertEqual(y["id"], f"{c}.do")                       # not the other change to calc.py
+        fake_agent.act(x["prompt_file"][:-3] + ".json", {"worker": {a: {"append": {"calc.py": MUL}}}})
+        self.assertTrue(alice.submit(x["id"])["ok"])
+        for _ in range(4):
+            t.hub.cycle(now=t.clock)
+        self.assertEqual(t.board()["items"][a]["state"], "completed")
+        (z,) = alice.next(1)["tasks"]                              # once that has landed, the next may start
+        self.assertEqual(z["id"], f"{b}.do")
+
     def test_nobody_whose_work_went_into_a_task_reviews_it(self):
         t = self.team(names=("alice", "bob", "carol"))
         alice, bob, carol = (t.nodes[n] for n in ("alice", "bob", "carol"))

@@ -701,8 +701,9 @@ class Node:
             self.drop(tid)
         return reply
 
-    def post(self, title, body="", kind="do", check=None, deps=()) -> dict:
-        return self.send("post", {"title": title, "body": body, "kind": kind, "check": check, "deps": list(deps)})
+    def post(self, title, body="", kind="do", check=None, deps=(), scope=()) -> dict:
+        return self.send("post", {"title": title, "body": body, "kind": kind, "check": check, "deps": list(deps),
+                                  "scope": list(scope)})
 
 
 
@@ -756,6 +757,7 @@ def clone(hub, key, dest) -> Path:
     dest = Path(dest).resolve()
     if dest.exists() and any(dest.iterdir()):
         raise HamError(f"{dest} is not empty: run `ham join` inside your copy of the project, or pick another --dir")
+    dest.parent.mkdir(parents=True, exist_ok=True)
     git(dest.parent, "clone", "-q", "--origin", "ham", code_url(hub), str(dest), env=auth_env(key), timeout=3600)
     return dest
 

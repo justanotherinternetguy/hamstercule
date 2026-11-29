@@ -19,6 +19,8 @@ Then propose at most {{triage_max}} tasks. For each:
   with `after`.
 - Say what should be true when it is done and how one would tell, not how to do it. Name files, functions, the
   library entry it comes from.
+- `scope` lists the files and folders a `do` task will touch, as precisely as you can: two tasks whose
+  scopes overlap are not worked on at the same time, so that one does not have to be redone on top of the other.
 - `kind` is `do` for a change to the repository, `research` for a written answer.
 - For a `do` task, name a check from this list when one covers it: {{checks}}. A task never carries a command.
 - Prefer the open problems, then the ideas whose author gave a reason.
@@ -36,7 +38,7 @@ Write `{{out_plan}}`:
 {
   "tasks": [
     {"title": "what will be true", "body": "what is wanted, where, how one would tell", "kind": "do",
-     "check": "tests", "after": [], "source": "K007"}
+     "check": "tests", "after": [], "source": "K007", "scope": ["src/parser/", "tests/test_parser.py"]}
   ],
   "close": [{"id": "K003", "why": "answered by E012"}],
   "notes": "one paragraph: what you left out and why"

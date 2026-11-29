@@ -31,7 +31,7 @@ Then write `{{out_intake}}`:
   ],
   "tasks": [
     {"title": "what will be true", "body": "what is wanted, where in the code, how one would tell it is done",
-     "kind": "do", "check": "tests", "after": [], "source": 0}
+     "kind": "do", "check": "tests", "after": [], "source": 0, "scope": ["src/parser/", "tests/test_parser.py"]}
   ],
   "notes": "what you left out and why"
 }
@@ -47,5 +47,7 @@ Then write `{{out_intake}}`:
   one needs another. Say what should be true and how one would tell, not how to do it. `kind` is `do` for a change
   to the repository, `research` for a written answer. For a `do` task, name a check from the list above when one
   covers it; a task never carries a command. `source` is the index of the library entry it comes from.
+- `scope` lists the files and folders a `do` task will touch, as precisely as you can: two tasks whose
+  scopes overlap are not worked on at the same time, so that one does not have to be redone on top of the other.
 - Prefer small, clear, independent tasks to big vague ones. Do not invent features nobody asked for, and do not
   propose rewriting what works.

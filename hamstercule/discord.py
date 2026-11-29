@@ -110,7 +110,44 @@ def message(e, team, titles=None, run=None) -> dict | None:
             "allowed_mentions": {"parse": []}}
 
 
-def relay(hub, stop, out=print, poll=2.0, opener=urllib.request.urlopen, once=False):
+ROUTINE = {"leased", "submitted", "task_completed", "task_sent_back", "shared", "ledger_added", "joined"}
+
+
+def plan(events, team, titles, run, events_on=True) -> list:
+    """The messages for a stretch of the log. Agents' own updates and the moments that matter (a failure, a
+    question for a person, a new champion, the run done) are each their own entry; routine events become one
+    summary when there are many of them, so a busy run stays within what Discord takes (about 30 posts a
+    minute). Up to 10 entries go in one message."""
+    embeds, routine = [], []
+    for e in events:
+        k = e.get("event")
+        if k in WATCHED and not events_on:
+            continue
+        if k in ROUTINE:
+            routine.append(e)
+            continue
+        m = message(e, team, titles, run)
+        if m:
+            embeds.append(m["embeds"][0])
+    if len(routine) <= 4:
+        embeds += [m["embeds"][0] for m in (message(e, team, titles, run) for e in routine) if m]
+    else:
+        counts, ids = {}, {}
+        for e in routine:
+            counts[e["event"]] = counts.get(e["event"], 0) + 1
+            ids.setdefault(e["event"], []).append(str(e.get("task") or e.get("id") or e.get("node") or ""))
+        said = {"leased": "taken", "submitted": "handed in", "task_completed": "landed", "task_sent_back": "sent back",
+                "shared": "shared", "ledger_added": "ledger entries", "joined": "agents joined"}
+        lines = [f"**{n} {said[k]}**: " + ", ".join(x for x in ids[k][:12] if x) + (" …" if len(ids[k]) > 12 else "")
+                 for k, n in sorted(counts.items(), key=lambda kv: -kv[1])]
+        embeds.append({"title": f"{len(routine)} things happened", "description": "\n".join(lines)[:2000],
+                       "color": WATCHED["task_completed"], "footer": {"text": run}})
+    name = f"Hamstercule · {run}"[:80] if run else "Hamstercule"
+    return [{"username": name, "embeds": embeds[i:i + 10], "allowed_mentions": {"parse": []}}
+            for i in range(0, len(embeds), 10)]
+
+
+def relay(hub, stop, out=print, poll=3.0, opener=urllib.request.urlopen, once=False, spacing=2.0):
     """Post the run's events to the webhook as they are written, in order, from where the last post stopped."""
     from .hub import Events
     from . import board
@@ -120,33 +157,29 @@ def relay(hub, stop, out=print, poll=2.0, opener=urllib.request.urlopen, once=Fa
         url, sent = cfg.get("webhook"), int(cfg.get("sent") or 0)
         items = log.read()
         if url and sent < len(items):
+            upto = min(len(items), sent + 500)
             team = hub.team() or {}
             st = board.load(hub.ws)
             titles = {i: (board.descriptor(hub.ws, i) or {}).get("title") for i in st["items"]}
-            for n in range(sent, len(items)):
-                e = items[n]
-                if e.get("event") in WATCHED and not cfg.get("events", True):
-                    msg = None
-                else:
-                    msg = message(e, team, titles, hub.ws.cfg["problem"]["name"] or hub.root.name)
-                while msg and not stop.is_set():
+            for msg in plan(items[sent:upto], team, titles, hub.ws.cfg["problem"]["name"] or hub.root.name,
+                            cfg.get("events", True)):
+                while not stop.is_set():
                     status, wait = post(url, msg, opener)
                     if status in (200, 204):
-                        if wait:
-                            stop.wait(wait)
+                        stop.wait(max(wait, spacing))       # well within Discord's rate
                         break
                     if status == 429 or status == 0 or status >= 500:      # Discord says wait, or is away
                         stop.wait(max(wait, 1.0))
                         continue
                     out(f"discord refused a post (HTTP {status}); check the webhook with `ham hub discord`")
                     break
-                with hub.ws.lock():         # keep the place: a restart posts nothing twice
-                    cur = settings(hub.ws)
-                    if cur.get("webhook") == url:
-                        cur["sent"] = n + 1
-                        hub.ws.write_json(path(hub.ws), cur)
                 if stop.is_set():
                     return
+            with hub.ws.lock():             # keep the place: a restart posts nothing twice
+                cur = settings(hub.ws)
+                if cur.get("webhook") == url:
+                    cur["sent"] = upto
+                    hub.ws.write_json(path(hub.ws), cur)
         if once:
             return
         stop.wait(poll)

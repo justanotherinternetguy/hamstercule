@@ -158,6 +158,7 @@ class Hub:
         self.events = Events(self.ws.p("events.jsonl"))
         self.deferred = False                   # `serve` sets this: requests then never commit or push; a
         self.dirty = threading.Event()          # publisher thread does, a moment after a change
+        self.stale = threading.Event()          # a request changed the files: the stepper's next pass is due
         self.sig = None
         try:
             self.gen = int(self.ws.p("gen").read_text())
@@ -366,6 +367,14 @@ class Hub:
             return not others
         return not others or now - rec.get("opened", now) > self.cfg("solo_fallback_minutes") * 60
 
+    def clashes(self, turn, rec) -> bool:
+        """Would this change touch what another change still in flight touches? Then it waits for that one to land,
+        instead of being made on top of something about to move under it. Only tasks that say their scope count."""
+        if rec.get("role") != "worker" or not rec.get("item"):
+            return False
+        mine = (board.descriptor(self.ws, rec["item"]) or {}).get("scope")
+        return bool(mine) and board.overlaps(mine, [p for s in board.busy_scopes(self.ws, turn.board, rec["item"]) for p in s])
+
     def ttl(self, rec) -> int:
         return int(max(self.cfg("lease_floor_minutes"), rec.get("minutes", 0) * self.cfg("lease_slack")) * 60)
 
@@ -506,7 +515,7 @@ class Hub:
             if len(held) >= want or owned >= self.cfg("max_leases"):
                 break
             rec, st = turn.tasks[tid], turn.rounds
-            if turn.open(rec) and self.eligible(st, turn.team, node, tid, rec, now, inline):
+            if turn.open(rec) and self.eligible(st, turn.team, node, tid, rec, now, inline) and not self.clashes(turn, rec):
                 # Two drafts of a round, two drafts to verify: better done by two owners than
                 # by whoever asked first. So a task whose twin this owner already holds is left, for a moment,
                 # to another owner who is around and could take it. The same goes for a check of work that a
@@ -591,7 +600,8 @@ class Hub:
         try:
             near = board.similar(self.ws, st, str(body.get("title", "")))
             tid = board.post(self.ws, st, body.get("title", ""), body.get("body", ""), body.get("kind") or "do",
-                             body.get("check"), body.get("deps") or [], node, approved or auto, now)
+                             body.get("check"), body.get("deps") or [], node, approved or auto, now,
+                             body.get("scope") if isinstance(body.get("scope"), list) else ())
         except HamError as e:
             return {"ok": False, "error": str(e)}
         st["items"][tid]["auto"] = auto
@@ -927,9 +937,8 @@ class Hub:
                 self.dirty.wait()
                 time.sleep(self.cfg("publish_seconds"))
                 self.dirty.clear()
-                try:
-                    with self.ws.lock():
-                        self.commit_state(Turn(self))
+                try:                            # no lock: every file is replaced whole, and `gen` is written
+                    self.commit_state(Turn(self))   # after what it numbers, so a reader never sees it early
                     self.push()
                 except Exception as e:
                     if out:
@@ -938,6 +947,18 @@ class Hub:
                     time.sleep(10)
                     self.dirty.set()
         threading.Thread(target=loop, daemon=True).start()
+
+        def stepper():                  # requests only apply themselves: this advances the run, once per moment
+            while True:
+                self.stale.wait(1)
+                self.stale.clear()
+                try:
+                    self.step()
+                except Exception as e:
+                    if out:
+                        out(f"step failed: {type(e).__name__}: {e}")
+                time.sleep(0.05)        # what arrives meanwhile is taken together in the next pass
+        threading.Thread(target=stepper, daemon=True).start()
 
     def push(self):
         """Send the hub's refs to the shared remote, if they moved. A failure is recorded, not raised: the run
@@ -1123,6 +1144,8 @@ class Hub:
         envelopes = list(envelopes)
         if not envelopes and self.served_elsewhere():   # a command beside a serving hub has changed the files;
             return []                                   # the hub that serves steps, checks and publishes, once
+        if envelopes and self.deferred:                 # a serving hub: answer, and let the stepper do the rest
+            return self.answer(envelopes, now)
         replies = {}
         team = None
         for env in envelopes:                   # bring in submitted commits first, outside the lock
@@ -1164,6 +1187,57 @@ class Hub:
                 self.version += 1
                 self.changed.notify_all()
         return [replies[i] for i in range(len(envelopes))]
+
+    def answer(self, envelopes, now) -> list:
+        """A request to a serving hub: apply it, grant what is open, save, and leave advancing the run (the
+        board's and the round's steps, the next generation, publishing) to the stepper thread, which does it once
+        for every request that arrived since its last pass. With many agents this is the difference between one
+        state pass per request and one per moment."""
+        team = None
+        for env in envelopes:                           # bring in submitted commits first, outside the lock
+            sha = (env.get("body") or {}).get("sha")
+            if env.get("type") == "submit" and sha and rev(self.root, sha) is None:
+                team = team or self.team()
+                if env.get("node") in team["members"]:
+                    self.fetch_from(team, env["node"])
+        with self.ws.lock():
+            turn = Turn(self)
+            self.expire(turn, now)
+            replies = [self.apply(turn, env, now) for env in envelopes]
+            turn.save()
+            pending = self.gen + 1                      # the next generation the stepper publishes has these in it
+        for env, reply in zip(envelopes, replies):
+            if env.get("type") == "want" and reply.get("ok"):
+                reply["gen"] = pending
+        self.stale.set()
+        return replies
+
+    def step(self, now=None) -> bool:
+        """The stepper's pass: advance the run, settle it into a generation, and tell the publisher and anyone
+        waiting. Returns whether anything visible changed."""
+        now = self.clock() if now is None else now
+        self.advance(now)
+        with self.ws.lock():
+            turn = Turn(self)
+            changed = self.settle(turn)
+        if changed:
+            self.dirty.set()
+            with self.changed:
+                self.version += 1
+                self.changed.notify_all()
+        return changed
+
+    def snapshot(self):
+        """The run as waiting agents see it, built once per change and shared by all of them: a read, never
+        saved."""
+        with self.changed:
+            version = self.version
+        hit = getattr(self, "_snap", None)
+        if hit and hit[0] == version:
+            return hit[1]
+        turn = Turn(self)
+        self._snap = (version, turn)
+        return turn
 
     def cycle(self, now=None, push=True) -> dict:
         """One pass with nothing to apply: expire leases, advance, publish. What the clock does to a run."""

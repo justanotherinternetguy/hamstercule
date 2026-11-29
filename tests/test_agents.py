@@ -409,8 +409,8 @@ class Discord(unittest.TestCase):
         self.assertTrue(alice.progress(task["id"], "Plan: add mul() beside add(); check.py covers it. @everyone",
                                        milestone=True)["ok"])
         fake = self.Fake(busy=1)
-        discord.relay(t.hub, threading.Event(), out=lambda *a: None, opener=fake, once=True)
-        bodies = [m["embeds"][0] for m in fake.got]
+        discord.relay(t.hub, threading.Event(), out=lambda *a: None, opener=fake, once=True, spacing=0)
+        bodies = [b for m in fake.got for b in m["embeds"]]
         said = [b for b in bodies if b.get("title", "").startswith(task["id"])]
         self.assertEqual(len(said), 1)
         self.assertEqual(said[0]["title"], f"{task['id']} · add mul()")
@@ -421,12 +421,23 @@ class Discord(unittest.TestCase):
         self.assertTrue(all(m["username"].startswith("Hamstercule · ") for m in fake.got))  # which run it is from
         self.assertTrue(any("taken by alice" in b.get("description", "") for b in bodies))   # and the run's moments
         again = self.Fake()
-        discord.relay(t.hub, threading.Event(), out=lambda *a: None, opener=again, once=True)
+        discord.relay(t.hub, threading.Event(), out=lambda *a: None, opener=again, once=True, spacing=0)
         self.assertEqual(again.got, [])                         # a restarted relay posts nothing twice
         published = subprocess.run(["git", "-C", str(t.remote), "ls-tree", "-r", "--name-only", "ham/state"],
                                    capture_output=True, text=True).stdout
         self.assertNotIn("discord", published)                  # the webhook never leaves the hub machine
         self.assertNotIn(self.URL, (t.ws.p("events.jsonl")).read_text())
+
+    def test_a_busy_run_is_summed_up_not_posted_event_by_event(self):
+        from hamstercule import discord
+        evs = [{"event": "leased", "task": f"T{i:03}.do", "node": "a", "t": 1} for i in range(40)]
+        evs += [{"event": "task_failed", "task": "T007.do", "problems": ["x"], "t": 1},
+                {"event": "progress", "task": "T001.do", "node": "a", "text": "found it", "t": 1}]
+        msgs = discord.plan(evs, {"members": {}}, {}, "santa")
+        embeds = [e for m in msgs for e in m["embeds"]]
+        self.assertEqual(len(msgs), 1)                          # one post, not forty-two
+        self.assertEqual(len(embeds), 3)                        # the failure, the update, and a summary
+        self.assertIn("40 taken", next(e["description"] for e in embeds if e.get("title", "").endswith("happened")))
 
     def test_progress_is_capped_per_owner_and_kept_as_the_tasks_latest_note(self):
         t = self.team()

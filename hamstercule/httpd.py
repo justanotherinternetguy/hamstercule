@@ -326,7 +326,7 @@ def make_handler(hub):
                         if hub.version == seen:
                             hub.changed.wait(wait)
                         version = hub.version
-                    turn, now = Turn(hub), hub.clock()       # a read: nothing is saved
+                    turn, now = hub.snapshot(), hub.clock()  # one shared read per change, for every waiter
                     return self.reply(200, {
                         "version": version, "status": turn.status(),
                         "open": [t for t, r in turn.tasks.items() if r["state"] == "open"
@@ -401,6 +401,12 @@ def make_handler(hub):
     return Handler
 
 
+class Server(ThreadingHTTPServer):
+    """Many agents connect at once: the default backlog of 5 resets the rest."""
+    request_queue_size = 512
+    daemon_threads = True
+
+
 def serve(hub, host="127.0.0.1", port=8790, every=None, out=None):
     """Serve the hub. Requests drive everything; a tick every `every` seconds lets the clock act too (leases run
     out, a silent node is noticed). Blocks until interrupted."""
@@ -412,8 +418,7 @@ def serve(hub, host="127.0.0.1", port=8790, every=None, out=None):
         (out or print)(f"note: listening on {host}, so the hub cannot know who is calling and takes each agent's word "
                        "for its owner. Behind `tailscale serve`, listen on 127.0.0.1 and owners are the callers' "
                        "Tailscale logins.")
-    server = ThreadingHTTPServer((host, port), make_handler(hub))
-    server.daemon_threads = True
+    server = Server((host, port), make_handler(hub))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     hub.start_publisher(out)            # requests write files; this thread commits and pushes a moment later
     from . import discord
@@ -433,6 +438,7 @@ def serve(hub, host="127.0.0.1", port=8790, every=None, out=None):
             with hub.changed:
                 hub.changed.wait(2)
     threading.Thread(target=worker, daemon=True).start()
+
     out(f"hub for {hub.ws.cfg['problem']['name'] or hub.root.name}: http://{host}:{server.server_address[1]}/ "
         f"(clock tick every {every}s)")
     stop = threading.Event()

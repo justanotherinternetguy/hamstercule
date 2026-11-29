@@ -7,6 +7,7 @@ import glob
 import hashlib
 import json
 import os
+import pickle
 import re
 import threading
 import time
@@ -15,7 +16,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 WS = ".hamstercule"
-_GUARD = threading.RLock()  # one mutator at a time per process; flock extends that across processes
+_GUARD = threading.RLock()
+_FILES: dict = {}           # path -> ((mtime_ns, size), a pickled copy of what the file holds)  # one mutator at a time per process; flock extends that across processes
 
 DEFAULTS = {
     "problem": {"name": "", "mode": "max"},
@@ -31,12 +33,12 @@ DEFAULTS = {
     "team": {"remote": "origin", "lease_slack": 2.0, "lease_floor_minutes": 30, "max_expiries": 3,
              "solo_fallback_minutes": 30, "unclaimed_halt_hours": 48, "max_file_mb": 20, "poll_seconds": 30,
              "setup_cmd": "", "token_days": 30, "beat_minutes": 15, "messages_per_hour": 30, "max_leases": 4,
-             "public_status": False, "publish_seconds": 2, "spread_seconds": 15,
+             "public_status": False, "publish_seconds": 0.5, "spread_seconds": 15,
              "progress_per_hour": 40, "allow_unverified": False},
     "board": {"do_minutes": 45, "research_minutes": 30, "review_minutes": 20, "retries": 2,
               "check_timeout": 900, "checks": {}, "proposals_per_day": 6, "max_open": 8, "triage": True,
               "min_ready": 2, "triage_minutes": 30, "triage_max": 5, "max_rework": 3, "review": "unchecked",
-              "intake": False, "intake_max": 10},
+              "intake": False, "intake_max": 10, "batch": 8},
     "runner": {"wrap": ""},
     "scout": {"every_hours": 24, "topics": [], "x_accounts": [], "subreddits": [], "max_finds": 5, "since_days": 14},
     "drive": {"claude": "claude", "args": ["--permission-mode", "acceptEdits"], "task_timeout": 10800},
@@ -167,18 +169,47 @@ class Workspace:
 
     @staticmethod
     def read_json(path, default=None):
+        """A JSON file, parsed. A hub reads the same few files on every request: while a file is unchanged on
+        disk (same modification time and size), it comes from a snapshot in memory instead, as a fresh copy the
+        caller may change."""
+        path = str(path)
         try:
-            return json.loads(Path(path).read_text())
+            st = os.stat(path)
+        except OSError:
+            return default
+        hit = _FILES.get(path)
+        if hit and hit[0] == (st.st_mtime_ns, st.st_size):
+            return pickle.loads(hit[1])
+        try:
+            obj = json.loads(Path(path).read_text())
         except (OSError, ValueError):
             return default
+        _FILES[path] = ((st.st_mtime_ns, st.st_size), pickle.dumps(obj, pickle.HIGHEST_PROTOCOL))
+        return obj
 
     @staticmethod
     def write_json(path, obj):
+        """Write a JSON file, unless it would say exactly what it says already."""
+        snap = pickle.dumps(obj, pickle.HIGHEST_PROTOCOL)
+        key = str(path)
+        hit = _FILES.get(key)
+        if hit and hit[1] == snap:
+            try:
+                st = os.stat(key)
+                if hit[0] == (st.st_mtime_ns, st.st_size):
+                    return
+            except OSError:
+                pass
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name(path.name + ".tmp")
-        tmp.write_text(json.dumps(obj, indent=1, ensure_ascii=False) + "\n")
+        # Indented JSON goes through Python's slow pure-Python encoder: the big files a hub rewrites on every request
+        # (the lease table, the run's state, the roster) are written compactly, which uses the C one.
+        big = len(snap) > 32_768
+        tmp.write_text((json.dumps(obj, ensure_ascii=False) if big else json.dumps(obj, indent=1, ensure_ascii=False)) + "\n")
         os.replace(tmp, path)
+        st = os.stat(path)
+        _FILES[key] = ((st.st_mtime_ns, st.st_size), snap)
 
     @staticmethod
     def write_text(path, text):

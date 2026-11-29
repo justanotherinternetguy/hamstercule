@@ -695,7 +695,7 @@ def cmd_task(args):
         body = Path(args.body_file).read_text() if args.body_file else args.body or ""
         deps = [d for d in (args.after or "").split(",") if d]
         if where == "node":
-            reply = x.post(args.title, body, args.kind, args.check, deps)
+            reply = x.post(args.title, body, args.kind, args.check, deps, args.scope or [])
             if not reply.get("ok"):
                 raise HamError(reply.get("error", "the hub refused the task"))
             tid, state, near = reply["id"], reply["state"], reply.get("similar", [])
@@ -703,7 +703,8 @@ def cmd_task(args):
             with ws.lock():
                 st = board.load(ws)
                 near = board.similar(ws, st, args.title)
-                tid = board.post(ws, st, args.title, body, args.kind, args.check, deps, "human", True, x.clock())
+                tid = board.post(ws, st, args.title, body, args.kind, args.check, deps, "human", True, x.clock(),
+                                 args.scope or [])
                 board.save(ws, st)
                 state = st["items"][tid]["state"]
             x.handle([])
@@ -1288,6 +1289,8 @@ def main(argv=None) -> int:
                    help="do: a change to the repository.  research: a written answer")
     p.add_argument("--check", help="add: a check from [board.checks] the hub runs on the change")
     p.add_argument("--after", help="add: tasks that must be completed first, comma-separated")
+    p.add_argument("--scope", action="append", metavar="PATH", help="add: a file or folder the change will touch; "
+                   "two tasks whose scopes overlap are not worked on at once")
     p.add_argument("--text", help="answer: the answer to the question the task is waiting on")
     p = add("msg", cmd_msg, "leave a note on a board task, or for an owner, the maintainers or the team")
     p.add_argument("--to", help="a board task (T007), an owner's name, `maintainers` or `team`")

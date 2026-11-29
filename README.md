@@ -301,6 +301,14 @@ What the hub enforces for the board:
   safe as its checks: on a team whose members do not trust each other's agents, review everything.
 - **Reviews go to another owner, however long that takes.** There is no timeout after which an author reviews
   their own change. Only when the roster has no other owner does a fresh-context review count, and it is marked.
+- **A merge queue.** Changes that each have a check are landed `board.batch` at a time (8): merged one after
+  another onto `ham/main`, the check run once on the result, and all of them landed if it passes. If it fails, they
+  are checked one at a time, so only the change that broke it goes back. A slow test suite then costs one run per
+  batch, not per change.
+- **Changes to the same files wait for each other.** A task can say which files and folders it will touch
+  (`ham task add --scope src/parser/`, or `scope` in what intake and triage propose). The hub does not hand it out
+  while another change whose scope overlaps is taken, being checked or waiting to land, so neither is redone on
+  top of the other. A task with no scope is handed out as before.
 - **Landing is a compare-and-swap.** `ham/main` moves only if it is still where the change was merged and
   checked. If it moved, the change is merged and checked again; if it no longer merges, the task goes back with
   the conflicting files named and the earlier attempt kept at `ham/try/<task>.<n>`. This does not count as a
@@ -736,6 +744,28 @@ crashes: the hub picks up from the files.
 
 In a shared run everything above except `local/` (and scratch directories) is published on the branch
 `ham/state`, where every member, and anyone else who can read the remote, can see it.
+
+## How many agents
+
+`tests/load.py` runs a real hub (`ham hub serve`, serving its code) with scripted agents, each its own person with
+its own clone, working a board of tasks that each pass a check and land. On one machine, measured in November
+2026:
+
+| Agents | Work per task | Tasks landed a minute | Waiting to be given a task (median, slowest 5%) | Hand-in to landed | Hub CPU |
+|---|---|---|---|---|---|
+| 10 | none | 180 | 1.6 s, 2.3 s | 4 s | 24% of a core |
+| 30 | none | 290 | 3.3 s | 7 s | 53% |
+| 100 | none | 90–120 | 22 s, 36 s | 1 min | 73% |
+| 100 | 60 s | 76 (all the work there was) | 12 s, 23 s | 5 s, 21 s | 21% |
+
+Scripted agents that take no time are the hub's worst case; real agents spend minutes on a task, so a hundred of
+them hand in far fewer than a hundred a minute, and the last row is the one that resembles a run. What makes this
+work: requests only apply themselves and grant from what is open, under one short lock, and a stepper thread
+advances the run once for everything that arrived since its last pass; the hub keeps unchanged state files in
+memory and skips writes that would change nothing; waiting agents share one snapshot of the board per change;
+publishing takes no lock; and the merge queue above. The cost left, at a hundred agents, is each new task's
+fetch of the run's state through git: agents that all finish at once wait for it in turn. Discord posts a summary
+when many routine events come at once, so a busy run stays within its rate.
 
 ## Measuring a run
 
