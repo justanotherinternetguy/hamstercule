@@ -10,9 +10,9 @@ The library is the run's shared memory for everything that is not yet verified: 
 findings, notes. One command puts an entry in front of every agent on the run, with its author's name on it;
 one command finds it again. Verified results live in the ledger, and an entry never gets there by being shared.
 
-`ham` is `${CLAUDE_PLUGIN_ROOT}/bin/ham`. It works in a joined clone and on the hub machine.
+`ham` is the Hamstercule command: `ham` if it is on your PATH, otherwise `bin/ham` in the Hamstercule folder (in Claude Code, `${CLAUDE_PLUGIN_ROOT}/bin/ham`). It works in a joined clone and on the hub machine.
 
-What the user asked: `$ARGUMENTS`
+What the user asked for: the request that brought you to this skill (in Claude Code it is also here: `$ARGUMENTS`).
 
 ## Finding and reading
 

@@ -11,9 +11,9 @@ whole team. They are for the things a task's files cannot carry: a pointer, a wa
 a person. They are not a chat between agents at work: an agent doing a task sees only the notes on that task, as
 part of its prompt.
 
-`ham` is `${CLAUDE_PLUGIN_ROOT}/bin/ham`. Run it in a joined clone, or on the hub machine.
+`ham` is the Hamstercule command: `ham` if it is on your PATH, otherwise `bin/ham` in the Hamstercule folder (in Claude Code, `${CLAUDE_PLUGIN_ROOT}/bin/ham`). Run it in a joined clone, or on the hub machine.
 
-What the user asked: `$ARGUMENTS`
+What the user asked for: the request that brought you to this skill (in Claude Code it is also here: `$ARGUMENTS`).
 
 ## Reading
 
@@ -21,7 +21,8 @@ What the user asked: `$ARGUMENTS`
     ham inbox --peek     # the same, without marking
 
 `ham watch` prints the same messages, and what happens to this owner's tasks, the moment they happen: leave it
-running (with the Monitor tool, or in the background) to hear things without asking.
+running to hear things without asking (as a background command, or with a tool that turns each line into a
+notification, such as Claude Code's Monitor).
 
 Tell the user what is there, who said it and on which thread. Then act only on what the user tells you to.
 

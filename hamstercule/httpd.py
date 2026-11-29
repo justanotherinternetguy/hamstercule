@@ -275,6 +275,8 @@ def serve(hub, host="127.0.0.1", port=8790, every=None, out=None):
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()
     hub.start_publisher(out)            # requests write files; this thread commits and pushes a moment later
+    from . import discord
+    discord.start(hub, out)             # the run's events to its Discord channel, when it has a webhook
     hub.inline = False                  # merging, checking and landing board tasks gets a thread of its own:
 
     def worker():                       # a check can take minutes and no request should wait for it

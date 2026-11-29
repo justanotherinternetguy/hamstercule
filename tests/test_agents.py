@@ -9,6 +9,7 @@ import threading
 import time
 import unittest
 import unittest.mock
+import urllib.error
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -356,3 +357,212 @@ class Web(unittest.TestCase):
         challenge = b'<div class="anomaly-modal">Unfortunately, bots use DuckDuckGo too.</div>'
         with self.assertRaisesRegex(HamError, "BRAVE_API_KEY"):
             web.search("bins", environ={}, get=lambda url: (202, "text/html", challenge))
+
+
+class Discord(unittest.TestCase):
+    URL = "https://discord.com/api/webhooks/123/abc-DEF_9"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def team(self):
+        from test_board import BoardTeam
+        t = BoardTeam(self.tmp.name)
+        self.addCleanup(t.close)
+        return t
+
+    class Fake:
+        """Discord's webhook endpoint: records each message, and can ask for a wait once."""
+        def __init__(self, busy=0):
+            self.got, self.busy = [], busy
+
+        def __call__(self, req, timeout=None):
+            import io
+            if self.busy:
+                self.busy -= 1
+                raise urllib.error.HTTPError(req.full_url, 429, "slow down", {}, io.BytesIO(b'{"retry_after": 0.01}'))
+            self.got.append(json.loads(req.data))
+
+            class R:
+                status, headers = 204, {}
+
+                def __enter__(s):
+                    return s
+
+                def __exit__(s, *a):
+                    return False
+            return R()
+
+    def test_an_agent_posts_where_its_task_stands_and_the_hub_relays_it_to_the_channel(self):
+        from hamstercule import discord
+        t = self.team()
+        alice = t.nodes["alice"]
+        with self.assertRaisesRegex(HamError, "not a Discord webhook"):
+            discord.configure(t.ws, url="https://example.com/hook")
+        discord.configure(t.ws, url=self.URL)
+        self.assertEqual(oct(os.stat(discord.path(t.ws)).st_mode & 0o777), "0o600")
+        tid = t.post("add mul()", body="mul(a, b) next to add.", kind="do", check="tests")
+        t.hub.cycle(now=t.clock)
+        (task,) = alice.next(1)["tasks"]
+        self.assertFalse(t.nodes["bob"].progress(task["id"], "not mine")["ok"])     # only the holder speaks for a task
+        self.assertTrue(alice.progress(task["id"], "Plan: add mul() beside add(); check.py covers it. @everyone",
+                                       milestone=True)["ok"])
+        fake = self.Fake(busy=1)
+        discord.relay(t.hub, threading.Event(), out=lambda *a: None, opener=fake, once=True)
+        bodies = [m["embeds"][0] for m in fake.got]
+        said = [b for b in bodies if b.get("title", "").startswith(task["id"])]
+        self.assertEqual(len(said), 1)
+        self.assertEqual(said[0]["title"], f"{task['id']} · add mul()")
+        self.assertIn("Plan: add mul()", said[0]["description"])
+        self.assertTrue(said[0]["author"]["name"].startswith("alice"))
+        self.assertIn("milestone", said[0]["footer"]["text"])
+        self.assertTrue(all(m["allowed_mentions"] == {"parse": []} for m in fake.got))  # nobody pings the channel
+        self.assertTrue(any("taken by alice" in b.get("description", "") for b in bodies))   # and the run's moments
+        again = self.Fake()
+        discord.relay(t.hub, threading.Event(), out=lambda *a: None, opener=again, once=True)
+        self.assertEqual(again.got, [])                         # a restarted relay posts nothing twice
+        published = subprocess.run(["git", "-C", str(t.remote), "ls-tree", "-r", "--name-only", "ham/state"],
+                                   capture_output=True, text=True).stdout
+        self.assertNotIn("discord", published)                  # the webhook never leaves the hub machine
+        self.assertNotIn(self.URL, (t.ws.p("events.jsonl")).read_text())
+
+    def test_progress_is_capped_per_owner_and_kept_as_the_tasks_latest_note(self):
+        t = self.team()
+        alice = t.nodes["alice"]
+        t.post("add mul()", kind="research")
+        t.hub.cycle(now=t.clock)
+        (task,) = alice.next(1)["tasks"]
+        alice.beat(task["id"])                                  # a working node beats; the update is its note
+        self.assertTrue(alice.progress(task["id"], "Read calc.py; add is two lines.")["ok"])
+        self.assertEqual(t.hub.live()[task["id"]]["note"], "Read calc.py; add is two lines.")
+        self.assertIn("at most", alice.progress(task["id"], "x" * 2000)["error"])
+        for _ in range(39):
+            alice.progress(task["id"], "again")
+        self.assertIn("limit of this run", alice.progress(task["id"], "once more")["error"])
+
+
+class Adopt(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name) / "proj"
+        self.root.mkdir()
+
+    def commit(self, files):
+        for name, text in files.items():
+            f = self.root / name
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(text)
+        for a in (["init", "-q"], ["add", "-A"], ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "x"]):
+            subprocess.run(["git", *a], cwd=self.root, check=True, capture_output=True)
+
+    def test_what_a_project_is_and_how_it_is_checked_is_read_from_its_files(self):
+        from hamstercule import adopt
+        self.commit({"README.md": "# Thing\n\n![badge](x)\n\nThing turns photos into colouring books, one page per photo.\n",
+                     "package.json": json.dumps({"name": "thing", "scripts": {"test": "vitest run", "lint": "eslint .",
+                                                                             "typecheck": "tsc --noEmit"}}),
+                     "pnpm-lock.yaml": "", "src/index.ts": "export {}\n"})
+        (self.root / "node_modules").mkdir()
+        got = adopt.detect(self.root)
+        self.assertEqual((got["name"], got["summary"]), ("thing", "Thing turns photos into colouring books, one page per photo."))
+        self.assertEqual(got["checks"], {"tests": "pnpm run test", "lint": "pnpm run lint", "typecheck": "pnpm run typecheck"})
+        self.assertEqual(got["links"], ["node_modules"])
+        self.assertEqual(adopt.detect(self.root / "src")["checks"], {})     # nothing to go on: no checks invented
+
+    @unittest.skipUnless(BWRAP, "needs a working bubblewrap")
+    def test_adopting_keeps_the_checks_that_pass_and_turns_on_the_intake(self):
+        from hamstercule import adopt, board, engine
+        from hamstercule.ws import Workspace
+        self.commit({"README.md": "# calc\n\nA tiny calculator that adds numbers and will one day multiply them.\n",
+                     "calc.py": "def add(a, b):\n    return a + b\n",
+                     "tests/test_calc.py": "import unittest\nimport calc\n\nclass T(unittest.TestCase):\n"
+                                           "    def test_add(self):\n        self.assertEqual(calc.add(2, 3), 5)\n"})
+        lines = []
+        found = adopt.adopt(self.root, extra_checks=["broken=python3 -c 'raise SystemExit(3)'"], out=lines.append)
+        self.assertEqual(found["kept"], {"tests": "python3 -m unittest discover -q -s tests"})
+        self.assertEqual(found["dropped"]["broken"]["reason"], "fails on the project as it is")
+        ws = Workspace(self.root)
+        self.assertEqual(ws.cfg["board"]["checks"], found["kept"])
+        self.assertTrue(ws.cfg["board"]["intake"])
+        self.assertIn("--unshare-net", ws.cfg["runner"]["wrap"])
+        self.assertIn("A tiny calculator", ws.p("problem.md").read_text())
+        self.assertFalse(ws.tampered())                          # frozen as written
+        self.assertIn(".hamstercule/", (self.root / ".git" / "info" / "exclude").read_text())
+        with self.assertRaisesRegex(HamError, "already has a run"):
+            adopt.adopt(self.root, out=lines.append)
+        st = board.load(ws)
+        board.step(ws, st, 100)
+        (item,) = st["items"]
+        self.assertEqual(board.descriptor(ws, item)["kind"], "intake")
+        board.step(ws, st, 200)
+        self.assertEqual(len(st["items"]), 1)                    # once only
+
+    def test_an_intake_is_checked_before_anything_reaches_the_board(self):
+        from hamstercule import board, engine
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        ws = engine.init(self.root, "p", "none", "")
+        out = self.root / "intake.json"
+        t = type("T", (), {"outputs": {"intake": out}})()
+        out.write_text(json.dumps({"overview": "short", "library": [{"title": "x", "summary": "too short"}],
+                                   "tasks": [{"title": "a", "body": "b" * 50, "after": [0], "source": 4}]}))
+        errs = " ".join(board.check_intake(ws, {}, t))
+        for said in ("overview: at least", "library[0].summary", "tasks[0].after", "tasks[0].source"):
+            self.assertIn(said, errs)
+
+
+class Integrations(unittest.TestCase):
+    def setUp(self):
+        self.home = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.home, True)
+        patch = unittest.mock.patch.dict(os.environ, {"HOME": str(self.home)})
+        patch.start()
+        self.addCleanup(patch.stop)
+        for k in ("CODEX_HOME", "CLAUDE_CONFIG_DIR", "PI_CODING_AGENT_DIR", "HERMES_HOME", "QWEN_HOME"):
+            os.environ.pop(k, None)
+
+    def test_every_skill_reads_the_same_in_any_program(self):
+        from hamstercule import integrations
+        for src in sorted(integrations.SKILLS.glob("*/SKILL.md")):
+            text = src.read_text()
+            self.assertNotIn("subagent_type", text.replace('`subagent_type: "general-purpose"`', ""), src)
+            out = integrations.render(text, Path("/opt/ham/bin/ham"))
+            name = src.parent.name
+            self.assertIn(f"name: hamstercule-{name}\n", out)
+            for gone in ("${CLAUDE_PLUGIN_ROOT}", "$ARGUMENTS", "argument-hint", "hamstercule:"):
+                self.assertNotIn(gone, out, f"{name}: {gone}")
+            self.assertIn("`/opt/ham/bin/ham` (or `ham`, if that is on your PATH)", out)
+
+    def test_skills_go_where_each_program_looks_and_come_out_again(self):
+        from hamstercule import integrations
+        mine = self.home / ".agents" / "skills" / "hamstercule-work"
+        mine.mkdir(parents=True)
+        (mine / "SKILL.md").write_text("someone else's")            # not ours: left alone
+        lines = []
+        done = integrations.install_skills(["codex", "cursor", "pi", "agy"], out=lines.append)
+        self.assertEqual(sorted(done), sorted(str(self.home / d) for d in (".agents/skills", ".pi/agent/skills",
+                                                                             ".gemini/config/skills")))
+        self.assertEqual((mine / "SKILL.md").read_text(), "someone else's")
+        self.assertIn("left alone", lines[0])
+        self.assertTrue((self.home / ".pi/agent/skills/hamstercule-adopt/SKILL.md").exists())
+        gone = integrations.remove_skills()
+        self.assertTrue(gone and not (self.home / ".pi/agent/skills/hamstercule-adopt").exists())
+        self.assertTrue(mine.exists())
+
+    def test_the_notes_hook_is_added_beside_what_is_there_and_taken_out_again(self):
+        from hamstercule import integrations
+        codex = self.home / ".codex" / "hooks.json"
+        codex.parent.mkdir()
+        codex.write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "mine.sh"}]}]}}))
+        self.assertTrue(integrations.install_hook("codex")[1])
+        self.assertFalse(integrations.install_hook("codex")[1])     # once
+        d = json.loads(codex.read_text())
+        self.assertEqual(d["hooks"]["SessionStart"][0]["hooks"][0]["command"], "mine.sh")
+        self.assertIn("ham-hook", d["hooks"]["PostToolUse"][0]["hooks"][0]["command"])
+        integrations.install_hook("gemini")
+        g = json.loads((self.home / ".gemini" / "settings.json").read_text())
+        self.assertTrue(g["hooks"]["AfterTool"][0]["hooks"][0]["command"].endswith("ham-hook\" --event AfterTool"))
+        self.assertTrue(integrations.remove_hook("codex"))
+        self.assertEqual(json.loads(codex.read_text())["hooks"]["PostToolUse"], [])
+        with self.assertRaisesRegex(HamError, "ham notes"):
+            integrations.install_hook("pi")

@@ -48,6 +48,10 @@ TOOLS = [
                   "research). Returns each task you now hold with its full instructions. Tasks that change code "
                   "are not offered here: they need a clone of the project and the `ham` client.",
      S(n={"type": "integer", "minimum": 1, "maximum": 4, "description": "how many to hold at once (default 1)"})),
+    ("progress", "Tell the team where a task you hold stands: what you did, what you found, what is next, in a "
+                 "few sentences. Post at milestones (a plan, a result, a dead end, ready to hand in), not at every "
+                 "step; it goes to the run's Discord channel.",
+     need(S(task=STR, text=STR, milestone={"type": "boolean"}), "task", "text")),
     ("task_submit", "Hand in a task you hold. `output` is the complete content of the task's output file: for a "
                     "review, the verdict as a JSON object in a string; for a research task, the answer in "
                     "Markdown. It is validated first; if it is refused, fix it and call again.",
@@ -259,6 +263,12 @@ def tool_task_next(hub, member, n=1):
         out.append({"task": lease["task"], "role": rec["role"], "until": lease["until"],
                     "instructions": board.inline_prompt(hub.ws, st, t)})
     return {"tasks": out, "note": reply.get("reason") or ("" if out else "nothing text-only is open to you right now")}
+
+
+def tool_progress(hub, member, task, text, milestone=False):
+    _, rec = _held(hub, member, task)
+    _send(hub, member, "progress", {"task": task, "lease": rec["lease"], "text": text, "milestone": milestone})
+    return {"posted": True}
 
 
 def tool_task_submit(hub, member, task, output):

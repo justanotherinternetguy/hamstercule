@@ -159,6 +159,18 @@ def act(sidecar, scenario=None):
                                                 "source": e["id"]} for e in todo], "notes": "one task per open entry"}
         jdump(out["plan"], plan)
 
+    elif role == "intake":
+        jdump(out["intake"], sc.get("intake") or {
+            "overview": "# The project\n\n" + FILLER * 2,
+            "library": [{"kind": "problem", "title": "add() has no tests for negative numbers",
+                         "summary": "calc.py:1 add() is only tested on positives (tests/test_calc.py)"},
+                        {"kind": "idea", "title": "a mul() beside add()", "summary": "README asks for multiplication next"}],
+            "tasks": [{"title": "Test add() on negative numbers", "kind": "do", "check": next(iter(t["ctx"].get("checks", [])), None),
+                       "body": "tests/test_calc.py covers add() for negative and mixed-sign operands, and passes.", "source": 0},
+                      {"title": "Add mul(a, b)", "kind": "do", "after": [0], "source": 1,
+                       "body": "calc.mul(a, b) returns a * b; tests/test_calc.py covers it; README mentions it."}],
+            "notes": "scripted"})
+
     elif role == "scout":
         jdump(out["finds"], sc.get("scout") or {"finds": [], "searched": [{"command": "rsrc hn search x", "items": 0}],
                                                 "notes": "nothing new"})

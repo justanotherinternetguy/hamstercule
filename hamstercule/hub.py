@@ -96,6 +96,8 @@ def log_line(e) -> str | None:
         "step_failed": f"ERROR in {e.get('flow')}: {e.get('error')} (the hub goes on; this needs a person)",
         "push_failed": f"cannot push to the shared remote: {e.get('error', '')}"[:300],
         "shared": f"{who} shared {e.get('what')} {e.get('id')}: {e.get('title')}",
+        "progress": f"{task} {who}: {str(e.get('text', ''))[:300]}",
+        "intaken": f"{task}: {who} read the project and put {len(e.get('made', []))} task(s) on the board",
     }.get(k)
     return f"{time.strftime('%H:%M:%S', time.localtime(e.get('t', 0)))} {said}" if said else None
 
@@ -249,7 +251,7 @@ class Hub:
     @staticmethod
     def text_only(rec) -> bool:
         """A task whose whole output is text the hub can take in a call: no clone, evaluator or data needed."""
-        return not rec.get("code") and "item" in rec and rec.get("role") not in ("steward", "scout")
+        return not rec.get("code") and "item" in rec and rec.get("role") not in ("steward", "scout", "intake")
 
     def eligible(self, st, team, node, tid, rec, now, inline=False) -> bool:
         """May this node be given this task now? A member without a clone has no evaluator to qualify with: it
@@ -560,6 +562,39 @@ class Hub:
                               "note": str(body.get("note") or old.get("note") or "")[:500]}
         self.ws.write_json(self.ws.p("local", "live.json"), live)
         return {"ok": True, "until": until, "every": self.cfg("beat_minutes") * 20}
+
+    def on_progress(self, turn, node, body, now):
+        """A working agent says where its task stands: what it did, what it found, what is next. Recorded as an
+        event (the team's Discord channel gets it, when the hub has a webhook) and kept as the task's latest note
+        for whoever takes it next. It changes nothing else."""
+        tid = body.get("task")
+        rec = turn.tasks.get(tid)
+        if not rec or rec["state"] != "leased" or rec["node"] != node or rec["lease"] != body.get("lease"):
+            return {"ok": False, "error": "you do not hold that task any more"}
+        text = " ".join(str(body.get("text") or "").split()) if not body.get("keep_lines") else str(body.get("text") or "").strip()
+        if not text:
+            return {"ok": False, "error": "say what you did, what you found or what is next"}
+        from .discord import PROGRESS_MAX
+        if len(text) > PROGRESS_MAX:
+            return {"ok": False, "error": f"a progress update is at most {PROGRESS_MAX} characters: the headline, not the report"}
+        owner = self.owner(turn.team, node)
+        path = self.ws.p("local", "progress_rate.json")
+        rate = self.ws.read_json(path, {})
+        recent = [t for t in rate.get(owner, []) if t > now - 3600]
+        if len(recent) >= self.cfg("progress_per_hour"):
+            return {"ok": False, "error": f"{owner}'s agents have posted {len(recent)} updates in the last hour, the "
+                                          "limit of this run: post at milestones, not at every step"}
+        rate[owner] = recent + [now]
+        self.ws.write_json(path, rate)
+        item = rec.get("item")
+        title = (board.descriptor(self.ws, item) or {}).get("title") if item else None
+        self.ws.event("progress", node=node, owner=owner, task=tid, role=rec.get("role"), title=title, text=text,
+                      milestone=bool(body.get("milestone")))
+        live = self.live()
+        if (live.get(tid) or {}).get("lease") == rec["lease"]:
+            live[tid]["note"] = text[:500]
+            self.ws.write_json(self.ws.p("local", "live.json"), live)
+        return {"ok": True}
 
     def on_approach(self, turn, node, body, now):
         """A prover says which approach it is about to take. The first prover of a round to name one has it."""

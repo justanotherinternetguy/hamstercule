@@ -24,6 +24,7 @@ their invitation. If the run is `done` or `halted`, tell the user what it says a
    into this one: open a new conversation for each task if your tool lets you, and otherwise set aside everything
    you did before. The run's checks assume that every task was done by an agent that knew only its prompt.
    A board task's prompt file tells you how to read the notes other members leave on it while you work.
+   Post where it stands at milestones, as its prompt file says: `ham progress <task id> "<a few sentences>"`.
 4. When the prompt file's last step (`ham check <task id>`) prints OK, run `ham work submit <task id>`.
    - `submitted`: done.
    - `not submitted: output is not valid yet`: the problems are now at the end of the task's prompt file. Read

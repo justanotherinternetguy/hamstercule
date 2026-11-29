@@ -10,10 +10,10 @@ Hamstercule runs rounds of independent provers and adversarial verifiers and kee
 ledger. Its guarantees rest on three things you fix now: a complete problem statement, an evaluator no agent can
 change, and a baseline scored by that evaluator. Take care here; every later agent trusts this setup blindly.
 
-`ham` is `${CLAUDE_PLUGIN_ROOT}/bin/ham`. Two worked examples are in `${CLAUDE_PLUGIN_ROOT}/examples/`: a toy
+`ham` is the Hamstercule command: `ham` if it is on your PATH, otherwise `bin/ham` in the Hamstercule folder (in Claude Code, `${CLAUDE_PLUGIN_ROOT}/bin/ham`). Two worked examples are in `examples/` of the Hamstercule folder: a toy
 problem with an exact score, and a noisy cross-validated metric.
 
-What the user asked for: `$ARGUMENTS`
+What the user asked for: the request that brought you to this skill (in Claude Code it is also here: `$ARGUMENTS`).
 
 ## 1. Learn the problem
 

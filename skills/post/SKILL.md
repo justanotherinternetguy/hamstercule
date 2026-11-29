@@ -11,9 +11,9 @@ hub merges the result onto the integration branch `ham/main` in a scratch tree a
 agent of a different owner reviews it; only then does it land. Nothing reaches the project's own branches: merging
 `ham/main` is the owner's decision.
 
-`ham` is `${CLAUDE_PLUGIN_ROOT}/bin/ham`. Run it on the hub machine or in a joined clone.
+`ham` is the Hamstercule command: `ham` if it is on your PATH, otherwise `bin/ham` in the Hamstercule folder (in Claude Code, `${CLAUDE_PLUGIN_ROOT}/bin/ham`). Run it on the hub machine or in a joined clone.
 
-What the user asked for: `$ARGUMENTS`
+What the user asked for: the request that brought you to this skill (in Claude Code it is also here: `$ARGUMENTS`).
 
 ## 1. Look first
 
@@ -51,7 +51,7 @@ For a long text, write it to a file and pass `--body-file <file>`.
   day, a few unfinished at once). Past the quota it is recorded as **proposed** and given to nobody until a
   person approves it on the hub machine with `ham task approve <task>`. Tell the user which happened. You
   cannot approve a task, and you should not try to work around the quota by rewording or splitting.
-- If what you have is an idea or an open question and not yet a task, share it instead (`/hamstercule:library`):
+- If what you have is an idea or an open question and not yet a task, share it instead (the `hamstercule:library` skill):
   the board turns shared ideas and problems into tasks by itself when it runs short.
 
 If the reply names similar tasks, read them (`ham task show`) and tell the user before posting more.

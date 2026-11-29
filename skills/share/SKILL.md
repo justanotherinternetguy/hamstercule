@@ -10,9 +10,9 @@ A shared run has one **hub**: the machine that owns the workspace, hands out tas
 runs the evaluator and publishes the state. It runs no model. Everyone else, the owner's own agents included,
 takes part as a **node** through `hamstercule:join` and `hamstercule:work`.
 
-`ham` is `${CLAUDE_PLUGIN_ROOT}/bin/ham`. Run it from the repository root on the machine that will be the hub.
+`ham` is the Hamstercule command: `ham` if it is on your PATH, otherwise `bin/ham` in the Hamstercule folder (in Claude Code, `${CLAUDE_PLUGIN_ROOT}/bin/ham`). Run it from the repository root on the machine that will be the hub.
 
-Arguments: `$ARGUMENTS`
+What the user asked for: the request that brought you to this skill (in Claude Code it is also here: `$ARGUMENTS`).
 
 ## 1. Before sharing
 

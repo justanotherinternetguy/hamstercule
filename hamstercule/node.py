@@ -523,6 +523,13 @@ class Node:
             return None
         return drive.unattended_warning(Workspace(self.dir / "state"), self.harness)
 
+    def progress(self, tid, text, milestone=False) -> dict:
+        """Tell the team where a task stands: the hub records it and posts it to the run's Discord channel."""
+        lease = self.cfg["leases"].get(tid)
+        if not lease:
+            return {"ok": False, "error": f"this node holds no lease on {tid}"}
+        return self.send("progress", {"task": tid, "lease": lease["lease"], "text": text, "milestone": milestone})
+
     def beat(self, tid=None, note=None, wait=20) -> dict:
         """Tell the hub this node is still at work on what it holds. The note is one line on where the work
         stands: given here, or the first lines of `.hamstercule/progress.md` in the task's worktree."""
@@ -671,6 +678,8 @@ def describe(e) -> str:
     if k == "shared":
         return (f"{who} shared {e.get('what')} {e.get('id')}: {e.get('title')} (their words, unverified). "
                 f"{e.get('summary', '')[:300]} `ham read {e.get('id')}` prints it in full")
+    if k == "intaken":
+        return f"{task}: {who} read the project and put {', '.join(e.get('made', [])) or 'nothing'} on the board"
     if k == "scouted":
         return f"{task}: {who} looked outside the run and shared {', '.join(e.get('made', [])) or 'nothing new'}"
     if k == "triaged":
@@ -707,6 +716,7 @@ def join(proj, name, remote="origin", hub="", token="", push="", harness="", age
     if DIR not in (exclude.read_text() if exclude.exists() else ""):
         with open(exclude, "a") as f:
             f.write(f"\n{DIR}/\n")
+    harness = harness or ("" if agent_cmd else drive.installed_default())
     drive.harness(harness or None, agent_cmd or None)      # fails here, with the reason, for one it does not know
     (d / "node.json").write_text(json.dumps({"name": name, "remote": remote, "push": push, "hub": hub,
                                              "token": token, "harness": harness or "claude",

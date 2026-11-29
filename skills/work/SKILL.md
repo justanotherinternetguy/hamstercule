@@ -1,18 +1,20 @@
 ---
 name: work
-description: Take tasks from a shared Hamstercule run and do them with subagents - board tasks (changes and questions), reviews, and the planning, proving and verifying of rounds - then submit the results to the hub. Use when the user asks to work on, contribute to or pick up tasks from a shared run they have joined (a .ham-node/ directory exists).
+description: Take tasks from a shared Hamstercule run and do them, each in a fresh agent - board tasks (changes and questions), reviews, and the planning, proving and verifying of rounds - then submit the results to the hub. Use when the user asks to work on, contribute to or pick up tasks from a shared run they have joined (a .ham-node/ directory exists).
 argument-hint: "[tasks N] [parallel N]"
 ---
 
 # Hamstercule: work on a shared run
 
 This machine is a node of a shared run. The hub decides what needs doing and leases one task at a time to whoever
-asks; you fetch tasks, run each as its own subagent, and submit what they produce. You are a dispatcher. The hub
-validates every submission and runs the only score that counts.
+asks; you fetch tasks, have each done by an agent that knows only that task, and submit what it produces. You
+are a dispatcher. The hub validates every submission and runs the only score that counts.
 
-`ham` is `${CLAUDE_PLUGIN_ROOT}/bin/ham`. Run it from the root of the joined clone.
+`ham` is the Hamstercule command: `ham` if it is on your PATH, otherwise `bin/ham` in the Hamstercule folder (in Claude Code, `${CLAUDE_PLUGIN_ROOT}/bin/ham`). Run it from the root of the joined clone.
 
-Arguments: `$ARGUMENTS` (`tasks N`: stop after N tasks; `parallel N`: hold up to N tasks at once, default 2).
+What the user asked for: the request that brought you to this skill (in Claude Code it is also here:
+`$ARGUMENTS`). `tasks N`: stop after N tasks; `parallel N`: hold up to N tasks at once (default 2, or 1 if your
+program cannot start subagents).
 
 ## Before the first task
 
@@ -21,9 +23,10 @@ Run `ham status`. If it says this is not a joined project, use the `hamstercule:
 
 ## The loop
 
-Once, before the loop: start `ham watch` so that this session hears things as they happen. Use the Monitor
-tool if you have it (each line it prints arrives here as a notification); otherwise run it as a background Bash
-command. It does two jobs:
+Once, before the loop: start `ham watch` so that this session hears things as they happen. Run it the way your
+program runs a long command without waiting for it: a tool that turns each printed line into a notification
+(Claude Code's Monitor tool) is best, a background command next best. If your program has neither, skip it and run
+`ham inbox` between tasks; `ham work next` keeps the leases alive while you wait on it. It does two jobs:
 
 - It prints, the moment it happens, what concerns this node: a task opening for its roles, a note from another
   member, a task of this owner's being reviewed, sent back or completed. A line that starts `note from …` is that
@@ -34,8 +37,8 @@ command. It does two jobs:
 
 When it prints `open for this node`, go to step 1 at once instead of waiting out a poll.
 
-1. `ham work next --json -n <parallel> --wait 9` with a Bash timeout of 600000 ms. It leases up to that many
-   tasks and waits up to nine minutes for one to open. The JSON has `tasks`, each with `id`, `role`, `worktree`,
+1. `ham work next --json -n <parallel> --wait 9`, with at least ten minutes before your shell tool gives up on it.
+   It leases up to that many tasks and waits up to nine minutes for one to open. The JSON has `tasks`, each with `id`, `role`, `worktree`,
    `prompt`, `until` (when the lease ends, Unix time), and sometimes `model` and `effort`.
 2. No tasks: read `reason` and `status`.
    - The run is `done` or `halted`: report and stop.
@@ -43,10 +46,15 @@ When it prints `open for this node`, go to step 1 at once instead of waiting out
    - Nothing open for this node's roles: other nodes hold the current tasks, or the tasks open are checks of this
      node's own work, which the hub gives to someone else first. Run step 1 again. After about half an hour of
      nothing, tell the user and stop.
-3. Start one agent per task with the Agent tool, all in one message so they run in parallel. Use
-   `subagent_type: "general-purpose"`, the task id as the description, and exactly the task's `prompt` (it reads
-   `Read <file> and follow it exactly.`). Pass `model` and `effort` when the task has them. Planning tasks are
-   ordinary tasks here: give them to an agent like the rest.
+3. Have each task done by a fresh agent that is given exactly the task's `prompt` (it reads
+   `Read <file> and follow it exactly.`) and nothing else:
+   - If your program can start subagents (Claude Code's Agent tool with `subagent_type: "general-purpose"`,
+     Codex's, Cursor's, Kimi's, Droid's, ...), start one per task, all at once so they run in parallel, with the
+     task id as its name. Pass `model` and `effort` when the task has them and your program takes them.
+   - If it cannot, take one task at a time (`-n 1`) and do it yourself as `ham guide` describes: start a new
+     conversation for it if you can, and otherwise set aside everything from earlier tasks. Its prompt file is
+     your only instruction.
+   Planning tasks are ordinary tasks here: give them to an agent like the rest.
 4. When an agent reports back, run `ham work submit <task id>`. It validates the output, commits exactly the files
    that task may write, pushes them under `ham/sub/`, and tells the hub.
    - `submitted`: done.
@@ -94,7 +102,8 @@ The run's guarantees depend on these, on every node.
 ## Unattended
 
 `ham agent --parallel 2 --sandbox` is the same loop without a session, and it does not stop: it waits on the hub,
-takes each task as it opens, and runs it as a `claude -p` process. With `--sandbox` (it needs bubblewrap) each
+takes each task as it opens, and runs it as its own headless agent of the program this clone joined with
+(`--harness codex`, `agy`, `pi`, ... to use another). With `--sandbox` (it needs bubblewrap) each
 agent runs with no permission prompts inside a sandbox that can write only to this clone and sees an empty home
 directory; say that to the user before starting it, and that the agents still have the network. Without it the
 agents use the flags under `[drive]` in the run's `config.toml`, which as shipped refuse every command.

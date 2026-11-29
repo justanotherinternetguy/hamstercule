@@ -13,5 +13,6 @@ git add -A && git commit -qm init
 ham doctor && ham freeze && ham baseline baseline.json      # baseline score 32.0
 ```
 
-Then `ham up --sandbox` works it unattended, or start Claude Code in that directory and run `/hamstercule:run`.
+Then `ham up --sandbox` works it unattended (`--harness codex`, `agy`, ... for another agent program), or ask
+your agent in that directory to use its Hamstercule run skill (`/hamstercule:run` in Claude Code).
 One round of two provers costs 3 to 5 agent calls.

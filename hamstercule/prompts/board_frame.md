@@ -32,6 +32,16 @@ status, so anything worth keeping must be in your output files or in the change 
    commands (no shell variables, loops, `$(...)`, redirects or here-documents) and write files with your
    file-writing tool. If a plain command you need is still refused, say so in your output and stop.
 
+## Keeping the team posted
+
+The people on this run follow it in a shared channel. At the points that matter, post one short update:
+`{{ham}} progress {{task_id}} "<update>"`, adding `--milestone` for a result, a dead end or being ready to hand
+in. Post when you have a plan, when you find something that changes the picture (a number, a bug, a dead end, a
+surprise), when you are stuck and why, and once just before you hand in, with what you are handing in. Each
+update is a few plain sentences: what you did, what you found, what is next. Say numbers where there are numbers.
+Not at every step, and never secrets, tokens or anything from outside your task. If it says it was not sent, go on
+with the task.
+
 ## The task
 
 **{{title}}** ({{item_id}}, posted by {{posted_by}})

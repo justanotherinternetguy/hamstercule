@@ -491,7 +491,7 @@ def digest(ws, st) -> str:
             f"`{ws.p('literature', e['file'])}`" for e in lit] or ["None."]
     from . import board
     landed = [(i, x) for i, x in board.load(ws)["items"].items() if x["state"] == "completed" and not x.get("direction")
-              and (board.descriptor(ws, i) or {}).get("kind") not in ("triage", "scout")]     # housekeeping is not work
+              and (board.descriptor(ws, i) or {}).get("kind") not in ("triage", "scout", "intake")]     # housekeeping is not work
     if landed:
         out += ["", "## Landed on the task board", "",
                 "Work other than what a plan asked for. Changes to the project are in every prover's worktree.", ""]

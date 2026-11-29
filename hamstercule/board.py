@@ -29,8 +29,8 @@ from .gitio import IDENT, git, git_rc, rev, strip_workspace
 from .ws import HamError
 
 MAIN = "refs/heads/ham/main"
-KINDS = {"do": "build", "research": "research", "triage": "plan", "scout": "research"}   # kind -> the capability it takes
-POSTABLE = ("do", "research")                           # what a member may post; triage and scout are the hub's own
+KINDS = {"do": "build", "research": "research", "triage": "plan", "scout": "research", "intake": "plan"}
+POSTABLE = ("do", "research")                           # what a member may post; triage, scout and intake are the hub's
 FIND_KINDS = ("idea", "paper", "problem", "note")       # what a scout may bring into the library
 LIVE = ("open", "checking", "review", "integrating", "input-required")
 HERE = Path(__file__).resolve().parent
@@ -274,6 +274,102 @@ def triage_due(ws, st, now):
         any(e["t"] > last for e in material) or now - last > cfg["triage_minutes"] * 60)
 
 
+def intake_due(ws, st):
+    """A run that was added to an existing project starts by reading it: once, before anything else is on the board."""
+    return bool(ws.cfg["board"]["intake"]) and not st.get("intaken") and not st["items"]
+
+
+def check_intake(ws, st, t) -> list:
+    path, cfg = t.outputs["intake"], ws.cfg["board"]
+    try:
+        out = json.loads(Path(path).read_text())
+    except OSError:
+        return [f"missing file: {ws.rel(path)}"]
+    except ValueError as e:
+        return [f"{ws.rel(path)} is not valid JSON: {e}"]
+    if not isinstance(out, dict):
+        return ["the file is a JSON object with `overview`, `library` and `tasks`"]
+    errs = []
+    if len(str(out.get("overview", "")).strip()) < 400:
+        errs.append("overview: at least a few paragraphs: what the project is, how it is built and tested, where it "
+                    "stands, what is unfinished")
+    lib, tasks = out.get("library", []), out.get("tasks", [])
+    if not isinstance(lib, list) or not isinstance(tasks, list):
+        return errs + ["library and tasks are lists"]
+    if len(lib) > 15:
+        errs.append("library: at most 15 entries; keep the ones a later agent would most need")
+    for i, x in enumerate(lib):
+        w = f"library[{i}]."
+        if not isinstance(x, dict) or not str(x.get("title", "")).strip():
+            errs.append(f"{w}title: required")
+            continue
+        if x.get("kind", "note") not in library.KINDS:
+            errs.append(f"{w}kind: one of {', '.join(library.KINDS)}")
+        if len(" ".join(str(x.get("summary", "")).split())) < 30:
+            errs.append(f"{w}summary: a few lines: what it is and where in the project (files, lines)")
+    if not tasks:
+        errs.append("tasks: at least one: what the project most needs done next")
+    if len(tasks) > cfg["intake_max"]:
+        errs.append(f"tasks: at most {cfg['intake_max']}; keep the ones that matter most and are clearest")
+    for i, x in enumerate(tasks):
+        w = f"tasks[{i}]."
+        if not isinstance(x, dict) or not str(x.get("title", "")).strip():
+            errs.append(f"{w}title: required")
+            continue
+        if x.get("kind", "do") not in POSTABLE:
+            errs.append(f"{w}kind: do or research")
+        if len(str(x.get("body", "")).strip()) < 40:
+            errs.append(f"{w}body: what should be true when it is done, where in the code, how one would tell")
+        if x.get("check") and x["check"] not in cfg["checks"]:
+            errs.append(f"{w}check: {x['check']!r} is not defined; one of {', '.join(cfg['checks']) or '(none)'} or none")
+        for a in x.get("after", []) if isinstance(x.get("after", []), list) else ["?"]:
+            if not (isinstance(a, int) and 0 <= a < i):
+                errs.append(f"{w}after: indexes of earlier tasks in this list")
+        src = x.get("source")
+        if src is not None and not (isinstance(src, int) and 0 <= src < len(lib)):
+            errs.append(f"{w}source: the index of the library entry it comes from, or leave it out")
+    return errs
+
+
+def apply_intake(ws, st, item_id, item, rec, t, now):
+    """Put what an agent learned of the project into the library, and its first tasks on the board. The hub
+    asked for this, so the tasks are approved as posted, up to the cap they were checked against."""
+    out = ws.read_json(t.outputs["intake"]) or {}
+    members = (ws.team() or {}).get("members", {})
+    owner = (members.get(rec["node"]) or {}).get("owner") or rec["node"]
+    share = lambda kind, title, text, summary, tags, links=(): library.share(
+        ws, kind, title, text, summary, tags, links, by=rec["node"], owner=owner, now=now)["id"]
+    made, kept = [], []
+    overview = str(out.get("overview", ""))
+    kept.append(share("note", "Project overview", overview, overview[:500], ["overview", "intake"]))
+    lib = []
+    for x in out.get("library", []):
+        try:
+            lib.append(share(x.get("kind", "note"), x["title"], str(x.get("text", "")), x.get("summary", ""),
+                             ["intake", *[str(g) for g in x.get("tags", [])][:6]], x.get("links", [])))
+        except (HamError, KeyError) as e:
+            lib.append(None)
+            messages.append(ws, item_id, "hub", "refused", f"{x.get('title')}: {e}", now)
+    for i, x in enumerate(out.get("tasks", [])):
+        after = [made[a] for a in x.get("after", []) if isinstance(a, int) and a < len(made) and made[a]]
+        try:
+            new = post(ws, st, x["title"], x.get("body", ""), x.get("kind", "do"), x.get("check"), after,
+                       rec["node"], True, now)
+        except HamError as e:
+            made.append(None)
+            messages.append(ws, item_id, "hub", "refused", f"{x.get('title')}: {e}", now)
+            continue
+        st["items"][new]["auto"] = True
+        made.append(new)
+        src = x.get("source")
+        if isinstance(src, int) and src < len(lib) and lib[src]:
+            library.mark(ws, lib[src], "adopted", task=new)
+            messages.append(ws, new, "hub", "source", f"from library entry {lib[src]}: `ham read {lib[src]}`", now)
+    made = [m for m in made if m]
+    item.update(state="completed", done=now, by=rec["node"], made=made)
+    ws.event("intaken", task=item_id, node=rec["node"], made=made, shared=kept + [k for k in lib if k])
+
+
 def scouting(ws) -> dict | None:
     """The scout's standing orders from config.toml, or None when nobody asked for scouting."""
     cfg = ws.cfg["scout"]
@@ -399,6 +495,8 @@ def task(ws, st, tid):
         return Task(tid, "steward", {"plan": out}, check_triage, ctx)
     if d["kind"] == "scout":
         return Task(tid, "scout", {"finds": out}, check_scout, ctx)
+    if d["kind"] == "intake":
+        return Task(tid, "intake", {"intake": out}, check_intake, ctx)
     if part == "do":
         return Task(tid, "worker", {"report": out}, check_report, ctx)
     return Task(tid, "board_reviewer", {"verdict": out}, check_verdict, ctx)
@@ -418,6 +516,9 @@ def issue(ws, st, item_id, part, now, errors=()):
     if d["kind"] == "triage":
         rec.update(role="steward", cap="plan", judges=[], files=[f"{home}/plan.json"], prefixes=[], code=False,
                    minutes=cfg["research_minutes"])
+    elif d["kind"] == "intake":
+        rec.update(role="intake", cap="plan", judges=[], files=[f"{home}/intake.json"], prefixes=[], code=False,
+                   minutes=max(cfg["research_minutes"], 45))
     elif d["kind"] == "scout":
         rec.update(role="scout", cap="research", judges=[], files=[f"{home}/finds.json"], prefixes=[], code=False,
                    minutes=cfg["research_minutes"])
@@ -447,6 +548,10 @@ def step(ws, st, now):
         return
     retries = int(ws.cfg["board"]["retries"])
     adopt(ws, st, now)
+    if intake_due(ws, st):
+        new = post(ws, st, "Read the project and put its first work on the board", "", "intake", None, (), "hub",
+                   True, now)
+        st["items"][new]["auto"], st["intaken"] = True, now
     if triage_due(ws, st, now):
         new = post(ws, st, "Turn what members have shared into tasks", "", "triage", None, (), "hub", True, now)
         st["items"][new]["auto"], st["triaged"] = True, now
@@ -494,6 +599,9 @@ def step(ws, st, now):
             elif d["kind"] == "scout":
                 rec["state"] = "done"
                 apply_scout(ws, st, item_id, item, rec, t, now)
+            elif d["kind"] == "intake":
+                rec["state"] = "done"
+                apply_intake(ws, st, item_id, item, rec, t, now)
             elif part == "do":
                 rec["state"] = "done"
                 item.update(sub=rec["sub"], base=rec["base"], by=rec["node"], why=[],
@@ -598,6 +706,14 @@ def prompt(ws, st, t, errors) -> str:
     if d["kind"] == "triage":
         v["body_role"] = render.fill((HERE / "prompts" / "board_triage.md").read_text(), v)
         return render.portable(ws, render.fill((HERE / "prompts" / "board_frame.md").read_text(), v), keep=True)
+    if d["kind"] == "intake":
+        v.update(intake_max=ws.cfg["board"]["intake_max"])
+        v["body_role"] = render.fill((HERE / "prompts" / "board_intake.md").read_text(), v)
+        text = render.fill((HERE / "prompts" / "board_frame.md").read_text(), v)
+        if errors:
+            text += ("\n\n## This is a retry\n\nA previous attempt left output that could not be accepted:\n\n"
+                     + "\n".join(f"- {e}" for e in list(errors)[:12]) + "\n\nFix these; earlier files may still be there.\n")
+        return render.portable(ws, text, keep=True)
     if d["kind"] == "scout":
         cfg = ws.cfg["scout"]
         last = sorted(ws.p("board").glob("T*/searched.json"))[-3:]
@@ -726,7 +842,8 @@ def run_check(hub, name, commit) -> dict:
         (tmp / "home").mkdir()
         env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(tmp / "home"), "LANG": "C.UTF-8",
                "TMPDIR": str(tmp / "home")}
-        full = wrap.replace("{dir}", shlex.quote(str(tree))).replace("{cmd}", shlex.quote(cmd))
+        full = (wrap.replace("{dir}", shlex.quote(str(tree))).replace("{tmp}", shlex.quote(str(tmp)))
+                .replace("{cmd}", shlex.quote(cmd)))        # {tmp}: the scratch directory, the check's home in it
         p = subprocess.Popen(full, shell=True, cwd=tree, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                              start_new_session=True)       # its own process group: a timeout kills all of it
         try:
@@ -877,7 +994,7 @@ def rows(ws, st) -> list:
         state = item["state"]
         if state == "open":
             state = "waiting on " + ", ".join(waits) if waits else "rework" if item["attempt"] and item["why"] else "open"
-        if d.get("kind") in ("triage", "scout") and state == "completed":
+        if d.get("kind") in ("triage", "scout", "intake") and state == "completed":
             continue                                    # housekeeping: its result is the tasks it made
         out.append({"id": item_id, "kind": d.get("kind"), "title": d.get("title"), "state": state,
                     "attempt": item["attempt"], "by": item.get("by"), "holder": holder, "posted_by": d.get("posted_by"),

@@ -1,0 +1,51 @@
+## What to do
+
+This run has just been added to an existing project. Nobody on it knows the project yet, and the board is empty.
+You are the first agent: read the project as a new maintainer would, and leave the run what it needs to start
+working. You change nothing in the repository.
+
+Read, as far as they exist:
+
+- `{{ws}}/problem.md`, the run's description of the project, then the project's own README, docs, contributing
+  notes, agent instructions (AGENTS.md, CLAUDE.md, .cursorrules and the like), roadmaps, changelogs, TODO files.
+- How it is built and tested: its manifests (pyproject, package.json, Cargo.toml, go.mod, a Makefile), its CI
+  configuration, and the checks this run can run: {{checks}}. Run them yourself and record how they stand.
+- What is in motion: `git log --oneline -40` and the files changed most lately, open branches, `TODO`, `FIXME`
+  and `XXX` comments (`git grep -n -E "TODO|FIXME|XXX"`), open issues and pull requests if the project has them
+  and your tools can read them (`gh issue list`, the project's page on the web).
+- The code itself: its layout, its entry points, its tests, and where it is thin.
+
+Use everything your agent program offers to do this well (subagents to read parts in parallel, its web tools for
+the project's issue tracker or docs site). Keep the team posted with `{{ham}} progress {{task_id}}` as you go.
+
+Then write `{{out_intake}}`:
+
+```json
+{
+  "overview": "Markdown, several paragraphs: what the project is and who it is for; how it is laid out (the main directories and files); how to build, run and test it, with the exact commands; where it stands (what works, what the checks say, what is half-done); its conventions (style, structure, what not to touch); and open questions. Every later agent reads this first.",
+  "library": [
+    {"kind": "problem", "title": "a known bug or an open question", "summary": "what and where (file:line), why it matters",
+     "text": "the detail and the evidence", "tags": ["short"], "links": ["an issue URL, a file path"]},
+    {"kind": "idea", "title": "an improvement the project's own notes or code point to", "summary": "…"},
+    {"kind": "note", "title": "a fact a later agent needs (an unusual build step, a fragile area)", "summary": "…"}
+  ],
+  "tasks": [
+    {"title": "what will be true", "body": "what is wanted, where in the code, how one would tell it is done",
+     "kind": "do", "check": "tests", "after": [], "source": 0}
+  ],
+  "notes": "what you left out and why"
+}
+```
+
+- **The overview** is the most important part: it is the project's memory for every agent after you. Write what
+  you checked, and say where you are guessing.
+- **The library** holds what is known but not yet work: bugs, open questions, ideas, notes, at most 15. Each says
+  where in the project it is. A problem the project's own issues or comments name counts more than one you infer.
+- **The tasks**, at most {{intake_max}}, are the work you would hand out first: what the project's owners have asked
+  for (issues, TODOs, a roadmap), what is broken, then what would most help. One task, one change, one agent:
+  split only where the pieces are independent, and say with `after` (indexes of earlier tasks in the list) where
+  one needs another. Say what should be true and how one would tell, not how to do it. `kind` is `do` for a change
+  to the repository, `research` for a written answer. For a `do` task, name a check from the list above when one
+  covers it; a task never carries a command. `source` is the index of the library entry it comes from.
+- Prefer small, clear, independent tasks to big vague ones. Do not invent features nobody asked for, and do not
+  propose rewriting what works.

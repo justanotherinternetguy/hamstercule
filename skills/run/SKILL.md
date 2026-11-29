@@ -10,9 +10,9 @@ A run is always the same thing: a hub issues tasks and leases them to nodes. On 
 hub on 127.0.0.1 and joins one local node, whose clone is in `.hamstercule/local/node`. You are the dispatcher
 for that node, exactly as in the `hamstercule:work` skill. All state is on disk, owned by the `ham` CLI.
 
-`ham` is `${CLAUDE_PLUGIN_ROOT}/bin/ham`. Run it from the repository root.
+`ham` is the Hamstercule command: `ham` if it is on your PATH, otherwise `bin/ham` in the Hamstercule folder (in Claude Code, `${CLAUDE_PLUGIN_ROOT}/bin/ham`). Run it from the repository root.
 
-Arguments: `$ARGUMENTS`
+What the user asked for: the request that brought you to this skill (in Claude Code it is also here: `$ARGUMENTS`).
 
 ## Before the first step
 
@@ -29,21 +29,23 @@ Run `ham status`.
 
 ## The loop
 
-1. Start the hub: `ham up --agents 0` as a background Bash command. It prints the hub's address (with a token:
+1. Start the hub: `ham up --agents 0` as a background command (your program's way to run a long command
+   without waiting for it; if it has none, ask the user to run it in a terminal). It prints the hub's address (with a token:
    the status page) and the local node's directory, and serves until stopped. Leave it running.
 2. Follow the `hamstercule:work` skill, with every `ham` command given the node's directory:
-   `ham -C .hamstercule/local/node work next --json -n 2 --wait 9`, one subagent per task with exactly the task's
-   prompt, then `ham -C .hamstercule/local/node work submit <task>`. Planning, proving, verifying and the final
+   `ham -C .hamstercule/local/node work next --json -n 2 --wait 9`, one fresh agent per task with exactly the
+   task's prompt (a subagent where your program has them, otherwise one task at a time in a fresh context), then
+   `ham -C .hamstercule/local/node work submit <task>`. Planning, proving, verifying and the final
    report are all tasks you dispatch; you do none of them yourself, and the rules of that skill apply.
 3. After each round, give the user one or two lines: the champion, what was accepted, what the ledger gained
    (`ham status`, `ham record`).
 4. Stop when `ham status` says `done` or `halted`, then stop the background hub.
 
-With `headless` in the arguments, do not dispatch: run `ham up --sandbox` as a background Bash command and report
-its output when it finishes. Each task then runs as its own `claude -p` process inside a sandbox that can write
-only to that task's worktree; say that to the user first, and that those agents still have the network. Without
-bubblewrap, `ham up` runs them with the flags under `[drive]` in `config.toml`, which as shipped refuse every
-command.
+If the user wants it unattended (`headless`), do not dispatch: run `ham up --sandbox` as a background command
+and report its output when it finishes. Each task then runs as its own headless agent (Claude Code by default;
+`--harness codex`, `agy`, `pi`, ... for another program) inside a sandbox that can write only to that task's
+worktree; say that to the user first, and that those agents still have the network. Without bubblewrap, `ham up`
+runs them with their program's own flags, which for Claude Code as shipped refuse every command.
 
 ## When the run ends
 

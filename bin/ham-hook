@@ -1,9 +1,9 @@
 #!/bin/sh
-# Claude Code PostToolUse hook. If the tool call touched a Hamstercule task worktree, pass on the notes that have
-# arrived for that task. Costs nothing for every other tool call: no Python is started unless a worktree is named.
+# The hook Claude Code, Codex and Gemini CLI run after a tool call (`ham hooks install` adds it to the last two).
+# If the tool call touched a Hamstercule task worktree, pass on the notes that have arrived for that task. Costs nothing for every other tool call: no Python is started unless a worktree is named.
 input=$(cat)
 case "$input" in *".ham-node/wt/"*) ;; *) exit 0 ;; esac
 self=$(readlink -f "$0")
 root=$(dirname "$(dirname "$self")")
-printf '%s' "$input" | PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" "${HAM_PYTHON:-python3}" -m hamstercule hook 2>/dev/null
+printf '%s' "$input" | PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" "${HAM_PYTHON:-python3}" -m hamstercule hook "$@" 2>/dev/null
 exit 0

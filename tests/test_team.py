@@ -1,6 +1,7 @@
 """Shared runs: one hub, several nodes, a bare git remote, scripted agents. No network."""
 import json
 import socket
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -18,8 +19,8 @@ sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 
 import fake_agent  # noqa: E402
-from hamstercule import engine, httpd, hub as hubmod, library, node as nodemod  # noqa: E402
-from hamstercule.ws import HamError  # noqa: E402
+from hamstercule import board, engine, httpd, hub as hubmod, library, node as nodemod  # noqa: E402
+from hamstercule.ws import HamError, Workspace  # noqa: E402
 from test_rounds import make_repo  # noqa: E402
 
 GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main"]
@@ -904,6 +905,33 @@ class OneMachine(unittest.TestCase):
         again = subprocess.run([exe, "-C", str(root), "status"], capture_output=True, text=True)
         self.assertIn("member local", again.stdout)
 
+
+    @unittest.skipUnless(shutil.which("bwrap") and subprocess.run(["bwrap", "--ro-bind", "/", "/", "true"],
+                         capture_output=True).returncode == 0, "needs a working bubblewrap")
+    def test_an_existing_project_is_adopted_and_its_first_work_found_and_done(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name) / "calc"
+        (root / "tests").mkdir(parents=True)
+        sh(root, "init", "-q")
+        (root / "README.md").write_text("# calc\n\nA tiny calculator that adds numbers and will one day multiply.\n")
+        (root / "calc.py").write_text("def add(a, b):\n    return a + b\n")
+        (root / "tests" / "test_calc.py").write_text("import unittest\nimport calc\n\nclass T(unittest.TestCase):\n"
+                                                     "    def test_add(self):\n        self.assertEqual(calc.add(2, 3), 5)\n")
+        sh(root, "add", "-A")
+        sh(root, "commit", "-qm", "project")
+        mine = f"{sys.executable} {HERE / 'fake_agent.py'} -p {{prompt}}"
+        p = subprocess.run([str(HERE.parent / "bin" / "ham"), "-C", str(root), "adopt", "--no-sandbox", "--agent-cmd", mine],
+                           capture_output=True, text=True, timeout=400)
+        self.assertEqual(p.returncode, 0, p.stdout[-3000:] + p.stderr[-3000:])
+        self.assertIn("check `tests`: python3 -m unittest discover -q -s tests", p.stdout)
+        ws = Workspace(root)
+        st = board.load(ws)
+        done = {board.descriptor(ws, i)["title"]: x["state"] for i, x in st["items"].items()}
+        self.assertEqual(done, {"Read the project and put its first work on the board": "completed",
+                                "Test add() on negative numbers": "completed", "Add mul(a, b)": "completed"})
+        self.assertEqual(library.get(ws, "K001")["title"], "Project overview")
+        self.assertEqual(sh(root, "status", "--porcelain"), "")             # nothing of the run in the project's own tree
 
     def test_any_agent_program_that_takes_a_prompt_can_work_the_run(self):
         tmp = tempfile.TemporaryDirectory()

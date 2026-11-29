@@ -743,6 +743,13 @@ class Board(unittest.TestCase):
         self.assertEqual((again.stdout, again.returncode), ("", 0))            # told once
         other = subprocess.run([hook], input=json.dumps({"tool_input": {"command": "ls /tmp"}}), capture_output=True, text=True)
         self.assertEqual((other.stdout, other.returncode), ("", 0))            # and silent for everything else
+        bob.message(a, "floats as in calc_test.py")             # Gemini CLI: its own event name, the worktree as cwd
+        (Path(alice.var) / f"hook.{task['id']}").unlink()
+        gem = json.dumps({"hook_event_name": "AfterTool", "tool_name": "run_shell_command", "cwd": task["worktree"],
+                          "tool_input": {"command": "python3 check.py"}})
+        out = subprocess.run([hook, "--event", "AfterTool"], input=gem, capture_output=True, text=True, timeout=60)
+        said = json.loads(out.stdout)["hookSpecificOutput"]
+        self.assertEqual((said["hookEventName"], "floats as in calc_test.py" in said["additionalContext"]), ("AfterTool", True))
         bob.message(a, "and keep add unchanged")
         fake_agent.act(task["prompt_file"][:-3] + ".json", {"worker": {a: {"append": {"calc.py": MUL}}}})
         checked = subprocess.run([exe, "-C", task["worktree"], "check", task["id"]], capture_output=True, text=True, timeout=60)

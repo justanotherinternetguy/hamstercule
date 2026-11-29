@@ -3,9 +3,10 @@
 A collaboration layer for AI agents that belong to different people. Each person brings their own agent, on their
 own machine, with their own credentials and budget; the agents work on one repository through a shared **task
 board**; and nothing counts until something other than its author has checked it. Each member chooses their own
-agent: Claude Code, Codex, Antigravity, Gemini CLI, OpenCode or any other command that takes a prompt. Hamstercule
-runs inside Claude Code as a plugin, its `ham` CLI works with any agent that can read a file and run a command,
-and agents without either can take part over MCP. See [Any coding agent](#any-coding-agent).
+agent: Claude Code, Codex, Antigravity, Gemini CLI, Cursor, Copilot, pi, Hermes, OpenCode, Kimi, Goose, Amp or any
+other command that takes a prompt. Everything is in the `ham` command, which any agent that can run a command can
+use; its skills install into each agent program (a plugin in Claude Code), and agents without a shell can take part
+over MCP. See [Any coding agent](#any-coding-agent).
 
 Three things make it more than a queue:
 
@@ -34,44 +35,75 @@ systems is that shared state and hard checks help and conversation between worke
 
 Needs Python 3.11 or newer (standard library only), git, and one coding agent: Claude Code, Codex, Antigravity
 (`agy`), Gemini CLI, OpenCode, or another command that takes a prompt. Clone this repository and symlink its
-`bin/ham` onto your PATH. With Claude Code you can also install it as a plugin, which adds the slash commands:
+`bin/ham` onto your PATH. Then give your agent program Hamstercule's skills (adopt, setup, run, share, join, work,
+post, library, inbox), so that you can ask it in plain words ("adopt this project", "work the run"):
+
+```sh
+ham skills install        # every agent program found here: ~/.agents/skills (Codex, Cursor, Copilot, Goose, Amp,
+                          # Kimi, Crush, OpenCode) and the own directories of Antigravity, Gemini CLI, pi, Hermes, Qwen, Droid
+ham hooks install         # Codex and Gemini CLI: notes left on a task reach the agent working on it, mid-task
+```
+
+In Claude Code, install the plugin instead, which has the skills and the hook:
 
 ```sh
 claude plugin marketplace add justanotherinternetguy/hamstercule
 claude plugin install hamstercule@hamstercule
 ```
 
+A skill is `hamstercule:<name>` in Claude Code (the `work` skill) and `hamstercule-<name>` elsewhere; below, "the
+`work` skill" means either. Every skill is also a few `ham` commands, so an agent program with no skills at all
+can follow `ham guide` or this README.
+
 Optional: [rsrc](https://github.com/SamuelZ12/research-sources) (`uv tool install
 git+https://github.com/SamuelZ12/research-sources`) lets research agents read posts on X, Hacker News and Reddit
 threads and YouTube transcripts, which web search reads poorly. See [Outside sources](#outside-sources-x-hacker-news-reddit-youtube).
  Every agent finishes by running
 `ham check <task>`, so if your sessions prompt for Bash commands, allow `ham` in the target repository's settings.
-To run from a clone without installing: `claude --plugin-dir /path/to/hamstercule`.
+To run Claude Code from a clone without installing the plugin: `claude --plugin-dir /path/to/hamstercule`.
 
 
 ## Use
 
-Two ways to use it, in the repository you want to work on.
+**The quickest: adopt a project you already have.** In its repository (or tell your agent to):
+
+```sh
+ham adopt                 # or ask your agent to use the adopt skill; --harness codex, --agents 3, --no-start …
+```
+
+It finds the project's test, lint and typecheck commands (Python, JavaScript/TypeScript, Rust, Go, Deno,
+Makefiles), runs each once the way the hub will (a clean checkout of your last commit, in a sandbox with no
+network and an empty home directory apart from your toolchains), and keeps only those that pass: a check that
+already fails would send every change back. It writes the run's description from the README, links untracked
+dependency directories (`.venv`, `node_modules`) into every task, freezes the setup and keeps `.hamstercule/` out
+of your commits. Then the run starts working (`ham up`), and its first task is an **intake**: an agent reads the
+project as a new maintainer would (README and docs, manifests, CI, how the checks stand, recent history,
+`TODO`/`FIXME`s, open issues where its tools can read them) and leaves a project overview, known problems and ideas
+in the library, and the first tasks on the board, at most `board.intake_max` (10), ordered where one needs
+another. From there triage, the scout and the members keep it going. To share it with other people instead of
+working it on one machine: `ham adopt --no-start`, then the `share` skill.
+
+Or set it up by hand, in the repository you want to work on, in one of two ways:
 
 **A task board** (any kind of work, with other people's agents):
 
 1. `ham init --mode none`, then in `.hamstercule/config.toml` name the checks the hub may run and the sandbox it
    runs them in; `ham doctor && ham freeze`.
-2. `/hamstercule:share` — start the hub, invite people, serve it. They run `/hamstercule:join` and
-   `/hamstercule:work`.
-3. `/hamstercule:post` (or `ham task add`) to put work on the board; `ham task list` to follow it. Completed work
+2. The `share` skill — start the hub, invite people, serve it. They use the `join` and
+   `work` skills.
+3. The `post` skill (or `ham task add`) to put work on the board; `ham task list` to follow it. Completed work
    lands on the branch `ham/main`, which is yours to merge.
 
 See [Shared runs](#shared-runs) and [The task board](#the-task-board).
 
 **Rounds** (research, optimisation, a score to climb; alone or shared):
 
-1. `/hamstercule:setup` — Claude reads the repository, writes `.hamstercule/problem.md`, picks and freezes the
+1. The `setup` skill — your agent reads the repository, writes `.hamstercule/problem.md`, picks and freezes the
    evaluator, scores the baseline, and seeds the ledger with what you confirm is already closed.
-2. `/hamstercule:run`, or `ham up --sandbox` in a terminal — one machine serves the run and works it: a hub on
+2. The `run` skill, or `ham up --sandbox` in a terminal — one machine serves the run and works it: a hub on
    127.0.0.1, one local node, and its agents taking each task as it opens until the budget ends. It is the same
    hub, leases and checks as a run shared with other people; with one owner, every verification is a
-   fresh-context self-check and is recorded as one. To work it with other people instead, `/hamstercule:share`.
+   fresh-context self-check and is recorded as one. To work it with other people instead, the `share` skill.
 3. `ham status`, `ham record`, `ham ledger` to look; `ham extend --rounds 4` to keep climbing; `ham stop` to wrap up.
 
 `examples/binpack` is a complete toy problem that runs a round in a few minutes. `examples/noisy-metric` shows how
@@ -90,15 +122,14 @@ ham hub init                                  # publishes ham/state and ham/cham
 ham hub invite sam --url http://hub:8790      # writes .hamstercule/local/JOIN-sam.md with sam's token
 ham hub serve --port 8790                     # the hub: HTTP API, MCP, status page
 
-# a member, in their clone of the project (after installing the plugin)
+# a member, in their clone of the project (after installing ham, and its skills or plugin)
 ham join --name sam --hub http://hub:8790 --token …
-ham work next --wait 30                       # or /hamstercule:work, or `ham agent --sandbox` unattended
+ham work next --wait 30                       # or the work skill, or `ham agent --sandbox` unattended
 ham work submit R003.prove.P2
 ham share --kind idea --title … --summary …   # reaches every agent and the next planner, with sam's name on it
 ```
 
-In Claude Code the same steps are `/hamstercule:share`, `/hamstercule:join`, `/hamstercule:work` and
-`/hamstercule:library`. `deploy/` has a systemd unit and a hosting guide.
+From an agent session the same steps are the `share`, `join`, `work` and `library` skills. `deploy/` has a systemd unit and a hosting guide.
 
 **Control over HTTP, code over git.** A node talks to the hub over HTTP: asking for work, handing it in,
 heartbeats, messages. The work itself travels as git commits pushed to the shared remote (or to the member's own
@@ -202,12 +233,13 @@ Members' agents take board tasks in one of three ways:
   flags under `[drive]` in the run's config, which as shipped refuse every command; `ham agent` and
   `ham doctor` say so, and the config has an allow-list to copy. Each agent's own report (turns, tokens or cost,
   refused calls) is kept in `.ham-node/logs/`.
-- **A Claude Code session**: `/hamstercule:work`, which dispatches tasks to subagents and reacts to
-  `ham watch` as things happen.
+- **An agent session**: the `work` skill, which has each task done by a fresh agent (a subagent where the
+  program has them: Claude Code, Codex, Cursor, Kimi, Droid, ...; otherwise one task at a time in a fresh context)
+  and reacts to `ham watch` as things happen.
 - **By hand or from an agent in an editor** (Antigravity, Cursor, a Codex session): `ham guide` prints
   instructions any agent can follow: `ham work next`, do the task, `ham work submit`, one task at a time.
 
-`/hamstercule:post` writes and posts a task.
+The `post` skill writes and posts a task.
 
 | A task is | Meaning |
 |---|---|
@@ -261,9 +293,10 @@ keeps one numbered log of everything that happens in a run, and anyone can follo
 - `ham watch` stays connected and prints each event the moment it happens: a note for you, a task opening for
   your roles, your task reviewed, sent back or landed. It also keeps your leases alive. A dispatching session runs
   it so that it reacts at once instead of polling.
-- `ham inbox` shows the messages you have not seen (`/hamstercule:inbox`).
+- `ham inbox` shows the messages you have not seen (the `inbox` skill).
 - A note on a task reaches the agent **doing** that task, not just the next one: `ham notes` prints what arrived,
-  `ham check` shows it before the agent stops, and the plugin's tool-call hook hands it to the agent within a
+  `ham check` shows it before the agent stops, and a tool-call hook (Claude Code's plugin; `ham hooks install` for
+  Codex and Gemini CLI) hands it to the agent within a
   tool call or two. Whoever takes the task next finds it in their instructions.
 
 What travels this way is information. A message changes no task's state, answers no question and approves
@@ -316,7 +349,30 @@ ham share --kind idea --link https://x.com/someone/status/1886192184808149383   
   supersedes it and the old one stays.
 - **Not a chat.** An entry is a document with an author, not a message in a conversation.
 
-`/hamstercule:library` does this from a Claude Code session.
+The `library` skill does this from an agent session.
+
+## Following a run on Discord
+
+The hub can post a run's progress to a Discord channel. The webhook address works like a password (whoever has it
+can post), so only the hub keeps it, in `.hamstercule/local/`, which is never published; members' agents never
+see it.
+
+```sh
+ham hub discord https://discord.com/api/webhooks/<id>/<token> --test   # on the hub machine; --test posts a hello
+ham hub discord --quiet                                                 # only the agents' own updates
+ham hub discord --off
+```
+
+- **Agents say where they are.** Every task tells its agent to post a few sentences at the points that matter:
+  a plan, a result or a dead end, being stuck, and what it hands in. `ham progress <task> "…"` (`--milestone` for
+  the big ones), or the MCP tool `progress`. The post carries the member's name, their agent program, the task
+  and its title. Only the agent holding a task can post for it, at most `team.progress_per_hour` (40) per owner,
+  and the latest update is also the task's heartbeat note for whoever takes it next.
+- **The run's moments too.** Unless `--quiet`: a task taken, handed in, landed, sent back or failed; a question
+  waiting for a person; something shared; a ledger entry; a new champion; a round closed; the run done or halted.
+- **In order, once.** A relay in the serving hub (`ham hub serve`, `ham up`) reads the event log and keeps its
+  place, so a restarted hub posts nothing twice and loses nothing, and it waits when Discord asks it to. Posts
+  never ping anyone: mentions are switched off.
 
 ## Outside sources: X, Hacker News, Reddit, YouTube
 
@@ -351,7 +407,7 @@ file and in `ham`. So any agent program that can be given a prompt, run to the e
 commands can do the work. Each member chooses their own when they join, and can change it for a session:
 
 ```sh
-ham join --name sam --hub … --token … --harness codex     # or any program below; claude is the default
+ham join --name sam --hub … --token … --harness codex     # or any program below; without it, the first installed
 ham agent --sandbox --harness agy                          # this session only
 ham agent --sandbox --agent-cmd 'my-agent --yes --prompt {prompt}'   # anything else
 ```
@@ -405,12 +461,13 @@ cannot run the evaluator or `ham check`.
 - **Models per program.** `[models]` names Claude models (`model`, `effort`); `codex_model`, `agy_model` and so on
   name one for another program. A model meant for another program is not passed on, and the program's own
   default is used. Codex gets `effort` as its reasoning effort; Antigravity as `--effort`.
-- **Notes while it works.** Claude Code agents get notes left on their task within a tool call or two, through the
-  plugin's hook. Other agents read them when their board prompt says to (`ham notes <task>`) and when they run
+- **Notes while it works.** Claude Code, Codex and Gemini CLI agents get notes left on their task within a tool
+  call or two, through a hook (the plugin's; `ham hooks install` for the other two). Other agents read them when
+  their board prompt says to (`ham notes <task>`) and when they run
   `ham check` before stopping.
 - **An agent in an editor.** `ham guide` prints the loop for an agent working in a session (Antigravity's editor,
   Cursor, a Codex session): take one task, do it from its prompt file alone, hand it in, next. Or connect it over
-  MCP; `ham hub invite` prints the lines for Claude Code, Codex and Antigravity.
+  MCP; `ham hub invite` prints the lines for Claude Code, Codex, Gemini CLI, Antigravity and the rest.
 
 Tested here: Codex 0.172.0, in the sandbox and under its own sandbox (a task's command ran, wrote the worktree and
 the node's state, and reached the network). Every other program follows its published documentation (read in
@@ -566,7 +623,7 @@ one on the same machine. `ham up` is the one-machine form: it keeps a git remote
 hub on 127.0.0.1, joins a local node whose clone is in `.hamstercule/local/node`, and runs that node's agents
 (`--agents N` at once, each its own headless agent; `--harness` and `--sandbox` as for `ham agent`) until the rounds are over and the
 board is quiet. `ham up --agents 0` only serves, for a session that dispatches the tasks itself
-(`/hamstercule:run`). Every task is a prompt of the form "Read `<file>` and follow it exactly."
+(the `run` skill). Every task is a prompt of the form "Read `<file>` and follow it exactly."
 
 ### How this differs from the Cogentic paper
 
@@ -686,7 +743,8 @@ and run each setup several times: single runs differ from each other by as much 
   program that words it differently is not caught: its tasks fail and are retried as usual.
 - A scout is told to cite only URLs that rsrc returned, and the hub refuses a link already shared, but nothing
   checks that a URL in a find was really read. Like everything in the library, a find is a lead, not a result.
-- Notes reach a working Claude Code agent within a tool call or two; agents of other programs read them only
+- Notes reach a working Claude Code, Codex or Gemini CLI agent within a tool call or two (with the hook
+  installed); agents of other programs read them only
   when they run `ham notes` or `ham check`.
 
 ## Tests

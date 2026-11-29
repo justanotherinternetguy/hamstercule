@@ -206,6 +206,15 @@ TOOLCHAINS = ("~/.local/bin", "~/.local/lib", "~/.local/share/uv/tools", "~/.loc
 CACHES = ("~/.cache", "~/.npm")       # writable, but the node's own: downloads made by one task serve the next
 
 
+def installed_default() -> str:
+    """The agent program a clone uses when its member names none: $HAM_HARNESS, else the first one installed here
+    (Claude Code first, then the others in the order of the table), else Claude Code."""
+    env = os.environ.get("HAM_HARNESS", "").strip()
+    if env:
+        return env
+    return next((n for n, h in HARNESSES.items() if shutil.which(h.exe)), "claude")
+
+
 def harness(name=None, cmd=None) -> Harness:
     """The agent program named, or a command of the member's own: `cmd` with `{prompt}` where the prompt goes
     (and optionally `{model}`)."""
