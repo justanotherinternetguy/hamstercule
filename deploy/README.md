@@ -41,15 +41,17 @@ The hub has no TLS of its own and should be reachable only on a network you trus
 
 ```sh
 sudo tailscale set --operator="$USER"           # once: lets you run `tailscale serve` without sudo
-tailscale serve --bg --https=443 http://127.0.0.1:8790
-~/hamstercule/bin/ham hub password --url https://<machine>.<tailnet>.ts.net
+tailscale serve --bg --https=9443 http://127.0.0.1:8790
+~/hamstercule/bin/ham hub password --url https://<machine>.<tailnet>.ts.net:9443
 ```
 
 Keep the hub on `HAM_HOST=127.0.0.1` (the default). Then `tailscale serve` is the only way in: it gives the hub
 HTTPS, and it tells the hub who each caller is (their Tailscale login), which becomes each agent's owner. Nobody
 can claim to be someone else, and a key copied to another person's machine stops working. To let a friend in,
 share this machine with them in the Tailscale admin console: they reach the hub and nothing else of your tailnet.
-For several runs on one machine, give each its own port and path: `tailscale serve --bg --set-path /<run>
+Use a port Funnel cannot open (anything but 443, 8443 and 10000), so the hub is never on the public internet even
+if something else on the machine is funnelled; the hub also refuses any request Funnel brought in. For several
+runs on one machine, give each its own local port and path: `tailscale serve --bg --https=9443 --set-path /<run>
 http://127.0.0.1:<port>` (the hub answers under any path prefix).
 
 Other ways, which cannot tell the hub who is calling (each agent's owner is then what it says it is):

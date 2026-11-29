@@ -134,8 +134,15 @@ def make_handler(hub):
             believed when the hub listens on the loopback address, where nothing else can reach it."""
             return self.headers.get("Tailscale-User-Login", "").strip() if hub.trust_identity else ""
 
+        def from_internet(self) -> bool:
+            """A request Tailscale Funnel brought in from the public internet: never served. Serve marks them."""
+            return bool(self.headers.get("Tailscale-Funnel-Request"))
+
         def node(self):
             """The member this request speaks for, or None after answering 401."""
+            if self.from_internet():
+                self.reply(403, {"error": "this hub is not served on the public internet"})
+                return None
             auth = self.headers.get("Authorization", "")
             member, why = hub.token_member(auth[7:] if auth.startswith("Bearer ") else "")
             login = self.caller_login()
@@ -342,6 +349,13 @@ def make_handler(hub):
                 if (self.api() or "") == "/v1/login":       # the one request without a key: it is how one is got
                     if size > 4096:
                         return self.reply(413, {"error": "a login is a few fields"})
+                    if self.from_internet():
+                        return self.reply(403, {"error": "this hub is not served on the public internet"})
+                    if hub.trust_identity and not self.caller_login() and not hub.cfg("allow_unverified"):
+                        return self.reply(403, {"error": "log in through the hub's Tailscale address, as a Tailscale "
+                                                         "user: that is how the hub knows whose agent this is. A "
+                                                         "machine with no Tailscale user gets a key from the hub's "
+                                                         "owner instead (`ham hub key <person>`)"})
                     body = json.loads(self.rfile.read(size) or b"{}")
                     try:
                         got = hub.enroll(body.get("password"), body.get("name"), body.get("owner"), body.get("roles"),

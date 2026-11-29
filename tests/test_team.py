@@ -976,6 +976,11 @@ class CommandLine(unittest.TestCase):
                                                   f"{log.read_text() if log.exists() else ''}")
             return p.stdout
 
+        cfg = ws.p("config.toml").read_text()                          # no `tailscale serve` here: owners as given
+        ws.p("config.toml").write_text(cfg.replace("[team]\n", "[team]\nallow_unverified = true\n", 1))
+        ham(ws.root, "freeze")
+        sh(ws.root, "commit", "-qam", "allow unverified owners")
+        sh(ws.root, "push", "-q", "origin", "main")
         self.assertIn("ham hub password", ham(ws.root, "hub", "init"))
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
@@ -1081,6 +1086,11 @@ class ServedCode(unittest.TestCase):
                                                   f"{log.read_text() if log.exists() else ''}")
             return p.stdout + p.stderr
 
+        cfg = ws.p("config.toml").read_text()                          # no `tailscale serve` here: owners as given
+        ws.p("config.toml").write_text(cfg.replace("[team]\n", "[team]\nallow_unverified = true\n", 1))
+        ham(ws.root, "freeze")
+        sh(ws.root, "commit", "-qam", "allow unverified owners")
+        sh(ws.root, "push", "-q", "origin", "main")
         said = ham(ws.root, "hub", "init")
         self.assertIn("serves its code to members itself", said)
         self.assertIn("pull request into main", said)                   # the project's branch, followed on GitHub

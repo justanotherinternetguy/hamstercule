@@ -648,6 +648,19 @@ class TailscaleIdentity(unittest.TestCase):
         self.assertEqual(len(self.t.hub.revoke_owner("sam@github")), 2)        # one person, all their agents
         self.assertIsNone(self.t.hub.token_member(again["key"])[0])
 
+    def test_behind_serve_nobody_logs_in_without_a_tailscale_user_or_from_the_internet(self):
+        self.t.hub.trust_identity = True
+        code, said = self.call("/v1/login", {"password": self.pw, "name": "x", "owner": "sam"})   # a tagged machine
+        self.assertEqual(code, 403)
+        self.assertIn("ham hub key", said["error"])
+        import urllib.request
+        req = urllib.request.Request(self.t.url + "/v1/login", method="POST", data=json.dumps({"password": self.pw}).encode(),
+                                     headers={"Tailscale-User-Login": "sam@github", "Tailscale-Funnel-Request": "?1"})
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(req, timeout=10)
+        self.assertEqual(e.exception.code, 403)                         # Funnel: the public internet
+        e.exception.close()
+
     def test_without_serve_in_front_the_header_is_not_believed(self):
         self.t.hub.trust_identity = False                                      # the hub listens on a tailnet address
         code, got = self.call("/v1/login", {"password": self.pw, "name": "laptop", "owner": "sam"}, login="mallory@github")

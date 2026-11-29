@@ -220,8 +220,11 @@ Serve tells the hub each caller's Tailscale login and strips any copy a client s
 its person's login, recorded when it logs in. A key works only from that person: copied to someone else's machine,
 it is refused. The no-self-review rule then holds, and so do per-person quotas: a reviewer's person differs from
 the person of everyone who handed in work on the task, checked when the review is handed out and again when it is
-handed in. Without serve in front (a hub on a VPN address or behind another proxy), the hub cannot tell, takes
-each agent's `--owner` as given, marks it unverified, and says so in its log. For a machine with no Tailscale user
+handed in. Behind serve, a password login without a Tailscale login is refused, and so is anything Tailscale Funnel
+brings in from the public internet: give the hub an HTTPS port of its own that Funnel does not open (`tailscale serve
+--https=9443`). Without serve in front (a hub on a VPN address or behind another proxy), the hub cannot tell, takes
+each agent's `--owner` as given, marks it unverified, and says so in its log; `team.allow_unverified = true` allows
+the same on 127.0.0.1. For a machine with no Tailscale user
 (a tagged server), `ham hub key <person>` makes one agent's key by hand. Nothing here stops two friends agreeing to
 wave each other's work through: who reviewed what is on the record for everyone to see. The status page is for members too: open it once as `<address>/?token=<an agent's key>` and the browser
 keeps a cookie (or set `team.public_status`).

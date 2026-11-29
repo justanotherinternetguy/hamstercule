@@ -32,7 +32,7 @@ DEFAULTS = {
              "solo_fallback_minutes": 30, "unclaimed_halt_hours": 48, "max_file_mb": 20, "poll_seconds": 30,
              "setup_cmd": "", "token_days": 30, "beat_minutes": 15, "messages_per_hour": 30, "max_leases": 4,
              "public_status": False, "publish_seconds": 2, "spread_seconds": 15,
-             "progress_per_hour": 40},
+             "progress_per_hour": 40, "allow_unverified": False},
     "board": {"do_minutes": 45, "research_minutes": 30, "review_minutes": 20, "retries": 2,
               "check_timeout": 900, "checks": {}, "proposals_per_day": 6, "max_open": 8, "triage": True,
               "min_ready": 2, "triage_minutes": 30, "triage_max": 5, "max_rework": 3, "review": "unchecked",
