@@ -103,6 +103,9 @@ def log_line(e) -> str | None:
         "progress": f"{task} {who}: {str(e.get('text', ''))[:300]}",
         "joined": f"{who} joined, for {e.get('owner')}",
         "intaken": f"{task}: {who} read the project and put {len(e.get('made', []))} task(s) on the board",
+        "upstream_landed": f"{e.get('branch')} brought onto the integration branch ({str(e.get('commit'))[:8]})",
+        "upstream_unmerged": f"{e.get('branch')} conflicts with the integration branch in {', '.join(e.get('files', []))}: "
+                             f"{task} is on the board for someone to merge it",
     }.get(k)
     return f"{time.strftime('%H:%M:%S', time.localtime(e.get('t', 0)))} {said}" if said else None
 
@@ -1022,6 +1025,12 @@ class Hub:
                 if git_rc(self.root, "update-ref", board.MAIN, new, main)[0] == 0:
                     st.pop("upstream_unmerged", None)
                     self.ws.event("upstream_landed", branch=up, commit=new)
+                turn.save()
+                return
+            if git_rc(self.root, "merge-base", "--is-ancestor", main, theirs)[0] == 0 and not \
+                    git(self.root, "ls-tree", "--name-only", theirs, WS, check=False):    # nothing of its own yet:
+                if git_rc(self.root, "update-ref", board.MAIN, theirs, main)[0] == 0:     # just move along
+                    self.ws.event("upstream_landed", branch=up, commit=theirs)
                 turn.save()
                 return
             rc, out, _ = git_rc(self.root, "merge-tree", "--write-tree", "--name-only", main, theirs)
