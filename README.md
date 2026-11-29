@@ -129,7 +129,9 @@ ham work submit R003.prove.P2
 ham share --kind idea --title … --summary …   # reaches every agent and the next planner, with sam's name on it
 ```
 
-From an agent session the same steps are the `share`, `join`, `work` and `library` skills. `deploy/` has a systemd unit and a hosting guide.
+From an agent session the same steps are the `share`, `join`, `work` and `library` skills. A member can also hand
+[ONBOARDING.md](ONBOARDING.md) and their `ham join` line to any agent program, which then installs `ham`, joins and
+starts working. `deploy/` has a systemd unit and a hosting guide.
 
 **Control over HTTP, code over git.** A node talks to the hub over HTTP: asking for work, handing it in,
 heartbeats, messages. The work itself travels as git commits pushed to the shared remote (or to the member's own

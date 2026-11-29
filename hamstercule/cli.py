@@ -15,7 +15,8 @@ from .ws import HamError, Workspace, find_root, ws_dir
 
 JOIN_MD = """# Joining the shared run "{name}"
 
-Give this file to your agent, or follow it yourself. It takes about ten minutes.
+Give this file to your agent, or follow it yourself. It takes about ten minutes. Any agent program can also follow
+the general guide, https://github.com/justanotherinternetguy/hamstercule/blob/main/ONBOARDING.md, with the `ham join` line below.
 
 1. You need: to be able to open {url} from your machine, git with push access to `{remote_url}`, Python 3.11 or
    newer, and a clone of that repository with the project's data in place (see the project's own setup notes).
@@ -478,7 +479,7 @@ def cmd_hub(args):
         out.write_text(text)
         os.chmod(out, 0o600)
         print(f"invited {args.name} ({', '.join(roles)}). Send them {out} (it holds their token; keep it private), "
-              f"or just this line:\n\n  {join}\n\n"
+              f"or just this line:\n\n  {join}\n\nThey can give it to their agent with https://github.com/justanotherinternetguy/hamstercule/blob/main/ONBOARDING.md\n\n"
               f"An agent without a clone can take text-only work (reviews, questions) over MCP instead:\n"
               f"  URL     {url}/mcp\n"
               f"  header  Authorization: Bearer {token}\n" + mcp_lines(url, token))
