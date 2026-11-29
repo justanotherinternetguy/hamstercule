@@ -972,8 +972,9 @@ class Hub:
         if not (up and team.get("pull_request", True) and shutil.which("gh")) or team.get("pr_url"):
             return
         repo = github_repo(git(self.root, "remote", "get-url", team["mirror"], check=False))
-        if not repo:
-            return
+        theirs = rev(self.root, "refs/ham/upstream") or rev(self.root, f"refs/heads/{up}")
+        if not repo or not theirs or git(self.root, "rev-list", "--count", f"{theirs}..{board.MAIN}", check=False) in ("", "0"):
+            return                                  # nothing landed yet: GitHub refuses a pull request with no changes
         listed = subprocess.run(["gh", "pr", "list", "--repo", repo, "--head", "ham/main", "--base", up, "--json", "url",
                                  "--jq", ".[0].url"], cwd=self.root, capture_output=True, text=True, timeout=60)
         url = listed.stdout.strip()
