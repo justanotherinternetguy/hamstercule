@@ -9,7 +9,8 @@
 # Survive logout and reboot:  sudo loginctl enable-linger $USER
 # Logs:     journalctl --user -u ham-node@<instance> -f
 #
-# It takes tasks as they open and runs each as its own `claude -p` process. With --sandbox (the default here) each
+# It takes tasks as they open and runs each as its own headless agent: the program the clone joined with
+# (`claude -p` by default; HAM_AGENT_FLAGS="--sandbox --harness codex" for another). With --sandbox (the default here) each
 # agent runs inside bubblewrap with no permission prompts: it can write only to this clone and sees an empty home
 # directory, but it has the network and this clone's token. Install bubblewrap, or set HAM_AGENT_FLAGS= in the
 # .env file to run with the flags under [drive] in the run's config.toml instead.

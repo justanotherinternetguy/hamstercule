@@ -29,7 +29,7 @@ MUL = "\n\ndef mul(a, b):\n    return a * b\n"
 SETTLED = ("completed", "failed", "canceled")
 
 
-def board_project(tmp, wrap="sh -c {cmd}", board=None, **_):
+def board_project(tmp, wrap="sh -c {cmd}", board=None, scout=None, **_):
     """A project with a real check, no rounds, committed and pushed to a bare remote next to it."""
     remote, root = tmp / "remote.git", tmp / "hub"
     sh(tmp, "init", "-q", "--bare", str(remote))
@@ -46,6 +46,8 @@ def board_project(tmp, wrap="sh -c {cmd}", board=None, **_):
         cfg = cfg.replace(off, on, 1)
     for key, value in {"review": "always", **(board or {})}.items():    # most tests here are about the review
         cfg = cfg.replace("[board]\n", f"[board]\n{key} = {json.dumps(value)}\n", 1)
+    for key, value in (scout or {}).items():
+        cfg = cfg.replace("[scout]\n", f"[scout]\n{key} = {json.dumps(value)}\n", 1)
     ws.p("config.toml").write_text(cfg)
     ws.p("problem.md").write_text("# proj\n\nA calculator. Keep check.py passing.\n")
     ws = Workspace(root)
@@ -316,6 +318,50 @@ class Board(unittest.TestCase):
         self.assertIn("K002 [library: problem, open]", out)
         out = subprocess.run([exe, "-C", str(t.ws.root), "read", "K002"], capture_output=True, text=True, timeout=60).stdout
         self.assertIn("Floats have -0.0", out)                  # and on the hub machine, straight from the files
+
+    def test_a_scout_brings_what_is_new_outside_into_the_library_and_triage_takes_it_up(self):
+        t = self.team(scout={"topics": ["integer overflow in calculators"], "x_accounts": ["somelab"], "every_hours": 6,
+                             "max_finds": 2})
+        alice, bob = t.nodes["alice"], t.nodes["bob"]
+        old = alice.share("paper", "an older write-up", summary="Already here.", links=["https://x.com/a/status/1"])["id"]
+        t.hub.cycle(now=t.clock)
+        st = t.board()
+        (sc,) = [i for i in st["items"] if board.descriptor(t.ws, i)["kind"] == "scout"]     # posted by the hub
+        self.assertEqual(st["tasks"][f"{sc}.do"]["cap"], "research")
+        task = bob.next(1)["tasks"][0]
+        text = Path(task["prompt_file"]).read_text()
+        for said in ("integer overflow in calculators", "@somelab", "rsrc hn search", "Cite only URLs", "finds.json"):
+            self.assertIn(said, text)
+        self.assertNotIn("{{", text)
+        twice = {"finds": [{"kind": "idea", "title": "saturating add", "summary": "A thread argues for saturating "
+                            "arithmetic in calculators, with a benchmark.", "links": ["https://twitter.com/a/status/1?s=20"]}],
+                 "searched": [{"command": "rsrc x timeline somelab", "items": 20, "outcome": "ok"}]}
+        fake_agent.act(task["prompt_file"][:-3] + ".json", {"scout": twice})
+        res = bob.submit(task["id"])
+        self.assertFalse(res["ok"])                             # the same post as K001, under another address
+        self.assertIn(f"already in the library as {old}", " ".join(res["problems"]))
+        good = {"finds": [{"kind": "idea", "title": "saturating add", "tags": ["overflow"],
+                           "summary": "A thread argues for saturating arithmetic in calculators, with a benchmark.",
+                           "links": ["https://x.com/b/status/2"], "text": "## Captured from https://x.com/b/status/2\n\nthe thread"},
+                          {"kind": "problem", "title": "what should add do past 2**63?", "links": ["https://news.ycombinator.com/item?id=3"],
+                           "summary": "An HN thread on silent overflow in calculator libraries; no agreement."}],
+                "searched": [{"command": "rsrc x timeline somelab", "items": 20, "outcome": "ok"},
+                             {"command": "rsrc hn search overflow", "items": 7, "outcome": "ok"}], "notes": "two kept"}
+        fake_agent.act(task["prompt_file"][:-3] + ".json", {"scout": good})
+        self.assertTrue(bob.submit(task["id"])["ok"])
+        t.hub.cycle(now=t.clock)
+        st = t.board()
+        made = st["items"][sc]["made"]
+        es = [library.get(t.ws, k) for k in made]
+        self.assertEqual([(e["kind"], e["by"], "scout" in e["tags"]) for e in es], [("idea", "bob", True), ("problem", "bob", True)])
+        self.assertIn("the thread", library.body(t.ws, made[0]))
+        self.assertTrue(t.ws.p("board", sc, "searched.json").exists())      # the next scout does not repeat it
+        kinds = sorted(board.descriptor(t.ws, i)["kind"] for i in st["items"])
+        self.assertEqual(kinds, ["scout", "triage"])            # and what it found is turned into work
+        t.hub.cycle(now=t.clock + 3600)
+        self.assertEqual(sum(board.descriptor(t.ws, i)["kind"] == "scout" for i in t.board()["items"]), 1)
+        t.hub.cycle(now=t.clock + 7 * 3600)                     # every six hours
+        self.assertEqual(sum(board.descriptor(t.ws, i)["kind"] == "scout" for i in t.board()["items"]), 2)
 
     def test_shared_ideas_become_tasks_without_a_person_pushing(self):
         t = self.team()

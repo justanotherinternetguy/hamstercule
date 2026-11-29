@@ -36,6 +36,7 @@ DEFAULTS = {
               "check_timeout": 900, "checks": {}, "proposals_per_day": 6, "max_open": 8, "triage": True,
               "min_ready": 2, "triage_minutes": 30, "triage_max": 5, "max_rework": 3, "review": "unchecked"},
     "runner": {"wrap": ""},
+    "scout": {"every_hours": 24, "topics": [], "x_accounts": [], "subreddits": [], "max_finds": 5, "since_days": 14},
     "drive": {"claude": "claude", "args": ["--permission-mode", "acceptEdits"], "task_timeout": 10800},
 }
 

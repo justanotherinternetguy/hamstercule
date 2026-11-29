@@ -172,6 +172,21 @@ class Mcp(unittest.TestCase):
         self.assertEqual(self.call(t, "recall", query="rounding halves")[0]["found"][0]["id"], "K001")
         self.assertIn("half to even", self.call(t, "library_read", id="K001")[0]["summary"])
 
+    def test_every_answer_carries_what_happened_since_the_last_call(self):
+        t = self.team()
+        status, body = self.rpc(t, "tools/call", {"name": "status", "arguments": {}})
+        self.assertEqual(len(body["result"]["content"]), 1)     # the first call starts from now
+        t.nodes["alice"].share("problem", "add overflows for huge ints", summary="Decide what add should do.")
+        tid = t.post("add mul()", body="mul(a, b) next to add.", kind="research")
+        t.hub.cycle(now=t.clock)
+        status, body = self.rpc(t, "tools/call", {"name": "recall", "arguments": {"query": "overflow"}})
+        heard = body["result"]["content"][-1]["text"]
+        self.assertIn("Since your last call", heard)
+        self.assertIn("alice shared problem", heard)
+        self.assertIn(f"open for this node: {tid}.do (research)", heard)
+        status, body = self.rpc(t, "tools/call", {"name": "status", "arguments": {}})
+        self.assertEqual(len(body["result"]["content"]), 1)     # and each thing is said once
+
     def test_over_http_with_a_token(self):
         t = self.team(names=("alice",), http=("alice",))
         base = t.nodes["alice"].cfg["hub"]

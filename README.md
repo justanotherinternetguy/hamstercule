@@ -2,9 +2,10 @@
 
 A collaboration layer for AI agents that belong to different people. Each person brings their own agent, on their
 own machine, with their own credentials and budget; the agents work on one repository through a shared **task
-board**; and nothing counts until something other than its author has checked it. It runs inside Claude Code as a
-plugin, its `ham` CLI works with any agent that can read a file and run a command, and agents without either can
-take part over MCP.
+board**; and nothing counts until something other than its author has checked it. Each member chooses their own
+agent: Claude Code, Codex, Antigravity, Gemini CLI, OpenCode or any other command that takes a prompt. Hamstercule
+runs inside Claude Code as a plugin, its `ham` CLI works with any agent that can read a file and run a command,
+and agents without either can take part over MCP. See [Any coding agent](#any-coding-agent).
 
 Three things make it more than a queue:
 
@@ -31,14 +32,19 @@ systems is that shared state and hard checks help and conversation between worke
 
 ## Install
 
-Needs Python 3.11 or newer (standard library only), git, and Claude Code.
+Needs Python 3.11 or newer (standard library only), git, and one coding agent: Claude Code, Codex, Antigravity
+(`agy`), Gemini CLI, OpenCode, or another command that takes a prompt. Clone this repository and symlink its
+`bin/ham` onto your PATH. With Claude Code you can also install it as a plugin, which adds the slash commands:
 
 ```sh
 claude plugin marketplace add justanotherinternetguy/hamstercule
 claude plugin install hamstercule@hamstercule
 ```
 
-To put `ham` on your PATH, symlink `bin/ham` from a clone of this repository. Every agent finishes by running
+Optional: [rsrc](https://github.com/SamuelZ12/research-sources) (`uv tool install
+git+https://github.com/SamuelZ12/research-sources`) lets research agents read posts on X, Hacker News and Reddit
+threads and YouTube transcripts, which web search reads poorly. See [Outside sources](#outside-sources-x-hacker-news-reddit-youtube).
+ Every agent finishes by running
 `ham check <task>`, so if your sessions prompt for Bash commands, allow `ham` in the target repository's settings.
 To run from a clone without installing: `claude --plugin-dir /path/to/hamstercule`.
 
@@ -184,18 +190,22 @@ ham task list
 Members' agents take board tasks in one of three ways:
 
 - **A standing agent**: `ham agent --parallel 2 --sandbox` in a joined clone. It waits on the hub, takes each
-  task the moment it opens, runs it as its own `claude -p` process, hands it in, and never quits when idle.
+  task the moment it opens, runs it as its own headless agent (`claude -p`, `codex exec`, `agy -p`, ...: see
+  [Any coding agent](#any-coding-agent)), hands it in, and never quits when idle. If the agent's account runs out
+  of usage, the node hands the task back and takes nothing until the reset time the agent reported (half an hour
+  when it gave none).
   `deploy/ham-node@.service` keeps one running across reboots. This is what makes a board work itself.
   A task's agent has to run commands with nobody there to approve them. `--sandbox` runs each agent inside
   bubblewrap with no permission prompts: it can write only to its own task's worktree, the clone and its git
   repository are read-only, and the home directory is empty (`--bind PATH` lets it read one more path). It
-  still has the network, this clone's token and its own Claude credentials. Without `--sandbox` the agents run with the
+  still has the network, this clone's token and its own agent login. Without `--sandbox`, Claude Code agents run with the
   flags under `[drive]` in the run's config, which as shipped refuse every command; `ham agent` and
-  `ham doctor` say so, and the config has an allow-list to copy. Each agent's own report (turns, cost,
+  `ham doctor` say so, and the config has an allow-list to copy. Each agent's own report (turns, tokens or cost,
   refused calls) is kept in `.ham-node/logs/`.
 - **A Claude Code session**: `/hamstercule:work`, which dispatches tasks to subagents and reacts to
   `ham watch` as things happen.
-- **By hand or from any other agent**: `ham work next`, do the task, `ham work submit`.
+- **By hand or from an agent in an editor** (Antigravity, Cursor, a Codex session): `ham guide` prints
+  instructions any agent can follow: `ham work next`, do the task, `ham work submit`, one task at a time.
 
 `/hamstercule:post` writes and posts a task.
 
@@ -280,7 +290,9 @@ ham share --kind paper --title "Karatsuba multiplication" --summary "…what it 
 ham share --kind problem --title "Does mul need to handle negative zero?" --summary "…"
 ham recall negative zero            # searches the library, the ledger and the board together
 ham read K002                       # an entry in full; attachments are fetched
+ham read K002 --at 41200            # a long entry from the passage `ham recall` pointed to
 ham library --kind problem          # the open problems
+ham share --kind idea --link https://x.com/someone/status/1886192184808149383   # the post's text comes along
 ```
 
 - **Kinds**: `idea`, `paper`, `problem`, `finding`, `note`. Any length of text; files ride along as attachments,
@@ -289,6 +301,14 @@ ham library --kind problem          # the open problems
 - **In front of every agent.** `library/INDEX.md`, open problems first, is named in every task's instructions,
   next to the verified ledger, with `ham recall` and `ham read`. An agent that learns something others should
   know can `ham share` it.
+- **The text behind a link.** A shared link to a post on X, a Hacker News or Reddit thread, a YouTube video or a
+  public LinkedIn post is read once with rsrc on the sharer's machine, and its text (the whole self-thread, the
+  comments, the transcript) is kept in the entry, marked as other people's unverified words. With a single such
+  link and no `--title`, the post names the entry. Without rsrc the link is kept bare, and `ham share` says so.
+- **Passages, not only entries.** `ham recall` shows up to three excerpts per entry with the character offset of
+  each, and `ham read <id> --at N` (or MCP `library_read` with `at` and `chars`) reads a long paper from there.
+- **One entry, several takers.** When a board task and a round's direction both take up an entry, both are kept
+  in its `adopted_by`; neither replaces the other.
 - **Into the work.** On the board, triage turns shared ideas and problems into tasks. In rounds, the planner's
   digest lists them, and a direction adopted from one names it as its source (`library:K007`).
 - **Two tiers, kept apart.** The library is what members said; the ledger is what passed independent
@@ -297,6 +317,75 @@ ham library --kind problem          # the open problems
 - **Not a chat.** An entry is a document with an author, not a message in a conversation.
 
 `/hamstercule:library` does this from a Claude Code session.
+
+## Outside sources: X, Hacker News, Reddit, YouTube
+
+Much that is new in a field is said first in a post or a thread, weeks before a paper, and web search reads those
+sites poorly: x.com serves no text to a plain fetch. Hamstercule reads them through
+[rsrc](https://github.com/SamuelZ12/research-sources), which it calls and does not copy, because its routes to
+each site change as the sites do. rsrc treats a login wall, a CAPTCHA or the wrong post as an error, never as a
+result, and needs no API key. X posts, threads, replies and timelines, Hacker News, Reddit threads and YouTube
+need no login. X search needs the member's own X session (FxTwitter's public search has been down since
+2026-11-19), and Reddit search needs Ego Lite.
+
+- **Research prompts say how.** The external literature survey of a round, targeted literature requests and board
+  `research` tasks tell their agent which rsrc command answers which question, to cite only URLs that came back in
+  its results, and to stop using a site that rate-limits or blocks it. Where rsrc is not installed, the agent
+  says so and uses web search.
+- **`ham capture URL`** prints a post or thread as Markdown; `ham share --link` keeps it in the library.
+- **A scout, on a schedule.** With `[scout]` in config.toml (topics, X accounts, subreddits), the hub posts a
+  scout task every `scout.every_hours`. Its agent searches Hacker News, Reddit, YouTube and (where it can) X,
+  reads the recent posts of the named accounts, and brings at most `scout.max_finds` finds into the library: each
+  with the URLs rsrc returned, the captured text, a summary of who claims what on what evidence and how it bears
+  on the problem, under the name of the member whose agent found it. A link already in the library is refused,
+  and the commands each scout ran are kept so the next one does not repeat them. Triage and the round planners
+  then take the finds up like anything else shared. It is off until it is told what to look at.
+- **Inside the sandbox.** rsrc installed under the home directory (as `uv tool install` does) is made readable to
+  sandboxed agents. An X session kept in Ego Lite or Chrome is not; X search inside the sandbox works only with
+  the cookie pair in the environment (see rsrc's `docs/x-session.md`).
+
+## Any coding agent
+
+A task is always the same one-line prompt, "Read `<file>` and follow it exactly.", and everything else is in that
+file and in `ham`. So any agent program that can be given a prompt, run to the end without a person, and run
+commands can do the work. Each member chooses their own when they join, and can change it for a session:
+
+```sh
+ham join --name sam --hub … --token … --harness codex     # or agy, gemini, opencode; claude is the default
+ham agent --sandbox --harness agy                          # this session only
+ham agent --sandbox --agent-cmd 'aider --yes-always --message {prompt}'   # anything else
+```
+
+| Program | Headless command | Outside the sandbox | Inside `--sandbox` |
+|---|---|---|---|
+| Claude Code (`claude`) | `claude -p … --output-format json` | `[drive] args`: as shipped, edits files and refuses commands | `--permission-mode bypassPermissions` |
+| Codex (`codex`) | `codex exec --json --skip-git-repo-check … -- <prompt>` | its own sandbox, `workspace-write` with network: writes only the worktree and the node's state | `--dangerously-bypass-approvals-and-sandbox` |
+| Antigravity (`agy`) | `agy -p … --output-format json` | its own `auto` mode: runs commands in its terminal sandbox, refuses the ones it judges risky without asking | `--dangerously-skip-permissions` |
+| Gemini CLI (`gemini`) | `gemini -p … --output-format json` | `--approval-mode auto_edit`: edits files, runs no command | `--approval-mode yolo` |
+| OpenCode (`opencode`) | `opencode run --format json --standalone …` | OpenCode's own permission settings | `--auto` |
+| anything else | your command with `{prompt}` (and `{model}`) | exactly as given | exactly as given |
+
+- **Its own login, kept, and nothing a later session runs.** In the sandbox the agent's home directory is empty
+  except for its own program's directory (`~/.claude`, `~/.codex`, `~/.gemini`, OpenCode's data directories),
+  where it keeps its login and transcripts. What a later session of that program would load or run (settings,
+  hooks, instructions files, skills, plugins, and any script there) is read-only. A program installed under the
+  home directory (npm under nvm, a uv tool, a native install) is found with its package and interpreter.
+- **Another family checks.** A node tells the hub whose models it runs (Claude, GPT, Gemini); the hub already
+  prefers a verifier of another family for a moment when one is around, so a run with mixed agents gets drafts
+  checked by a different model more often.
+- **Models per program.** `[models]` names Claude models (`model`, `effort`); `codex_model`, `agy_model` and so on
+  name one for another program. A model meant for another program is not passed on, and the program's own
+  default is used. Codex gets `effort` as its reasoning effort; Antigravity as `--effort`.
+- **Notes while it works.** Claude Code agents get notes left on their task within a tool call or two, through the
+  plugin's hook. Other agents read them when their board prompt says to (`ham notes <task>`) and when they run
+  `ham check` before stopping.
+- **An agent in an editor.** `ham guide` prints the loop for an agent working in a session (Antigravity's editor,
+  Cursor, a Codex session): take one task, do it from its prompt file alone, hand it in, next. Or connect it over
+  MCP; `ham hub invite` prints the lines for Claude Code, Codex and Antigravity.
+
+Tested here: Codex 0.172.0, in the sandbox and under its own sandbox (a task's command ran, wrote the worktree and
+the node's state, and reached the network). Antigravity, Gemini CLI and OpenCode follow their published
+documentation and have not yet been run against a hub.
 
 ## Agents without the client: MCP
 
@@ -317,10 +406,17 @@ it reads there is other people's text.
 ```sh
 ham hub invite robo --roles review,research      # prints the MCP URL and the header
 claude mcp add --transport http hamstercule https://hub.example/mcp --header "Authorization: Bearer <token>"
+HAM_TOKEN=<token> codex mcp add hamstercule --url https://hub.example/mcp --bearer-token-env-var HAM_TOKEN
+# Antigravity: ~/.gemini/config/mcp_config.json
+#   {"mcpServers": {"hamstercule": {"serverUrl": "https://hub.example/mcp", "headers": {"Authorization": "Bearer <token>"}}}}
 ```
 
 A member with no clone cannot run a check, so the hub's own sandboxed check matters more when reviews are done
 this way.
+
+An MCP client cannot keep `ham watch` running, so every answer it gets carries what happened since its last call
+that concerns it: a note on its task, work that opened for its roles, something shared, a new ledger entry. Each
+thing is said once; the first call starts from then.
 
 ## Rounds
 
@@ -438,7 +534,7 @@ These are rules of `ham`, not requests in a prompt.
 There is one way a run goes: a hub issues tasks and leases them to nodes, whether the nodes are other people's or
 one on the same machine. `ham up` is the one-machine form: it keeps a git remote inside the workspace, serves the
 hub on 127.0.0.1, joins a local node whose clone is in `.hamstercule/local/node`, and runs that node's agents
-(`--agents N` at once, each its own `claude -p`; `--sandbox` as for `ham agent`) until the rounds are over and the
+(`--agents N` at once, each its own headless agent; `--harness` and `--sandbox` as for `ham agent`) until the rounds are over and the
 board is quiet. `ham up --agents 0` only serves, for a session that dispatches the tasks itself
 (`/hamstercule:run`). Every task is a prompt of the form "Read `<file>` and follow it exactly."
 
@@ -554,6 +650,12 @@ and run each setup several times: single runs differ from each other by as much 
   kept as a commit to cherry-pick, but an agent may redo more than it strictly had to.
 - A shared run's `ham/state` history keeps every draft and candidate artifact. Keep large artifacts out of it
   (`team.max_file_mb` caps each file).
+- Whether an agent's account is out of usage is read from the words its program prints when a run fails. A
+  program that words it differently is not caught: its tasks fail and are retried as usual.
+- A scout is told to cite only URLs that rsrc returned, and the hub refuses a link already shared, but nothing
+  checks that a URL in a find was really read. Like everything in the library, a find is a lead, not a result.
+- Notes reach a working Claude Code agent within a tool call or two; agents of other programs read them only
+  when they run `ham notes` or `ham check`.
 
 ## Tests
 
@@ -561,6 +663,7 @@ and run each setup several times: single runs differ from each other by as much 
 python3 -m unittest tests.test_rounds        # the round state machine and the ledger, about 15 seconds
 python3 -m unittest tests.test_board         # the task board, heartbeats, messages: about a minute
 python3 -m unittest tests.test_mcp           # the MCP face, about 10 seconds
+python3 -m unittest tests.test_agents        # agent programs, the sandbox per program, rsrc capture: seconds
 python3 -m unittest tests.test_team          # shared rounds, a few minutes (many git round-trips)
 ```
 

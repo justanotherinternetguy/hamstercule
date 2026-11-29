@@ -98,8 +98,17 @@ def share(ws, kind, title, text="", summary="", tags=(), links=(), by="human", o
 
 
 def mark(ws, entry_id, status, **more):
+    """Say what has become of an entry. One entry can be taken up by several tasks and directions (the board and a
+    round's planner may both adopt it): each is added to `adopted_by`, none replaces another, and adopting it
+    again does not reopen one already resolved or superseded."""
     e = get(ws, entry_id)
-    e.update(status=status, **more)
+    if status == "adopted":
+        e.setdefault("adopted_by", []).append(dict(more))
+        if e["status"] == "open":
+            e["status"] = "adopted"
+        e.update(more)                      # the latest, where older readers look for it
+    else:
+        e.update(status=status, **more)
     ws.write_json(path(ws, entry_id), e)
     ws.write_text(ws.p("library", "INDEX.md"), index(ws))
 
@@ -157,9 +166,10 @@ def documents(ws) -> list:
     docs = []
     for e in entries(ws):
         if e["status"] != "superseded":
+            text = body(ws, e["id"])
             docs.append({"id": e["id"], "where": "library", "kind": e["kind"], "title": e["title"],
-                         "summary": e["summary"], "status": e["status"],
-                         "text": " ".join([e["title"]] * 3 + e["tags"] * 2 + [e["summary"], body(ws, e["id"])])})
+                         "summary": e["summary"], "status": e["status"], "body": text,
+                         "text": " ".join([e["title"]] * 3 + e["tags"] * 2 + [e["summary"], text])})
     for e in ws.ledger():
         docs.append({"id": e["id"], "where": "ledger", "kind": e["kind"], "title": e["statement"][:120],
                      "summary": e["statement"], "status": e.get("claim_type", "verified"),
@@ -191,4 +201,22 @@ def recall(ws, query, kind=None, where=None, n=10) -> list:
             scored.append((score, d))
     scored.sort(key=lambda x: -x[0])
     return [{k: d[k] for k in ("id", "where", "kind", "title", "summary", "status")} | {"score": round(s, 2)}
+            | ({"excerpts": excerpts(d["body"], words)} if d.get("body") else {})
             for s, d in scored[:n]]
+
+
+def excerpts(text, words, n=3, span=110) -> list:
+    """Where in a long body the words of a query are, so a search finds the passage and not only the entry:
+    up to `n` snippets, each with the character offset `ham read <id> --at` starts from."""
+    low, out, taken = text.lower(), [], []
+    for w in sorted(set(words), key=len, reverse=True):
+        for m in re.finditer(r"\b" + re.escape(w), low):
+            if any(abs(m.start() - t) < span for t in taken):
+                continue
+            taken.append(m.start())
+            a, b = max(0, m.start() - span), min(len(text), m.end() + span)
+            out.append({"at": a, "text": ("…" if a else "") + " ".join(text[a:b].split()) + ("…" if b < len(text) else "")})
+            break
+        if len(out) >= n:
+            break
+    return sorted(out, key=lambda x: x["at"])

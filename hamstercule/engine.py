@@ -1112,7 +1112,8 @@ def issue(ws, st, t: Task, errors, now=0):
                    "ctx": json.loads(json.dumps(t.ctx, default=str).replace(str(ws.root) + "/", ""))})
     hint = ws.cfg["models"].get(t.role) or ws.cfg["models"].get("default") or {}
     return {"id": t.id, "role": t.role, "attempt": n, "prompt_file": str(path),
-            "prompt": f"Read {path} and follow it exactly.", "model": hint.get("model"), "effort": hint.get("effort")}
+            "prompt": f"Read {path} and follow it exactly.", "model": hint.get("model"), "effort": hint.get("effort"),
+            **{k: v for k, v in hint.items() if k.endswith("_model")}}
 
 
 def step(ws: Workspace, now=None, gates=True) -> dict:

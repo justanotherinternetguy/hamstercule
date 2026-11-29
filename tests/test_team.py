@@ -561,7 +561,7 @@ class Shared(unittest.TestCase):
         t = self.team(names=("alice",), rounds=1)
         alice = t.nodes["alice"]
         who = json.loads((alice.dir / "node.json").read_text())
-        self.assertEqual(sorted(who), ["hub", "name", "push", "remote", "token"])       # written once, at joining
+        self.assertEqual(sorted(who), ["harness", "hub", "name", "push", "remote", "token"])       # written once, at joining
         x, = alice.next(1)["tasks"]
         state = alice.var / "state.json"
         now = json.loads(state.read_text())
@@ -903,6 +903,26 @@ class OneMachine(unittest.TestCase):
         self.assertEqual(sh(root, "status", "--porcelain", "--untracked-files=no", "--", ".", ":(exclude).hamstercule"), "")
         again = subprocess.run([exe, "-C", str(root), "status"], capture_output=True, text=True)
         self.assertIn("member local", again.stdout)
+
+
+    def test_any_agent_program_that_takes_a_prompt_can_work_the_run(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name) / "proj"
+        root.mkdir()
+        sh(root, "init", "-q")
+        ws = make_repo(root, rounds=1, claude="no-such-program", args=[])     # Claude Code is not what runs here
+        sh(root, "add", "-A")
+        sh(root, "commit", "-qm", "project")
+        exe = str(HERE.parent / "bin" / "ham")
+        mine = f"{sys.executable} {HERE / 'fake_agent.py'} -p {{prompt}}"
+        p = subprocess.run([exe, "-C", str(root), "up", "--agents", "2", "--agent-cmd", mine],
+                           capture_output=True, text=True, timeout=400)
+        self.assertEqual(p.returncode, 0, p.stdout[-3000:] + p.stderr[-3000:])
+        self.assertIn("agents: custom", p.stdout)
+        self.assertEqual(ws.state()["status"], "done")
+        member = ws.team()["members"]["local"]
+        self.assertEqual((member["agent"], member["family"]), ("custom", Path(sys.executable).name))
 
 
 class CommandLine(unittest.TestCase):

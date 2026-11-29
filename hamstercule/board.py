@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shlex
 import shutil
 import signal
@@ -28,8 +29,9 @@ from .gitio import IDENT, git, git_rc, rev, strip_workspace
 from .ws import HamError
 
 MAIN = "refs/heads/ham/main"
-KINDS = {"do": "build", "research": "research", "triage": "plan"}       # kind of item -> the capability it takes
-POSTABLE = ("do", "research")                           # what a member may post; triage is the hub's own
+KINDS = {"do": "build", "research": "research", "triage": "plan", "scout": "research"}   # kind -> the capability it takes
+POSTABLE = ("do", "research")                           # what a member may post; triage and scout are the hub's own
+FIND_KINDS = ("idea", "paper", "problem", "note")       # what a scout may bring into the library
 LIVE = ("open", "checking", "review", "integrating", "input-required")
 HERE = Path(__file__).resolve().parent
 
@@ -272,6 +274,109 @@ def triage_due(ws, st, now):
         any(e["t"] > last for e in material) or now - last > cfg["triage_minutes"] * 60)
 
 
+def scouting(ws) -> dict | None:
+    """The scout's standing orders from config.toml, or None when nobody asked for scouting."""
+    cfg = ws.cfg["scout"]
+    if not cfg["every_hours"] or not (cfg["topics"] or cfg["x_accounts"] or cfg["subreddits"]):
+        return None
+    return cfg
+
+
+def scout_due(ws, st, now):
+    """Should the hub send someone out to look for what is new? Every `scout.every_hours`, when the run says what
+    to look for, and never two at once."""
+    cfg = scouting(ws)
+    if cfg is None:
+        return False
+    kinds = {i: (descriptor(ws, i) or {}).get("kind") for i in st["items"]}
+    if any(kinds[i] == "scout" and x["state"] in LIVE for i, x in st["items"].items()):
+        return False
+    return now - st.get("scouted", 0) >= float(cfg["every_hours"]) * 3600
+
+
+def shared_links(ws) -> dict:
+    """Every link already in the library, normalised, with the entry it is in."""
+    out = {}
+    for e in library.entries(ws):
+        for link in e.get("links", []):
+            out.setdefault(norm_link(link), e["id"])
+    return out
+
+
+def norm_link(link) -> str:
+    link = str(link).strip().rstrip("/")
+    link = re.sub(r"^https?://(www\.|mobile\.|m\.|old\.)?", "", link, flags=re.I)
+    link = re.sub(r"^twitter\.com/", "x.com/", link, flags=re.I)
+    return re.sub(r"[?&](s|t|utm_[a-z]+|ref|si)=[^&]*", "", link).lower()
+
+
+def check_scout(ws, st, t) -> list:
+    path, cfg = t.outputs["finds"], ws.cfg["scout"]
+    try:
+        out = json.loads(Path(path).read_text())
+    except OSError:
+        return [f"missing file: {ws.rel(path)}"]
+    except ValueError as e:
+        return [f"{ws.rel(path)} is not valid JSON: {e}"]
+    if not isinstance(out, dict) or not isinstance(out.get("finds"), list):
+        return ["the file is a JSON object with a `finds` list (empty when nothing new bears on the problem)"]
+    errs, seen, known = [], set(), shared_links(ws)
+    if len(out["finds"]) > cfg["max_finds"]:
+        errs.append(f"finds: at most {cfg['max_finds']}; keep the ones that bear most directly on the problem")
+    if not isinstance(out.get("searched"), list) or not out["searched"]:
+        errs.append("searched: list every command you ran and how many items it returned, so the next scout "
+                    "does not repeat it")
+    for i, x in enumerate(out["finds"]):
+        w = f"finds[{i}]."
+        if not isinstance(x, dict):
+            errs.append(f"{w}: an object")
+            continue
+        if not str(x.get("title", "")).strip() or len(str(x.get("title"))) > 200:
+            errs.append(f"{w}title: required, at most 200 characters")
+        if x.get("kind", "idea") not in FIND_KINDS:
+            errs.append(f"{w}kind: one of {', '.join(FIND_KINDS)}")
+        summary = " ".join(str(x.get("summary", "")).split())
+        if not 40 <= len(summary) <= 600:
+            errs.append(f"{w}summary: 40 to 600 characters: what it claims and how it bears on this problem")
+        links = x.get("links")
+        if not isinstance(links, list) or not links or not all(re.match(r"https?://\S+$", str(u)) for u in links):
+            errs.append(f"{w}links: the URLs it came from, as rsrc returned them (at least one)")
+            links = []
+        for u in links:
+            if norm_link(u) in known:
+                errs.append(f"{w}links: {u} is already in the library as {known[norm_link(u)]}; leave it out")
+            if norm_link(u) in seen:
+                errs.append(f"{w}links: {u} is in two finds; make them one")
+            seen.add(norm_link(u))
+        if len(str(x.get("text", ""))) > library.MAX_BODY:
+            errs.append(f"{w}text: too long")
+    if not out["finds"] and not str(out.get("notes", "")).strip():
+        errs.append("notes: say what you looked at and why nothing in it bears on the problem")
+    return errs
+
+
+def apply_scout(ws, st, item_id, item, rec, t, now):
+    """Put what a scout found into the library, under the name of the member whose agent found it. It is
+    unverified material like anything else shared: triage and the planners decide what becomes of it."""
+    out = ws.read_json(t.outputs["finds"]) or {}
+    members = (ws.team() or {}).get("members", {})
+    owner = (members.get(rec["node"]) or {}).get("owner") or rec["node"]
+    made = []
+    for x in out.get("finds", []):
+        try:
+            e = library.share(ws, x.get("kind", "idea"), x["title"], str(x.get("text", "")), x.get("summary", ""),
+                              ["scout", *[str(g) for g in x.get("tags", [])][:6]], x.get("links", []),
+                              by=rec["node"], owner=owner, now=now)
+        except (HamError, KeyError) as err:
+            messages.append(ws, item_id, "hub", "refused", f"{x.get('title')}: {err}", now)
+            continue
+        made.append(e["id"])
+    ws.write_json(ws.p("board", item_id, "searched.json"), {"searched": out.get("searched", []),
+                                                              "notes": str(out.get("notes", ""))[:4000]})
+    item.update(state="completed", done=now, by=rec["node"], made=made)
+    ws.event("scouted", task=item_id, node=rec["node"], made=made)
+
+
 def check_report(ws, st, t) -> list:
     path = t.outputs["report"]
     try:
@@ -292,6 +397,8 @@ def task(ws, st, tid):
     ctx = {"item": item_id, "part": part, "kind": d["kind"], "title": d["title"]}
     if d["kind"] == "triage":
         return Task(tid, "steward", {"plan": out}, check_triage, ctx)
+    if d["kind"] == "scout":
+        return Task(tid, "scout", {"finds": out}, check_scout, ctx)
     if part == "do":
         return Task(tid, "worker", {"report": out}, check_report, ctx)
     return Task(tid, "board_reviewer", {"verdict": out}, check_verdict, ctx)
@@ -310,6 +417,9 @@ def issue(ws, st, item_id, part, now, errors=()):
            "errors": list(errors)[:12], "last_node": old.get("node")}
     if d["kind"] == "triage":
         rec.update(role="steward", cap="plan", judges=[], files=[f"{home}/plan.json"], prefixes=[], code=False,
+                   minutes=cfg["research_minutes"])
+    elif d["kind"] == "scout":
+        rec.update(role="scout", cap="research", judges=[], files=[f"{home}/finds.json"], prefixes=[], code=False,
                    minutes=cfg["research_minutes"])
     elif part == "do":
         rec.update(role="worker", cap=KINDS[d["kind"]], judges=[], files=[f"{home}/report.md"],
@@ -340,6 +450,9 @@ def step(ws, st, now):
     if triage_due(ws, st, now):
         new = post(ws, st, "Turn what members have shared into tasks", "", "triage", None, (), "hub", True, now)
         st["items"][new]["auto"], st["triaged"] = True, now
+    if scout_due(ws, st, now):
+        new = post(ws, st, "Look for what is new outside the run", "", "scout", None, (), "hub", True, now)
+        st["items"][new]["auto"], st["scouted"] = True, now
     for item_id in sorted(st["items"]):
         item = st["items"][item_id]
         if item["state"] not in LIVE:
@@ -378,6 +491,9 @@ def step(ws, st, now):
             elif d["kind"] == "triage":
                 rec["state"] = "done"
                 apply_triage(ws, st, item_id, item, rec, t, now)
+            elif d["kind"] == "scout":
+                rec["state"] = "done"
+                apply_scout(ws, st, item_id, item, rec, t, now)
             elif part == "do":
                 rec["state"] = "done"
                 item.update(sub=rec["sub"], base=rec["base"], by=rec["node"], why=[],
@@ -478,9 +594,24 @@ def prompt(ws, st, t, errors) -> str:
         v[f"out_{k}"] = p
     v["triage_max"] = ws.cfg["board"]["triage_max"]
     v["checks"] = ", ".join(f"`{k}` ({c})" for k, c in ws.cfg["board"]["checks"].items()) or "(none are defined)"
+    v["sources"] = render.sources_text()
     if d["kind"] == "triage":
         v["body_role"] = render.fill((HERE / "prompts" / "board_triage.md").read_text(), v)
         return render.portable(ws, render.fill((HERE / "prompts" / "board_frame.md").read_text(), v), keep=True)
+    if d["kind"] == "scout":
+        cfg = ws.cfg["scout"]
+        last = sorted(ws.p("board").glob("T*/searched.json"))[-3:]
+        v.update(max_finds=cfg["max_finds"], since=time.strftime("%Y-%m-%d", time.gmtime(time.time() - 86400 * cfg["since_days"])),
+                 topics="\n".join(f"- {q}" for q in cfg["topics"]) or "- (none: take them from the problem statement)",
+                 x_accounts=", ".join(f"@{a.lstrip('@')}" for a in cfg["x_accounts"]) or "(none)",
+                 subreddits=", ".join(f"r/{r.removeprefix('r/')}" for r in cfg["subreddits"]) or "(none)",
+                 earlier="\n".join(f"- `{ws.rel(f)}`" for f in last) or "- none: this is the first")
+        v["body_role"] = render.fill((HERE / "prompts" / "board_scout.md").read_text(), v)
+        text = render.fill((HERE / "prompts" / "board_frame.md").read_text(), v)
+        if errors:
+            text += ("\n\n## This is a retry\n\nA previous attempt left output that could not be accepted:\n\n"
+                     + "\n".join(f"- {e}" for e in list(errors)[:12]) + "\n\nFix these; earlier files may still be there.\n")
+        return render.portable(ws, text, keep=True)
     if part == "do":
         v["check_line"] = (f"The hub runs the check `{d['check']}` (`{cmd}`) on your change merged onto the "
                            "integration branch, and sends it back if that fails. Run it yourself before you finish."
@@ -746,7 +877,7 @@ def rows(ws, st) -> list:
         state = item["state"]
         if state == "open":
             state = "waiting on " + ", ".join(waits) if waits else "rework" if item["attempt"] and item["why"] else "open"
-        if d.get("kind") == "triage" and state == "completed":
+        if d.get("kind") in ("triage", "scout") and state == "completed":
             continue                                    # housekeeping: its result is the tasks it made
         out.append({"id": item_id, "kind": d.get("kind"), "title": d.get("title"), "state": state,
                     "attempt": item["attempt"], "by": item.get("by"), "holder": holder, "posted_by": d.get("posted_by"),

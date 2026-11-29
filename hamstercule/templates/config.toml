@@ -106,6 +106,19 @@ verifier_minutes = 20
 # [board.checks]
 # tests = "python3 -m pytest -q"
 
+[scout]
+# A scout task, posted by the hub every `every_hours`, sends one agent to look for what is new outside the run: posts
+# on X, Hacker News and Reddit threads, YouTube talks. It brings at most `max_finds` of them into the library,
+# with their text and the member's name, where triage and the planners pick them up. Off until it is told what to
+# look at. Its agent reads those sites with rsrc (github.com/SamuelZ12/research-sources) where the member has it
+# installed; X timelines and posts need no login, X search needs the member's own X session.
+# topics = ["bin packing heuristics", "LLM-guided local search"]
+# x_accounts = ["someresearcher", "somelab"]
+# subreddits = ["MachineLearning"]
+# every_hours = 24
+# max_finds = 5
+# since_days = 14
+
 [runner]
 # How the hub runs a check: a command line with {cmd} (the check) and {dir} (the scratch checkout it runs in).
 # The check executes code written by members' agents, on the machine that holds the hub's push credentials, so
@@ -131,4 +144,9 @@ verifier_minutes = 20
 #     are still refused under an allow-list; agents work around that at the cost of a few calls per task.
 claude = "claude"
 args = ["--permission-mode", "acceptEdits"]
+# Members choose their own agent program when they join or start an agent: `--harness codex`, `agy` (Antigravity),
+# `gemini`, `opencode`, or `--agent-cmd '<command with {prompt}>'`. Their flags outside the sandbox can be set
+# here for everyone, for example:
+# [drive.codex]
+# args = ["-c", 'sandbox_mode="workspace-write"', "-c", "sandbox_workspace_write.network_access=true"]
 task_timeout = 10800

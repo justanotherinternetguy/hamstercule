@@ -69,7 +69,7 @@ cp ~/hamstercule/deploy/ham-node@.service ~/.config/systemd/user/ && systemctl -
 systemctl --user enable --now ham-node@<run>
 ```
 
-It takes tasks as they open and runs each as an unattended `claude -p` process. The unit starts it with
+It takes tasks as they open and runs each as an unattended headless agent of the program the clone joined with (`claude -p`, `codex exec`, `agy -p`, ...). The unit starts it with
 `--sandbox`, which needs bubblewrap (`bwrap`): each agent runs with no permission prompts inside a sandbox that
 can write only to this clone and sees an empty home directory. It still has the network, the clone's token and
 the service user's Claude credentials, so give the service a user you are willing to give them. `HAM_PARALLEL` in

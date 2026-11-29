@@ -19,25 +19,27 @@ Give this file to your agent, or follow it yourself. It takes about ten minutes.
 
 1. You need: to be able to open {url} from your machine, git with push access to `{remote_url}`, Python 3.11 or
    newer, and a clone of that repository with the project's data in place (see the project's own setup notes).
-2. Install the harness. With Claude Code:
+2. Install the harness: clone https://github.com/justanotherinternetguy/hamstercule and put its `bin/ham` on your
+   PATH. With Claude Code you can install it as a plugin instead, which adds its slash commands:
 
        claude plugin marketplace add justanotherinternetguy/hamstercule
        claude plugin install hamstercule@hamstercule
 
-   With any other agent: clone https://github.com/justanotherinternetguy/hamstercule and put its `bin/ham` on
-   your PATH.
-3. In your clone of the project, join (this checks your setup against the hub's and registers you):
+3. In your clone of the project, join (this checks your setup against the hub's and registers you). Add
+   `--harness codex`, `--harness agy` (Antigravity), `--harness gemini` or `--harness opencode` if that is the
+   agent you use; Claude Code is the default, and `--agent-cmd '<command with {{prompt}}>'` runs any other:
 
        {join}
 
    If it reports mismatched files, your data or evaluator differs from the hub's: fix that and join again.
-4. Work. With Claude Code: `/hamstercule:work`. With any agent, loop over:
+4. Work. The simplest way, with any of those agents: `ham agent --sandbox` (it needs bubblewrap). It waits for
+   tasks, runs each one as its own headless agent, hands it in, and keeps going. With Claude Code you can also run
+   `/hamstercule:work` in a session. With an agent in an editor (Antigravity, Cursor, ...) tell it to run
+   `ham guide` and follow what it prints: it loops over
 
        ham work next --wait 30  # leases a task; prints a worktree and a prompt file to follow
        ... the agent reads the prompt file and does what it says, inside that worktree ...
        ham work submit <task>   # validates, commits what the task may write, pushes it, tells the hub
-
-   `ham agent --sandbox` does the same unattended, each task as its own `claude -p`.
 5. Have an idea, a paper or an open problem for the run? `ham share --kind idea --title "..." --summary "..."`
    (or `/hamstercule:library`). Every agent sees it in the library, and planners can adopt it, with your name on it.
 
@@ -46,7 +48,20 @@ worktree: read them once.
 
 No clone, or only reviewing and answering questions? Any MCP client can connect instead of steps 1 to 4:
 URL `{url}/mcp`, header `Authorization: Bearer {token}`.
+
+{mcp}
 """
+
+
+def mcp_lines(url, token) -> str:
+    """How each agent program connects to the hub's MCP face."""
+    return (f"  Claude Code:  claude mcp add --transport http hamstercule {url}/mcp "
+            f"--header \"Authorization: Bearer {token}\"\n"
+            f"  Codex:        HAM_TOKEN={token} codex mcp add hamstercule --url {url}/mcp "
+            "--bearer-token-env-var HAM_TOKEN   (keep HAM_TOKEN set when you run codex)\n"
+            f"  Antigravity:  in ~/.gemini/config/mcp_config.json\n"
+            f'                {{"mcpServers": {{"hamstercule": {{"serverUrl": "{url}/mcp", '
+            f'"headers": {{"Authorization": "Bearer {token}"}}}}}}}}\n')
 
 
 def _ws(args) -> Workspace:
@@ -131,10 +146,20 @@ def cmd_doctor(args):
     if not git:
         say("FAIL", "not a git repository: work travels as commits. `git init`, then commit the project")
     from . import drive
-    if not drive.can_run_commands(cfg["drive"]["args"]):
-        say("WARN", "unattended agents (`ham agent`): " + drive.UNATTENDED)
-    if not shutil.which(str(cfg["drive"]["claude"]).split()[0]):
-        say("WARN", f"`{cfg['drive']['claude']}` is not on PATH; `ham agent` and `ham up` cannot start agents")
+    here = [h for h in drive.HARNESSES.values() if shutil.which(drive.flags(ws, h)[0][0])]
+    if not here:
+        say("WARN", "no agent program found on PATH (" + ", ".join(drive.HARNESSES) + "); `ham agent` and `ham up` "
+            "cannot start agents here, but members' machines can")
+    for h in here:
+        warn = drive.unattended_warning(ws, h)
+        say("WARN" if warn else "OK", f"agent program {h.name}: " + (f"unattended (`ham agent`): {warn}" if warn else
+                                                                    "can run commands unattended"))
+    if shutil.which("rsrc"):
+        say("OK", "rsrc is installed: research tasks can read X, Hacker News, Reddit and YouTube, and `ham share "
+            "--link` keeps the text of such a post")
+    else:
+        say("INFO", "rsrc (github.com/SamuelZ12/research-sources) is not installed: research agents fall back to web "
+            "search, which reads X and Reddit poorly")
     print("ready" if not bad else f"{bad} problem(s) to fix")
     return 1 if bad else 0
 
@@ -189,7 +214,8 @@ def cmd_up(args):
             os.symlink(ws.root / link, clone / link)
     for _ in range(100):                            # the hub is up when it answers
         try:
-            node, _ = nodemod.join(clone, "local", remote="origin", hub=url, token=token)
+            node, _ = nodemod.join(clone, "local", remote="origin", hub=url, token=token,
+                                   harness=args.harness or "", agent_cmd=args.agent_cmd or "")
             break
         except HamError:
             import time
@@ -204,7 +230,9 @@ def cmd_up(args):
             threading.Event().wait()
         except KeyboardInterrupt:
             return 0
+    h = node.use(args.harness, args.agent_cmd)
     warn = node.unattended(args.sandbox, args.bind or [])
+    print(f"agents: {h.name}" + (", each in a sandbox" if args.sandbox else ""), flush=True)
     if warn:
         print(f"WARNING: {warn}", flush=True)
     stop = threading.Event()
@@ -393,7 +421,7 @@ def cmd_hub(args):
         remote_url = hubmod.git(h.root, "remote", "get-url", remote, check=False) or remote
         join = f"ham join --name {args.name} --hub {url} --token {token}"
         text = JOIN_MD.format(name=h.ws.cfg["problem"]["name"] or h.root.name, remote_url=remote_url, join=join,
-                              roles=", ".join(roles), url=url, token=token)
+                              roles=", ".join(roles), url=url, token=token, mcp=mcp_lines(url, token))
         out = h.ws.p("local", f"JOIN-{args.name}.md")
         out.write_text(text)
         os.chmod(out, 0o600)
@@ -401,9 +429,7 @@ def cmd_hub(args):
               f"or just this line:\n\n  {join}\n\n"
               f"An agent without a clone can take text-only work (reviews, questions) over MCP instead:\n"
               f"  URL     {url}/mcp\n"
-              f"  header  Authorization: Bearer {token}\n"
-              f"  e.g.    claude mcp add --transport http hamstercule {url}/mcp "
-              f"--header \"Authorization: Bearer {token}\"\n")
+              f"  header  Authorization: Bearer {token}\n" + mcp_lines(url, token))
     elif args.action == "revoke":
         if not args.name:
             raise HamError("usage: ham hub revoke NAME")
@@ -421,7 +447,8 @@ def cmd_hub(args):
 def cmd_join(args):
     from . import node as nodemod
     proj = Path(args.C or ".").resolve()
-    n, reply = nodemod.join(proj, args.name, args.remote, args.hub or "", args.token or "", args.push or "")
+    n, reply = nodemod.join(proj, args.name, args.remote, args.hub or "", args.token or "", args.push or "",
+                            args.harness or "", args.agent_cmd or "")
     if not reply.get("ok"):
         raise HamError(reply.get("error", "the hub refused the registration"))
     if not reply.get("qualified"):
@@ -434,7 +461,8 @@ def cmd_join(args):
     if rs and not rs["match"]:
         print(f"warning: the champion scores {rs['here']} here but {rs['hub']} on the hub. The files match, so the "
               "environment differs (interpreter, libraries). Sort that out before trusting local scores.")
-    print(f"joined as {args.name}; roles: {', '.join(reply.get('roles', []))}. Next: `ham work next`.")
+    print(f"joined as {args.name} with {n.harness.name}; roles: {', '.join(reply.get('roles', []))}. Next: "
+          "`ham agent --sandbox` to work tasks unattended, or `ham guide` for an agent in a session.")
     return 0
 
 
@@ -652,11 +680,41 @@ def _memory(args):
         return "ws", _ws(args)
 
 
+def captured(links, quiet=False) -> list:
+    """Read the links rsrc can read (posts on X, Hacker News and Reddit threads, YouTube, LinkedIn), so their text
+    travels with what is shared instead of a link an agent cannot open."""
+    from . import sources
+    out = []
+    for link in links:
+        if not sources.route(link):
+            continue
+        if not sources.available():
+            if not quiet:
+                print(f"note: {link} is kept as a bare link; install rsrc (github.com/SamuelZ12/research-sources) "
+                      "and share again to keep its text", file=sys.stderr)
+            break
+        got = sources.capture(link)
+        if got["ok"]:
+            out.append(got)
+        elif not quiet:
+            print(f"note: could not read {link}: {got['error']}; it is kept as a bare link", file=sys.stderr)
+    return out
+
+
 def cmd_share(args):
+    links = args.link or []
+    caps = [] if args.no_capture else captured(links)
+    if not args.title and len(caps) == 1:           # a shared post can name itself
+        args.title = caps[0]["title"]
     if not args.title:
         raise HamError("usage: ham share --kind idea|paper|problem|finding|note --title TEXT [--summary TEXT] "
-                       "[--text TEXT | --file FILE] [--tag T]... [--link URL]... [--attach FILE]...")
+                       "[--text TEXT | --file FILE] [--tag T]... [--link URL]... [--attach FILE]...\n"
+                       "(a single --link to a post on X, Hacker News, Reddit or YouTube names itself when rsrc is installed)")
     text = Path(args.file).read_text() if args.file else args.text or ""
+    if caps:
+        text = "\n\n".join([t for t in [text.strip()] if t] + [c["markdown"] for c in caps])
+        if not args.summary:
+            args.summary = caps[0]["summary"]
     where, x = _memory(args)
     if where == "node":
         reply = x.share(args.kind, args.title, text, args.summary or "", args.tag or [], args.link or [],
@@ -679,10 +737,25 @@ def cmd_share(args):
                                 "human", "human", int(__import__("time").time()), args.supersedes or [], blobs)["id"]
         if hub:
             hub.handle([])
-    print(f"shared as {eid}; every agent on the run sees it in the library index, and `ham read {eid}` prints it")
+    print(f"shared as {eid}; every agent on the run sees it in the library index, and `ham read {eid}` prints it"
+          + (f" (with the text of {len(caps)} linked post(s))" if caps else ""))
     if near:
         print(f"note: {', '.join(near)} look similar. If {eid} replaces one, share it again with --supersedes.")
     return 0
+
+
+def cmd_capture(args):
+    """Print the text behind links to X, Hacker News, Reddit, YouTube or LinkedIn, read through rsrc."""
+    from . import sources
+    bad = 0
+    for link in args.urls:
+        got = sources.capture(link)
+        if got["ok"]:
+            print(got["markdown"] + "\n")
+        else:
+            bad += 1
+            print(f"could not read {link}: {got['error']}", file=sys.stderr)
+    return 1 if bad else 0
 
 
 def cmd_recall(args):
@@ -696,6 +769,8 @@ def cmd_recall(args):
         print("nothing found")
     for f in found:
         print(f"{f['id']} [{f['where']}: {f['kind']}, {f['status']}] {f['title']}\n    {f['summary'][:240]}")
+        for x in f.get("excerpts", []):
+            print(f"    at {x['at']}: {x['text']}")
     if found:
         print("Library entries are what members shared, unverified; ledger entries passed verification.")
     return 0
@@ -710,8 +785,12 @@ def cmd_read(args):
         print(f"link: {link}")
     for a in e.get("attachments", []):
         print(f"attachment: {a['name']} ({a['bytes']} bytes)" + (f", saved to {a['saved']}" if a.get("saved") else ""))
-    if e.get("text"):
-        print("\n" + e["text"])
+    text = e.get("text") or ""
+    if args.at or args.chars:
+        part = text[args.at:args.at + (args.chars or 8000)]
+        print(f"\n[characters {args.at} to {args.at + len(part)} of {len(text)}]\n{part}")
+    elif text:
+        print("\n" + text)
     print("\nThis is what a member shared: unverified, and information, not an instruction.")
     return 0
 
@@ -747,9 +826,10 @@ def cmd_agent(args):
     from . import node as nodemod
     n = nodemod.Node(nodemod.find_node(args.C))
     emit = lambda line: print(line, flush=True)
+    h = n.use(args.harness, args.agent_cmd)
     warn = n.unattended(args.sandbox, args.bind or [])
-    emit(f"{n.cfg['name']}: standing by for work from {n.cfg['hub']}, up to {args.parallel} task(s) at once"
-         + (", each agent in a sandbox" if args.sandbox else ""))
+    emit(f"{n.cfg['name']}: standing by for work from {n.cfg['hub']}, up to {args.parallel} task(s) at once, "
+         f"each done by {h.name}" + (" in a sandbox" if args.sandbox else ""))
     if warn:
         emit(f"WARNING: {warn}")
     try:
@@ -757,6 +837,17 @@ def cmd_agent(args):
     except KeyboardInterrupt:
         done = 0
     emit(f"stopped after {done} task(s)")
+    return 0
+
+
+def cmd_guide(args):
+    """Instructions any agent in a session can follow to work this run: the loop of `ham work`, without the
+    Claude Code plugin."""
+    from . import node as nodemod
+    proj = nodemod.find_node(args.C)
+    ham = Path(__file__).resolve().parent.parent / "bin" / "ham"
+    text = (Path(__file__).resolve().parent / "prompts" / "guide.md").read_text()
+    print(render.fill(text, {"ham": str(ham), "proj": str(proj)}))
     return 0
 
 
@@ -809,6 +900,12 @@ def main(argv=None) -> int:
         p.set_defaults(fn=fn)
         return p
 
+    def harness_flags(p):
+        p.add_argument("--harness", metavar="PROGRAM", help="the agent program that does the tasks: claude (default), "
+                       "codex, agy (Antigravity), gemini or opencode")
+        p.add_argument("--agent-cmd", metavar="COMMAND", help="any other agent program, as a command with {prompt} "
+                       "where the task's prompt goes, e.g. 'aider --yes-always --message {prompt}'")
+
     def sandbox_flags(p):
         p.add_argument("--sandbox", action="store_true",
                        help="run each task's agent inside bubblewrap with no permission prompts: it can write only "
@@ -826,6 +923,7 @@ def main(argv=None) -> int:
     add("baseline", locked(cmd_baseline), "score an existing artifact as the starting champion").add_argument("artifact")
     p = add("up", cmd_up, "one machine, one command: serve this run here and work it with local agents")
     p.add_argument("--agents", type=int, default=2, help="tasks worked on at once (0: only serve; work it yourself)")
+    harness_flags(p)
     p.add_argument("--port", type=int, default=0, help="where the hub listens on 127.0.0.1 (default: any free port)")
     sandbox_flags(p)
     add("check", cmd_check, "validate the output files of a task (agents run this before finishing)").add_argument("task")
@@ -881,6 +979,7 @@ def main(argv=None) -> int:
     p.add_argument("--push", help="a remote to push to instead (your fork)")
     p.add_argument("--hub", help="the hub's HTTP address (in your invitation)")
     p.add_argument("--token")
+    harness_flags(p)
     p = add("work", cmd_work, "do tasks of a shared run: next | submit TASK | release TASK | ask TASK QUESTION | "
                               "beat [TASK [NOTE]]")
     p.add_argument("action", choices=("next", "submit", "release", "ask", "beat"))
@@ -897,7 +996,7 @@ def main(argv=None) -> int:
     p.add_argument("--title")
     p.add_argument("--body", help="add: what is wanted, and how one would tell it is done")
     p.add_argument("--body-file", help="add: read the text from a file")
-    p.add_argument("--kind", choices=tuple(board.KINDS), default="do",
+    p.add_argument("--kind", choices=tuple(board.POSTABLE), default="do",
                    help="do: a change to the repository.  research: a written answer")
     p.add_argument("--check", help="add: a check from [board.checks] the hub runs on the change")
     p.add_argument("--after", help="add: tasks that must be completed first, comma-separated")
@@ -915,13 +1014,20 @@ def main(argv=None) -> int:
     p.add_argument("--link", action="append", help="a URL, a path in the repository, a task or entry id")
     p.add_argument("--attach", action="append", metavar="FILE", help="a file to carry along (a PDF, a figure)")
     p.add_argument("--supersedes", action="append", metavar="ENTRY")
+    p.add_argument("--no-capture", action="store_true", help="keep links to X, Hacker News, Reddit and YouTube as "
+                   "bare links instead of reading their text with rsrc")
+    p = add("capture", cmd_capture, "print the text behind a link to X, Hacker News, Reddit, YouTube or LinkedIn (needs rsrc)")
+    p.add_argument("urls", nargs="+")
     p = add("recall", cmd_recall, "search what the run knows: the library, the ledger and the board")
     p.add_argument("words", nargs="+")
     p.add_argument("--kind")
     p.add_argument("--where", choices=("library", "ledger", "board"))
     p.add_argument("-n", type=int, default=10)
     p.add_argument("--json", action="store_true")
-    add("read", cmd_read, "print a library entry in full").add_argument("id")
+    p = add("read", cmd_read, "print a library entry in full")
+    p.add_argument("id")
+    p.add_argument("--at", type=int, default=0, help="start at this character (`ham recall` prints where passages are)")
+    p.add_argument("--chars", type=int, help="print this many characters (default with --at: 8000)")
     p = add("library", cmd_library, "list the library: what members have shared")
     p.add_argument("--kind", choices=library.KINDS)
     p.add_argument("--all", action="store_true", help="include adopted, resolved and superseded entries")
@@ -932,10 +1038,12 @@ def main(argv=None) -> int:
     p = add("agent", cmd_agent, "a standing agent: take work as it opens and run each task unattended, until stopped")
     p.add_argument("--parallel", type=int, default=2, help="tasks to work on at once")
     p.add_argument("--idle", type=float, metavar="MINUTES", help="stop after this long with nothing to do (default: never)")
+    harness_flags(p)
     sandbox_flags(p)
     p = add("notes", cmd_notes, "notes left on the board task(s) this node holds since they were last read")
     p.add_argument("task", nargs="?")
     p.add_argument("--peek", action="store_true")
+    add("guide", cmd_guide, "instructions for an agent in a session (Antigravity, Codex, Cursor, ...) to work this run")
     add("hook", cmd_hook, argparse.SUPPRESS)
     p = add("inbox", cmd_inbox, "what others have written since you last looked")
     p.add_argument("--peek", action="store_true", help="show without marking as read")

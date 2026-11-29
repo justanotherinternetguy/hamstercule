@@ -11,4 +11,6 @@ file anywhere else does not exist for them.
 - If the question cannot be answered without a decision only a person can make, stop and run
   `{{ham}} work ask {{task_id}} "<your question>"`.
 
+{{sources}}
+
 {{rework}}

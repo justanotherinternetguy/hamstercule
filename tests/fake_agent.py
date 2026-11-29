@@ -159,6 +159,10 @@ def act(sidecar, scenario=None):
                                                 "source": e["id"]} for e in todo], "notes": "one task per open entry"}
         jdump(out["plan"], plan)
 
+    elif role == "scout":
+        jdump(out["finds"], sc.get("scout") or {"finds": [], "searched": [{"command": "rsrc hn search x", "items": 0}],
+                                                "notes": "nothing new"})
+
     elif role == "board_reviewer":
         verdicts = sc.get("reviewer", {}).get(ctx["item"], "accept")
         if isinstance(verdicts, list):

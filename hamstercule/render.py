@@ -29,6 +29,11 @@ def clip(text, n=240):
     return text if len(text) <= n else text[: n - 1] + "…"
 
 
+def sources_text() -> str:
+    """How an agent reads X, Hacker News, Reddit and YouTube: the part of a research prompt about outside sources."""
+    return fill((HERE / "prompts" / "_sources.md").read_text().strip(), {"ham": HAMCMD})
+
+
 def fill(text, values):
     for k, v in values.items():
         text = text.replace("{{" + k + "}}", str(v))
@@ -299,7 +304,8 @@ def _reviewer(ws, st, t, v):
                      "how results are measured here, what has been tried with what measured outcome, what is "
                      "explicitly closed, and what resources and rules apply."),
         "external": ("Survey the outside world. Search the web for the problem, its published variants, papers, public "
-                     "write-ups, forum threads and public code. Establish: the known approaches and how well each is "
+                     "write-ups, forum threads and public code, and what practitioners have posted about it lately on "
+                     "X, Hacker News and Reddit. Establish: the known approaches and how well each is "
                      "reported to do, the relevant theory and bounds, and the techniques that top results use."),
         "targeted": "Answer one targeted question that current attempts are stuck on.",
     }.get(e["kind"], f"Survey the problem from the '{e['kind']}' angle.")
@@ -307,7 +313,8 @@ def _reviewer(ws, st, t, v):
     if e.get("direction"):
         d = ws.directions().get(e["direction"], {})
         q += f"\n\nIt concerns direction {e['direction']}: {d.get('title', '')}: {d.get('claim', '')}"
-    return {"lit_id": e["id"], "lit_kind": e["kind"], "scope": scope, "question": q}
+    return {"lit_id": e["id"], "lit_kind": e["kind"], "scope": scope, "question": q,
+            "sources": "" if e["kind"] == "internal" else sources_text() + "\n"}
 
 
 def _writer(ws, st, t, v):
@@ -483,7 +490,8 @@ def digest(ws, st) -> str:
     out += [f"- {e['id']} ({e['kind']}, round {e['round']}, {e['status']}): {clip(e['question'], 160)} → "
             f"`{ws.p('literature', e['file'])}`" for e in lit] or ["None."]
     from . import board
-    landed = [(i, x) for i, x in board.load(ws)["items"].items() if x["state"] == "completed" and not x.get("direction")]
+    landed = [(i, x) for i, x in board.load(ws)["items"].items() if x["state"] == "completed" and not x.get("direction")
+              and (board.descriptor(ws, i) or {}).get("kind") not in ("triage", "scout")]     # housekeeping is not work
     if landed:
         out += ["", "## Landed on the task board", "",
                 "Work other than what a plan asked for. Changes to the project are in every prover's worktree.", ""]

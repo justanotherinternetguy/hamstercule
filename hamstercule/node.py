@@ -53,7 +53,18 @@ class Node:
         self.beat_every = 300       # seconds between heartbeats while agents work
         self.box = None             # what headless agents may read and write inside the sandbox, when asked for
         self.stops = {}             # task -> event that ends the agent working on it
+        self.paused = 0             # until when this node takes no task: its agents' account is out of usage
         self.load()
+        self.harness = drive.harness(self.cfg.get("harness"), self.cfg.get("agent_cmd"))
+
+    def use(self, name=None, cmd=None):
+        """Run tasks with another agent program than the one this clone joined with, and tell the hub, which
+        prefers a check by another model family when one is around."""
+        h = drive.harness(name or (None if cmd else self.cfg.get("harness")), cmd or (None if name else self.cfg.get("agent_cmd")))
+        if (h.name, h.family) != (self.harness.name, self.harness.family):
+            self.harness = h
+            self.register(quick=True)
+        return h
 
     def load(self):
         """node.json says who this node is: its name, the hub, the token, the git remotes. It is written when
@@ -178,11 +189,11 @@ class Node:
         return self.cfg.get("push") or self.cfg["remote"]
 
     # ---- joining -----------------------------------------------------------
-    def register(self) -> dict:
+    def register(self, quick=False) -> dict:
         self.sync()
         ws = self.materialise(self.dir / "state", clean=True)
         setup = ws.cfg["team"]["setup_cmd"]
-        if setup:
+        if setup and not quick:
             p = subprocess.run(setup, shell=True, cwd=self.proj)
             if p.returncode:
                 raise HamError(f"the project's setup command failed ({setup!r}); fix that, then run `ham join` again")
@@ -192,13 +203,14 @@ class Node:
             f = self.proj / rel
             if not rel.startswith(WS + "/") and f.is_file():
                 hashes[rel] = fingerprint(f)["sha"]
-        agent = os.environ.get("HAM_AGENT", "claude-code")     # what works here, and whose model it runs on:
+        h = getattr(self, "harness", None) or drive.harness(self.cfg.get("harness"), self.cfg.get("agent_cmd"))
+        agent = os.environ.get("HAM_AGENT") or h.name           # what works here, and whose model it runs on:
         reply = self.send("register", {"hashes": hashes, "agent": agent,        # a check by another family of
-                                       "family": os.environ.get("HAM_FAMILY") or agent.split("-")[0]})  # model sees more
+                                       "family": os.environ.get("HAM_FAMILY") or h.family})     # model sees more
         if reply and reply.get("acked"):
             with self.edit() as cfg:        # a fresh clone of a known node: carry on after its last number
                 cfg["seq"] = max(cfg["seq"], reply["acked"])
-        if reply and reply.get("ok") and reply.get("qualified"):
+        if reply and reply.get("ok") and reply.get("qualified") and not quick:
             champ = (ws.state().get("champion") or {})
             art = champ.get("stored") or champ.get("artifact")
             if art and ws.abs(art).exists() and champ.get("score") is not None:
@@ -337,6 +349,7 @@ class Node:
         hint = ws.cfg["models"].get(task.role) or ws.cfg["models"].get("default") or {}
         return {"id": tid, "role": task.role, "attempt": lease["attempt"], "worktree": str(wt), "prompt_file": str(path),
                 "prompt": f"Read {path} and follow it exactly.", "model": hint.get("model"), "effort": hint.get("effort"),
+                **{k: v for k, v in hint.items() if k.endswith("_model")},
                 "until": lease["until"]}
 
     @staticmethod
@@ -423,9 +436,16 @@ class Node:
             try:
                 res = {}
                 for attempt in (1, 2):
-                    (agent or self.headless)(t)
+                    ran = (agent or self.headless)(t)
                     if t["id"] not in self.cfg["leases"]:       # the hub gave up on it while the agent worked
                         out(f"{t['id']} is no longer this node's: its agent was stopped")
+                        return
+                    limited = getattr(ran, "limited", None)
+                    if limited:         # nothing it did counts, and the next task would fail the same way: hand
+                        self.paused = max(self.paused, limited["until"])    # it on, and wait for the account
+                        out(f"{t['id']} handed back: this node's {self.harness.name} account is out of usage; "
+                            f"{limited['say']}")
+                        self.release(t["id"])
                         return
                     res = self.submit(t["id"])      # on invalid output it appends the problems to the prompt file
                     if res.get("ok") or not res.get("problems") or attempt == 2:
@@ -460,6 +480,9 @@ class Node:
                 if len(busy) >= parallel:
                     stop.wait(2)
                     continue
+                if time.time() < self.paused:       # out of usage: take nothing until the account resets
+                    stop.wait(min(60, self.paused - time.time()))
+                    continue
                 got = self.ask(parallel, skip=busy)
                 fresh = [t for t in got["tasks"] if t["id"] not in busy]
             except HamError as e:
@@ -485,7 +508,10 @@ class Node:
     def headless(self, t):
         ws = Workspace(t["worktree"])         # the worktree goes when the task is handed in; its log stays
         stop = self.stops.setdefault(t["id"], threading.Event())
-        print("  " + drive.run_task(ws, t, logs=self.dir / "logs", box=self.box, stop=stop), flush=True)
+        ran = drive.run_task(ws, t, logs=self.dir / "logs", box=self.box, stop=stop, h=self.harness,
+                             write=[self.var])
+        print("  " + ran, flush=True)
+        return ran
 
     def unattended(self, sandbox=False, read=()) -> str | None:
         """Set how this node's headless agents run. Returns a warning when they could not run a command."""
@@ -494,8 +520,7 @@ class Node:
             drive.sandbox(self.proj)            # fails here, with the reason, when bubblewrap is missing
             self.box = {"read": [self.proj, HERE.parent, *read], "write": [self.var]}
             return None
-        args = Workspace(self.dir / "state").cfg["drive"]["args"]
-        return None if drive.can_run_commands(args) else drive.UNATTENDED
+        return drive.unattended_warning(Workspace(self.dir / "state"), self.harness)
 
     def beat(self, tid=None, note=None, wait=20) -> dict:
         """Tell the hub this node is still at work on what it holds. The note is one line on where the work
@@ -645,6 +670,8 @@ def describe(e) -> str:
     if k == "shared":
         return (f"{who} shared {e.get('what')} {e.get('id')}: {e.get('title')} (their words, unverified). "
                 f"{e.get('summary', '')[:300]} `ham read {e.get('id')}` prints it in full")
+    if k == "scouted":
+        return f"{task}: {who} looked outside the run and shared {', '.join(e.get('made', [])) or 'nothing new'}"
     if k == "triaged":
         return f"{task}: {who} turned shared material into {', '.join(e.get('made', [])) or 'no tasks'}"
     if k == "ledger_added":
@@ -662,7 +689,7 @@ def describe(e) -> str:
     return f"{k}: " + ", ".join(f"{a}={b}" for a, b in e.items() if a not in ("event", "t", "seq"))[:300]
 
 
-def join(proj, name, remote="origin", hub="", token="", push="") -> tuple[Node, dict]:
+def join(proj, name, remote="origin", hub="", token="", push="", harness="", agent_cmd="") -> tuple[Node, dict]:
     """Make this clone a node of the run served at `hub`. Git is how the node's code reaches the hub and the
     hub's state reaches the node; everything else goes over HTTP."""
     proj = Path(proj).resolve()
@@ -679,8 +706,10 @@ def join(proj, name, remote="origin", hub="", token="", push="") -> tuple[Node, 
     if DIR not in (exclude.read_text() if exclude.exists() else ""):
         with open(exclude, "a") as f:
             f.write(f"\n{DIR}/\n")
+    drive.harness(harness or None, agent_cmd or None)      # fails here, with the reason, for one it does not know
     (d / "node.json").write_text(json.dumps({"name": name, "remote": remote, "push": push, "hub": hub,
-                                             "token": token}, indent=1))
+                                             "token": token, "harness": harness or "claude",
+                                             **({"agent_cmd": agent_cmd} if agent_cmd else {})}, indent=1))
     os.chmod(d / "node.json", 0o600)
     node = Node(proj)               # a clone that joined before keeps its sequence number and its leases
     with node.edit() as cfg:

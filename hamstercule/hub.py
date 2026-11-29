@@ -249,7 +249,7 @@ class Hub:
     @staticmethod
     def text_only(rec) -> bool:
         """A task whose whole output is text the hub can take in a call: no clone, evaluator or data needed."""
-        return not rec.get("code") and "item" in rec and rec.get("role") != "steward"
+        return not rec.get("code") and "item" in rec and rec.get("role") not in ("steward", "scout")
 
     def eligible(self, st, team, node, tid, rec, now, inline=False) -> bool:
         """May this node be given this task now? A member without a clone has no evaluator to qualify with: it

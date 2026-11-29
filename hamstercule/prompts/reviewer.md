@@ -13,6 +13,7 @@ easy: give the exact source for every statement, and separate what you confirmed
 
 Earlier reports are in `{{literature}}`; read them and do not repeat them. The verified ledger is `{{ledger}}`.
 
+{{sources}}
 ### Report structure (`{{out_report}}`)
 
 ```markdown
