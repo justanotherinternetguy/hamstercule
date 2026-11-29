@@ -34,8 +34,16 @@ systems is that shared state and hard checks help and conversation between worke
 ## Install
 
 Needs Python 3.11 or newer (standard library only), git, and one coding agent: Claude Code, Codex, Antigravity
-(`agy`), Gemini CLI, OpenCode, or another command that takes a prompt. Clone this repository and symlink its
-`bin/ham` onto your PATH. Then give your agent program Hamstercule's skills (adopt, setup, run, share, join, work,
+(`agy`), Gemini CLI, OpenCode, or another command that takes a prompt. Install it, or update it, with:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/justanotherinternetguy/hamstercule/main/install.sh | sh
+```
+
+That clones this repository into `~/hamstercule` (`HAM_HOME` to change it), links `ham` into `~/.local/bin`, says if
+that is not on your PATH, and lists what else the machine has for a hub (bubblewrap, `gh`, Tailscale) or a member
+(an agent program). It installs no system packages. `sh install.sh` in a clone you already have links that one.
+Then give your agent program Hamstercule's skills (adopt, setup, run, share, join, work,
 post, library, inbox), so that you can ask it in plain words ("adopt this project", "work the run"):
 
 ```sh
