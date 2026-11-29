@@ -282,6 +282,13 @@ def make_handler(hub):
                     return
                 if api.startswith("/git/"):
                     return self.git(node)
+                if api == "/v1/published":       # long-poll: returns once generation `gen` can be fetched
+                    q = parse_qs(url.query)
+                    want, wait = int(q.get("gen", ["0"])[0]), min(float(q.get("wait", ["25"])[0]), 55)
+                    with hub.published:
+                        if hub.published_gen < want:
+                            hub.published.wait_for(lambda: hub.published_gen >= want, timeout=wait)
+                        return self.reply(200, {"published": hub.published_gen})
                 if api == "/v1/status":
                     return self.reply(200, status_json(hub))
                 if api == "/v1/events":          # the stream: returns the moment something concerns the caller

@@ -757,14 +757,17 @@ its own clone, working a board of tasks that each pass a check and land. On one 
 | 30 | none | 290 | 3.3 s | 7 s | 53% |
 | 100 | none | 90–120 | 22 s, 36 s | 1 min | 73% |
 | 100 | 60 s | 76 (all the work there was) | 12 s, 23 s | 5 s, 21 s | 21% |
+| 100 | none, after the publish wait below | 343 | 7.1 s, 9.1 s | — | 58% |
 
 Scripted agents that take no time are the hub's worst case; real agents spend minutes on a task, so a hundred of
 them hand in far fewer than a hundred a minute, and the last row is the one that resembles a run. What makes this
 work: requests only apply themselves and grant from what is open, under one short lock, and a stepper thread
 advances the run once for everything that arrived since its last pass; the hub keeps unchanged state files in
 memory and skips writes that would change nothing; waiting agents share one snapshot of the board per change;
-publishing takes no lock; and the merge queue above. The cost left, at a hundred agents, is each new task's
-fetch of the run's state through git: agents that all finish at once wait for it in turn. Discord posts a summary
+publishing takes no lock; and the merge queue above. An agent given a task waits over HTTP until the hub
+has published the state that task needs (`/v1/published`), then fetches it with git once; before, it fetched
+three times on average until the publish arrived. What is left, at a hundred agents, is that one fetch (about a
+second when all of them fetch at the same moment) and the task request itself. Discord posts a summary
 when many routine events come at once, so a busy run stays within its rate.
 
 ## Measuring a run

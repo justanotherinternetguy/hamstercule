@@ -790,3 +790,25 @@ class SeveralRuns(unittest.TestCase):
         req = urllib.request.Request(t.url + "/alpha/v1/status", headers={"Authorization": f"Bearer {t.tokens['alice']}"})
         with urllib.request.urlopen(req, timeout=10) as r:
             self.assertEqual(r.status, 200)
+
+
+class PublishWait(unittest.TestCase):
+    def test_an_agent_can_wait_for_a_generation_to_be_out_instead_of_fetching_until_it_is(self):
+        from test_board import BoardTeam
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        t = BoardTeam(tmp.name)
+        self.addCleanup(t.close)
+        t.post("add mul", check="tests")
+        t.hub.cycle(now=t.clock)                                # publishes, and says which generation is out
+        out = t.hub.published_gen
+        self.assertGreater(out, 0)
+        self.assertEqual(int(subprocess.run(["git", "show", "ham/state:.hamstercule/gen"], cwd=t.remote,
+                                            capture_output=True, text=True).stdout), out)
+        alice = t.nodes["alice"]
+        a = time.time()
+        self.assertEqual(alice.http("GET", f"/v1/published?gen={out}&wait=20")["published"], out)
+        self.assertLess(time.time() - a, 2)                      # out already: answered at once
+        a = time.time()
+        self.assertEqual(alice.http("GET", f"/v1/published?gen={out + 5}&wait=1")["published"], out)
+        self.assertGreater(time.time() - a, 0.9)                 # not yet: waited, then said what is out

@@ -159,6 +159,8 @@ class Hub:
         self.deferred = False                   # `serve` sets this: requests then never commit or push; a
         self.dirty = threading.Event()          # publisher thread does, a moment after a change
         self.stale = threading.Event()          # a request changed the files: the stepper's next pass is due
+        self.published_gen = 0                  # the newest generation members can fetch, and a condition that
+        self.published = threading.Condition()  # wakes whoever waits for it
         self.sig = None
         try:
             self.gen = int(self.ws.p("gen").read_text())
@@ -967,6 +969,7 @@ class Hub:
         refs = git(self.root, "for-each-ref", "--format=%(refname) %(objectname)", STATE, CHAMPION, board.MAIN,
                    "refs/heads/ham/draft/", "refs/heads/ham/try/")
         if refs == self.pushed:
+            self.announce()                     # nothing new to push: what is out is what there is
             return
         specs = [f"+{STATE}:{STATE}", f"+{CHAMPION}:{CHAMPION}", "+refs/heads/ham/draft/*:refs/heads/ham/draft/*",
                  "+refs/heads/ham/try/*:refs/heads/ham/try/*"]
@@ -976,6 +979,7 @@ class Hub:
         try:
             git(self.root, "push", "-q", "--prune", team.get("remote") or "origin", *specs, timeout=NET)
             self.pushed, error = refs, ""
+            self.announce()
         except HamError as e:
             error = str(e)
         if team.get("mirror") and not error:        # GitHub: the run, and every agent's work on its own branch
@@ -1082,6 +1086,18 @@ class Hub:
                 st["upstream_unmerged"] = {"commit": theirs, "item": item, "files": names[:12]}
                 self.ws.event("upstream_unmerged", branch=up, task=item, files=names[:12])
             turn.save()
+
+    def announce(self):
+        """Tell whoever waits which generation is now out: read from what was pushed, not from memory, so nobody
+        is told of one before it can be fetched."""
+        try:
+            g = int(git(self.root, "show", f"{STATE}:{WS}/gen", check=False) or 0)
+        except ValueError:
+            return
+        with self.published:
+            if g > self.published_gen:
+                self.published_gen = g
+                self.published.notify_all()
 
     def advance(self, now):
         """Let the round and the board each go as far as they can without running anything slow."""

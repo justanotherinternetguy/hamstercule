@@ -142,6 +142,8 @@ class Node:
         """Bring the hub's published state and refs here. With `gen`, wait until the state the hub spoke of has
         been published: the hub answers before it pushes."""
         deadline = time.time() + wait
+        if gen:
+            self.wait_published(gen, deadline)
         while True:
             git(self.proj, "fetch", "-q", "--no-tags", self.cfg["remote"], "+refs/heads/ham/state:refs/ham/state",
                 "+refs/heads/ham/champion:refs/ham/champion", "+refs/heads/ham/draft/*:refs/ham/draft/*",
@@ -160,6 +162,18 @@ class Node:
                 raise HamError(f"the hub has not published what it told this node about within {wait}s (it is at "
                                f"generation {have}, the task needs {gen}): is the hub able to push to the remote?")
             time.sleep(0.5)
+
+    def wait_published(self, gen, deadline):
+        """Wait, over HTTP, until the hub has published generation `gen`: then one fetch brings it, instead of
+        fetching again and again until it does. A hub that cannot say is fetched from as before."""
+        while time.time() < deadline:
+            try:
+                got = self.http("GET", f"/v1/published?gen={gen}&wait={min(25, max(1, deadline - time.time())):.0f}",
+                                timeout=60)
+            except HamError:
+                return                          # an older hub, or out of reach: fall back to fetching
+            if int(got.get("published") or 0) >= gen:
+                return
 
     def materialise(self, dest, clean=False) -> Workspace:
         """Unpack the hub's published workspace into dest/.hamstercule and open it."""

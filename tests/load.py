@@ -94,6 +94,39 @@ def main():
                     with pguard:
                         phases.setdefault(_name, []).append(time.time() - t)
             setattr(nodemod.Node, name, timed)
+
+        def rec(name, value):
+            with pguard:
+                phases.setdefault(name, []).append(value)
+
+        def sync(self, gen=0, wait=90):                 # the same as Node.sync, with each part timed
+            from hamstercule.gitio import NET, git, rev
+            from hamstercule.ws import WS
+            deadline, fetches, fetching, sleeping = time.time() + wait, 0, 0.0, 0.0
+            t = time.time()
+            if gen:
+                self.wait_published(gen, deadline)
+            rec("sync: waiting for the publish over HTTP", time.time() - t)
+            while True:
+                t = time.time()
+                git(self.proj, "fetch", "-q", "--no-tags", self.cfg["remote"], "+refs/heads/ham/state:refs/ham/state",
+                    "+refs/heads/ham/champion:refs/ham/champion", "+refs/heads/ham/draft/*:refs/ham/draft/*",
+                    "+refs/heads/ham/main:refs/ham/main", "+refs/heads/ham/try/*:refs/ham/try/*", check=False,
+                    timeout=NET, env=self.net())
+                fetching += time.time() - t
+                fetches += 1
+                rec("one fetch", time.time() - t)
+                have = int(git(self.proj, "show", f"refs/ham/state:{WS}/gen", check=False) or 0)
+                if have >= gen:
+                    rec("fetches per new task", fetches)
+                    rec("sync: fetching", fetching)
+                    rec("sync: asleep, waiting for the publish", sleeping)
+                    return
+                if time.time() > deadline:
+                    raise RuntimeError("publish never came")
+                time.sleep(0.5)
+                sleeping += 0.5
+        nodemod.Node.sync = sync
     tmp = Path(tempfile.mkdtemp(prefix="ham-load-"))
     ws, h = project(tmp, args.tasks)
     with socket.socket() as s:
