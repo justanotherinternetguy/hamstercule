@@ -359,7 +359,7 @@ ham agent --sandbox --agent-cmd 'my-agent --yes --prompt {prompt}'   # anything 
 | Program | Headless command | Outside the sandbox | Inside `--sandbox` |
 |---|---|---|---|
 | Claude Code (`claude`) | `claude -p … --output-format json` | `[drive] args`: as shipped, edits files and refuses commands | `--permission-mode bypassPermissions` |
-| Codex (`codex`) | `codex exec --json --skip-git-repo-check … -- <prompt>` | its own sandbox, `workspace-write` with network: writes only the worktree and the node's state | `--dangerously-bypass-approvals-and-sandbox` |
+| Codex (`codex`) | `codex exec --json --skip-git-repo-check -c web_search="live" … -- <prompt>` | its own sandbox, `workspace-write` with network: writes only the worktree and the node's state | `--dangerously-bypass-approvals-and-sandbox` |
 | Antigravity (`agy`) | `agy -p … --output-format json` | its own `auto` mode: runs commands in its terminal sandbox, refuses the ones it judges risky without asking | `--dangerously-skip-permissions` |
 | Gemini CLI (`gemini`) | `gemini -p … --output-format json` | `--approval-mode auto_edit`: edits files, runs no command | `--approval-mode yolo` |
 | OpenCode (`opencode`) | `opencode run --format json --standalone …` | OpenCode's own permission settings | `--auto` |
@@ -379,6 +379,21 @@ For the programs that run every command, `--sandbox` is the only limit: without 
 anything the member's user account can. Aider is not supported: unattended, it declines every shell command, so it
 cannot run the evaluator or `ham check`.
 
+- **Everything its program can do, the web included.** The sandbox limits where an agent writes, not what it
+  reaches or which tools it uses. Each task tells its agent to use everything its program offers (its own web
+  search and page reading, subagents, research skills, multi-agent workflows, MCP servers, a browser) and to search
+  the web the way its program does. Codex gets `web_search="live"`, which `codex exec` otherwise leaves off. For a
+  program with no web tool of its own, `ham search WORDS` and `ham fetch URL` do it from the shell: fetch reads
+  any page (and a PDF, with `pdftotext`) as text; search uses the member's Brave, Tavily or Exa key or SearXNG
+  server if one is set, and DuckDuckGo otherwise, which often answers scripts with a bot check and is then
+  reported as such.
+- **The member's tools, readable.** Programs installed under the home directory are visible to the agent, read
+  only: `~/.local/bin`, nvm, bun, deno, uv's tools and Pythons, pyenv, `~/.cargo/bin`, Playwright's and
+  Puppeteer's browsers, and the MCP servers a Claude Code session starts. Caches (`~/.cache`, `~/.npm`) are
+  writable but the node's own, kept between tasks. Logins elsewhere in the home directory (`~/.config/gh`,
+  `~/.ssh`, browser profiles) stay hidden; `--bind PATH` shows one more. Checked here: a sandboxed Claude Code agent
+  searched the web, fetched a page, started subagents, and had its skills, plugins, the Workflow tool, a
+  home-installed MCP server and the claude.ai connectors; a sandboxed Codex agent ran a live web search.
 - **Its own login, kept, and nothing a later session runs.** In the sandbox the agent's home directory is empty
   except for its own program's directory (`~/.claude`, `~/.codex`, `~/.gemini`, OpenCode's data directories),
   where it keeps its login and transcripts. What a later session of that program would load or run (settings,
@@ -654,7 +669,9 @@ and run each setup several times: single runs differ from each other by as much 
 - A note to a working agent arrives when the tool call it is in returns. An agent inside a three-minute
   computation hears nothing for three minutes.
 - A sandboxed agent still has the network, its node's token and its own Claude login, and it can add new files
-  to Claude Code's own directory. The sandbox keeps it from writing anywhere else, not from sending out what it
+  to Claude Code's own directory. It also reaches the desktop session (its message bus and display) and every service
+  listening on localhost, and a Claude Code agent has whatever connectors its owner's Claude account has (Drive,
+  Gmail, Calendar). The sandbox keeps it from writing anywhere else, not from sending out what it
   can read.
 - In shared rounds the candidate artifact must be a file or directory inside the prover's slot directory, because
   the hub scores exactly what was submitted. Work whose test is the code tree itself (a test suite) belongs on

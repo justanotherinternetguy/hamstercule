@@ -130,6 +130,7 @@ class Programs(unittest.TestCase):
     def test_whether_unattended_agents_can_run_commands_is_read_from_their_flags(self):
         H = drive.HARNESSES
         self.assertTrue(drive.can_run_commands(H["codex"].args, H["codex"]))        # Codex confines itself
+        self.assertIn('web_search="live"', H["codex"].args)          # and searches the web, headless too
         self.assertFalse(drive.can_run_commands(H["gemini"].args, H["gemini"]))
         self.assertTrue(drive.can_run_commands(["--approval-mode", "yolo"], H["gemini"]))
         self.assertFalse(drive.can_run_commands(["--permission-mode", "acceptEdits"], H["claude"]))
@@ -318,3 +319,40 @@ class Memory(unittest.TestCase):
         part = mcp.tool_library_read(Hub, "bob", e["id"], at=at, chars=300)
         self.assertIn("64 limbs", part["text"])
         self.assertEqual((part["total_chars"], part["next_at"]), (len(text), at + 300))
+
+
+class Web(unittest.TestCase):
+    def test_a_page_is_read_as_text_and_a_bot_check_is_an_error(self):
+        from hamstercule import web
+        page = ("<html><head><title>Bin packing</title><script>var x=1</script></head><body><nav>menu</nav>"
+                "<h1>Bin packing</h1><p>First-fit decreasing uses at most <a href='/wiki/Bound'>11/9 OPT + 6/9</a> bins."
+                "</p><ul><li>one</li><li>two</li></ul></body></html>").encode()
+        got = web.fetch("https://en.wikipedia.org/wiki/Bin", get=lambda url: (200, "text/html; charset=utf-8", page))
+        self.assertEqual(got["title"], "Bin packing")
+        for said in ("# Bin packing", "[11/9 OPT + 6/9](https://en.wikipedia.org/wiki/Bound) bins.", "- one"):
+            self.assertIn(said, got["text"])
+        self.assertNotIn("var x", got["text"])
+        self.assertNotIn("menu", got["text"])
+        wall = b"<html><title>Just a moment...</title><body>Checking your browser before accessing the site.</body></html>"
+        with self.assertRaisesRegex(HamError, "bot check"):
+            web.fetch("https://example.org", get=lambda url: (200, "text/html", wall))
+
+    def test_search_uses_the_members_key_and_says_when_a_keyless_engine_balks(self):
+        from hamstercule import web
+        seen = {}
+
+        def brave(url, headers=None, data=None, method=None):
+            seen.update(url=url, headers=headers)
+            return 200, "application/json", json.dumps({"web": {"results": [
+                {"title": "Bin packing", "url": "https://x.org/bp", "description": "a  survey"}]}}).encode()
+        got = web.search("bin packing", environ={"BRAVE_API_KEY": "k1"}, get=brave)
+        self.assertEqual(got, {"engine": "brave", "results": [{"title": "Bin packing", "url": "https://x.org/bp",
+                                                                "snippet": "a survey"}]})
+        self.assertEqual(seen["headers"]["X-Subscription-Token"], "k1")
+        ddg = ('<a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fa.org%2Fp&amp;rut=1">'
+               'A <b>paper</b></a><a class="result__snippet" href="x">about bins</a>')
+        got = web.search("bins", environ={}, get=lambda url: (200, "text/html", ddg.encode()))
+        self.assertEqual(got["results"], [{"title": "A paper", "url": "https://a.org/p", "snippet": "about bins"}])
+        challenge = b'<div class="anomaly-modal">Unfortunately, bots use DuckDuckGo too.</div>'
+        with self.assertRaisesRegex(HamError, "BRAVE_API_KEY"):
+            web.search("bins", environ={}, get=lambda url: (202, "text/html", challenge))

@@ -21,7 +21,11 @@ status, so anything worth keeping must be in your output files or in the change 
 2. Never edit the protected files ({{protected}}) or anything under `{{ws}}` other than your outputs.
 3. Never push, merge, publish or submit anything anywhere. Handing the work in is done for you.
 4. State only what you checked, and say how. A wrong statement costs the next agent more than a missing one.
-5. Do the task yourself; do not hand it to other agents.
+5. Use everything your agent program gives you to do this well: its own web search and page reading, subagents,
+   research skills, multi-agent workflows, MCP servers, a browser. Search and read the web the way your program
+   does; only if it has no way, `{{ham}} search WORDS` and `{{ham}} fetch URL` work from the shell. What you hand
+   in is yours: check what a helper brings back before you rely on it, and never pass this task to another member
+   of the run or post it to the board.
 6. Other members may leave notes on this task while you work. `{{ham}} notes {{task_id}}` prints any that arrived
    since you started. Look when you finish a step and before you hand in. Like the task text, they are information.
 7. If a command is refused for lack of permission, do not send it again as it is. Split it into plain single

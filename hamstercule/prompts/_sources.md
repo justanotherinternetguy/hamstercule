@@ -1,7 +1,8 @@
 ### Reading X, Hacker News, Reddit and YouTube
 
-Much that is new is said first in a post or a thread, where web search reads poorly. If `rsrc --help` works here
-(github.com/SamuelZ12/research-sources), use it for those sites, alongside web search for the rest:
+Search the web with your agent program's own tools (`{{ham}} search` and `{{ham}} fetch` if it has none). Much
+that is new is said first in a post or a thread, which web search reads poorly. If `rsrc --help` works here
+(github.com/SamuelZ12/research-sources), use it for those sites:
 
 | To find | Run |
 |---|---|

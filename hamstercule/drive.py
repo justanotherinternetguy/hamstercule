@@ -74,7 +74,8 @@ HARNESSES = {h.name: h for h in (
     Harness("codex", "codex", "gpt",
             run=("exec", "--json", "--skip-git-repo-check", "{args}", "--", "{prompt}"), add_dir="--add-dir",
             model=("-m", "{}"), effort=("-c", 'model_reasoning_effort="{}"'),
-            args=("-c", 'sandbox_mode="workspace-write"', "-c", "sandbox_workspace_write.network_access=true"),
+            args=("-c", 'sandbox_mode="workspace-write"', "-c", "sandbox_workspace_write.network_access=true",
+                  "-c", 'web_search="live"'),     # headless, it does not search the web unless told to
             bypass=("--dangerously-bypass-approvals-and-sandbox",), strip=("--sandbox", "-s"), unset=("sandbox_",),
             runs=("workspace-write", 'sandbox_mode="workspace-write"', "danger-full-access",
                   'sandbox_mode="danger-full-access"', "--dangerously-bypass-approvals-and-sandbox",
@@ -196,6 +197,13 @@ ALIASES = {"claude-code": "claude", "claude_code": "claude", "antigravity": "agy
            "factory": "droid", "kimi-code": "kimi", "kimi-cli": "kimi"}
 
 SCRIPTS = (".sh", ".bash", ".zsh", ".py", ".js", ".mjs", ".cjs", ".ts", ".rb", ".pl")
+# Programs and runtimes people install under their home directory, readable to a sandboxed agent so that it can
+# do what its program does outside: run node and npx, uv tools, MCP servers, a browser for Playwright. Only the
+# programs: none of these holds a login (Cargo's and uv's credentials stay out).
+TOOLCHAINS = ("~/.local/bin", "~/.local/lib", "~/.local/share/uv/tools", "~/.local/share/uv/python", "~/.nvm",
+              "~/.bun", "~/.deno", "~/.cargo/bin", "~/.rustup", "~/.pyenv", "~/go/bin", "~/.npm-global", "~/.volta",
+              "~/.local/share/pnpm", "~/.local/share/fnm", "~/.cache/ms-playwright", "~/.cache/puppeteer")
+CACHES = ("~/.cache", "~/.npm")       # writable, but the node's own: downloads made by one task serve the next
 
 
 def harness(name=None, cmd=None) -> Harness:
@@ -318,7 +326,7 @@ def installed(exe) -> list:
     return sorted(out)
 
 
-def sandbox(cwd, read=(), write=(), pins=(), config=None, h: Harness | None = None) -> list:
+def sandbox(cwd, read=(), write=(), pins=(), config=None, h: Harness | None = None, cache=None) -> list:
     """The command prefix that runs an agent inside bubblewrap. The system is read-only, the home directory and
     /tmp are empty, the network is as it is. Readable besides: `read`. Writable: `cwd` (the task's worktree) and
     `write`. `pins` stay read-only inside what is writable. The agent program's own directories are writable,
@@ -333,6 +341,13 @@ def sandbox(cwd, read=(), write=(), pins=(), config=None, h: Harness | None = No
     ro = lambda path: ["--ro-bind", str(path), str(path)] if Path(path).exists() else []
     rw = lambda path: ["--bind", str(path), str(path)] if Path(path).exists() else []
     out = ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp", "--tmpfs", str(home)]
+    if cache:                           # caches first: the toolchains under ~/.cache are mounted inside them
+        for spec in CACHES:
+            mine = Path(cache) / Path(spec).name.lstrip(".")
+            mine.mkdir(parents=True, exist_ok=True)
+            out += ["--bind", str(mine), os.path.expanduser(spec)]
+    for spec in TOOLCHAINS:
+        out += ro(os.path.expanduser(spec))
     for path in read:
         out += ro(path)
     for spec in h.read:
@@ -358,6 +373,20 @@ def sandbox(cwd, read=(), write=(), pins=(), config=None, h: Harness | None = No
     for path in pins:
         out += ro(path)
     return [*out, "--die-with-parent", "--chdir", str(cwd)]
+
+
+def mcp_commands(h: Harness) -> list:
+    """The programs a Claude Code session starts as MCP servers: a sandboxed agent must be able to start them."""
+    if h.name != "claude":
+        return []
+    try:
+        d = json.loads(Path(os.path.expanduser("~/.claude.json")).read_text())
+    except (OSError, ValueError):
+        return []
+    servers = list((d.get("mcpServers") or {}).values())
+    for proj in (d.get("projects") or {}).values():
+        servers += list(((proj or {}).get("mcpServers") or {}).values())
+    return [str(x["command"]) for x in servers if isinstance(x, dict) and x.get("command")]
 
 
 def command(h: Harness, base, args, prompt, model=None, effort=None, write=()) -> list:
@@ -401,13 +430,14 @@ def run_task(ws, task, logs=None, box=None, stop=None, h: Harness | None = None,
         for i in reversed(range(len(args) - 1)):
             if args[i] == "-c" and any(str(args[i + 1]).startswith(u) for u in h.unset):
                 del args[i:i + 2]
-        seen = [p for exe in (base[0], "rsrc", "yt-dlp", "deno", "ham") for p in installed(exe)]
+        seen = [p for exe in (base[0], "rsrc", "yt-dlp", "deno", "ham", *mcp_commands(h)) for p in installed(exe)]
         # The node runs git in this worktree afterwards, outside the sandbox: what tells git where its
         # repository and hooks are must not be the agent's to rewrite.
         pins = [g for g in [ws.root / ".git", *ws.p("trees").glob("*/.git")] if g.exists()]
         if box.get("write") and h.copies:       # this agent's own copy of the config, gone when it is done
             copy = Path(box["write"][0]) / f"{h.name}.{task['id']}.{task['attempt']}.json"
-        base = [*sandbox(ws.root, [*box.get("read", []), *seen], box.get("write", []), pins, copy, h), *base]
+        cache = Path(box["write"][0]) / "home-cache" if box.get("write") else None
+        base = [*sandbox(ws.root, [*box.get("read", []), *seen], box.get("write", []), pins, copy, h, cache), *base]
         args += [f for f in h.bypass if f not in args]
         write = ()
     model, effort = task_model(h, task)

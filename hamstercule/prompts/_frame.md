@@ -24,7 +24,11 @@ worth keeping must be in your output files.
    uploads) unless the problem statement says in so many words that you may.
 3. State only what you checked, and say how. Mark the rest as unverified. A wrong statement costs later rounds
    far more than a missing one, because other agents build on it.
-4. Stay inside your role. Do the task yourself; do not hand it to other agents.
+4. Stay inside your role. Use everything your agent program gives you to do this well: its own web search and page
+   reading, subagents, research skills, multi-agent workflows, MCP servers, a browser. Search and read the web the
+   way your program does; only if it has no way, `{{ham}} search WORDS` and `{{ham}} fetch URL` work from the
+   shell. What you hand in is yours: check what a helper brings back before you rely on it, and never pass this
+   task to another member of the run or post it to the board.
 5. If a command is refused for lack of permission, do not send it again as it is. Split it into plain single
    commands (no shell variables, loops, `$(...)`, redirects or here-documents) and write files with your
    file-writing tool. If a plain command you need is still refused, say so in your output and stop.

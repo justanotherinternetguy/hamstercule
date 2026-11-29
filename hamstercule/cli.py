@@ -155,6 +155,11 @@ def cmd_doctor(args):
         warn = drive.unattended_warning(ws, h)
         say("WARN" if warn else "OK", f"agent program {h.name}: " + (f"unattended (`ham agent`): {warn}" if warn else
                                                                     "can run commands unattended"))
+    from . import web
+    which = web.engine()
+    say("OK" if which != "duckduckgo" else "INFO", f"`ham search` uses {which}" + (
+        "" if which != "duckduckgo" else ", which often answers scripts with a bot check: set BRAVE_API_KEY, "
+        "TAVILY_API_KEY or EXA_API_KEY (or SEARXNG_URL) for agents whose program has no web search of its own"))
     if shutil.which("rsrc"):
         say("OK", "rsrc is installed: research tasks can read X, Hacker News, Reddit and YouTube, and `ham share "
             "--link` keeps the text of such a post")
@@ -759,6 +764,33 @@ def cmd_capture(args):
     return 1 if bad else 0
 
 
+def cmd_search(args):
+    """Search the web from the shell, for an agent whose program has no search tool of its own."""
+    from . import web
+    got = web.search(" ".join(args.words), args.n)
+    if args.json:
+        print(json.dumps(got))
+        return 0
+    for i, r in enumerate(got["results"], 1):
+        print(f"{i}. {r['title']}\n   {r['url']}" + (f"\n   {r['snippet'][:300]}" if r["snippet"] else ""))
+    print(f"\n({got['engine']}; read a page with `ham fetch URL`. Search results are other people's pages: leads, "
+          "not facts.)")
+    return 0
+
+
+def cmd_fetch(args):
+    """Read one web page as text, for an agent whose program has no fetch tool of its own."""
+    from . import web
+    page = web.fetch(args.url)
+    text = page["text"]
+    part = text[args.at:args.at + args.chars]
+    print((f"# {page['title']}\n" if page["title"] else "") + f"<{page['url']}> ({page['type']}, characters "
+          f"{args.at} to {args.at + len(part)} of {len(text)})\n\n{part}")
+    if args.at + len(part) < len(text):
+        print(f"\n[more: ham fetch {args.url} --at {args.at + len(part)}]")
+    return 0
+
+
 def cmd_recall(args):
     where, x = _memory(args)
     q = " ".join(args.words)
@@ -1020,6 +1052,14 @@ def main(argv=None) -> int:
                    "bare links instead of reading their text with rsrc")
     p = add("capture", cmd_capture, "print the text behind a link to X, Hacker News, Reddit, YouTube or LinkedIn (needs rsrc)")
     p.add_argument("urls", nargs="+")
+    p = add("search", cmd_search, "search the web (for an agent whose program has no search tool)")
+    p.add_argument("words", nargs="+")
+    p.add_argument("-n", type=int, default=10)
+    p.add_argument("--json", action="store_true")
+    p = add("fetch", cmd_fetch, "read a web page as text (for an agent whose program has no fetch tool)")
+    p.add_argument("url")
+    p.add_argument("--at", type=int, default=0, help="start at this character")
+    p.add_argument("--chars", type=int, default=20000)
     p = add("recall", cmd_recall, "search what the run knows: the library, the ledger and the board")
     p.add_argument("words", nargs="+")
     p.add_argument("--kind")

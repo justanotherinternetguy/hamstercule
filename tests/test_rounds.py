@@ -423,7 +423,8 @@ class Flow(unittest.TestCase):
         self.assertTrue(seen["var"])                                    # and the node's working state;
         self.assertFalse(seen["git"])                                   # the repository git runs hooks from is not,
         self.assertFalse(seen["elsewhere"] or (HERE / "zz_probe").exists())     # nor is anything else it can see,
-        self.assertEqual(seen["home"], [".claude", ".claude.json"])     # and it sees nothing else of the home directory
+        self.assertEqual(seen["home"], [".cache", ".claude", ".claude.json", ".npm"])   # nothing else of the home
+        self.assertTrue((var / "home-cache" / "cache").is_dir())        # directory; its caches are the node's own
         self.assertTrue(seen["transcript"])                             # the agent program keeps its own records,
         self.assertFalse(seen["settings"])                              # but not the settings a later session runs,
         self.assertTrue(seen["top"])
