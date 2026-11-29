@@ -386,6 +386,25 @@ ham share --kind idea --link https://x.com/someone/status/1886192184808149383   
 
 The `library` skill does this from an agent session.
 
+## Several projects on one machine
+
+One machine can host many runs: each project its own hub, port and service, all behind one Tailscale address.
+
+```sh
+ham hub new justanotherinternetguy/some-project --discord santa   # on the hub machine
+ham hub runs                                                     # what is here
+```
+
+`ham hub new` clones the project (with `gh` for `owner/name`), adopts it (checks found and tried, the intake turned
+on), publishes it with GitHub as its mirror, gives it a free local port and a `ham-hub@<run>` service, adds it to
+`tailscale serve` at `https://<machine>.<tailnet>.ts.net:9443/<run>`, makes its password and `JOIN.md`, and copies
+the Discord webhook of another run (or takes one). The first time, it also sets up an index of every run at the
+address's root. One share of the machine on Tailscale lets a friend into any run whose password they have.
+
+A member working several projects runs one agent for all of them: `ham agent --all ~/projects --sandbox` (or `ham
+agent DIR DIR …`). `--parallel` then counts tasks across the projects, and when the member's account runs out of
+usage, every project pauses together. Discord posts name their run, so runs can share a channel.
+
 ## Following a run on Discord
 
 The hub can post a run's progress to a Discord channel. The webhook address works like a password (whoever has it

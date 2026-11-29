@@ -41,6 +41,29 @@ LITTER = ("__pycache__/**", "*.pyc", ".pytest_cache/**", ".DS_Store",       # ne
           ".crush/**")                  # an agent program's own records, kept in the worktree
 
 
+class Pool:
+    """Task slots and one usage pause, shared by the nodes of several projects that one `ham agent` works: the
+    person's account runs out once, not once per project, and `--parallel` counts tasks across all of them."""
+
+    def __init__(self, slots):
+        self.slots, self.used, self.paused, self.lock = slots, 0, 0.0, threading.Lock()
+
+    def room(self) -> int:
+        with self.lock:
+            return self.slots - self.used
+
+    def take(self) -> bool:
+        with self.lock:
+            if self.used >= self.slots:
+                return False
+            self.used += 1
+            return True
+
+    def give(self):
+        with self.lock:
+            self.used -= 1
+
+
 class Refused(HamError):
     """The hub answered, and the answer was no."""
 
@@ -437,12 +460,13 @@ class Node:
         git(self.proj, "worktree", "remove", "--force", str(wt), check=False)
         (self.var / f"hook.{tid}").unlink(missing_ok=True)
 
-    def serve(self, parallel=2, agent=None, out=print, stop=None, idle=None) -> int:
+    def serve(self, parallel=2, agent=None, out=print, stop=None, idle=None, pool=None) -> int:
         """A standing agent: take work the moment it opens, run each task as its own agent, hand it in, keep
         going. It waits on the hub when there is nothing to do and does not quit, so the board is worked without
         anyone starting a session. With `idle` (seconds) it stops after that long with nothing held."""
         running, done, guard = {}, [0], threading.Lock()
         stop = stop or threading.Event()
+        pool = pool or Pool(parallel)
 
         def work(t):
             try:
@@ -455,6 +479,7 @@ class Node:
                     limited = getattr(ran, "limited", None)
                     if limited:         # nothing it did counts, and the next task would fail the same way: hand
                         self.paused = max(self.paused, limited["until"])    # it on, and wait for the account
+                        pool.paused = max(pool.paused, limited["until"])    # (every project's tasks use it)
                         out(f"{t['id']} handed back: this node's {self.harness.name} account is out of usage; "
                             f"{limited['say']}")
                         self.release(t["id"])
@@ -475,6 +500,7 @@ class Node:
                 except Exception:
                     pass
             finally:
+                pool.give()
                 with guard:
                     running.pop(t["id"], None)
                     done[0] += 1
@@ -489,19 +515,24 @@ class Node:
                         if "no such lease" in str(reply.get("error", "")):      # failed, expired or re-issued
                             self.drop(tid)
                     beat_at = time.time()
-                if len(busy) >= parallel:
-                    stop.wait(2)
+                if len(busy) >= parallel or pool.room() <= 0:
+                    stop.wait(2 if len(busy) >= parallel else 0.3)      # other projects free slots any moment
                     continue
-                if time.time() < self.paused:       # out of usage: take nothing until the account resets
-                    stop.wait(min(60, self.paused - time.time()))
+                pause = max(self.paused, pool.paused)
+                if time.time() < pause:             # out of usage: take nothing until the account resets
+                    stop.wait(min(60, pause - time.time()))
                     continue
-                got = self.ask(parallel, skip=busy)
+                got = self.ask(min(parallel - len(busy), pool.room()), skip=busy)
                 fresh = [t for t in got["tasks"] if t["id"] not in busy]
             except HamError as e:
                 out(f"hub out of reach ({e}); trying again")
                 stop.wait(15)
                 continue
-            for t in fresh:
+            for t in list(fresh):
+                if not pool.take():                 # another project took the last slot meanwhile: hand it on
+                    self.release(t["id"])
+                    fresh.remove(t)
+                    continue
                 th = threading.Thread(target=work, args=(t,), daemon=True)
                 with guard:
                     running[t["id"]] = th

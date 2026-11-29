@@ -61,6 +61,13 @@ Other ways, which cannot tell the hub who is calling (each agent's owner is then
 
 A member who cannot reach the address cannot take part; `ham join` says so at once.
 
+## Several runs
+
+`ham hub new <owner/repo>` sets up one more run on this machine: its clone under `~/ham-hub/`, a free local port in
+`~/ham-hub/<run>.env`, its `ham-hub@<run>` service, its path `/<run>` under `tailscale serve` on port 9443, and its
+password. The first time it also starts `ham-index.service`, a page at the address's root listing every run (no
+passwords on it). `ham hub runs` lists them in a terminal.
+
 ## 4. Let people in
 
 ```sh

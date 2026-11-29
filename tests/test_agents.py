@@ -418,6 +418,7 @@ class Discord(unittest.TestCase):
         self.assertTrue(said[0]["author"]["name"].startswith("alice"))
         self.assertIn("milestone", said[0]["footer"]["text"])
         self.assertTrue(all(m["allowed_mentions"] == {"parse": []} for m in fake.got))  # nobody pings the channel
+        self.assertTrue(all(m["username"].startswith("Hamstercule · ") for m in fake.got))  # which run it is from
         self.assertTrue(any("taken by alice" in b.get("description", "") for b in bodies))   # and the run's moments
         again = self.Fake()
         discord.relay(t.hub, threading.Event(), out=lambda *a: None, opener=again, once=True)
@@ -671,3 +672,110 @@ class TailscaleIdentity(unittest.TestCase):
         self.assertRegex(got["agent"], r"^ci-box-[0-9a-f]{8}$")
         self.assertEqual(self.t.hub.token_member(got["key"])[0], got["agent"])
         self.assertEqual(self.t.hub.team()["members"][got["agent"]]["owner"], "sam@github")
+
+
+class SeveralProjects(unittest.TestCase):
+    def node(self, name, pool_log):
+        from hamstercule import node as nodemod
+        n = nodemod.Node.__new__(nodemod.Node)
+        n.paused, n.beat_every, n.cfg = 0, 999, {"leases": {}}
+        n.harness, n.name = drive.harness("codex"), name
+        n.served = []
+        state = {"i": 0}
+
+        def ask(k, skip=()):
+            state["i"] += 1
+            tid = f"{name}.T{state['i']}.do"
+            n.cfg["leases"][tid] = {}
+            return {"tasks": [{"id": tid, "role": "worker", "worktree": "/w"}]}
+        n.ask, n.idle, n.beat = ask, lambda s: time.sleep(0.01), lambda *a, **k: {}
+        n.release = lambda tid: (pool_log.append(("released", tid)), n.cfg["leases"].pop(tid, None))
+        n.submit = lambda tid: (n.cfg["leases"].pop(tid, None), {"ok": True})[1]
+        return n
+
+    def test_one_agent_works_several_projects_within_one_limit_and_one_usage_pause(self):
+        from hamstercule import node as nodemod
+        log, running, most, ran_a = [], [0], [0], [0]
+        guard = threading.Lock()
+        pool, stop = nodemod.Pool(1), threading.Event()
+        a, b = self.node("a", log), self.node("b", log)
+
+        def agent(t):
+            with guard:
+                running[0] += 1
+                most[0] = max(most[0], running[0])
+            time.sleep(0.05)
+            with guard:
+                running[0] -= 1
+            if t["id"].startswith("a."):
+                ran_a[0] += 1
+                if ran_a[0] == 2:                       # project a's agent runs out of usage
+                    return drive.Done("exit 1", {"until": time.time() + 1.0, "say": "later"})
+            return drive.Done("ok")
+        for n in (a, b):
+            threading.Thread(target=n.serve, kwargs={"parallel": 1, "agent": agent, "out": lambda *x: None,
+                                                    "stop": stop, "pool": pool}, daemon=True).start()
+        for _ in range(60):
+            if pool.paused:
+                break
+            time.sleep(0.1)
+        self.assertEqual(most[0], 1)                    # never two at once, whichever project
+        hit = time.time()
+        self.assertGreater(pool.paused, hit)            # the pause is the person's, not one project's
+        time.sleep(0.3)
+        self.assertEqual(running[0], 0)                 # and project b takes nothing meanwhile
+        stop.set()
+        self.assertTrue(any(kind == "released" for kind, _ in log))
+
+
+class SeveralRuns(unittest.TestCase):
+    """Several projects on one hub machine."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def github(self, name):
+        """A project on 'GitHub': a bare repository with a README and one test."""
+        work, bare = self.tmp / f"{name}-work", self.tmp / f"{name}.git"
+        (work / "tests").mkdir(parents=True)
+        (work / "README.md").write_text(f"# {name}\n\nA tiny project called {name}, used to try several runs at once.\n")
+        (work / "calc.py").write_text("def add(a, b):\n    return a + b\n")
+        (work / "tests" / "test_calc.py").write_text("import unittest\nimport calc\n\nclass T(unittest.TestCase):\n"
+                                                     "    def test_add(self):\n        self.assertEqual(calc.add(1, 2), 3)\n")
+        for a in (["init", "-q", "-b", "main"], ["add", "-A"], ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "x"]):
+            subprocess.run(["git", *a], cwd=work, check=True, capture_output=True)
+        subprocess.run(["git", "clone", "-q", "--bare", str(work), str(bare)], check=True, capture_output=True)
+        return str(bare)
+
+    @unittest.skipUnless(BWRAP, "needs a working bubblewrap")
+    def test_a_project_is_added_in_one_command_and_listed_with_the_others(self):
+        from hamstercule import hubs
+        root = self.tmp / "ham-hub"
+        lines = []
+        with unittest.mock.patch.object(hubs, "tailnet_name", return_value=None):
+            a = hubs.new(self.github("alpha"), root=root, service=False, publish=False, out=lines.append)
+            b = hubs.new(self.github("beta"), root=root, service=False, publish=False, out=lines.append)
+        self.assertEqual((a["name"], b["name"]), ("alpha", "beta"))
+        self.assertNotEqual(a["port"], b["port"])                   # each its own hub
+        self.assertEqual((root / "alpha.env").read_text(), f"HAM_HOST=127.0.0.1\nHAM_PORT={a['port']}\n")
+        team = json.loads((root / "alpha" / ".hamstercule" / "team.json").read_text())
+        self.assertEqual((team["serves_code"], team["mirror"], team["upstream"]), (True, "origin", "main"))
+        self.assertTrue((root / "alpha" / ".hamstercule" / "local" / "password.json").exists())
+        with self.assertRaisesRegex(HamError, "exists already"):
+            hubs.new(self.github("alpha2"), name="alpha", root=root, service=False, publish=False)
+        listed = hubs.runs(root)
+        self.assertEqual([r["name"] for r in listed], ["alpha", "beta"])
+        page = hubs.index_html(listed, "box.example.ts.net")
+        self.assertIn("alpha", page)
+        self.assertNotIn(a["password"], page)                       # the index never shows a password
+
+    def test_a_hub_answers_under_the_path_it_is_served_at(self):
+        from test_board import BoardTeam
+        (self.tmp / "t").mkdir()
+        t = BoardTeam(str(self.tmp / "t"))
+        self.addCleanup(t.close)
+        import urllib.request
+        req = urllib.request.Request(t.url + "/alpha/v1/status", headers={"Authorization": f"Bearer {t.tokens['alice']}"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            self.assertEqual(r.status, 200)

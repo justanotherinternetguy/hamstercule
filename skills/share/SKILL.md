@@ -36,6 +36,9 @@ candidate artifacts) to the git remote under `ham/state`, where everyone with re
 
 ## 2. Start the hub
 
+For a project that is not on this machine yet, one command does sections 2 to 4 at once, on a machine with
+Tailscale and systemd: `ham hub new <owner/repo>` (see the README's "Several projects on one machine"). Otherwise:
+
     ham hub init            # the hub serves the code itself, and mirrors the run to origin (GitHub)
 
 The hub keeps the run's repository and serves it to members, so they need no access to the project's GitHub. It

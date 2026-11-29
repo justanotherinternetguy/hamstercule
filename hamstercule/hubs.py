@@ -1,0 +1,216 @@
+"""Several runs on one machine: each project its own hub, its own port and its own path under one `tailscale
+serve` address, and an index page at that address's root that lists them all.
+
+    ~/ham-hub/<run>/         the hub's clone of the project, with the run in .hamstercule/
+    ~/ham-hub/<run>.env      HAM_HOST=127.0.0.1 and HAM_PORT for the `ham-hub@<run>` service
+    https://<machine>.<tailnet>.ts.net:9443/<run>     that run's hub, for the tailnet only
+    https://<machine>.<tailnet>.ts.net:9443/          the index
+
+`ham hub new <repo>` does all of it for one more project: clone, adopt, publish, port, service, path, password."""
+from __future__ import annotations
+
+import html
+import json
+import os
+import re
+import shutil
+import socket
+import subprocess
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from .ws import WS, HamError
+
+ROOT = Path("~/ham-hub").expanduser()
+SERVE_PORT = 9443          # an HTTPS port Tailscale Funnel cannot open: the hubs stay on the tailnet
+FIRST_PORT = 8790
+HERE = Path(__file__).resolve().parent.parent
+
+
+def runs(root=ROOT) -> list:
+    """The runs kept under `root`, each with what the index shows. Nothing secret is read."""
+    out = []
+    for team_file in sorted(Path(root).glob(f"*/{WS}/team.json")):
+        d = team_file.parent.parent
+        try:
+            team = json.loads(team_file.read_text())
+            st = json.loads((d / WS / "state.json").read_text())
+            board = json.loads((d / WS / "board" / "state.json").read_text()) if (d / WS / "board" / "state.json").exists() else {}
+        except (OSError, ValueError):
+            continue
+        items = board.get("items", {})
+        count = lambda *states: sum(1 for x in items.values() if x.get("state") in states)
+        env = Path(root) / f"{d.name}.env"
+        port = next((ln.split("=", 1)[1].strip() for ln in (env.read_text().splitlines() if env.exists() else [])
+                     if ln.startswith("HAM_PORT=")), None)
+        out.append({"name": d.name, "dir": str(d), "url": team.get("url"), "port": int(port) if port else None,
+                    "status": st.get("status"), "members": len(team.get("members", {})),
+                    "open": count("open"), "working": count("checking", "review", "integrating"),
+                    "done": count("completed"), "pr": team.get("pr_url"), "mirror": team.get("mirror"),
+                    "upstream": team.get("upstream")})
+    return out
+
+
+def free_port(root=ROOT, start=FIRST_PORT) -> int:
+    """The first local port no run here uses and nothing listens on."""
+    taken = {r["port"] for r in runs(root) if r["port"]}
+    for env in Path(root).glob("*.env"):
+        for ln in env.read_text().splitlines():
+            if ln.startswith(("HAM_PORT=", "HAM_INDEX_PORT=")):
+                taken.add(int(ln.split("=", 1)[1].strip() or 0))
+    for port in range(start, start + 500):
+        if port in taken:
+            continue
+        with socket.socket() as s:
+            try:
+                s.bind(("127.0.0.1", port))
+            except OSError:
+                continue
+        return port
+    raise HamError("no free port between {start} and {start + 500}")
+
+
+def tailnet_name() -> str | None:
+    """This machine's name on the tailnet (machine.tailnet.ts.net), from Tailscale itself."""
+    try:
+        p = subprocess.run(["tailscale", "status", "--json"], capture_output=True, text=True, timeout=20)
+        return (json.loads(p.stdout).get("Self") or {}).get("DNSName", "").rstrip(".") or None
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None
+
+
+def serve_path(path, port, https=SERVE_PORT) -> str:
+    """Publish http://127.0.0.1:<port> at <path> of this machine's tailnet HTTPS address. Returns the error, if any."""
+    p = subprocess.run(["tailscale", "serve", "--bg", f"--https={https}", f"--set-path={path}",
+                        f"http://127.0.0.1:{port}"], capture_output=True, text=True, timeout=60)
+    return "" if p.returncode == 0 else (p.stderr or p.stdout).strip()[-400:]
+
+
+def install_service(unit, instance=None) -> str:
+    """Copy a unit from deploy/ into the user's systemd directory and start it. Returns the error, if any."""
+    dest = Path("~/.config/systemd/user").expanduser()
+    dest.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(HERE / "deploy" / unit, dest / unit)
+    name = unit.replace("@.service", f"@{instance}.service") if instance else unit
+    for cmd in (["daemon-reload"], ["enable", "--now", name]):
+        p = subprocess.run(["systemctl", "--user", *cmd], capture_output=True, text=True, timeout=60)
+        if p.returncode:
+            return (p.stderr or p.stdout).strip()[-300:]
+    return ""
+
+
+def clone(repo, dest, branch=None):
+    """A GitHub `owner/name` through gh (it has the login), or any git URL."""
+    if re.fullmatch(r"[\w.-]+/[\w.-]+", repo) and shutil.which("gh"):
+        cmd = ["gh", "repo", "clone", repo, str(dest), "--", "-q", *(["--branch", branch] if branch else [])]
+    else:
+        cmd = ["git", "clone", "-q", *(["--branch", branch] if branch else []), repo, str(dest)]
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=3600)
+    if p.returncode:
+        raise HamError(f"could not clone {repo}: {(p.stderr or p.stdout).strip()[-300:]}")
+
+
+def ensure_index(root=ROOT, https=SERVE_PORT, service=True, publish=True) -> list:
+    """The index at the root of the tailnet address, set up once. Returns problems, if any."""
+    env, problems = Path(root) / "index.env", []
+    if env.exists():
+        return problems
+    port = free_port(root, 8770)
+    env.write_text(f"HAM_INDEX_PORT={port}\n")
+    if service:
+        err = install_service("ham-index.service")
+        if err:
+            problems.append(f"the index did not start: {err}")
+    if publish and tailnet_name():
+        err = serve_path("/", port, https)
+        if err:
+            problems.append(f"tailscale serve refused the index: {err}")
+    return problems
+
+
+def new(repo, name=None, root=ROOT, branch=None, discord=None, service=True, publish=True, https=SERVE_PORT,
+        out=print) -> dict:
+    """One more project on this machine, working from the end of this call: its hub set up, served, joinable."""
+    from . import adopt as adoptmod, discord as discordmod, hub as hubmod
+    root = Path(root).expanduser()
+    root.mkdir(parents=True, exist_ok=True)
+    name = re.sub(r"[^A-Za-z0-9_-]+", "-", name or Path(repo.rstrip("/")).name.removesuffix(".git")).strip("-")
+    if not name:
+        raise HamError("give the run a --name")
+    dest = root / name
+    if dest.exists():
+        raise HamError(f"{dest} exists already: a run of that name is here (`ham hub runs`), or pick another --name")
+    out(f"cloning {repo} into {dest} ...")
+    clone(repo, dest, branch)
+    adoptmod.adopt(dest, name=name, out=lambda line: out(f"  {line}"))
+    h = hubmod.init(dest, None, "HEAD", "origin" if hubmod.git(dest, "remote", "get-url", "origin", check=False) else None)
+    port = free_port(root)
+    (root / f"{name}.env").write_text(f"HAM_HOST=127.0.0.1\nHAM_PORT={port}\n")
+    host = tailnet_name()
+    url = f"https://{host}:{https}/{name}" if host else f"http://127.0.0.1:{port}"
+    with h.ws.lock():
+        team = h.team()
+        team["url"] = url
+        h.save_team(team)
+    password = h.password()
+    if discord:
+        hook = discord if discord.startswith("https://") else discordmod.settings(
+            hubmod.Workspace(root / discord)).get("webhook")
+        if hook:
+            discordmod.configure(h.ws, url=hook)
+    problems = ensure_index(root, https, service, publish)
+    if service:
+        err = install_service("ham-hub@.service", name)
+        if err:
+            problems.append(f"the service did not start: {err}")
+    if publish and host:
+        err = serve_path(f"/{name}", port, https)
+        if err:
+            problems.append(f"tailscale serve refused: {err} (once: `sudo tailscale set --operator=$USER`)")
+    return {"name": name, "dir": str(dest), "port": port, "url": url, "password": password, "problems": problems,
+            "pr": "opens once the first change lands" if h.team().get("upstream") else None}
+
+
+# --------------------------------------------------------------------------- the index
+
+def index_html(items, host=None) -> str:
+    rows = []
+    for r in items:
+        url = r["url"] or ""
+        join = f"curl -fsS {url}/join.sh | sh -s -- --password &lt;the run's password&gt;" if url.startswith("https") else ""
+        pr = f'<a href="{html.escape(r["pr"])}">pull request</a>' if r.get("pr") else ""
+        rows.append(f"<tr><td><a href='{html.escape(url)}/'>{html.escape(r['name'])}</a></td>"
+                    f"<td>{html.escape(str(r['status'] or ''))}</td><td>{r['members']}</td>"
+                    f"<td>{r['open']} open, {r['working']} in progress, {r['done']} done</td>"
+                    f"<td>{html.escape(r.get('upstream') or '')} {pr}</td><td><code>{join}</code></td></tr>")
+    body = ("<table><tr><th>Run</th><th>Rounds</th><th>Agents</th><th>Board</th><th>GitHub</th><th>Join</th></tr>"
+            + "".join(rows) + "</table>") if rows else "<p>No runs here yet: <code>ham hub new &lt;repo&gt;</code>.</p>"
+    return ("<!doctype html><meta charset=utf-8><title>Hamstercule</title><style>body{font:15px system-ui;margin:2em}"
+            "td,th{padding:.3em .8em;text-align:left;border-bottom:1px solid #ddd}code{font-size:12px}</style>"
+            f"<h1>Hamstercule{' on ' + html.escape(host) if host else ''}</h1>{body}"
+            "<p>Each run has its own password: ask its owner. You need this machine shared with you on Tailscale.</p>")
+
+
+def serve_index(root=ROOT, host="127.0.0.1", port=FIRST_PORT - 1):
+    name = tailnet_name()
+
+    class Index(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.headers.get("Tailscale-Funnel-Request"):
+                data, code = b"not on the public internet", 403
+            elif self.path.rstrip("/") in ("", "/runs.json"):
+                items = runs(root)
+                data = (json.dumps([{k: v for k, v in r.items() if k != "dir"} for r in items]).encode()
+                        if self.path.endswith(".json") else index_html(items, name).encode())
+                code = 200
+            else:
+                data, code = b"not found", 404
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json" if self.path.endswith(".json") else "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def log_message(self, *a):
+            pass
+    ThreadingHTTPServer((host, port), Index).serve_forever()

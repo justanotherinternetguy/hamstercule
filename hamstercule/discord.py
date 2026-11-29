@@ -76,7 +76,7 @@ def post(url, payload, opener=urllib.request.urlopen) -> tuple[int, float]:
         return 0, 5.0
 
 
-def message(e, team, titles=None) -> dict | None:
+def message(e, team, titles=None, run=None) -> dict | None:
     """The Discord message for one event, or None for one nobody follows there. Every text that came from a
     member is posted as it was written, with mentions switched off: nobody can ping a channel through a run."""
     k = e.get("event")
@@ -104,7 +104,10 @@ def message(e, team, titles=None) -> dict | None:
             embed["author"] = {"name": who + (f" · {agent}" if agent else "")}
     else:
         return None
-    return {"username": "Hamstercule", "embeds": [embed], "allowed_mentions": {"parse": []}}
+    if run:                             # several runs can share one channel: each post says which it is from
+        embed["footer"] = {"text": " · ".join(x for x in (run, (embed.get("footer") or {}).get("text")) if x)}
+    return {"username": f"Hamstercule · {run}"[:80] if run else "Hamstercule", "embeds": [embed],
+            "allowed_mentions": {"parse": []}}
 
 
 def relay(hub, stop, out=print, poll=2.0, opener=urllib.request.urlopen, once=False):
@@ -125,7 +128,7 @@ def relay(hub, stop, out=print, poll=2.0, opener=urllib.request.urlopen, once=Fa
                 if e.get("event") in WATCHED and not cfg.get("events", True):
                     msg = None
                 else:
-                    msg = message(e, team, titles)
+                    msg = message(e, team, titles, hub.ws.cfg["problem"]["name"] or hub.root.name)
                 while msg and not stop.is_set():
                     status, wait = post(url, msg, opener)
                     if status in (200, 204):

@@ -427,7 +427,30 @@ def cmd_metrics(args):
 
 
 def cmd_hub(args):
-    from . import httpd, hub as hubmod
+    from . import httpd, hub as hubmod, hubs
+    if args.action == "new":
+        if not args.name:
+            raise HamError("usage: ham hub new <owner/repo or git URL> [--run-name NAME] [--branch B] [--discord URL|RUN]")
+        got = hubs.new(args.name, args.run_name, args.root, args.branch, args.discord, not args.no_service,
+                       not args.no_publish, out=lambda line: print(line, flush=True))
+        print(f"\nrun {got['name']}: {got['url']} (hub on 127.0.0.1:{got['port']}, folder {got['dir']})\n"
+              f"password: {got['password']}\njoin:     curl -fsS {got['url']}/join.sh | sh -s -- --password {got['password']}\n"
+              f"JOIN.md for people to be sent: {got['dir']}/.hamstercule/local/JOIN.md")
+        for p in got["problems"]:
+            print(f"WARNING: {p}")
+        return 1 if got["problems"] else 0
+    if args.action == "runs":
+        items = hubs.runs(args.root)
+        for r in items:
+            print(f"{r['name']:24} {r['url'] or '(no address yet)':60} {r['members']} agent(s), board: {r['open']} open, "
+                  f"{r['working']} in progress, {r['done']} done" + (f"; PR {r['pr']}" if r.get("pr") else ""))
+        if not items:
+            print(f"no runs in {args.root}")
+        return 0
+    if args.action == "index":
+        print(f"index of {args.root} on http://{args.host}:{args.port}/", flush=True)
+        hubs.serve_index(args.root, args.host, args.port)
+        return 0
     root = find_root(args.C)
     if args.action == "init":
         mirror = None if args.no_mirror else (args.mirror if hubmod.git(root, "remote", "get-url", args.mirror,
@@ -977,20 +1000,45 @@ def cmd_watch(args):
 
 
 def cmd_agent(args):
+    """A standing agent for one joined clone, or for several projects' clones at once (`ham agent DIR DIR`, or
+    `--all PARENT` for every joined clone in a folder), sharing one --parallel and one usage pause."""
+    import threading
     from . import node as nodemod
-    n = nodemod.Node(nodemod.find_node(args.C))
     emit = lambda line: print(line, flush=True)
-    h = n.use(args.harness, args.agent_cmd)
-    warn = n.unattended(args.sandbox, args.bind or [])
-    emit(f"{n.cfg['name']}: standing by for work from {n.cfg['hub']}, up to {args.parallel} task(s) at once, "
-         f"each done by {h.name}" + (" in a sandbox" if args.sandbox else ""))
-    if warn:
-        emit(f"WARNING: {warn}")
+    dirs = [Path(d) for d in args.projects]
+    if args.all:
+        dirs += sorted(p.parent.parent for p in Path(args.all).expanduser().glob("*/.ham-node/node.json"))
+    if not dirs:
+        dirs = [nodemod.find_node(args.C)]
+    nodes = [nodemod.Node(nodemod.find_node(d)) for d in dict.fromkeys(Path(d).resolve() for d in dirs)]
+    if not nodes:
+        raise HamError("no joined clone found")
+    pool, stop, counts = nodemod.Pool(args.parallel), threading.Event(), {}
+    for n in nodes:
+        h = n.use(args.harness, args.agent_cmd)
+        warn = n.unattended(args.sandbox, args.bind or [])
+        emit(f"{n.cfg['name']} ({n.proj.name}): standing by for work from {n.cfg['hub']}, each task done by {h.name}"
+             + (" in a sandbox" if args.sandbox else ""))
+        if warn:
+            emit(f"WARNING: {warn}")
+    emit(f"up to {args.parallel} task(s) at once" + (f" across {len(nodes)} projects" if len(nodes) > 1 else ""))
+    say = (lambda n: (lambda line: emit(f"[{n.proj.name}] {line}"))) if len(nodes) > 1 else (lambda n: emit)
+
+    def run(n):
+        counts[n.cfg["name"]] = n.serve(parallel=args.parallel, out=say(n), stop=stop, pool=pool,
+                                        idle=args.idle * 60 if args.idle else None)
+    threads = [threading.Thread(target=run, args=(n,), daemon=True) for n in nodes]
+    for th in threads:
+        th.start()
     try:
-        done = n.serve(parallel=args.parallel, out=emit, idle=args.idle * 60 if args.idle else None)
+        for th in threads:
+            while th.is_alive():
+                th.join(1)
     except KeyboardInterrupt:
-        done = 0
-    emit(f"stopped after {done} task(s)")
+        stop.set()
+        for th in threads:
+            th.join(10)
+    emit(f"stopped after {sum(counts.values())} task(s)")
     return 0
 
 
@@ -1173,7 +1221,8 @@ def main(argv=None) -> int:
         ).add_argument("--json", action="store_true")
 
     p = add("hub", cmd_hub, "run a shared run: init | password | revoke AGENT | cycle | serve | discord URL")
-    p.add_argument("action", choices=("init", "password", "key", "revoke", "cycle", "serve", "discord"))
+    p.add_argument("action", choices=("init", "password", "key", "revoke", "cycle", "serve", "discord", "new", "runs",
+                                      "index"))
     p.add_argument("name", nargs="?")
     p.add_argument("--remote", help="init: publish to this git remote instead of serving the code from the hub "
                                     "(then every member needs access to it)")
@@ -1185,6 +1234,12 @@ def main(argv=None) -> int:
     p.add_argument("--new", action="store_true", help="password: make a new one (agents already in keep theirs)")
     p.add_argument("--owner", help="revoke: every agent of this person")
     p.add_argument("--agent-name", help="key: a name for the agent (a UUID is added)")
+    p.add_argument("--root", default=str(Path("~/ham-hub").expanduser()), help="new, runs, index: where runs are kept")
+    p.add_argument("--run-name", help="new: the run's name (default: the repository's)")
+    p.add_argument("--branch", help="new: the project's branch to work from (default: its default branch)")
+    p.add_argument("--discord", help="new: a webhook URL, or the name of a run here whose webhook to use")
+    p.add_argument("--no-service", action="store_true", help="new: do not install and start its service")
+    p.add_argument("--no-publish", action="store_true", help="new: do not add it to `tailscale serve`")
     p.add_argument("--url", help="password: where agents reach this hub (remembered after the first time)")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8790)
@@ -1277,6 +1332,8 @@ def main(argv=None) -> int:
     p.add_argument("--idle", type=int, help="stop after this many seconds with nothing held and nothing heard")
     p.add_argument("--if-joined", action="store_true", help="exit quietly when this is not a joined clone")
     p = add("agent", cmd_agent, "a standing agent: take work as it opens and run each task unattended, until stopped")
+    p.add_argument("projects", nargs="*", metavar="DIR", help="joined clones of several projects, worked together")
+    p.add_argument("--all", metavar="PARENT", help="every joined clone in this folder")
     p.add_argument("--parallel", type=int, default=2, help="tasks to work on at once")
     p.add_argument("--idle", type=float, metavar="MINUTES", help="stop after this long with nothing to do (default: never)")
     harness_flags(p)
