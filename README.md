@@ -101,7 +101,7 @@ See [Shared runs](#shared-runs) and [The task board](#the-task-board).
 1. The `setup` skill — your agent reads the repository, writes `.hamstercule/problem.md`, picks and freezes the
    evaluator, scores the baseline, and seeds the ledger with what you confirm is already closed.
 2. The `run` skill, or `ham up --sandbox` in a terminal — one machine serves the run and works it: a hub on
-   127.0.0.1, one local node, and its agents taking each task as it opens until the budget ends. It is the same
+   127.0.0.1, one local node, and its agents taking each task as it opens, and still serving once the budget ends. It is the same
    hub, leases and checks as a run shared with other people; with one owner, every verification is a
    fresh-context self-check and is recorded as one. To work it with other people instead, the `share` skill.
 3. `ham status`, `ham record`, `ham ledger` to look; `ham extend --rounds 4` to keep climbing; `ham stop` to wrap up.
@@ -683,8 +683,11 @@ These are rules of `ham`, not requests in a prompt.
 There is one way a run goes: a hub issues tasks and leases them to nodes, whether the nodes are other people's or
 one on the same machine. `ham up` is the one-machine form: it keeps a git remote inside the workspace, serves the
 hub on 127.0.0.1, joins a local node whose clone is in `.hamstercule/local/node`, and runs that node's agents
-(`--agents N` at once, each its own headless agent; `--harness` and `--sandbox` as for `ham agent`) until the rounds are over and the
-board is quiet. `ham up --agents 0` only serves, for a session that dispatches the tasks itself
+(`--agents N` at once, each its own headless agent; `--harness` and `--sandbox` as for `ham agent`). It keeps
+serving when there is nothing to do, so a project always has its hub: a task added with `ham task add`, or what
+triage makes of something shared, is taken the moment it opens. Ctrl-C or SIGTERM stops it; `--until-done`
+stops it once the rounds are over and the board is quiet. Stopping it ends the agents at work and puts their
+tasks back on the board. `deploy/ham-up@.service` keeps one project's `ham up` running across reboots. `ham up --agents 0` only serves, for a session that dispatches the tasks itself
 (the `run` skill). Every task is a prompt of the form "Read `<file>` and follow it exactly."
 
 ### How this differs from the Cogentic paper

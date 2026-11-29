@@ -474,7 +474,7 @@ def run_task(ws, task, logs=None, box=None, stop=None, h: Harness | None = None,
                     except OSError:
                         pass
                     p.communicate()
-                    note = "timed out" if late else "stopped: its task is no longer this node's"
+                    note = "timed out" if late else "stopped before it finished"
                     break
     except OSError as e:
         note = f"could not start: {e}"

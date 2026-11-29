@@ -33,8 +33,8 @@ they trust every member with the hub's machine.
 Ask the user how they want it worked, then do that:
 
 - **On this machine, unattended**: `ham up --sandbox --agents 2` (add `--harness codex` or another program if that
-  is what they use) as a background command, or in a terminal if your program cannot run one in the background. It serves the run on 127.0.0.1 and runs the agents until the board is
-  quiet. `ham task list`, `ham library` and `ham status` follow it.
+  is what they use) as a background command, or in a terminal if your program cannot run one in the background. It serves the run on 127.0.0.1 and keeps running, taking each new
+  task as it opens, until stopped (`--until-done` stops it once the board is quiet). `ham task list`, `ham library` and `ham status` follow it.
 - **From this session**: the `hamstercule:run` skill, which serves it and has each task done by a fresh agent here.
 - **With other people**: the `hamstercule:share` skill (`ham hub init`, `ham hub password`, `ham hub serve`), and
   `ham hub discord <webhook>` if they follow it on Discord.

@@ -211,9 +211,19 @@ def cmd_baseline(args):
     print(f"baseline score {res['score']} from {args.artifact}")
 
 
+def _term_is_interrupt():
+    """Stopped as a background service (SIGTERM) is the same as Ctrl-C: agents end, tasks go back, state is kept."""
+    import signal
+
+    def term(*_):
+        raise KeyboardInterrupt
+    signal.signal(signal.SIGTERM, term)
+
+
 def cmd_up(args):
     """A run on one machine: share it with a remote kept in the workspace, serve it on this machine only, join
-    one local node, and let its agents work until the rounds are over and the board is quiet. The same hub,
+    one local node, and let its agents take each task as it opens. It keeps serving when there is nothing to do,
+    so the project always has its hub (--until-done: stop once the rounds are over and the board is quiet). The same hub,
     leases and checks as a run shared with other people; with one owner, every check is a fresh-context
     self-check and is recorded as one. Other people can still join: `ham hub password`."""
     import socket
@@ -256,6 +266,7 @@ def cmd_up(args):
     else:
         raise HamError(f"the hub did not come up at {url}")
     print(f"hub at {url}/?token={token}  (open it to watch)\nnode in {clone}", flush=True)
+    _term_is_interrupt()
     if not args.agents:
         print(f"serving only. Work it from a session with the Hamstercule work skill (/hamstercule:work in Claude Code; "
               f"`ham skills install` for other programs), or: ham -C {clone} work next\n"
@@ -271,17 +282,27 @@ def cmd_up(args):
         print(f"WARNING: {warn}", flush=True)
     stop = threading.Event()
 
-    def watch():                                    # done when the rounds are over and nothing on the board moves
+    def watch():
+        """Nothing left to do means the rounds are over and nothing on the board moves. With --until-done that
+        ends the command; otherwise it keeps serving and says once each time it goes quiet, so a log read later
+        shows it waiting, not stuck."""
+        quiet = False
         while not stop.wait(2):
             st, items = ws.state(), board.load(ws)["items"]
             busy = any(x["state"] in ("open", "checking", "review", "integrating") for x in items.values())
-            if st["status"] != "running" and not busy and not ws.tasks():
+            idle = st["status"] != "running" and not busy and not ws.tasks()
+            if idle and args.until_done:
                 stop.set()
+            elif idle and not quiet:
+                print("nothing to do: waiting for work (`ham task add` in the project, or what members share, which "
+                      "triage turns into tasks). Ctrl-C stops.", flush=True)
+            quiet = idle
     threading.Thread(target=watch, daemon=True).start()
     try:
         node.serve(parallel=args.agents, out=lambda line: print(line, flush=True), stop=stop)
     except KeyboardInterrupt:
-        pass
+        stop.set()
+        node.shutdown()                             # the agents at work stop too, and their tasks go back
     hub.publish()
     print(render.status_text(ws, ws.state()))
     return 0 if ws.state()["status"] != "halted" else 2
@@ -1029,6 +1050,7 @@ def cmd_agent(args):
         counts[n.cfg["name"]] = n.serve(parallel=args.parallel, out=say(n), stop=stop, pool=pool,
                                         idle=args.idle * 60 if args.idle else None)
     threads = [threading.Thread(target=run, args=(n,), daemon=True) for n in nodes]
+    _term_is_interrupt()
     for th in threads:
         th.start()
     try:
@@ -1037,6 +1059,8 @@ def cmd_agent(args):
                 th.join(1)
     except KeyboardInterrupt:
         stop.set()
+        for n in nodes:                             # the agents at work stop too, and their tasks go back
+            n.shutdown()
         for th in threads:
             th.join(10)
     emit(f"stopped after {sum(counts.values())} task(s)")
@@ -1173,6 +1197,7 @@ def main(argv=None) -> int:
                    "is trusted with the hub's machine)")
     p.add_argument("--no-start", action="store_true", help="set up only; start later with `ham up`")
     p.add_argument("--agents", type=int, default=2, help="tasks worked on at once")
+    p.add_argument("--until-done", action="store_true", help="stop once the first work is done (default: keep serving)")
     p.add_argument("--port", type=int, default=0)
     p.add_argument("--no-sandbox", action="store_true", help="run the agents without bubblewrap (the default is to "
                    "use it when it is installed)")
@@ -1186,8 +1211,10 @@ def main(argv=None) -> int:
     add("doctor", cmd_doctor, "check the setup")
     add("freeze", locked(cmd_freeze), "fingerprint the protected files (after editing config.toml or problem.md)")
     add("baseline", locked(cmd_baseline), "score an existing artifact as the starting champion").add_argument("artifact")
-    p = add("up", cmd_up, "one machine, one command: serve this run here and work it with local agents")
+    p = add("up", cmd_up, "one machine, one command: serve this run here and work it with local agents, until stopped")
     p.add_argument("--agents", type=int, default=2, help="tasks worked on at once (0: only serve; work it yourself)")
+    p.add_argument("--until-done", action="store_true", help="stop once the rounds are over and the board is quiet "
+                   "(default: keep serving and take new work as it comes)")
     harness_flags(p)
     p.add_argument("--port", type=int, default=0, help="where the hub listens on 127.0.0.1 (default: any free port)")
     sandbox_flags(p)

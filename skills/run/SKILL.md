@@ -42,7 +42,7 @@ Run `ham status`.
 4. Stop when `ham status` says `done` or `halted`, then stop the background hub.
 
 If the user wants it unattended (`headless`), do not dispatch: run `ham up --sandbox` as a background command
-and report its output when it finishes. Each task then runs as its own headless agent (Claude Code by default;
+(add `--until-done` if they want it to end with the run; otherwise it keeps serving) and report its output when it finishes. Each task then runs as its own headless agent (Claude Code by default;
 `--harness codex`, `agy`, `pi`, ... for another program) inside a sandbox that can write only to that task's
 worktree; say that to the user first, and that those agents still have the network. Without bubblewrap, `ham up`
 runs them with their program's own flags, which for Claude Code as shipped refuse every command.

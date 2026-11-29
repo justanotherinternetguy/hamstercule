@@ -369,7 +369,7 @@ class Flow(unittest.TestCase):
             task, stop, t0 = engine.step(ws)["tasks"][0], threading.Event(), time.time()
             threading.Timer(1.0, stop.set).start()
             line = drive.run_task(ws, task, logs=logs, stop=stop)
-            self.assertIn("stopped: its task is no longer this node's", line)
+            self.assertIn("stopped before it finished", line)
             self.assertLess(time.time() - t0, 10)
             n = nodemod.Node.__new__(nodemod.Node)      # the node sets that event when the lease is gone
             n.proj, n.dir, n.var = Path(tmp), Path(tmp) / ".ham-node", Path(tmp) / ".ham-node" / "var"

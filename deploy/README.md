@@ -98,6 +98,26 @@ the service user's Claude credentials, so give the service a user you are willin
 and the agents then run with the flags under `[drive]` in the run's `config.toml`. Each agent's own report is
 kept in `.ham-node/logs/`.
 
+## A project worked on one machine, always on
+
+For a project you work alone, on your own machine, `ham up` is the whole run in one process: the hub on
+127.0.0.1, one local node and its agents. It keeps serving when the board is empty, so it can stay up for good and
+take each task the moment it is posted. As a service, one per project, named after the project's folder:
+
+```sh
+cd ~/projects/myproj && ~/hamstercule/bin/ham adopt --no-start      # once: set the run up
+cp ~/hamstercule/deploy/ham-up@.service ~/.config/systemd/user/ && systemctl --user daemon-reload
+systemctl --user enable --now "ham-up@$(systemd-escape --path ~/projects/myproj)"
+journalctl --user -u "ham-up@$(systemd-escape --path ~/projects/myproj)" -f    # the status page's address is near the top
+```
+
+Then `ham task add` in the project puts work on the board and the service takes it. The unit runs the agents with
+`--sandbox`, so it needs bubblewrap. `.hamstercule/local/up.env` in the project (never published) can set `HAM_AGENTS` (tasks at
+once), `HAM_PORT` (a fixed port, for a status page that stays at one address), `HAM_UP_FLAGS` (for example
+`--sandbox --harness codex`) and `PATH`, which must reach your agent program if it is installed under your home
+directory. Stopping the service ends the agents at work and puts their tasks back on the board; nothing is lost,
+and the next start picks up from `.hamstercule/`.
+
 ## Day to day
 
 | To | Run, in the hub's clone |

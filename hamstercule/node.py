@@ -77,6 +77,8 @@ class Node:
         self.beat_every = 300       # seconds between heartbeats while agents work
         self.box = None             # what headless agents may read and write inside the sandbox, when asked for
         self.stops = {}             # task -> event that ends the agent working on it
+        self.working = {}           # task -> the thread running its agent, while `serve` runs
+        self.closing = False        # set by shutdown(): an agent that ends now hands its task back
         self.paused = 0             # until when this node takes no task: its agents' account is out of usage
         self.load()
         self.harness = drive.harness(self.cfg.get("harness"), self.cfg.get("agent_cmd"))
@@ -479,6 +481,7 @@ class Node:
         going. It waits on the hub when there is nothing to do and does not quit, so the board is worked without
         anyone starting a session. With `idle` (seconds) it stops after that long with nothing held."""
         running, done, guard = {}, [0], threading.Lock()
+        self.working = running
         stop = stop or threading.Event()
         pool = pool or Pool(parallel)
 
@@ -487,6 +490,10 @@ class Node:
                 res = {}
                 for attempt in (1, 2):
                     ran = (agent or self.headless)(t)
+                    if getattr(self, "closing", False):     # ended because this node is stopping: what it did
+                        out(f"{t['id']} handed back: this node is stopping")    # is unfinished; the task is free
+                        self.release(t["id"])
+                        return
                     if t["id"] not in self.cfg["leases"]:       # the hub gave up on it while the agent worked
                         out(f"{t['id']} is no longer this node's: its agent was stopped")
                         return
@@ -520,7 +527,7 @@ class Node:
                     done[0] += 1
 
         beat_at, quiet_since = 0.0, time.time()
-        while not stop.is_set():
+        while not stop.is_set() and not getattr(self, "closing", False):
             with guard:
                 busy = set(running)
             try:
@@ -558,9 +565,20 @@ class Node:
                 break
             if not fresh:                           # nothing new: wait until the hub says something opened
                 self.idle(20 if idle is None else max(0.0, min(20, idle)))
-        for th in list(running.values()):
-            th.join(timeout=5)
+        if running:                                 # stopped with agents at work: end them, hand their tasks back
+            self.shutdown()
         return done[0]
+
+    def shutdown(self, wait=30):
+        """End every agent at work for this node and hand its task back, at once. A node that stops otherwise
+        leaves its agents running on their own (each is in a process group of its own), doing work nobody will
+        hand in, and their tasks held until the leases run out."""
+        self.closing = True
+        for ev in list(self.stops.values()):
+            ev.set()                                # run_task ends the agent's whole process group within a second
+        deadline = time.time() + wait
+        for th in list(getattr(self, "working", {}).values()):
+            th.join(timeout=max(0.1, deadline - time.time()))
 
     def headless(self, t):
         ws = Workspace(t["worktree"])         # the worktree goes when the task is handed in; its log stays
