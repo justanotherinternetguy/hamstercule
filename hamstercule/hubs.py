@@ -43,8 +43,13 @@ def runs(root=ROOT) -> list:
         env = Path(root) / f"{d.name}.env"
         port = next((ln.split("=", 1)[1].strip() for ln in (env.read_text().splitlines() if env.exists() else [])
                      if ln.startswith("HAM_PORT=")), None)
+        try:                            # agents that can still log in: a revoked one has no key left
+            keys = json.loads((d / WS / "local" / "tokens.json").read_text())
+            live = {r.get("member") for r in keys.values()}
+        except (OSError, ValueError):
+            live = set(team.get("members", {}))
         out.append({"name": d.name, "dir": str(d), "url": team.get("url"), "port": int(port) if port else None,
-                    "status": st.get("status"), "members": len(team.get("members", {})),
+                    "status": st.get("status"), "members": len(live & set(team.get("members", {}))),
                     "open": count("open"), "working": count("checking", "review", "integrating"),
                     "done": count("completed"), "pr": team.get("pr_url"), "mirror": team.get("mirror"),
                     "upstream": team.get("upstream")})
