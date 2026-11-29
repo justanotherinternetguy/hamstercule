@@ -258,9 +258,11 @@ class Hub:
                                           verified=bool(login))
             self.save_team(team)
         self.ws.event("joined", node=agent, owner=owner, uuid=str(ident), verified=bool(login))
+        roots = git(self.root, "rev-list", "--max-parents=0", board.MAIN, check=False).split()[:8]
         return {"agent": agent, "uuid": str(ident), "key": key, "owner": owner, "roles": sorted(roles),
                 "verified": bool(login), "code": bool(self.team().get("serves_code")),
-                "project": self.ws.cfg["problem"]["name"] or self.root.name}
+                "project": self.ws.cfg["problem"]["name"] or self.root.name,
+                "roots": roots}         # the first commits of the project's history: a copy of it has them
 
     def issue(self, owner, name=None, roles=None) -> dict:
         """A key for one agent, made by hand on the hub machine: for a machine with no Tailscale user (a tagged

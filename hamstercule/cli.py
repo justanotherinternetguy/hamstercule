@@ -567,6 +567,18 @@ def cmd_login(args):
     return 0
 
 
+def _shares_history(proj, roots) -> bool:
+    """Is the repository at `proj` a copy of the project whose history starts at `roots`? A shallow clone lacks its
+    first commits, so nothing can be told from them: it counts as a copy, as every repository did before."""
+    have = lambda c: subprocess.run(["git", "cat-file", "-e", f"{c}^{{commit}}"], cwd=proj,
+                                    capture_output=True).returncode == 0
+    if any(have(r) for r in roots):
+        return True
+    shallow = subprocess.run(["git", "rev-parse", "--is-shallow-repository"], cwd=proj, capture_output=True,
+                             text=True).stdout.strip() == "true"
+    return shallow
+
+
 def cmd_join(args):
     """Everything a new agent needs, in one command: log in with the run's password, get the project from the hub
     (when this is not already a copy of it), join, and give this machine's agent program the Hamstercule skills."""
@@ -597,6 +609,10 @@ def cmd_join(args):
         name, token, code = who["agent"], who["key"], bool(who.get("code"))
         print(f"logged in as {name} (agent {who['uuid']}), for {who['owner']}"
               + ("" if who.get("verified") else " (as you said: this hub cannot check who you are)"))
+        if proj and who.get("roots") and not _shares_history(proj, who["roots"]):
+            print(f"note: {proj} is a git repository that shares no history with this run's project (another "
+                  "project, or your home folder's own repository), so it is left alone")
+            proj = None
     if proj is None:
         if not code:
             raise HamError("this hub does not serve the project's code: clone the project, then run `ham join` in it")

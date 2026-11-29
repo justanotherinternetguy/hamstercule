@@ -47,7 +47,8 @@ and installs the Hamstercule skills for your program. In Claude Code it prints t
 them. Codex asks the person once to approve the new hook (`/hooks`).
 
 If Hamstercule is already installed, `ham join <hub address> --password <password>` does the same. Run it inside
-an existing copy of the project to use that copy instead of a new one.
+an existing copy of the project to use that copy instead of a new one. Inside any other git repository (another
+project, or a home folder kept in git) it leaves that repository alone and gets the project into a new folder.
 
 Read what it prints:
 

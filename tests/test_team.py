@@ -1119,9 +1119,18 @@ class ServedCode(unittest.TestCase):
         for name in ("alice", "bob"):
             home = tmp / f"{name}-home"
             home.mkdir()
+            if name == "bob":                   # bob's home folder is a repository of its own (his dotfiles)
+                sh(home, "init", "-q")
+                (home / ".bashrc").write_text("alias ll='ls -l'\n")
+                sh(home, "add", ".bashrc")
+                sh(home, "-c", "user.email=b@x", "-c", "user.name=b", "commit", "-qm", "dotfiles")
             said = ham(home, "join", url, "--password", password, "--name", name, "--owner", name, "--no-setup")
             self.assertIn("getting the project from the hub", said)
-            proj = next(home.iterdir())
+            proj = next(p for p in home.iterdir() if not p.name.startswith("."))
+            if name == "bob":                   # it is left alone, and the project gets a folder of its own
+                self.assertIn("shares no history with this run's project", said)
+                self.assertFalse((home / ".ham-node").exists())
+                self.assertEqual(sh(home, "remote"), "")
             agents[name] = {"proj": proj, **json.loads((proj / ".ham-node" / "node.json").read_text())}
             self.assertEqual((agents[name]["remote"], agents[name]["code"]), ("ham", True))
             self.assertEqual(sh(proj, "remote", "get-url", "ham"), f"{url}/git/code.git")
