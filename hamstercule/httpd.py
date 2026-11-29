@@ -54,7 +54,9 @@ def status_json(hub) -> dict:
             "budget": engine.budget(ws, st), "calls": st["calls"], "champion": st.get("champion"),
             "baseline": st.get("baseline"),
             "note": " ".join(x for x in (st.get("halt_reason", ""), hub.push_error and
-                                         f"The hub cannot push to the shared remote: {hub.push_error}") if x),
+                                         f"The hub cannot push to the shared remote: {hub.push_error}",
+                                         getattr(hub, "mirror_error", "") and
+                                         f"The hub is not publishing to GitHub: {hub.mirror_error}") if x),
             "tasks": [{"id": t, "role": r["role"], "state": r["state"], "node": r.get("node"),
                        "minutes_left": max(0, (r["until"] - now) // 60) if r["state"] == "leased" else None}
                       for t, r in sorted(st.get("tasks", {}).items()) if "item" not in r],

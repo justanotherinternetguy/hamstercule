@@ -99,6 +99,8 @@ def log_line(e) -> str | None:
         "halted": f"HALTED: {e.get('reason')}", "done": f"rounds finished: {e.get('reason')}",
         "step_failed": f"ERROR in {e.get('flow')}: {e.get('error')} (the hub goes on; this needs a person)",
         "push_failed": f"cannot push to the shared remote: {e.get('error', '')}"[:300],
+        "mirror_refused": f"not publishing to {e.get('mirror')}: {e.get('error', '')}"[:600],
+        "mirror_recovered": f"publishing to {e.get('mirror')} again",
         "shared": f"{who} shared {e.get('what')} {e.get('id')}: {e.get('title')}",
         "progress": f"{task} {who}: {str(e.get('text', ''))[:300]}",
         "joined": f"{who} joined, for {e.get('owner')}",
@@ -154,7 +156,7 @@ class Hub:
         self.step_error = ""
         self.serving = None
         self.clock = lambda: int(time.time())   # the only clock that decides lease expiry; tests replace it
-        self.pushed, self.push_error = None, ""
+        self.pushed, self.push_error, self.mirror_error = None, "", ""
         self.events = Events(self.ws.p("events.jsonl"))
         self.deferred = False                   # `serve` sets this: requests then never commit or push; a
         self.dirty = threading.Event()          # publisher thread does, a moment after a change
@@ -985,15 +987,44 @@ class Hub:
         except HamError as e:
             error = str(e)
         if team.get("mirror") and not error:        # GitHub: the run, and every agent's work on its own branch
-            try:
-                git(self.root, "push", "-q", "--prune", team["mirror"], *specs,
-                    "+refs/ham/kept/*:refs/heads/ham/agents/*", timeout=NET)
-                self.pull_request(team)
-            except HamError as e:
-                self.ws.event("mirror_failed", error=str(e)[:300])
+            self.push_mirror(team, specs)
         if error != self.push_error:
             self.ws.event("push_failed" if error else "push_recovered", error=error)
         self.push_error = error
+
+    def push_mirror(self, team, specs):
+        """Publish to GitHub, but only over this run's own ham/state there: none yet, or one this hub published
+        (each state commit follows the one before it, so this hub's history holds every one it ever pushed). The
+        push carries what was seen there and is refused whole if ham/state moved meanwhile, so of two hubs that
+        push to one repository at the same moment, one is refused, and on its next push it finds the other's."""
+        mirror, why = team["mirror"], ""
+        rc, out, err = mirror_state(self.root, mirror)
+        seen = out.split()[0] if rc == 0 and out.strip() else ""
+        if rc:
+            why = f"could not read ham/state there: {err[-200:]}"
+        elif seen and git_rc(self.root, "merge-base", "--is-ancestor", seen, STATE)[0] != 0:
+            why = (f"another run is mirrored there: its ham/state ({seen[:10]}) is not one this hub published, so "
+                   "this hub stopped publishing there and leaves that run's branches alone. Nodes and this hub's "
+                   "own remote are not affected. It goes on publishing there once that ham/state is gone (`git push "
+                   f"{mirror} --delete ham/state`, if that run is over), or share this run without it: remove "
+                   '"mirror" from .hamstercule/team.json')
+        if not why:                     # ham/state without "+", which would override the lease: the lease forces it
+            specs = [f"{STATE}:{STATE}" if s == f"+{STATE}:{STATE}" else s for s in specs]
+            try:
+                git(self.root, "push", "-q", "--atomic", "--prune", f"--force-with-lease={STATE}:{seen}", mirror,
+                    *specs, "+refs/ham/kept/*:refs/heads/ham/agents/*", env={"GIT_TERMINAL_PROMPT": "0"},
+                    timeout=NET)
+            except HamError as e:
+                why = ("ham/state there moved while this hub was pushing: another hub publishes there too"
+                       if "stale info" in str(e) else str(e))
+        if why != self.mirror_error:
+            self.ws.event("mirror_refused" if why else "mirror_recovered", mirror=mirror, error=why[:600])
+        self.mirror_error = why
+        if not why:
+            try:
+                self.pull_request(team)
+            except HamError as e:
+                self.ws.event("mirror_failed", error=str(e)[:300])
 
     def pull_request(self, team):
         """One pull request on GitHub from ham/main into the project's branch, open for as long as the run is: it
@@ -1309,11 +1340,16 @@ def serve_code(ws) -> str:
     return "ham-code"
 
 
+def mirror_state(root, mirror):
+    """What ham/state is on the mirror: `git ls-remote`'s answer, empty when there is none."""
+    return git_rc(root, "ls-remote", mirror, STATE, env={"GIT_TERMINAL_PROMPT": "0"}, timeout=NET)
+
+
 def mirror_free(root, mirror):
     """Refuse to mirror a run where another run already is. Two hubs mirroring to one repository overwrite each
     other there: ham/state and ham/champion are force-pushed, their agents' and drafts' branches pruned, and the
     second one's ham/main is refused once the two have landed different work. A run's ham/state is the sign."""
-    rc, out, err = git_rc(root, "ls-remote", mirror, STATE, env={"GIT_TERMINAL_PROMPT": "0"})
+    rc, out, err = mirror_state(root, mirror)
     if rc:
         raise HamError(f"could not reach {mirror} to check that no other run is mirrored there: {err[-300:]}. Fix "
                        "access to it, or share the run without it: `ham hub init --no-mirror`")

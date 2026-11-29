@@ -28,9 +28,13 @@ def git(cwd, *args, check=True, env=None, binary=False, timeout=600):
     return p.stdout if binary else p.stdout.decode(errors="replace").strip()
 
 
-def git_rc(cwd, *args, env=None) -> tuple[int, str, str]:
+def git_rc(cwd, *args, env=None, timeout=None) -> tuple[int, str, str]:
     """For commands whose exit code is an answer and not an error (merge-tree, merge-base --is-ancestor)."""
-    p = subprocess.run(["git", *args], cwd=cwd, capture_output=True, env={**os.environ, **(env or {})})
+    try:
+        p = subprocess.run(["git", *args], cwd=cwd, capture_output=True, env={**os.environ, **(env or {})},
+                           timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return 124, "", f"git {' '.join(args[:2])} did not finish within {timeout}s"
     return p.returncode, p.stdout.decode(errors="replace").strip(), p.stderr.decode(errors="replace").strip()
 
 

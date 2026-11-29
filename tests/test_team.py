@@ -1104,6 +1104,22 @@ class ServedCode(unittest.TestCase):
         self.assertEqual(sh(github, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads/ham/"), before)
         self.assertIn("serves its code to members itself", ham(rival, "hub", "init", "--no-mirror"))   # alone, it may
         self.assertEqual(sh(github, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads/ham/"), before)
+        team = json.loads((rival / ".hamstercule" / "team.json").read_text())     # a hub made before that check,
+        team["mirror"] = "origin"                                       # mirroring there anyway: each push checks
+        (rival / ".hamstercule" / "team.json").write_text(json.dumps(team))
+        theirs = hubmod.Hub(rival)
+        theirs.push()
+        self.assertIn("another run is mirrored there", theirs.mirror_error)
+        self.assertEqual(sh(github, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads/ham/"), before)
+        self.assertIn("not publishing to origin", "\n".join(filter(None, map(hubmod.log_line, theirs.events.read()))))
+        with unittest.mock.patch.object(hubmod, "mirror_state", return_value=(0, "", "")):  # it saw no run there: the
+            theirs.pushed = None                                        # push carries that, and GitHub refuses it
+            theirs.push()
+        self.assertIn("moved while this hub was pushing", theirs.mirror_error)
+        self.assertEqual(sh(github, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads/ham/"), before)
+        ours = hubmod.Hub(ws.root)                                      # the run that is there goes on publishing
+        ours.push()
+        self.assertEqual(ours.mirror_error, "")
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]

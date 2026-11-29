@@ -160,7 +160,10 @@ address and the run's password, and no access to the project's GitHub. Each agen
 
 **One run per repository.** `ham hub init` and `ham hub new` refuse to mirror to a repository that already has a
 run's `ham/state`: two hubs mirroring to one repository would overwrite each other's branches there. Join that
-run instead, delete its branches if it is over, or share yours with `--no-mirror`.
+run instead, delete its branches if it is over, or share yours with `--no-mirror`. Every push checks again: the hub publishes there only over
+its own `ham/state` (none yet, or one it pushed before), and the push fails whole if `ham/state` moved meanwhile.
+A hub that finds another run's there stops publishing to it, says so in its log and status, and leaves that run's
+branches alone; its members are not affected.
 
 With `ham hub init --remote origin` the hub publishes to that remote instead and serves no code; every member then
 needs push access to it, as before.
