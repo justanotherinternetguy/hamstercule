@@ -66,7 +66,7 @@ def readme_summary(root) -> tuple[str, str]:
 
 def detect(root) -> dict:
     """What the project is and how it is checked, from its files alone."""
-    root = Path(root)
+    root = Path(root).resolve()             # `.` has no name of its own
     py, pkg, cargo = _toml(root / "pyproject.toml"), _json(root / "package.json"), _toml(root / "Cargo.toml")
     name = ((py.get("project") or {}).get("name") or pkg.get("name") or (cargo.get("package") or {}).get("name")
             or root.name)
