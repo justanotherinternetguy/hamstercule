@@ -1309,6 +1309,25 @@ def serve_code(ws) -> str:
     return "ham-code"
 
 
+def mirror_free(root, mirror):
+    """Refuse to mirror a run where another run already is. Two hubs mirroring to one repository overwrite each
+    other there: ham/state and ham/champion are force-pushed, their agents' and drafts' branches pruned, and the
+    second one's ham/main is refused once the two have landed different work. A run's ham/state is the sign."""
+    rc, out, err = git_rc(root, "ls-remote", mirror, STATE, env={"GIT_TERMINAL_PROMPT": "0"})
+    if rc:
+        raise HamError(f"could not reach {mirror} to check that no other run is mirrored there: {err[-300:]}. Fix "
+                       "access to it, or share the run without it: `ham hub init --no-mirror`")
+    if out.strip():
+        url = git(root, "remote", "get-url", mirror, check=False) or mirror
+        raise HamError(
+            f"{url} already has a Hamstercule run: its branch ham/state is there (last published "
+            f"{out.split()[0][:10]}). A second hub mirroring to it would overwrite that run's branches. To work on "
+            "that run, join it: ask its owner for the join line. If that run is over and this one replaces it, "
+            f"delete its branches first (`git push {mirror} --delete ham/state ham/champion ham/main`, and its "
+            "ham/agents/, ham/draft/ and ham/try/ branches if nobody needs them), then run this again. Or share "
+            "this run without mirroring it there: `ham hub init --no-mirror`.")
+
+
 def init(root, remote=None, base="HEAD", mirror=None) -> Hub:
     """Turn a set-up workspace into a shared run: roster, champion code branch, first published state. With no
     `remote`, the hub serves the code itself (members need only its address and the password); `mirror` is a
@@ -1321,6 +1340,8 @@ def init(root, remote=None, base="HEAD", mirror=None) -> Hub:
     sha = rev(ws.root, base)
     if sha is None:
         raise HamError(f"{base} is not a commit; commit the project before sharing it")
+    if mirror:
+        mirror_free(ws.root, mirror)
     serving = remote is None
     if serving:
         remote = serve_code(ws)

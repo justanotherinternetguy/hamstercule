@@ -147,8 +147,15 @@ def new(repo, name=None, root=ROOT, branch=None, discord=None, service=True, pub
         raise HamError(f"{dest} exists already: a run of that name is here (`ham hub runs`), or pick another --name")
     out(f"cloning {repo} into {dest} ...")
     clone(repo, dest, branch)
-    adoptmod.adopt(dest, name=name, out=lambda line: out(f"  {line}"))
-    h = hubmod.init(dest, None, "HEAD", "origin" if hubmod.git(dest, "remote", "get-url", "origin", check=False) else None)
+    mirror = "origin" if hubmod.git(dest, "remote", "get-url", "origin", check=False) else None
+    try:
+        if mirror:                      # before anything is set up: a refused run leaves nothing behind
+            hubmod.mirror_free(dest, mirror)
+        adoptmod.adopt(dest, name=name, out=lambda line: out(f"  {line}"))
+        h = hubmod.init(dest, None, "HEAD", mirror)
+    except HamError:
+        shutil.rmtree(dest, ignore_errors=True)     # made by this call a moment ago
+        raise
     port = free_port(root)
     (root / f"{name}.env").write_text(f"HAM_HOST=127.0.0.1\nHAM_PORT={port}\n")
     host = tailnet_name()

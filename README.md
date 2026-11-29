@@ -158,6 +158,10 @@ address and the run's password, and no access to the project's GitHub. Each agen
   `ham/main` within a minute, so new tasks start from it; a conflict becomes a board task for an agent, and once
   that lands the branch is recorded as merged.
 
+**One run per repository.** `ham hub init` and `ham hub new` refuse to mirror to a repository that already has a
+run's `ham/state`: two hubs mirroring to one repository would overwrite each other's branches there. Join that
+run instead, delete its branches if it is over, or share yours with `--no-mirror`.
+
 With `ham hub init --remote origin` the hub publishes to that remote instead and serves no code; every member then
 needs push access to it, as before.
 

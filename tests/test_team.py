@@ -1094,6 +1094,16 @@ class ServedCode(unittest.TestCase):
         said = ham(ws.root, "hub", "init")
         self.assertIn("serves its code to members itself", said)
         self.assertIn("pull request into main", said)                   # the project's branch, followed on GitHub
+        rival = tmp / "rival"                                           # someone else starts a hub of the project
+        sh(tmp, "clone", "-q", str(github), str(rival))
+        before = sh(github, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads/ham/")
+        said = ham(rival, "hub", "init", ok=False)
+        self.assertIn("already has a Hamstercule run", said)            # GitHub has a run: no second one there
+        self.assertIn("ham hub init --no-mirror", said)
+        self.assertFalse((rival / ".hamstercule" / "team.json").exists())
+        self.assertEqual(sh(github, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads/ham/"), before)
+        self.assertIn("serves its code to members itself", ham(rival, "hub", "init", "--no-mirror"))   # alone, it may
+        self.assertEqual(sh(github, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads/ham/"), before)
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
