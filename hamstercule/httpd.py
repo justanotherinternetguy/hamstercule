@@ -7,17 +7,41 @@ from __future__ import annotations
 
 import html
 import json
+import os
+import shutil
+import subprocess
+import tempfile
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 from . import board, engine, library, mcp, render
-from .hub import Turn
+from .hub import CODE, Turn
 from .ws import HamError
 
 
+JOIN_SH = """#!/bin/sh
+# Join the Hamstercule run served at {url}: installs (or updates) Hamstercule in ~/hamstercule, puts `ham` on your
+# PATH, then runs `ham join`, which logs in with the run's password, gets the project from the hub and sets up your
+# agent program. Pass the password: curl -fsS {url}/join.sh | sh -s -- --password <password>
+set -e
+command -v git >/dev/null 2>&1 || {{ echo "Hamstercule needs git: install it, then run this again" >&2; exit 1; }}
+python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null || {{
+  echo "Hamstercule needs Python 3.11 or newer" >&2; exit 1; }}
+if [ -d "$HOME/hamstercule/.git" ]; then
+  git -C "$HOME/hamstercule" pull -q --ff-only || echo "note: could not update ~/hamstercule; using it as it is" >&2
+else
+  git clone -q https://github.com/justanotherinternetguy/hamstercule "$HOME/hamstercule"
+fi
+mkdir -p "$HOME/.local/bin"
+ln -sf "$HOME/hamstercule/bin/ham" "$HOME/.local/bin/ham"
+case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) echo "note: add ~/.local/bin to your PATH to type ham" >&2 ;; esac
+exec "$HOME/hamstercule/bin/ham" join {url} "$@"
+"""
+
 MAX_BODY = 1_000_000
+MAX_PUSH = 2 * 1024 ** 3        # one push of commits to the hub's repository
 
 
 def status_json(hub) -> dict:
@@ -105,10 +129,19 @@ def make_handler(hub):
             self.end_headers()
             self.wfile.write(data)
 
+        def caller_login(self) -> str:
+            """Who Tailscale says is calling: set by `tailscale serve`, which strips any copy a client sends. Only
+            believed when the hub listens on the loopback address, where nothing else can reach it."""
+            return self.headers.get("Tailscale-User-Login", "").strip() if hub.trust_identity else ""
+
         def node(self):
             """The member this request speaks for, or None after answering 401."""
             auth = self.headers.get("Authorization", "")
             member, why = hub.token_member(auth[7:] if auth.startswith("Bearer ") else "")
+            login = self.caller_login()
+            if member and login and hub.login_of(member) not in (None, login):     # a key carried to another
+                member, why = None, (f"this agent's key belongs to {hub.login_of(member)}, and the caller is "  # person
+                                     f"{login}: each person logs their own agents in")
             if member is None:
                 data = json.dumps({"error": why}).encode()
                 self.send_response(401)
@@ -122,7 +155,7 @@ def make_handler(hub):
         def api(self):
             """The API path, whatever prefix a reverse proxy mounted the hub under; None for the status page."""
             path = urlparse(self.path).path
-            for mark in ("/v1/", "/mcp"):
+            for mark in ("/v1/", "/mcp", "/git/"):
                 i = path.find(mark)
                 if i >= 0:
                     return path[i:]
@@ -147,6 +180,78 @@ def make_handler(hub):
                 return self.end_headers()
             return self.reply(200, status_html(hub), "text/html; charset=utf-8")
 
+        def body_file(self, limit):
+            """The request body in a temporary file: by length, or in chunks, as git sends a large push."""
+            out = tempfile.TemporaryFile()
+            n = 0
+            if "chunked" in self.headers.get("Transfer-Encoding", "").lower():
+                while True:
+                    size = int(self.rfile.readline().split(b";")[0].strip() or b"0", 16)
+                    if size == 0:
+                        while self.rfile.readline().strip():
+                            pass
+                        break
+                    n += size
+                    if n > limit:
+                        raise HamError(f"a push is at most {limit // 1024 ** 2} MB")
+                    out.write(self.rfile.read(size))
+                    self.rfile.readline()
+            else:
+                left = int(self.headers.get("Content-Length") or 0)
+                if left > limit:
+                    raise HamError(f"a push is at most {limit // 1024 ** 2} MB")
+                while left > 0:
+                    chunk = self.rfile.read(min(left, 1 << 16))
+                    if not chunk:
+                        break
+                    out.write(chunk)
+                    left -= len(chunk)
+                    n += len(chunk)
+            out.seek(0)
+            return out, n
+
+        def git(self, node):
+            """The run's repository, to members over the same address and key as everything else: clone and fetch
+            it, and push to it, where its guard lets each agent write only its own submissions."""
+            path = (self.api() or "")[len("/git"):]
+            if not path.startswith(f"/{CODE}/") or ".." in path:
+                return self.reply(404, {"error": "not found"})
+            root = hub.ws.p("local", "git")
+            if not (root / CODE / "HEAD").exists():
+                return self.reply(404, {"error": "this hub does not serve its code: clone it from the project's remote"})
+            body, n = self.body_file(MAX_PUSH) if self.command == "POST" else (None, 0)
+            env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "GIT_PROJECT_ROOT": str(root),
+                   "GIT_HTTP_EXPORT_ALL": "1", "PATH_INFO": path, "QUERY_STRING": urlparse(self.path).query,
+                   "REQUEST_METHOD": self.command, "CONTENT_TYPE": self.headers.get("Content-Type", ""),
+                   "CONTENT_LENGTH": str(n), "REMOTE_USER": node, "REMOTE_ADDR": self.client_address[0],
+                   "GIT_PROTOCOL": self.headers.get("Git-Protocol", ""), "HOME": str(root),
+                   "HTTP_CONTENT_ENCODING": self.headers.get("Content-Encoding", "")}
+            p = subprocess.Popen(["git", "http-backend"], stdin=body or subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                 stderr=subprocess.DEVNULL, env=env)
+            try:
+                status, headers = 200, []
+                while True:                                 # the CGI's headers, then its body, streamed through
+                    line = p.stdout.readline()
+                    if not line or line in (b"\r\n", b"\n"):
+                        break
+                    k, _, v = line.decode("latin-1").rstrip("\r\n").partition(":")
+                    if k.lower() == "status":
+                        status = int(v.strip().split()[0])
+                    else:
+                        headers.append((k, v.strip()))
+                self.send_response(status)
+                for k, v in headers:
+                    self.send_header(k, v)
+                self.send_header("Connection", "close")
+                self.end_headers()
+                self.close_connection = True
+                shutil.copyfileobj(p.stdout, self.wfile, 1 << 16)
+            finally:
+                p.stdout.close()
+                p.wait(timeout=600)
+                if body:
+                    body.close()
+
         def cross_site(self) -> bool:
             """A browser page from somewhere else calling in. Agents send no Origin; pages always do."""
             origin = self.headers.get("Origin")
@@ -155,6 +260,9 @@ def make_handler(hub):
         def do_GET(self):
             url, api = urlparse(self.path), self.api()
             try:
+                if url.path.endswith("/join.sh"):           # no secret in it: the password is the joiner's to give
+                    base = (hub.team() or {}).get("url") or f"http://{self.headers.get('Host', '')}"
+                    return self.reply(200, JOIN_SH.format(url=base.rstrip("/")), "text/x-shellscript; charset=utf-8")
                 if api is None:
                     return self.page(url)
                 if api.startswith("/mcp"):
@@ -165,6 +273,8 @@ def make_handler(hub):
                 node = self.node()
                 if node is None:
                     return
+                if api.startswith("/git/"):
+                    return self.git(node)
                 if api == "/v1/status":
                     return self.reply(200, status_json(hub))
                 if api == "/v1/events":          # the stream: returns the moment something concerns the caller
@@ -229,10 +339,22 @@ def make_handler(hub):
                 if size < 0:
                     self.close_connection = True
                     return self.reply(400, {"error": "Content-Length is not a size"})
+                if (self.api() or "") == "/v1/login":       # the one request without a key: it is how one is got
+                    if size > 4096:
+                        return self.reply(413, {"error": "a login is a few fields"})
+                    body = json.loads(self.rfile.read(size) or b"{}")
+                    try:
+                        got = hub.enroll(body.get("password"), body.get("name"), body.get("owner"), body.get("roles"),
+                                         login=self.caller_login())
+                    except HamError as e:
+                        return self.reply(403, {"error": str(e)})
+                    return self.reply(200, got)
                 node = self.node()              # before a byte of the body is read
                 if node is None:
                     self.close_connection = True
                     return
+                if (self.api() or "").startswith("/git/"):
+                    return self.git(node)
                 blob = (self.api() or "") == "/v1/blob"         # an attachment may be as large as a submitted file
                 if size > (hub.cfg("max_file_mb") * 1024 * 1024 if blob else MAX_BODY):
                     left = size if size <= 8 * MAX_BODY else 0      # read a moderate excess so the sender gets the
@@ -271,6 +393,11 @@ def serve(hub, host="127.0.0.1", port=8790, every=None, out=None):
     out = out or (lambda *a: print(*a, flush=True))     # a service's log is a pipe: do not sit in a buffer
     every = every or hub.cfg("poll_seconds")
     hub.serve_alone()
+    hub.trust_identity = host in ("127.0.0.1", "::1", "localhost")      # only `tailscale serve` can reach it then
+    if not hub.trust_identity:
+        (out or print)(f"note: listening on {host}, so the hub cannot know who is calling and takes each agent's word "
+                       "for its owner. Behind `tailscale serve`, listen on 127.0.0.1 and owners are the callers' "
+                       "Tailscale logins.")
     server = ThreadingHTTPServer((host, port), make_handler(hub))
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()

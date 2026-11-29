@@ -528,6 +528,7 @@ def issue(ws, st, item_id, part, now, errors=()):
                    code=d["kind"] == "do", minutes=cfg["do_minutes"] if d["kind"] == "do" else cfg["research_minutes"])
     else:       # strict: a review is never handed to its author's owner just because nobody else turned up
         rec.update(role="board_reviewer", cap="review", judges=[f"{item_id}.do"], strict=True, code=False,
+                   pushers=list(item.get("pushers", [])),       # everyone whose work is in what it judges
                    files=[f"{home}/review.{item['attempt']}.json"], prefixes=[f"{home}/review.scratch/"],
                    minutes=cfg["review_minutes"])
     st["tasks"][tid] = rec
@@ -604,6 +605,8 @@ def step(ws, st, now):
                 apply_intake(ws, st, item_id, item, rec, t, now)
             elif part == "do":
                 rec["state"] = "done"
+                if rec["node"] not in item.setdefault("pushers", []):     # everyone whose work is in it, for
+                    item["pushers"].append(rec["node"])                   # the review: none of their owners judges it
                 item.update(sub=rec["sub"], base=rec["base"], by=rec["node"], why=[],
                             state="checking" if d["kind"] == "do" else "review")
             else:

@@ -1,5 +1,6 @@
 """Shared runs: one hub, several nodes, a bare git remote, scripted agents. No network."""
 import json
+import os
 import socket
 import shutil
 import subprocess
@@ -66,7 +67,7 @@ class Team:
         self.tmp, self.clock = Path(tmp), 1_000_000
         ws, remote = (make or project)(self.tmp, **cfg)
         root = ws.root
-        self.hub = hubmod.init(root)
+        self.hub = hubmod.init(root, remote="origin")       # an outside remote every node reaches; see ServedCode
         self.hub.clock = lambda: self.clock
         self.ws, self.remote, self.nodes, self.tokens = ws, remote, {}, {}
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), httpd.make_handler(self.hub))
@@ -956,7 +957,7 @@ class OneMachine(unittest.TestCase):
 class CommandLine(unittest.TestCase):
     """The same thing through `ham` itself: a served hub and two nodes."""
 
-    def test_from_invitation_to_a_finished_run(self):
+    def test_from_the_password_to_a_finished_run(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         tmp = Path(tmp.name)
@@ -975,19 +976,19 @@ class CommandLine(unittest.TestCase):
                                                   f"{log.read_text() if log.exists() else ''}")
             return p.stdout
 
-        self.assertIn("ham hub invite", ham(ws.root, "hub", "init"))
+        self.assertIn("ham hub password", ham(ws.root, "hub", "init"))
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
         url = f"http://127.0.0.1:{port}"
-        out = ham(ws.root, "hub", "invite", "alice", "--url", url)
-        join_alice = next(ln.split() for ln in out.splitlines() if ln.strip().startswith("ham join"))
-        self.assertIn(" ".join(join_alice), ws.p("local", "JOIN-alice.md").read_text())
-        self.assertIn("/mcp", out)                                                           # and how to connect without a clone
-        out = ham(ws.root, "hub", "invite", "bob", "--roles", "prove,verify,review")        # the address is remembered
-        join_bob = next(ln.split() for ln in out.splitlines() if ln.strip().startswith("ham join"))
-        self.assertIn(url, join_bob)
-        self.assertNotIn("JOIN", sh(remote, "ls-tree", "-r", "--name-only", "ham/state"))   # tokens stay on the hub
+        out = ham(ws.root, "hub", "password", "--url", url)
+        password = next(ln.split()[-1] for ln in out.splitlines() if ln.startswith("the run's password:"))
+        join = ["ham", "join", "--hub", url, "--password", password]                        # from a clone they have
+        self.assertIn(f"--password {password}", ws.p("local", "JOIN.md").read_text())
+        self.assertIn(f"password: {password}", ham(ws.root, "hub", "password"))             # the same one, remembered
+        published = sh(remote, "ls-tree", "-r", "--name-only", "ham/state")
+        self.assertNotIn("JOIN", published)                                                 # the password stays on
+        self.assertNotIn("password", published)                                             # the hub machine
 
         out = open(log, "w")
         self.addCleanup(out.close)
@@ -1000,19 +1001,32 @@ class CommandLine(unittest.TestCase):
             time.sleep(0.1)
         self.assertIn(url, log.read_text())
 
-        clones = {}
-        for name, line in (("alice", join_alice[1:]), ("bob", join_bob[1:])):
+        clones, agents = {}, {}
+        wrong = subprocess.run([exe, "join", "--hub", url, "--password", "guess", "--name", "eve"], cwd=ws.root,
+                               capture_output=True, text=True, timeout=60)
+        self.assertIn("wrong project password", wrong.stderr)
+        for name in ("alice", "bob"):
             clones[name] = tmp / name
             sh(tmp, "clone", "-q", str(remote), str(clones[name]))
-            self.assertIn(f"joined as {name}", ham(clones[name], *line))
-        self.assertIn("joined as alice", ham(clones["alice"], *join_alice[1:]))             # joining twice is fine
+            said = ham(clones[name], *join[1:], "--name", f"{name}-laptop", "--owner", name)
+            self.assertRegex(said, rf"joined \S+ as {name}-laptop-[0-9a-f]{{8}} \(agent [0-9a-f-]{{36}}, for {name}\)")
+            agents[name] = json.loads((clones[name] / ".ham-node" / "node.json").read_text())
+        self.assertNotEqual(agents["alice"]["token"], agents["bob"]["token"])               # each its own key
+        again = ham(clones["alice"], *join[1:])                                             # joining twice is the
+        self.assertIn(f" as {agents['alice']['name']} ", again)                       # same agent
         self.assertIn("shared as K001", ham(clones["alice"], "share", "--kind", "note", "--title", "t", "--summary", "c"))
-        self.assertIn("member bob: prove, review, verify", ham(clones["bob"], "status"))
+        seen = ""
+        for _ in range(50):                                                                 # once it is published
+            seen = ham(clones["bob"], "status")
+            if agents["bob"]["name"] in seen:
+                break
+            time.sleep(0.2)
+        self.assertIn(f"member {agents['bob']['name']}: build, plan, prove, research, review, verify", seen)
         with self.assertRaises(urllib.error.HTTPError) as denied:                           # the status page is for
             urllib.request.urlopen(url, timeout=10)                                         # members
         self.assertEqual(denied.exception.code, 401)
         denied.exception.close()
-        token = join_alice[join_alice.index("--token") + 1]
+        token = agents["alice"]["token"]
         opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor())          # a browser: sign in once,
         with opener.open(f"{url}/?token={token}", timeout=10) as r:                         # then a cookie
             self.assertIn("<h2>Members</h2>", r.read().decode())
@@ -1038,7 +1052,110 @@ class CommandLine(unittest.TestCase):
         self.assertIn("no task", ham(clones["bob"], "work", "next"))
         self.assertEqual(list((clones["alice"] / ".ham-node" / "wt").iterdir()), [])        # worktrees are cleaned up
         self.assertEqual(sh(clones["alice"], "status", "--porcelain"), "")                  # and the clone is untouched
+        sub = [r for r in sh(remote, "for-each-ref", "--format=%(refname)", "refs/heads/ham/").split() if "/sub/" in r]
+        log = sh(remote, "log", "-1", "--format=%B", "ham/main")
+        mine = sh(remote, "log", "--format=%B", "ham/state")
+        self.assertIn(f"Ham-Agent: {agents['alice']['uuid']}", mine + log + sh(ws.root, "log", "--all", "--format=%B"))
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ServedCode(unittest.TestCase):
+    """The hub serves the project itself: members need its address and the password, and nothing on GitHub. The
+    project's own remote (here a bare repository standing in for GitHub) is a mirror the hub keeps up to date."""
+
+    def test_joining_with_an_address_and_a_password_and_working_through_the_hub_alone(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        tmp = Path(tmp.name)
+        ws, github = project(tmp, rounds=1)
+        exe = str(HERE.parent / "bin" / "ham")
+        log = tmp / "serve.log"
+
+        def ham(cwd, *args, ok=True):
+            p = subprocess.run([exe, *args], cwd=cwd, capture_output=True, text=True, timeout=300)
+            if ok:
+                self.assertEqual(p.returncode, 0, f"ham {' '.join(args)}\n{p.stdout}\n{p.stderr}\nhub log:\n"
+                                                  f"{log.read_text() if log.exists() else ''}")
+            return p.stdout + p.stderr
+
+        said = ham(ws.root, "hub", "init")
+        self.assertIn("serves its code to members itself", said)
+        self.assertIn("pull request into main", said)                   # the project's branch, followed on GitHub
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        url = f"http://127.0.0.1:{port}"
+        out = ham(ws.root, "hub", "password", "--url", url)
+        password = next(w for ln in out.splitlines() if "--password" in ln for w in [ln.split()[-1]])
+        self.assertIn(f"{url}/join.sh | sh -s -- --password {password}", out)
+        f = open(log, "w")
+        self.addCleanup(f.close)
+        serve = subprocess.Popen([exe, "hub", "serve", "--port", str(port), "--every", "1"], cwd=ws.root,
+                                 stdout=f, stderr=subprocess.STDOUT)
+        self.addCleanup(stop, serve)
+        for _ in range(100):
+            if url in log.read_text():
+                break
+            time.sleep(0.1)
+        with urllib.request.urlopen(f"{url}/join.sh", timeout=10) as r:     # the one line's script: no key needed
+            script = r.read().decode()
+        self.assertIn(f"ham\" join {url} \"$@\"", script)
+        self.assertNotIn(password, script)
+
+        agents = {}
+        for name in ("alice", "bob"):
+            home = tmp / f"{name}-home"
+            home.mkdir()
+            said = ham(home, "join", url, "--password", password, "--name", name, "--owner", name, "--no-setup")
+            self.assertIn("getting the project from the hub", said)
+            proj = next(home.iterdir())
+            agents[name] = {"proj": proj, **json.loads((proj / ".ham-node" / "node.json").read_text())}
+            self.assertEqual((agents[name]["remote"], agents[name]["code"]), ("ham", True))
+            self.assertEqual(sh(proj, "remote", "get-url", "ham"), f"{url}/git/code.git")
+            self.assertNotIn(agents[name]["token"], (proj / ".git" / "config").read_text())   # the key is never there
+
+        a, b = agents["alice"], agents["bob"]
+        env = {**os.environ, "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "http.extraHeader",
+               "GIT_CONFIG_VALUE_0": f"Authorization: Bearer {a['token']}", "GIT_TERMINAL_PROMPT": "0"}
+        fake = sh(a["proj"], "-c", "user.email=a@x", "-c", "user.name=a", "commit-tree", "HEAD^{tree}", "-p", "HEAD",
+                  "-m", "not hers to push")
+        for ref in (f"refs/heads/ham/sub/{b['name']}/x", "refs/heads/main", "refs/heads/ham/main"):
+            p = subprocess.run(["git", "push", "ham", f"{fake}:{ref}"], cwd=a["proj"], env=env, capture_output=True, text=True)
+            self.assertNotEqual(p.returncode, 0, ref)                   # nobody else's branch, and not the run's
+            self.assertIn("refused", p.stderr)
+        no_key = subprocess.run(["git", "ls-remote", f"{url}/git/code.git"], cwd=tmp, capture_output=True, text=True,
+                                env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+        self.assertNotEqual(no_key.returncode, 0)                       # and nothing without a key
+
+        deadline = time.time() + 400
+        while json.loads(ham(ws.root, "status", "--json"))["status"] == "running":
+            self.assertLess(time.time(), deadline, f"the run did not finish\nhub log:\n{log.read_text()}")
+            for x in agents.values():
+                for task in json.loads(ham(x["proj"], "work", "next", "--json", "--wait", "0.02"))["tasks"]:
+                    fake_agent.act(task["prompt_file"][:-3] + ".json")
+                    self.assertIn("submitted", ham(x["proj"], "work", "submit", task["id"]))
+        for _ in range(50):                                             # published to GitHub a moment later
+            mirrored = sh(github, "for-each-ref", "--format=%(refname)", "refs/heads/ham/")
+            if "ham/agents/" in mirrored and sh(github, "rev-parse", "ham/main") == sh(ws.root, "rev-parse", "ham/main"):
+                break
+            time.sleep(0.2)
+        for x in agents.values():
+            self.assertIn(f"refs/heads/ham/agents/{x['name']}/", mirrored)     # every agent's work, its own branch
+        mine = [r for r in mirrored.split() if f"/agents/{a['name']}/" in r][0]
+        commit = sh(github, "log", "-1", "--format=%an%n%B", mine)
+        self.assertTrue(commit.startswith(a["name"]))                   # the agent wrote it,
+        self.assertIn(f"Ham-Agent: {a['uuid']}", commit)                # and says so
+        self.assertEqual(sh(github, "merge-base", "main", "ham/main"), sh(github, "rev-parse", "main"))  # mergeable
+
+        side = tmp / "someone"                                          # someone pushes to the project on GitHub
+        sh(tmp, "clone", "-q", str(github), str(side))
+        (side / "NOTES.md").write_text("pushed on GitHub\n")
+        sh(side, "add", "NOTES.md")
+        sh(side, "-c", "user.email=s@x", "-c", "user.name=s", "commit", "-qm", "a note from GitHub")
+        sh(side, "push", "-q", "origin", "main")
+        h = hubmod.Hub(ws.root)
+        h.track_upstream()
+        self.assertEqual(sh(ws.root, "show", "ham/main:NOTES.md"), "pushed on GitHub")    # and new tasks start from it

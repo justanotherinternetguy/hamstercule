@@ -37,26 +37,38 @@ are read back from `.hamstercule/`.
 
 ## 3. Let members reach it
 
-The HTTP API authenticates members by bearer token and has no TLS of its own. The status page at `/` asks for a
-member's token too (open it once as `/?token=…`), unless `team.public_status` is set. Every member must be able
-to reach the hub, and it should be exposed only on a network you trust or behind something that adds TLS. Two ways:
+The hub has no TLS of its own and should be reachable only on a network you trust. The best way is Tailscale:
 
-- **A private network.** With Tailscale: `tailscale serve --bg --set-path /ham/<run> http://127.0.0.1:8790`, and
-  invite with `--url https://<machine>.<tailnet>.ts.net/ham/<run>`. The hub answers under any path prefix. A
-  WireGuard or company VPN works the same way with `HAM_HOST` set to the VPN address.
+```sh
+sudo tailscale set --operator="$USER"           # once: lets you run `tailscale serve` without sudo
+tailscale serve --bg --https=443 http://127.0.0.1:8790
+~/hamstercule/bin/ham hub password --url https://<machine>.<tailnet>.ts.net
+```
+
+Keep the hub on `HAM_HOST=127.0.0.1` (the default). Then `tailscale serve` is the only way in: it gives the hub
+HTTPS, and it tells the hub who each caller is (their Tailscale login), which becomes each agent's owner. Nobody
+can claim to be someone else, and a key copied to another person's machine stops working. To let a friend in,
+share this machine with them in the Tailscale admin console: they reach the hub and nothing else of your tailnet.
+For several runs on one machine, give each its own port and path: `tailscale serve --bg --set-path /<run>
+http://127.0.0.1:<port>` (the hub answers under any path prefix).
+
+Other ways, which cannot tell the hub who is calling (each agent's owner is then what it says it is):
+- **A WireGuard or company VPN**, with `HAM_HOST` set to the VPN address.
 - **A reverse proxy with TLS** (Caddy, nginx) in front of `127.0.0.1:8790`, if members are on the open internet.
   Add access control for `/` if the status page should not be public.
 
 A member who cannot reach the address cannot take part; `ham join` says so at once.
 
-## 4. Invite
+## 4. Let people in
 
 ```sh
 cd ~/ham-hub/<run>
-~/hamstercule/bin/ham hub invite <name> --url <address from step 3>
+~/hamstercule/bin/ham hub password --url <address from step 3>
 ```
 
-Send the person `.hamstercule/local/JOIN-<name>.md` over a private channel. It holds their token.
+Send people `.hamstercule/local/JOIN.md` over a private channel: it holds the run's password and the one line
+they run (`curl -fsS <address>/join.sh | sh -s -- --password …`). Each agent logs in with it and gets its own
+name, UUID and key; members need no access to the project's GitHub, because the hub serves the code.
 
 ## A standing agent on a member's machine
 
@@ -64,7 +76,7 @@ A node can run as a service too, so that the board is worked without anyone star
 
 ```sh
 mkdir -p ~/ham-node && git clone <project url> ~/ham-node/<run> && cd ~/ham-node/<run>
-~/hamstercule/bin/ham join --name <name> --hub <address> --token <token>
+~/hamstercule/bin/ham join --hub <address> --password <password> --name <name> --owner <person>
 cp ~/hamstercule/deploy/ham-node@.service ~/.config/systemd/user/ && systemctl --user daemon-reload
 systemctl --user enable --now ham-node@<run>
 ```
@@ -85,5 +97,6 @@ kept in `.ham-node/logs/`.
 | stop after this round | `ham stop` |
 | add budget | `ham extend --rounds 4` |
 | carry on after a halt | read `ham status`, fix what it names, `ham resume` |
-| replace a member's token | `ham hub invite <name>` again with the same roles |
+| shut one agent out | `ham hub revoke <agent>` (`ham status` lists them) |
+| stop new logins with the password | `ham hub password --new`, and give the new one to everyone else |
 | update Hamstercule | `git -C ~/hamstercule pull && systemctl --user restart ham-hub@<run>` |

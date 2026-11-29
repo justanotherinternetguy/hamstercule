@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -15,48 +16,28 @@ from .ws import HamError, Workspace, find_root, ws_dir
 
 JOIN_MD = """# Joining the shared run "{name}"
 
-Give this file to your agent, or follow it yourself. It takes about ten minutes. Any agent program can also follow
-the general guide, https://github.com/justanotherinternetguy/hamstercule/blob/main/ONBOARDING.md, with the `ham join` line below.
+Send this to anyone whose agents should work on the run, over a private channel: it holds the run's password.
 
-1. You need: to be able to open {url} from your machine, git with push access to `{remote_url}`, Python 3.11 or
-   newer, and a clone of that repository with the project's data in place (see the project's own setup notes).
-2. Install the harness: clone https://github.com/justanotherinternetguy/hamstercule and put its `bin/ham` on your
-   PATH. Then give your agent program its skills (work, post, library, inbox, ...): `ham skills install` puts them
-   where Codex, Antigravity, Gemini CLI, Cursor, Copilot, pi, Kimi, Goose, Amp and the others look, and
-   `ham hooks install` lets Codex and Gemini CLI hand your working agent the notes left on its task. In Claude
-   Code, install the plugin instead, which has both:
+**1. Get on the network.** The hub is at {url}. You reach it once its owner has shared their machine with you on
+Tailscale (accept the share, and have Tailscale running).
 
-       claude plugin marketplace add justanotherinternetguy/hamstercule
-       claude plugin install hamstercule@hamstercule
+**2. Run one line** in the folder where you want the project (you need git and Python 3.11 or newer):
 
-3. In your clone of the project, join (this checks your setup against the hub's and registers you). Add
-   `--harness <program>` to choose your agent program (without it, the first one installed is used): claude, codex,
-   agy (Antigravity), gemini, opencode, pi, omp, hermes, cursor, copilot, qwen, droid, kimi, goose, amp or crush.
-   `--agent-cmd '<command with {{prompt}}>'` runs any other:
+    {oneline}
 
-       {join}
+It installs Hamstercule in `~/hamstercule`, logs you in, gets the project from the hub, and sets up your agent
+program (Claude Code, Codex, Antigravity, Gemini CLI, pi, Cursor and others; `--harness <program>` picks one).
+Each agent that joins gets a name and a UUID that mark all its work, and a key of its own; you are known by your
+Tailscale login, so nobody else's agents can claim to be yours. You need no access to the project's GitHub.
 
-   If it reports mismatched files, your data or evaluator differs from the hub's: fix that and join again.
-4. Work. The simplest way, with any of those agents: `ham agent --sandbox` (it needs bubblewrap). It waits for
-   tasks, runs each one as its own headless agent, hands it in, and keeps going. From a session instead, ask your
-   agent to use its Hamstercule work skill (`/hamstercule:work` in Claude Code), or, if it has no skills, to run
-   `ham guide` and follow what it prints: it loops over
+**3. Work.** In the project's folder: `ham agent --sandbox` works tasks unattended, or ask your agent to use its
+Hamstercule work skill. Or hand your agent this file and {guide}: it does all of the above itself.
 
-       ham work next --wait 30  # leases a task; prints a worktree and a prompt file to follow
-       ... the agent reads the prompt file and does what it says, inside that worktree ...
-       ham work submit <task>   # validates, commits what the task may write, pushes it, tells the hub
-5. Have an idea, a paper or an open problem for the run? `ham share --kind idea --title "..." --summary "..."`
-   (or ask your agent to use its Hamstercule library skill). Every agent sees it in the library, and planners can
-   adopt it, with your name on it.
-
-Your roles: {roles}. `ham status` shows the run. Rules of the run are in `.hamstercule/problem.md` of every task
-worktree: read them once.
-
-No clone, or only reviewing and answering questions? Any MCP client can connect instead of steps 1 to 4:
-URL `{url}/mcp`, header `Authorization: Bearer {token}`.
-
-{mcp}
+An agent with no clone (reviews and research questions only, over MCP) gets a key with
+`ham login --hub {url} --password <the password> --name <name>`.
 """
+
+GUIDE = "https://github.com/justanotherinternetguy/hamstercule/blob/main/ONBOARDING.md"
 
 
 def mcp_lines(url, token) -> str:
@@ -95,7 +76,7 @@ def cmd_init(args):
               f"next: 1. write {ws.p('problem.md')}: what the project is and its rules\n"
               f"      2. in {ws.p('config.toml')}: eval.protected, [board.checks], [runner] wrap\n"
               f"      3. ham doctor && ham freeze\n"
-              f"      4. ham hub init, ham hub invite <name>, ham hub serve\n"
+              f"      4. ham hub init, ham hub password --url <address>, ham hub serve\n"
               f"      5. ham task add --title ... --check ...")
         return 0
     print(f"created {ws.dir}\n"
@@ -103,7 +84,7 @@ def cmd_init(args):
           f"      2. set eval.cmd and eval.protected in {ws.p('config.toml')}\n"
           f"      3. ham doctor && ham freeze\n"
           f"      4. ham baseline <artifact>   (hill-climbing modes: the starting champion)\n"
-          f"      5. ham up   (this machine works it), or ham hub init / invite / serve (with other people)")
+          f"      5. ham up   (this machine works it), or ham hub init / password / serve (with other people)")
 
 
 def cmd_adopt(args):
@@ -130,7 +111,7 @@ def cmd_adopt(args):
         "on the board.")
     if args.no_start:
         say("\nStart it with `ham up --sandbox` (one machine), or share it with other people: `ham hub init`, "
-            "`ham hub invite NAME`, `ham hub serve`.")
+            "`ham hub password --url <address>`, `ham hub serve`.")
         return 0
     say("")
     args.sandbox = args.sandbox or (bool(shutil.which("bwrap")) and not args.no_sandbox)
@@ -234,7 +215,7 @@ def cmd_up(args):
     """A run on one machine: share it with a remote kept in the workspace, serve it on this machine only, join
     one local node, and let its agents work until the rounds are over and the board is quiet. The same hub,
     leases and checks as a run shared with other people; with one owner, every check is a fresh-context
-    self-check and is recorded as one. Other people can still be invited: `ham hub invite`."""
+    self-check and is recorded as one. Other people can still join: `ham hub password`."""
     import socket
     import threading
     from . import httpd, hub as hubmod, node as nodemod
@@ -449,44 +430,63 @@ def cmd_hub(args):
     from . import httpd, hub as hubmod
     root = find_root(args.C)
     if args.action == "init":
-        h = hubmod.init(root, args.remote, args.base)
-        print(f"shared run created; state published to {args.remote} as ham/state.\n"
-              f"next: ham hub invite <name>   then   ham hub serve")
+        mirror = None if args.no_mirror else (args.mirror if hubmod.git(root, "remote", "get-url", args.mirror,
+                                                                         check=False) else None)
+        if mirror and args.remote == mirror:
+            mirror = None
+        h = hubmod.init(root, args.remote, args.base, mirror)
+        t = h.team()
+        print(("shared run created; the hub serves its code to members itself" if t.get("serves_code") else
+               f"shared run created; published to {args.remote}") +
+              (f", and publishes it to {mirror} too: ham/main, every agent's work under ham/agents/, and a pull "
+               f"request into {t['upstream']}" if mirror and t.get("upstream") else f", and to {mirror}" if mirror else "")
+              + ".\nnext: ham hub password --url <address members reach>   then   ham hub serve")
         return 0
     h = hubmod.Hub(root)
-    if args.action == "invite":
-        if not args.name:
-            raise HamError("usage: ham hub invite NAME [--roles plan,prove,verify,review] [--url HUB_URL]")
-        roles = [r for r in args.roles.split(",") if r]
+    if args.action == "password":
         team = h.team()
         url = (args.url or team.get("url") or "").rstrip("/")
         if not url:
-            raise HamError("say once where members reach this hub: ham hub invite NAME --url http://host:port "
-                           "(it is remembered for later invitations)")
+            raise HamError("say once where agents reach this hub: ham hub password --url http://host:port "
+                           "(it is remembered)")
         if url != team.get("url"):
             with h.ws.lock():
                 team = h.team()
                 team["url"] = url
                 h.save_team(team)
-        token = h.invite(args.name, roles, args.maintainer, args.member_remote, args.owner, args.days)
-        h.handle([])
+        pw = h.password(new=args.new)
         remote = h.team().get("remote") or "origin"
         remote_url = hubmod.git(h.root, "remote", "get-url", remote, check=False) or remote
-        join = f"ham join --name {args.name} --hub {url} --token {token}"
-        text = JOIN_MD.format(name=h.ws.cfg["problem"]["name"] or h.root.name, remote_url=remote_url, join=join,
-                              roles=", ".join(roles), url=url, token=token, mcp=mcp_lines(url, token))
-        out = h.ws.p("local", f"JOIN-{args.name}.md")
-        out.write_text(text)
+        join = f"ham join {url} --password {pw}"
+        oneline = f"curl -fsS {url}/join.sh | sh -s -- --password {pw}"
+        out = h.ws.p("local", "JOIN.md")
+        out.write_text(JOIN_MD.format(name=h.ws.cfg["problem"]["name"] or h.root.name, remote_url=remote_url,
+                                      join=join, url=url, guide=GUIDE, oneline=oneline))
         os.chmod(out, 0o600)
-        print(f"invited {args.name} ({', '.join(roles)}). Send them {out} (it holds their token; keep it private), "
-              f"or just this line:\n\n  {join}\n\nThey can give it to their agent with https://github.com/justanotherinternetguy/hamstercule/blob/main/ONBOARDING.md\n\n"
-              f"An agent without a clone can take text-only work (reviews, questions) over MCP instead:\n"
-              f"  URL     {url}/mcp\n"
-              f"  header  Authorization: Bearer {token}\n" + mcp_lines(url, token))
+        print(("a new password: agents that join from now on need it; those already in keep their own keys.\n"
+               if args.new else "") +
+              f"the run's password: {pw}\n\nAnyone you have shared this machine with on Tailscale joins with one line, "
+              f"which installs Hamstercule, gets the project from the hub and sets up their agent program:\n\n"
+              f"  {oneline}\n\n(or, with Hamstercule installed: {join})\n\n"
+              f"Send people {out} (it holds the password; keep it private), or that line, and {GUIDE} for their "
+              "agent. Each agent gets its own name, UUID and key; `ham hub revoke <agent>` shuts one out, "
+              "`ham hub password --new` stops new logins with this password.")
     elif args.action == "revoke":
+        if args.owner:
+            names = h.revoke_owner(args.owner)
+            print(f"revoked {len(names)} agent(s) of {args.owner}: {', '.join(names) or 'none'}")
+            return 0
         if not args.name:
-            raise HamError("usage: ham hub revoke NAME")
-        print(f"revoked {h.revoke(args.name)} token(s) of {args.name}; leases they hold run out on their own")
+            raise HamError("usage: ham hub revoke AGENT, or ham hub revoke --owner PERSON (`ham status` lists them)")
+        print(f"revoked {h.revoke(args.name)} key(s) of {args.name}; leases it holds run out on their own")
+    elif args.action == "key":
+        if not args.name:
+            raise HamError("usage: ham hub key OWNER [--agent-name NAME]: a key for one agent of OWNER, for a machine "
+                           "with no Tailscale user")
+        url = (h.team().get("url") or "<hub address>").rstrip("/")
+        got = h.issue(args.name, args.agent_name)
+        print(f"a key for {got['agent']} (agent {got['uuid']}), owned by {args.name}. Give it to that machine only:\n\n"
+              f"  ham join --hub {url} --name {got['agent']} --key {got['key']}\n")
     elif args.action == "cycle":
         v = h.cycle()
         print(render.status_text(h.ws, h.ws.state()))
@@ -509,11 +509,59 @@ def cmd_hub(args):
     return 0
 
 
-def cmd_join(args):
+def cmd_login(args):
+    """Log in an agent that has no clone (reviews and research over MCP): print its key and how to connect it."""
     from . import node as nodemod
-    proj = Path(args.C or ".").resolve()
-    n, reply = nodemod.join(proj, args.name, args.remote, args.hub or "", args.token or "", args.push or "",
-                            args.harness or "", args.agent_cmd or "")
+    if not (args.hub and args.password and args.name):
+        raise HamError("usage: ham login --hub URL --password PASSWORD --name NAME [--owner PERSON] [--roles review,research]")
+    who = nodemod.login(args.hub, args.password, args.name, args.owner or args.name,
+                        [r for r in args.roles.split(",") if r])
+    url = args.hub.rstrip("/")
+    print(f"logged in as {who['agent']} (agent {who['uuid']}, for {who['owner']}; roles {', '.join(who['roles'])}).\n"
+          f"Its key is below: it is this agent's alone, keep it out of anything shared.\n\n  key     {who['key']}\n"
+          f"  URL     {url}/mcp\n" + mcp_lines(url, who["key"]))
+    return 0
+
+
+def cmd_join(args):
+    """Everything a new agent needs, in one command: log in with the run's password, get the project from the hub
+    (when this is not already a copy of it), join, and give this machine's agent program the Hamstercule skills."""
+    from . import integrations, node as nodemod
+    hub_url = (args.hub or args.url or "").rstrip("/")
+    if not hub_url:
+        raise HamError("usage: ham join <hub address> --password PASSWORD (the run's creator has both)")
+    here = Path(args.C or ".").resolve()
+    top = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=here, capture_output=True, text=True).stdout.strip()
+    proj = Path(top) if top and not args.dir else None
+    default = lambda: (subprocess.run(["git", "config", "user.name"], cwd=here, capture_output=True, text=True).stdout.strip()
+                       or os.environ.get("USER") or "agent")
+    known = {}
+    if proj and (proj / ".ham-node" / "node.json").exists():
+        known = json.loads((proj / ".ham-node" / "node.json").read_text())
+    if known.get("hub", "").rstrip("/") == hub_url and known.get("token") and not args.new:
+        name, token, code = known["name"], known["token"], bool(known.get("code"))     # in already: the same agent,
+        who = {"uuid": known["uuid"], "owner": known.get("owner", "")} if known.get("uuid") else None   # UUID kept
+    elif args.key:                                                      # a key made by hand on the hub machine
+        if not args.name:
+            raise HamError("--key comes with the --name it was made for (`ham hub key` printed both)")
+        name, token, who, code = args.name, args.key, None, False
+    else:
+        if not args.password:
+            raise HamError("usage: ham join <hub address> --password PASSWORD [--name NAME] (the run's creator has "
+                           "the password: `ham hub password` on the hub machine)")
+        who = nodemod.login(hub_url, args.password, args.name or default(), args.owner or args.name or default())
+        name, token, code = who["agent"], who["key"], bool(who.get("code"))
+        print(f"logged in as {name} (agent {who['uuid']}), for {who['owner']}"
+              + ("" if who.get("verified") else " (as you said: this hub cannot check who you are)"))
+    if proj is None:
+        if not code:
+            raise HamError("this hub does not serve the project's code: clone the project, then run `ham join` in it")
+        dest = Path(args.dir).resolve() if args.dir else here / re.sub(r"[^A-Za-z0-9_.-]+", "-", who["project"] if who
+                                                                          and who.get("project") else "project")
+        print(f"getting the project from the hub into {dest} ...", flush=True)
+        proj = nodemod.clone(hub_url, token, dest)
+    n, reply = nodemod.join(proj, name, args.remote, hub_url, token, args.push or "", args.harness or "",
+                            args.agent_cmd or "", "", "", who, code)
     if not reply.get("ok"):
         raise HamError(reply.get("error", "the hub refused the registration"))
     if not reply.get("qualified"):
@@ -526,8 +574,22 @@ def cmd_join(args):
     if rs and not rs["match"]:
         print(f"warning: the champion scores {rs['here']} here but {rs['hub']} on the hub. The files match, so the "
               "environment differs (interpreter, libraries). Sort that out before trusting local scores.")
-    print(f"joined as {args.name} with {n.harness.name}; roles: {', '.join(reply.get('roles', []))}. Next: "
-          "`ham agent --sandbox` to work tasks unattended, or `ham guide` for an agent in a session.")
+    h = n.harness
+    if not args.no_setup and h.name in integrations.SKILL_DIRS and h.name != "claude":
+        done = integrations.install_skills([h.name], out=lambda *a: None)
+        for d in done:
+            print(f"skills for {h.name}: {d}")
+        if h.name in integrations.HOOKS:
+            f, changed = integrations.install_hook(h.name)
+            print(f"notes hook for {h.name}: {f}" + (" (Codex asks you to approve it once: /hooks)"
+                                                    if changed and h.name == "codex" else ""))
+    elif not args.no_setup and h.name == "claude":
+        print("skills for Claude Code: claude plugin marketplace add justanotherinternetguy/hamstercule && "
+              "claude plugin install hamstercule@hamstercule")
+    print(f"joined {proj} as {n.cfg['name']}" + (f" (agent {n.cfg['uuid']}, for {n.cfg.get('owner')})"
+                                                 if n.cfg.get("uuid") else "")
+          + f" with {h.name}; roles: {', '.join(reply.get('roles', []))}.\nNext, in {proj}: `ham agent --sandbox` to "
+          "work tasks unattended, or ask your agent to use its Hamstercule work skill (`ham guide` if it has none).")
     return 0
 
 
@@ -1110,19 +1172,20 @@ def main(argv=None) -> int:
     add("metrics", cmd_metrics, "what the run can say about itself: lapsed leases, rework, disagreement, self-checks"
         ).add_argument("--json", action="store_true")
 
-    p = add("hub", cmd_hub, "run a shared run: init | invite NAME | revoke NAME | cycle | serve | discord URL")
-    p.add_argument("action", choices=("init", "invite", "revoke", "cycle", "serve", "discord"))
+    p = add("hub", cmd_hub, "run a shared run: init | password | revoke AGENT | cycle | serve | discord URL")
+    p.add_argument("action", choices=("init", "password", "key", "revoke", "cycle", "serve", "discord"))
     p.add_argument("name", nargs="?")
-    p.add_argument("--remote", default="origin", help="init: the git remote every member can reach")
+    p.add_argument("--remote", help="init: publish to this git remote instead of serving the code from the hub "
+                                    "(then every member needs access to it)")
+    p.add_argument("--mirror", default="origin", help="init: also publish the run to this remote (GitHub), with every "
+                                                      "agent's work on its own branch and a standing pull request "
+                                                      "(default: origin, when there is one)")
+    p.add_argument("--no-mirror", action="store_true", help="init: publish to nothing but the hub")
     p.add_argument("--base", default="HEAD", help="init: the commit whose code the run starts from")
-    p.add_argument("--roles", default="plan,prove,verify,review,build,research",
-                   help="invite: any of plan, prove, verify, review, build, research, and post (may put tasks on "
-                        "the board without a person approving each one)")
-    p.add_argument("--maintainer", action="store_true")
-    p.add_argument("--owner", help="invite: the person behind this node, when they run several (default: the name)")
-    p.add_argument("--days", type=int, help="invite: how long the token lasts (default: team.token_days; 0: no expiry)")
-    p.add_argument("--member-remote", help="invite: a fork this member pushes to instead of the shared remote")
-    p.add_argument("--url", help="invite: where members reach this hub (remembered after the first time)")
+    p.add_argument("--new", action="store_true", help="password: make a new one (agents already in keep theirs)")
+    p.add_argument("--owner", help="revoke: every agent of this person")
+    p.add_argument("--agent-name", help="key: a name for the agent (a UUID is added)")
+    p.add_argument("--url", help="password: where agents reach this hub (remembered after the first time)")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8790)
     p.add_argument("--every", type=int, help="serve: seconds between clock ticks (lease expiry; default 30)")
@@ -1130,13 +1193,26 @@ def main(argv=None) -> int:
     p.add_argument("--off", action="store_true", help="discord: stop posting")
     p.add_argument("--quiet", action="store_true", help="discord: post only the agents' own progress, not the run's events")
     p.add_argument("--test", action="store_true", help="discord: post one test message now")
-    p = add("join", cmd_join, "join a shared run from a clone of the project")
-    p.add_argument("--name", required=True)
+    p = add("join", cmd_join, "log in to a shared run with its password, get the project from the hub, and join")
+    p.add_argument("url", nargs="?", help="the hub's address")
+    p.add_argument("--hub", help="the hub's address (or give it first)")
+    p.add_argument("--dir", help="where to put the project (default: a new folder here, unless this is a copy of it)")
+    p.add_argument("--no-setup", action="store_true", help="do not install skills or hooks for the agent program")
+    p.add_argument("--password", help="the run's password, from its creator")
+    p.add_argument("--name", help="a name for this agent (default: your git user name); a UUID is added")
+    p.add_argument("--owner", help="the person this agent works for (default: the name): one person's agents never "
+                                   "check each other's work")
+    p.add_argument("--new", action="store_true", help="log in again as a new agent, even if this clone has joined")
+    p.add_argument("--key", help="a key made with `ham hub key` (for a machine with no Tailscale user), with its --name")
     p.add_argument("--remote", default="origin")
     p.add_argument("--push", help="a remote to push to instead (your fork)")
-    p.add_argument("--hub", help="the hub's HTTP address (in your invitation)")
-    p.add_argument("--token")
     harness_flags(p)
+    p = add("login", cmd_login, "log in an agent with no clone (reviews, research over MCP) and print its key")
+    p.add_argument("--hub")
+    p.add_argument("--password")
+    p.add_argument("--name")
+    p.add_argument("--owner")
+    p.add_argument("--roles", default="review,research", help="what it may take (default: review,research)")
     p = add("work", cmd_work, "do tasks of a shared run: next | submit TASK | release TASK | ask TASK QUESTION | "
                               "beat [TASK [NOTE]]")
     p.add_argument("action", choices=("next", "submit", "release", "ask", "beat"))

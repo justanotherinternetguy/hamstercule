@@ -566,3 +566,95 @@ class Integrations(unittest.TestCase):
         self.assertEqual(json.loads(codex.read_text())["hooks"]["PostToolUse"], [])
         with self.assertRaisesRegex(HamError, "ham notes"):
             integrations.install_hook("pi")
+
+
+class Login(unittest.TestCase):
+    def setUp(self):
+        from test_board import BoardTeam
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.t = BoardTeam(self.tmp.name)
+        self.addCleanup(self.t.close)
+
+    def test_one_password_gives_each_agent_its_own_identity_and_key(self):
+        hub = self.t.hub
+        pw = hub.password()
+        self.assertEqual(hub.password(), pw)                                   # kept, until a new one is made
+        a = hub.enroll(pw, "sam laptop!", owner="Sam")
+        b = hub.enroll(pw, "sam laptop!", owner="Sam")
+        self.assertRegex(a["agent"], r"^sam-laptop-[0-9a-f]{8}$")
+        self.assertNotEqual((a["agent"], a["uuid"], a["key"]), (b["agent"], b["uuid"], b["key"]))
+        self.assertEqual(hub.token_member(a["key"]), (a["agent"], None))
+        m = hub.team()["members"][a["agent"]]
+        self.assertEqual((m["uuid"], m["owner"], m["label"]), (a["uuid"], "Sam", "sam-laptop"))
+        self.assertNotIn(pw, json.dumps(hub.team()))                           # the roster never holds it
+        with self.assertRaisesRegex(HamError, "may take"):
+            hub.enroll(pw, "x", roles=["post"])                                # nobody gives themselves approval
+        new = hub.password(new=True)
+        with self.assertRaisesRegex(HamError, "wrong project password"):
+            hub.enroll(pw, "late")
+        self.assertEqual(hub.token_member(a["key"])[0], a["agent"])            # agents already in stay in
+        hub.revoke(a["agent"])
+        self.assertIsNone(hub.token_member(a["key"])[0])                       # one shut out,
+        self.assertEqual(hub.token_member(b["key"])[0], b["agent"])            # the others not
+        self.assertTrue(hub.enroll(new, "c")["key"])
+
+    def test_guessing_the_password_stops_after_a_while(self):
+        hub = self.t.hub
+        pw = hub.password()
+        for _ in range(20):
+            with self.assertRaises(HamError):
+                hub.enroll("guess", "eve")
+        with self.assertRaisesRegex(HamError, "too many wrong passwords"):
+            hub.enroll(pw, "sam")                                              # even the right one, for ten minutes
+
+
+class TailscaleIdentity(unittest.TestCase):
+    """Behind `tailscale serve`, the hub listens on 127.0.0.1 and serve tells it who is calling."""
+
+    def setUp(self):
+        from test_board import BoardTeam
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.t = BoardTeam(self.tmp.name)
+        self.addCleanup(self.t.close)
+        self.pw = self.t.hub.password()
+
+    def call(self, path, body=None, login=None, key=None):
+        import urllib.request
+        headers = {"Content-Type": "application/json", **({"Tailscale-User-Login": login} if login else {}),
+                   **({"Authorization": f"Bearer {key}"} if key else {})}
+        req = urllib.request.Request(self.t.url + path, method="POST" if body is not None else "GET", headers=headers,
+                                     data=json.dumps(body).encode() if body is not None else None)
+        try:
+            with urllib.request.urlopen(req, timeout=10) as r:
+                return r.status, json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            with e:
+                return e.code, json.loads(e.read() or b"{}")
+
+    def test_the_owner_is_the_callers_tailscale_login_and_a_key_works_only_for_it(self):
+        self.t.hub.trust_identity = True
+        code, got = self.call("/v1/login", {"password": self.pw, "name": "laptop", "owner": "someone-else"},
+                              login="sam@github")
+        self.assertEqual((code, got["owner"], got["verified"]), (200, "sam@github", True))   # what the agent says is not asked
+        key = got["key"]
+        self.assertEqual(self.call("/v1/status", login="sam@github", key=key)[0], 200)
+        self.assertEqual(self.call("/v1/status", key=key)[0], 200)             # from the hub machine itself
+        code, said = self.call("/v1/status", login="bob@github", key=key)
+        self.assertEqual(code, 401)                                            # a key carried to another person
+        self.assertIn("belongs to sam@github", said["error"])
+        again = self.call("/v1/login", {"password": self.pw, "name": "desktop"}, login="sam@github")[1]
+        self.assertEqual(len(self.t.hub.revoke_owner("sam@github")), 2)        # one person, all their agents
+        self.assertIsNone(self.t.hub.token_member(again["key"])[0])
+
+    def test_without_serve_in_front_the_header_is_not_believed(self):
+        self.t.hub.trust_identity = False                                      # the hub listens on a tailnet address
+        code, got = self.call("/v1/login", {"password": self.pw, "name": "laptop", "owner": "sam"}, login="mallory@github")
+        self.assertEqual((code, got["owner"], got["verified"]), (200, "sam", False))
+
+    def test_a_key_made_by_hand_for_a_machine_with_no_tailscale_user(self):
+        got = self.t.hub.issue("sam@github", "ci-box")
+        self.assertRegex(got["agent"], r"^ci-box-[0-9a-f]{8}$")
+        self.assertEqual(self.t.hub.token_member(got["key"])[0], got["agent"])
+        self.assertEqual(self.t.hub.team()["members"][got["agent"]]["owner"], "sam@github")

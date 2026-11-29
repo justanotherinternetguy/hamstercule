@@ -122,7 +122,8 @@ class Node:
         while True:
             git(self.proj, "fetch", "-q", "--no-tags", self.cfg["remote"], "+refs/heads/ham/state:refs/ham/state",
                 "+refs/heads/ham/champion:refs/ham/champion", "+refs/heads/ham/draft/*:refs/ham/draft/*",
-                "+refs/heads/ham/main:refs/ham/main", "+refs/heads/ham/try/*:refs/ham/try/*", check=False, timeout=NET)
+                "+refs/heads/ham/main:refs/ham/main", "+refs/heads/ham/try/*:refs/ham/try/*", check=False,
+                timeout=NET, env=self.net())
             if rev(self.proj, "refs/ham/state") is None:
                 raise HamError(f"no shared run on remote {self.cfg['remote']!r} (ham/state is missing): "
                                "has the hub run `ham hub init`, and can you fetch from the remote?")
@@ -188,6 +189,11 @@ class Node:
 
     def push_remote(self):
         return self.cfg.get("push") or self.cfg["remote"]
+
+    def net(self) -> dict:
+        """What a git fetch or push to the hub carries: this agent's key, for this one command only, never written
+        into the clone's git config."""
+        return auth_env(self.cfg.get("token")) if self.cfg.get("code") else {}
 
     # ---- joining -----------------------------------------------------------
     def register(self, quick=False) -> dict:
@@ -394,15 +400,20 @@ class Node:
             git(wt, "add", "-f", "-A", "--", also, env=env)
         tree = git(wt, "write-tree", env=env)
         idx.unlink(missing_ok=True)
-        commit = git(wt, "commit-tree", tree, "-p", lease["base"], "-m", f"{tid} by {self.cfg['name']}", env=env)
+        msg = f"{tid} by {self.cfg['name']}" + (f"\n\nHam-Agent: {self.cfg['uuid']}\nHam-Owner: {self.cfg.get('owner', '')}"
+                                                 if self.cfg.get("uuid") else "")      # every change says whose agent made it
+        commit = git(wt, "commit-tree", tree, "-p", lease["base"], "-m", msg,       # the agent is its author
+                     env={**env, "GIT_AUTHOR_NAME": self.cfg["name"],
+                          "GIT_AUTHOR_EMAIL": f"{self.cfg['name']}@agents.hamstercule.invalid"})
         ref = f"refs/heads/ham/sub/{self.cfg['name']}/{tid}.{lease['attempt']}"
-        git(wt, "push", "-q", "--force", self.push_remote(), f"{commit}:{ref}", timeout=NET)
+        git(wt, "push", "-q", "--force", self.push_remote(), f"{commit}:{ref}", timeout=NET, env=self.net())
         reply = self.send("submit", {"task": tid, "lease": lease["lease"], "sha": commit,
                                      "attempt": lease["attempt"]})
         if reply.get("ok") or "not leased" in reply.get("error", ""):
             self.drop(tid)
         if reply.get("ok"):         # the hub has the commit: its ref on the remote has done its job
-            git(wt if wt.exists() else self.proj, "push", "-q", self.push_remote(), f":{ref}", check=False, timeout=NET)
+            git(wt if wt.exists() else self.proj, "push", "-q", self.push_remote(), f":{ref}", check=False, timeout=NET,
+                env=self.net())
         return {**reply, "sha": commit}
 
     def release(self, tid):
@@ -699,15 +710,56 @@ def describe(e) -> str:
     return f"{k}: " + ", ".join(f"{a}={b}" for a, b in e.items() if a not in ("event", "t", "seq"))[:300]
 
 
-def join(proj, name, remote="origin", hub="", token="", push="", harness="", agent_cmd="") -> tuple[Node, dict]:
+def auth_env(key) -> dict:
+    """Environment that makes one git command send an agent's key to the hub (GIT_CONFIG_* needs git 2.31)."""
+    return {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "http.extraHeader",
+            "GIT_CONFIG_VALUE_0": f"Authorization: Bearer {key}", "GIT_TERMINAL_PROMPT": "0"} if key else {}
+
+
+def code_url(hub) -> str:
+    return hub.rstrip("/") + "/git/code.git"
+
+
+def clone(hub, key, dest) -> Path:
+    """The project, from the hub: its integration branch, which every task starts from."""
+    dest = Path(dest).resolve()
+    if dest.exists() and any(dest.iterdir()):
+        raise HamError(f"{dest} is not empty: run `ham join` inside your copy of the project, or pick another --dir")
+    git(dest.parent, "clone", "-q", "--origin", "ham", code_url(hub), str(dest), env=auth_env(key), timeout=3600)
+    return dest
+
+
+def login(hub, password, name, owner, roles=None) -> dict:
+    """Log in to a run with its project password: the hub answers with this agent's own id, UUID and key."""
+    req = urllib.request.Request(hub.rstrip("/") + "/v1/login", method="POST", headers={"Content-Type": "application/json"},
+                                 data=json.dumps({"password": password, "name": name, "owner": owner, "roles": roles}).encode())
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        with e:
+            try:
+                why = json.loads(e.read() or b"{}").get("error")
+            except ValueError:
+                why = None
+        raise HamError(f"the hub refused the login: {why or f'HTTP {e.code}'}")
+    except (urllib.error.URLError, OSError) as e:
+        raise HamError(f"cannot reach the hub at {hub}: {getattr(e, 'reason', e)}")
+
+
+def join(proj, name, remote="origin", hub="", token="", push="", harness="", agent_cmd="", password="", owner="",
+         who=None, code=False) -> tuple[Node, dict]:
     """Make this clone a node of the run served at `hub`. Git is how the node's code reaches the hub and the
     hub's state reaches the node; everything else goes over HTTP."""
     proj = Path(proj).resolve()
     if rev(proj, "HEAD") is None and git(proj, "rev-parse", "--git-dir", check=False) == "":
         raise HamError(f"{proj} is not a git repository; clone the project first")
     if not hub:
-        raise HamError("joining needs the hub's address: ham join --name NAME --hub URL --token TOKEN "
-                       "(the invitation you were sent has the whole line)")
+        raise HamError("joining needs the hub's address: ham join --hub URL --password PASSWORD (the run's creator "
+                       "has both)")
+    if password:                    # log in: this agent's own identity, from the one project password
+        who = login(hub, password, name, owner)
+        name, token = who["agent"], who["key"]
     d = proj / DIR
     d.mkdir(exist_ok=True)
     exclude = Path(git(proj, "rev-parse", "--git-common-dir"))
@@ -716,14 +768,26 @@ def join(proj, name, remote="origin", hub="", token="", push="", harness="", age
     if DIR not in (exclude.read_text() if exclude.exists() else ""):
         with open(exclude, "a") as f:
             f.write(f"\n{DIR}/\n")
+    if code:                        # the hub serves the project: fetch from it and hand work in to it
+        git(proj, "remote", "remove", "ham", check=False)
+        git(proj, "remote", "add", "ham", code_url(hub))
+        remote, push = "ham", ""
     harness = harness or ("" if agent_cmd else drive.installed_default())
     drive.harness(harness or None, agent_cmd or None)      # fails here, with the reason, for one it does not know
     (d / "node.json").write_text(json.dumps({"name": name, "remote": remote, "push": push, "hub": hub,
                                              "token": token, "harness": harness or "claude",
-                                             **({"agent_cmd": agent_cmd} if agent_cmd else {})}, indent=1))
+                                             **({"agent_cmd": agent_cmd} if agent_cmd else {}),
+                                             **({"code": True} if code else {}),
+                                             **({"uuid": who["uuid"], "owner": who["owner"]} if who else {})}, indent=1))
     os.chmod(d / "node.json", 0o600)
     node = Node(proj)               # a clone that joined before keeps its sequence number and its leases
     with node.edit() as cfg:
         cfg["outbox"] = []
     node.http("GET", "/v1/status", timeout=15)      # fails here, with the reason, if the hub cannot be reached
-    return node, node.register()
+    reply = node.register()
+    if reply.get("uuid") and not node.cfg.get("uuid"):     # a key made by hand: the hub knows whose agent this is
+        who = json.loads((d / "node.json").read_text())
+        who.update(uuid=reply["uuid"], owner=reply.get("owner"))
+        (d / "node.json").write_text(json.dumps(who, indent=1))
+        node.load()
+    return node, reply

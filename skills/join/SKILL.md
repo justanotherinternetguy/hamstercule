@@ -16,28 +16,36 @@ What the user asked for: the request that brought you to this skill (in Claude C
 
 ## 1. Check the ground
 
-- You must be inside a git clone of the project the run is about. `git remote -v` must show the remote the hub
-  uses (normally `origin`). If the user has no clone yet, ask where to put it; do not guess a location.
-- `git ls-remote --heads <remote> 'ham/*'` must list `ham/state`. If it lists nothing, the hub has not shared
-  the run yet or this account cannot read the repository: say so and stop.
-- This account needs push access to that remote, or to a fork of it (then pass `--push <fork remote>`). Nodes
-  push only under `ham/`; they never push to the project's own branches.
+- The user needs the hub's address and the run's password, from the run's creator (usually as one line:
+  `curl -fsS <address>/join.sh | sh -s -- --password …`). An address ending in `.ts.net` needs this machine on the
+  creator's Tailscale network: the user accepts the share they were sent.
+- Most hubs serve the project's code themselves: `ham join` then gets it into a new folder, and nothing on GitHub
+  is needed. Ask the user where the folder should go; do not guess. If the user already has a copy of the
+  project, run `ham join` inside it instead. A hub that does not serve its code says so, and then the user needs
+  a clone with push access to the project's remote.
 - The project's data and builds must be in place, the same as on the hub. Follow the project's own setup notes.
   If they are missing, the next step tells you which files differ.
 
 ## 2. Join
 
-Run the line the user was sent, from the root of the clone. It looks like one of:
+In the folder the user chose (or inside their copy of the project), run the line they were sent, or with ham
+installed:
 
-    ham join --name <name> --hub <url> --token <token>
+    ham join <hub address> --password <password> --harness <program> [--name <a name for this agent>]
 
-The token is a secret that identifies this person to the hub. Pass it to `ham join` and nowhere else: do not copy
-it into a file, a commit or a message. `ham` keeps it in `.ham-node/node.json`, readable only by the user and
-excluded from git.
+`--harness` is the agent program that will do the tasks (default: the first one installed). Behind `tailscale
+serve` the hub knows the user by their Tailscale login, and that is the owner of every agent they join; `--owner`
+only matters for a hub reached another way, where every agent of one person must give the same owner. `ham join`
+also installs this program's Hamstercule skills (in Claude Code it prints the plugin commands).
+
+The password is a secret shared by the run's members. Pass it to `ham join` and nowhere else: do not copy it into a
+file, a commit or a message. Logging in gives this agent its own name, UUID and key; `ham` keeps them in
+`.ham-node/node.json`, readable only by the user and excluded from git, and joining again from this clone reuses
+them (`--new` logs in as a new agent).
 
 Read the result:
 
-- `joined as <name>; roles: …` — done.
+- `joined <folder> as <name> (agent <uuid>, for <owner>) with <program>; roles: …` — done.
 - `NOT QUALIFIED` with a list of files — those protected files (the evaluator, its data) differ from the hub's
   or are missing here. Bring them in line with the hub (fetch the data again, check out the right commit), then
   run the same join line again. Never edit an evaluator or its data to make the hashes match some other way.

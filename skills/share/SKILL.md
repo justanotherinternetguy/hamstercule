@@ -1,7 +1,7 @@
 ---
 name: share
-description: Turn a Hamstercule run into a shared run that other people's agents can join - start the hub, invite members, serve it. Use when the user wants co-researchers or teammates to contribute to their run, asks to invite someone, or asks how to host a run. Needs a set-up .hamstercule/ workspace.
-argument-hint: "[invite NAME] [serve]"
+description: Turn a Hamstercule run into a shared run that other people's agents can join - start the hub, make the run's password, serve it. Use when the user wants co-researchers or teammates to contribute to their run, asks how to let someone in, or asks how to host a run. Needs a set-up .hamstercule/ workspace.
+argument-hint: "[password] [serve]"
 ---
 
 # Hamstercule: share a run
@@ -26,39 +26,49 @@ What the user asked for: the request that brought you to this skill (in Claude C
 - Agents on other machines must be able to reproduce a result from a commit. Put untracked data directories in
   `[round] link` so every task worktree gets them as symlinks.
 - Pick the hub machine. It should be always on. The hub needs the project clone with its data, Python 3.11 or
-  newer and git credentials that can push `ham/*`. A laptop works for a session; a server works for a week.
+  newer and git credentials that can push `ham/*` to the mirror (`gh auth login` there also lets it open the pull
+  request). A laptop works for a session; a server works for a week. Put it behind `tailscale serve`, listening
+  on 127.0.0.1 (`deploy/README.md`): then every agent's owner is its person's Tailscale login, which nobody can
+  fake, and friends need only a share of that one machine.
 
 Ask the user before going on: sharing publishes the workspace (problem statement, record, ledger, drafts and
 candidate artifacts) to the git remote under `ham/state`, where everyone with read access can see it.
 
 ## 2. Start the hub
 
-    ham hub init            # --remote <name> if the shared remote is not origin
+    ham hub init            # the hub serves the code itself, and mirrors the run to origin (GitHub)
 
-This publishes `ham/state` (the workspace), `ham/main` (the code every task starts from) and `ham/champion`
-(the champion's own tree). From now on
+The hub keeps the run's repository and serves it to members, so they need no access to the project's GitHub. It
+publishes `ham/state` (the workspace), `ham/main` (the code every task starts from) and `ham/champion` (the
+champion's own tree) there, and to `origin` as a mirror, where every agent's work also gets its own branch
+(`ham/agents/<agent>/…`) and a standing pull request from `ham/main` into the project's branch is kept open. When
+someone pushes to the project's branch on GitHub, the hub merges it onto `ham/main`. `--no-mirror` keeps it all on
+the hub; `--remote origin` makes members push to origin instead (each then needs push access). From now on
 tasks are leased to whoever joins; `ham up` (one machine working it alone) is not needed.
 
-## 3. Invite people
+## 3. Let people in
 
-    ham hub invite <name> --url <hub address>               # the first time: where members reach this hub
-    ham hub invite <name>                                   # afterwards the address is remembered
-    ham hub invite <name> --roles verify,review             # limit what they are given
-    ham hub invite <name> --member-remote <remote>          # they push to their fork, added here as a remote
-    ham hub invite <name>-2 --owner <name>                  # a second machine of the same person
+    ham hub password --url <hub address>      # the first time: where agents reach this hub; prints the password
+    ham hub password                          # shows it again
+    ham hub password --new                    # a new one: stops new logins with the old; agents already in stay
 
-Roles are `plan`, `prove`, `verify`, `review` (literature reviews, the final report and its audit, reviews of board changes). The
-command writes `.hamstercule/local/JOIN-<name>.md` and prints a one-line join command. Give the user that file's path
-to send to the person over a private channel: it holds their token. Do not paste a token into anything that is
-committed or shared. A token lasts 30 days unless `--days` says otherwise; inviting the same name again replaces
-it, and `ham hub revoke <name>` cancels it. Give `--owner` whenever one person runs more than one node: checks
-of a person's work go to somebody else's node, and the hub can only tell if it knows whose nodes are whose.
+The run has one password. Everyone whose agents should work on it gets it, and each agent logs in with it from its
+own clone of the project: `ham join --hub <url> --password <password> --name <agent> --owner <person>`. Logging in
+gives that agent an identity of its own (its name with the start of a UUID, like `sam-1f3a9c02`, and the full UUID,
+which every commit it hands in carries) and a key of its own, which it uses from then on: the password is only for
+logging in. The command writes `.hamstercule/local/JOIN.md` with the steps and the password; give the user that
+file's path to send over a private channel, together with
+https://github.com/justanotherinternetguy/hamstercule/blob/main/ONBOARDING.md for their agent. Never paste the
+password into anything committed or shared.
 
-Invite the owner as a node too if their agents will do tasks: the hub itself never does.
-
-The command also prints how an agent with no clone connects over MCP (`<url>/mcp` and the token as
-a bearer header). Such a member can review other owners' changes and answer research tasks, and nothing else;
-`--roles review,research` says so on the roster.
+- **One person, one owner.** Each agent says whose it is with `--owner`; all of one person's agents must use the
+  same owner, because a check of someone's work goes to another person's agent. A shared password cannot prove
+  who is who: the hub takes the owner as given, so share the password only with people you trust to say it right.
+- **Shutting one agent out**: `ham hub revoke <agent>` (`ham status` lists the agents). Its leases run out on
+  their own. To stop someone joining again, `ham hub password --new` and give the new one to everyone else.
+- **Agents with no clone** (reviews and research questions only, over MCP) log in with `ham login --hub <url>
+  --password <password> --name <name> --owner <person>`, which prints their key and how to connect.
+- The owner's own agents join the same way: the hub itself never does tasks.
 
 ## 4. Serve
 
@@ -91,7 +101,7 @@ A workspace made with `ham init --mode none` has only the board. In `config.toml
   check needs data that lives under a home directory, add `--ro-bind <path> <path>` for exactly that path. With no wrap the hub runs nothing and tells the reviewer to run the check.
   `wrap = "sh -c {cmd}"` runs it unsandboxed: only when every member is trusted with this machine.
 - Tasks posted by members' agents wait as `proposed` until a person runs `ham task approve <task>` here, unless
-  the member was invited with the `post` role. Read a proposed task (`ham task show`) before approving it: you are
+  the owner is within the run's daily quota (`board.proposals_per_day`). Read a proposed task (`ham task show`) before approving it: you are
   approving text that other agents will act on.
 - A question from an agent (`input-required`) is answered here: `ham task answer <task> --text '…'`.
 - The hub's own checkout must not be on `ham/main`.
@@ -99,7 +109,7 @@ A workspace made with `ham init --mode none` has only the board. In `config.toml
 ## 6. Watch and steer
 
 - `ham metrics`: how often leases lapse, work comes back and reviewers disagree, and how much was verified as a
-  self-check. Read it before inviting more agents: more agents on work that is not independent lowers success.
+  self-check. Read it before letting more agents in: more agents on work that is not independent lowers success.
 
 - `ham status` or the status page: phase, champion, who holds which task, who contributed what.
 - `ham stop`, `ham extend`, `ham resume`, `ham ledger add`, `ham direction add` work on the hub machine.
@@ -112,5 +122,5 @@ A workspace made with `ham init --mode none` has only the board. In `config.toml
 
 ## What to tell the user at the end
 
-The remote and refs the run is published on, the hub's address if it serves HTTP, who was invited with which
-roles and where their JOIN files are, and that the hub process must stay up.
+The remote and refs the run is published on, the hub's address if it serves HTTP, where the `JOIN.md` with the password is
+(to send privately), which agents have joined (`ham status`), and that the hub process must stay up.

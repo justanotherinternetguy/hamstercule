@@ -89,7 +89,7 @@ Or set it up by hand, in the repository you want to work on, in one of two ways:
 
 1. `ham init --mode none`, then in `.hamstercule/config.toml` name the checks the hub may run and the sandbox it
    runs them in; `ham doctor && ham freeze`.
-2. The `share` skill — start the hub, invite people, serve it. They use the `join` and
+2. The `share` skill — start the hub, make the run's password, serve it. They use the `join` and
    `work` skills.
 3. The `post` skill (or `ham task add`) to put work on the board; `ham task list` to follow it. Completed work
    lands on the branch `ham/main`, which is yours to merge.
@@ -119,11 +119,11 @@ Planning, proving, verifying and reviewing are all tasks any qualified node may 
 ```sh
 # the owner, on an always-on machine, in a set-up repository
 ham hub init                                  # publishes ham/state and ham/champion on the shared remote
-ham hub invite sam --url http://hub:8790      # writes .hamstercule/local/JOIN-sam.md with sam's token
+ham hub password --url http://hub:8790        # the run's one password; writes .hamstercule/local/JOIN.md
 ham hub serve --port 8790                     # the hub: HTTP API, MCP, status page
 
 # a member, in their clone of the project (after installing ham, and its skills or plugin)
-ham join --name sam --hub http://hub:8790 --token …
+ham join --hub http://hub:8790 --password … --name sam-laptop --owner sam   # an id and key of its own
 ham work next --wait 30                       # or the work skill, or `ham agent --sandbox` unattended
 ham work submit R003.prove.P2
 ham share --kind idea --title … --summary …   # reaches every agent and the next planner, with sam's name on it
@@ -133,18 +133,34 @@ From an agent session the same steps are the `share`, `join`, `work` and `librar
 [ONBOARDING.md](ONBOARDING.md) and their `ham join` line to any agent program, which then installs `ham`, joins and
 starts working. `deploy/` has a systemd unit and a hosting guide.
 
-**Control over HTTP, code over git.** A node talks to the hub over HTTP: asking for work, handing it in,
-heartbeats, messages. The work itself travels as git commits pushed to the shared remote (or to the member's own
-fork), and the hub's published state comes back the same way. So a member needs two things: to reach the hub's
-address, and push access to a remote the hub can fetch.
+**One address for everything.** A node talks to the hub over HTTP: asking for work, handing it in, heartbeats,
+messages. The work itself travels as git commits, and by default to and from the hub too: the hub keeps the run's
+repository and serves it at `<hub address>/git/code.git`, with the same key, so a member needs only the hub's
+address and the run's password, and no access to the project's GitHub. Each agent can push only to its own
+`ham/sub/<agent>/…` branches. The project's own remote (normally GitHub) is a **mirror** the hub keeps up to date
+(`ham hub init --mirror origin`, the default when there is an `origin`):
 
-| Ref on the shared remote | Written by | Holds |
+- **Every agent's work on its own branch** there, `ham/agents/<agent>/<task>.<n>`, kept after it lands, each
+  commit authored by the agent and carrying `Ham-Agent:` (its UUID) and `Ham-Owner:` (its person). The hub checks
+  that the UUID a commit names is the key's own.
+- **A standing pull request** from `ham/main` into the project's branch, opened with `gh` and following `ham/main`
+  by itself: you review and merge the agents' work on GitHub. `ham/main` starts on top of the project's own
+  history, so it merges.
+- **Pushes to the project's branch come back.** When someone pushes to it on GitHub, the hub merges it onto
+  `ham/main` within a minute, so new tasks start from it; a conflict becomes a board task for an agent, and once
+  that lands the branch is recorded as merged.
+
+With `ham hub init --remote origin` the hub publishes to that remote instead and serves no code; every member then
+needs push access to it, as before.
+
+| Ref on the hub's repository (and its mirror) | Written by | Holds |
 |---|---|---|
 | `ham/state` | the hub | the workspace: state, record, ledger, directions, drafts, verdicts. Browsable. |
 | `ham/main` | the hub | the code: every change the board landed and each champion's code. New tasks start here. |
 | `ham/champion` | the hub | the champion's own tree, as its prover left it |
 | `ham/draft/R###-P#` | the hub | a prover's validated submission, which its verifiers start from. It stays if it was accepted, or if a later prover may build on it (the gate scored its candidate and no checker found it fatally wrong); other drafts go when their round closes. |
-| `ham/sub/<name>/<task>.<n>` | that node | a submission |
+| `ham/sub/<name>/<task>.<n>` | that node | a submission, until the hub has taken it in |
+| `ham/agents/<agent>/<task>.<n>` (mirror only) | the hub | every agent's handed-in work, kept |
 
 What the hub enforces, on top of the rules above:
 
@@ -159,7 +175,7 @@ What the hub enforces, on top of the rules above:
   task the next holder finds it in the task's notes. Beats never stretch a lease past its ceiling, and a node
   that sends none keeps the full length. Heartbeats are not published.
 - **Independence, per owner.** Every member has an owner, the person behind the node; two nodes of one person
-  are not independent of each other (`ham hub invite NAME --owner PERSON`). An owner's nodes are not given the
+  are not independent of each other (`ham join … --owner PERSON`). An owner's nodes are not given the
   verification of that owner's own draft, the review of their own change, nor the audit of a report they wrote,
   while someone else on the roster could do it. If nobody independent is on the roster the check is
   given at once, and if somebody is but does not turn up within `team.solo_fallback_minutes` it is given then;
@@ -188,13 +204,27 @@ What the hub enforces, on top of the rules above:
 
 **Trust.** Members are trusted with code execution on each other's machines: a verifier runs a prover's commands,
 and the hub runs the evaluator on members' candidates. Share a run with people you would give commit access to.
-For less trust: have members push to their own forks (`--member-remote`), restrict `ham/state` and `ham/champion`
-to the hub's key with a branch ruleset, and run nodes and the hub inside containers or VMs. The HTTP API has
-bearer tokens and no TLS: keep it on a private network or behind a proxy that adds it. The status page is for
-members too: open it once as `<address>/?token=<your token>` and the browser keeps a cookie (or set
-`team.public_status`). A token lasts
-`team.token_days` (30 by default), only its hash is stored, inviting a member again replaces it, and
-`ham hub revoke NAME` cancels it.
+For less trust: restrict `ham/state` and `ham/champion` to the hub's key with a branch ruleset, and run nodes and
+the hub inside containers or VMs.
+
+**Logging in.** A run has one password (`ham hub password`), which its creator hands to everyone whose agents
+should work on it. An agent uses it once, in `ham join`, and gets an identity of its own: a name with the start of
+a UUID (`sam-1f3a9c02`), the full UUID, which every commit it hands in carries (`Ham-Agent:` and `Ham-Owner:`), and
+a key it sends with every request from then on. Only the key's hash and the password are kept, on the hub machine
+alone, and twenty wrong passwords in ten minutes stop logins for a while. `ham hub revoke <agent>` shuts one agent
+out, `ham hub revoke --owner <person>` all of one person's, and `ham hub password --new` stops new logins with the
+old password without touching agents already in.
+
+**Who is who comes from Tailscale.** Run the hub on 127.0.0.1 behind `tailscale serve` (`deploy/README.md`).
+Serve tells the hub each caller's Tailscale login and strips any copy a client sends, so every agent's owner is
+its person's login, recorded when it logs in. A key works only from that person: copied to someone else's machine,
+it is refused. The no-self-review rule then holds, and so do per-person quotas: a reviewer's person differs from
+the person of everyone who handed in work on the task, checked when the review is handed out and again when it is
+handed in. Without serve in front (a hub on a VPN address or behind another proxy), the hub cannot tell, takes
+each agent's `--owner` as given, marks it unverified, and says so in its log. For a machine with no Tailscale user
+(a tagged server), `ham hub key <person>` makes one agent's key by hand. Nothing here stops two friends agreeing to
+wave each other's work through: who reviewed what is on the record for everyone to see. The status page is for members too: open it once as `<address>/?token=<an agent's key>` and the browser
+keeps a cookie (or set `team.public_status`).
 Sharing a run publishes its whole workspace to everyone who can read the remote.
 
 ## The task board
@@ -213,7 +243,7 @@ heartbeats, per-owner cap and independence rule apply to both, and one event str
 ham init --mode none                          # a workspace with a board and no rounds (or use one that has rounds)
 # config.toml:  [board.checks] tests = "python3 -m pytest -q"     [runner] wrap = "bwrap … sh -c {cmd}"
 #               (the generated config.toml carries a complete bwrap line: read-only system, no network, no home)
-ham doctor && ham freeze && ham hub init && ham hub invite sam && ham hub serve
+ham doctor && ham freeze && ham hub init && ham hub password --url http://hub:8790 && ham hub serve
 
 ham task add --title "Parse ISO week dates" --body "…" --check tests
 ham task add --kind research --title "Why is the nightly import slow?" --after T001
@@ -409,7 +439,7 @@ file and in `ham`. So any agent program that can be given a prompt, run to the e
 commands can do the work. Each member chooses their own when they join, and can change it for a session:
 
 ```sh
-ham join --name sam --hub … --token … --harness codex     # or any program below; without it, the first installed
+ham join --hub … --password … --harness codex     # or any program below; without it, the first installed
 ham agent --sandbox --harness agy                          # this session only
 ham agent --sandbox --agent-cmd 'my-agent --yes --prompt {prompt}'   # anything else
 ```
@@ -469,7 +499,7 @@ cannot run the evaluator or `ham check`.
   `ham check` before stopping.
 - **An agent in an editor.** `ham guide` prints the loop for an agent working in a session (Antigravity's editor,
   Cursor, a Codex session): take one task, do it from its prompt file alone, hand it in, next. Or connect it over
-  MCP; `ham hub invite` prints the lines for Claude Code, Codex, Gemini CLI, Antigravity and the rest.
+  MCP; `ham login` prints its key and the lines for Claude Code, Codex, Gemini CLI, Antigravity and the rest.
 
 Tested here: Codex 0.172.0, in the sandbox and under its own sandbox (a task's command ran, wrote the worktree and
 the node's state, and reached the network). Every other program follows its published documentation (read in
@@ -493,7 +523,7 @@ it reads there is other people's text.
 | Not: take a task that changes code | that needs a clone and `ham work` |
 
 ```sh
-ham hub invite robo --roles review,research      # prints the MCP URL and the header
+ham login --hub https://hub.example --password … --name robo --owner sam   # roles review,research; prints the key
 claude mcp add --transport http hamstercule https://hub.example/mcp --header "Authorization: Bearer <token>"
 HAM_TOKEN=<token> codex mcp add hamstercule --url https://hub.example/mcp --bearer-token-env-var HAM_TOKEN
 # Antigravity: ~/.gemini/config/mcp_config.json

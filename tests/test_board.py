@@ -117,7 +117,7 @@ class Board(unittest.TestCase):
         self.assertIn("def mul", t.main())
         files = sh(t.remote, "ls-tree", "-r", "--name-only", "ham/main")
         self.assertNotIn(".hamstercule", files)                 # the integration branch carries code only
-        self.assertEqual(sh(t.remote, "rev-list", "--count", "ham/main"), "2")      # one commit per landed task
+        self.assertEqual(sh(t.remote, "rev-list", "--count", "ham/main"), "3")      # the project's commit, the start, one per task
         for item in st["items"].values():                       # nobody reviewed their own work
             self.assertNotEqual(item["reviews"][-1]["by"], item["by"])
             self.assertFalse(item["reviews"][-1]["self_check"])
@@ -181,7 +181,7 @@ class Board(unittest.TestCase):
         self.assertIn("This is another attempt", again)
         self.assertIn("git cherry-pick -n", again)
         self.assertEqual(len(st["items"][late]["reviews"]), 2)  # the redone change was reviewed again
-        self.assertEqual(sh(t.remote, "rev-list", "--count", "ham/main"), "3")
+        self.assertEqual(sh(t.remote, "rev-list", "--count", "ham/main"), "4")   # on top of the project's own history
 
     def test_a_change_that_fails_the_check_goes_back_before_anyone_reviews_it(self):
         t = self.team()
@@ -362,6 +362,27 @@ class Board(unittest.TestCase):
         self.assertEqual(sum(board.descriptor(t.ws, i)["kind"] == "scout" for i in t.board()["items"]), 1)
         t.hub.cycle(now=t.clock + 7 * 3600)                     # every six hours
         self.assertEqual(sum(board.descriptor(t.ws, i)["kind"] == "scout" for i in t.board()["items"]), 2)
+
+    def test_nobody_whose_work_went_into_a_task_reviews_it(self):
+        t = self.team(names=("alice", "bob", "carol"))
+        alice, bob, carol = (t.nodes[n] for n in ("alice", "bob", "carol"))
+        a = t.post("add mul", check="tests")
+        t.hub.cycle(now=t.clock)
+        (task,) = alice.next(1)["tasks"]                           # alice's attempt fails its check
+        fake_agent.act(task["prompt_file"][:-3] + ".json", {"worker": {a: {"write": {"BROKEN": "x"}}}})
+        self.assertTrue(alice.submit(task["id"])["ok"])
+        for _ in range(5):
+            t.hub.cycle(now=t.clock)
+        self.assertEqual(t.board()["items"][a]["state"], "open")   # back, for anyone to redo
+        (task,) = bob.next(1)["tasks"]                             # bob redoes it, and it passes
+        fake_agent.act(task["prompt_file"][:-3] + ".json", {"worker": {a: {"append": {"calc.py": MUL}}}})
+        self.assertTrue(bob.submit(task["id"])["ok"])
+        for _ in range(5):
+            t.hub.cycle(now=t.clock)
+        self.assertEqual(t.board()["items"][a]["pushers"], ["alice", "bob"])
+        self.assertEqual(alice.next(1)["tasks"], [])               # neither of them reviews it
+        self.assertEqual(bob.next(1)["tasks"], [])
+        self.assertEqual([x["id"] for x in carol.next(1)["tasks"]], [f"{a}.review"])
 
     def test_shared_ideas_become_tasks_without_a_person_pushing(self):
         t = self.team()

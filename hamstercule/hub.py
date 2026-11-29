@@ -15,13 +15,17 @@ from __future__ import annotations
 
 import fcntl
 import hashlib
+import hmac
 import json
 import os
 import posixpath
 import re
 import secrets
+import shutil
+import subprocess
 import threading
 import time
+import uuid
 
 from . import board, engine, library, messages
 from .gitio import CHAMPION, IDENT, NET, STATE, git, git_rc, rev, strip_workspace  # noqa: F401  (re-exported)
@@ -97,6 +101,7 @@ def log_line(e) -> str | None:
         "push_failed": f"cannot push to the shared remote: {e.get('error', '')}"[:300],
         "shared": f"{who} shared {e.get('what')} {e.get('id')}: {e.get('title')}",
         "progress": f"{task} {who}: {str(e.get('text', ''))[:300]}",
+        "joined": f"{who} joined, for {e.get('owner')}",
         "intaken": f"{task}: {who} read the project and put {len(e.get('made', []))} task(s) on the board",
     }.get(k)
     return f"{time.strftime('%H:%M:%S', time.localtime(e.get('t', 0)))} {said}" if said else None
@@ -136,6 +141,8 @@ class Turn:
 
 
 class Hub:
+    trust_identity = False      # set by the server: a Tailscale-User-Login header is believed only behind serve
+
     def __init__(self, root):
         self.ws = Workspace(root)
         self.root = self.ws.root
@@ -194,6 +201,87 @@ class Hub:
             self.save_tokens(tokens)
         return token
 
+    # ---- the project password ------------------------------------------------
+    def password(self, new=False) -> str:
+        """The run's one password, which its creator hands to every agent that should take part. Kept only on the
+        hub machine. A new one stops new agents joining with the old; agents already in keep their own keys."""
+        path = self.ws.p("local", "password.json")
+        with self.ws.lock():
+            cur = self.ws.read_json(path, {})
+            if new or not cur.get("password"):
+                pw = secrets.token_urlsafe(18)
+                while pw.startswith("-"):           # it is pasted after `--password`
+                    pw = secrets.token_urlsafe(18)
+                cur = {"password": pw, "sha256": hashlib.sha256(pw.encode()).hexdigest(), "created": self.clock()}
+                self.ws.p("local").mkdir(parents=True, exist_ok=True)
+                self.ws.write_json(path, cur)
+                os.chmod(path, 0o600)
+        return cur["password"]
+
+    def enroll(self, password, name, owner=None, roles=None, now=None, login=None) -> dict:
+        """An agent logs in with the project password and gets an identity of its own: an id (its name and the start
+        of a fresh UUID), the full UUID that marks all its work, and a key it uses from then on. The person it
+        belongs to is `login`, the caller's Tailscale login, when the hub sits behind `tailscale serve`: that is
+        proven, and the agent cannot change it. Without one (a hub reached another way, or a request from the hub
+        machine itself) the owner is what the agent says, recorded as unverified."""
+        now = self.clock() if now is None else now
+        path, fails = self.ws.p("local", "password.json"), self.ws.p("local", "login_failures.json")
+        cur = self.ws.read_json(path, {})
+        recent = [t for t in self.ws.read_json(fails, []) if t > now - 600]
+        if len(recent) >= 20:
+            raise HamError("too many wrong passwords in the last ten minutes: try again later")
+        given = hashlib.sha256(str(password or "").encode()).hexdigest()
+        if not cur.get("sha256") or not hmac.compare_digest(given, cur["sha256"]):
+            with self.ws.lock():
+                self.ws.write_json(fails, recent + [now])
+            raise HamError("wrong project password")
+        name = re.sub(r"[^A-Za-z0-9_-]+", "-", str(name or "agent")).strip("-")[:24] or "agent"
+        login = " ".join(str(login or "").split())[:120]
+        owner = login or " ".join(str(owner or name).split())[:40]
+        allowed = WORK_ROLES.split(",")
+        roles = [r for r in (roles or allowed) if r]
+        bad = [r for r in roles if r not in allowed]
+        if bad:
+            raise HamError(f"an agent may take {', '.join(allowed)}; not {', '.join(bad)}")
+        ident = uuid.uuid4()
+        agent = f"{name}-{ident.hex[:8]}"
+        key = self.invite(agent, roles, owner=owner, days=0)
+        with self.ws.lock():
+            team = self.team()
+            team["members"][agent].update(uuid=str(ident), label=name, joined=now, login=login or None,
+                                          verified=bool(login))
+            self.save_team(team)
+        self.ws.event("joined", node=agent, owner=owner, uuid=str(ident), verified=bool(login))
+        return {"agent": agent, "uuid": str(ident), "key": key, "owner": owner, "roles": sorted(roles),
+                "verified": bool(login), "code": bool(self.team().get("serves_code")),
+                "project": self.ws.cfg["problem"]["name"] or self.root.name}
+
+    def issue(self, owner, name=None, roles=None) -> dict:
+        """A key for one agent, made by hand on the hub machine: for a machine with no Tailscale user (a tagged
+        server) or a hub reached without Tailscale. The owner is what the hub's owner says it is."""
+        name = re.sub(r"[^A-Za-z0-9_-]+", "-", str(name or owner)).strip("-")[:24] or "agent"
+        ident = uuid.uuid4()
+        agent = f"{name}-{ident.hex[:8]}"
+        roles = roles or WORK_ROLES.split(",")
+        key = self.invite(agent, roles, owner=owner, days=0)
+        with self.ws.lock():
+            team = self.team()
+            team["members"][agent].update(uuid=str(ident), label=name, joined=self.clock(), issued=True)
+            self.save_team(team)
+        return {"agent": agent, "uuid": str(ident), "key": key, "owner": owner, "roles": sorted(roles)}
+
+    def revoke_owner(self, owner) -> list:
+        """Shut out every agent of one person."""
+        team = self.team()
+        names = [n for n, m in team["members"].items() if (m.get("owner") or n) == owner]
+        for n in names:
+            self.revoke(n)
+        return names
+
+    def login_of(self, member) -> str | None:
+        """The Tailscale login an agent's key is bound to, if it was given one when it logged in."""
+        return ((self.team().get("members") or {}).get(member) or {}).get("login")
+
     def revoke(self, name) -> int:
         """Cancel a member's tokens. Their leases run out on their own; their roster entry stays for the record."""
         with self.ws.lock():
@@ -238,8 +326,9 @@ class Hub:
         return (team["members"].get(node) or {}).get("owner") or node
 
     def judged(self, st, team, rec) -> set:
-        """The owners whose own work this task would be judging."""
-        nodes = {(st["tasks"].get(j) or {}).get("node") for j in rec.get("judges", [])}
+        """The owners whose own work this task would be judging: whoever holds what it judges, and, on the board,
+        everyone who handed in an attempt at the task."""
+        nodes = {(st["tasks"].get(j) or {}).get("node") for j in rec.get("judges", [])} | set(rec.get("pushers", []))
         return {self.owner(team, n) for n in nodes - {None}}
 
     @staticmethod
@@ -365,7 +454,7 @@ class Hub:
         node, seq = env.get("node"), int(env.get("seq") or 0)
         m = turn.team["members"].get(node)
         if m is None:
-            return {"ok": False, "error": "unknown node: ask a maintainer to run `ham hub invite`"}
+            return {"ok": False, "error": "unknown agent: log in again with `ham join --hub … --password …`"}
         if env.get("proto") != PROTO:
             return {"ok": False, "error": f"protocol {env.get('proto')} is not {PROTO}: update hamstercule"}
         path = self.ws.p("local", "outbox", f"{node}.json")
@@ -397,7 +486,8 @@ class Hub:
         wrong = sorted(p for p, sha in want.items() if got.get(p) != sha)
         member = turn.team["members"][node]
         member.update(qualified=not wrong, agent=body.get("agent"), family=body.get("family"))
-        return {"ok": True, "qualified": not wrong, "mismatched": wrong[:20], "roles": member["roles"]}
+        return {"ok": True, "qualified": not wrong, "mismatched": wrong[:20], "roles": member["roles"],
+                "uuid": member.get("uuid"), "owner": member.get("owner"), "verified": member.get("verified", False)}
 
     def on_want(self, turn, node, body, now):
         want, inline = max(1, min(int(body.get("n") or 1), 8)), bool(body.get("inline"))
@@ -469,9 +559,20 @@ class Hub:
         task = board.task(self.ws, st, tid) if "item" in rec else engine.task(self.ws, st, tid)
         if task is None:
             return {"ok": False, "error": f"{tid} is no longer a current task"}
+        judged, live = self.judged(st, turn.team, rec), self.reachable(now)
+        others = [n for n, m in turn.team["members"].items() if self.owner(turn.team, n) not in judged and n in live
+                  and rec.get("cap") in m.get("roles", [])]       # the same test as when the task was handed out
+        if rec.get("strict") and self.owner(turn.team, node) in judged and others:
+            return {"ok": False, "error": f"{tid} judges the work of {self.owner(turn.team, node)}'s own agents, "   # checked
+                                          "and somebody else is on the run to judge it"}                          # again
+        said = re.search(r"^Ham-Agent:\s*(\S+)", git(self.root, "log", "-1", "--format=%B", sha), re.M)
+        mine = (turn.team["members"].get(node) or {}).get("uuid")
+        if said and mine and said.group(1) != mine:
+            return {"ok": False, "error": f"the commit names agent {said.group(1)}, and this key is agent {mine}"}
         errors = self.ingest(task, rec, sha)
         if errors:
             return {"ok": False, "error": "the submission was refused", "problems": errors[:20]}
+        git(self.root, "update-ref", f"refs/ham/kept/{node}/{tid}.{body.get('attempt') or rec.get('attempt', 1)}", sha)
         rec.update(state="submitted", node=node, sub=sha, until=0)
         if task.role == "prover":       # published so that a verifier on another machine can start from it
             git(self.root, "update-ref", f"refs/heads/ham/draft/{tid[:4]}-{task.ctx['slot']['slot']}", sha)
@@ -847,14 +948,109 @@ class Hub:
                  "+refs/heads/ham/try/*:refs/heads/ham/try/*"]
         if rev(self.root, board.MAIN):
             specs.append(f"{board.MAIN}:{board.MAIN}")
+        team = self.team()
         try:
-            git(self.root, "push", "-q", "--prune", self.team().get("remote") or "origin", *specs, timeout=NET)
+            git(self.root, "push", "-q", "--prune", team.get("remote") or "origin", *specs, timeout=NET)
             self.pushed, error = refs, ""
         except HamError as e:
             error = str(e)
+        if team.get("mirror") and not error:        # GitHub: the run, and every agent's work on its own branch
+            try:
+                git(self.root, "push", "-q", "--prune", team["mirror"], *specs,
+                    "+refs/ham/kept/*:refs/heads/ham/agents/*", timeout=NET)
+                self.pull_request(team)
+            except HamError as e:
+                self.ws.event("mirror_failed", error=str(e)[:300])
         if error != self.push_error:
             self.ws.event("push_failed" if error else "push_recovered", error=error)
         self.push_error = error
+
+    def pull_request(self, team):
+        """One pull request on GitHub from ham/main into the project's branch, open for as long as the run is: it
+        follows ham/main by itself, so the owner reviews and merges the agents' work where they always do."""
+        up = team.get("upstream")
+        if not (up and team.get("pull_request", True) and shutil.which("gh")) or team.get("pr_url"):
+            return
+        repo = github_repo(git(self.root, "remote", "get-url", team["mirror"], check=False))
+        if not repo:
+            return
+        listed = subprocess.run(["gh", "pr", "list", "--repo", repo, "--head", "ham/main", "--base", up, "--json", "url",
+                                 "--jq", ".[0].url"], cwd=self.root, capture_output=True, text=True, timeout=60)
+        url = listed.stdout.strip()
+        if not url and listed.returncode == 0:
+            made = subprocess.run(["gh", "pr", "create", "--repo", repo, "--head", "ham/main", "--base", up, "--title",
+                                   f"Hamstercule: work the agents of {self.ws.cfg['problem']['name'] or self.root.name} landed",
+                                   "--body", "Everything on `ham/main`: the changes Hamstercule's agents made, each checked "
+                                   "or reviewed by an agent of another person before it landed. Each agent's own work is "
+                                   "on its branch under `ham/agents/`; every commit names its agent and owner "
+                                   "(`Ham-Agent:`, `Ham-Owner:`). This pull request follows `ham/main` by itself. "
+                                   "Merging it is yours to do."], cwd=self.root, capture_output=True, text=True, timeout=60)
+            url = made.stdout.strip().splitlines()[-1] if made.returncode == 0 and made.stdout.strip() else ""
+            if not url:
+                self.ws.event("mirror_failed", error=f"could not open the pull request: {(made.stderr or '')[-200:]}")
+                return
+        if url:
+            with self.ws.lock():
+                t = self.team()
+                t["pr_url"] = url
+                self.save_team(t)
+
+    def track_upstream(self, now=None):
+        """Bring the project's own branch onto ham/main when someone pushes to it on GitHub, so every new task starts
+        from it. A clean merge lands at once; a conflict becomes a board task, and once that has landed the branch
+        is recorded as merged."""
+        team, now = self.team() or {}, self.clock() if now is None else now
+        up, mirror = team.get("upstream"), team.get("mirror")
+        if not (up and mirror) or now - getattr(self, "_upstream_at", 0) < 60:
+            return
+        self._upstream_at = now
+        git(self.root, "fetch", "-q", "--no-tags", mirror, f"+refs/heads/{up}:refs/ham/upstream", check=False, timeout=NET)
+        theirs, main = rev(self.root, "refs/ham/upstream"), rev(self.root, board.MAIN)
+        if not (theirs and main) or git_rc(self.root, "merge-base", "--is-ancestor", theirs, main)[0] == 0:
+            return
+        with self.ws.lock():
+            turn = Turn(self)
+            st = turn.board
+            waiting = st.get("upstream_unmerged") or {}
+            if waiting.get("commit") == theirs:
+                if (st["items"].get(waiting["item"]) or {}).get("state") != "completed":
+                    return
+                tree = git(self.root, "rev-parse", f"{main}^{{tree}}")      # resolved by hand: record it as merged
+                new = git(self.root, "commit-tree", tree, "-p", main, "-p", theirs, "-m",
+                          f"{up} brought onto the integration branch (resolved in {waiting['item']})", env=IDENT)
+                if git_rc(self.root, "update-ref", board.MAIN, new, main)[0] == 0:
+                    st.pop("upstream_unmerged", None)
+                    self.ws.event("upstream_landed", branch=up, commit=new)
+                turn.save()
+                return
+            rc, out, _ = git_rc(self.root, "merge-tree", "--write-tree", "--name-only", main, theirs)
+            lines = out.splitlines()
+            if rc == 0 and lines:
+                tree = lines[0]
+                if git(self.root, "ls-tree", "--name-only", tree, WS, check=False):      # never the workspace
+                    idx = self.ws.p("local", "index.upstream")
+                    env = {"GIT_INDEX_FILE": str(idx), **IDENT}
+                    git(self.root, "read-tree", tree, env=env)
+                    git(self.root, "rm", "-r", "-q", "--cached", "--ignore-unmatch", "--", WS, env=env)
+                    tree = git(self.root, "write-tree", env=env)
+                    idx.unlink(missing_ok=True)
+                new = git(self.root, "commit-tree", tree, "-p", main, "-p", theirs, "-m",
+                          f"{up} brought onto the integration branch", env=IDENT)
+                if git_rc(self.root, "update-ref", board.MAIN, new, main)[0] == 0:
+                    self.ws.event("upstream_landed", branch=up, commit=new)
+            elif rc == 1:
+                names = [ln for ln in lines[1:lines.index("")] if ln] if "" in lines else lines[1:]
+                item = board.post(
+                    self.ws, st, f"Bring {up} onto the integration branch",
+                    f"Someone pushed to the project's branch `{up}` on GitHub, and it conflicts with what has landed on "
+                    f"the integration branch since, in {', '.join(names[:12])}.\n\nTheir branch is commit {theirs} "
+                    f"(`git show {theirs}:<path>` prints a file; `git log {main}..{theirs}` lists what they did). "
+                    "Your worktree starts from the integration branch. Bring their changes onto it: keep what both "
+                    "sides meant, and where they disagree say in your report what you chose and why.",
+                    kind="do", by="hub", now=now)
+                st["upstream_unmerged"] = {"commit": theirs, "item": item, "files": names[:12]}
+                self.ws.event("upstream_unmerged", branch=up, task=item, files=names[:12])
+            turn.save()
 
     def advance(self, now):
         """Let the round and the board each go as far as they can without running anything slow."""
@@ -961,6 +1157,10 @@ class Hub:
 
     def cycle(self, now=None, push=True) -> dict:
         """One pass with nothing to apply: expire leases, advance, publish. What the clock does to a run."""
+        try:
+            self.track_upstream(now)
+        except HamError as e:
+            self.ws.event("mirror_failed", error=f"following the project's branch: {e}"[:300])
         self.handle([], now, push)
         turn = Turn(self)
         waiting = [{"id": t, "role": r["role"], "state": r["state"], "node": r.get("node")}
@@ -968,8 +1168,49 @@ class Hub:
         return engine.view(self.ws, self.ws.state(), waiting=waiting)
 
 
-def init(root, remote="origin", base="HEAD") -> Hub:
-    """Turn a set-up workspace into a shared run: roster, champion code branch, first published state."""
+def github_repo(url) -> str | None:
+    """owner/name of a GitHub remote, from its https or ssh address."""
+    m = re.match(r"(?:https://(?:[^@/]+@)?github\.com/|git@github\.com:|ssh://git@github\.com/)([^/]+/[^/]+?)(?:\.git)?/?$",
+                 str(url).strip())
+    return m.group(1) if m else None
+
+
+CODE = "code.git"        # the run's repository as the hub serves it, under .hamstercule/local/git/
+GUARD = """#!/bin/sh
+# Members push only their own submissions: refs/heads/ham/sub/<their agent id>/...  The hub itself pushes here
+# from its own machine (no REMOTE_USER) and may push anything.
+[ -z "$REMOTE_USER" ] && exit 0
+while read old new ref; do
+  case "$ref" in
+    refs/heads/ham/sub/"$REMOTE_USER"/*) ;;
+    *) echo "refused: $REMOTE_USER may push only under refs/heads/ham/sub/$REMOTE_USER/" >&2; exit 1 ;;
+  esac
+done
+"""
+
+
+def serve_code(ws) -> str:
+    """Make the repository the hub serves members over HTTP, next to its API: they need no access to any other
+    remote. Returns the git remote name the hub publishes to."""
+    bare = ws.p("local", "git", CODE)
+    if not (bare / "HEAD").exists():
+        bare.parent.mkdir(parents=True, exist_ok=True)
+        git(ws.root, "init", "-q", "--bare", str(bare))
+        for k, v in (("http.receivepack", "true"), ("receive.denyDeletes", "false"), ("core.sharedRepository", "false")):
+            git(bare, "config", k, v)
+        git(bare, "symbolic-ref", "HEAD", "refs/heads/ham/main")
+    hook = bare / "hooks" / "pre-receive"
+    hook.write_text(GUARD)
+    os.chmod(hook, 0o755)
+    git(ws.root, "remote", "remove", "ham-code", check=False)
+    git(ws.root, "remote", "add", "ham-code", str(bare))
+    return "ham-code"
+
+
+def init(root, remote=None, base="HEAD", mirror=None) -> Hub:
+    """Turn a set-up workspace into a shared run: roster, champion code branch, first published state. With no
+    `remote`, the hub serves the code itself (members need only its address and the password); `mirror` is a
+    remote it also publishes to, for the owner to browse."""
     ws = Workspace(root)
     if ws.team() is not None:
         raise HamError("this workspace already has a team")
@@ -978,12 +1219,18 @@ def init(root, remote="origin", base="HEAD") -> Hub:
     sha = rev(ws.root, base)
     if sha is None:
         raise HamError(f"{base} is not a commit; commit the project before sharing it")
+    serving = remote is None
+    if serving:
+        remote = serve_code(ws)
+    upstream = git(ws.root, "rev-parse", "--abbrev-ref", base if base != "HEAD" else "HEAD", check=False) if mirror else ""
     with ws.lock():
-        ws.write_json(ws.p("team.json"), {"proto": PROTO, "remote": remote, "members": {}})
+        ws.write_json(ws.p("team.json"), {"proto": PROTO, "remote": remote, "members": {}, "serves_code": serving,
+                                          **({"mirror": mirror} if mirror else {}),
+                                          **({"upstream": upstream} if upstream and upstream != "HEAD" else {})})
         ws.p("local").mkdir(exist_ok=True)
-        if rev(ws.root, CHAMPION) is None:
-            git(ws.root, "update-ref", CHAMPION,
-                strip_workspace(ws.root, sha, None, "code at the start of the shared run", ws.p("local", "index")))
+        if rev(ws.root, CHAMPION) is None:          # on top of the project's own history, so that ham/main can be
+            git(ws.root, "update-ref", CHAMPION,    # merged back into it (and a pull request opened)
+                strip_workspace(ws.root, sha, sha, "code at the start of the shared run", ws.p("local", "index")))
         if rev(ws.root, board.MAIN) is None:        # the board's integration branch starts from the same code
             git(ws.root, "update-ref", board.MAIN, rev(ws.root, CHAMPION))
         hub = Hub(root)
