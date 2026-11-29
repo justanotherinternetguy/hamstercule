@@ -57,6 +57,6 @@ this repository's settings before starting unattended work.
 
 Tell the user: the name and roles this node has, which transport it uses, and what comes next:
 
-- `/hamstercule:work` to start taking tasks (or `ham agent --sandbox` to work the run unattended, each task as its own `claude -p`; `--harness codex|agy|gemini|opencode` runs another agent program instead);
+- `/hamstercule:work` to start taking tasks (or `ham agent --sandbox` to work the run unattended, each task as its own `claude -p`; `--harness codex`, `agy`, `pi`, `hermes`, `cursor` and others run another agent program instead (`ham join --help` lists them));
 - `/hamstercule:idea` to propose a direction to the run's planners;
 - `ham status` to see the run: phase, champion, who holds which task.

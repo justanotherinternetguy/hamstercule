@@ -144,8 +144,8 @@ verifier_minutes = 20
 #     are still refused under an allow-list; agents work around that at the cost of a few calls per task.
 claude = "claude"
 args = ["--permission-mode", "acceptEdits"]
-# Members choose their own agent program when they join or start an agent: `--harness codex`, `agy` (Antigravity),
-# `gemini`, `opencode`, or `--agent-cmd '<command with {prompt}>'`. Their flags outside the sandbox can be set
+# Members choose their own agent program when they join or start an agent: `--harness codex`, `agy`, `pi`, `hermes`,
+# `cursor` and others (`ham join --help`), or `--agent-cmd '<command with {prompt}>'`. Their flags outside the sandbox can be set
 # here for everyone, for example:
 # [drive.codex]
 # args = ["-c", 'sandbox_mode="workspace-write"', "-c", "sandbox_workspace_write.network_access=true"]

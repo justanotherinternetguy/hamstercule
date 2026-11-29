@@ -34,13 +34,13 @@ class Programs(unittest.TestCase):
                          ["agy", "-p", PROMPT, "--output-format", "json"])
         self.assertEqual(drive.command(h("opencode"), ["opencode"], ["--standalone"], PROMPT),
                          ["opencode", "run", "--format", "json", "--standalone", PROMPT])
-        mine = h(cmd="aider --yes-always --model {model} --message {prompt}")
-        self.assertEqual(drive.command(mine, ["aider"], list(mine.args), PROMPT, "x1"),
-                         ["aider", "--yes-always", "--model", "x1", "--message", PROMPT])
+        mine = h(cmd="my-agent --yes --model {model} --prompt {prompt}")
+        self.assertEqual(drive.command(mine, ["my-agent"], list(mine.args), PROMPT, "x1"),
+                         ["my-agent", "--yes", "--model", "x1", "--prompt", PROMPT])
         with self.assertRaises(HamError):
             h("vim")
         with self.assertRaises(HamError):
-            h(cmd="aider --yes-always")          # nowhere to put the prompt
+            h(cmd="my-agent --yes")          # nowhere to put the prompt
 
     def test_inside_the_sandbox_codex_is_not_asked_to_sandbox_itself_too(self):
         seen = {}
@@ -63,6 +63,63 @@ class Programs(unittest.TestCase):
         self.assertIn("--dangerously-bypass-approvals-and-sandbox", cmd)
         self.assertFalse([w for w in cmd if str(w).startswith("sandbox_")])
         self.assertEqual(cmd[-2:], ["--", PROMPT])
+
+    def test_the_other_programs_are_asked_as_their_documentation_says(self):
+        h = drive.harness
+        cases = {
+            "pi": ["pi", "-p", PROMPT, "--mode", "json", "--model", "m", "--thinking", "high"],
+            "omp": ["omp", "-p", PROMPT, "--mode", "json", "--model", "m", "--thinking", "high"],
+            "hermes-agent": ["hermes", "chat", "-q", PROMPT, "--oneshot", "--format", "stream-json", "-m", "m"],
+            "cursor-agent": ["cursor-agent", "-p", PROMPT, "--output-format", "json", "--trust", "--model", "m"],
+            "copilot": ["copilot", "-p", PROMPT, "--output-format", "json", "--no-ask-user", "--model", "m",
+                        "--effort", "high"],
+            "qwen": ["qwen", "-p", PROMPT, "--output-format", "json", "-m", "m"],
+            "droid": ["droid", "exec", "-o", "json", "-m", "m", "-r", "high", PROMPT],
+            "kimi": ["kimi", "-p", PROMPT, "--output-format", "stream-json", "-m", "m"],
+            "goose": ["goose", "run", "--no-session", "--output-format", "json", "--model", "m", "-t", PROMPT],
+            "amp": ["amp", "-x", PROMPT, "--stream-json", "--model", "m"],
+            "crush": ["crush", "run", "-q", "-m", "m", "--reasoning-effort", "high", PROMPT],
+        }
+        for name, want in cases.items():
+            x = h(name)
+            _, effort = drive.task_model(x, {"effort": "high"})
+            self.assertEqual(drive.command(x, [x.exe], [], PROMPT, "m", effort), want, name)
+        self.assertEqual(h("goose").env, {"GOOSE_MODE": "auto"})
+        self.assertEqual(h("droid").args, ("--auto", "medium"))
+        with self.assertRaisesRegex(HamError, "cannot run shell commands unattended"):
+            h("aider")
+
+    def test_what_each_program_says_it_ran_and_used(self):
+        H = drive.HARNESSES
+        for name in ("pi", "kimi", "goose", "amp", "crush", "hermes", "omp"):
+            self.assertTrue(drive.can_run_commands([], H[name]), name)      # no approval step of their own
+        for name in ("cursor", "copilot", "qwen", "droid"):
+            self.assertFalse(drive.can_run_commands(H[name].args, H[name]), name)
+            self.assertTrue(drive.can_run_commands(H[name].bypass, H[name]), name)
+        pi = "\n".join(json.dumps(e) for e in (
+            {"type": "session"}, {"type": "message_end", "message": {"usage": {"totalTokens": 1200, "cost": {"total": 0.03}}}},
+            {"type": "message_end", "message": {"usage": {"totalTokens": 800, "cost": {"total": 0.02}}}}))
+        self.assertEqual(drive.usage(pi), ", $0.05")
+        goose = json.dumps({"messages": [], "metadata": {"total_tokens": 4100, "status": "completed"}})
+        self.assertEqual(drive.usage(goose), ", 4100 tokens")
+        hermes = json.dumps({"type": "result", "text": "ok", "tokens": {"input": 10, "output": 5, "total": 15}})
+        self.assertEqual(drive.usage(hermes), ", 15 tokens")
+        qwen = json.dumps([{"type": "system"}, {"type": "result", "is_error": True, "usage": {"input_tokens": 3}}])
+        self.assertEqual(drive.usage(qwen), ", 3 tokens")
+        self.assertIsNotNone(drive.usage_limit(qwen.replace("result\"", "result\", \"error\": \"quota exceeded\""), "", 0))
+        droid = json.dumps({"type": "result", "num_turns": 4, "usage": {"input_tokens": 100, "output_tokens": 20}})
+        self.assertEqual(drive.usage(droid), ", 4 turns, 120 tokens")
+
+    def test_crush_gets_its_own_copy_of_the_file_it_runs_code_from(self):
+        home = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, home, True)
+        (home / ".local" / "share" / "crush").mkdir(parents=True)
+        (home / ".local" / "share" / "crush" / "crush.json").write_text("{}")
+        with unittest.mock.patch.dict(os.environ, {"HOME": str(home)}), \
+                unittest.mock.patch.object(drive.shutil, "which", return_value="/usr/bin/bwrap"):
+            pre = drive.sandbox(home, config=home / "copy.json", h=drive.harness("crush"))
+        top = str(home / ".local" / "share" / "crush" / "crush.json")
+        self.assertIn(["--bind", str(home / "copy.json"), top], [pre[i:i + 3] for i in range(len(pre))])
 
     def test_a_task_asks_each_program_for_a_model_it_has(self):
         task = {"model": "opus", "effort": "max", "codex_model": "gpt-5.5"}

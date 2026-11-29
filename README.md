@@ -351,9 +351,9 @@ file and in `ham`. So any agent program that can be given a prompt, run to the e
 commands can do the work. Each member chooses their own when they join, and can change it for a session:
 
 ```sh
-ham join --name sam --hub … --token … --harness codex     # or agy, gemini, opencode; claude is the default
+ham join --name sam --hub … --token … --harness codex     # or any program below; claude is the default
 ham agent --sandbox --harness agy                          # this session only
-ham agent --sandbox --agent-cmd 'aider --yes-always --message {prompt}'   # anything else
+ham agent --sandbox --agent-cmd 'my-agent --yes --prompt {prompt}'   # anything else
 ```
 
 | Program | Headless command | Outside the sandbox | Inside `--sandbox` |
@@ -363,7 +363,21 @@ ham agent --sandbox --agent-cmd 'aider --yes-always --message {prompt}'   # anyt
 | Antigravity (`agy`) | `agy -p … --output-format json` | its own `auto` mode: runs commands in its terminal sandbox, refuses the ones it judges risky without asking | `--dangerously-skip-permissions` |
 | Gemini CLI (`gemini`) | `gemini -p … --output-format json` | `--approval-mode auto_edit`: edits files, runs no command | `--approval-mode yolo` |
 | OpenCode (`opencode`) | `opencode run --format json --standalone …` | OpenCode's own permission settings | `--auto` |
+| pi (`pi`), oh-my-pi (`omp`) | `pi -p … --mode json` | runs every command: no approval step, no sandbox of its own | as outside (`omp` gets `--yolo`) |
+| Hermes Agent (`hermes`) | `hermes chat -q … --oneshot --format stream-json` | its own model check runs ordinary commands, refuses dangerous ones | `--yolo` |
+| Cursor CLI (`cursor-agent`) | `cursor-agent -p … --output-format json --trust` | commands its allow-list or its own sandbox permits | `--force --sandbox disabled` |
+| GitHub Copilot CLI (`copilot`) | `copilot -p … --output-format json --no-ask-user` | no command it was not allowed | `--allow-all --no-sandbox` |
+| Qwen Code (`qwen`) | `qwen -p … --output-format json` | its own approval mode | `--approval-mode yolo` |
+| Factory Droid (`droid`) | `droid exec -o json …` | `--auto medium`: stops at a command it rates riskier | `--skip-permissions-unsafe` |
+| Kimi Code (`kimi`) | `kimi -p … --output-format stream-json` | runs every command (`-p` is its auto mode) | as outside |
+| Goose (`goose`) | `goose run --no-session --output-format json -t …` | `GOOSE_MODE=auto`: runs every command | as outside |
+| Amp (`amp`) | `amp -x … --stream-json` | runs every command: it never asks | as outside |
+| Crush (`crush`) | `crush run -q …` | runs every command: `run` approves everything | as outside, with a private copy of `crush.json` |
 | anything else | your command with `{prompt}` (and `{model}`) | exactly as given | exactly as given |
+
+For the programs that run every command, `--sandbox` is the only limit: without it, a task's agent can do
+anything the member's user account can. Aider is not supported: unattended, it declines every shell command, so it
+cannot run the evaluator or `ham check`.
 
 - **Its own login, kept, and nothing a later session runs.** In the sandbox the agent's home directory is empty
   except for its own program's directory (`~/.claude`, `~/.codex`, `~/.gemini`, OpenCode's data directories),
@@ -384,8 +398,9 @@ ham agent --sandbox --agent-cmd 'aider --yes-always --message {prompt}'   # anyt
   MCP; `ham hub invite` prints the lines for Claude Code, Codex and Antigravity.
 
 Tested here: Codex 0.172.0, in the sandbox and under its own sandbox (a task's command ran, wrote the worktree and
-the node's state, and reached the network). Antigravity, Gemini CLI and OpenCode follow their published
-documentation and have not yet been run against a hub.
+the node's state, and reached the network). Every other program follows its published documentation (read in
+November 2026) and has not yet been run against a hub; if one fails, its flags in `hamstercule/drive.py` are the
+first thing to check, and `--agent-cmd` runs it with flags of your own meanwhile.
 
 ## Agents without the client: MCP
 

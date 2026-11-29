@@ -27,10 +27,16 @@ class Harness:
     value) go and `bypass` comes in: the sandbox is the limit, so the program asks nobody. `state` are the
     directories under the home directory where it keeps its login and records (writable in the sandbox), except
     `guarded`: what a later session of it outside the sandbox would load or run. `copies` are files under the
-    home directory it rewrites as it runs, given a private copy for each agent."""
+    home directory it rewrites as it runs, given a private copy for each agent.
+    `run` is the command line after the program: `{prompt}` is the task's prompt and `{args}` stands for its flags,
+    then `add_dir` for each other place it may write, `model` and `effort` (each a flag with `{}` for the value)."""
     name: str
     exe: str
     family: str                     # whose models it runs: a check by another family sees more
+    run: tuple = ("{args}", "{prompt}")
+    model: tuple = ()
+    effort: tuple = ()
+    add_dir: str = ""
     args: tuple = ()
     bypass: tuple = ()
     strip: tuple = ()
@@ -42,12 +48,18 @@ class Harness:
     copies: tuple = ()
     efforts: dict = field(default_factory=dict)     # the task's effort -> the program's word for it; empty: none
     note: str = ""                  # said when its agents may not be able to run commands outside the sandbox
+    always_runs: bool = False       # it runs commands headless whatever its flags (no approval step of its own)
+    env: dict = field(default_factory=dict)         # set for every agent it runs
 
 
 CLAUDE_EFFORTS = {e: e for e in ("low", "medium", "high", "xhigh", "max")}
+TO_HIGH = {"low": "low", "medium": "medium", "high": "high", "xhigh": "high", "max": "high"}
+UNCONFINED = ("runs every command it is asked to, with no sandbox of its own: outside --sandbox a task's agent can "
+              "do anything this user can")
 
 HARNESSES = {h.name: h for h in (
     Harness("claude", "claude", "claude",
+            run=("-p", "{prompt}", "--output-format", "json", "{args}"), model=("--model", "{}"), effort=("--effort", "{}"),
             args=("--permission-mode", "acceptEdits"), bypass=("--permission-mode", "bypassPermissions"),
             strip=("--permission-mode",),
             runs=("bypassPermissions", "--dangerously-skip-permissions", "--allowedTools", "--allowed-tools"),
@@ -60,6 +72,8 @@ HARNESSES = {h.name: h for h in (
     # sandboxed". The mode is set with `-c sandbox_mode=…`, not `--sandbox`: in Codex 0.172 the flag made it ignore
     # `network_access`, and a task's agent must reach the hub (`ham approach`, `ham notes`).
     Harness("codex", "codex", "gpt",
+            run=("exec", "--json", "--skip-git-repo-check", "{args}", "--", "{prompt}"), add_dir="--add-dir",
+            model=("-m", "{}"), effort=("-c", 'model_reasoning_effort="{}"'),
             args=("-c", 'sandbox_mode="workspace-write"', "-c", "sandbox_workspace_write.network_access=true"),
             bypass=("--dangerously-bypass-approvals-and-sandbox",), strip=("--sandbox", "-s"), unset=("sandbox_",),
             runs=("workspace-write", 'sandbox_mode="workspace-write"', "danger-full-access",
@@ -72,6 +86,7 @@ HARNESSES = {h.name: h for h in (
     # Antigravity's CLI replaced Gemini CLI in 2026. Headless, it runs in its own `auto` mode where the machine
     # supports it, which runs commands in its terminal sandbox and refuses, without asking, those it judges risky.
     Harness("agy", "agy", "gemini",
+            run=("-p", "{prompt}", "--output-format", "json", "{args}"), model=("--model", "{}"), effort=("--effort", "{}"),
             bypass=("--dangerously-skip-permissions",), strip=("--mode",),
             runs=("--dangerously-skip-permissions",),
             state=("~/.gemini",),
@@ -82,6 +97,7 @@ HARNESSES = {h.name: h for h in (
             note="agy decides for itself which commands it runs headless (its `auto` mode); it refuses the ones it "
                  "judges risky without asking, and a task may then be handed in incomplete. --sandbox removes that"),
     Harness("gemini", "gemini", "gemini",
+            run=("-p", "{prompt}", "--output-format", "json", "{args}"), model=("--model", "{}"),
             args=("--approval-mode", "auto_edit"), bypass=("--approval-mode", "yolo"), strip=("--approval-mode",),
             runs=("yolo", "--approval-mode=yolo", "--yolo", "-y"),
             state=("~/.gemini",),
@@ -91,12 +107,93 @@ HARNESSES = {h.name: h for h in (
     # OpenCode talks to a background service unless told otherwise, and that service would run the agent's
     # commands outside the sandbox: so every agent gets a private one.
     Harness("opencode", "opencode", "opencode",
+            run=("run", "--format", "json", "{args}", "{prompt}"), model=("--model", "{}"),
             args=("--standalone",), bypass=("--standalone", "--auto"),
             runs=("--auto",),
             state=("~/.local/share/opencode", "~/.local/state/opencode", "~/.cache/opencode"),
             read=("~/.config/opencode",),
             note="as shipped, OpenCode agents run with OpenCode's own permission settings; use --sandbox"),
+    # The programs below were set up from their published documentation (2026-11) and have not been run here.
+    Harness("pi", "pi", "pi", always_runs=True,
+            run=("-p", "{prompt}", "--mode", "json", "{args}"), model=("--model", "{}"), effort=("--thinking", "{}"),
+            state=("$PI_CODING_AGENT_DIR|~/.pi/agent",),
+            guarded=("settings.json", "models.json", "mcp.json", "keybindings.json", "trust.json", "AGENTS.md",
+                     "AGENTS.override.md", "CLAUDE.md", "SYSTEM.md", "APPEND_SYSTEM.md", "extensions", "skills",
+                     "prompts", "themes"),
+            efforts=CLAUDE_EFFORTS, note="pi " + UNCONFINED),
+    Harness("omp", "omp", "pi", always_runs=True,           # oh-my-pi: pi's fork, approving everything by default
+            run=("-p", "{prompt}", "--mode", "json", "{args}"), model=("--model", "{}"), effort=("--thinking", "{}"),
+            bypass=("--yolo",), state=("~/.omp/agent",),
+            guarded=("config.yml", "models.yml", "mcp.json", "extensions", "skills", "rules", "AGENTS.md", "CLAUDE.md"),
+            efforts=CLAUDE_EFFORTS, note="omp " + UNCONFINED),
+    # Hermes judges each command with a model call of its own headless: ordinary ones run, dangerous ones are
+    # refused. Its program lives in its own directory (hermes-agent/), which an agent must not rewrite.
+    Harness("hermes", "hermes", "hermes", always_runs=True,
+            run=("chat", "-q", "{prompt}", "--oneshot", "--format", "stream-json", "{args}"), model=("-m", "{}"),
+            bypass=("--yolo",), state=("$HERMES_HOME|~/.hermes",),
+            guarded=("config.yaml", ".env", "SOUL.md", "memories", "skills", "plugins", "hooks", "cron",
+                     "hermes-agent"),
+            note="Hermes runs the commands its own check judges safe, with no sandbox of its own, and refuses the "
+                 "rest without asking; use --sandbox"),
+    Harness("cursor", "cursor-agent", "cursor",
+            run=("-p", "{prompt}", "--output-format", "json", "--trust", "{args}"), model=("--model", "{}"),
+            bypass=("--force", "--sandbox", "disabled"), strip=("--sandbox",),
+            runs=("--force", "--yolo", "-f"), state=("$CURSOR_CONFIG_DIR|~/.cursor", "~/.config/cursor"),
+            read=("~/.agents",),
+            guarded=("cli-config.json", "mcp.json", "hooks.json", "sandbox.json", "skills", "rules", "extensions",
+                     "cli.json"),
+            note="as shipped, Cursor's agent runs only the commands its allow-list or its own sandbox permits, and "
+                 "refuses the rest headless; use --sandbox"),
+    Harness("copilot", "copilot", "copilot",
+            run=("-p", "{prompt}", "--output-format", "json", "--no-ask-user", "{args}"), model=("--model", "{}"),
+            effort=("--effort", "{}"), efforts=CLAUDE_EFFORTS,
+            bypass=("--allow-all", "--no-sandbox"), strip=("--sandbox",),
+            runs=("--allow-all", "--yolo", "--allow-all-tools", "--allow-tool"),
+            state=("$COPILOT_HOME|~/.copilot",), read=("~/.agents",),
+            guarded=("settings.json", "mcp-config.json", "lsp-config.json", "permissions-config.json", "providers.json",
+                     "copilot-instructions.md", "instructions", "agents", "skills", "hooks", "extensions",
+                     "installed-plugins"),
+            note="as shipped, Copilot CLI agents run no command they were not allowed; use --sandbox"),
+    Harness("qwen", "qwen", "qwen",
+            run=("-p", "{prompt}", "--output-format", "json", "{args}"), model=("-m", "{}"),
+            bypass=("--approval-mode", "yolo"), strip=("--approval-mode",), runs=("yolo", "--yolo"),
+            state=("$QWEN_HOME|~/.qwen",),
+            guarded=("settings.json", ".env", "QWEN.md", "AGENTS.md", "extensions", "skills", "agents", "commands",
+                     "hooks"),
+            note="as shipped, Qwen Code decides with its own approval mode which commands run headless; use --sandbox"),
+    Harness("droid", "droid", "factory",
+            run=("exec", "-o", "json", "{args}", "{prompt}"), model=("-m", "{}"), effort=("-r", "{}"),
+            efforts=CLAUDE_EFFORTS, args=("--auto", "medium"), bypass=("--skip-permissions-unsafe",), strip=("--auto",),
+            runs=("high", "--skip-permissions-unsafe"), state=("~/.factory",),
+            guarded=("settings.json", "settings.local.json", "mcp.json", "hooks.json", "AGENTS.md", "specs", "skills",
+                     "droids", "commands"),
+            note="at `--auto medium` Droid stops at a command it rates riskier, and the task ends there; use "
+                 "--sandbox, or `[drive.droid] args = [\"--auto\", \"high\"]`"),
+    Harness("kimi", "kimi", "kimi", always_runs=True,
+            run=("-p", "{prompt}", "--output-format", "stream-json", "{args}"), model=("-m", "{}"),
+            state=("$KIMI_CODE_HOME|~/.kimi-code",), read=("~/.agents",),
+            guarded=("config.toml", "tui.toml", "mcp.json", "AGENTS.md", "skills", "plugins", "bin"),
+            note="Kimi Code " + UNCONFINED),
+    Harness("goose", "goose", "goose", always_runs=True, env={"GOOSE_MODE": "auto"},
+            run=("run", "--no-session", "--output-format", "json", "{args}", "-t", "{prompt}"), model=("--model", "{}"),
+            state=("~/.local/share/goose", "~/.local/state/goose"), read=("~/.config/goose", "~/.agents"),
+            note="Goose " + UNCONFINED),
+    Harness("amp", "amp", "amp", always_runs=True,
+            run=("-x", "{prompt}", "--stream-json", "{args}"), model=("--model", "{}"),
+            state=("~/.local/share/amp", "~/.cache/amp"), read=("~/.config/amp", "~/.config/agents", "~/.agents"),
+            note="Amp " + UNCONFINED),
+    # Crush keeps its state and pasted API keys in one file, and runs any `$(...)` in it when it starts: each
+    # agent gets a private copy of it.
+    Harness("crush", "crush", "crush", always_runs=True,
+            run=("run", "-q", "{args}", "{prompt}"), model=("-m", "{}"), effort=("--reasoning-effort", "{}"),
+            efforts=TO_HIGH, state=("~/.local/share/crush",), read=("~/.config/crush", "~/.agents"),
+            copies=("~/.local/share/crush/crush.json",), note="Crush " + UNCONFINED),
 )}
+
+ALIASES = {"claude-code": "claude", "claude_code": "claude", "antigravity": "agy", "antigravity-cli": "agy",
+           "gemini-cli": "gemini", "oh-my-pi": "omp", "hermes-agent": "hermes", "cursor-agent": "cursor",
+           "cursor-cli": "cursor", "copilot-cli": "copilot", "github-copilot": "copilot", "qwen-code": "qwen",
+           "factory": "droid", "kimi-code": "kimi", "kimi-cli": "kimi"}
 
 SCRIPTS = (".sh", ".bash", ".zsh", ".py", ".js", ".mjs", ".cjs", ".ts", ".rb", ".pl")
 
@@ -108,16 +205,16 @@ def harness(name=None, cmd=None) -> Harness:
         words = shlex.split(cmd) if isinstance(cmd, str) else list(cmd)
         if not any("{prompt}" in w for w in words):
             raise HamError("an agent command needs {prompt} where the task's prompt goes, e.g. "
-                           "--agent-cmd 'aider --yes-always --message {prompt}'")
+                           "--agent-cmd 'my-agent --yes --prompt {prompt}'")
         return Harness(name or "custom", words[0], os.environ.get("HAM_FAMILY") or Path(words[0]).name,
                        args=tuple(words[1:]), runs=("{prompt}",),
                        note="a command of your own runs exactly as given: whether it can run commands unattended "
                             "is up to its flags")
     name = (name or "claude").lower()
-    if name in ("claude-code", "claude_code"):
-        name = "claude"
-    if name in ("antigravity", "antigravity-cli"):
-        name = "agy"
+    name = ALIASES.get(name, name)
+    if name == "aider":
+        raise HamError("aider cannot run shell commands unattended (with --yes-always it declines every one), so it "
+                       "cannot run the evaluator or `ham check` that every task ends with")
     if name not in HARNESSES:
         raise HamError(f"unknown agent program {name!r}: one of {', '.join(HARNESSES)}, or --agent-cmd '<command "
                        "with {prompt}>'")
@@ -145,7 +242,7 @@ def can_run_commands(args, h: Harness | None = None) -> bool:
     settings allow it)."""
     h = h or HARNESSES["claude"]
     words = set(map(str, args))
-    return bool(words & set(h.runs)) or any(r in w for r in h.runs if r.startswith("{") for w in words)
+    return h.always_runs or bool(words & set(h.runs)) or any(r in w for r in h.runs if r.startswith("{") for w in words)
 
 
 UNATTENDED = ("as [drive] args stand, a task's agent may edit files but is refused every command it tries to run "
@@ -265,23 +362,16 @@ def sandbox(cwd, read=(), write=(), pins=(), config=None, h: Harness | None = No
 
 def command(h: Harness, base, args, prompt, model=None, effort=None, write=()) -> list:
     """The whole command line that runs one task headless."""
-    if h.name == "claude":
-        cmd = [*base, "-p", prompt, "--output-format", "json", *args]
-        return cmd + (["--model", model] if model else []) + (["--effort", effort] if effort else [])
-    if h.name == "codex":
-        cmd = [*base, "exec", "--json", "--skip-git-repo-check", *args]
-        for d in write:                         # its own sandbox: where else the task may write (the node's state)
-            cmd += ["--add-dir", str(d)]
-        cmd += (["-m", model] if model else []) + (["-c", f'model_reasoning_effort="{effort}"'] if effort else [])
-        return [*cmd, "--", prompt]
-    if h.name in ("agy", "gemini"):
-        cmd = [*base, "-p", prompt, "--output-format", "json", *args]
-        return cmd + (["--model", model] if model else []) + (["--effort", effort] if effort and h.name == "agy" else [])
-    if h.name == "opencode":
-        return [*base, "run", "--format", "json", *args] + (["--model", model] if model else []) + [prompt]
-    # a command of the member's own: the words as given, with the prompt (and model) put in their places
-    words = [w.replace("{prompt}", prompt).replace("{model}", model or "") for w in args]
-    return [*base, *(w for w in words if w)]
+    if h.name not in HARNESSES:     # a command of the member's own: the words as given, with the prompt put in
+        words = [w.replace("{prompt}", prompt).replace("{model}", model or "") for w in args]
+        return [*base, *(w for w in words if w)]
+    fill = lambda spec, value: [w.replace("{}", str(value)) for w in spec] if spec and value else []
+    flags = [*args, *(x for d in write if h.add_dir for x in (h.add_dir, str(d))),
+             *fill(h.model, model), *fill(h.effort, effort)]
+    out = list(base)
+    for w in h.run:
+        out += flags if w == "{args}" else [prompt] if w == "{prompt}" else [w]
+    return out
 
 
 def task_model(h: Harness, task) -> tuple[str | None, str | None]:
@@ -327,6 +417,7 @@ def run_task(ws, task, logs=None, box=None, stop=None, h: Harness | None = None,
     t0, limited = time.time(), None
     try:
         p = subprocess.Popen(cmd, cwd=ws.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                             env={**os.environ, **h.env} if h.env else None,
                              stdin=subprocess.DEVNULL,      # nothing to read: do not make the agent wait for it
                              start_new_session=True)        # its own group: ending it ends what it started
         while True:
@@ -376,11 +467,9 @@ def usage_limit(out, err, code, now=None) -> dict | None:
     (Claude Code reports `usage limit reached|<unix time>`), or half an hour from now."""
     now = now or time.time()
     failed = code != 0
-    try:
-        d = json.loads(out)
-        failed = failed or isinstance(d, dict) and (d.get("is_error") or d.get("status") in ("ERROR", "error"))
-    except ValueError:
-        pass
+    for e in events(out)[-1:]:          # the last report of the run says how it ended
+        failed = failed or bool(e.get("is_error") or str(e.get("status", "")).lower() == "error"
+                                or e.get("stopReason") == "error" or (e.get("metadata") or {}).get("status") == "error")
     if not failed:
         return None
     text = f"{out or ''}\n{err or ''}"
@@ -391,41 +480,48 @@ def usage_limit(out, err, code, now=None) -> dict | None:
     return {"until": until, "say": "taking no task until " + time.strftime("%H:%M", time.localtime(until))}
 
 
-def usage(stdout) -> str:
-    """What the agent's own report says it used, for the one-line summary. Nothing when it reports none. One
-    JSON object (Claude Code, Antigravity, Gemini CLI) or one event per line (Codex, OpenCode)."""
+def events(stdout) -> list:
+    """An agent's report as a list of JSON objects: one object, an array of them (Qwen Code), or one per line."""
     try:
         d = json.loads(stdout)
-        events = [d] if isinstance(d, dict) else []
+        return [d] if isinstance(d, dict) else [e for e in d if isinstance(e, dict)] if isinstance(d, list) else []
     except (ValueError, TypeError):
-        events = []
+        out = []
         for line in (stdout or "").splitlines():
             try:
                 e = json.loads(line)
             except ValueError:
                 continue
             if isinstance(e, dict):
-                events.append(e)
-    if not events:
+                out.append(e)
+        return out
+
+
+def _num(x) -> float:
+    return x if isinstance(x, (int, float)) and not isinstance(x, bool) else 0
+
+
+def usage(stdout) -> str:
+    """What the agent's own report says it used, for the one-line summary. Nothing when it reports none. Each
+    program says it differently: Claude Code a cost, Codex tokens per turn, pi usage per message, Goose a
+    `metadata` total, Hermes a `tokens` total on its result."""
+    evs = events(stdout)
+    if not evs:
         return ""
-    d = events[0] if len(events) == 1 else {}
-    parts = []
-    if d.get("num_turns"):
-        parts.append(f"{d['num_turns']} turns")
-    if d.get("total_cost_usd"):
-        parts.append(f"${d['total_cost_usd']:.2f}")
+    turns = max((_num(e.get("num_turns")) for e in evs), default=0)
+    cost = sum(_num(e.get("total_cost_usd")) for e in evs)
     tokens = 0
-    if not d.get("total_cost_usd"):     # Antigravity's `usage`, Codex's `turn.completed`, OpenCode's step parts
-        for e in events:
-            part = e.get("part") if isinstance(e.get("part"), dict) else {}
-            u = e.get("usage") if isinstance(e.get("usage"), dict) else part.get("tokens")
-            if isinstance(u, dict):
-                tokens += int(u.get("total_tokens") or 0) or sum(
-                    int(u.get(k) or 0) for k in ("input_tokens", "output_tokens", "input", "output")
-                    if isinstance(u.get(k), (int, float)))
-    if tokens:
-        parts.append(f"{tokens} tokens")
-    refused = len(d.get("permission_denials") or [])
-    if refused:
-        parts.append(f"{refused} call(s) refused for lack of permission")
+    for e in evs:
+        holders = [e, e.get("message"), e.get("part"), e.get("metadata")]
+        for h in [x for x in holders if isinstance(x, dict)]:
+            for u in (h.get("usage"), h.get("tokens"), h if h is e.get("metadata") else None):
+                if not isinstance(u, dict):
+                    continue
+                cost += _num(u.get("cost_usd")) + (_num((u.get("cost") or {}).get("total")) if isinstance(u.get("cost"), dict) else 0)
+                tokens += _num(u.get("total_tokens")) or _num(u.get("totalTokens")) or _num(u.get("total")) or sum(
+                    _num(u.get(k)) for k in ("input_tokens", "output_tokens", "input", "output"))
+    refused = len(evs[-1].get("permission_denials") or []) if len(evs) == 1 else 0
+    parts = ([f"{int(turns)} turns"] if turns else []) + ([f"${cost:.2f}"] if cost else []) \
+        + ([f"{int(tokens)} tokens"] if tokens and not cost else []) \
+        + ([f"{refused} call(s) refused for lack of permission"] if refused else [])
     return ", " + ", ".join(parts) if parts else ""

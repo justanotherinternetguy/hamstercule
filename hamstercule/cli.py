@@ -26,8 +26,9 @@ Give this file to your agent, or follow it yourself. It takes about ten minutes.
        claude plugin install hamstercule@hamstercule
 
 3. In your clone of the project, join (this checks your setup against the hub's and registers you). Add
-   `--harness codex`, `--harness agy` (Antigravity), `--harness gemini` or `--harness opencode` if that is the
-   agent you use; Claude Code is the default, and `--agent-cmd '<command with {{prompt}}>'` runs any other:
+   `--harness <program>` if Claude Code (the default) is not the agent you use: codex, agy (Antigravity), gemini,
+   opencode, pi, omp, hermes, cursor, copilot, qwen, droid, kimi, goose, amp or crush. `--agent-cmd '<command with
+   {{prompt}}>'` runs any other:
 
        {join}
 
@@ -902,9 +903,10 @@ def main(argv=None) -> int:
 
     def harness_flags(p):
         p.add_argument("--harness", metavar="PROGRAM", help="the agent program that does the tasks: claude (default), "
-                       "codex, agy (Antigravity), gemini or opencode")
+                       "codex, agy (Antigravity), gemini, opencode, pi, omp, hermes, cursor, copilot, qwen, droid, "
+                       "kimi, goose, amp or crush")
         p.add_argument("--agent-cmd", metavar="COMMAND", help="any other agent program, as a command with {prompt} "
-                       "where the task's prompt goes, e.g. 'aider --yes-always --message {prompt}'")
+                       "where the task's prompt goes, e.g. 'my-agent --yes --prompt {prompt}'")
 
     def sandbox_flags(p):
         p.add_argument("--sandbox", action="store_true",

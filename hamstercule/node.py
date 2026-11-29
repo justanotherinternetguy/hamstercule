@@ -37,7 +37,8 @@ def find_node(start=None) -> Path:
 MUTABLE = ("seq", "outbox", "leases")
 TASK = re.compile(r"[A-Za-z0-9]+(\.[A-Za-z0-9]+){0,3}")       # a task id, safe as a directory and a ref name
 HEX40 = re.compile(r"[0-9a-f]{40}")
-LITTER = ("__pycache__/**", "*.pyc", ".pytest_cache/**", ".DS_Store")      # never part of a change
+LITTER = ("__pycache__/**", "*.pyc", ".pytest_cache/**", ".DS_Store",       # never part of a change
+          ".crush/**")                  # an agent program's own records, kept in the worktree
 
 
 class Refused(HamError):
