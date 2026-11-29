@@ -1113,6 +1113,8 @@ class ServedCode(unittest.TestCase):
         with urllib.request.urlopen(f"{url}/join.sh", timeout=10) as r:     # the one line's script: no key needed
             script = r.read().decode()
         self.assertIn(f"ham\" join {url} \"$@\"", script)
+        self.assertIn("install.sh", script)                             # one way to install, the same for everyone
+        self.assertIn("sh -s -- --quiet", script)
         self.assertNotIn(password, script)
 
         agents = {}

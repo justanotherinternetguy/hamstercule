@@ -3,6 +3,7 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/justanotherinternetguy/hamstercule/main/install.sh | sh
 #   sh install.sh            # from a clone you already have: that clone is the one linked
+#   sh install.sh --quiet    # only the install itself (what a run's join.sh does before `ham join`)
 #
 # Hamstercule is plain Python (standard library only), so installing it is a clone and a link: the clone in
 # $HAM_HOME (default ~/hamstercule), `ham` linked into $HAM_BIN_DIR (default ~/.local/bin). Running it again updates
@@ -12,6 +13,13 @@ set -eu
 REPO=${HAM_REPO:-https://github.com/justanotherinternetguy/hamstercule}
 HOME_DIR=${HAM_HOME:-$HOME/hamstercule}
 BIN_DIR=${HAM_BIN_DIR:-$HOME/.local/bin}
+QUIET=""
+for arg in "$@"; do
+  case "$arg" in
+    --quiet) QUIET=1 ;;
+    *) printf 'install.sh: unknown option %s (it takes only --quiet)\n' "$arg" >&2; exit 2 ;;
+  esac
+done
 
 say() { printf '%s\n' "$*"; }
 fail() { printf 'install.sh: %s\n' "$*" >&2; exit 1; }
@@ -61,6 +69,8 @@ case ":$PATH:" in
     fi
     ;;
 esac
+
+[ -z "$QUIET" ] || exit 0
 
 # What else this machine has, for each way of taking part. Nothing here is required to install.
 have() { command -v "$1" >/dev/null 2>&1; }

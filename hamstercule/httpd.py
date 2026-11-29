@@ -21,23 +21,18 @@ from .hub import CODE, Turn
 from .ws import HamError
 
 
+INSTALL_SH = "https://raw.githubusercontent.com/justanotherinternetguy/hamstercule/main/install.sh"
 JOIN_SH = """#!/bin/sh
-# Join the Hamstercule run served at {url}: installs (or updates) Hamstercule in ~/hamstercule, puts `ham` on your
-# PATH, then runs `ham join`, which logs in with the run's password, gets the project from the hub and sets up your
-# agent program. Pass the password: curl -fsS {url}/join.sh | sh -s -- --password <password>
+# Join the Hamstercule run served at {url}: installs (or updates) Hamstercule with its install.sh, which keeps it in
+# ~/hamstercule and links `ham` into ~/.local/bin, then runs `ham join`, which logs in with the run's password, gets
+# the project from the hub and sets up your agent program.
+#   curl -fsS {url}/join.sh | sh -s -- --password <password>
+# HAM_INSTALL_URL fetches install.sh from elsewhere (a mirror, or a file:// path); HAM_HOME and HAM_BIN_DIR are its own.
 set -e
-command -v git >/dev/null 2>&1 || {{ echo "Hamstercule needs git: install it, then run this again" >&2; exit 1; }}
-python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null || {{
-  echo "Hamstercule needs Python 3.11 or newer" >&2; exit 1; }}
-if [ -d "$HOME/hamstercule/.git" ]; then
-  git -C "$HOME/hamstercule" pull -q --ff-only || echo "note: could not update ~/hamstercule; using it as it is" >&2
-else
-  git clone -q https://github.com/justanotherinternetguy/hamstercule "$HOME/hamstercule"
-fi
-mkdir -p "$HOME/.local/bin"
-ln -sf "$HOME/hamstercule/bin/ham" "$HOME/.local/bin/ham"
-case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) echo "note: add ~/.local/bin to your PATH to type ham" >&2 ;; esac
-exec "$HOME/hamstercule/bin/ham" join {url} "$@"
+from="${{HAM_INSTALL_URL:-{install}}}"
+installer=$(curl -fsSL "$from") || {{ echo "could not fetch Hamstercule's install.sh from $from" >&2; exit 1; }}
+printf '%s\\n' "$installer" | sh -s -- --quiet     # downloaded whole first: a cut-off download never runs
+exec "${{HAM_HOME:-$HOME/hamstercule}}/bin/ham" join {url} "$@"
 """
 
 MAX_BODY = 1_000_000
@@ -269,7 +264,7 @@ def make_handler(hub):
             try:
                 if url.path.endswith("/join.sh"):           # no secret in it: the password is the joiner's to give
                     base = (hub.team() or {}).get("url") or f"http://{self.headers.get('Host', '')}"
-                    return self.reply(200, JOIN_SH.format(url=base.rstrip("/")), "text/x-shellscript; charset=utf-8")
+                    return self.reply(200, JOIN_SH.format(url=base.rstrip("/"), install=INSTALL_SH), "text/x-shellscript; charset=utf-8")
                 if api is None:
                     return self.page(url)
                 if api.startswith("/mcp"):
