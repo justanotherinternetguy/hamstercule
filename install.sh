@@ -13,6 +13,7 @@
 # Hamstercule is plain Python (standard library only), so installing it is a clone and a link: the clone in
 # $HAM_HOME (default ~/hamstercule), `ham` linked into $HAM_BIN_DIR (default ~/.local/bin). Running it again updates
 # the clone. It installs no system packages and edits no shell files; it says what is missing and how to add it.
+# HAM_PYTHON names the Python to use (default python3), here and every time `ham` runs.
 set -eu
 
 REPO=${HAM_REPO:-https://github.com/justanotherinternetguy/hamstercule}
@@ -36,21 +37,29 @@ else
 fi
 
 say() { printf '%s\n' "$*"; }
+q() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }     # one word for a shell, as printed
 fail() { printf 'install.sh: %s\n' "$*" >&2; exit 1; }
 stop_here() { printf '\n%s\n\nThen run the same line again: it carries on from here.\n' "$*" >&2; exit 1; }
 
 command -v git >/dev/null 2>&1 || fail "Hamstercule needs git: install it, then run this again"
-command -v python3 >/dev/null 2>&1 || fail "Hamstercule needs Python 3.11 or newer (python3): install it, then run this again"
-python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null ||
-  fail "Hamstercule needs Python 3.11 or newer; python3 here is $(python3 -c 'import platform; print(platform.python_version())' 2>/dev/null || echo 'one that does not run')"
+PY=${HAM_PYTHON:-python3}
+command -v "$PY" >/dev/null 2>&1 || fail "Hamstercule needs Python 3.11 or newer ($PY): install it, then run this again"
+"$PY" -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null ||
+  fail "Hamstercule needs Python 3.11 or newer; $PY here is $("$PY" -c 'import platform; print(platform.python_version())' 2>/dev/null || echo 'one that does not run')"
 
 if [ -n "$JOIN" ]; then
   case "$HUB" in
     http://*|https://*) ;;
     *) fail "usage: … | sh -s -- join <hub address> --invite <code> (the line the run's owner sent you)" ;;
   esac
-  case "$HUB" in
-    *.ts.net*)                  # a hub on Tailscale: this machine must be on it, and the hub shared with you
+  command -v curl >/dev/null 2>&1 || fail "joining needs curl: install it, then run this again"
+  host=${HUB#*://}              # the host alone: a path or a query naming .ts.net does not make a hub Tailscale's
+  host=${host%%/*}
+  host=${host%%\?*}
+  host=${host##*@}
+  host=${host%%:*}
+  case "$host" in
+    *.ts.net|*.ts.net.)         # a hub on Tailscale: this machine must be on it, and the hub shared with you
       ts=$(command -v tailscale || true)
       [ -n "$ts" ] || [ ! -x /Applications/Tailscale.app/Contents/MacOS/Tailscale ] ||
         ts=/Applications/Tailscale.app/Contents/MacOS/Tailscale
@@ -59,7 +68,7 @@ if [ -n "$JOIN" ]; then
 and sign in to it (any account: Google, GitHub, Microsoft, ...)."
       "$ts" status >/dev/null 2>&1 || stop_here "Step 1 of 3: Tailscale is installed but not running or not signed in. Open the Tailscale
 app and sign in, or run: sudo tailscale up"
-      me=$("$ts" status --json 2>/dev/null | python3 -c 'import json,sys
+      me=$("$ts" status --json 2>/dev/null | "$PY" -c 'import json,sys
 d = json.load(sys.stdin); print(((d.get("User") or {}).get(str((d.get("Self") or {}).get("UserID", ""))) or {}).get("LoginName", ""))' 2>/dev/null || true)
       code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "${HUB%/}/join.sh" || true)
       [ "$code" = 200 ] || stop_here "Step 2 of 3: this machine is on Tailscale${me:+ as $me}, but cannot reach the hub yet.
@@ -72,7 +81,7 @@ fi
 # Run as a file from inside a clone: link that clone, and leave updating it to its owner.
 here=""
 case "$0" in
-  */install.sh|install.sh) here=$(cd "$(dirname "$0")" && pwd -P) ;;
+  */install.sh|install.sh) here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P) ;;
 esac
 if [ -n "$here" ] && [ -f "$here/bin/ham" ] && [ -d "$here/hamstercule" ]; then
   HOME_DIR=$here
@@ -103,9 +112,9 @@ case ":$PATH:" in
     esac
     if [ -n "$rc" ]; then
       say "note: $BIN_DIR is not on your PATH. Add it, then open a new shell:"
-      say "  echo 'export PATH=\"$BIN_DIR:\$PATH\"' >> $rc"
+      say "  echo $(q "export PATH=\"$BIN_DIR:\$PATH\"") >> $(q "$rc")"
     else
-      say "note: $BIN_DIR is not on your PATH. Add it: fish_add_path $BIN_DIR"
+      say "note: $BIN_DIR is not on your PATH. Add it: fish_add_path $(q "$BIN_DIR")"
     fi
     ;;
 esac
@@ -119,8 +128,11 @@ fi
 # What else this machine has, for each way of taking part. Nothing here is required to install.
 have() { command -v "$1" >/dev/null 2>&1; }
 agents=""
+others=""
 for p in claude codex agy gemini opencode cursor-agent copilot pi omp hermes qwen droid kimi goose amp crush; do
-  have "$p" && agents="$agents $p"
+  have "$p" || continue
+  agents="$agents $p"
+  [ "$p" = claude ] || others="$others $p"
 done
 say ""
 if [ -n "$agents" ]; then
@@ -129,11 +141,17 @@ else
   say "no agent program here (Claude Code, Codex, ...): enough for a hub, which runs no model; a member needs one"
 fi
 missing=""
-for t in bwrap gh tailscale; do
+tools="gh tailscale"
+[ "$(uname -s)" != Linux ] || tools="bwrap $tools"      # bubblewrap is Linux only: no use telling a Mac it is missing
+for t in $tools; do
   have "$t" || missing="$missing $t"
 done
-[ -z "$missing" ] || say "not installed:$missing  (a hub uses bwrap to sandbox checks, gh for GitHub, tailscale to be reached;
-  members use bwrap for \`ham agent --sandbox\`)"
+case "$tools" in
+  bwrap*) why="a hub uses bwrap to sandbox checks, gh for GitHub, tailscale to be reached;
+  members use bwrap for \`ham agent --sandbox\`" ;;
+  *) why="a hub uses gh for GitHub and tailscale to be reached" ;;
+esac
+[ -z "$missing" ] || say "not installed:$missing  ($why)"
 
 say ""
 say "next:"
@@ -143,4 +161,4 @@ say "  one machine:    cd <project> && ham adopt"
 case "$agents" in
   *claude*) say "  Claude Code:    claude plugin marketplace add justanotherinternetguy/hamstercule && claude plugin install hamstercule@hamstercule" ;;
 esac
-[ -z "$agents" ] || say "  other programs: ham skills install && ham hooks install"
+[ -z "$others" ] || say "  other programs: ham skills install && ham hooks install"
