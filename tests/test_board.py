@@ -6,6 +6,7 @@ import tempfile
 import threading
 import time
 import unittest
+import unittest.mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -14,6 +15,7 @@ sys.path.insert(0, str(HERE))
 
 import fake_agent  # noqa: E402
 from hamstercule import board, engine, library, messages, metrics  # noqa: E402
+from hamstercule.gitio import IDENT, git  # noqa: E402
 from hamstercule.ws import HamError, Workspace  # noqa: E402
 from test_team import Team, sh  # noqa: E402
 
@@ -890,6 +892,266 @@ class Board(unittest.TestCase):
         self.assertIn("nothing new", ham(root, "inbox"))               # the person's own notes are not news to them
 
 
+class Hub:
+    """Just enough of a hub for board.work: a workspace, its repository, and a check runner to count."""
+
+    def __init__(self, ws, ok=lambda tree: True, during=None):
+        self.ws, self.root, self.runs = ws, ws.root, []
+        self.scan = lambda *a, **k: ([], [])
+        self.ok, self.during = ok, during
+
+    def check_runner(self, hub, name, commit):
+        self.runs.append(commit)
+        if self.during:
+            self.during()
+        files = sh(self.root, "ls-tree", "--name-only", commit).split()
+        return {"name": name, "cmd": "python3 check.py", "commit": commit, "ok": self.ok(files)}
+
+
+class Repairs(unittest.TestCase):
+    """What an agent hands in, however odd, and whatever people do meanwhile, never stalls the board or lands
+    something nobody accepted."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: subprocess.run(["rm", "-rf", str(self.tmp)]))
+        self.ws, _ = board_project(self.tmp, board={"triage": False, "review": "unchecked"})
+        self.st = board.load(self.ws)
+
+    def hand_in(self, item_id, part="do", node="alice", write=None):
+        rec = self.st["tasks"][f"{item_id}.{part}"]
+        if write is not None:
+            path = self.ws.abs(rec["files"][0])
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(write if isinstance(write, str) else json.dumps(write))
+        rec.update(state="submitted", node=node, sub=None, base=None)
+        return rec
+
+    def changes(self, *files):
+        """One commit per (name, text) on the project's head, as a node would hand them in."""
+        root = self.ws.root
+        sh(root, "update-ref", board.MAIN, "HEAD")
+        base, out = sh(root, "rev-parse", "HEAD"), []
+        for name, text in files:
+            env = {"GIT_INDEX_FILE": str(self.tmp / "idx"), **IDENT}
+            git(root, "read-tree", base, env=env)
+            blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=root, input=text.encode(),
+                                  capture_output=True).stdout.decode().strip()
+            git(root, "update-index", "--add", "--cacheinfo", f"100644,{blob},{name}", env=env)
+            out.append(git(root, "commit-tree", git(root, "write-tree", env=env), "-p", base, "-m", name, env=IDENT))
+        return base, out
+
+    def test_a_review_asked_for_again_writes_a_file_of_its_own_and_is_not_a_retry(self):
+        ws, st = self.ws, self.st
+        a = board.post(ws, st, "Add mul", "add mul", "do", None, (), "human", True, 0)
+        st["items"][a].update(state="review", attempt=1, sub="x", base="y", by="alice", pushers=["alice"])
+        board.step(ws, st, 1)
+        accept = {"verdict": "accept", "summary": "fine", "checks": [{"what": "ran", "result": "pass"}],
+                  "objections": [], "confirmed": [], "refuted": []}
+        first = self.hand_in(a, "review", "bob", accept)["files"][0]
+        board.step(ws, st, 2)
+        self.assertEqual(st["items"][a]["state"], "integrating")
+        st["items"][a]["state"] = "review"          # the branch moved under it: reviewed again
+        board.step(ws, st, 3)
+        rec = st["tasks"][f"{a}.review"]
+        self.assertNotEqual(rec["files"][0], first)
+        self.assertEqual((rec["try"], rec["expiries"]), (1, 0))
+        self.hand_in(a, "review", "carol")          # whose agent wrote nothing: the earlier accept is not theirs
+        board.step(ws, st, 4)
+        self.assertEqual((st["items"][a]["state"], len(st["items"][a]["reviews"])), ("review", 1))
+        self.assertIn("missing file", st["tasks"][f"{a}.review"]["errors"][0])
+
+    def test_an_earlier_attempts_report_is_put_aside_and_not_taken_for_this_ones(self):
+        ws, st = self.ws, self.st
+        q = board.post(ws, st, "Why is add slow", "find out", "research", None, (), "human", True, 0)
+        board.step(ws, st, 1)
+        old = "An answer. " * 40
+        self.hand_in(q, write=old)
+        board.step(ws, st, 2)
+        st["items"][q].update(state="open", why=["the reviewer (bob) rejected it: wrong"])
+        board.step(ws, st, 3)
+        self.assertFalse(ws.p("board", q, "report.md").exists())
+        self.assertEqual(ws.p("board", q, "report.1.md").read_text(), old)
+        self.assertIn("report.1.md", ws.p("prompts", f"{q}.do.md").read_text())
+        self.hand_in(q)                             # this attempt's agent wrote nothing: the old answer is not it
+        board.step(ws, st, 4)
+        self.assertIn("missing file", st["tasks"][f"{q}.do"]["errors"][0])
+
+    def test_an_odd_entry_from_an_agent_is_refused_and_the_board_goes_on(self):
+        ws, st = self.ws, self.st
+        sc = board.post(ws, st, "Look for what is new", "", "scout", None, (), "hub", True, 0)
+        board.step(ws, st, 1)
+        find = {"title": "A thing", "kind": "idea", "summary": "x" * 60, "links": ["https://example.com/a"]}
+        out = {"searched": ["rsrc x search foo: 3"], "finds": [{**find, "tags": None}]}
+        self.hand_in(sc, write=out)
+        board.step(ws, st, 2)
+        self.assertIn("finds[0].tags: a list of strings", st["tasks"][f"{sc}.do"]["errors"][0])
+        # and should something odd get past the checks, that one entry is refused with its reason
+        t = board.task(ws, st, f"{sc}.do")
+        ws.write_json(t.outputs["finds"], {"searched": ["x"], "finds": [{**find, "tags": 7},
+                                                                         {**find, "title": "B", "links": ["https://b.org"]}]})
+        board.apply_scout(ws, st, sc, st["items"][sc], {"node": "alice"}, t, 3)
+        self.assertEqual(len(st["items"][sc]["made"]), 1)
+        self.assertTrue(any(m["kind"] == "refused" and "A thing" in m["text"] for m in messages.read(ws, sc)))
+        tri = board.post(ws, st, "Turn what was shared into tasks", "", "triage", None, (), "hub", True, 0)
+        board.step(ws, st, 4)
+        self.hand_in(tri, write={"tasks": [{"title": "x", "after": [{"id": "T001"}]}]})
+        board.step(ws, st, 5)
+        self.assertIn("after: a list of task ids", st["tasks"][f"{tri}.do"]["errors"][0])
+        self.assertIn("## This is a retry", ws.p("prompts", f"{tri}.do.md").read_text())    # it is told why
+        st["tasks"][f"{tri}.do"].update(state="submitted")
+        st["items"][sc]["state"] = "open"   # an item whose step raises is named, and nothing is half-applied
+        with unittest.mock.patch.object(board, "task", side_effect=TypeError("boom")):
+            with self.assertRaisesRegex(HamError, f"task {sc}: TypeError: boom"):
+                board.step(ws, st, 6)
+
+    def test_a_retry_during_rework_shows_what_was_wrong(self):
+        ws, st = self.ws, self.st
+        a = board.post(ws, st, "Add mul", "please add mul", "research", None, (), "human", True, 0)
+        board.step(ws, st, 1)
+        st["items"][a]["why"] = ["the reviewer rejected it: wrong"]
+        self.hand_in(a)                             # no report.md
+        board.step(ws, st, 2)
+        text = ws.p("prompts", f"{a}.do.md").read_text()
+        self.assertIn("## This is a retry", text)
+        self.assertIn("missing file", text)
+
+    def test_a_task_waiting_on_one_that_will_never_land_asks_a_person(self):
+        ws, st = self.ws, self.st
+        a = board.post(ws, st, "First thing", "x", "research", None, (), "human", True, 0)
+        b = board.post(ws, st, "Second thing", "y", "research", None, (a,), "human", True, 0)
+        board.cancel(ws, st, a)
+        board.step(ws, st, 1)
+        self.assertEqual(st["items"][b]["state"], "input-required")
+        self.assertIn(f"waits for {a}, which will not land (canceled)", messages.read(ws, b)[-1]["text"])
+        board.reopen(ws, st, a)                     # the person tries that one again: this one waits for it
+        board.step(ws, st, 2)
+        self.assertEqual(st["items"][b]["state"], "open")
+        self.assertNotIn(f"{b}.do", st["tasks"])
+        board.cancel(ws, st, a)
+        board.step(ws, st, 3)
+        board.answer(ws, st, b, "go ahead without it", "human", 4)
+        board.step(ws, st, 5)                       # or says go ahead without it
+        self.assertEqual((st["items"][b]["state"], st["tasks"][f"{b}.do"]["state"]), ("open", "open"))
+
+    def test_scopes_keep_their_dots_and_never_leave_the_repository(self):
+        self.assertEqual(board.norm_scope([".github/workflows/", "./src//x", "../secrets", "a/../../b", ".env", "/abs"]),
+                         [".github/workflows", "src/x", ".env", "abs"])
+
+    def test_proposals_waiting_for_a_person_are_capped(self):
+        ws, st = self.ws, self.st
+        ws.cfg["board"]["max_proposed"] = 2
+        for i in range(2):
+            board.post(ws, st, f"idea {i}", "x", "do", None, (), "bob", False, 0)
+        with self.assertRaisesRegex(HamError, "already wait for a person"):
+            board.post(ws, st, "idea 3", "x", "do", None, (), "bob", False, 0)
+        board.post(ws, st, "a person's own", "x", "do", None, (), "human", True, 0)     # approved: not capped
+
+    def test_a_triage_that_made_nothing_waits_longer_before_the_next(self):
+        ws, st = self.ws, self.st
+        ws.cfg["board"]["triage"] = True
+        library.share(ws, "idea", "an idea", summary="something somebody shared", by="sam", now=50)
+        st["triaged"], half = 100, ws.cfg["board"]["triage_minutes"] * 60
+        self.assertTrue(board.triage_due(ws, st, 101 + half))
+        tri = board.post(ws, st, "Turn what was shared into tasks", "", "triage", None, (), "hub", True, 0)
+        board.step(ws, st, 102)
+        self.hand_in(tri, write={"tasks": [], "notes": "nothing in it is ready to be a task"})
+        board.step(ws, st, 103)
+        self.assertEqual(st["items"][tri]["state"], "completed")
+        self.assertFalse(board.triage_due(ws, st, 101 + half + 60))
+        self.assertTrue(board.triage_due(ws, st, 101 + 2 * half + 60))
+        library.share(ws, "idea", "another", summary="something new", by="sam", now=200)
+        self.assertTrue(board.triage_due(ws, st, 201))          # something new: at once
+        self.assertNotIn("triage_every", st)
+
+    def test_the_merge_queue_halves_a_failing_batch_instead_of_rerunning_it(self):
+        ws = self.ws
+        base, subs = self.changes(("A.md", "a\n"), ("B.md", "b\n"), ("BROKEN", "x\n"), ("D.md", "d\n"))
+        with ws.lock():
+            st = board.load(ws)
+            ids = [board.post(ws, st, f"change {i}", "x", "do", "tests", (), "human", True, 0) for i in range(4)]
+            for item_id, sub in zip(ids, subs):
+                st["items"][item_id].update(state="checking", attempt=1, sub=sub, base=base, by="alice")
+            board.save(ws, st)
+        hub = Hub(ws, ok=lambda files: "BROKEN" not in files)
+        board.work(hub, 100)
+        st = board.load(ws)
+        self.assertEqual([st["items"][i]["state"] for i in ids], ["completed", "completed", "open", "completed"])
+        self.assertLessEqual(len(hub.runs), 4)      # it used to be 9: a combined run after each single one
+        self.assertEqual(st["items"][ids[2]]["bounces"], 1)     # the failed check counts
+        files = sh(ws.root, "ls-tree", "--name-only", board.MAIN).split()
+        self.assertEqual([f in files for f in ("A.md", "B.md", "BROKEN", "D.md")], [True, True, False, True])
+
+    def test_a_task_canceled_while_it_is_checked_stays_off_the_branch(self):
+        ws = self.ws
+        base, subs = self.changes(("calc.py", CALC + MUL), ("NOTES.md", "notes\n"))
+        with ws.lock():
+            st = board.load(ws)
+            a, b = (board.post(ws, st, t, "x", "do", "tests", (), "human", True, 0) for t in ("mul", "notes"))
+            for item_id, sub in ((a, subs[0]), (b, subs[1])):
+                st["items"][item_id].update(state="checking", attempt=1, sub=sub, base=base, by="alice")
+            board.save(ws, st)
+
+        def cancel():
+            with ws.lock():
+                st = board.load(ws)
+                if st["items"][a]["state"] == "checking":
+                    board.cancel(ws, st, a)
+                    board.save(ws, st)
+        board.work(Hub(ws, during=cancel), 100)
+        st = board.load(ws)
+        self.assertEqual((st["items"][a]["state"], st["items"][b]["state"]), ("canceled", "completed"))
+        self.assertNotIn("mul", sh(ws.root, "show", f"{board.MAIN}:calc.py"))
+        # and one that lands before the cancel is recorded is completed all the same: ham/main has it
+        item = {"state": "canceled", "sub": "s"}
+        board.record(Hub(ws), ws, st, a, item, {"state": "integrating", "sub": "s"},
+                     {"state": "completed", "landed": "abc", "cand": "abc", "main_at": "m"}, 5)
+        self.assertEqual(item["state"], "completed")
+
+    def test_a_change_that_is_already_on_the_branch_is_done_and_one_that_changes_nothing_counts(self):
+        ws = self.ws
+        base, (sub,) = self.changes(("NOTES.md", "notes\n"))
+        sh(ws.root, "update-ref", board.MAIN, sub)          # somebody else landed the same thing
+        with ws.lock():
+            st = board.load(ws)
+            a = board.post(ws, st, "notes", "x", "do", "tests", (), "human", True, 0)
+            st["items"][a].update(state="checking", attempt=1, sub=sub, base=base, by="alice")
+            board.save(ws, st)
+        board.work(Hub(ws), 100)
+        self.assertEqual(board.load(ws)["items"][a]["state"], "completed")
+        st = board.load(ws)
+        b = board.post(ws, st, "nothing", "x", "do", "tests", (), "human", True, 0)
+        item = st["items"][b]
+        for n in range(ws.cfg["board"]["max_rework"]):
+            item["state"] = "checking"
+            board.record(Hub(ws), ws, st, b, item, dict(item), {"state": "open", "merge": "nothing",
+                                                                 "why": ["the submission changes nothing"]}, n)
+        self.assertEqual(item["state"], "input-required")
+        c = board.post(ws, st, "conflicts", "x", "do", "tests", (), "human", True, 0)
+        item = st["items"][c]
+        for n in range(2):
+            item["state"] = "checking"
+            board.record(Hub(ws), ws, st, c, item, dict(item), {"state": "open", "merge": "conflict",
+                                                                 "why": ["conflicts in calc.py"]}, n)
+        self.assertEqual(item.get("bounces"), 1)    # the first conflict is the branch's doing, the second is not
+
+    def test_notes_are_numbered_without_reading_the_thread_again(self):
+        ws = self.ws
+        ids = [messages.append(ws, "T001", "hub", "note", f"n{i}", i)["id"] for i in range(3)]
+        self.assertEqual(ids, ["T001#1", "T001#2", "T001#3"])
+        ws.append_jsonl(messages.path(ws, "T001"), {"id": "T001#4", "from": "x", "kind": "note", "text": "", "t": 9})
+        self.assertEqual(messages.append(ws, "T001", "hub", "note", "n", 10)["id"], "T001#5")     # written elsewhere
+
+    def test_recall_counts_an_entrys_words_once_and_again_when_it_changes(self):
+        ws = self.ws
+        k = library.share(ws, "paper", "a paper", text="nothing about it yet", summary="a paper", by="sam")["id"]
+        self.assertEqual(library.recall(ws, "zeppelin"), [])
+        library.path(ws, k, "md").write_text("all about the zeppelin and its zeppelin hangar")
+        found = library.recall(ws, "zeppelin")
+        self.assertEqual(found[0]["id"], k)
+        self.assertIn("zeppelin", found[0]["excerpts"][0]["text"])
+
+
 class Policy(unittest.TestCase):
     def test_a_task_text_is_data_in_the_prompt(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -905,6 +1167,68 @@ class Policy(unittest.TestCase):
             self.assertNotIn("{{", text)
             with self.assertRaises(HamError):
                 t.post("", body="no title")
+
+
+class StandingAgent(unittest.TestCase):
+    """`ham agent --parallel N` against a real hub."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def serve(self, t, parallel, agent, release):
+        alice, stop = t.nodes["alice"], threading.Event()
+        wait = alice.idle
+        alice.idle = lambda s: wait(min(s, 2))      # a shorter long-poll: the test ends soon after it stops
+        th = threading.Thread(target=alice.serve, daemon=True,
+                              kwargs={"parallel": parallel, "agent": agent, "out": lambda *a: None, "stop": stop})
+        th.start()
+        self.addCleanup(th.join, 40)
+        self.addCleanup(stop.set)
+        self.addCleanup(release.set)                # first: the agents end, then the node
+
+    def test_a_slot_that_frees_up_is_filled_while_the_other_agent_still_works(self):
+        t = BoardTeam(self.tmp.name)
+        self.addCleanup(t.close)
+        for i in range(4):
+            t.post(f"explain thing {i}", kind="research")
+        t.hub.handle([])
+        starts, release = [], threading.Event()
+
+        def agent(task):
+            starts.append(task["id"])
+            if task["id"] != starts[0]:     # the first is done at once (and handed back); the rest keep working
+                release.wait(30)
+            return "x"
+        self.serve(t, 2, agent, release)
+        deadline = time.time() + 20
+        while len(starts) < 4 and time.time() < deadline:
+            time.sleep(0.1)
+        self.assertGreaterEqual(len(starts), 4)     # the first twice (it is tried again), then one beside the second
+
+    def test_tasks_the_hub_holds_back_are_not_asked_for_again_and_again(self):
+        t = BoardTeam(self.tmp.name)
+        self.addCleanup(t.close)
+        t.hub.ws.cfg["team"]["max_leases"] = 2      # alice may hold two; a third stays open on the list
+        for i in range(3):
+            t.post(f"explain thing {i}", kind="research")
+        t.hub.handle([])
+        starts, release, wants, real = [], threading.Event(), [], t.hub.handle
+        t.hub.handle = lambda envs, *a, **k: (wants.extend(e for e in envs if e.get("type") == "want"),
+                                              real(envs, *a, **k))[1]
+
+        def agent(task):
+            starts.append(task["id"])
+            release.wait(30)
+            return "x"
+        self.serve(t, 3, agent, release)
+        deadline = time.time() + 20
+        while len(starts) < 2 and time.time() < deadline:
+            time.sleep(0.1)
+        self.assertEqual(len(starts), 2)
+        n = len(wants)
+        time.sleep(4)
+        self.assertLessEqual(len(wants) - n, 4)     # it waits for the hub to say something changed (or 2s here)
 
 
 if __name__ == "__main__":

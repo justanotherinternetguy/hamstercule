@@ -3,7 +3,11 @@
 # If the tool call touched a Hamstercule task worktree, pass on the notes that have arrived for that task. Costs nothing for every other tool call: no Python is started unless a worktree is named.
 input=$(cat)
 case "$input" in *".ham-node/wt/"*) ;; *) exit 0 ;; esac
-self=$(readlink -f "$0")
-root=$(dirname "$(dirname "$self")")
+self=$0         # follow symlinks by hand: `readlink -f` is missing before macOS 12.3
+while [ -L "$self" ]; do
+  link=$(readlink "$self")
+  case "$link" in /*) self=$link ;; *) self=$(dirname "$self")/$link ;; esac
+done
+root=$(cd "$(dirname "$self")/.." && pwd -P)
 printf '%s' "$input" | PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" "${HAM_PYTHON:-python3}" -m hamstercule hook "$@" 2>/dev/null
 exit 0

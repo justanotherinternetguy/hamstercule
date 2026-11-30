@@ -25,13 +25,28 @@ import shutil
 import subprocess
 import threading
 import time
+import traceback
 import uuid
 
 from . import board, engine, library, messages
-from .gitio import CHAMPION, IDENT, NET, STATE, git, git_rc, rev, strip_workspace  # noqa: F401  (re-exported)
+from .gitio import (CHAMPION, IDENT, NET, STATE, blob_sizes, git, git_rc, read_blobs, rev,  # noqa: F401
+                    strip_workspace)  # (re-exported)
 from .ws import WS, HamError, Workspace
 
 PROTO = 2    # 2: refs under ham/, workspace published as .hamstercule/
+MALFORMED = "\0malformed"
+
+
+def well_formed(env):
+    """An envelope the handlers can read, or a stand-in that `apply_safe` refuses: a JSON object whose seq is an
+    integer and whose body is an object. Checked before the lock, so a bad request costs nothing inside it."""
+    if not isinstance(env, dict) or not isinstance(env.get("body") or {}, dict):
+        return {"type": MALFORMED}
+    try:
+        int(env.get("seq") or 0)
+    except (TypeError, ValueError):
+        return {"type": MALFORMED, "node": env.get("node")}
+    return env
 UNPUBLISHED = ("local", "wt", "logs", "sub", ".lock", "library/blobs")     # attachments travel over HTTP
 MEMBER_ROLES = ("plan", "prove", "verify", "review", "build", "research", "post")
 WORK_ROLES = "plan,prove,verify,review,build,research"      # what an invitation gives unless told otherwise
@@ -340,8 +355,8 @@ class Hub:
             raise HamError("too many wrong passwords or invite codes in the last ten minutes: try again later")
 
         def refuse(why):
-            with self.ws.lock():
-                self.ws.write_json(fails, recent + [now])
+            with self.ws.lock():            # re-read under the lock: parallel wrong guesses each count
+                self.ws.write_json(fails, [t for t in self.ws.read_json(fails, []) if t > now - 600] + [now])
             raise HamError(why)
         login = " ".join(str(login or "").split())[:120]
         pid, person = self.admits(login)
@@ -581,7 +596,7 @@ class Hub:
         they have a part in, work that opened for their roles, and what everyone should hear. `next` is the
         number to ask from next time. Everything in a run is visible to its members; this is about relevance."""
         log = self.events.read()
-        if since < 0:
+        if since < 0 or since >= len(log):  # nothing new: the common answer to a waiting agent, and the cheap one
             return {"events": [], "next": len(log)}
         team = self.team()
         me = team["members"].get(member) or {}
@@ -619,6 +634,17 @@ class Hub:
         return {"notes": [m for m in thread[since:] if m["from"] not in kin], "next": len(thread)}
 
     # ---- envelopes ---------------------------------------------------------
+    def apply_safe(self, turn, env, now) -> dict:
+        """`apply`, but an envelope that breaks a handler answers with an error instead of losing the turn:
+        `expire` has already logged and cleared what ran out, and those must be saved with the rest."""
+        if env.get("type") == MALFORMED:
+            return {"ok": False, "error": "an envelope is a JSON object with an integer seq and an object body"}
+        try:
+            return self.apply(turn, env, now)
+        except Exception as e:               # noqa: BLE001  one bad envelope must not undo the others
+            traceback.print_exc()
+            return {"ok": False, "error": f"the hub could not apply this {env.get('type')!r}: {e}"}
+
     def apply(self, turn, env, now) -> dict:
         """Apply one envelope from a node. Idempotent: a sequence number is applied once. The reply is kept, so a
         node that lost it and asks again gets the same answer."""
@@ -887,7 +913,9 @@ class Hub:
         errors, take = [], []
         raw = git(self.root, "diff-tree", "-r", "--no-renames", "-z", base, sha)
         fields = raw.split("\0")
-        for meta, path in zip(fields[0::2], fields[1::2]):
+        entries = list(zip(fields[0::2], fields[1::2]))
+        sizes = blob_sizes(self.root, [m.split()[3] for m, _ in entries if not m.endswith("D")])   # one process
+        for meta, path in entries:
             _, mode, _, blob, status = meta.lstrip(":").split()
             inside = path.startswith(WS + "/")
             parts = path.split("/")
@@ -904,7 +932,7 @@ class Hub:
                 errors.append(f"{path}: this task may not change the project's files")
             elif not inside and self.ws.protected(path):
                 errors.append(f"{path}: protected file")
-            elif status != "D" and int(git(self.root, "cat-file", "-s", blob)) > cap:
+            elif status != "D" and sizes.get(blob, 0) > cap:
                 errors.append(f"{path}: larger than team.max_file_mb ({self.cfg('max_file_mb')} MB); keep it in "
                               "your work/ directory and give the command that regenerates it instead")
             elif inside:
@@ -918,10 +946,10 @@ class Hub:
             return ["the submission is not built on the lease's base commit"]
         errors, take = self.scan(base, sha, set(rec.get("files", [])), rec.get("prefixes", []),
                                  rec.get("code", False), task.id, rec.get("deny", []))
+        content = read_blobs(self.root, [blob for _, blob in take]) if not errors else {}  # each read once
         if not errors:
             blobs = dict(take)
-            errors = self.vet(task, lambda path: git(self.root, "cat-file", "blob", blobs[path], binary=True)
-                              if path in blobs else None)
+            errors = self.vet(task, lambda path: content.get(blobs[path]) if path in blobs else None)
         if errors:
             return errors
         home = self.ws.dir.resolve()
@@ -931,7 +959,7 @@ class Hub:
             if home not in dst.parent.resolve().parents and dst.parent.resolve() != home:
                 return [f"{path}: resolves outside the workspace"]      # a directory there is a symlink
             tmp = dst.with_name(dst.name + ".tmp")
-            tmp.write_bytes(git(self.root, "cat-file", "blob", blob, binary=True))
+            tmp.write_bytes(content[blob] if blob in content else git(self.root, "cat-file", "blob", blob, binary=True))
             os.replace(tmp, dst)
         return []
 
@@ -1078,9 +1106,11 @@ class Hub:
         index = self.ws.p("local", "index.state")
         index.parent.mkdir(parents=True, exist_ok=True)
         env = {"GIT_INDEX_FILE": str(index), **IDENT}
-        git(self.root, "add", "-f", "-A", "--", WS,
-            *[f":(exclude){WS}/{x}" for x in UNPUBLISHED], ":(exclude)*.tmp", env=env)
-        tree, parent = git(self.root, "write-tree", env=env), rev(self.root, STATE)
+        with self.ws.lock():            # git adds files one by one: without the lock, a step between two of them
+            git(self.root, "add", "-f", "-A", "--", WS,     # publishes a new `gen` beside the board it replaced
+                *[f":(exclude){WS}/{x}" for x in UNPUBLISHED], ":(exclude)*.tmp", env=env)
+            tree = git(self.root, "write-tree", env=env)
+        parent = rev(self.root, STATE)
         if not parent or git(self.root, "rev-parse", f"{parent}^{{tree}}") != tree:
             commit = git(self.root, "commit-tree", tree, *(["-p", parent] if parent else []), "-m",
                          f"gen {self.gen}: " + "; ".join(turn.labels().values()), env=env)
@@ -1096,8 +1126,8 @@ class Hub:
                 self.dirty.wait()
                 time.sleep(self.cfg("publish_seconds"))
                 self.dirty.clear()
-                try:                            # no lock: every file is replaced whole, and `gen` is written
-                    self.commit_state(Turn(self))   # after what it numbers, so a reader never sees it early
+                try:                            # commit_state reads the files under the lock, so `gen` and
+                    self.commit_state(Turn(self))   # what it numbers are always taken from one moment
                     self.push()
                 except Exception as e:
                     if out:
@@ -1325,6 +1355,7 @@ class Hub:
         try:
             fcntl.flock(self.serving, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
+            self.serving.close()
             self.serving = None
             raise HamError("this workspace is already being served by another `ham hub serve`")
 
@@ -1343,7 +1374,7 @@ class Hub:
         """Apply envelopes, advance every workflow, grant leases, publish. The one way anything changes. The
         network is never touched while the workspace lock is held."""
         now = self.clock() if now is None else now
-        envelopes = list(envelopes)
+        envelopes = [well_formed(e) for e in envelopes]
         if not envelopes and self.served_elsewhere():   # a command beside a serving hub has changed the files;
             return []                                   # the hub that serves steps, checks and publishes, once
         if envelopes and self.deferred:                 # a serving hub: answer, and let the stepper do the rest
@@ -1361,7 +1392,7 @@ class Hub:
             self.expire(turn, now)
             for i, env in enumerate(envelopes):
                 if env.get("type") != "want":
-                    replies[i] = self.apply(turn, env, now)
+                    replies[i] = self.apply_safe(turn, env, now)
             turn.save()
         self.advance(now)
         for _ in range(8):                      # what work() settles can open the next task at once
@@ -1372,7 +1403,7 @@ class Hub:
             turn = Turn(self)
             for i, env in enumerate(envelopes):
                 if env.get("type") == "want":
-                    replies[i] = self.apply(turn, env, now)
+                    replies[i] = self.apply_safe(turn, env, now)
             changed = self.settle(turn)
             if not self.deferred:
                 self.commit_state(turn)
@@ -1405,7 +1436,7 @@ class Hub:
         with self.ws.lock():
             turn = Turn(self)
             self.expire(turn, now)
-            replies = [self.apply(turn, env, now) for env in envelopes]
+            replies = [self.apply_safe(turn, env, now) for env in envelopes]
             turn.save()
             pending = self.gen + 1                      # the next generation the stepper publishes has these in it
         for env, reply in zip(envelopes, replies):

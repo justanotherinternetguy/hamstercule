@@ -13,7 +13,9 @@ still needs a clone and `ham work`.
 from __future__ import annotations
 
 import json
+import posixpath
 import tempfile
+import threading
 from pathlib import Path
 
 from . import board, library, messages
@@ -158,13 +160,35 @@ def _result(value, error=False):
     return out
 
 
+_KEYS_GUARD = threading.Lock()
+_KEY_LOCKS: dict = {}       # one lock per idempotency key in flight: a retry waits for the first call, then reads its answer
+
+
 def _call(hub, member, name, tool, args) -> dict:
-    """Run one tool. A call that changes something and carries an idempotency key is applied once."""
+    """Run one tool. A call that changes something and carries an idempotency key is applied once, even when the
+    retry arrives while the first call is still running."""
     key = args.pop("idempotency_key", None) if name in MUTATING else None
+    if not key:
+        return _run(hub, member, name, tool, args, None)
+    full = f"{member}/{name}/{key}"
+    with _KEYS_GUARD:
+        lk = _KEY_LOCKS.setdefault(full, [threading.Lock(), 0])
+        lk[1] += 1
+    try:
+        with lk[0]:
+            return _run(hub, member, name, tool, args, full)
+    finally:
+        with _KEYS_GUARD:
+            lk[1] -= 1
+            if lk[1] == 0:
+                _KEY_LOCKS.pop(full, None)
+
+
+def _run(hub, member, name, tool, args, full) -> dict:
     path = hub.ws.p("local", "mcp_keys.json")
-    if key:
+    if full:
         with hub.ws.lock():
-            done = hub.ws.read_json(path, {}).get(f"{member}/{name}/{key}")
+            done = hub.ws.read_json(path, {}).get(full)
         if done is not None:
             return done
     try:
@@ -176,10 +200,10 @@ def _call(hub, member, name, tool, args) -> dict:
     heard = news(hub, member)
     if heard:
         out["content"].append({"type": "text", "text": heard})
-    if key:
+    if full:
         with hub.ws.lock():
             keys = hub.ws.read_json(path, {})
-            keys[f"{member}/{name}/{key}"] = out
+            keys[full] = out
             hub.ws.write_json(path, dict(list(keys.items())[-300:]))
     return out
 
@@ -190,11 +214,13 @@ def news(hub, member, cap=15) -> str:
     answer carries what it would have printed. The first call starts from now."""
     from .node import describe
     path = hub.ws.p("local", "mcp_heard.json")
+    since = hub.ws.read_json(path, {}).get(member)
+    got = hub.stream(member, int(since) if since is not None else -1)     # outside the lock: envelopes go on
     with hub.ws.lock():
         cursors = hub.ws.read_json(path, {})
-        got = hub.stream(member, int(cursors[member]) if member in cursors else -1)
-        cursors[member] = got["next"]
-        hub.ws.write_json(path, cursors)
+        if got["next"] > int(cursors.get(member, -1)):
+            cursors[member] = got["next"]
+            hub.ws.write_json(path, cursors)
     lines = [describe(e) for e in got["events"]]
     if not lines:
         return ""
@@ -379,8 +405,11 @@ def tool_ledger_search(hub, member, query):
 
 
 def tool_read_file(hub, member, path, task=None):
-    path = str(path).lstrip("./") if not str(path).startswith(".hamstercule") else str(path)
-    if ".." in Path(path).parts or path.startswith("/"):
+    path = str(path)
+    if path.startswith("/") or ".." in Path(path).parts:
+        raise ToolError("a path is relative and stays inside the project")
+    path = posixpath.normpath(path)             # `./a` is `a`; `.github/x` stays `.github/x`
+    if path == "." or path.startswith("/"):
         raise ToolError("a path is relative and stays inside the project")
     if task:
         st, rec = _held(hub, member, task)

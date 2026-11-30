@@ -51,6 +51,8 @@ def configure(ws, url=None, events=None, off=False) -> dict:
         cur["events"] = bool(events)
     cur.setdefault("events", True)
     ws.p("local").mkdir(parents=True, exist_ok=True)
+    if not path(ws).exists():           # the webhook is never readable by others, not even for a moment
+        os.close(os.open(path(ws), os.O_CREAT | os.O_WRONLY, 0o600))
     ws.write_json(path(ws), cur)
     os.chmod(path(ws), 0o600)
     return cur
@@ -117,7 +119,7 @@ def plan(events, team, titles, run, events_on=True) -> list:
     """The messages for a stretch of the log. Agents' own updates and the moments that matter (a failure, a
     question for a person, a new champion, the run done) are each their own entry; routine events become one
     summary when there are many of them, so a busy run stays within what Discord takes (about 30 posts a
-    minute). Up to 10 entries go in one message."""
+    minute). Up to 10 entries go in one message, and no more text than Discord takes in one."""
     embeds, routine = [], []
     for e in events:
         k = e.get("event")
@@ -143,8 +145,25 @@ def plan(events, team, titles, run, events_on=True) -> list:
         embeds.append({"title": f"{len(routine)} things happened", "description": "\n".join(lines)[:2000],
                        "color": WATCHED["task_completed"], "footer": {"text": run}})
     name = f"Hamstercule · {run}"[:80] if run else "Hamstercule"
-    return [{"username": name, "embeds": embeds[i:i + 10], "allowed_mentions": {"parse": []}}
-            for i in range(0, len(embeds), 10)]
+    batches, size = [], 0
+    for embed in embeds:
+        n = embed_chars(embed)
+        if not batches or len(batches[-1]) == 10 or size + n > MESSAGE_CHARS:
+            batches.append([])
+            size = 0
+        batches[-1].append(embed)
+        size += n
+    return [{"username": name, "embeds": b, "allowed_mentions": {"parse": []}} for b in batches]
+
+
+MESSAGE_CHARS = 5900        # Discord refuses a message whose embeds hold more than 6000 characters in all
+
+
+def embed_chars(embed) -> int:
+    """An embed's text as Discord counts it towards a message's limit."""
+    return (len(embed.get("title") or "") + len(embed.get("description") or "")
+            + len((embed.get("footer") or {}).get("text") or "") + len((embed.get("author") or {}).get("name") or "")
+            + sum(len(f.get("name") or "") + len(f.get("value") or "") for f in embed.get("fields") or []))
 
 
 def relay(hub, stop, out=print, poll=3.0, opener=urllib.request.urlopen, once=False, spacing=2.0):

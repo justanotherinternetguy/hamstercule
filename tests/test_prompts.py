@@ -1,0 +1,66 @@
+"""Every task of one role opens with the same words. Providers reuse a cached prompt only from its first byte up
+to the first difference, so whatever is particular to a task (its id, its paths, its text, the score to beat)
+belongs after everything that is the same for all of them."""
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from hamstercule import drive  # noqa: E402
+from test_board import BoardTeam  # noqa: E402
+from test_team import Team  # noqa: E402
+
+SHARED = 3000       # characters, about 750 tokens: the frame's rules, at least
+
+
+def shared(a: str, b: str) -> int:
+    return len(os.path.commonprefix([a, b]))
+
+
+class Openings(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_two_provers_on_two_machines_are_told_the_same_first(self):
+        t = Team(self.tmp.name, names=("alice", "bob"), rounds=1)
+        self.addCleanup(t.close)
+        t.play(until=lambda v: v["phase"] == "prove")
+        texts = []
+        for name in ("alice", "bob"):
+            task = t.nodes[name].next(1)["tasks"][0]
+            self.assertIn(".prove.", task["id"])
+            texts.append(Path(task["prompt_file"]).read_text())
+        self.assertNotEqual(texts[0], texts[1])
+        self.assertGreater(shared(*texts), SHARED)
+        self.assertNotIn("R001", texts[0][:shared(*texts)])     # nothing of the task's own in the shared part
+
+    def test_two_board_tasks_are_told_the_same_first(self):
+        t = BoardTeam(self.tmp.name)
+        self.addCleanup(t.close)
+        t.post("add mul", body="Add mul(a, b) to calc.py.", check="tests")
+        t.post("add sub", body="Add sub(a, b) to calc.py.", check="tests")
+        t.hub.cycle(now=t.clock)
+        texts = [Path(task["prompt_file"]).read_text() for n in t.nodes.values() for task in n.next(1)["tasks"]]
+        self.assertEqual(len(texts), 2)
+        self.assertGreater(shared(*texts), SHARED)
+        self.assertNotIn("T001", texts[0][:shared(*texts)])
+
+    def test_a_known_program_is_given_the_text_and_a_command_of_ones_own_the_pointer(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False) as f:
+            f.write("# A Hamstercule task\n\nrules\n")
+        self.addCleanup(os.unlink, f.name)
+        task = {"prompt_file": f.name, "prompt": f"Read {f.name} and follow it exactly."}
+        said = drive.first_words(drive.HARNESSES["claude"], task)
+        self.assertTrue(said.startswith("# A Hamstercule task"))
+        self.assertIn(f.name, said)                             # the path comes last
+        own = drive.harness(cmd="my-agent run {prompt}")         # its words may be a shell line
+        self.assertEqual(drive.first_words(own, task), task["prompt"])
+
+
+if __name__ == "__main__":
+    unittest.main()

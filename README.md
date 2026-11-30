@@ -337,8 +337,9 @@ What the hub enforces for the board:
   top of the other. A task with no scope is handed out as before.
 - **Landing is a compare-and-swap.** `ham/main` moves only if it is still where the change was merged and
   checked. If it moved, the change is merged and checked again; if it no longer merges, the task goes back with
-  the conflicting files named and the earlier attempt kept at `ham/try/<task>.<n>`. This does not count as a
-  failed attempt.
+  the conflicting files named and the earlier attempt kept at `ham/try/<task>.<n>`. One conflict does not count
+  as a failed attempt; a second in a row does, toward `board.max_rework`, and so does a change that turns out to
+  change nothing. A change that is already on `ham/main` completes the task.
 - **What lands is what was reviewed.** If the branch moved after the review and changed any file the change
   touches, or no passing check vouches for the combination, the re-merged result goes back to review. Otherwise
   it lands on the strength of the review of the change and the check of the combination.
@@ -868,11 +869,15 @@ and run each setup several times: single runs differ from each other by as much 
 ## Tests
 
 ```sh
+python3 tests/run.py                         # everything, each test in its own process, 8 at a time: about a minute
+python3 tests/run.py test_board test_mcp     # some modules, classes or tests the same way
 python3 -m unittest tests.test_rounds        # the round state machine and the ledger, about 15 seconds
 python3 -m unittest tests.test_board         # the task board, heartbeats, messages: about a minute
 python3 -m unittest tests.test_mcp           # the MCP face, about 10 seconds
 python3 -m unittest tests.test_agents        # agent programs, the sandbox per program, rsrc capture: seconds
 python3 -m unittest tests.test_team          # shared rounds, a few minutes (many git round-trips)
+python3 -m unittest tests.test_http          # the HTTP face under bad input, and the evaluator's timeout
+python3 -m unittest tests.test_prompts       # every task of a role opens with the same words, for prompt caching
 ```
 
 All of them use scripted agents in place of models. The MCP suite was written against the published

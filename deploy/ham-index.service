@@ -8,9 +8,10 @@ Description=Hamstercule index of runs
 After=network-online.target
 
 [Service]
-Environment=HAM_BIN=%h/hamstercule/bin/ham HAM_INDEX_PORT=8770
+Environment=HAM_BIN=%h/hamstercule/bin/ham HAM_INDEX_PORT=8770 HAM_HUB_ROOT=%h/ham-hub
 EnvironmentFile=-%h/ham-hub/index.env
-ExecStart=/bin/sh -c 'exec "$HAM_BIN" hub index --port "$HAM_INDEX_PORT"'
+# runs kept elsewhere (`ham hub new --root`): a drop-in, ham-index.service.d/, sets HAM_HUB_ROOT and the env file
+ExecStart=/bin/sh -c 'exec "$HAM_BIN" hub index --root "$HAM_HUB_ROOT" --port "$HAM_INDEX_PORT"'
 Restart=on-failure
 RestartSec=10
 

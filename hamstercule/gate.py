@@ -5,7 +5,9 @@ import json
 import math
 import re
 import shlex
+import os
 import shutil
+import signal
 import subprocess
 import time
 from pathlib import Path
@@ -50,18 +52,21 @@ def run_eval(ws, artifact, cmd=None) -> dict:
     if "{artifact}" in template and not path.exists():
         return {**res, "error": "artifact path does not exist"}
     t0 = time.time()
-    try:
-        p = subprocess.run(cmd, shell=True, cwd=ws.root, capture_output=True, text=True,
-                           timeout=cfg["timeout"])
+    p = subprocess.Popen(cmd, shell=True, cwd=ws.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                         errors="replace", start_new_session=True)   # its own group: a timeout ends all of it,
+    try:                                                              # not only the shell
+        out, err = p.communicate(timeout=cfg["timeout"])
     except subprocess.TimeoutExpired:
+        os.killpg(p.pid, signal.SIGKILL)
+        p.communicate()
         return {**res, "error": f"evaluator timed out after {cfg['timeout']}s"}
     res.update(seconds=round(time.time() - t0, 1), returncode=p.returncode,
-               stdout_tail=p.stdout[-1500:], stderr_tail=p.stderr[-1500:])
+               stdout_tail=out[-1500:], stderr_tail=err[-1500:])
     if p.returncode != 0:
         return {**res, "error": f"evaluator exited {p.returncode} (candidate invalid or evaluator failed)"}
     if mode == "satisfy":
         return {**res, "ok": True, "score": 1.0}
-    score = parse_score(p.stdout, cfg)
+    score = parse_score(out, cfg)
     if score is None or math.isnan(score) or math.isinf(score):
         return {**res, "error": "could not parse a finite score from evaluator stdout"}
     return {**res, "ok": True, "score": score}

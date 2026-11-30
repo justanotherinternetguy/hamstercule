@@ -2,7 +2,8 @@
 serve` address, and an index page at that address's root that lists them all.
 
     ~/ham-hub/<run>/         the hub's clone of the project, with the run in .hamstercule/
-    ~/ham-hub/<run>.env      HAM_HOST=127.0.0.1 and HAM_PORT for the `ham-hub@<run>` service
+    ~/ham-hub/<run>.env      HAM_HOST=127.0.0.1, HAM_PORT and PATH for the `ham-hub@<run>` service
+    (another --root, or HAM_HUB_ROOT: each service gets a drop-in that says where its run is)
     https://<machine>.<tailnet>.ts.net:9443/<run>     that run's hub, for the tailnet only
     https://<machine>.<tailnet>.ts.net:9443/          the index
 
@@ -72,7 +73,7 @@ def free_port(root=ROOT, start=FIRST_PORT) -> int:
             except OSError:
                 continue
         return port
-    raise HamError("no free port between {start} and {start + 500}")
+    raise HamError(f"no free port between {start} and {start + 500}")
 
 
 def tailnet_name() -> str | None:
@@ -91,12 +92,18 @@ def serve_path(path, port, https=SERVE_PORT) -> str:
     return "" if p.returncode == 0 else (p.stderr or p.stdout).strip()[-400:]
 
 
-def install_service(unit, instance=None) -> str:
-    """Copy a unit from deploy/ into the user's systemd directory and start it. Returns the error, if any."""
+def install_service(unit, instance=None, settings=()) -> str:
+    """Copy a unit from deploy/ into the user's systemd directory and start it. `settings` are [Service] lines for
+    this one instance, in a drop-in beside it: where its run is kept, which the unit alone can only assume to be
+    ~/ham-hub. Returns the error, if any."""
     dest = Path("~/.config/systemd/user").expanduser()
     dest.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "deploy" / unit, dest / unit)
     name = unit.replace("@.service", f"@{instance}.service") if instance else unit
+    if settings:
+        (dest / f"{name}.d").mkdir(exist_ok=True)
+        (dest / f"{name}.d" / "hamstercule.conf").write_text(
+            "# written by `ham hub new`: where this run is kept\n[Service]\n" + "".join(f"{ln}\n" for ln in settings))
     for cmd in (["daemon-reload"], ["enable", "--now", name]):
         p = subprocess.run(["systemctl", "--user", *cmd], capture_output=True, text=True, timeout=60)
         if p.returncode:
@@ -115,6 +122,13 @@ def clone(repo, dest, branch=None):
         raise HamError(f"could not clone {repo}: {(p.stderr or p.stdout).strip()[-300:]}")
 
 
+def _where(root, env, workdir) -> list:
+    """A drop-in's lines for a run kept under `root`, with systemd's % escaped."""
+    q = lambda p: str(p).replace("%", "%%")
+    return ([f"WorkingDirectory={q(workdir)}"] if workdir else []) + [
+        f'Environment="HAM_HUB_ROOT={q(root)}"', f"EnvironmentFile=-{q(Path(root) / env)}"]
+
+
 def ensure_index(root=ROOT, https=SERVE_PORT, service=True, publish=True) -> list:
     """The index at the root of the tailnet address, set up once. Returns problems, if any."""
     env, problems = Path(root) / "index.env", []
@@ -123,7 +137,7 @@ def ensure_index(root=ROOT, https=SERVE_PORT, service=True, publish=True) -> lis
     port = free_port(root, 8770)
     env.write_text(f"HAM_INDEX_PORT={port}\n")
     if service:
-        err = install_service("ham-index.service")
+        err = install_service("ham-index.service", settings=_where(root, "index.env", None))
         if err:
             problems.append(f"the index did not start: {err}")
     if publish and tailnet_name():
@@ -145,6 +159,17 @@ def new(repo, name=None, root=ROOT, branch=None, discord=None, service=True, pub
     dest = root / name
     if dest.exists():
         raise HamError(f"{dest} exists already: a run of that name is here (`ham hub runs`), or pick another --name")
+    hook = None
+    if discord:                         # before anything is made: a wrong one leaves no half-made run behind
+        if discord.startswith("https://"):
+            hook = discord.strip()
+        elif (root / discord / WS).is_dir():
+            hook = discordmod.settings(hubmod.Workspace(root / discord)).get("webhook")
+        if not hook:
+            raise HamError(f"--discord {discord}: give a webhook URL, or the name of a run here that posts to Discord "
+                           "(`ham hub runs`)")
+        if not discordmod.WEBHOOK.fullmatch(hook):
+            raise HamError("--discord: not a Discord webhook address (https://discord.com/api/webhooks/<id>/<token>)")
     out(f"cloning {repo} into {dest} ...")
     clone(repo, dest, branch)
     mirror = "origin" if hubmod.git(dest, "remote", "get-url", "origin", check=False) else None
@@ -157,21 +182,20 @@ def new(repo, name=None, root=ROOT, branch=None, discord=None, service=True, pub
         shutil.rmtree(dest, ignore_errors=True)     # made by this call a moment ago
         raise
     port = free_port(root)
-    (root / f"{name}.env").write_text(f"HAM_HOST=127.0.0.1\nHAM_PORT={port}\n")
+    # PATH as it is here: the checks `ham adopt` just ran found their tools on it (cargo, npm under nvm, go),
+    # and the service, which starts with systemd's bare PATH, runs the same checks on every candidate
+    (root / f"{name}.env").write_text(f"HAM_HOST=127.0.0.1\nHAM_PORT={port}\nPATH={os.environ.get('PATH', '')}\n")
     host = tailnet_name()
     url = f"https://{host}:{https}/{name}" if host else f"http://127.0.0.1:{port}"
     with h.ws.lock():
         team = h.team()
         team["url"] = url
         h.save_team(team)
-    if discord:
-        hook = discord if discord.startswith("https://") else discordmod.settings(
-            hubmod.Workspace(root / discord)).get("webhook")
-        if hook:
-            discordmod.configure(h.ws, url=hook)
+    if hook:
+        discordmod.configure(h.ws, url=hook)
     problems = ensure_index(root, https, service, publish)
     if service:
-        err = install_service("ham-hub@.service", name)
+        err = install_service("ham-hub@.service", name, _where(root, f"{name}.env", dest))
         if err:
             problems.append(f"the service did not start: {err}")
     if publish and host:
@@ -292,6 +316,8 @@ def setup(ask, out=print, api_key=None, yes=False) -> int:
     """Check each thing a hub machine needs; offer to do each one missing (a command it runs, or the Tailscale
     token it asks for). `ask(question, secret=False)` answers from the person; None when nobody can answer."""
     from . import tailscale
+    if api_key == "-":                  # asked for, not typed: a full-access token stays out of the shell's history
+        api_key = (ask("  Paste a new Tailscale access token (tskey-api-…; empty to skip): ", secret=True) or "").strip()
     if api_key:
         why = use_token(api_key)
         if why:
@@ -302,7 +328,7 @@ def setup(ask, out=print, api_key=None, yes=False) -> int:
             out(f"  ok    {what}" if done else f"  --    {what}: not this machine's kind (skipped)")
             if what.startswith("Tailscale's API") and done and tailscale.expiry_warning():
                 out(f"        but it expires on {tailscale.credentials()['expires'][:10]}: to renew it now, run "
-                    f"`ham hub setup --tailscale-key <a new one>` (make it at {tailscale.KEYS_PAGE})")
+                    f"`ham hub setup --tailscale-key`, which asks for it (make it at {tailscale.KEYS_PAGE})")
             continue
         if how == "credentials":
             out(f"  TODO  {what}" + (f" (the token here expired on {tailscale.credentials()['expires'][:10]})" if tailscale.expired() else "") + "\n"

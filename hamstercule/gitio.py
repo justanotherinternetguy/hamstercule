@@ -38,6 +38,43 @@ def git_rc(cwd, *args, env=None, timeout=None) -> tuple[int, str, str]:
     return p.returncode, p.stdout.decode(errors="replace").strip(), p.stderr.decode(errors="replace").strip()
 
 
+def blob_sizes(cwd, shas) -> dict:
+    """The sizes of many objects from one `git cat-file`, not one process per file: {sha: bytes}."""
+    shas = list(dict.fromkeys(shas))
+    if not shas:
+        return {}
+    p = subprocess.run(["git", "cat-file", "--batch-check=%(objectname) %(objectsize)"], cwd=cwd, capture_output=True,
+                       input=("\n".join(shas) + "\n").encode(), timeout=600)
+    out = {}
+    for line in p.stdout.decode(errors="replace").splitlines():
+        sha, _, size = line.partition(" ")
+        if size.isdigit():
+            out[sha] = int(size)
+    return out
+
+
+def read_blobs(cwd, shas) -> dict:
+    """The contents of many blobs from one `git cat-file --batch`: {sha: bytes}. A missing one is left out."""
+    shas = list(dict.fromkeys(shas))
+    if not shas:
+        return {}
+    p = subprocess.run(["git", "cat-file", "--batch"], cwd=cwd, capture_output=True,
+                       input=("\n".join(shas) + "\n").encode(), timeout=600)
+    data, out, i = p.stdout, {}, 0
+    for sha in shas:                    # each answer: "<sha> <type> <size>\n<content>\n", or "<sha> missing\n"
+        j = data.find(b"\n", i)
+        if j < 0:
+            break
+        head = data[i:j].split()
+        if len(head) < 3:
+            i = j + 1
+            continue
+        size = int(head[2])
+        out[sha] = data[j + 1:j + 1 + size]
+        i = j + 1 + size + 1
+    return out
+
+
 def rev(cwd, name):
     return git(cwd, "rev-parse", "-q", "--verify", f"{name}^{{commit}}", check=False) or None
 

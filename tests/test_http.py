@@ -1,0 +1,87 @@
+"""The hub's HTTP face under bad input: every request gets an answer, and a bad one costs nothing but itself."""
+import http.client
+import json
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from hamstercule import gate  # noqa: E402
+from hamstercule.ws import Workspace  # noqa: E402
+from test_team import Team  # noqa: E402
+
+
+class BadInput(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.t = Team(self.tmp.name, names=("alice",), rounds=1)
+        self.addCleanup(self.t.close)
+        self.token = self.t.tokens["alice"]
+
+    def call(self, method, path, body=None, token=True, raw=None):
+        c = http.client.HTTPConnection("127.0.0.1", self.t.server.server_address[1], timeout=10)
+        headers = {"Authorization": f"Bearer {self.token}"} if token else {}
+        data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
+        c.request(method, path, body=data, headers=headers)
+        r = c.getresponse()
+        out = (r.status, dict(r.getheaders()), r.read())
+        c.close()
+        return out
+
+    def test_a_number_that_is_not_one_is_refused_at_once(self):
+        t0 = time.time()
+        for path in ("/v1/events?since=0&wait=nan", "/v1/tasks?since=abc", "/v1/published?gen=x",
+                     "/v1/recall?q=a&n=many", "/v1/events?since=0&wait=inf"):
+            status, _, body = self.call("GET", path)
+            self.assertEqual(status, 400, path)
+            self.assertIn("not a number", json.loads(body)["error"])
+        self.assertLess(time.time() - t0, 5)                    # wait=nan used to hold the thread for ever
+
+    def test_an_envelope_that_is_not_an_object_is_refused(self):
+        status, _, body = self.call("POST", "/v1/envelope", [1, 2])
+        self.assertEqual(status, 400)
+        status, _, body = self.call("POST", "/v1/envelope", {"proto": 2, "seq": "x", "type": "want", "body": {}})
+        self.assertEqual(status, 200)
+        self.assertFalse(json.loads(body)["ok"])
+        status, _, body = self.call("POST", "/v1/envelope", {"proto": 2, "seq": 0, "type": "want", "body": [1]})
+        self.assertFalse(json.loads(body)["ok"])
+
+    def test_a_handler_that_fails_answers_and_the_turn_is_kept(self):
+        status, _, body = self.call("POST", "/v1/envelope", {"proto": 2, "seq": 0, "type": "want", "body": {"n": "x"}})
+        self.assertEqual(status, 200)
+        self.assertIn("could not apply", json.loads(body)["error"])
+        status, _, body = self.call("GET", "/v1/status")      # and the hub goes on serving
+        self.assertEqual(status, 200)
+
+    def test_the_sign_in_link_sets_only_a_real_token(self):
+        status, headers, _ = self.call("GET", "/?token=x%0d%0aSet-Cookie:%20evil=1", token=False)
+        self.assertEqual(status, 401)
+        self.assertNotIn("evil", json.dumps(headers))
+        status, headers, _ = self.call("GET", f"/?token={self.token}", token=False)
+        self.assertEqual(status, 303)
+        self.assertEqual(headers["Set-Cookie"], f"ham_token={self.token}; HttpOnly; SameSite=Strict; Path=/")
+
+
+class Evaluator(unittest.TestCase):
+    def test_a_timeout_ends_everything_the_evaluator_started(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            from test_rounds import make_repo
+            ws = make_repo(Path(tmp))
+            ws = Workspace(ws.root if hasattr(ws, "root") else ws)
+            ws.cfg["eval"]["timeout"] = 1
+            mark = Path(tmp) / "alive"
+            t0 = time.time()
+            res = gate.run_eval(ws, "x", cmd=f"true; sleep 3; touch {mark}")
+            self.assertIn("timed out", res["error"])
+            self.assertLess(time.time() - t0, 2.5)
+            time.sleep(3)
+            self.assertFalse(mark.exists())                     # the shell's child went with it
+
+
+if __name__ == "__main__":
+    unittest.main()

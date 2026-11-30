@@ -54,7 +54,7 @@ refs single-writer.
 
 ```sh
 mkdir -p ~/.config/systemd/user && cp ~/hamstercule/deploy/ham-hub@.service ~/.config/systemd/user/
-echo 'HAM_PORT=8790' > ~/ham-hub/<run>.env        # one port per run
+printf 'HAM_PORT=8790\nPATH=%s\n' "$PATH" > ~/ham-hub/<run>.env   # one port per run; the PATH the checks need
 systemctl --user daemon-reload
 systemctl --user enable --now ham-hub@<run>
 sudo loginctl enable-linger "$USER"               # keep it running after logout and across reboots

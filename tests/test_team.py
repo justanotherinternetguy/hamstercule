@@ -883,6 +883,41 @@ class Shared(unittest.TestCase):
         self.assertIn("Independent checkers it passed: ", t.ws.p("ledger.md").read_text())
 
 
+class Worktrees(unittest.TestCase):
+    def test_a_worktree_at_an_older_base_or_gone_from_disk_is_made_again(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        proj = tmp / "proj"
+        proj.mkdir()
+        sh(proj, "init", "-q")
+        (proj / "a.txt").write_text("v1\n")
+        sh(proj, "add", ".")
+        sh(proj, "commit", "-qm", "b1")
+        b1 = sh(proj, "rev-parse", "HEAD")
+        (proj / "a.txt").write_text("v2, landed by someone else\n")
+        sh(proj, "commit", "-qam", "b2")
+        b2 = sh(proj, "rev-parse", "HEAD")
+        n = nodemod.Node.__new__(nodemod.Node)
+        n.proj = proj.resolve()
+        wt = n.proj / ".ham-node" / "wt" / "T1"
+        n.worktree(wt, b1, [])                      # a lease that lapsed
+        (wt / "left.txt").write_text("from the first lease\n")
+        n.worktree(wt, b2, [])                      # the same task, leased again from a newer base
+        self.assertEqual((sh(wt, "rev-parse", "HEAD"), (wt / "a.txt").read_text()), (b2, "v2, landed by someone else\n"))
+        self.assertFalse((wt / "left.txt").exists())
+        shutil.rmtree(wt)                           # gone from disk, still registered with git
+        n.worktree(wt, b2, [])
+        self.assertTrue(n.genuine(wt))
+        outside = tmp / "outside"                   # a link an agent left where a draft's checkout goes
+        outside.mkdir()
+        (outside / "keep").write_text("x")
+        (wt / ".hamstercule" / "trees").mkdir(parents=True)
+        (wt / ".hamstercule" / "trees" / "R001-P1").symlink_to(outside)
+        n.discard(wt)
+        self.assertFalse(wt.exists())
+        self.assertTrue((outside / "keep").exists())
+
+
 class OneMachine(unittest.TestCase):
     def test_one_command_serves_a_run_and_works_it_with_local_agents(self):
         tmp = tempfile.TemporaryDirectory()

@@ -58,6 +58,8 @@ a statement that makes sense without the draft, with the conditions it holds und
 belong there too when they stand on their own. Say for each what it is: a `result` (something achieved), a `fact`
 about the problem, or a `dead_end` (something shown not to work, which may `exclude` the direction it closes);
 and whether you `reran` it or `read` it. A few entries that later rounds can build on are worth more than many.
+When an entry corrects one already in the ledger, list the old entry's id under `supersedes` (e.g. `["E004"]`):
+the old one stays, marked as replaced, and a direction only it excluded opens again.
 
 ### Standing instructions
 
