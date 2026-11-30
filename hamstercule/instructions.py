@@ -46,48 +46,55 @@ def section(ws) -> str:
     ok = skills.approved(ws)
     if not (led or lib or ok):
         return ""
-    out = ["# Shared by the Hamstercule run", "",
-           "What this run trusts, written here by the harness for every agent program. Use it as you would the "
-           "project's own notes. It is rewritten for each task, and not part of what you hand in.", ""]
-    used = [sum(len(x) + 1 for x in out)]
+    out, used = [], [0]
+
+    def head(*lines):       # every line counts against the budget, headings and blank lines too
+        out.extend(lines)
+        used[0] += sum(len(x) + 1 for x in lines)
 
     def add(lines, more):
         for i, line in enumerate(lines):
             if used[0] + len(line) + 1 > BUDGET:
-                out.append(f"- … and {len(lines) - i} more: {more}")
-                used[0] += 80
+                head(f"- … and {len(lines) - i} more: {more}")
                 return
-            out.append(line)
-            used[0] += len(line) + 1
+            head(line)
+
+    head("# Shared by the Hamstercule run", "",
+         "What this run trusts, written here by the harness for every agent program. Use it as you would the "
+         "project's own notes. It is rewritten for each task, and not part of what you hand in.", "")
 
     if led:
         label = lambda e: e.get("claim_type") or ("vouched" if e.get("verified_by") == "human" else "interpretive")
-        out += ["## Verified results (the ledger)", "",
-                "Each passed the run's verification. How it is known: checked (the evaluator), reproduced (a "
-                "verifier re-ran it), interpretive (a reviewer's judgement: a lead), vouched (a person said so). "
-                "Dead ends are excluded: do not revisit them.", ""]
+        head("## Verified results (the ledger)", "",
+             "Each passed the run's verification. How it is known: checked (the evaluator), reproduced (a "
+             "verifier re-ran it), interpretive (a reviewer's judgement: a lead), vouched (a person said so). "
+             "Dead ends are excluded: do not revisit them.", "")
         add([" ".join(f"- {e['id']} [{e.get('kind')}, {label(e)}] {e.get('statement', '')}".split())
              + (f" (conditions: {' '.join(str(e['conditions']).split())})" if e.get("conditions") else "")
              for e in led], "`ham recall <words> --where ledger`")
-        out.append("")
+        head("")
     if lib:
-        out += ["## Library entries a person confirmed", "",
-                "A person on the hub machine checked each. The words are the member's, fenced with who wrote them.",
-                ""]
+        head("## Library entries a person confirmed", "",
+             "A person on the hub machine checked each. The words are the member's, fenced with who wrote them.", "")
         add([library.fence(e, f"{e['id']} {e['title']}: {e['summary']}") for e in lib], "`ham library --all`")
-        out.append("")
+        head("")
     if ok:
-        out += ["## Skills a person approved for this run", "",
-                "Read a skill's SKILL.md when its description fits your task, and follow it.", ""]
+        head("## Skills a person approved for this run", "",
+             "Read a skill's SKILL.md when its description fits your task, and follow it.", "")
         add([f"- {name}: {' '.join(desc.split())} (`{ws.rel(d / 'SKILL.md')}`)" for name, desc, d in ok],
             "`ham skills list`")
-        out.append("")
+        head("")
     return "\n".join(out).rstrip("\n")
 
 
 def strip(text) -> str:
-    """A file without the harness's section: as it was before `put`, up to the newlines at its end."""
+    """A file without the harness's section: as it was before `put`, up to the newlines at its end. A section whose
+    end marker is gone (an agent edited it out) is cut to the end of the file: `put` writes it last, and what
+    follows it is more likely the harness's words than the agent's, which must never be handed in as theirs."""
     m = BLOCK.search(text)
+    if not m and BEGIN in text:
+        before = text[:text.index(BEGIN)].rstrip("\n")
+        return before + ("\n" if before else "")
     if not m:
         return text
     before, after = text[:m.start()], text[m.end():]
@@ -128,7 +135,7 @@ def write(wt, ws) -> list:
         target = main.resolve()         # that is one of these, in this worktree
         main = target if target.parent == root and target.name in IMPORTS else None
     done = []
-    if main is None or _plain(main) is None or ws.protected(MAIN):
+    if main is None or _plain(main) is None or ws.protected(MAIN) or ws.protected(main.name):
         return done
     old = _text(main)
     if old is None:
@@ -153,7 +160,7 @@ def _base(wt, base, name):
     if rc or not out:
         return None, None, None
     mode, kind, sha = out.split(None, 3)[:3]
-    return (mode, sha, git(wt, "cat-file", "blob", sha, check=False)) if kind == "blob" else (None, None, None)
+    return (mode, sha, git(wt, "cat-file", "blob", sha, check=False, raw=True)) if kind == "blob" else (None, None, None)
 
 
 def _same(kept, old) -> bool:
@@ -193,7 +200,11 @@ def keep_out(wt, base, env) -> list:
         else:
             if not _same(kept, old):
                 sha = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=wt, input=kept.encode(),
-                                     capture_output=True, env={**os.environ, **env}, check=True).stdout.decode().strip()
+                                     capture_output=True, env={**os.environ, **env}, check=True,
+                                     timeout=120).stdout.decode().strip()
+                # The base's link replaced by a file is now a file: committed under a link's mode, the text would
+                # become the name of a file the link points at.
+                mode = "100644" if mode in (None, "120000") else mode
             git(wt, "update-index", "--add", "--cacheinfo", f"{mode or '100644'},{sha},{name}", env=env)
         done.append(name)
     return done

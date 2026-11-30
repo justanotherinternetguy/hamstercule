@@ -10,27 +10,44 @@ serve` address, and an index page at that address's root that lists them all.
 `ham hub new <repo>` does all of it for one more project: clone, adopt, publish, port, service, path, password."""
 from __future__ import annotations
 
+import contextlib
+import fcntl
 import html
 import json
 import os
+import pwd
 import re
+import shlex
 import shutil
 import socket
 import subprocess
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import time
+import tomllib
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
+from urllib.parse import urlparse
 
 from .ws import WS, HamError
 
 ROOT = Path(os.environ.get("HAM_HUB_ROOT") or "~/ham-hub").expanduser()
 SERVE_PORT = 9443          # an HTTPS port Tailscale Funnel cannot open: the hubs stay on the tailnet
-FIRST_PORT = 8790
+FIRST_PORT = 8790          # the first run's hub, as `ham hub serve` and ham-hub@.service default to
+INDEX_PORT = 8770          # the index, as ham-index.service defaults to
 HERE = Path(__file__).resolve().parent.parent
+
+
+def _port(text):
+    """A port number from an env file, or None for a missing or mistyped one (it is not this code's to fix)."""
+    try:
+        port = int(str(text).strip().strip('"'))
+    except ValueError:
+        return None
+    return port if 0 < port < 65536 else None
 
 
 def runs(root=ROOT) -> list:
     """The runs kept under `root`, each with what the index shows. Nothing secret is read."""
-    out = []
+    out, now = [], time.time()
     for team_file in sorted(Path(root).glob(f"*/{WS}/team.json")):
         d = team_file.parent.parent
         try:
@@ -42,14 +59,14 @@ def runs(root=ROOT) -> list:
         items = board.get("items", {})
         count = lambda *states: sum(1 for x in items.values() if x.get("state") in states)
         env = Path(root) / f"{d.name}.env"
-        port = next((ln.split("=", 1)[1].strip() for ln in (env.read_text().splitlines() if env.exists() else [])
+        port = next((_port(ln.split("=", 1)[1]) for ln in (env.read_text().splitlines() if env.exists() else [])
                      if ln.startswith("HAM_PORT=")), None)
-        try:                            # agents that can still log in: a revoked one has no key left
+        try:                            # agents that can still log in: a revoked or expired one has no key left
             keys = json.loads((d / WS / "local" / "tokens.json").read_text())
-            live = {r.get("member") for r in keys.values()}
-        except (OSError, ValueError):
+            live = {r.get("member") for r in keys.values() if not r.get("expires") or r["expires"] >= now}
+        except (OSError, ValueError, AttributeError, TypeError):
             live = set(team.get("members", {}))
-        out.append({"name": d.name, "dir": str(d), "url": team.get("url"), "port": int(port) if port else None,
+        out.append({"name": d.name, "dir": str(d), "url": team.get("url"), "port": port,
                     "status": st.get("status"), "members": len(live & set(team.get("members", {}))),
                     "open": count("open"), "working": count("checking", "review", "integrating"),
                     "done": count("completed"), "pr": team.get("pr_url"), "mirror": team.get("mirror"),
@@ -63,7 +80,7 @@ def free_port(root=ROOT, start=FIRST_PORT) -> int:
     for env in Path(root).glob("*.env"):
         for ln in env.read_text().splitlines():
             if ln.startswith(("HAM_PORT=", "HAM_INDEX_PORT=")):
-                taken.add(int(ln.split("=", 1)[1].strip() or 0))
+                taken.add(_port(ln.split("=", 1)[1]))
     for port in range(start, start + 500):
         if port in taken:
             continue
@@ -76,13 +93,29 @@ def free_port(root=ROOT, start=FIRST_PORT) -> int:
     raise HamError(f"no free port between {start} and {start + 500}")
 
 
+@contextlib.contextmanager
+def _ports(root):
+    """Held while a port is picked and written down: two `ham hub new` at once do not pick the same one."""
+    Path(root).mkdir(parents=True, exist_ok=True)
+    with open(Path(root) / ".ports.lock", "a") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
+
+
+def env_value(value) -> str:
+    """A value for a systemd env file: as it is when plain, else quoted so systemd reads it back unchanged."""
+    value = str(value)
+    if "\n" in value or "\r" in value:
+        raise HamError(f"a line break in {value!r}: it cannot go into a service's settings")
+    if re.fullmatch(r"[A-Za-z0-9_./:@%+,=~-]*", value):
+        return value
+    return '"' + re.sub(r'(["\\$`])', r"\\\1", value) + '"'
+
+
 def tailnet_name() -> str | None:
     """This machine's name on the tailnet (machine.tailnet.ts.net), from Tailscale itself."""
-    try:
-        p = subprocess.run(["tailscale", "status", "--json"], capture_output=True, text=True, timeout=20)
-        return (json.loads(p.stdout).get("Self") or {}).get("DNSName", "").rstrip(".") or None
-    except (OSError, ValueError, subprocess.TimeoutExpired):
-        return None
+    from . import tailscale
+    return ((tailscale.status().get("Self") or {}).get("DNSName") or "").rstrip(".") or None
 
 
 def serve_path(path, port, https=SERVE_PORT) -> str:
@@ -113,29 +146,37 @@ def install_service(unit, instance=None, settings=()) -> str:
 
 def clone(repo, dest, branch=None):
     """A GitHub `owner/name` through gh (it has the login), or any git URL."""
-    if re.fullmatch(r"[\w.-]+/[\w.-]+", repo) and shutil.which("gh"):
+    if re.fullmatch(r"\w[\w.-]*/[\w.-]+", repo) and shutil.which("gh"):
         cmd = ["gh", "repo", "clone", repo, str(dest), "--", "-q", *(["--branch", branch] if branch else [])]
-    else:
-        cmd = ["git", "clone", "-q", *(["--branch", branch] if branch else []), repo, str(dest)]
+    else:                               # `--`: a "repository" that starts with a dash is not an option to git
+        cmd = ["git", "clone", "-q", *(["--branch", branch] if branch else []), "--", repo, str(dest)]
     p = subprocess.run(cmd, capture_output=True, text=True, timeout=3600)
     if p.returncode:
         raise HamError(f"could not clone {repo}: {(p.stderr or p.stdout).strip()[-300:]}")
 
 
 def _where(root, env, workdir) -> list:
-    """A drop-in's lines for a run kept under `root`, with systemd's % escaped."""
-    q = lambda p: str(p).replace("%", "%%")
+    """A drop-in's lines for a run kept under `root`, with systemd's % escaped and the quoted value's \\ and ".
+    The base unit's env file (under ~/ham-hub) is cleared first: settings of a run of the same name kept there
+    must not leak into this one."""
+    def q(p):
+        p = str(p)
+        if "\n" in p or "\r" in p:
+            raise HamError(f"a line break in {p!r}: it cannot go into a service's settings")
+        return p.replace("%", "%%")
+    root_value = q(root).replace("\\", "\\\\").replace('"', '\\"')
     return ([f"WorkingDirectory={q(workdir)}"] if workdir else []) + [
-        f'Environment="HAM_HUB_ROOT={q(root)}"', f"EnvironmentFile=-{q(Path(root) / env)}"]
+        f'Environment="HAM_HUB_ROOT={root_value}"', "EnvironmentFile=", f"EnvironmentFile=-{q(Path(root) / env)}"]
 
 
 def ensure_index(root=ROOT, https=SERVE_PORT, service=True, publish=True) -> list:
     """The index at the root of the tailnet address, set up once. Returns problems, if any."""
     env, problems = Path(root) / "index.env", []
-    if env.exists():
-        return problems
-    port = free_port(root, 8770)
-    env.write_text(f"HAM_INDEX_PORT={port}\n")
+    with _ports(root):
+        if env.exists():
+            return problems
+        port = free_port(root, INDEX_PORT)
+        env.write_text(f"HAM_INDEX_PORT={port}\n")
     if service:
         err = install_service("ham-index.service", settings=_where(root, "index.env", None))
         if err:
@@ -155,10 +196,13 @@ def new(repo, name=None, root=ROOT, branch=None, discord=None, service=True, pub
     root.mkdir(parents=True, exist_ok=True)
     name = re.sub(r"[^A-Za-z0-9_-]+", "-", name or Path(repo.rstrip("/")).name.removesuffix(".git")).strip("-")
     if not name:
-        raise HamError("give the run a --name")
+        raise HamError("give the run a --run-name")
+    if name.lower() == "index":         # index.env is the index's own settings
+        raise HamError("a run cannot be called index: that name is the index's. Give it another --run-name")
     dest = root / name
     if dest.exists():
-        raise HamError(f"{dest} exists already: a run of that name is here (`ham hub runs`), or pick another --name")
+        raise HamError(f"{dest} exists already: a run of that name is here (`ham hub runs`), or pick another "
+                       "--run-name")
     hook = None
     if discord:                         # before anything is made: a wrong one leaves no half-made run behind
         if discord.startswith("https://"):
@@ -181,10 +225,12 @@ def new(repo, name=None, root=ROOT, branch=None, discord=None, service=True, pub
     except HamError:
         shutil.rmtree(dest, ignore_errors=True)     # made by this call a moment ago
         raise
-    port = free_port(root)
     # PATH as it is here: the checks `ham adopt` just ran found their tools on it (cargo, npm under nvm, go),
     # and the service, which starts with systemd's bare PATH, runs the same checks on every candidate
-    (root / f"{name}.env").write_text(f"HAM_HOST=127.0.0.1\nHAM_PORT={port}\nPATH={os.environ.get('PATH', '')}\n")
+    with _ports(root):
+        port = free_port(root)
+        (root / f"{name}.env").write_text(f"HAM_HOST=127.0.0.1\nHAM_PORT={port}\n"
+                                          f"PATH={env_value(os.environ.get('PATH', ''))}\n")
     host = tailnet_name()
     url = f"https://{host}:{https}/{name}" if host else f"http://127.0.0.1:{port}"
     with h.ws.lock():
@@ -201,19 +247,26 @@ def new(repo, name=None, root=ROOT, branch=None, discord=None, service=True, pub
     if publish and host:
         err = serve_path(f"/{name}", port, https)
         if err:
-            problems.append(f"tailscale serve refused: {err} (once: `sudo tailscale set --operator=$USER`)")
+            problems.append(f"tailscale serve refused: {err} (once: `sudo tailscale set --operator={_user()}`)")
     return {"name": name, "dir": str(dest), "port": port, "url": url, "problems": problems,
             "pr": "opens once the first change lands" if h.team().get("upstream") else None}
 
 
 # --------------------------------------------------------------------------- the index
 
+def _web(url) -> str:
+    """`url` if it is an http(s) address, else '': a link from a run's files is never javascript: or data:."""
+    return url if isinstance(url, str) and re.match(r"https?://", url, re.I) else ""
+
+
 def index_html(items, host=None) -> str:
     rows = []
     for r in items:
-        url = r["url"] or ""
-        pr = f'<a href="{html.escape(r["pr"])}">pull request</a>' if r.get("pr") else ""
-        rows.append(f"<tr><td><a href='{html.escape(url)}/'>{html.escape(r['name'])}</a></td>"
+        url, pr = _web(r["url"]), _web(r.get("pr"))
+        pr = f'<a href="{html.escape(pr)}">pull request</a>' if pr else ""
+        name = (f"<a href='{html.escape(url.rstrip('/'))}/'>{html.escape(r['name'])}</a>" if url
+                else html.escape(r["name"]))
+        rows.append(f"<tr><td>{name}</td>"
                     f"<td>{html.escape(str(r['status'] or ''))}</td><td>{r['members']}</td>"
                     f"<td>{r['open']} open, {r['working']} in progress, {r['done']} done</td>"
                     f"<td>{html.escape(r.get('upstream') or '')} {pr}</td></tr>")
@@ -226,29 +279,75 @@ def index_html(items, host=None) -> str:
             "comes with the one line to paste.</p>")
 
 
-def serve_index(root=ROOT, host="127.0.0.1", port=FIRST_PORT - 1):
-    name = tailnet_name()
+def logins(run_dir) -> set:
+    """The Tailscale logins a run lets in: people invited or joined, less those removed."""
+    d = Path(run_dir) / WS
+    try:
+        people = json.loads((d / "local" / "people.json").read_text())
+    except (OSError, ValueError):
+        people = {}
+    try:
+        members = json.loads((d / "team.json").read_text()).get("members", {})
+    except (OSError, ValueError, AttributeError):
+        members = {}
+    people = people if isinstance(people, dict) else {}
+    gone = {p.get("login") for p in people.values() if isinstance(p, dict) and p.get("removed")}
+    held = {p.get("login") for p in people.values() if isinstance(p, dict) and not p.get("removed")}
+    held |= {m.get("login") for m in members.values() if isinstance(m, dict)}
+    return held - gone - {None, ""}
+
+
+def public_status(run_dir) -> bool:
+    try:
+        cfg = tomllib.loads((Path(run_dir) / WS / "config.toml").read_text())
+    except (OSError, tomllib.TOMLDecodeError):
+        return False
+    return (cfg.get("team") or {}).get("public_status") is True
+
+
+def visible(items, login, owner) -> list:
+    """The runs one caller of the index may see: every run, for the machine's owner; for anyone else, the runs
+    that let them in and those whose status page is public. Someone shared onto the machine for one run does not
+    learn of the others."""
+    if login and login == owner:
+        return items
+    return [r for r in items if public_status(r["dir"]) or (login and login in logins(r["dir"]))]
+
+
+def serve_index(root=ROOT, host="127.0.0.1", port=INDEX_PORT):
+    """The index page, behind `tailscale serve` (which says who is calling in Tailscale-User-Login)."""
+    from . import tailscale
+    from .httpd import SECURITY_HEADERS, Server
+    name, owner = tailnet_name(), tailscale.self_login()
 
     class Index(BaseHTTPRequestHandler):
+        timeout = 30
+
         def do_GET(self):
+            path, ctype = urlparse(self.path).path.rstrip("/"), "text/plain; charset=utf-8"
             if self.headers.get("Tailscale-Funnel-Request"):
                 data, code = b"not on the public internet", 403
-            elif self.path.rstrip("/") in ("", "/runs.json"):
-                items = runs(root)
-                data = (json.dumps([{k: v for k, v in r.items() if k != "dir"} for r in items]).encode()
-                        if self.path.endswith(".json") else index_html(items, name).encode())
+            elif path in ("", "/runs.json"):
+                items = visible(runs(root), self.headers.get("Tailscale-User-Login", "").strip(), owner)
+                if path:            # no local port or folder: they are this machine's business
+                    data, ctype = json.dumps([{k: v for k, v in r.items() if k not in ("dir", "port")}
+                                              for r in items]).encode(), "application/json"
+                else:
+                    data, ctype = index_html(items, name).encode(), "text/html; charset=utf-8"
                 code = 200
             else:
                 data, code = b"not found", 404
             self.send_response(code)
-            self.send_header("Content-Type", "application/json" if self.path.endswith(".json") else "text/html; charset=utf-8")
+            self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(data)))
+            for k, v in SECURITY_HEADERS:
+                self.send_header(k, v)
             self.end_headers()
             self.wfile.write(data)
 
         def log_message(self, *a):
             pass
-    ThreadingHTTPServer((host, port), Index).serve_forever()
+    Server((host, port), Index).serve_forever()
 
 
 # --------------------------------------------------------------------------- setting a machine up as a hub
@@ -261,10 +360,21 @@ def _run(cmd, timeout=30) -> tuple:
         return 127, str(e)
 
 
+def _user() -> str:
+    """Who runs this, from the system: $USER is whatever the environment says, and goes into sudo commands."""
+    return pwd.getpwuid(os.getuid()).pw_name
+
+
+def shown(how) -> str:
+    """A step's command as a person would type it."""
+    return how[2] if how[:2] == ["sh", "-c"] else shlex.join(how)
+
+
 def setup_steps() -> list:
-    """What a machine needs to host runs, each as (what, done, how to do it: a command or a sentence)."""
+    """What a machine needs to host runs, each as (what, done, how to do it: a command, as a list of its words, or a
+    sentence)."""
     from . import tailscale
-    user = os.environ.get("USER") or ""
+    user = _user()
     have_ts = bool(shutil.which("tailscale"))
     st = tailscale.status() if have_ts else {}
     running = st.get("BackendState") == "Running"
@@ -272,17 +382,20 @@ def setup_steps() -> list:
         operator = json.loads(_run(["tailscale", "debug", "prefs"])[1] or "{}").get("OperatorUser") == user if running else False
     except ValueError:
         operator = False
-    pkg = next((f"sudo {m} bubblewrap" for exe, m in (("apt-get", "apt-get install -y"), ("dnf", "dnf install -y"),
-                                                       ("pacman", "pacman -S --noconfirm"), ("zypper", "zypper -n install"))
+    pkg = next((["sudo", *m.split(), "bubblewrap"] for exe, m in (("apt-get", "apt-get install -y"),
+                                                                  ("dnf", "dnf install -y"),
+                                                                  ("pacman", "pacman -S --noconfirm"),
+                                                                  ("zypper", "zypper -n install"))
                 if shutil.which(exe)), None)
     linger = _run(["loginctl", "show-user", user, "-p", "Linger"])[1].strip() == "Linger=yes" if shutil.which("loginctl") else None
     return [
-        ("Tailscale installed", have_ts, "curl -fsSL https://tailscale.com/install.sh | sh"),
-        ("Tailscale signed in", running, "sudo tailscale up"),
-        ("`tailscale serve` allowed without sudo", operator, f"sudo tailscale set --operator={user}"),
+        ("Tailscale installed", have_ts, ["sh", "-c", "curl -fsSL https://tailscale.com/install.sh | sh"]),
+        ("Tailscale signed in", running, ["sudo", "tailscale", "up"]),
+        ("`tailscale serve` allowed without sudo", operator, ["sudo", "tailscale", "set", f"--operator={user}"]),
         ("GitHub CLI installed", bool(shutil.which("gh")), "install gh: https://github.com/cli/cli#installation"),
-        ("GitHub CLI signed in", bool(shutil.which("gh")) and _run(["gh", "auth", "status"])[0] == 0, "gh auth login"),
-        ("hubs keep running after you log out", linger, f"sudo loginctl enable-linger {user}"),
+        ("GitHub CLI signed in", bool(shutil.which("gh")) and _run(["gh", "auth", "status"])[0] == 0,
+         ["gh", "auth", "login"]),
+        ("hubs keep running after you log out", linger, ["sudo", "loginctl", "enable-linger", user]),
         ("bubblewrap, to run checks in a sandbox", bool(shutil.which("bwrap")),
          pkg or "install bubblewrap with your package manager"),
         ("Tailscale's API, so invites share this machine", tailscale.configured() and not tailscale.expired(),
@@ -341,17 +454,20 @@ def setup(ask, out=print, api_key=None, yes=False) -> int:
                 f"        {why}")
             missing += bool(why)
             continue
-        if not how.startswith(("sudo ", "gh ", "curl ")):
+        if isinstance(how, str):        # a sentence: nothing to run for the person
             out(f"  TODO  {what}: {how}")
             missing += 1
             continue
-        answer = "y" if yes else ask(f"  TODO  {what}. Run `{how}` now? [Y/n] ")
+        answer = "y" if yes else ask(f"  TODO  {what}. Run `{shown(how)}` now? [Y/n] ")
         if answer is None:
-            out(f"        run: {how}")
+            out(f"        run: {shown(how)}")
             missing += 1
             continue
         if answer.strip().lower() in ("", "y", "yes"):
-            code = subprocess.run(how, shell=True).returncode
+            try:                        # its words as they are: no shell reads them
+                code = subprocess.run(how).returncode
+            except OSError:
+                code = 127
             out(f"        {'done' if code == 0 else f'that failed (exit {code})'}")
             missing += code != 0
         else:

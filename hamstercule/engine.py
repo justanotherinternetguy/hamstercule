@@ -7,12 +7,11 @@ a driver that crashes or loses its context resumes by calling `step()` again.
 """
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
-import math
 import random
 import re
-import shutil
 import statistics
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -24,10 +23,8 @@ from .ws import WS, HamError, Workspace
 
 ROUND_PHASES = ["survey", "plan", "literature", "prove", "verify"]
 FINAL_PHASES = ["rescore", "write", "final_audit"]
-CONTROLS = ("", "independent", "random")    # round.control: the two plain baselines a run can be compared with
 DRAFT_STATUSES = ("complete", "partial", "in_progress", "abandoned")
 SEVERITIES = ("fatal", "major", "minor")
-CLAIM_TYPES = ("checked", "reproduced", "interpretive", "vouched")  # how an entry is known, strongest first
 STANDING_ROLES = ("prover", "verifier")
 OPEN_STATUSES = ("open", "parked")
 
@@ -134,25 +131,26 @@ def sections(path, names) -> list:
             + ": give it every section of the template in the instructions"] if gone else []
 
 
-CITE = re.compile(r"\b(R\d{3}/P\d+|[EKLT]\d{3,})\b")
+CITE = re.compile(r"\b(R\d{3,}/P\d+|[EKLT]\d{3,})\b")
 
 
-def missing(ws, text) -> list:
+def missing(ws, text, have=None) -> list:
     """The ids a text cites that this run does not have: attempts (R002/P1), ledger entries (E004), library
     entries (K007), literature reviews (L002) and board tasks (T007). Used only on fields whose format is an id,
-    never on free prose, where E501 is as likely a lint code as a ledger entry."""
+    never on free prose, where E501 is as likely a lint code as a ledger entry. `have`: known_ids(ws), when the
+    caller checks many texts and has read it once already."""
     found = list(dict.fromkeys(CITE.findall(str(text or ""))))
     if not found:
         return []
-    from . import board, library
-    have = ({key(e) for e in ws.record()} | {e["id"] for e in ws.ledger()} | {e["id"] for e in ws.literature()}
-            | {e["id"] for e in library.entries(ws)} | set(board.load(ws)["items"]))
+    have = known_ids(ws) if have is None else have
     return [x for x in found if x not in have]
 
 
-def resolve(ws, path) -> Path:
-    p = Path(path)
-    return p if p.is_absolute() else ws.root / p
+def known_ids(ws) -> set:
+    """Every id `missing` accepts: five files read, so read once per check, not once per field."""
+    from . import board, library
+    return ({key(e) for e in ws.record()} | {e["id"] for e in ws.ledger()} | {e["id"] for e in ws.literature()}
+            | {e["id"] for e in library.entries(ws)} | set(board.load(ws)["items"]))
 
 
 # --------------------------------------------------------------------------- per-role output checks
@@ -167,7 +165,7 @@ def check_plan(ws, st, t):
         return errs
     if not isinstance(plan, dict):
         return ["plan.json must be a JSON object"]
-    dirs = ws.directions()
+    dirs, have = ws.directions(), known_ids(ws)
     _req(plan, "rationale", str, errs)
     new_ids = set()
     for i, d in enumerate(_list(plan, "directions", errs)):
@@ -178,7 +176,7 @@ def check_plan(ws, st, t):
         did = _req(d, "id", str, errs, w)
         _req(d, "title", str, errs, w)
         _req(d, "claim", str, errs, w)
-        for x in missing(ws, _req(d, "source", str, errs, w)):
+        for x in missing(ws, _req(d, "source", str, errs, w), have):
             errs.append(f"{w}source: {x} is not in this run; name a review, attempt, ledger or library entry it has")
         if did:
             if did in dirs or did in new_ids:
@@ -195,6 +193,8 @@ def check_plan(ws, st, t):
                 errs.append(f"park[{i}].reason: required")
     parked = {x.get("id") for x in plan.get("park", []) if isinstance(x, dict)} if isinstance(plan.get("park"), list) else set()
     reopened = {x.get("id") for x in plan.get("reopen", []) if isinstance(x, dict)} if isinstance(plan.get("reopen"), list) else set()
+    for did in sorted(parked & reopened, key=str):
+        errs.append(f"reopen: {did} is also under park in this plan; a direction is either parked or reopened")
     slots = _req(plan, "slots", list, errs) or []
     cap = ws.cfg["round"]["provers"]
     if len(slots) > cap:
@@ -228,7 +228,7 @@ def check_plan(ws, st, t):
     if stage(ws, st, done) == "spread" and len(set(named)) < len(named):
         errs.append("slots: the run is still spreading out, so every slot of this round takes a different direction; "
                     "open another direction or assign fewer slots")
-    _standing(ws, plan.get("standing", {}), errs)
+    _standing(ws, plan.get("standing", {}), errs, have)
     build = _list(plan, "build", errs)
     if len(build) > 3:
         errs.append("build: at most 3 tasks for the board per round")
@@ -317,11 +317,13 @@ def check_claim(ws, st, t):
             errs.append("candidate: expected an object or null")
         else:
             a = _req(cand, "artifact", str, errs, "candidate.")
+            rel, why = gate.artifact_path(ws, a) if a else (None, None)
             if a and Path(a).is_absolute():
-                inside = not Path(ws.rel(a)).is_absolute()
                 errs.append("candidate.artifact must be a path relative to the repository root"
-                            + (f": write {ws.rel(a)!r}" if inside else ", inside the repository"))
-            elif a and not resolve(ws, a).exists():
+                            + (f": write {rel!r}" if rel else ", inside the repository"))
+            elif why:
+                errs.append(f"candidate.artifact: {why}")
+            elif a and not ws.abs(rel).exists():
                 errs.append(f"candidate.artifact does not exist: {a}")
             if ws.cfg["problem"]["mode"] != "satisfy":
                 _req(cand, "claimed_score", (int, float), errs, "candidate.")
@@ -419,7 +421,7 @@ def check_verdict(ws, st, t):
     return errs
 
 
-def _standing(ws, standing, errs):
+def _standing(ws, standing, errs, have=None):
     """A plan's changes to the standing instructions: instructions are added and retired, never rewritten."""
     if not isinstance(standing, dict):
         errs.append("standing: expected an object with `add` and `retire`")
@@ -448,7 +450,7 @@ def _standing(ws, standing, errs):
         evidence = [e for e in _list(x, "evidence", errs, w) if isinstance(e, str) and e]
         if not evidence:
             errs.append(f"{w}evidence: name the attempts or tasks that call for it")
-        for e in missing(ws, " ".join(evidence)):
+        for e in missing(ws, " ".join(evidence), have):
             errs.append(f"{w}evidence: {e} is not in this run")
         if role:
             count[role] += 1
@@ -574,14 +576,20 @@ def starts(ws, st, asked) -> list:
         return [{"mode": "control", "base": None, "also": sorted(rng.sample(accepted, min(3, len(accepted))))
                  if control == "random" else []} for _ in range(n)]
 
-    def stuck(e):       # three attempts built on it and none scored better: no longer a place to start
-        kids = [c for c in rec if c.get("parent") == key(e)]
-        return len(kids) >= 3 and not any(gate.better(c.get("gate_score"), e["gate_score"], mode) for c in kids)
-    best = {}                                   # the best entry of each method family, best family first
-    for e in arch:
-        if key(e) != champ and not stuck(e):
+    kids = {}
+    for c in rec:
+        kids.setdefault(c.get("parent"), []).append(c)
+
+    def stuck(k, score):    # three attempts built on it and none scored better: no longer a place to start
+        mine = kids.get(k, [])
+        return len(mine) >= 3 and not any(gate.better(c.get("gate_score"), score, mode) for c in mine)
+    held = next((e for e in rec if key(e) == champ), None)
+    lead = [champ] if champ and not stuck(champ, (held or {}).get("gate_score", (st.get("champion") or {}).get("score"))) else []
+    best = {family(held): champ} if held and lead else {}   # the champion stands for its own family
+    for e in arch:                              # the best entry of each other method family, best family first
+        if key(e) != champ and not stuck(key(e), e["gate_score"]):
             best.setdefault(family(e), key(e))
-    top = (([champ] if champ else []) + list(best.values()))[:3]
+    top = (lead + [k for k in best.values() if k != champ])[:3]
     now, more = stage(ws, st, rec), ws.cfg["round"]["explore"]
     k = n if now == "spread" else 0 if now == "finish" or n < 2 or not more else min(n - 1, more + (1 if st["stall"] else 0))
     out, i = [], 0
@@ -606,6 +614,8 @@ def sibling(ws, st, tid, label):
     me = st["tasks"].get(tid) or {}
     for other, rec in sorted(st["tasks"].items()):
         if other == tid or "item" in rec or other.rsplit(".", 1)[0] != tid.rsplit(".", 1)[0]:
+            continue
+        if rec.get("state") == "failed" or other in st["failed"]:     # it handed in nothing: it took nothing
             continue
         theirs = rec.get("approach")
         if rec.get("state") in ("submitted", "done"):      # what it handed in is what it took
@@ -841,10 +851,13 @@ def pending_gates(ws, st, settled_only=False) -> list:
     must not be scored: its score would outlive it. At the end of the run, the finalists, once more."""
     r, todo = st["round"], []
     if st["phase"] == "rescore":
+        champ = st.get("champion") or {}
         for f in finalists(ws, st):
             path = ws.p("final", f"rescore.{f['id'].replace('/', '-')}.json")
+            # the champion's own artifact path may have been written over by a later round: its stored copy was not
+            art = champ["stored"] if f["id"] == champ.get("source") and champ.get("stored") else f["artifact"]
             if not path.exists():
-                todo.append({"path": path, "artifact": f["artifact"], "source": f["id"], "final": True})
+                todo.append({"path": path, "artifact": art, "source": f["id"], "final": True})
         return todo
     for s in slots(ws, r):
         if settled_only and task_field(st, f"{rid(r)}.prove.{s['slot']}", "state") != "done":
@@ -865,10 +878,12 @@ def evaluate(ws, job, incumbent) -> dict:
         return gate.run_eval(ws, job["artifact"], cfg["final_cmd"] or None)
     res = gate.run_eval(ws, job["artifact"])
     if res["ok"] and cfg["confirm"] > 1 and mode != "satisfy" and gate.better(res["score"], incumbent, mode, cfg["min_delta"]):
-        runs = [res] + [gate.run_eval(ws, job["artifact"]) for _ in range(cfg["confirm"] - 1)]
-        bad = next((x for x in runs if not x["ok"]), None)
-        if bad:
-            return {**bad, "error": f"a repeat evaluation failed: {bad.get('error')}"}
+        runs = [res]
+        for _ in range(cfg["confirm"] - 1):     # one failed repeat settles it: the rest would change nothing
+            x = gate.run_eval(ws, job["artifact"])
+            if not x["ok"]:
+                return {**x, "error": f"a repeat evaluation failed: {x.get('error')}"}
+            runs.append(x)
         res.update(runs=[x["score"] for x in runs], score=statistics.fmean(x["score"] for x in runs))
     return res
 
@@ -899,7 +914,10 @@ def surprise(ws, st, score) -> dict | None:
 
 def run_gates(ws, todo):
     """Score candidates with the frozen evaluator, and with the held-out one when there is one. Called without the
-    workspace lock: this can take minutes."""
+    workspace lock: this can take minutes. The results are written together, under the lock, once all are in. One
+    evaluator that crashes does not lose the others' results: theirs are written, and its error is raised after."""
+    if not todo:
+        return
     champ = ws.state().get("champion") or {}
     incumbent, held = champ.get("score"), ws.cfg["eval"]["heldout_cmd"]
     if held and champ.get("source") and not heldout_file(ws, champ["source"]).exists():
@@ -907,16 +925,26 @@ def run_gates(ws, todo):
         score_heldout(ws, champ["source"], champ.get("stored") or champ["artifact"])
 
     def one(job):
-        res = evaluate(ws, job, incumbent)
-        if held and res.get("ok") and not job.get("final"):
-            score_heldout(ws, job["source"], job["artifact"])
-        return res
+        try:
+            res = evaluate(ws, job, incumbent)
+            if held and res.get("ok") and not job.get("final"):
+                score_heldout(ws, job["source"], job["artifact"])
+            return res
+        except Exception as e:      # not written: the next step scores this one again
+            return e
     with ThreadPoolExecutor(max_workers=min(4, len(todo))) as ex:
-        for job, res in zip(todo, ex.map(one, todo)):
+        results = list(ex.map(one, todo))
+    with ws.lock():
+        for job, res in zip(todo, results):
+            if isinstance(res, Exception):
+                continue
             ws.write_json(job["path"], res)
             ws.event("scored", source=job["source"], ok=bool(res.get("ok")), score=res.get("score"),
                      seconds=res.get("seconds"), **({"final": True} if job.get("final") else {}),
                      **({} if res.get("ok") else {"error": str(res.get("error", ""))[:300]}))
+    crashed = next((x for x in results if isinstance(x, Exception)), None)
+    if crashed:
+        raise crashed
 
 
 def exit_verify(ws, st):
@@ -993,7 +1021,7 @@ def exit_verify(ws, st):
         tag = f"{R}-{best['slot']}"
         stored = None
         if ws.cfg["eval"]["copy_champion"]:
-            stored = gate.store_copy(ws, resolve(ws, best["artifact"]), tag)
+            stored = gate.store_copy(ws, best["artifact"], tag)
         st["champion"] = {"score": best["gate_score"], "artifact": best["artifact"], "stored": ws.rel(stored),
                           "source": f"{R}/{best['slot']}", "round": r,
                           "commit": best.get("commit"), "node": best.get("node"),
@@ -1109,28 +1137,47 @@ def enter_ledger(ws, st, verdicts, results) -> list:
     """What a verifier confirmed enters the ledger as the verifier wrote it: results, facts, and dead ends, which
     exclude a direction. Each entry says how it is known and whether its verifier answers to someone other
     than its producer. At most round.max_ledger_entries per round; a statement the ledger already has is
-    not entered twice."""
+    not entered twice.
+
+    Nothing enters from a draft held back for a person to look at (the held-out evaluator or a surprising jump),
+    nor what a verifier who accepted a draft confirmed when another verifier of it rejected it, nor a statement
+    one of the draft's verifiers refuted."""
     r, R, dirs, added = st["round"], rid(st["round"]), ws.directions(), []
+    led = ws.ledger()
+    known = {x["id"] for x in led}
+    refuted = {}                # slot -> (claim ids, statements) that one of its verifiers found false
+    for slot, _, v in verdicts:
+        ids, said = refuted.setdefault(slot, (set(), []))
+        for f in v.get("refuted") or []:
+            if isinstance(f, dict):
+                ids.update([str(f["claim"])] if f.get("claim") else [])
+                said += [{"id": "refuted", "statement": str(f["statement"])}] if f.get("statement") else []
     for slot, tid, v in verdicts:
         e, made, ver = results[slot], who(ws, st, f"{R}.prove.{slot}"), who(ws, st, tid)
+        if e.get("held_back") or e["status"] == "rejected" and v.get("verdict") == "accept":
+            continue
+        ids, said = refuted[slot]
         for f in v.get("confirmed", []):
-            if len(added) >= ws.cfg["round"]["max_ledger_entries"] or near(f["statement"], ws.ledger()):
+            if len(added) >= ws.cfg["round"]["max_ledger_entries"] or near(f["statement"], led):
+                continue
+            if f.get("claim") and str(f["claim"]) in ids or near(f["statement"], said):
                 continue
             kind = f.get("kind", "fact")
             how = ("checked" if kind == "result" and e["status"] == "accepted" and e.get("gate_ok") else
                    "reproduced" if f.get("basis") == "reran" else "interpretive")
-            known = {x["id"] for x in ws.ledger()}
             apart = bool(ver and not ver.get("self_check") and ver["owner"] != (made or {}).get("owner"))
             new = {"id": next_id("E", list(known)), "kind": kind, "statement": f["statement"],
                    "conditions": str(f.get("conditions") or ""), "evidence": [str(f.get("evidence"))],
                    "sources": [f"{R}/{slot}" + (f":{f['claim']}" if f.get("claim") else "")],
                    "excludes": list(f.get("excludes", [])) if kind == "dead_end" else [], "origin": f"{R}/{slot}",
                    "round": r, "verified_by": tid, "t": int(time.time()), "claim_type": how,
-                   "wording": wording({"kind": kind, "statement": f["statement"], "conditions": f.get("conditions")}),
+                   "wording": wording({"kind": kind, "statement": f["statement"], "conditions": str(f.get("conditions") or "")}),
                    "supersedes": [x for x in f.get("supersedes", []) if x in known],
                    "produced_by": [made] if made else [], "verifier": ver, "independent": int(apart),
                    "families": [ver["family"]] if apart and ver.get("family") else []}
             ws.append_jsonl(ws.p("ledger.jsonl"), new)
+            led.append(new)
+            known.add(new["id"])
             ws.event("ledger_added", id=new["id"], what=kind, how=how, statement=new["statement"][:300])
             supersede(ws, dirs, new)
             for d in new["excludes"]:
@@ -1174,6 +1221,12 @@ def exit_rescore(ws, st):
     top = finalists(ws, st)
     st["selected"] = top[0]["id"] if top else None
     adopt_selected(ws, st)
+    champ = st.get("champion") or {}
+    g = ws.read_json(ws.p("final", f"rescore.{str(champ.get('source')).replace('/', '-')}.json")) if champ else None
+    if not top and isinstance(g, dict) and not g.get("ok"):
+        # every finalist failed the run's last evaluation, the champion too: it stays, and says so
+        champ["failed_last_evaluation"] = str(g.get("error") or "failed")[:300]
+        ws.event("champion_failed_rescore", source=champ.get("source"), error=champ["failed_last_evaluation"])
     return None
 
 
@@ -1188,7 +1241,7 @@ def adopt_selected(ws, st):
     scores, was = {f["id"]: f["score"] for f in finalists(ws, st)}, champ.get("source")
     why = "" if was not in scores else ", which scores the same" if scores[was] == scores[sel] else \
         ", which the run's last evaluation put behind it"
-    stored = gate.store_copy(ws, resolve(ws, e["artifact"]), sel.replace("/", "-")) if ws.cfg["eval"]["copy_champion"] else None
+    stored = gate.store_copy(ws, e["artifact"], sel.replace("/", "-")) if ws.cfg["eval"]["copy_champion"] else None
     st["champion"] = {"score": e["gate_score"], "artifact": e["artifact"], "stored": ws.rel(stored),
                       "source": sel, "round": e["round"], "commit": e.get("commit"),
                       "node": e.get("node"), "previous": champ.get("score"),
@@ -1196,10 +1249,6 @@ def adopt_selected(ws, st):
     ws.append_jsonl(ws.p("record.jsonl"), {**e, "champion": True})
     ws.write_text(ws.p("record.md"), render.record_md(ws))
     ws.event("champion", **st["champion"])
-
-
-def exit_write(ws, st):
-    return None
 
 
 def exit_final_audit(ws, st):
@@ -1211,8 +1260,8 @@ def exit_final_audit(ws, st):
     if not passed and n < 2 and report.exists():
         st["final_try"] = n + 1
         return "write"
-    if report.exists():
-        shutil.copyfile(report, ws.p("final", "report.md"))
+    if report.exists():         # written whole or not at all: a reader never sees half a report
+        ws.write_text(ws.p("final", "report.md"), report.read_text(errors="replace"))
     st["report_audited"] = passed
     st["status"] = "done"
     forget(st)
@@ -1221,7 +1270,7 @@ def exit_final_audit(ws, st):
 
 
 EXIT = {"survey": exit_reviews, "plan": exit_plan, "literature": exit_reviews, "verify": exit_verify,   # a phase not
-        "rescore": exit_rescore, "write": exit_write, "final_audit": exit_final_audit}           # here just ends
+        "rescore": exit_rescore, "final_audit": exit_final_audit}           # here (write) just ends
 
 
 # --------------------------------------------------------------------------- the control surface
@@ -1247,7 +1296,7 @@ CAP = {"planner": "plan", "prover": "prove", "verifier": "verify"}
 def policy(ws, st, t: Task) -> dict:
     """What a hub needs to lease this task and to accept its result, fixed when the task is issued: the
     capability it takes, the tasks whose authors it judges, what it may write, how long it should take."""
-    R, rd = rid(st["round"]), ws.rel(rdir(ws, st["round"]))
+    R = rid(st["round"])
     lim, slot = ws.cfg["limits"], t.ctx.get("slot") or {}
     prefixes, judges, code, minutes, deny, other = [], [], False, 0, [], False
     if t.role == "prover":      # its directory also holds what the hub and its verifiers write: not the prover's
@@ -1305,6 +1354,7 @@ def issue(ws, st, t: Task, errors, now=0):
     st["tasks"][t.id] = {"state": "open", "attempt": n, "role": t.role, "node": None, "lease": None, "until": 0,
                          "expiries": old.get("expiries", 0), "base": None, "sub": None, "opened": now,
                          "errors": list(errors[:12]) if n > 1 else [], "last_node": old.get("node"),
+                         **{k: old[k] for k in ("approach", "approach_t") if k in old},  # a retry keeps its reservation
                          **policy(ws, st, t)}
     slot = t.ctx.get("slot") or {}
     # The lessons a prover is given are chosen once, here, and kept with its lease, so that the prompt a node
@@ -1322,11 +1372,24 @@ def issue(ws, st, t: Task, errors, now=0):
     ws.write_text(path, render.prompt(ws, st, t, errors if n > 1 else []))
     ws.write_json(ws.p("prompts", f"{t.id}.json"),
                   {"id": t.id, "role": t.role, "attempt": n, "outputs": {k: ws.rel(v) for k, v in t.outputs.items()},
-                   "ctx": json.loads(json.dumps(t.ctx, default=str).replace(str(ws.root) + "/", ""))})
+                   "ctx": _portable(ws, t.ctx)})
     hint = ws.cfg["models"].get(t.role) or ws.cfg["models"].get("default") or {}
     return {"id": t.id, "role": t.role, "attempt": n, "prompt_file": str(path),
             "prompt": f"Read {path} and follow it exactly.", "model": hint.get("model"), "effort": hint.get("effort"),
             **{k: v for k, v in hint.items() if k.endswith("_model")}}
+
+
+def _portable(ws, x):
+    """A task's context as JSON with this machine's repository root taken out of its paths and texts."""
+    root = str(ws.root) + "/" if str(ws.root) != "/" else None
+    if isinstance(x, dict):
+        return {str(k): _portable(ws, v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_portable(ws, v) for v in x]
+    if x is None or isinstance(x, (bool, int, float)):
+        return x
+    s = ws.rel(x) if isinstance(x, Path) else str(x)
+    return s.replace(root, "") if root else s
 
 
 def step(ws: Workspace, now=None, gates=True) -> dict:
@@ -1356,13 +1419,13 @@ def _step_locked(ws, now):
         raise HamError("the evaluator is not frozen yet: review config.toml and problem.md, then run `ham freeze`")
     retries = int(ws.cfg["round"]["retries"])
     limit = (ws.cfg["round"]["prove_deadline_minutes"] or 3 * ws.cfg["limits"]["prover_minutes"]) * 60
+    bad = ws.tampered()         # once per step: nothing an agent writes lands while this call holds the lock
+    if bad:
+        halt(ws, st, "protected files changed since `ham freeze`: " + "; ".join(bad[:8]) +
+             ". If the change is yours, run `ham freeze` then `ham resume`; otherwise restore the files.")
+        ws.save_state(st)
+        return view(ws, st)
     for _ in range(64):
-        bad = ws.tampered()
-        if bad:
-            halt(ws, st, "protected files changed since `ham freeze`: " + "; ".join(bad[:8]) +
-                 ". If the change is yours, run `ham freeze` then `ham resume`; otherwise restore the files.")
-            ws.save_state(st)
-            return view(ws, st)
         ensure_survey(ws, st)
         st.setdefault("phase_since", now)
         pending, waiting, blocking, settled = [], [], 0, []
@@ -1396,10 +1459,10 @@ def _step_locked(ws, now):
                 st["failed"].append(t.id)
                 st["tasks"].setdefault(t.id, {})["state"] = "failed"
                 ws.event("task_failed", task=t.id, problems=errs[:5])
-        if st["phase"] in ("prove", "rescore") and not issued:
-            todo = pending_gates(ws, st, settled_only=bool(blocking))   # score finished drafts while others are
-            st["gates_due"] = bool(todo)                                # still being written
-            if todo:
+        if st["phase"] in ("prove", "rescore"):    # score finished drafts while others are still being written
+            todo = pending_gates(ws, st, settled_only=bool(blocking or issued))
+            st["gates_due"] = bool(todo)            # true also when tasks were just issued: whoever scores sees it
+            if todo and not issued:
                 ws.save_state(st)
                 return todo
         if issued or blocking:
@@ -1421,6 +1484,22 @@ def _step_locked(ws, now):
 
 # --------------------------------------------------------------------------- setup and human controls
 
+def toml_str(s) -> str:
+    """Text to go between the quotes of a TOML basic string: quotes, backslashes and control characters escaped,
+    so a name or a command cannot end the string and add settings of its own."""
+    s = str(s).replace("\\", "\\\\").replace('"', '\\"')
+    return re.sub(r"[\x00-\x1f\x7f]", lambda m: f"\\u{ord(m.group()):04x}", s)
+
+
+def locked(fn):
+    """A human control runs under the workspace lock: a hub may be changing the same state at the same moment."""
+    @functools.wraps(fn)
+    def run(ws, *a, **kw):
+        with ws.lock():
+            return fn(ws, *a, **kw)
+    return run
+
+
 def init(root, name, mode, eval_cmd) -> Workspace:
     root = Path(root).resolve()
     d = root / WS
@@ -1429,9 +1508,10 @@ def init(root, name, mode, eval_cmd) -> Workspace:
     for sub in ("rounds", "literature", "standing", "prompts", "final"):
         (d / sub).mkdir(parents=True, exist_ok=True)
     tpl = render.HERE / "templates"
-    cfg = (tpl / "config.toml").read_text().replace("{{name}}", name).replace("{{mode}}", mode)
-    (d / "config.toml").write_text(cfg.replace("{{eval_cmd}}", eval_cmd.replace("\\", "\\\\").replace('"', '\\"')))
-    (d / "problem.md").write_text((tpl / "problem.md").read_text().replace("{{name}}", name))
+    fill = {"name": toml_str(name), "mode": toml_str(mode), "eval_cmd": toml_str(eval_cmd)}
+    cfg = re.sub(r"\{\{(name|mode|eval_cmd)\}\}", lambda m: fill[m.group(1)], (tpl / "config.toml").read_text())
+    (d / "config.toml").write_text(cfg)
+    (d / "problem.md").write_text((tpl / "problem.md").read_text().replace("{{name}}", " ".join(name.split())))
     (d / ".gitignore").write_text("wt/\nlogs/\nlocal/\nsub/\nchampion/\nrounds/*/*/work/\n*.tmp\n.lock\n")
     for role in STANDING_ROLES:
         (d / "standing" / f"{role}.md").write_text("")
@@ -1451,23 +1531,28 @@ def init(root, name, mode, eval_cmd) -> Workspace:
 
 
 def set_baseline(ws, artifact) -> dict:
-    st = ws.state()
+    """Score a starting point and make it the champion. The evaluator runs without the workspace lock (it can take
+    eval.timeout); the state is read again under the lock afterwards, so a hub's changes meanwhile are kept."""
+    ws.state()                  # no run here: say so before the evaluator runs
     res = gate.run_eval(ws, artifact)
     if not res["ok"]:
         raise HamError(f"baseline failed the gate: {res.get('error')}\n{res.get('stdout_tail', '')}{res.get('stderr_tail', '')}")
-    champ = st.get("champion")
-    if champ and not gate.better(res["score"], champ["score"], ws.cfg["problem"]["mode"]):
-        raise HamError(f"baseline scores {res['score']}, which does not beat the current champion {champ['score']}")
-    stored = gate.store_copy(ws, resolve(ws, artifact), "baseline") if ws.cfg["eval"]["copy_champion"] else None
-    st["champion"] = {"score": res["score"], "artifact": ws.rel(artifact), "stored": ws.rel(stored),
-                      "source": "baseline", "round": 0, "previous": (champ or {}).get("score")}
-    st.setdefault("baseline", res["score"])
-    ws.write_json(ws.p("baseline.json"), res)
-    ws.save_state(st)
-    ws.event("baseline", score=res["score"], artifact=str(artifact))
+    with ws.lock():
+        st = ws.state()
+        champ = st.get("champion")
+        if champ and not gate.better(res["score"], champ["score"], ws.cfg["problem"]["mode"]):
+            raise HamError(f"baseline scores {res['score']}, which does not beat the current champion {champ['score']}")
+        stored = gate.store_copy(ws, res["artifact"], "baseline") if ws.cfg["eval"]["copy_champion"] else None
+        st["champion"] = {"score": res["score"], "artifact": res["artifact"], "stored": ws.rel(stored),
+                          "source": "baseline", "round": 0, "previous": (champ or {}).get("score")}
+        st.setdefault("baseline", res["score"])
+        ws.write_json(ws.p("baseline.json"), res)
+        ws.save_state(st)
+        ws.event("baseline", score=res["score"], artifact=res["artifact"])
     return res
 
 
+@locked
 def ledger_add(ws, kind, statement, conditions, evidence, excludes=(), supersedes=()) -> str:
     """A human-vouched ledger entry: how facts known before the run (closed experiments, rules) get in, and how
     a person overturns an entry that turned out wrong (it stays in the ledger, marked as superseded)."""
@@ -1510,6 +1595,7 @@ def near(statement, ledger) -> list:
             difflib.SequenceMatcher(None, str(statement).lower(), str(e.get("statement")).lower()).ratio() > 0.85]
 
 
+@locked
 def direction_add(ws, title, claim, source="human") -> str:
     st = ws.state()
     dirs = ws.directions()
@@ -1520,6 +1606,7 @@ def direction_add(ws, title, claim, source="human") -> str:
     return did
 
 
+@locked
 def extend(ws, rounds=0, calls=0):
     """Add budget; a finished run goes back to planning the next round."""
     st = ws.state()
@@ -1528,7 +1615,10 @@ def extend(ws, rounds=0, calls=0):
     if st["status"] == "done" or st["phase"] in FINAL_PHASES:
         if stop_reason(ws, {**st, "stop": False, "solved": False}):
             raise HamError("still over budget or at target after extending; add more rounds/calls")
-        st.update(status="running", phase="plan", round=st["round"] + 1, stop=False, solved=False, final_try=1)
+        st.update(status="running", phase="plan", round=st["round"] + 1, stop=False, solved=False, final_try=1,
+                  phase_since=int(time.time()))
+        for k in ("stop_reason", "selected", "report_audited"):    # the last finish's, not the next one's
+            st.pop(k, None)
         archive = ws.p("final", f"upto-{rid(st['round'] - 1)}")
         if ws.p("final").exists() and not archive.exists():
             files = [f for f in ws.p("final").iterdir() if f.is_file()]
@@ -1544,6 +1634,7 @@ def extend(ws, rounds=0, calls=0):
     return st
 
 
+@locked
 def resume(ws):
     st = ws.state()
     if st["status"] != "halted":
@@ -1558,9 +1649,11 @@ def resume(ws):
         st["failed"].remove(tid)
     st["status"] = "running"
     st.pop("halt_reason", None)
+    now = int(time.time())
+    st["phase_since"] = now                 # a halt is not time the provers had: the phase's deadline starts again
     for rec in st["tasks"].values():        # nodes are back, the person says: open tasks wait afresh
         if rec["state"] == "open":
-            rec["opened"] = int(time.time())
+            rec["opened"] = now
     ws.save_state(st)
     ws.event("resumed")
     return st

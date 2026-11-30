@@ -36,7 +36,7 @@ Write `{{out_finds}}`:
     {"kind": "idea", "title": "what it says, in a line",
      "summary": "40 to 600 characters: who claims what, on what evidence, and how it bears on this problem",
      "links": ["the post's URL as rsrc returned it", "the paper or repository it points to"],
-     "text": "the post or thread as `ham capture` printed it, and any passage you relied on",
+     "text": "the post or thread as `{{ham}} capture` printed it, and any passage you relied on",
      "tags": ["short", "words"]}
   ],
   "searched": [{"command": "rsrc hn search \"...\" --since ...", "items": 14, "outcome": "ok"}],

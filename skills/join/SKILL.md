@@ -20,7 +20,7 @@ What the user asked for: the request that brought you to this skill (in Claude C
   `curl -fsSL …/install.sh | sh -s -- join <address> --invite <code>`. An address ending in `.ts.net` needs this
   machine on Tailscale, signed in, and the Tailscale invite from the run's owner accepted; the line checks both and
   says which is missing. Someone already in the run joins another machine with `ham join <address>` and no code.
-  Some runs use a shared password (`--password`) instead.
+  Some runs use a shared password instead: put it in `HAM_PASSWORD` (`--password` also works, but leaves it in the shell history).
 - Most hubs serve the project's code themselves: `ham join` then gets it into a new folder, and nothing on GitHub
   is needed. Ask the user where the folder should go; do not guess. If the user already has a copy of the
   project, run `ham join` inside it instead. A hub that does not serve its code says so, and then the user needs
@@ -68,7 +68,7 @@ Gemini CLI hand a working agent the notes left on its task, as Claude Code's plu
 
 ## 4. Hand over
 
-Tell the user: the name and roles this node has, which transport it uses, and what comes next:
+Tell the user: the name and roles this node has, the hub it joined (`ham status`), and what comes next:
 
 - the `hamstercule:work` skill to start taking tasks from a session, or `ham agent --sandbox` to work the run
   unattended, each task as its own headless agent of the program this clone joined with (`ham join --help` lists

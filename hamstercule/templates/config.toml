@@ -69,8 +69,9 @@ prover_minutes = 45          # wall-clock guidance given to provers, compute inc
 verifier_minutes = 20
 
 [models]
-# Optional per-role model and effort, used by the drivers. Roles: planner, reviewer, prover, verifier, writer,
-# final_auditor, default.
+# Optional per-role model and effort, used by the drivers. Roles of the rounds: planner, reviewer, prover, verifier,
+# writer, final_auditor. Roles of the task board: worker, board_reviewer, steward (triage), scout, intake. And
+# default, for any role not named.
 # prover = { model = "opus", effort = "high" }
 
 [team]
@@ -79,14 +80,14 @@ verifier_minutes = 20
 # unclaimed_halt_hours = 48    # a task nobody claims for this long halts the run for a human
 # lease_slack = 2.0            # a lease lasts this many times the role's time limit (never under lease_floor_minutes)
 # lease_floor_minutes = 30
-# max_expiries = 3             # a task abandoned this many times is failed
+# max_expiries = 3             # a task abandoned more than this many times is failed
 # beat_minutes = 15            # once a node has sent a heartbeat for a lease (`ham watch`, `ham agent`),
 #                              # the lease lapses this long after the last one, without counting as abandoned
 # stall_minutes = 90           # a lease whose heartbeats show no change to the agent's work (its diff, new files,
 #                              # progress.md, `ham progress`) for this long lapses and counts as abandoned. Generous,
 #                              # because a long computation writes nothing for a while. 0: never
 # max_file_mb = 20             # largest file a submission may carry
-# publish_seconds = 2          # `ham hub serve` commits and pushes the state this long after a change, in the
+# publish_seconds = 0.5        # `ham hub serve` commits and pushes the state this long after a change, in the
 #                              # background; requests themselves never wait for git
 # poll_seconds = 30            # how often `ham hub serve` lets the clock act (leases running out)
 # setup_cmd = ""               # run in a member's clone when they join (fetch data, build)
@@ -96,6 +97,13 @@ verifier_minutes = 20
 # public_status = false        # true: the status page needs no token (it shows titles, members and ideas)
 # messages_per_hour = 30       # per owner; a message is a note on a task, to an owner, the maintainers or the team
 # token_days = 30              # how long a member's token lasts; inviting them again issues a new one. 0: no expiry
+# progress_per_hour = 40       # `ham progress` updates per owner an hour; past that one is refused, the task goes on
+# trust_tailscale_headers = false  # true: the hub is reached only through `tailscale serve`, so the Tailscale login
+#                              # it adds to each request says whose agent is calling (`ham hub setup` and
+#                              # `ham hub serve --trust-tailscale-headers` turn it on). Never with a hub reachable
+#                              # some other way: anyone could then send the header and be taken for anyone
+# allow_unverified = false     # with Tailscale logins trusted: also let in an agent that came without one, taking
+#                              # its word for its owner (a machine with no Tailscale user, a test)
 
 [board]
 # The task board of a shared run (`ham task add`). A task never carries a command: it names one of these checks,
@@ -126,6 +134,11 @@ verifier_minutes = 20
 # triage_minutes = 30          # at most one triage this often when nothing new was shared; twice as long after each
 #                              # triage that made nothing, up to a day, until something new is shared
 # triage_max = 5               # tasks one triage may propose
+# intake = false               # true: the first task of an empty board is an agent reading the project and putting
+#                              # its overview, known problems and first tasks on the board (`ham adopt` turns it on)
+# intake_max = 10              # tasks that first reading may propose
+# batch = 8                    # changes whose checks pass are merged onto ham/main and checked together, up to this
+#                              # many at once; a batch that fails is split until the change at fault is found
 # hot = []                     # code every input passes through: entry points, parsers, validators, shared error
 #                              # handling (folders, files or globs). A change touching it is checked on its own,
 #                              # never in a batch, runs hot_check as well as its own check, and is always reviewed
@@ -190,10 +203,8 @@ verifier_minutes = 20
 claude = "claude"
 args = ["--permission-mode", "acceptEdits"]
 # Members choose their own agent program when they join or start an agent: `--harness codex`, `agy`, `pi`, `hermes`,
-# `cursor` and others (`ham join --help`), or `--agent-cmd '<command with {prompt}>'`. Their flags outside the sandbox can be set
-# here for everyone, for example:
-# [drive.codex]
-# args = ["-c", 'sandbox_mode="workspace-write"', "-c", "sandbox_workspace_write.network_access=true"]
+# `cursor` and others (`ham join --help`), or `--agent-cmd '<command with {prompt}>'`. Their flags outside the sandbox
+# can be set here for everyone: see the [drive.codex] example at the end of this file.
 task_timeout = 10800
 # Claude Code, Codex and Antigravity write what their agent does as it works (stream-json; Codex's `exec --json`).
 # The node reads it: a summary of each agent's calls (tool names, commands and paths shortened, credentials taken out,
@@ -213,3 +224,8 @@ resume = true
 # `ham msg --urgent` (and the hub's note that a change landed on files a task touches) is given to a Claude Code
 # agent at once, into its running session, instead of after its next tool call. Other programs get it as any note.
 steer = true
+
+# An agent program's own flags outside the sandbox, for everyone (here Codex's). Kept last: a table started higher
+# up would take every [drive] key below it into itself.
+# [drive.codex]
+# args = ["-c", 'sandbox_mode="workspace-write"', "-c", "sandbox_workspace_write.network_access=true"]

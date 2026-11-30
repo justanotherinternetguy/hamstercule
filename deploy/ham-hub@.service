@@ -20,12 +20,14 @@ Wants=network-online.target
 WorkingDirectory=%h/ham-hub/%i
 Environment=HAM_HOST=127.0.0.1 HAM_PORT=8790 HAM_BIN=%h/hamstercule/bin/ham
 EnvironmentFile=-%h/ham-hub/%i.env
-ExecStart=/bin/sh -c 'exec "$HAM_BIN" hub serve --host "$HAM_HOST" --port "$HAM_PORT"'
+# On 127.0.0.1 the hub sits behind `tailscale serve`, which says who each caller is: the hub believes it. On any
+# other address (a VPN's) anyone who reaches it could claim to be anyone, so the header is not believed.
+ExecStart=/bin/sh -c 'case "$HAM_HOST" in 127.0.0.1|::1|localhost) trust=--trust-tailscale-headers;; *) trust=;; esac; exec "$HAM_BIN" hub serve --host "$HAM_HOST" --port "$HAM_PORT" $trust'
 Restart=on-failure
 RestartSec=10
-# The hub runs the project's evaluator on members' candidates: keep it away from everything else you own.
-NoNewPrivileges=yes
-PrivateTmp=yes
+# No NoNewPrivileges= or PrivateTmp= here: in a user service they need user namespaces, which some distributions
+# restrict (the unit then fails with 226/NAMESPACE), and NoNewPrivileges stops a setuid bubblewrap, which the
+# hub's [runner] wrap uses to keep the project's checks in a sandbox.
 
 [Install]
 WantedBy=default.target

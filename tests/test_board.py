@@ -31,6 +31,20 @@ MUL = "\n\ndef mul(a, b):\n    return a * b\n"
 SETTLED = ("completed", "failed", "canceled")
 
 
+def until(cond, timeout=30, step=0.05):
+    """Wait for a condition rather than for a fixed time: as short as the machine allows, as long as it needs."""
+    deadline = time.time() + timeout
+    while True:
+        try:
+            if cond():
+                return
+        except subprocess.CalledProcessError:       # what is asked of git is not there yet
+            pass
+        if time.time() > deadline:
+            raise AssertionError(f"timed out after {timeout}s waiting for {cond}")
+        time.sleep(step)
+
+
 def board_project(tmp, wrap="sh -c {cmd}", board=None, scout=None, **_):
     """A project with a real check, no rounds, committed and pushed to a bare remote next to it."""
     remote, root = tmp / "remote.git", tmp / "hub"
@@ -503,7 +517,7 @@ class Board(unittest.TestCase):
             return real(cmd, *x, **k)
         gitio.subprocess.run = counting
         self.addCleanup(setattr, gitio.subprocess, "run", real)
-        time.sleep(1)
+        until(lambda: t.hub.published_gen >= t.hub.gen)         # the first publish is out
         calls.clear()
         t0 = time.time()
         for i in range(20):
@@ -514,14 +528,12 @@ class Board(unittest.TestCase):
         in_requests = [c for c in calls if c]
         self.assertLess(len(in_requests), 25, in_requests)     # 60 requests: a few publishes, not ten git calls each
         self.assertNotIn("push", in_requests[:1])
-        time.sleep(1.2)
-        self.assertIn("note 19", sh(t.remote, "show", "ham/state:.hamstercule/messages/team.jsonl"))    # published
+        until(lambda: "note 19" in sh(t.remote, "show", "ham/state:.hamstercule/messages/team.jsonl"))  # published
         self.assertLess(burst, 6)
         # a node given a task waits for the publish that carries it, then works as before
         st = t.go({"worker": {a: {"append": {"calc.py": MUL}}}})
         self.assertEqual(st["items"][a]["state"], "completed")
-        time.sleep(1.2)
-        self.assertIn("def mul", t.main())
+        until(lambda: "def mul" in t.main())
         self.assertGreater(int(sh(t.remote, "show", "ham/state:.hamstercule/gen")), 5)
 
     def test_without_a_sandbox_the_hub_runs_nothing_and_says_so(self):
@@ -1004,10 +1016,18 @@ class Repairs(unittest.TestCase):
         self.assertIn("after: a list of task ids", st["tasks"][f"{tri}.do"]["errors"][0])
         self.assertIn("## This is a retry", ws.p("prompts", f"{tri}.do.md").read_text())    # it is told why
         st["tasks"][f"{tri}.do"].update(state="submitted")
-        st["items"][sc]["state"] = "open"   # an item whose step raises is named, and nothing is half-applied
+        st["items"][sc]["state"] = "open"   # an item whose step raises is put back as it was and set aside for a
+        before = json.dumps(st["tasks"][f"{tri}.do"])                       # person, and every other item goes on
         with unittest.mock.patch.object(board, "task", side_effect=TypeError("boom")):
-            with self.assertRaisesRegex(HamError, f"task {sc}: TypeError: boom"):
-                board.step(ws, st, 6)
+            board.step(ws, st, 6)
+        self.assertEqual((st["items"][sc]["state"], st["items"][sc]["step_error"]), ("input-required", "TypeError: boom"))
+        self.assertIn("could not move this task on: TypeError: boom", messages.read(ws, sc)[-1]["text"])
+        self.assertEqual(st["items"][tri]["state"], "input-required")          # it raised too, and was put back
+        self.assertNotIn(f"{tri}.do", st["tasks"])
+        self.assertEqual(json.loads(before)["state"], "submitted")
+        board.answer(ws, st, sc, "try again", "human", 7)                     # an answer tries it again
+        self.assertEqual(st["items"][sc]["state"], "open")
+        self.assertNotIn("step_error", st["items"][sc])
 
     def test_a_retry_during_rework_shows_what_was_wrong(self):
         ws, st = self.ws, self.st

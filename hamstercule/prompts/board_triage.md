@@ -6,7 +6,8 @@ that other agents can take independently. You do none of the work yourself.
 
 Read, in this order:
 
-- `{{ws}}/library/INDEX.md`: what has been shared. Open problems and ideas with status `open` are your input.
+- `{{ws}}/library/INDEX.md`: what has been shared. Open problems, ideas and findings with status `open` are your
+  input.
   Read an entry in full with `{{ham}} read <id>` before you build a task on it.
 - `{{ws}}/ledger.md`: what is verified. Never propose work the ledger already settles, and never a direction a
   dead end there excludes.
@@ -33,11 +34,11 @@ Then propose at most {{triage_max}} tasks. For each:
 - If a task on the board already asks for the same work, do not propose it again; if you must, say so with
   `duplicates` (its id), and it is noted on that task instead of added. If your proposal is a better version of an
   open task nobody has taken, name that task under `supersedes` and yours replaces it.
-- Prefer the open problems, then the ideas whose author gave a reason. Where two entries disagree, prefer the one
+- Prefer the open problems, then the ideas whose author gave a reason, then findings that leave something to do. Where two entries disagree, prefer the one
   marked `confirmed`. A task built on a `provisional` entry says in its body what to check first.
 
 You may also mark library entries as dealt with (`close`) when the ledger or a completed task already answers
-them, with one line saying which.
+them, with one line saying which. Lessons and entries marked `confirmed` are not yours to close.
 
 Do not rank ideas by how promising you find them and do not add ideas of your own: what goes on the board is
 what members asked for or what the record shows is unfinished. If nothing is ready to become a task, propose

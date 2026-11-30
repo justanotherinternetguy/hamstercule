@@ -129,6 +129,19 @@ class CheckFlagged(unittest.TestCase):
         self.assertEqual(st["items"][a]["state"], "open")
         self.assertNotIn("flagged", st["items"][a])
 
+    def test_an_intake_agent_may_flag_its_check_too(self):
+        t = BoardTeam(self.tmp.name)
+        self.addCleanup(t.close)
+        alice = t.nodes["alice"]
+        it = t.post("Read the project", body="", kind="intake", by="hub", approved=True)
+        t.hub.cycle(now=t.clock)
+        (ti,) = alice.next(1)["tasks"]
+        self.assertEqual(ti["id"], f"{it}.do")
+        self.assertIn("work flag", Path(ti["prompt_file"]).read_text())     # every board task is told it may
+        code, out = ham(alice.proj, "work", "flag", ti["id"], "it refuses an empty task list though T002 covers it")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(t.board()["items"][it]["state"], "input-required")
+
     def test_an_agent_with_no_clone_flags_through_mcp(self):
         t = BoardTeam(self.tmp.name)
         self.addCleanup(t.close)
@@ -206,7 +219,7 @@ class Proposals(unittest.TestCase):
     def test_triage_and_intake_proposals_carry_links_and_behaviours(self):
         ws, st = self.project()
         a = board.post(ws, st, "Parse ISO week dates", "", by="human")
-        b = board.post(ws, st, "Add mul", "", by="bot")
+        b = board.post(ws, st, "Add mul", "", by="alice")      # a steward replaces only its own owner's tasks
         tri = board.post(ws, st, "Turn what was shared into tasks", "", "triage", None, (), "hub", True, 0)
         board.step(ws, st, 1)
         self.hand_in(ws, st, tri, {"tasks": [{"title": "x", "supersedes": "T999", "behaviours": "one"}], "notes": "n"})

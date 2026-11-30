@@ -41,7 +41,8 @@ Then write `{{out_intake}}`:
 - **The overview** is the most important part: it is the project's memory for every agent after you. Write what
   you checked, and say where you are guessing.
 - **The library** holds what is known but not yet work: bugs, open questions, ideas, notes, at most 15. Each says
-  where in the project it is. A problem the project's own issues or comments name counts more than one you infer.
+  where in the project it is. The overview is stored in the library on its own, as "Project overview": do not add
+  an entry that repeats or summarises it. A problem the project's own issues or comments name counts more than one you infer.
 - **The tasks**, at most {{intake_max}}, are the work you would hand out first: what the project's owners have asked
   for (issues, TODOs, a roadmap), what is broken, then what would most help. One task, one change, one agent:
   split only where the pieces are independent, and say with `after` (indexes of earlier tasks in the list) where
@@ -59,3 +60,5 @@ Then write `{{out_intake}}`:
   a reviewer can check. Leave it out when the body already says exactly that.
 - Prefer small, clear, independent tasks to big vague ones. Do not invent features nobody asked for, and do not
   propose rewriting what works.
+- Look at what is already on the board first (`{{ham}} task list`) and do not repeat it. When the open tasks there
+  already cover what the project most needs, `tasks` may be an empty list.

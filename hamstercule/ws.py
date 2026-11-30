@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import contextlib
+import copy
 import fcntl
 import glob
 import hashlib
@@ -9,16 +10,20 @@ import json
 import os
 import pickle
 import re
+import stat
 import threading
 import time
 import tomllib
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
 WS = ".hamstercule"
-_GUARD = threading.RLock()
-_HELD: dict = {}            # workspace directory -> [its open .lock file, how deeply this process holds it]
-_FILES: dict = {}           # path -> ((mtime_ns, size, inode), a pickled copy of what the file holds)  # one mutator at a time per process; flock extends that across processes
+_GUARD = threading.Lock()   # guards the two tables below only; never held while waiting on a workspace's flock
+_LOCKS: dict = {}           # workspace directory -> the in-process lock for it (one per directory, re-entrant)
+_HELD: dict = {}            # workspace directory -> [its open .lock fd, how deeply this process holds it]
+_FILES: dict = {}           # path -> ((mtime_ns, size, inode), a pickled copy of what the file holds)
+_LINES: dict = {}           # path -> (inode, bytes parsed, parsed lines, a pickled copy of them)
+_CACHE = threading.Lock()   # guards _FILES and _LINES: hub threads read and write them at once
+MAX_CACHED = 512            # files kept in each cache; the oldest is dropped past that
 
 DEFAULTS = {
     "problem": {"name": "", "mode": "max"},
@@ -37,11 +42,11 @@ DEFAULTS = {
              "setup_cmd": "", "token_days": 30, "beat_minutes": 15, "stall_minutes": 90, "messages_per_hour": 30,
              "max_leases": 4,
              "public_status": False, "publish_seconds": 0.5, "spread_seconds": 15,
-             "progress_per_hour": 40, "allow_unverified": False},
+             "progress_per_hour": 40, "allow_unverified": False, "trust_tailscale_headers": False},
     "board": {"do_minutes": 45, "research_minutes": 30, "review_minutes": 20, "retries": 2,
               "check_timeout": 900, "checks": {}, "proposals_per_day": 6, "max_open": 8, "triage": True,
               "min_ready": 2, "triage_minutes": 30, "triage_max": 5, "max_rework": 3, "review": "unchecked",
-              "intake": False, "intake_max": 10, "batch": 8, "hot": [], "hot_check": "",
+              "intake": False, "intake_max": 10, "batch": 8, "hot": [], "hot_check": "", "max_proposed": 20,
               "guarded": ["**/conftest.py", "**/pytest.ini", "**/tox.ini", "**/noxfile.py", "**/setup.cfg",
                           "**/jest.config.*", "**/vitest.config.*", "**/vitest.workspace.*", "**/.mocharc*",
                           ".github/workflows/**"],
@@ -61,22 +66,52 @@ class HamError(Exception):
     pass
 
 
-def fresh(tmp: Path, data: bytes):
+def fresh(tmp: Path, data: bytes, mode: int = 0o644):
     """Write a new file at `tmp`, never through what is there: in a worktree an agent can write, a link left at the
-    temporary name would otherwise send the write to whatever it points at."""
+    temporary name would otherwise send the write to whatever it points at. The file is created with `mode` from
+    the start, so a secret is never readable by others, not even for a moment."""
     with contextlib.suppress(FileNotFoundError):
         os.unlink(tmp)
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o644)
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), mode)
     with os.fdopen(fd, "wb") as f:
+        os.fchmod(f.fileno(), mode)         # the umask may have taken bits away; give exactly what was asked
         f.write(data)
 
 
-def keep_mode(path: Path, tmp: Path):
-    """Give a replacement file the mode of the one it replaces: a secret written 0600 stays 0600 when rewritten."""
+def mode_of(path, default=0o644) -> int:
+    """The mode a rewrite of `path` gets: the one it has, so a secret stays private, else `default`."""
     try:
-        os.chmod(tmp, os.stat(path).st_mode & 0o777)
+        return os.stat(path).st_mode & 0o777
     except OSError:
-        pass
+        return default
+
+
+def _tmp_name(path: Path) -> Path:
+    """A temporary name next to `path` that no other writer, thread or process, uses at the same moment."""
+    return path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.{os.urandom(4).hex()}.tmp")
+
+
+def write_private(path, data, mode: int = 0o600):
+    """Write a file only its owner may read (a password, a key, a webhook), atomically and never readable by
+    others for a moment. Its directory is made private too when this creates it."""
+    path = Path(path)
+    if not path.parent.exists():
+        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    tmp = _tmp_name(path)
+    try:
+        fresh(tmp, data.encode() if isinstance(data, str) else data, mode)
+        os.replace(tmp, path)
+    finally:
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(tmp)
+
+
+def _remember(table: dict, key, value):
+    """Keep `value` in a bounded cache: past MAX_CACHED entries the oldest goes. The caller holds _CACHE."""
+    table.pop(key, None)
+    table[key] = value
+    while len(table) > MAX_CACHED:
+        table.pop(next(iter(table)))
 
 
 def find_root(start=None) -> Path:
@@ -96,15 +131,34 @@ def ws_dir(root) -> Path:
     return Path(root) / WS
 
 
+def _kind(value) -> str:
+    """The kind of value a setting holds, as far as checking a config file needs it."""
+    if isinstance(value, bool):
+        return "true or false"
+    if isinstance(value, (int, float)):
+        return "a number"
+    if isinstance(value, str):
+        return "text"
+    if isinstance(value, list):
+        return "a list"
+    if isinstance(value, dict):
+        return "a table"
+    return type(value).__name__
+
+
 def load_config(path: Path) -> dict:
     try:
         user = tomllib.loads(path.read_text())
     except (OSError, tomllib.TOMLDecodeError) as e:
         raise HamError(f"cannot read {path}: {e}")
-    cfg = {k: dict(v) for k, v in DEFAULTS.items()}
+    cfg = copy.deepcopy(DEFAULTS)       # a list or table in the defaults must not be shared between workspaces
     for section, values in user.items():
         if section not in cfg or not isinstance(values, dict):
             raise HamError(f"{path}: unknown section [{section}]")
+        for key, value in values.items():   # `protected = "eval.py"` would otherwise be read letter by letter
+            if key in DEFAULTS[section] and _kind(value) != _kind(DEFAULTS[section][key]):
+                raise HamError(f"{path}: {section}.{key} must be {_kind(DEFAULTS[section][key])}, "
+                               f"not {_kind(value)}")
         cfg[section].update(values)
     if cfg["problem"]["mode"] not in ("max", "min", "satisfy", "none"):
         raise HamError(f"{path}: problem.mode must be max, min, satisfy or none")
@@ -116,26 +170,50 @@ def load_config(path: Path) -> dict:
 _PATTERNS: dict = {}
 
 
+def norm_pattern(pat: str) -> str:
+    """A glob as written in a config, in the form it is matched in: no leading `./` or `/`, no trailing `/` (a
+    directory then means everything under it), and no run of `**/**/` that says nothing more than one `**/`."""
+    pat = pat.strip()
+    while pat.startswith("./"):
+        pat = pat[2:]
+    pat = pat.lstrip("/")
+    if pat.endswith("/"):
+        pat = pat + "**"
+    while "**/**/" in pat:
+        pat = pat.replace("**/**/", "**/")
+    return pat
+
+
 def _pattern(pat):
     """A glob as a regular expression, with the meaning glob.glob(recursive=True) gives it."""
-    if pat not in _PATTERNS:
-        out, i = "", 0
-        while i < len(pat):
-            if pat.startswith("**/", i):
-                out, i = out + "(?:.*/)?", i + 3
-            elif pat.startswith("**", i):
-                out, i = out + ".*", i + 2
-            elif pat[i] == "*":
-                out, i = out + "[^/]*", i + 1
-            elif pat[i] == "?":
-                out, i = out + "[^/]", i + 1
-            elif pat[i] == "[" and "]" in pat[i + 1:]:
-                j = pat.index("]", i + 1)
-                out, i = out + "[" + pat[i + 1:j].replace("\\", "\\\\") + "]", j + 1
-            else:
-                out, i = out + re.escape(pat[i]), i + 1
-        _PATTERNS[pat] = re.compile(out)
-    return _PATTERNS[pat]
+    hit = _PATTERNS.get(pat)
+    if hit is not None:
+        return hit
+    norm, out, i = norm_pattern(pat), "", 0
+    while i < len(norm):
+        if norm.startswith("**/", i):
+            out, i = out + "(?:[^/]*/)*", i + 3
+        elif norm.startswith("**", i):
+            out, i = out + ".*", i + 2
+        elif norm[i] == "*":
+            out, i = out + "[^/]*", i + 1
+        elif norm[i] == "?":
+            out, i = out + "[^/]", i + 1
+        elif norm[i] == "[" and "]" in norm[i + 2:]:
+            j = norm.index("]", i + 2)              # `[]abc]`: a ] first in the class is one of its characters
+            body = norm[i + 1:j]
+            neg = body[:1] in ("!", "^")
+            body = body[1:] if neg else body
+            out, i = out + "[" + ("^" if neg else "") + body.replace("\\", "\\\\") + "]", j + 1
+        else:
+            out, i = out + re.escape(norm[i]), i + 1
+    try:
+        rx = re.compile(out)
+    except re.error:                                # `[z-a]`: no file matches a range that is backwards
+        rx = re.compile(re.escape(norm))
+    with _CACHE:
+        _remember(_PATTERNS, pat, rx)
+    return rx
 
 
 def globbed(patterns, rel) -> bool:
@@ -144,16 +222,19 @@ def globbed(patterns, rel) -> bool:
     return any(_pattern(pat).fullmatch(rel) for pat in patterns or [])
 
 
-def fingerprint(path: Path, old: dict | None = None) -> dict:
-    """Content hash of a file. Size and mtime only serve as a local cache key for the hash."""
-    s = path.stat()
+def fingerprint(path: Path) -> dict:
+    """Content hash of a file, always read afresh: a size and a modification time can both be put back after an
+    edit, so neither can stand in for the content. A link is not followed; its target is what gets hashed, so a
+    protected file swapped for a link to another file counts as changed."""
+    s = os.lstat(path)
     fp = {"size": s.st_size, "mtime": s.st_mtime_ns}
-    if old and old.get("sha") and old.get("size") == fp["size"] and old.get("mtime") == fp["mtime"]:
-        return old
     h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
+    if stat.S_ISLNK(s.st_mode):
+        h.update(b"link:" + os.fsencode(os.readlink(path)))
+    else:
+        with open(path, "rb") as f:
+            for chunk in iter(lambda: f.read(1 << 20), b""):
+                h.update(chunk)
     fp["sha"] = h.hexdigest()
     return fp
 
@@ -190,14 +271,23 @@ class Workspace:
 
     @contextlib.contextmanager
     def lock(self):
-        """Exclusive, re-entrant lock on the workspace: every command that changes state holds it."""
-        key = os.path.realpath(self.dir)    # per directory, not per object: two Workspace objects for one
-        with _GUARD:                        # directory in one process would otherwise wait on each other's flock
+        """Exclusive, re-entrant lock on the workspace: every command that changes state holds it. One lock per
+        directory, not per object (two Workspace objects for one directory in one process would otherwise wait on
+        each other's flock), and not one for the whole process: a hub serving two runs does not make one wait on
+        the other."""
+        key = os.path.realpath(self.dir)
+        with _GUARD:
+            mine = _LOCKS.setdefault(key, threading.RLock())
+        with mine:                          # re-entrant: only the thread holding it touches _HELD[key] below
             held = _HELD.get(key)
             if held is None:
-                f = open(self.dir / ".lock", "w")
-                fcntl.flock(f, fcntl.LOCK_EX)
-                held = _HELD[key] = [f, 0]
+                fd = os.open(self.dir / ".lock", os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_EX)
+                except BaseException:
+                    os.close(fd)
+                    raise
+                held = _HELD[key] = [fd, 0]
             held[1] += 1
             try:
                 yield
@@ -205,8 +295,10 @@ class Workspace:
                 held[1] -= 1
                 if held[1] == 0:
                     del _HELD[key]
-                    fcntl.flock(held[0], fcntl.LOCK_UN)
-                    held[0].close()
+                    try:
+                        fcntl.flock(held[0], fcntl.LOCK_UN)
+                    finally:
+                        os.close(held[0])
 
     @staticmethod
     def read_json(path, default=None):
@@ -215,26 +307,33 @@ class Workspace:
         caller may change."""
         path = str(path)
         try:
-            st = os.stat(path)
+            f = open(path, "rb")
         except OSError:
             return default
-        hit = _FILES.get(path)
-        if hit and hit[0] == (st.st_mtime_ns, st.st_size, st.st_ino):
-            return pickle.loads(hit[1])
-        try:
-            obj = json.loads(Path(path).read_text())
-        except (OSError, ValueError):
-            return default
-        _FILES[path] = ((st.st_mtime_ns, st.st_size, st.st_ino), pickle.dumps(obj, pickle.HIGHEST_PROTOCOL))
+        with f:                             # the stat and the read are of one open file: a file replaced between
+            try:                            # them cannot be cached under the newer file's key
+                st = os.fstat(f.fileno())
+                key = (st.st_mtime_ns, st.st_size, st.st_ino)
+                with _CACHE:
+                    hit = _FILES.get(path)
+                if hit and hit[0] == key:
+                    return pickle.loads(hit[1])
+                obj = json.loads(f.read())
+            except (OSError, ValueError):
+                return default
+        with _CACHE:
+            _remember(_FILES, path, (key, pickle.dumps(obj, pickle.HIGHEST_PROTOCOL)))
         return obj
 
     @staticmethod
-    def write_json(path, obj):
-        """Write a JSON file, unless it would say exactly what it says already."""
+    def write_json(path, obj, mode: int | None = None):
+        """Write a JSON file, unless it would say exactly what it says already. A new file gets `mode` (0o644 when
+        not given); a rewrite keeps the mode the file has, unless `mode` says otherwise."""
         snap = pickle.dumps(obj, pickle.HIGHEST_PROTOCOL)
         key = str(path)
-        hit = _FILES.get(key)
-        if hit and hit[1] == snap:
+        with _CACHE:
+            hit = _FILES.get(key)
+        if hit and hit[1] == snap and mode is None:
             try:
                 st = os.stat(key)
                 if hit[0] == (st.st_mtime_ns, st.st_size, st.st_ino):
@@ -243,46 +342,84 @@ class Workspace:
                 pass
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_name(path.name + ".tmp")
         # Indented JSON goes through Python's slow pure-Python encoder: the big files a hub rewrites on every request
         # (the lease table, the run's state, the roster) are written compactly, which uses the C one.
         big = len(snap) > 32_768
-        fresh(tmp, ((json.dumps(obj, ensure_ascii=False) if big else json.dumps(obj, indent=1, ensure_ascii=False))
-                    + "\n").encode())
-        keep_mode(path, tmp)
-        os.replace(tmp, path)
-        st = os.stat(path)
-        _FILES[key] = ((st.st_mtime_ns, st.st_size, st.st_ino), snap)
+        data = ((json.dumps(obj, ensure_ascii=False) if big else json.dumps(obj, indent=1, ensure_ascii=False))
+                + "\n").encode()
+        tmp = _tmp_name(path)
+        try:
+            fresh(tmp, data, mode if mode is not None else mode_of(path))
+            st = os.lstat(tmp)              # the inode and times survive the rename: this is the file's key
+            os.replace(tmp, path)
+        finally:
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(tmp)
+        with _CACHE:
+            _remember(_FILES, key, ((st.st_mtime_ns, st.st_size, st.st_ino), snap))
 
     @staticmethod
-    def write_text(path, text):
+    def write_text(path, text, mode: int | None = None):
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_name(path.name + ".tmp")
-        fresh(tmp, text.encode())
-        keep_mode(path, tmp)
-        os.replace(tmp, path)
+        tmp = _tmp_name(path)
+        try:
+            fresh(tmp, text.encode(), mode if mode is not None else mode_of(path))
+            os.replace(tmp, path)
+        finally:
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(tmp)
 
     @staticmethod
     def append_jsonl(path, obj):
+        """Add one line. One write of the whole line to a file opened for appending: two writers at once each add
+        a whole line, never parts of each other's. A link at the path is not followed."""
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        with open(path, "a") as f:
-            f.write(json.dumps(obj, ensure_ascii=False) + "\n")
+        line = (json.dumps(obj, ensure_ascii=False) + "\n").encode()
+        fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o644)
+        try:
+            os.write(fd, line)
+        finally:
+            os.close(fd)
 
     @staticmethod
     def read_jsonl(path) -> list:
-        out = []
+        """Every line of a JSONL file, parsed; a line that is not JSON is skipped. The file only ever grows, so
+        what was parsed before is kept and only the lines added since are read: a hub reads the same logs on
+        every step. The caller gets its own copy and may change it."""
+        key = str(path)
         try:
-            for line in Path(path).read_text().splitlines():
-                if line.strip():
-                    try:
-                        out.append(json.loads(line))
-                    except ValueError:
-                        pass
+            f = open(key, "rb")
         except OSError:
-            pass
-        return out
+            return []
+        with f:
+            st = os.fstat(f.fileno())
+            with _CACHE:
+                hit = _LINES.get(key)
+            if hit and hit[0] == st.st_ino and hit[1] == st.st_size:
+                return pickle.loads(hit[3])
+            start, out = 0, []
+            if hit and hit[0] == st.st_ino and hit[1] < st.st_size:
+                start, out = hit[1], list(hit[2])
+            f.seek(start)
+            data = f.read()
+        end = data.rfind(b"\n") + 1        # a line still being written (no newline yet) waits for the next read
+        for line in data[:end].splitlines():
+            if line.strip():
+                try:
+                    out.append(json.loads(line))
+                except ValueError:
+                    pass
+        snap = pickle.dumps(out, pickle.HIGHEST_PROTOCOL)
+        if end:
+            with _CACHE:
+                _remember(_LINES, key, (st.st_ino, start + end, out, snap))
+        tail = data[end:]
+        if tail.strip():                    # the last line without a newline is still read, just not cached
+            with contextlib.suppress(ValueError):
+                return pickle.loads(snap) + [json.loads(tail)]
+        return pickle.loads(snap)
 
     # ---- state -------------------------------------------------------------
     def tasks(self) -> dict:
@@ -336,10 +473,11 @@ class Workspace:
 
     # ---- protected files ---------------------------------------------------
     def protected_files(self) -> list[Path]:
-        files = {f for f in (self.dir / "config.toml", self.dir / "problem.md") if f.exists()}
+        """Every file eval.protected covers, links included (a link is a file someone could swap in)."""
+        files = {f for f in (self.dir / "config.toml", self.dir / "problem.md") if f.exists() or f.is_symlink()}
         for pat in self.cfg["eval"]["protected"]:
-            for m in glob.glob(str(self.root / pat), recursive=True, include_hidden=True):
-                if os.path.isfile(m):
+            for m in glob.glob(str(self.root / norm_pattern(pat)), recursive=True, include_hidden=True):
+                if os.path.islink(m) or os.path.isfile(m):
                     files.add(Path(m))
         return sorted(files)
 
@@ -349,11 +487,9 @@ class Workspace:
         return globbed(self.cfg["eval"]["protected"], rel)
 
     def freeze(self) -> dict:
-        old = self.read_json(self.p("frozen.json"), {})
         frozen = {}
         for f in self.protected_files():
-            rel = str(f.relative_to(self.root))
-            frozen[rel] = fingerprint(f, old.get(rel))
+            frozen[str(f.relative_to(self.root))] = fingerprint(f)
         self.write_json(self.p("frozen.json"), frozen)
         return frozen
 
@@ -366,7 +502,6 @@ class Workspace:
             if rel not in frozen:
                 bad.append(f"{rel} (added)")
                 continue
-            old, new = frozen[rel], fingerprint(f, frozen[rel])
-            if new is not old and new["sha"] != old.get("sha"):
+            if fingerprint(f)["sha"] != frozen[rel].get("sha"):
                 bad.append(f"{rel} (changed)")
         return bad

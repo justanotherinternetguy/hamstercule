@@ -14,6 +14,7 @@ import tempfile
 import threading
 import math
 import re
+import shlex
 import time
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -35,11 +36,33 @@ set -e
 from="${{HAM_INSTALL_URL:-{install}}}"
 installer=$(curl -fsSL "$from") || {{ echo "could not fetch Hamstercule's install.sh from $from" >&2; exit 1; }}
 printf '%s\\n' "$installer" | sh -s -- --quiet     # downloaded whole first: a cut-off download never runs
-exec "${{HAM_HOME:-$HOME/hamstercule}}/bin/ham" join {url} "$@"
+exec "${{HAM_HOME:-$HOME/hamstercule}}/bin/ham" join {quoted} "$@"
 """
+# The address /join.sh puts in the script it serves, in a shell line: nothing in it a shell would read as code.
+SAFE_BASE = re.compile(r"https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9_.~-]+)*/?")
+JOIN_PATH = re.compile(r"(/[A-Za-z0-9_.~-]+)*/join\.sh")      # at the root, or under the path a proxy serves it at
+# Sent with every answer: no page here is framed, sniffed, or told where the browser came from (a ?token= link).
+SECURITY_HEADERS = (("X-Content-Type-Options", "nosniff"), ("X-Frame-Options", "DENY"),
+                    ("Referrer-Policy", "no-referrer"),
+                    ("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; "
+                                                "frame-ancestors 'none'; base-uri 'none'; form-action 'none'"))
 
 MAX_BODY = 1_000_000
 MAX_PUSH = 2 * 1024 ** 3        # one push of commits to the hub's repository
+LOOPBACK = ("127.0.0.1", "::1", "localhost")
+
+
+class TooBig(HamError):
+    """A request body over its limit: answered 413."""
+
+
+def roots(hub) -> list:
+    """The first commits of the project's history, so a member can check that their clone is a copy of it. They
+    never change, so they are looked up once."""
+    if getattr(hub, "_roots", None) is None:
+        from .gitio import git
+        hub._roots = git(hub.root, "rev-list", "--max-parents=0", board.MAIN, check=False).split()[:8]
+    return hub._roots
 
 
 def status_json(hub) -> dict:
@@ -68,6 +91,7 @@ def status_json(hub) -> dict:
                             "last_seen_minutes": (now - seen[n]) // 60 if seen.get(n) else None,
                             **credit.get(n, {})}
                         for n, m in team["members"].items()},
+            "roots": roots(hub),
             "board": board.rows(ws, board.load(ws)),
             "directions": list(ws.directions().values()), "ledger": len(ws.ledger()),
             "library": [{**e, "from": library.author(e), "trust": library.trust(e)}
@@ -143,6 +167,11 @@ def make_handler(hub):
         def log_message(self, *a):
             pass
 
+        def end_headers(self):
+            for k, v in SECURITY_HEADERS:
+                self.send_header(k, v)
+            super().end_headers()
+
         def reply(self, code, body, ctype="application/json"):
             data = body.encode() if isinstance(body, str) else json.dumps(body).encode()
             self.send_response(code)
@@ -156,7 +185,9 @@ def make_handler(hub):
 
         def caller_login(self) -> str:
             """Who Tailscale says is calling: set by `tailscale serve`, which strips any copy a client sends. Only
-            believed when the hub listens on the loopback address, where nothing else can reach it."""
+            believed when the hub was told it sits behind `tailscale serve` (`--trust-tailscale-headers`, or
+            team.trust_tailscale_headers): any program on the machine can reach a loopback port and send the header
+            itself."""
             return self.headers.get("Tailscale-User-Login", "").strip() if hub.trust_identity else ""
 
         def from_internet(self) -> bool:
@@ -171,13 +202,15 @@ def make_handler(hub):
             auth = self.headers.get("Authorization", "")
             member, why = hub.token_member(auth[7:] if auth.startswith("Bearer ") else "")
             login = self.caller_login()
-            if member and login and hub.login_of(member) not in (None, login):     # a key carried to another
+            if member and login and (hub.login_of(member) or "").lower() not in ("", login.lower()):  # a key carried to another
                 member, why = None, (f"this agent's key belongs to {hub.login_of(member)}, and the caller is "  # person
                                      f"{login}: each person logs their own agents in")
-            if member is None:
+            if member is None:                  # the body, if any, is left unread: never parse it as a request
                 data = json.dumps({"error": why}).encode()
+                self.close_connection = True
                 self.send_response(401)
                 self.send_header("WWW-Authenticate", "Bearer")
+                self.send_header("Connection", "close")
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers()
@@ -187,66 +220,115 @@ def make_handler(hub):
         def api(self):
             """The API path, whatever prefix a reverse proxy mounted the hub under; None for the status page."""
             path = urlparse(self.path).path
-            for mark in ("/v1/", "/mcp", "/git/"):
-                i = path.find(mark)
-                if i >= 0:
-                    return path[i:]
+            for mark in (r"/v1/", r"/mcp(?=/|$)", r"/git/"):     # /mcp whole: a run may be called /mcp-tools
+                m = re.search(mark, path)
+                if m:
+                    return path[m.start():]
             return None
 
         def page(self, url):
             """The status page: for members, unless the run's config makes it public. A browser signs in once by
             opening the page with ?token=…; the token then lives in a cookie, not in the address."""
+            if self.from_internet():
+                return self.reply(403, "not on the public internet", "text/plain; charset=utf-8")
             given = parse_qs(url.query).get("token", [""])[0]
             cookie = dict(p.strip().split("=", 1) for p in self.headers.get("Cookie", "").split(";") if "=" in p)
             auth = self.headers.get("Authorization", "")
             token = given or (auth[7:] if auth.startswith("Bearer ") else "") or cookie.get("ham_token", "")
-            if (not hub.cfg("public_status") and hub.token_member(token)[0] is None
-                    and not (not self.from_internet() and hub.admits(self.caller_login())[0])):
+            member, login = hub.token_member(token)[0], self.caller_login()
+            if member and login and (hub.login_of(member) or "").lower() not in ("", login.lower()):  # carried to another person
+                member = None
+            if not (hub.cfg("public_status") or member or hub.admits(login)[0]):
                 return self.reply(401, "<!doctype html><title>Hamstercule</title><p>This page is for members of "
                                        "the run. Open it once as <code>…/?token=YOUR_TOKEN</code>.</p>",
                                   "text/html; charset=utf-8")
-            if given and TOKEN_SHAPE.fullmatch(given) and hub.token_member(given)[0] is not None:
-                self.send_response(303)
-                self.send_header("Set-Cookie", f"ham_token={given}; HttpOnly; SameSite=Strict; Path=/")
-                self.send_header("Location", url.path or "/")
+            if given and member and TOKEN_SHAPE.fullmatch(given):
+                here = "/" + url.path.lstrip("/\\")   # never //host or /\host: a browser goes to another site
+                mount = here.rstrip("/") if re.fullmatch(r"[A-Za-z0-9_.~/-]+", here) else ""
+                https = (self.headers.get("X-Forwarded-Proto", "").lower() == "https"
+                         or str((hub.team() or {}).get("url") or "").startswith("https://"))
+                self.send_response(303)        # the cookie stays with this run's path, and off plain http
+                self.send_header("Set-Cookie", f"ham_token={given}; HttpOnly; SameSite=Strict; Path={mount or '/'}"
+                                               + ("; Secure" if https else ""))
+                self.send_header("Location", here)
                 self.send_header("Content-Length", "0")
                 return self.end_headers()
             return self.reply(200, status_html(hub), "text/html; charset=utf-8")
 
-        def body_file(self, limit):
+        def chunked(self) -> bool:
+            return "chunked" in self.headers.get("Transfer-Encoding", "").lower()
+
+        def line(self) -> bytes:
+            """One line of a chunked body's framing. A line cut off, or longer than any honest one, ends the
+            request: it is never taken for a zero."""
+            got = self.rfile.readline(8192)
+            if not got.endswith(b"\n"):
+                raise HamError("the request ended in the middle of its body")
+            return got
+
+        def body_file(self, limit, what="a push"):
             """The request body in a temporary file: by length, or in chunks, as git sends a large push."""
             out = tempfile.TemporaryFile()
             n = 0
-            if "chunked" in self.headers.get("Transfer-Encoding", "").lower():
-                while True:
-                    size = int(self.rfile.readline().split(b";")[0].strip() or b"0", 16)
-                    if size == 0:
-                        while self.rfile.readline().strip():
-                            pass
-                        break
-                    n += size
-                    if n > limit:
-                        raise HamError(f"a push is at most {limit // 1024 ** 2} MB")
-                    while size > 0:                 # in pieces: a chunk may claim to be gigabytes
-                        piece = self.rfile.read(min(size, 1 << 16))
-                        if not piece:
-                            raise HamError("the push ended in the middle of a chunk")
-                        out.write(piece)
-                        size -= len(piece)
-                    self.rfile.readline()
-            else:
-                left = int(self.headers.get("Content-Length") or 0)
-                if left > limit:
-                    raise HamError(f"a push is at most {limit // 1024 ** 2} MB")
+            try:
+                if self.chunked():
+                    while True:
+                        head = self.line().split(b";")[0].strip()
+                        if not re.fullmatch(rb"[0-9A-Fa-f]{1,15}", head):    # no sign, no empty size: a negative
+                            raise HamError("a chunk's size is not a hex number")    # one would undercount the body
+                        size = int(head, 16)
+                        if size == 0:
+                            while self.line().strip():      # trailers, up to the blank line
+                                pass
+                            break
+                        n += size
+                        if n > limit:
+                            raise TooBig(f"{what} is at most {limit // 1024 ** 2 or 1} MB")
+                        while size > 0:                 # in pieces: a chunk may claim to be gigabytes
+                            piece = self.rfile.read(min(size, 1 << 16))
+                            if not piece:
+                                raise HamError("the request ended in the middle of a chunk")
+                            out.write(piece)
+                            size -= len(piece)
+                        if self.line().strip():
+                            raise HamError("a chunk is longer than its size says")
+                else:
+                    left = int(self.headers.get("Content-Length") or 0)
+                    if left < 0:
+                        raise HamError("Content-Length is not a size")
+                    if left > limit:
+                        raise TooBig(f"{what} is at most {limit // 1024 ** 2 or 1} MB")
+                    while left > 0:
+                        chunk = self.rfile.read(min(left, 1 << 16))
+                        if not chunk:
+                            raise HamError("the request ended before its Content-Length")
+                        out.write(chunk)
+                        left -= len(chunk)
+                        n += len(chunk)
+                out.seek(0)
+                return out, n
+            except BaseException:
+                self.close_connection = True        # where the next request would start is unknown now
+                out.close()
+                raise
+
+        def body(self, limit) -> bytes:
+            """A request body of at most `limit` bytes, sent by length or in chunks. An over-long one by length is
+            read a little way, so the sender sees the answer, not a reset; beyond that the connection is dropped."""
+            if self.chunked():
+                f, _ = self.body_file(limit, "a request")
+                with f:
+                    return f.read()
+            size = int(self.headers.get("Content-Length") or 0)
+            if size < 0:
+                raise HamError("Content-Length is not a size")
+            if size > limit:
+                left = size if size <= 8 * MAX_BODY else 0
                 while left > 0:
-                    chunk = self.rfile.read(min(left, 1 << 16))
-                    if not chunk:
-                        break
-                    out.write(chunk)
-                    left -= len(chunk)
-                    n += len(chunk)
-            out.seek(0)
-            return out, n
+                    left -= len(self.rfile.read(min(left, 65536)) or b"x" * left)
+                self.close_connection = True
+                raise TooBig(f"a request is at most {limit} bytes")
+            return self.rfile.read(size)
 
         def git(self, node):
             """The run's repository, to members over the same address and key as everything else: clone and fetch
@@ -258,15 +340,16 @@ def make_handler(hub):
             if not (root / CODE / "HEAD").exists():
                 return self.reply(404, {"error": "this hub does not serve its code: clone it from the project's remote"})
             body, n = self.body_file(MAX_PUSH) if self.command == "POST" else (None, 0)
+            p, done = None, False
             env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "GIT_PROJECT_ROOT": str(root),
                    "GIT_HTTP_EXPORT_ALL": "1", "PATH_INFO": path, "QUERY_STRING": urlparse(self.path).query,
                    "REQUEST_METHOD": self.command, "CONTENT_TYPE": self.headers.get("Content-Type", ""),
                    "CONTENT_LENGTH": str(n), "REMOTE_USER": node, "REMOTE_ADDR": self.client_address[0],
                    "GIT_PROTOCOL": self.headers.get("Git-Protocol", ""), "HOME": str(root),
                    "HTTP_CONTENT_ENCODING": self.headers.get("Content-Encoding", "")}
-            p = subprocess.Popen(["git", "http-backend"], stdin=body or subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                 stderr=subprocess.DEVNULL, env=env)
             try:
+                p = subprocess.Popen(["git", "http-backend"], stdin=body or subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                     stderr=subprocess.DEVNULL, env=env)
                 status, headers = 200, []
                 while True:                                 # the CGI's headers, then its body, streamed through
                     line = p.stdout.readline()
@@ -284,9 +367,15 @@ def make_handler(hub):
                 self.end_headers()
                 self.close_connection = True
                 shutil.copyfileobj(p.stdout, self.wfile, 1 << 16)
-            finally:
-                p.stdout.close()
-                p.wait(timeout=600)
+                done = True
+            finally:                # a caller gone or timed out mid-way: the backend is ended, not left running
+                if p:
+                    p.stdout.close()
+                    try:
+                        p.wait(timeout=600 if done else 5)
+                    except subprocess.TimeoutExpired:
+                        p.kill()
+                        p.wait()
                 if body:
                     body.close()
 
@@ -298,9 +387,8 @@ def make_handler(hub):
         def do_GET(self):
             url, api = urlparse(self.path), self.api()
             try:
-                if url.path.endswith("/join.sh"):           # no secret in it: the password is the joiner's to give
-                    base = (hub.team() or {}).get("url") or f"http://{self.headers.get('Host', '')}"
-                    return self.reply(200, JOIN_SH.format(url=base.rstrip("/"), install=INSTALL_SH), "text/x-shellscript; charset=utf-8")
+                if api is None and JOIN_PATH.fullmatch(url.path):  # no secret in it: the password is the joiner's
+                    return self.join_sh()
                 if api is None:
                     return self.page(url)
                 if api.startswith("/mcp"):
@@ -326,12 +414,13 @@ def make_handler(hub):
                     q = parse_qs(url.query)
                     since, wait = number(q, "since", -1), number(q, "wait", 25.0, float, 0, 55)
                     kinds = set(q["kinds"][0].split(",")) if q.get("kinds") else None
-                    deadline = time.time() + wait
-                    while True:
-                        out = hub.stream(node, since, kinds, q.get("all", ["0"])[0] == "1")
-                        left = deadline - time.time()
+                    deadline, scanned = time.time() + wait, since
+                    while True:                         # each wake looks only at what was added since the last one:
+                        out = hub.stream(node, scanned, kinds, q.get("all", ["0"])[0] == "1")   # nothing before
+                        left = deadline - time.time()                                         # it concerned the caller
                         if out["events"] or since < 0 or left <= 0:
                             return self.reply(200, out)
+                        scanned = out["next"]
                         with hub.changed:               # woken by the hub; the short wait hears other processes too
                             hub.changed.wait(min(1.0, left))
                 if api == "/v1/recall":
@@ -345,15 +434,16 @@ def make_handler(hub):
                 if api == "/v1/library":
                     return self.reply(200, {"entries": library.entries(hub.ws)})
                 if api.startswith("/v1/blob/"):
-                    f = library.blob_path(hub.ws, api.rsplit("/", 1)[1])
-                    if not f.exists():
+                    try:                        # streamed: an attachment may be as large as a submitted file
+                        f = library.blob_path(hub.ws, api.rsplit("/", 1)[1]).open("rb")
+                    except FileNotFoundError:
                         return self.reply(404, {"error": "no such attachment"})
-                    data = f.read_bytes()
-                    self.send_response(200)
-                    self.send_header("Content-Type", "application/octet-stream")
-                    self.send_header("Content-Length", str(len(data)))
-                    self.end_headers()
-                    return self.wfile.write(data)
+                    with f:
+                        self.send_response(200)
+                        self.send_header("Content-Type", "application/octet-stream")
+                        self.send_header("Content-Length", str(os.fstat(f.fileno()).st_size))
+                        self.end_headers()
+                        return shutil.copyfileobj(f, self.wfile, 1 << 16)
                 if api == "/v1/notes":
                     q = parse_qs(url.query)
                     return self.reply(200, hub.notes(node, q.get("task", [""])[0], number(q, "since", 0)))
@@ -380,12 +470,32 @@ def make_handler(hub):
             except Exception as e:      # noqa: BLE001  answer, so the caller sees an error and not a hang-up
                 self.server_error(e)
 
-        do_DELETE = do_GET
+        def do_DELETE(self):
+            """Nothing here is deleted over HTTP. An MCP client ending its session is told so, as MCP allows."""
+            self.close_connection = True            # any body it sent is left unread
+            self.send_response(405)
+            self.send_header("Allow", "POST" if (self.api() or "").startswith("/mcp") else "GET, POST")
+            self.send_header("Connection", "close")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def join_sh(self):
+            """The script behind the one line a person pastes to join. The hub's address goes into a shell line,
+            so it must be one: the run's remembered address, else the Host this request came to, checked."""
+            if self.from_internet():
+                return self.reply(403, "not on the public internet", "text/plain; charset=utf-8")
+            base = ((hub.team() or {}).get("url") or f"http://{self.headers.get('Host', '')}").rstrip("/")
+            if not SAFE_BASE.fullmatch(base):
+                return self.reply(400, "echo 'this hub does not know its own address: its owner sets it with "
+                                       "`ham hub password --url ADDRESS` or `ham hub invite --url ADDRESS`' >&2; "
+                                       "exit 1\n", "text/x-shellscript; charset=utf-8")
+            return self.reply(200, JOIN_SH.format(url=base, quoted=shlex.quote(base), install=INSTALL_SH),
+                              "text/x-shellscript; charset=utf-8")
 
         def server_error(self, e):
-            traceback.print_exc()
+            traceback.print_exc()                   # the hub's log has the detail; the caller is not shown its insides
             try:
-                self.reply(500, {"error": f"the hub failed on this request: {type(e).__name__}: {e}"})
+                self.reply(500, {"error": "the hub failed on this request; its log says why"})
             except OSError:
                 self.close_connection = True
 
@@ -393,13 +503,11 @@ def make_handler(hub):
             try:
                 if self.cross_site():
                     return self.reply(403, {"error": "cross-origin requests are not accepted"})
-                size = int(self.headers.get("Content-Length") or 0)
-                if size < 0:
+                api = self.api() or ""
+                if int(self.headers.get("Content-Length") or 0) < 0:
                     self.close_connection = True
                     return self.reply(400, {"error": "Content-Length is not a size"})
-                if (self.api() or "") == "/v1/login":       # the one request without a key: it is how one is got
-                    if size > 4096:
-                        return self.reply(413, {"error": "a login is a few fields"})
+                if api == "/v1/login":                      # the one request without a key: it is how one is got
                     if self.from_internet():
                         return self.reply(403, {"error": "this hub is not served on the public internet"})
                     if hub.trust_identity and not self.caller_login() and not hub.cfg("allow_unverified"):
@@ -407,12 +515,16 @@ def make_handler(hub):
                                                          "user: that is how the hub knows whose agent this is. A "
                                                          "machine with no Tailscale user gets a key from the hub's "
                                                          "owner instead (`ham hub key <person>`)"})
-                    body = json.loads(self.rfile.read(size) or b"{}")
+                    try:
+                        body = json.loads(self.body(4096) or b"{}")
+                    except TooBig:
+                        return self.reply(413, {"error": "a login is a few fields"})
                     if not isinstance(body, dict):
                         return self.reply(400, {"error": "a login is a JSON object"})
                     try:
                         got = hub.enroll(body.get("password"), body.get("name"), body.get("owner"), body.get("roles"),
-                                         login=self.caller_login(), invite=body.get("invite"))
+                                         login=self.caller_login(), invite=body.get("invite"),
+                                         caller=self.client_address[0])
                     except HamError as e:
                         return self.reply(403, {"error": str(e)})
                     return self.reply(200, got)
@@ -420,19 +532,14 @@ def make_handler(hub):
                 if node is None:
                     self.close_connection = True
                     return
-                if (self.api() or "").startswith("/git/"):
+                if api.startswith("/git/"):
                     return self.git(node)
-                blob = (self.api() or "") == "/v1/blob"         # an attachment may be as large as a submitted file
-                if size > (hub.cfg("max_file_mb") * 1024 * 1024 if blob else MAX_BODY):
-                    left = size if size <= 8 * MAX_BODY else 0      # read a moderate excess so the sender gets the
-                    while left > 0:                                 # answer; beyond that just hang up
-                        left -= len(self.rfile.read(min(left, 65536)) or b"x" * left)
-                    self.close_connection = True
-                    return self.reply(413, {"error": f"a request is at most {MAX_BODY} bytes"})
-                raw = self.rfile.read(size) or b"{}"
-                api = self.api() or ""
-                if blob:
-                    return self.reply(200, {"sha256": library.put_blob(hub.ws, raw), "bytes": len(raw)})
+                if api == "/v1/blob":                   # as large as a submitted file: streamed to disk, not memory
+                    f, n = self.body_file(hub.cfg("max_file_mb") * 1024 * 1024, "an attachment")
+                    with f:
+                        return self.reply(200, {"sha256": library.put_blob(hub.ws, f), "bytes": n})
+                raw = self.body(MAX_BODY)
+                raw = raw or b"{}"
                 if api.startswith("/mcp"):
                     try:
                         req = json.loads(raw)
@@ -451,6 +558,8 @@ def make_handler(hub):
                     return self.reply(400, {"error": "an envelope is a JSON object"})
                 env["node"] = node               # the token, not the body, says who is speaking
                 self.reply(200, hub.handle([env])[0])
+            except TooBig as e:
+                self.reply(413, {"error": str(e)})
             except (ValueError, HamError) as e:
                 self.reply(400, {"error": str(e)})
             except Exception as e:      # noqa: BLE001
@@ -459,61 +568,95 @@ def make_handler(hub):
 
 
 class Server(ThreadingHTTPServer):
-    """Many agents connect at once: the default backlog of 5 resets the rest."""
+    """Many agents connect at once: the default backlog of 5 resets the rest. At most `max_threads` requests are
+    served at a time (a long poll holds its thread up to a minute); the next connection waits in the backlog for a
+    thread to come free, instead of each one getting a thread of its own until the machine runs out."""
     request_queue_size = 512
     daemon_threads = True
+    max_threads = 256
+
+    def __init__(self, *a, **kw):
+        self.slots, self.closing = threading.BoundedSemaphore(self.max_threads), False
+        super().__init__(*a, **kw)
+
+    def process_request(self, request, client_address):
+        while not self.slots.acquire(timeout=0.5):
+            if self.closing:
+                return self.shutdown_request(request)
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self.slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self.slots.release()
+
+    def shutdown(self):
+        self.closing = True
+        super().shutdown()
 
 
-def serve(hub, host="127.0.0.1", port=8790, every=None, out=None):
+def serve(hub, host="127.0.0.1", port=8790, every=None, out=None, trust_headers=False, local=False):
     """Serve the hub. Requests drive everything; a tick every `every` seconds lets the clock act too (leases run
-    out, a silent node is noticed). Blocks until interrupted."""
+    out, a silent node is noticed). Blocks until interrupted. `trust_headers`: the hub is behind `tailscale serve`,
+    so a request's Tailscale-User-Login says who is calling (also set by team.trust_tailscale_headers). `local`:
+    a hub for this machine's own agents (`ham up`), which nobody reaches through Tailscale."""
     out = out or (lambda *a: print(*a, flush=True))     # a service's log is a pipe: do not sit in a buffer
     every = every or hub.cfg("poll_seconds")
     hub.serve_alone()
-    hub.trust_identity = host in ("127.0.0.1", "::1", "localhost")      # only `tailscale serve` can reach it then
-    if not hub.trust_identity:
-        (out or print)(f"note: listening on {host}, so the hub cannot know who is calling and takes each agent's word "
-                       "for its owner. Behind `tailscale serve`, listen on 127.0.0.1 and owners are the callers' "
-                       "Tailscale logins.")
+    hub.trust_identity = bool(trust_headers or hub.cfg("trust_tailscale_headers"))
+    if not hub.trust_identity and not local:
+        out("note: the hub does not read callers' Tailscale logins, so it takes each agent's word for its owner. "
+            "Behind `tailscale serve`, listening on 127.0.0.1, start it with `ham hub serve --trust-tailscale-headers` "
+            "(or set trust_tailscale_headers = true under [team] in config.toml) and owners are the callers' "
+            "Tailscale logins.")
+    elif host not in LOOPBACK:
+        out(f"warning: listening on {host} and believing the Tailscale-User-Login header: anyone who reaches {host} "
+            "can send it and log in as any member. Listen on 127.0.0.1 behind `tailscale serve`, or leave "
+            "--trust-tailscale-headers off.")
     server = Server((host, port), make_handler(hub))
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    hub.start_publisher(out)            # requests write files; this thread commits and pushes a moment later
-    from . import discord
-    discord.start(hub, out)             # the run's events to its Discord channel, when it has a webhook
-    hub.inline = False                  # merging, checking and landing board tasks gets a thread of its own:
-
-    def worker():                       # a check can take minutes and no request should wait for it
-        log, seen = hub.ws.p("events.jsonl"), 0
-        while True:
-            try:
-                size = log.stat().st_size if log.exists() else 0    # a command run beside this hub leaves its
-                if hub.work() or size != seen:                      # change in the files: pick it up here
-                    hub.handle([])
-                seen = size
-            except Exception as e:
-                out(f"board work failed: {type(e).__name__}: {e}")
-            with hub.changed:
-                hub.changed.wait(2)
-    threading.Thread(target=worker, daemon=True).start()
-
-    out(f"hub for {hub.ws.cfg['problem']['name'] or hub.root.name}: http://{host}:{server.server_address[1]}/ "
-        f"(clock tick every {every}s)")
-    stop = threading.Event()
-
-    def journal():                      # the log of a service says what happened, as it happens
-        from .hub import Events, log_line
-        log = Events(hub.ws.p("events.jsonl"))
-        seen = len(log.read())
-        while not stop.wait(1):
-            items = log.read()
-            for e in items[seen:]:
-                line = log_line(e)
-                if line:
-                    out(line)
-            seen = len(items)
-    threading.Thread(target=journal, daemon=True).start()
+    stop, serving = threading.Event(), None
     last = ""
-    try:
+    try:                                # from here on, Ctrl-C or SIGTERM still runs the shutdown below
+        serving = threading.Thread(target=server.serve_forever, daemon=True)
+        serving.start()
+        hub.start_publisher(out)            # requests write files; this thread commits and pushes a moment later
+        from . import discord
+        discord.start(hub, out)             # the run's events to its Discord channel, when it has a webhook
+        hub.inline = False                  # merging, checking and landing board tasks gets a thread of its own:
+
+        def worker():                       # a check can take minutes and no request should wait for it
+            log, seen = hub.ws.p("events.jsonl"), 0
+            while not hub.stop.is_set():
+                try:
+                    size = log.stat().st_size if log.exists() else 0    # a command run beside this hub leaves its
+                    if hub.work() or size != seen:                      # change in the files: pick it up here
+                        hub.handle([])
+                    seen = size
+                except Exception as e:
+                    out(f"board work failed: {type(e).__name__}: {e}")
+                with hub.changed:
+                    hub.changed.wait(2)
+        hub.spawn(worker)                   # shutdown() stops it before the last publish
+
+        out(f"hub for {hub.ws.cfg['problem']['name'] or hub.root.name}: http://{host}:{server.server_address[1]}/ "
+            f"(clock tick every {every}s)")
+
+        def journal():                      # the log of a service says what happened, as it happens
+            from .hub import log_line
+            seen = hub.events.count()       # the hub's own copy of the log: one in memory, not one per reader
+            while not stop.wait(1) and not hub.stop.is_set():
+                items, seen_now = hub.events.tail(seen)
+                for e in items:
+                    line = log_line(e)
+                    if line:
+                        out(line)
+                seen = seen_now
+        threading.Thread(target=journal, daemon=True).start()
         while True:
             try:
                 hub.cycle()
@@ -529,9 +672,11 @@ def serve(hub, host="127.0.0.1", port=8790, every=None, out=None):
         pass
     finally:
         stop.set()
-        server.shutdown()
-        try:                            # leave nothing unpublished behind
-            hub.publish()
+        if serving is not None:         # shutdown() waits for serve_forever to return: it must have started
+            server.shutdown()
+        server.server_close()
+        try:                            # leave nothing unpublished behind: the hub's shutdown stops its threads
+            hub.shutdown()              # and publishes last
         except Exception as e:
             out(f"could not publish on the way out: {e}")
     return server

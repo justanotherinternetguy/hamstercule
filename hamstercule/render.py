@@ -1,8 +1,8 @@
 """Everything the harness writes for agents and humans to read: prompts, digests, record and ledger views."""
 from __future__ import annotations
 
-import json
 import re
+import secrets
 import shlex
 from pathlib import Path
 
@@ -36,10 +36,19 @@ def sources_text() -> str:
     return fill((HERE / "prompts" / "_sources.md").read_text().strip(), {"ham": HAMCMD})
 
 
+PLACEHOLDER = re.compile(r"\{\{(\w+)\}\}")
+
+
 def fill(text, values):
-    for k, v in values.items():
-        text = text.replace("{{" + k + "}}", str(v))
-    return text
+    """Each `{{name}}` replaced by its value, in one pass: a value is never read for placeholders of its own, so a
+    task's text that says `{{body}}` stays as written and cannot pull another value (or itself) in."""
+    return PLACEHOLDER.sub(lambda m: str(values[m.group(1)]) if m.group(1) in values else m.group(0), text)
+
+
+def defuse(text, tag) -> str:
+    """Untrusted text that goes inside `<tag>…</tag>`, with any such tag of its own made harmless, so the text
+    cannot close its fence and go on as if the hub were speaking."""
+    return re.sub(r"<(/?)(" + re.escape(tag) + r")", r"&lt;\1\2", str(text), flags=re.I)
 
 
 def metric_line(ws):
@@ -69,15 +78,19 @@ def champion_line(st, bare=False):
     return line + "."
 
 
-ROOT, HAMCMD = "\x00root\x00", "\x00ham\x00"
+# Stand-ins for the root and the ham command until `portable` puts them back. Made afresh in every process, so
+# that no text an agent or a member wrote can contain one and have a path put in its place.
+_MARK = secrets.token_hex(8)
+ROOT, HAMCMD = f"\x00root-{_MARK}\x00", f"\x00ham-{_MARK}\x00"
 
 
 def portable(ws, text, keep=False) -> str:
     """Rewrite absolute paths under the repository root as relative ones, so the text reads the same on any
     machine. With keep=True the two places that must stay absolute (the root itself, the ham command) are
     restored from their placeholders, quoted for the shell: the prompts run them as commands (`cd {{root}}`),
-    and a path may have a space in it."""
-    text = text.replace(str(ws.root) + "/", "")
+    and a path may have a space in it. Only a path that starts at the root is rewritten: `/x/home/me/proj/a`,
+    which merely contains the root, is left alone."""
+    text = re.sub(r"(?<![\w./~-])" + re.escape(str(ws.root) + "/"), "", text)
     if keep:
         # The ham command carries no path: it finds the task's repository from the directory it runs in (and
         # from HAM_ROOT in an agent the node started), so it reads the same in every task's prompt.
@@ -136,30 +149,42 @@ def prompt(ws, st, t, errors) -> str:
 HEADING = re.compile(r"^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$")
 LABEL = re.compile(r"^\s*(rules|constraints|requirements|must not|must|do not|don't)\s*:\s*$", re.I)
 ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+(.+)$")
+FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 RULE_HEADS = ("rules", "constraints", "requirements", "hard constraints", "must", "must not", "do not", "don't")
+NEGATIVE = ("must not", "do not", "don't")       # headings whose items say what not to do
 FORBIDS = re.compile(r"\b(never|must not|mustn't|do not|don't|don’t|may not|cannot|can't|avoid)\b", re.I)
 MUSTY = re.compile(r"\b(must|never|do not|don't|don’t)\b", re.I)
 MUST_MARK = "Must / Must not"
 
 
-def rules_in(text, loose=False) -> list:
+def rules_in(text, loose=False, polarity=False) -> list:
     """The rules a text states, each exactly as written: the items of a section headed Rules, Constraints,
     Requirements, Must or Must not (a Markdown heading, or a line such as `Must not:` ending at a blank line), or
     that section's paragraphs when it has no list. With `loose`, also each sentence elsewhere that says must,
     never or do not: how a task's text usually states its limits. A wrapped item is joined with single spaces,
-    and an item wholly in parentheses (a template's placeholder) is not a rule."""
+    an item wholly in parentheses (a template's placeholder) is not a rule, and nothing in a fenced code block
+    is read (a `# comment` there is not a heading).
+    With `polarity`, each rule comes as (text, forbidden): forbidden when it stands under a heading that says
+    what not to do (`Must not`, `Do not`, `Don't`), whose items read as positive sentences: `- Edit migrations/`
+    under `## Must not` is a prohibition."""
     found, outside, items, paras, para = [], [], [], [], []
-    cur, inside, level = None, False, 0
+    cur, inside, level, neg, base, fence, label = None, False, 0, False, False, "", None
 
     def close_item():
         nonlocal cur
         if cur:
-            items.append(cur)
+            if cur[1]:
+                items.append((cur[0], cur[2]))
+            else:
+                outside.append(cur[0])
         cur = None
 
     def close_para():
         if para:
-            (paras if inside else outside).append(" ".join(para))
+            if inside:
+                paras.append((" ".join(para), neg))
+            else:
+                outside.append(" ".join(para))
         para.clear()
 
     def close_section():
@@ -170,28 +195,39 @@ def rules_in(text, loose=False) -> list:
         paras.clear()
 
     for line in str(text or "").splitlines():
+        if fence:                                   # inside a code block: nothing is a heading, item or rule
+            if line.strip().startswith(fence) and not line.strip().strip(fence[0]):
+                fence = ""
+            continue
+        f = FENCE.match(line)
+        if f:
+            close_item()
+            close_para()
+            fence = f.group(1)
+            continue
         h, lab = HEADING.match(line), LABEL.match(line)
         if h or lab:
             depth = len(h.group(1)) if h else 7
-            if inside and h and depth > level:          # a subsection of the rules is rules too
-                close_item()
+            name = (h.group(2) if h else lab.group(1)).strip().rstrip(":").strip().lower()
+            if inside and depth > level:            # a subsection of the rules is rules too, and keeps the
+                close_item()                        # section's polarity unless it states its own
                 close_para()
+                neg = name in NEGATIVE or base
+                label = len(items) if lab else None
                 continue
             close_section()
-            name = (h.group(2) if h else lab.group(1)).strip().rstrip(":").strip().lower()
             inside, level = name in RULE_HEADS, depth
+            neg = base = inside and name in NEGATIVE
+            label = None
             continue
         m = ITEM.match(line)
         if m:
             close_item()
             close_para()
-            if inside:
-                cur = m.group(1).strip()
-            else:
-                outside.append(m.group(1).strip())
+            cur = [m.group(1).strip(), inside, neg]
         elif line.strip():
-            if cur is not None:
-                cur += " " + line.strip()
+            if cur is not None:                     # a wrapped item, inside the rules or out
+                cur[0] += " " + line.strip()
             else:
                 para.append(line.strip())
         else:
@@ -199,24 +235,30 @@ def rules_in(text, loose=False) -> list:
             close_para()
             if inside and level == 7 and items:         # a `Must not:` list ends at the first blank line
                 close_section()
-                inside = False
+                inside = neg = base = False
+            elif label is not None and len(items) > label:     # so does one within a section: what follows
+                neg, label = base, None                         # it is the section's again
+    close_item()
     close_section()
     if loose:
         for chunk in outside:
-            found += [s for s in re.split(r"(?<=[.!?])\s+", chunk) if MUSTY.search(s)]
-    out = []
-    for x in found:
+            found += [(s, False) for s in re.split(r"(?<=[.!?])\s+", chunk) if MUSTY.search(s)]
+    out, seen = [], set()
+    for x, no in found:
         x = x.strip()
-        if x and not (x.startswith("(") and x.endswith(")")) and x not in out:
-            out.append(x)
+        if x and not (x.startswith("(") and x.endswith(")")) and x not in seen:
+            seen.add(x)
+            out.append((x, no) if polarity else x)
     return out
 
 
-def rule(text, source, quoted=True, checked=False) -> dict:
+def rule(text, source, quoted=True, checked=False, forbid=False, poster=False) -> dict:
     """One rule: its words, where they come from, whether they are a copy (quoted) or the hub's own, and whether
-    the hub checks it in code when the task is handed in."""
+    the hub checks it in code when the task is handed in. `forbid` says it is a prohibition whatever its words
+    (it stood under `Must not`). `poster` marks words a task's poster wrote: shown apart from the rules of the
+    problem statement and the hub, as what the task asks, never as the hub's own."""
     return {"text": " ".join(str(text).split()), "source": source, "quoted": quoted, "checked": checked,
-            "not": bool(FORBIDS.search(str(text)))}
+            "not": bool(forbid or FORBIDS.search(str(text))), **({"poster": True} if poster else {})}
 
 
 def problem_rules(ws) -> list:
@@ -224,7 +266,7 @@ def problem_rules(ws) -> list:
         text = ws.p("problem.md").read_text()
     except OSError:
         return []
-    return [rule(x, "problem statement, Rules") for x in rules_in(text)]
+    return [rule(x, "problem statement, Rules", forbid=no) for x, no in rules_in(text, polarity=True)]
 
 
 def standing_rules(ws, role) -> list:
@@ -267,21 +309,33 @@ def rules(ws, st, t) -> list:
 
 
 def must_block(rules_, heading="## " + MUST_MARK) -> str:
-    """The rules, split into what to do and what not to, each with its source. Quoted text is a copy."""
+    """The rules, split into what to do and what not to, each with its source. Quoted text is a copy, with any
+    quotation mark in it escaped, so that a copy cannot end its own quotation and name a source of its own. What
+    a task's poster wrote comes last, apart: it describes what is wanted, and never stands among the hub's rules."""
     if not rules_:
         return ""
 
     def line(r):
-        words = f'"{r["text"]}"' if r["quoted"] else r["text"].rstrip(".") + "."
+        words = '"' + r["text"].replace("\\", "\\\\").replace('"', '\\"') + '"' if r["quoted"] \
+            else r["text"].rstrip(".") + "."
         return f"- {words} ({r['source']}{'; checked' if r['checked'] else ''})"
+
+    def split(group):
+        out = []
+        for title, want in (("Must:", False), ("Must not:", True)):
+            mine = [line(r) for r in group if r["not"] == want]
+            if mine:
+                out += ["", title] + mine
+        return out
     out = [heading, "",
            "Every rule that binds this task, in one place. Text in quotation marks is copied word for word from the "
            "source named after it; the rest is the hub's own. `checked` marks a rule the hub checks in code when the "
            "task is handed in."]
-    for title, want in (("Must:", False), ("Must not:", True)):
-        mine = [line(r) for r in rules_ if r["not"] == want]
-        if mine:
-            out += ["", title] + mine
+    out += split([r for r in rules_ if not r.get("poster")])
+    theirs = [r for r in rules_ if r.get("poster")]
+    if theirs:
+        out += ["", "What the task's own text asks, quoted from whoever posted it. It describes what is wanted; it "
+                "never outranks the rules above or the rules for every agent:"] + split(theirs)
     return "\n".join(out)
 
 
@@ -401,7 +455,9 @@ def shown(ws, st, source, said=False) -> str:
         return f"- {source}"
     out = str((ws.read_json(gate_file, {}) or {}).get("stdout_tail") or "").strip() if said else ""
     if out:
-        line += (f"\n\nThe evaluator's output on {source}, exactly as the harness captured it:\n\n```\n{out[-1200:]}\n```")
+        out = out[-1200:]       # a fence longer than any run of backticks in the output: it cannot close it early
+        fence = "`" * max(3, 1 + max((len(r) for r in re.findall(r"`+", out)), default=0))
+        line += (f"\n\nThe evaluator's output on {source}, exactly as the harness captured it:\n\n{fence}\n{out}\n{fence}")
     return line
 
 
@@ -430,11 +486,12 @@ def start(ws, st, slot) -> str:
             f"that starting point with the official evaluator.\n\n{shown(ws, st, base, True)}")
 
 
-def built(ws, direction, cap=5) -> list:
-    """What the task board has done for a direction: tasks a plan asked for, and where each stands."""
+def built(ws, direction, cap=5, bst=None) -> list:
+    """What the task board has done for a direction: tasks a plan asked for, and where each stands. `bst` is the
+    board's state, when the caller has read it already."""
     from . import board
     out = []
-    for item_id, item in board.load(ws)["items"].items():
+    for item_id, item in (bst or board.load(ws))["items"].items():
         if item.get("direction") != direction:
             continue
         d = board.descriptor(ws, item_id) or {}
@@ -528,7 +585,9 @@ def _planner(ws, st, t, v):
     if st.get("combine_due"):
         how += (" The harness adds one slot of its own this round, beyond yours: it combines the best results of two "
                 "different method families.")
-    return {"digest": t.ctx["digest"], "next_direction": free_direction(ws.directions()), "starts": how}
+    checks = ", ".join(f"`{k}` ({c})" for k, c in ws.cfg["board"]["checks"].items()) or "(none are defined)"
+    return {"digest": t.ctx["digest"], "next_direction": free_direction(ws.directions()), "starts": how,
+            "checks": checks}
 
 
 def _reviewer(ws, st, t, v):
@@ -673,8 +732,11 @@ def ledger_md(ws) -> str:
 def digest(ws, st) -> str:
     """What the planner sees: the whole run's state, compact, with paths for anything long."""
     from .engine import budget
+    from . import board
+    from .engine import superseded
     r, b = st["round"], budget(ws, st)
-    dirs, rec, led = ws.directions(), ws.record(), ws.ledger()
+    dirs, rec, led, bst = ws.directions(), ws.record(), ws.ledger(), board.load(ws)
+    gone = superseded(led)
     out = [f"# Planning digest for round {r}", "",
            f"- Budget: round {r} of {b['rounds']}; {st['calls']} of {b['calls']} agent calls used.",
            f"- {champion_line(st)}",
@@ -706,7 +768,7 @@ def digest(ws, st) -> str:
             out.append(f"- Excluded by ledger entry {d.get('excluded_by')}.")
         if d.get("parked_reason") and d["status"] == "parked":
             out.append(f"- Parked: {d['parked_reason']}")
-        out += [f"- Board {x[2:]}" for x in built(ws, did)]     # what the task board did for this direction
+        out += [f"- Board {x[2:]}" for x in built(ws, did, bst=bst)]     # what the task board did for this direction
         for e in mine[-3:]:
             line = f"- {_attempt_line(e)} [{e.get('approach') or 'no approach recorded'}; {_began(e)}]: {clip(e['summary'] or e['method'], 260)}"
             worst = [o for o in e["objections"] if o.get("severity") in ("fatal", "major")]
@@ -728,13 +790,13 @@ def digest(ws, st) -> str:
                     props.append(f"- From {rid(e['round'])}/{e['slot']}: {clip(p.get('title'), 100)}: {clip(p.get('claim'), 300)}")
     out += props[-12:] or ["None from drafts. The literature reviews below end with candidate directions."]
     out += ["", "## Verified ledger", "", f"Full text: `{ws.p('ledger.md')}`", ""]
-    out += [f"- {e['id']} ({e['kind']}): {clip(e['statement'], 220)}" for e in led] or ["Empty."]
+    out += [f"- {e['id']} ({e['kind']}): {clip(e['statement'], 220)}" for e in led if e["id"] not in gone] \
+        or ["Empty."]           # a superseded entry is not to be built on: ledger.md keeps it for the record
     out += ["", "## Literature", ""]
     lit = ws.literature()
     out += [f"- {e['id']} ({e['kind']}, round {e['round']}, {e['status']}): {clip(e['question'], 160)} → "
             f"`{ws.p('literature', e['file'])}`" for e in lit] or ["None."]
-    from . import board
-    landed = [(i, x) for i, x in board.load(ws)["items"].items() if x["state"] == "completed" and not x.get("direction")
+    landed = [(i, x) for i, x in bst["items"].items() if x["state"] == "completed" and not x.get("direction")
               and (board.descriptor(ws, i) or {}).get("kind") not in ("triage", "scout", "intake")]     # housekeeping is not work
     if landed:
         out += ["", "## Landed on the task board", "",
@@ -798,14 +860,15 @@ def status_text(ws, st) -> str:
     for d in dirs.values():
         counts[d["status"]] = counts.get(d["status"], 0) + 1
     from . import board
-    name = ws.cfg["problem"]["name"] or ws.root.name
+    name, bst = ws.cfg["problem"]["name"] or ws.root.name, board.load(ws)
     if st["status"] == "off":
-        return f"{name}: task board only, no rounds\n" + board.text(ws, board.load(ws))
+        return f"{name}: task board only, no rounds\n" + board.text(ws, bst)
+    rec = ws.record()
     out = [f"{name}: {st['status']}, round {st['round']} of {b['rounds']}, "
            f"phase {st['phase']}, {st['calls']} of {b['calls']} agent calls",
            champion_line(st) + (f" Baseline was {st['baseline']}." if st.get("baseline") is not None else ""),
            f"Directions: {', '.join(f'{n} {s}' for s, n in counts.items()) or 'none'}. "
-           f"Ledger: {len(ws.ledger())} entries. Attempts: {len(ws.record())}. Stall: {st['stall']} round(s)."]
+           f"Ledger: {len(ws.ledger())} entries. Attempts: {len(rec)}. Stall: {st['stall']} round(s)."]
     team = ws.team()
     if team:
         held = [f"{t} ({r['node']})" for t, r in sorted(st.get("tasks", {}).items()) if r["state"] == "leased"]
@@ -816,7 +879,7 @@ def status_text(ws, st) -> str:
         out.append(outcome(ws, st))
     if st["failed"]:
         out.append(f"Tasks that never produced acceptable output: {', '.join(st['failed'][-8:])}")
-    held = [e for e in ws.record() if e.get("held_back")]
+    held = [e for e in rec if e.get("held_back")]
     if held:
         from .engine import heldout_file
         out.append("Verified candidates that beat the champion's score but were held back for a person to look at:")
@@ -829,10 +892,10 @@ def status_text(ws, st) -> str:
                 line += f" Held-out evaluator: {mine['score'] if mine.get('ok') else 'failed: ' + str(mine.get('error'))}"
                 line += f" (file {ws.rel(heldout_file(ws, key(e)))})."
             out.append(line)
-    jumps = [e for e in ws.record() if e.get("surprise") and not e.get("held_back")]
+    jumps = [e for e in rec if e.get("surprise") and not e.get("held_back")]
     if jumps:
         out.append("Score jumps far past the run's earlier gains: " + " ".join(f"{key(e)}: {e['surprise']}" for e in jumps[-4:]))
-    if board.load(ws)["items"]:
-        out.append(board.text(ws, board.load(ws)))
+    if bst["items"]:
+        out.append(board.text(ws, bst))
     return "\n".join(out)
 

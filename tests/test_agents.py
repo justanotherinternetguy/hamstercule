@@ -498,7 +498,8 @@ class Adopt(unittest.TestCase):
         lines = []
         found = adopt.adopt(self.root, extra_checks=["broken=python3 -c 'raise SystemExit(3)'"], out=lines.append)
         self.assertEqual(found["kept"], {"tests": "python3 -m unittest discover -q -s tests"})
-        self.assertEqual(found["dropped"]["broken"]["reason"], "fails on the project as it is")
+        self.assertIn("fails in the sandbox", found["dropped"]["broken"]["reason"])     # never run again outside it
+        self.assertIn("--trust-checks", " ".join(lines))
         ws = Workspace(self.root)
         self.assertEqual(ws.cfg["board"]["checks"], found["kept"])
         self.assertTrue(ws.cfg["board"]["intake"])
@@ -967,8 +968,10 @@ class SeveralProjects(unittest.TestCase):
         self.assertEqual(most[0], 1)                    # never two at once, whichever project
         hit = time.time()
         self.assertGreater(pool.paused, hit)            # the pause is the person's, not one project's
-        time.sleep(0.3)
-        self.assertEqual(running[0], 0)                 # and project b takes nothing meanwhile
+        until = time.time() + 0.3
+        while time.time() < until:                      # and project b takes nothing meanwhile
+            self.assertEqual(running[0], 0)
+            time.sleep(0.02)
         stop.set()
         self.assertTrue(any(kind == "released" for kind, _ in log))
 
@@ -1184,6 +1187,26 @@ class PublishWait(unittest.TestCase):
         self.assertGreater(time.time() - a, 0.9)                 # not yet: waited, then said what is out
 
 
+def dead(pid, within=5.0) -> bool:
+    """Has the process ended, within `within` seconds? One left as a zombie (Z: ended, its parent has not reaped it,
+    as in a container whose init is not a reaper) counts as ended."""
+    deadline = time.time() + within
+    while True:
+        try:
+            if Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] == "Z":
+                return True
+        except (OSError, IndexError):
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                return True
+            except OSError:
+                pass
+        if time.time() > deadline:
+            return False
+        time.sleep(0.02)
+
+
 class NodeSafety(unittest.TestCase):
     """What an agent leaves behind, and what goes wrong on the way to the hub, never harms the node or its member."""
 
@@ -1278,9 +1301,7 @@ class NodeSafety(unittest.TestCase):
         self.assertIn("T1.do ok, 3 turns", line)                         # and a byte that is not UTF-8 is no error
         self.assertEqual((d / "logs" / "T1.do.1.json").read_text().strip(), '{"num_turns": 3}')
         self.assertIn("a tool said", (d / "logs" / "T1.do.1.err").read_bytes().decode(errors="replace"))
-        time.sleep(0.2)
-        with self.assertRaises(ProcessLookupError):                     # what it left running went with it
-            os.kill(int((d / "pid").read_text()), 0)
+        self.assertTrue(dead(int((d / "pid").read_text())))          # what it left running went with it
         drive.run_task(WS(), {"id": "T1.do", "attempt": 1, "prompt": "x"}, logs=d / "logs", h=h)
         self.assertTrue((d / "logs" / "T1.do.1.2.json").exists())       # a second run keeps the first one's log
 

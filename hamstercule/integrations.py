@@ -20,7 +20,7 @@ import re
 import shutil
 from pathlib import Path
 
-from .ws import HamError
+from .ws import HamError, Workspace
 
 ROOT = Path(__file__).resolve().parent.parent
 SKILLS = ROOT / "skills"
@@ -55,11 +55,16 @@ def programs_here() -> list:
     return [n for n, h in drive.HARNESSES.items() if shutil.which(h.exe)]
 
 
-def render(text, ham) -> str:
+def render(text, ham, folder="") -> str:
     """A skill as another program reads it: `ham` named by its path, sibling skills by their installed names,
-    and nothing that only Claude Code fills in."""
-    name = re.search(r"^name:\s*(\S+)", text, re.M).group(1)
-    text = re.sub(r"^name:\s*\S+", f"name: hamstercule-{name}", text, count=1, flags=re.M)
+    and nothing that only Claude Code fills in. A skill with no `name:` is named after its folder."""
+    m = re.search(r"^name:\s*(\S+)", text, re.M)
+    if m:
+        text = re.sub(r"^name:\s*\S+", f"name: hamstercule-{m.group(1)}", text, count=1, flags=re.M)
+    elif text.startswith("---\n"):
+        text = f"---\nname: hamstercule-{folder}\n" + text[4:]
+    else:
+        text = f"---\nname: hamstercule-{folder}\n---\n" + text
     text = re.sub(r"^argument-hint:.*\n", "", text, flags=re.M)
     text = text.replace("`ham` if it is on your PATH, otherwise `bin/ham` in the Hamstercule folder "
                         "(in Claude Code, `${CLAUDE_PLUGIN_ROOT}/bin/ham`)", f"`{ham}` (or `ham`, if that is on your PATH)")
@@ -89,7 +94,7 @@ def install_skills(programs=None, out=print, team=None) -> dict:
                 out(f"left alone: {dest} exists and is not Hamstercule's")
                 continue
             dest.mkdir(parents=True, exist_ok=True)
-            (dest / "SKILL.md").write_text(render(src.read_text(), ham))
+            (dest / "SKILL.md").write_text(render(src.read_text(), ham, src.parent.name))
             (dest / MARK).write_text(f"written by `ham skills install` from {src}\n")
             done.setdefault(str(d), []).append(dest.name)
     if team is not None:
@@ -120,16 +125,25 @@ def install_team(d, team, out=print) -> list:
         if dest.exists() and not (dest / MARK).exists():
             out(f"left alone: {dest} exists and is not Hamstercule's")
             continue
+        if dest.exists() and f" from {team}/{name}," not in (dest / MARK).read_text(errors="replace"):
+            out(f"left alone: {dest} is another run's approved skill of the same name")
+            continue
         if dest.exists():
             shutil.rmtree(dest)         # files the approved version no longer has go too
         for f in sorted(src.rglob("*")):
             if f.is_file() and not f.is_symlink():
                 to = dest / f.relative_to(src)
                 to.parent.mkdir(parents=True, exist_ok=True)
-                text = f.read_text(errors="replace")
                 if f.relative_to(src).as_posix() == "SKILL.md":
-                    text = re.sub(r"^name:.*$", f"name: {TEAM}{name}", text, count=1, flags=re.M)
-                to.write_text(text)
+                    text = f.read_text(errors="replace")
+                    m = re.match(r"---\r?\n(.*?)\r?\n---", text, re.S)     # the name in the front matter only, as
+                    if m:                                               # skills.frontmatter() reads it
+                        head = re.sub(r"^name:.*$", f"name: {TEAM}{name}", m.group(1), count=1, flags=re.M)
+                        text = text[:m.start(1)] + head + text[m.end(1):]
+                    to.write_text(text)
+                else:                   # any other file as it is, byte for byte (an image, a data file)
+                    shutil.copyfile(f, to)
+                os.chmod(to, 0o644)
         (dest / MARK).write_text(f"written by `ham skills install` from {team}/{name}, approved by a person on "
                                  "the run\n")
         names.append(dest.name)
@@ -156,8 +170,37 @@ HOOKS = {   # program -> (its settings file, the event after a tool call, its ti
 }
 
 
+def shell_quote(text) -> str:
+    """`text` as one word for the shell an agent program runs its hooks with: in double quotes, with the four
+    characters that still mean something there escaped, so a folder named with `$`, a backquote or a quote runs
+    nothing."""
+    return '"' + re.sub(r'([\\"$`])', r"\\\1", str(text)) + '"'
+
+
 def hook_command(event) -> str:
-    return f'"{ROOT / "bin" / "ham-hook"}"' + ("" if event == "PostToolUse" else f" --event {event}")
+    return shell_quote(ROOT / "bin" / "ham-hook") + ("" if event == "PostToolUse" else f" --event {event}")
+
+
+def _hooked(groups) -> bool:
+    """Is the notes hook among these hook groups? Entries of a shape this does not know are skipped, not fatal."""
+    return any(isinstance(h, dict) and "ham-hook" in str(h.get("command", ""))
+               for g in groups if isinstance(g, dict) and isinstance(g.get("hooks"), list) for h in g["hooks"])
+
+
+def _settings(f) -> dict:
+    """A program's settings file, as an object; a message, and nothing changed, when it is not one."""
+    try:
+        cfg = json.loads(f.read_text()) if f.exists() else {}
+    except (ValueError, OSError) as e:
+        raise HamError(f"{f} is not valid JSON ({e}); fix it first, nothing was changed")
+    if not isinstance(cfg, dict):
+        raise HamError(f"{f} does not hold a JSON object; fix it first, nothing was changed")
+    return cfg
+
+
+def _save_settings(f, cfg):
+    """Write a settings file in one step (never half-written), through a link to where it really is."""
+    Workspace.write_text(f.resolve() if f.is_symlink() else f, json.dumps(cfg, indent=2) + "\n")
 
 
 def install_hook(program) -> tuple[Path, bool]:
@@ -167,19 +210,20 @@ def install_hook(program) -> tuple[Path, bool]:
                        f"Hooks: {', '.join(HOOKS)}")
     spec, event, matcher, timeout = HOOKS[program]
     f = where(spec)
-    try:
-        cfg = json.loads(f.read_text()) if f.exists() else {}
-    except ValueError:
-        raise HamError(f"{f} is not valid JSON; fix it first, nothing was changed")
-    cmd = hook_command(event)
-    groups = cfg.setdefault("hooks", {}).setdefault(event, [])
-    if any("ham-hook" in str(h.get("command", "")) for g in groups for h in g.get("hooks", [])):
+    cfg = _settings(f)
+    hooks = cfg.setdefault("hooks", {})
+    groups = hooks.setdefault(event, []) if isinstance(hooks, dict) else None
+    if not isinstance(groups, list):
+        raise HamError(f"{f}: \"hooks\" is not laid out as {program} reads it (an object of lists); fix it first, "
+                       "nothing was changed")
+    if _hooked(groups):
         return f, False
-    if f.exists():
-        shutil.copyfile(f, f.with_name(f.name + ".before-hamstercule"))
-    groups.append({"matcher": matcher, "hooks": [{"type": "command", "command": cmd, "timeout": timeout}]})
-    f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps(cfg, indent=2) + "\n")
+    backup = f.with_name(f.name + ".before-hamstercule")
+    if f.exists() and not backup.exists():     # the file as it was before Hamstercule first touched it, kept
+        shutil.copyfile(f, backup)
+    groups.append({"matcher": matcher, "hooks": [{"type": "command", "command": hook_command(event),
+                                                  "timeout": timeout}]})
+    _save_settings(f, cfg)
     return f, True
 
 
@@ -190,16 +234,14 @@ def remove_hook(program) -> bool:
     f = where(spec)
     if not f.exists():
         return False
-    try:
-        cfg = json.loads(f.read_text())
-    except ValueError:
-        raise HamError(f"{f} is not valid JSON; fix it first, nothing was changed")
-    if not isinstance(cfg, dict):
+    cfg = _settings(f)
+    hooks = cfg.get("hooks")
+    groups = hooks.get(event) if isinstance(hooks, dict) else None
+    if not isinstance(groups, list):
         return False
-    groups = (cfg.get("hooks") or {}).get(event) or []
-    kept = [g for g in groups if not any("ham-hook" in str(h.get("command", "")) for h in g.get("hooks", []))]
+    kept = [g for g in groups if not _hooked([g])]
     if len(kept) == len(groups):
         return False
-    cfg["hooks"][event] = kept
-    f.write_text(json.dumps(cfg, indent=2) + "\n")
+    hooks[event] = kept
+    _save_settings(f, cfg)
     return True
