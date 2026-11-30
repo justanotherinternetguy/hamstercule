@@ -21,6 +21,7 @@ import urllib.request
 from pathlib import Path
 
 from . import board, drive, library, render
+from . import instructions
 from .gitio import IDENT, NET, git, rev
 from .hub import PROTO
 from .ws import WS, HamError, Workspace, fingerprint
@@ -480,6 +481,7 @@ class Node:
             self.discard(wt)            # what an earlier lease left (its prompt, its drafts' trees) starts over
             self.worktree(wt, lease["base"], ws0.cfg["round"]["link"])
             ws = self.materialise(wt, tar=tar)
+            instructions.write(wt, ws)      # AGENTS.md's shared section, from what the run trusts
         task, st, rec = board.find(ws, tid)
         if task is None:
             raise HamError(f"{tid} is not a current task on the hub any more; release it with `ham work release {tid}`")
@@ -546,6 +548,7 @@ class Node:
             git(wt, "add", "-f", "-A", "--", *keep, *[f":(exclude){x}" for x in scratch], *mine, env=env)
         if also and (wt / also).exists():
             git(wt, "add", "-f", "-A", "--", also, env=env)
+        instructions.keep_out(wt, lease["base"], env)      # the harness's section never lands
         tree = git(wt, "write-tree", env=env)
         idx.unlink(missing_ok=True)
         msg = f"{tid} by {self.cfg['name']}" + (f"\n\nHam-Agent: {self.cfg['uuid']}\nHam-Owner: {self.cfg.get('owner', '')}"
@@ -808,7 +811,8 @@ class Node:
         safe = ("-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false")    # nothing the worktree configures
         names = git(wt, *safe, "diff", "-z", "--no-ext-diff", "--name-only", "--no-renames", lease["base"], check=False, timeout=30) \
             + "\0" + git(wt, *safe, "ls-files", "-z", "--others", "--exclude-standard", check=False, timeout=30)
-        return sorted({n for n in names.split("\0") if n and n != WS and not n.startswith(WS + "/")})[:200]
+        ours = instructions.unchanged(wt, lease["base"])        # nothing in them but the harness's section
+        return sorted({n for n in names.split("\0") if n and n != WS and not n.startswith(WS + "/") and n not in ours})[:200]
 
     # ---- hearing from the hub ----------------------------------------------
     def cursor(self, key, value=None, default=0):

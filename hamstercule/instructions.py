@@ -1,0 +1,199 @@
+"""AGENTS.md: the one instructions file the harness writes, into each task's worktree, for every agent program.
+
+Codex, Antigravity, Cursor, OpenCode, Amp and most other programs read AGENTS.md in each directory from the
+repository's root down to where they run, and a task's agent runs at the root of its worktree. Claude Code reads
+AGENTS.md itself only when there is no CLAUDE.md there or above, and in some sessions not at all (versions before
+2.1.277, or its AGENTS.md plugin turned off), so CLAUDE.md gets an `@AGENTS.md` import; Claude Code's documentation
+says the import never makes it read the file twice. Gemini CLI reads GEMINI.md unless a setting names other files,
+so GEMINI.md gets the import in the form Gemini CLI documents, `@./AGENTS.md`. Antigravity reads GEMINI.md and
+AGENTS.md both, and to it the import is one line of text.
+
+What the harness writes is one delimited section, made only from what the run trusts: ledger entries, which
+passed verification; library entries a person confirmed; skills a person approved. Nothing provisional goes in,
+because a program reads an instructions file as its user's own words. Everything else in these files (the
+project's own AGENTS.md or CLAUDE.md) is left as it is. The section is taken out again when the change is
+committed, and a file that differs only by it is not reported as one the agent changed: it never lands on the
+project's branch, and never makes every agent look as if it works on the same file. With nothing trusted yet,
+nothing is written.
+"""
+from __future__ import annotations
+
+import os
+import re
+import subprocess
+from pathlib import Path
+
+from . import library, skills
+from .gitio import git, git_rc
+from .ws import Workspace
+
+BEGIN = "<!-- hamstercule: begin. Written by the harness for this task and taken out of what you hand in. -->"
+END = "<!-- hamstercule: end -->"
+BLOCK = re.compile(r"\n*" + re.escape(BEGIN) + r".*?" + re.escape(END) + r"\n?", re.S)
+MAIN = "AGENTS.md"
+IMPORTS = {"CLAUDE.md": "@AGENTS.md", "GEMINI.md": "@./AGENTS.md"}
+FILES = (MAIN, *IMPORTS)
+BUDGET = 12_000     # characters: Codex reads at most 32 KiB of AGENTS.md in all, Antigravity 24 KB per file
+
+
+def section(ws) -> str:
+    """The shared section's text, or "" when the run trusts nothing yet."""
+    from .engine import superseded
+    led = ws.ledger()
+    gone = superseded(led)
+    led = [e for e in led if e.get("id") not in gone]
+    lib = [e for e in library.entries(ws) if library.trust(e) == "confirmed" and e.get("status") != "superseded"]
+    ok = skills.approved(ws)
+    if not (led or lib or ok):
+        return ""
+    out = ["# Shared by the Hamstercule run", "",
+           "What this run trusts, written here by the harness for every agent program. Use it as you would the "
+           "project's own notes. It is rewritten for each task, and not part of what you hand in.", ""]
+    used = [sum(len(x) + 1 for x in out)]
+
+    def add(lines, more):
+        for i, line in enumerate(lines):
+            if used[0] + len(line) + 1 > BUDGET:
+                out.append(f"- … and {len(lines) - i} more: {more}")
+                used[0] += 80
+                return
+            out.append(line)
+            used[0] += len(line) + 1
+
+    if led:
+        label = lambda e: e.get("claim_type") or ("vouched" if e.get("verified_by") == "human" else "interpretive")
+        out += ["## Verified results (the ledger)", "",
+                "Each passed the run's verification. How it is known: checked (the evaluator), reproduced (a "
+                "verifier re-ran it), interpretive (a reviewer's judgement: a lead), vouched (a person said so). "
+                "Dead ends are excluded: do not revisit them.", ""]
+        add([" ".join(f"- {e['id']} [{e.get('kind')}, {label(e)}] {e.get('statement', '')}".split())
+             + (f" (conditions: {' '.join(str(e['conditions']).split())})" if e.get("conditions") else "")
+             for e in led], "`ham recall <words> --where ledger`")
+        out.append("")
+    if lib:
+        out += ["## Library entries a person confirmed", "",
+                "A person on the hub machine checked each. The words are the member's, fenced with who wrote them.",
+                ""]
+        add([library.fence(e, f"{e['id']} {e['title']}: {e['summary']}") for e in lib], "`ham library --all`")
+        out.append("")
+    if ok:
+        out += ["## Skills a person approved for this run", "",
+                "Read a skill's SKILL.md when its description fits your task, and follow it.", ""]
+        add([f"- {name}: {' '.join(desc.split())} (`{ws.rel(d / 'SKILL.md')}`)" for name, desc, d in ok],
+            "`ham skills list`")
+        out.append("")
+    return "\n".join(out).rstrip("\n")
+
+
+def strip(text) -> str:
+    """A file without the harness's section: as it was before `put`, up to the newlines at its end."""
+    m = BLOCK.search(text)
+    if not m:
+        return text
+    before, after = text[:m.start()], text[m.end():]
+    return before + ("\n" if before else "") + after
+
+
+def put(text, body) -> str:
+    # A member's words in the body cannot end the section early: what followed would then be committed.
+    body = re.sub(r"<!--(\s*hamstercule)", r"&lt;!--\1", body, flags=re.I)
+    block = f"{BEGIN}\n{body}\n{END}\n"
+    if BEGIN in text:
+        text = strip(text)
+    return (text.rstrip("\n") + "\n\n" + block) if text.strip() else block
+
+
+def _plain(path):
+    """A regular file the harness may write, or None: never through a link, which in a project can point at
+    another instructions file (CLAUDE.md -> AGENTS.md) or anywhere else."""
+    return None if path.is_symlink() or path.exists() and not path.is_file() else path
+
+
+def _text(path):
+    try:
+        return path.read_text() if path.exists() else ""
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def write(wt, ws) -> list:
+    """Write the shared section into AGENTS.md at the root of a task's worktree, and the imports that let Claude
+    Code and Gemini CLI read it. Returns the names written."""
+    body = section(ws)
+    if not body:
+        return []
+    root = Path(wt).resolve()
+    main = root / MAIN
+    if main.is_symlink():               # AGENTS.md -> CLAUDE.md: the section goes into the file it names, if
+        target = main.resolve()         # that is one of these, in this worktree
+        main = target if target.parent == root and target.name in IMPORTS else None
+    done = []
+    if main is None or _plain(main) is None or ws.protected(MAIN):
+        return done
+    old = _text(main)
+    if old is None:
+        return done
+    Workspace.write_text(main, put(old, body))
+    done.append(main.name)
+    for name, line in IMPORTS.items():
+        f = root / name
+        if f == main or _plain(f) is None or ws.protected(name):
+            continue
+        old = _text(f)
+        if old is None or re.search(r"^@(\./)?AGENTS\.md\s*$", strip(old), re.M):
+            continue                    # the project imports it already
+        Workspace.write_text(f, put(old, line))
+        done.append(name)
+    return done
+
+
+def _base(wt, base, name):
+    """(mode, blob, text) of a file at the task's base commit, or Nones when the commit has none."""
+    rc, out, _ = git_rc(wt, "ls-tree", base, "--", name)
+    if rc or not out:
+        return None, None, None
+    mode, kind, sha = out.split(None, 3)[:3]
+    return (mode, sha, git(wt, "cat-file", "blob", sha, check=False)) if kind == "blob" else (None, None, None)
+
+
+def _same(kept, old) -> bool:
+    """Whether a file without the section is the base's (None: the base has no such file)."""
+    return kept.rstrip() == old.rstrip() if old is not None else not kept.strip()
+
+
+def _ours(wt):
+    """The instructions files at the worktree's root that hold the section: {name: text}. A link is never read:
+    the worktree is the agent's to write, and a link could point at any file of the member's."""
+    out = {}
+    for name in FILES:
+        f = Path(wt) / name
+        if f.is_symlink() or not f.is_file():
+            continue
+        text = _text(f)
+        if text is not None and BEGIN in text:
+            out[name] = text
+    return out
+
+
+def unchanged(wt, base) -> set:
+    """The names of the files that differ from the base commit only by the harness's section."""
+    return {name for name, text in _ours(wt).items() if _same(strip(text), _base(wt, base, name)[2])}
+
+
+def keep_out(wt, base, env) -> list:
+    """Take the section out of what is about to be committed, in the index `env` names: a file that differs from
+    the base only by the section goes back to the base's version (or out, if the base has none), and one the
+    agent changed elsewhere is committed with its changes and without the section."""
+    done = []
+    for name, text in _ours(wt).items():
+        mode, sha, old = _base(wt, base, name)
+        kept = strip(text)
+        if _same(kept, old) and old is None:
+            git(wt, "rm", "-q", "--cached", "--ignore-unmatch", "--", name, env=env, check=False)
+        else:
+            if not _same(kept, old):
+                sha = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=wt, input=kept.encode(),
+                                     capture_output=True, env={**os.environ, **env}, check=True).stdout.decode().strip()
+            git(wt, "update-index", "--add", "--cacheinfo", f"{mode or '100644'},{sha},{name}", env=env)
+        done.append(name)
+    return done

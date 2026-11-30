@@ -123,6 +123,8 @@ def log_line(e) -> str | None:
         "shared": f"{who} shared {e.get('what')} {e.get('id')}: {e.get('title')}",
         "library_confirmed": f"{e.get('by')} confirmed library entry {e.get('id')} on the hub machine",
         "library_unconfirmed": f"{e.get('by')} took back the confirmation of library entry {e.get('id')}",
+        "skill_proposed": f"{who} proposed the skill {e.get('name')}, waiting for `ham skills approve` on the hub machine",
+        "skill_approved": f"{e.get('by')} approved the skill {e.get('name')} (`ham skills install` installs it)",
         "progress": f"{task} {who}: {str(e.get('text', ''))[:300]}",
         "joined": f"{who} joined, for {e.get('owner')}",
         "invited": f"invited {e.get('who')}",
@@ -848,6 +850,28 @@ class Hub:
         rate[owner] = recent + [now]
         self.ws.write_json(path, rate)
         return {"ok": True, "id": e["id"], "similar": [x for x in near if x != e["id"]], "trust": e["trust"]}
+
+    def on_skill(self, turn, node, body, now):
+        """A member proposes a skill its agent wrote. It is kept as a proposal, with its origin stamped here as a
+        library entry's is, and nobody's agent loads it until a person approves it on the hub machine. It counts
+        against the same hourly limit as sharing."""
+        from . import skills
+        owner = self.owner(turn.team, node)
+        held = [t for t, r in turn.tasks.items() if r["state"] == "leased" and r.get("node") == node]
+        path = self.ws.p("local", "msg_rate.json")
+        rate = self.ws.read_json(path, {})
+        recent = [t for t in rate.get(owner, []) if t > now - 3600]
+        if len(recent) >= self.cfg("messages_per_hour"):
+            return {"ok": False, "error": f"{owner} has shared or sent {len(recent)} things in the last hour, the "
+                                          "limit of this run"}
+        try:
+            e = skills.propose(self.ws, body.get("files"), node, owner, now,
+                               library.origin(self.ws, turn.team, node, held[0] if len(held) == 1 else None))
+        except (HamError, AttributeError, TypeError) as err:
+            return {"ok": False, "error": str(err)}
+        rate[owner] = recent + [now]
+        self.ws.write_json(path, rate)
+        return {"ok": True, "name": e["name"], "state": "proposed", "scripts": e["scripts"]}
 
     def on_ask(self, turn, node, body, now):
         """The agent doing a board task needs a person's decision: the task waits for an answer."""

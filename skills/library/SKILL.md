@@ -52,6 +52,20 @@ Share the user's material in the user's meaning. If you are summarising a paper 
 you read yourself and what you are relaying. Never put a secret or personal data in an entry: the library is
 published to everyone who can read the run's remote, and attachments to everyone who can reach the hub.
 
+## Proposing a skill
+
+A procedure other agents on the run should follow (how this project's check is run, how its data is laid out)
+can be offered as a skill: a folder with a `SKILL.md` that opens with frontmatter giving `name` (lowercase,
+hyphens) and `description` (what it does and when to use it).
+
+    ham skills propose ./my-skill     # or the MCP tool skill_propose
+    ham skills list                   # what is proposed, and what a person approved
+
+A proposal is installed for nobody. A person reads it on the hub machine and approves it or not, and only then
+does it reach other agents (in their task's AGENTS.md and through `ham skills install`). A skill an agent
+writes for itself does not help on average, so propose one only for something you have seen work, and say in
+its description when to use it.
+
 ## What happens next
 
 - Everyone connected hears of the entry at once (`ham watch`), and every task's instructions point at the index.

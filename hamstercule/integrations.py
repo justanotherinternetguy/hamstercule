@@ -3,7 +3,9 @@
 The skills in `skills/` are plain SKILL.md files in the shared Agent Skills format, written for any agent program.
 Claude Code loads them through the plugin; every other program reads them from a directory of its own, or from
 the shared `~/.agents/skills` that many of them read. `ham skills install` writes a copy for each program found
-here, with the path of this `ham` filled in and the names made unique (`hamstercule-work`).
+here, with the path of this `ham` filled in and the names made unique (`hamstercule-work`). Run in a joined clone
+or on a hub, it also writes the skills a person approved on that run (`hamstercule-team-<name>`); a skill an
+agent proposed is never written here (see skills.py).
 
 The hook hands a working agent the notes others left on its task, within a tool call or two. Claude Code, Codex
 and Gemini CLI run a command after each tool call and pass what it prints back to the agent in the same shape
@@ -65,8 +67,13 @@ def render(text, ham) -> str:
     return re.sub(r"\bhamstercule:([a-z]+)\b", r"hamstercule-\1", text)
 
 
-def install_skills(programs=None, out=print) -> dict:
-    """Write the skills for each program named (default: those installed here). Returns {directory: [skills]}."""
+def install_skills(programs=None, out=print, team=None) -> dict:
+    """Write the skills for each program named (default: those installed here). Returns {directory: [skills]}.
+
+    `team` is a run's folder of skills a person approved (`.hamstercule/skills/approved`). They go to the same
+    programs and, by default, to Claude Code as well, whose plugin carries only Hamstercule's own skills. A skill
+    written from that folder before and no longer approved there is removed."""
+    named = bool(programs)
     programs = programs or [p for p in programs_here() if p != "claude"]
     unknown = [p for p in programs if p not in SKILL_DIRS]
     if unknown:
@@ -84,7 +91,48 @@ def install_skills(programs=None, out=print) -> dict:
             (dest / "SKILL.md").write_text(render(src.read_text(), ham))
             (dest / MARK).write_text(f"written by `ham skills install` from {src}\n")
             done.setdefault(str(d), []).append(dest.name)
+    if team is not None:
+        also = ["claude"] if not named and "claude" in programs_here() else []
+        for target in dict.fromkeys(str(where(SKILL_DIRS[p])) for p in programs + also):
+            for name in install_team(Path(target), Path(team), out):
+                done.setdefault(target, []).append(name)
     return done
+
+
+TEAM = "hamstercule-team-"
+
+
+def install_team(d, team, out=print) -> list:
+    """Copy each approved skill in `team` to `d` as `hamstercule-team-<name>`, its frontmatter name changed to
+    match (the skill format wants the folder's name), and its files plain, never executable."""
+    from . import skills
+    wanted = {f.name for f in team.iterdir() if (f / "SKILL.md").is_file() and not f.is_symlink()
+              and skills.NAME.fullmatch(f.name)} if team.is_dir() else set()
+    for dest in d.glob(TEAM + "*"):     # this run's, no longer approved: the person took the approval back
+        mark = dest / MARK
+        if mark.is_file() and f" from {team}/" in mark.read_text() and dest.name[len(TEAM):] not in wanted:
+            shutil.rmtree(dest)
+            out(f"removed {dest}: no longer approved on the run")
+    names = []
+    for name in sorted(wanted):
+        dest, src = d / (TEAM + name), team / name
+        if dest.exists() and not (dest / MARK).exists():
+            out(f"left alone: {dest} exists and is not Hamstercule's")
+            continue
+        if dest.exists():
+            shutil.rmtree(dest)         # files the approved version no longer has go too
+        for f in sorted(src.rglob("*")):
+            if f.is_file() and not f.is_symlink():
+                to = dest / f.relative_to(src)
+                to.parent.mkdir(parents=True, exist_ok=True)
+                text = f.read_text(errors="replace")
+                if f.relative_to(src).as_posix() == "SKILL.md":
+                    text = re.sub(r"^name:.*$", f"name: {TEAM}{name}", text, count=1, flags=re.M)
+                to.write_text(text)
+        (dest / MARK).write_text(f"written by `ham skills install` from {team}/{name}, approved by a person on "
+                                 "the run\n")
+        names.append(dest.name)
+    return names
 
 
 def remove_skills(programs=None) -> list:

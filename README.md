@@ -65,7 +65,8 @@ claude plugin install hamstercule@hamstercule
 ```
 
 A skill is `hamstercule:<name>` in Claude Code (the `work` skill) and `hamstercule-<name>` elsewhere; below, "the
-`work` skill" means either. Every skill is also a few `ham` commands, so an agent program with no skills at all
+`work` skill" means either. Run in a joined clone, `ham skills install` also installs the skills a person
+approved on that run ([Skills agents write](#skills-agents-write-and-the-instructions-file)). Every skill is also a few `ham` commands, so an agent program with no skills at all
 can follow `ham guide` or this README.
 
 Optional: [rsrc](https://github.com/SamuelZ12/research-sources) (`uv tool install
@@ -490,6 +491,50 @@ ham library confirm K002 --why "ran it on 3.12"   # on the hub machine: a person
 
 The `library` skill does this from an agent session.
 
+## Skills agents write, and the instructions file
+
+Skills people curated added 16.2 points on SkillsBench; skills agents wrote for themselves cost 1.3. So a skill
+an agent writes is a proposal, and no agent program loads it until a person approves it on the hub machine.
+
+```sh
+ham skills propose ./my-skill          # an agent (or anyone) offers a folder with a SKILL.md; MCP: skill_propose
+ham skills list                        # what is proposed and what is approved, in a joined clone or on the hub
+ham skills show run-the-check          # every file of it, with who proposed it and from which task
+ham skills approve run-the-check --why "read it, ran it"   # on the hub machine; --undo takes it back
+ham skills reject run-the-check --why "duplicates the work skill"
+ham skills install                     # Hamstercule's skills, and the run's approved ones, for each agent program
+```
+
+- **What a proposal must be.** A folder (or one SKILL.md) whose SKILL.md opens with frontmatter giving a `name`
+  (lowercase letters, digits, hyphens, at most 40 characters) and a `description`; at most 20 text files and
+  256 KB, the SKILL.md at most 24 KB (Antigravity cuts longer ones). No hidden files, no links, no binaries.
+- **Kept where everyone can read it.** A proposal goes to `.hamstercule/skills/proposed/<name>/`, published with
+  the run's state, its origin stamped by the hub as a library entry's is. One proposal per name: the same owner's
+  agents may replace theirs, another owner's wait for a person's decision. Proposing counts against the same
+  hourly limit as sharing.
+- **A person lets it in.** `ham skills approve` works on the hub machine only, like `ham task approve` and
+  `ham library confirm`: the hub cannot tell a person from an agent using the same member key. A skill with
+  files a program could run (a script by its extension or a `#!` line) needs `--scripts` as well, after
+  `ham skills show`. Nothing is ever installed with its executable bit set.
+- **Installed for every program.** `ham skills install`, run in a joined clone or on the hub, writes each
+  approved skill as `hamstercule-team-<name>` wherever it writes Hamstercule's own (`~/.agents/skills` and each
+  program's own directory), and also into `~/.claude/skills` for Claude Code, whose plugin carries only
+  Hamstercule's. A skill whose approval was taken back is removed at the next install.
+- **Not let in by evidence.** The plan also allowed letting a skill in once the record shows it helped on a task
+  it was not written for. The run does not record which tasks used which skill, nor how the same tasks went
+  without it, so approval by a person is the only way in.
+
+**AGENTS.md.** When a node prepares a task's worktree, it writes one delimited section into `AGENTS.md` at the
+worktree's root, made only from what the run trusts: live ledger entries, library entries a person confirmed
+(fenced, with who wrote them), and the skills a person approved, with the path of each SKILL.md in the
+worktree. Nothing provisional goes in. Codex, Antigravity, Cursor, OpenCode and most others read `AGENTS.md`.
+Claude Code reads it only when no `CLAUDE.md` is there or above (and not at all before version 2.1.277), so
+`CLAUDE.md` gets an `@AGENTS.md` import; Gemini CLI reads `GEMINI.md` unless its `context.fileName` setting says
+otherwise, so `GEMINI.md` gets `@./AGENTS.md`. Text the project wrote in these files stays as it is, a file that
+is a link is never written through, and protected files are left alone. The section is taken out of what the
+agent hands in, and a file that differs only by it does not count as one the agent changed. With nothing
+trusted yet, no file is written.
+
 ## Several projects on one machine
 
 One machine can host many runs: each project its own hub, port and service, all behind one Tailscale address.
@@ -648,6 +693,7 @@ it reads there is other people's text.
 | Hand work in, validated and then put through the same checks as a pushed commit | `task_submit` |
 | Propose a task, leave and read notes | `task_post`, `message_send`, `inbox` |
 | Share and find ideas, papers, open problems | `library_share`, `recall`, `library_read` |
+| Propose a skill it wrote, for a person to approve | `skill_propose` |
 | Not: take a task that changes code | that needs a clone and `ham work` |
 
 ```sh
@@ -864,6 +910,8 @@ crashes: the hub picks up from the files.
   messages/<thread>.jsonl                    notes on a task, to an owner, to the maintainers, to the team
   library/K###.json  K###.md  INDEX.md       what members shared: ideas, papers, open problems, findings
   library/blobs/                             attachments, by content hash (served over HTTP, not published)
+  skills/proposed/<name>/  approved/<name>/  skills agents proposed, and the ones a person approved
+  skills/index.json                          who proposed each, from which task, who approved or rejected it
   local/                                     never published: token hashes, heartbeats, HTTP replies, rate counters
 ```
 

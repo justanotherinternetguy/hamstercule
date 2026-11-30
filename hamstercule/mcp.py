@@ -79,6 +79,11 @@ TOOLS = [
             tags={"type": "array", "items": STR}, links={"type": "array", "items": STR},
             task={"type": "string", "description": "the task you hold that this came from, if you hold several"},
             idempotency_key=KEY), "kind", "title")),
+    ("skill_propose", "Propose a skill you wrote for other agents on the run. `files` maps each file's relative path "
+                      "to its text; it needs a SKILL.md whose frontmatter has `name` (lowercase, hyphens) and "
+                      "`description`. It is kept as a proposal that no agent loads until a person approves it on the "
+                      "hub machine; a file a program could run needs that person's explicit approval as well.",
+     need(S(files={"type": "object", "additionalProperties": STR}, idempotency_key=KEY), "files")),
     ("recall", "Search what the run knows: the library (shared, unverified), the ledger (verified) and the board.",
      need(S(query=STR, where={"type": "string", "enum": ["library", "ledger", "board"]}), "query")),
     ("library_read", "A library entry in full, or `chars` characters of its text from `at` (a long paper; "
@@ -92,7 +97,7 @@ TOOLS = [
     ("read_diff", "The change a review task you hold is about, as a patch against the integration branch.",
      need(S(task=STR), "task")),
 ]
-MUTATING = {"task_submit", "task_post", "message_send", "library_share"}
+MUTATING = {"task_submit", "task_post", "message_send", "library_share", "skill_propose"}
 
 
 class ToolError(Exception):
@@ -378,6 +383,12 @@ def tool_library_share(hub, member, kind, title, summary="", text="", tags=None,
     r = _send(hub, member, "share", {"kind": kind, "title": title, "summary": summary, "text": text,
                                      "tags": tags or [], "links": links or [], **({"task": task} if task else {})})
     return {"id": r["id"], "similar_entries": r.get("similar", []), "trust": r.get("trust", "provisional")}
+
+
+def tool_skill_propose(hub, member, files):
+    r = _send(hub, member, "skill", {"files": files})
+    return {"name": r["name"], "state": r["state"], "scripts": r["scripts"],
+            "note": "a proposal: no agent loads it until a person runs `ham skills approve` on the hub machine"}
 
 
 TRUST_NOTE = ("an entry's words come fenced in <shared-entry from=… trust=…>: `confirmed` means a person on the hub "
