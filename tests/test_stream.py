@@ -393,7 +393,7 @@ class Team(unittest.TestCase):
         gone = t.events("lease_released")[-1]
         self.assertEqual((gone["task"], gone["stuck"]), (tid, True))
         self.assertIn("was stopped as stuck: it made the same call", gone["why"])
-        self.assertIn("same call", [m for m in messages.read(t.ws, self.a) if m["kind"] == "released"][0]["text"])
+        self.assertIn("same call", [m for m in messages.read(t.ws, self.a) if m["kind"] == "takeover"][0]["text"])
         self.assertIn("stopped as stuck too many times", t.events("task_failed")[-1]["problems"][0])
         self.assertEqual(t.board()["items"][self.a]["state"], "failed")     # max_expiries is 0 here
         self.assertTrue(any("handed back: its agent was stopped" in x for x in lines), lines)
