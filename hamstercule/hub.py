@@ -1094,8 +1094,8 @@ class Hub:
         and not as an ordinary question."""
         rec = turn.tasks.get(body.get("task"))
         if not rec or "item" not in rec or rec["state"] != "leased" or rec["node"] != node or rec["lease"] != body.get("lease") \
-                or rec["role"] != "worker":
-            return {"ok": False, "error": "no such lease on a board task"}
+                or not str(body.get("task")).endswith(".do"):   # whatever does the task (a worker, an intake, a
+            return {"ok": False, "error": "no such lease on a board task"}  # steward, a scout), not its reviewer
         if not str(body.get("reason", "")).strip():
             return {"ok": False, "error": "say what is wrong with the check"}
         board.flag(self.ws, turn.board, rec["item"], node, str(body["reason"])[:messages.MAX_CHARS], now)

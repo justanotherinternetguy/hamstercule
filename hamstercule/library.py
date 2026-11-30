@@ -55,9 +55,16 @@ PROVENANCE = ("origin", "trust", "confirmed", "unconfirmed", "reviewed_by", "hel
               "retired")
 
 
+def missing(entry_id) -> HamError:
+    """The error for an id that names no entry; a task's id (T002) is a common mix-up, so it says where tasks are."""
+    said = str(entry_id)[:40]
+    hint = f": {said} is a task; `ham task show {said}` shows it" if re.fullmatch(r"T\d+", said) else ""
+    return HamError(f"no library entry {said!r}{hint}")
+
+
 def path(ws, entry_id, ext="json"):
     if not ID.fullmatch(str(entry_id)):         # an id from a member is never part of a path as it came
-        raise HamError(f"no library entry {str(entry_id)[:40]!r}")
+        raise missing(entry_id)
     return ws.p("library", f"{entry_id}.{ext}")
 
 
@@ -79,7 +86,7 @@ def entries(ws) -> list:
 def get(ws, entry_id):
     e = ws.read_json(path(ws, entry_id))
     if e is None:
-        raise HamError(f"no library entry {entry_id}")
+        raise missing(entry_id)
     return e
 
 
