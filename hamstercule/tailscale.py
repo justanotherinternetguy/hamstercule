@@ -12,16 +12,23 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
+from datetime import datetime, timezone
 from pathlib import Path
 
+from . import ws as wsmod
 from .ws import HamError
 
 CONSOLE = "https://login.tailscale.com/admin"
 KEYS_PAGE = f"{CONSOLE}/settings/keys"
+API = "https://api.tailscale.com/api/v2"
+API_KEY = re.compile(r"tskey-api-([A-Za-z0-9]+)-\S+")      # an access token: tskey-api-<its id>-<the secret>
+MAX_ANSWER = 8 * 1024 * 1024
 
 
 class Refused(HamError):
@@ -29,7 +36,19 @@ class Refused(HamError):
 
 
 def api_base() -> str:
-    return os.environ.get("HAM_TAILSCALE_API", "https://api.tailscale.com/api/v2").rstrip("/")
+    """Tailscale's API, or HAM_TAILSCALE_API (a test's stand-in). It is sent the admin token, so only over https,
+    or plain http to this machine."""
+    base = (os.environ.get("HAM_TAILSCALE_API") or API).rstrip("/")
+    u = urllib.parse.urlsplit(base)
+    if (u.scheme == "https" and u.hostname) or (u.scheme == "http" and u.hostname in ("127.0.0.1", "::1", "localhost")):
+        return base
+    raise HamError(f"HAM_TAILSCALE_API={base!r} is not an https:// address (or http:// on this machine): it would be "
+                   "sent your Tailscale access token. Unset it to use Tailscale's own API")
+
+
+def part(text) -> str:
+    """One segment of an API path: an id from Tailscale or the environment never adds segments of its own."""
+    return urllib.parse.quote(str(text), safe="")
 
 
 def cred_path() -> Path:
@@ -45,11 +64,7 @@ def credentials() -> dict:
 
 def save_credentials(api_key, expires=None) -> Path:
     path = cred_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as f:
-        json.dump({"api_key": api_key, "expires": expires}, f)
-    os.chmod(path, 0o600)
+    wsmod.write_private(path, json.dumps({"api_key": api_key, "expires": expires}))
     return path
 
 
@@ -64,8 +79,14 @@ def key_info(api_key) -> dict:
     """What Tailscale says of an access token: whether it is limited to some scopes and when it expires. A token
     made with "Generate access token" can do everything, and Tailscale lists that as the scopes "all" and
     "all:read"; a scoped one lists only what it may do (e.g. "devices:core")."""
-    key_id = api_key.split("-")[2] if api_key.count("-") >= 3 else ""
-    got = _request("GET", f"{api_base()}/tailnet/-/keys/{key_id}", None, {"Authorization": f"Bearer {api_key}"}) or {}
+    m = API_KEY.fullmatch(str(api_key or "").strip())
+    if not m:
+        raise HamError(f"that is not a Tailscale access token (tskey-api-…): make one at {KEYS_PAGE}, Generate "
+                       "access token")
+    got = _request("GET", f"{api_base()}/tailnet/-/keys/{part(m.group(1))}", None,
+                   {"Authorization": f"Bearer {api_key}"}) or {}
+    if not isinstance(got, dict) or got.get("id") != m.group(1):   # an answer about some other key, or a list
+        raise HamError("Tailscale's API did not describe that token, so whether it is scoped is not known")
     scopes = got.get("scopes") or []
     return {"expires": got.get("expires"), "scoped": bool(scopes) and "all" not in scopes, "type": got.get("keyType")}
 
@@ -74,9 +95,12 @@ def days_left(now=None):
     """Days until the token expires (below 0 once it has), or None when that is not known."""
     exp = credentials().get("expires")
     try:
-        return (time.mktime(time.strptime(exp[:19], "%Y-%m-%dT%H:%M:%S")) - time.timezone - (now or time.time())) / 86400
+        when = datetime.fromisoformat(str(exp).replace("Z", "+00:00"))
     except (TypeError, ValueError):
         return None
+    if when.tzinfo is None:                 # Tailscale writes UTC
+        when = when.replace(tzinfo=timezone.utc)
+    return (when.timestamp() - (now or time.time())) / 86400
 
 
 def expired(now=None) -> bool:
@@ -96,17 +120,31 @@ def expiry_warning(now=None) -> str:
             f"`ham hub invite` asks for a new one; to renew it now, make one at {KEYS_PAGE}, then `ham hub setup`")
 
 
+class _Stay(urllib.request.HTTPRedirectHandler):
+    """Follow no redirect: urllib would carry the admin token along to wherever it points."""
+    def redirect_request(self, *a, **kw):
+        return None
+
+
+_OPEN = urllib.request.build_opener(_Stay).open
+
+
 def _request(method, url, data=None, headers=None):
     req = urllib.request.Request(url, method=method, data=data, headers=headers or {})
     try:
-        with urllib.request.urlopen(req, timeout=30) as r:
-            body = r.read()
-            return json.loads(body) if body.strip() else None
+        with _OPEN(req, timeout=30) as r:
+            body = r.read(MAX_ANSWER + 1)
+            if len(body) > MAX_ANSWER:
+                raise HamError(f"Tailscale's API answered with more than {MAX_ANSWER // 1024 ** 2} MB")
+            try:
+                return json.loads(body) if body.strip() else None
+            except ValueError:
+                raise HamError("Tailscale's API did not answer with JSON") from None
     except urllib.error.HTTPError as e:
         with e:
             try:
-                why = json.loads(e.read() or b"{}").get("message")
-            except ValueError:
+                why = json.loads(e.read(65536) or b"{}").get("message")
+            except (ValueError, AttributeError):
                 why = None
         if e.code in (401, 403) or "user-owned" in (why or ""):
             raise Refused(f"Tailscale's API refused the token ({e.code}{': ' + why if why else ''}): it has expired or "
@@ -146,11 +184,11 @@ def this_device() -> str:
 
 
 def configured() -> bool:
-    return bool(credentials())
+    return bool(credentials().get("api_key"))
 
 
 def invites(device=None) -> list:
-    got = call("GET", f"/device/{device or this_device()}/device-invites")     # null when there are none
+    got = call("GET", f"/device/{part(device or this_device())}/device-invites")     # null when there are none
     return got if isinstance(got, list) else (got or {}).get("invites") or (got or {}).get("deviceInvites") or []
 
 
@@ -162,7 +200,7 @@ def share(email=None, device=None) -> dict:
         for inv in invites(device):
             if str(inv.get("email") or "").lower() == email.lower():
                 return inv
-    got = call("POST", f"/device/{device}/device-invites", [{"email": email} if email else {}])
+    got = call("POST", f"/device/{part(device)}/device-invites", [{"email": email} if email else {}])
     inv = (got[0] if got else {}) if isinstance(got, list) else ((got or {}).get("invites") or [got or {}])[0]
     if not inv.get("id"):
         raise HamError("Tailscale made no invite")
@@ -172,7 +210,7 @@ def share(email=None, device=None) -> dict:
 def unshare(invite_id):
     """Revoke a share: once revoked, its person cannot reach this machine, even if they had accepted it."""
     try:
-        call("DELETE", f"/device-invites/{invite_id}")
+        call("DELETE", f"/device-invites/{part(invite_id)}")
     except HamError as e:
         if "answered 404" not in str(e):        # gone already
             raise

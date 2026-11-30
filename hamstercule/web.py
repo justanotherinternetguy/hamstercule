@@ -9,11 +9,15 @@ bot challenge instead, so a member with a key sets one (Brave, Tavily, Exa) or n
 Whatever answers, a challenge, a login wall or an empty page is reported as an error, never as a result."""
 from __future__ import annotations
 
+import codecs
 import html
+import http.client
+import ipaddress
 import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import urllib.error
 import urllib.parse
@@ -30,15 +34,95 @@ BLOCKED = ("verify you are human", "are you a robot", "just a moment...", "check
            "enable javascript and cookies to continue", "unusual traffic", "anomaly-modal")
 
 
-def _get(url, headers=None, data=None, method=None) -> tuple[int, str, bytes]:
+class Private(OSError):
+    """An address on this machine or a private network: `ham fetch` does not go there."""
+
+
+def allowed(ip) -> bool:
+    ip = getattr(ip, "ipv4_mapped", None) or ip
+    return ip.is_global and not ip.is_multicast
+
+
+def public(host) -> None:
+    """Raise Private unless every address `host` has is on the public internet. Loopback, link-local (cloud
+    metadata at 169.254.169.254), private ranges and the tailnet's 100.64.0.0/10 are all refused: an agent asked to
+    read a page must not be able to read the hub, the machine's own services or a cloud's credentials instead."""
+    try:
+        infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+    except socket.gaierror as e:
+        raise OSError(f"cannot resolve {host}: {e}") from None
+    for *_, addr in infos:
+        ip = ipaddress.ip_address(addr[0].split("%")[0])
+        if not allowed(ip):
+            raise Private(f"{host if host == str(ip) else f'{host} ({ip})'} is an address on this machine or a private "
+                          "network: `ham fetch` reads only the public web (fetch it yourself if it is meant for you)")
+
+
+def _guarded_connection(address, timeout=socket._GLOBAL_DEFAULT_TIMEOUT, source_address=None, **kw):
+    """socket.create_connection, to a public address only, and to the very address that was checked: a name that
+    resolves to a public address for the check and a private one a moment later gets nowhere."""
+    host, port = address
+    public(host)
+    for *_, addr in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM):
+        if allowed(ipaddress.ip_address(addr[0].split("%")[0])):
+            return socket.create_connection((addr[0], port), timeout, source_address)
+    raise Private(f"{host} has no public address")
+
+
+class _GuardedHTTP(http.client.HTTPConnection):
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        self._create_connection = _guarded_connection
+
+
+class _GuardedHTTPS(http.client.HTTPSConnection):
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        self._create_connection = _guarded_connection
+
+
+class _HTTP(urllib.request.HTTPHandler):
+    def http_open(self, req):           # through a proxy, the proxy is connected to: the page is checked before
+        return self.do_open(http.client.HTTPConnection if req.has_proxy() else _GuardedHTTP, req)
+
+
+class _HTTPS(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        return self.do_open(http.client.HTTPSConnection if getattr(req, "_tunnel_host", None) else _GuardedHTTPS,
+                            req, context=self._context)
+
+
+class _Redirect(urllib.request.HTTPRedirectHandler):
+    """Redirects to http(s) only (urllib also follows ftp://), each one checked like the first address."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        u = urllib.parse.urlsplit(newurl)
+        if u.scheme.lower() not in ("http", "https"):
+            raise urllib.error.URLError(f"it redirects to {u.scheme or 'a'}:// address, and only http(s) is read")
+        if u.hostname:
+            public(u.hostname)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_GUARDED = urllib.request.build_opener(_HTTP, _HTTPS, _Redirect).open
+
+
+def _get(url, headers=None, data=None, method=None, guard=False) -> tuple[int, str, bytes]:
+    """One request: (status, content type, body). `guard`: an address an agent chose, which must be on the
+    public internet (see public()); search engines' own addresses need no guard, and a SearXNG server the member
+    runs on their own machine must not be refused."""
     req = urllib.request.Request(url, data=data, method=method, headers={"User-Agent": UA, **(headers or {})})
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+        if guard:
+            host = urllib.parse.urlsplit(url).hostname or ""
+            public(host)                # also through a proxy, which would otherwise resolve it for us
+        with (_GUARDED if guard else urllib.request.urlopen)(req, timeout=TIMEOUT) as r:
             return r.status, r.headers.get("Content-Type", ""), r.read(MAX_BYTES)
     except urllib.error.HTTPError as e:
         with e:
             return e.code, e.headers.get("Content-Type", ""), e.read(200_000)
-    except (urllib.error.URLError, OSError) as e:
+    except (urllib.error.URLError, OSError, http.client.HTTPException) as e:
+        if isinstance(getattr(e, "reason", e), Private):
+            raise HamError(str(getattr(e, "reason", e))) from None
         raise HamError(f"could not reach {urllib.parse.urlsplit(url).netloc}: {getattr(e, 'reason', e)}")
 
 
@@ -63,6 +147,7 @@ def search(query, n=10, environ=os.environ, get=_get) -> dict:
     which, q = engine(environ), str(query).strip()
     if not q:
         raise HamError("usage: ham search WORDS")
+    n = max(1, int(n))
     if which == "brave":
         status, _, body = get("https://api.search.brave.com/res/v1/web/search?" + urllib.parse.urlencode({"q": q, "count": min(n, 20)}),
                               {"Accept": "application/json", "X-Subscription-Token": environ["BRAVE_API_KEY"].strip()})
@@ -83,6 +168,8 @@ def search(query, n=10, environ=os.environ, get=_get) -> dict:
                 for r in _json(status, body, "Exa").get("results", [])]
     elif which == "searxng":
         base = environ["SEARXNG_URL"].strip().rstrip("/")
+        if urllib.parse.urlsplit(base).scheme.lower() not in ("http", "https"):
+            raise HamError(f"SEARXNG_URL={base!r} is not an http:// or https:// address of a SearXNG server")
         status, _, body = get(base + "/search?" + urllib.parse.urlencode({"q": q, "format": "json"}))
         rows = [{"title": r.get("title"), "url": r.get("url"), "snippet": r.get("content")}
                 for r in _json(status, body, "SearXNG").get("results", [])]
@@ -115,13 +202,20 @@ def _json(status, body, who) -> dict:
 
 
 def ddg_results(page) -> list:
+    """Results from DuckDuckGo's HTML page. Found tag by tag, with bounded patterns: one regular expression over the
+    whole page backtracks for minutes on a hostile one."""
     out = []
-    for m in re.finditer(r'<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>(.*?)</a>(.*?)(?=<a[^>]+class="result__a"|$)',
-                         page, re.S):
-        href, title, rest = m.groups()
+    links = [m for m in re.finditer(r"<a\s[^>]{0,4000}>", page) if 'class="result__a"' in m.group(0)]
+    for i, m in enumerate(links):
+        href = re.search(r'href="([^"]+)"', m.group(0))
+        close = page.find("</a>", m.end())
+        if not href or close < 0:
+            continue
+        href, title = href.group(1), page[m.end():close]
+        rest = page[close + 4:links[i + 1].start() if i + 1 < len(links) else len(page)]
         qs = urllib.parse.parse_qs(urllib.parse.urlsplit(html.unescape(href)).query)
         url = qs.get("uddg", [html.unescape(href)])[0]
-        snip = re.search(r'class="result__snippet"[^>]*>(.*?)</a>', rest, re.S)
+        snip = re.search(r'class="result__snippet"[^>]{0,4000}>(.*?)</a>', rest, re.S)
         clean = lambda s: html.unescape(re.sub(r"<[^>]+>", "", s or ""))
         out.append({"title": clean(title), "url": url, "snippet": clean(snip.group(1) if snip else "")})
     return out
@@ -137,13 +231,17 @@ class _Text(HTMLParser):
 
     def __init__(self, base):
         super().__init__(convert_charrefs=True)
-        self.base, self.out, self.skip, self.title, self.href = base, [], 0, "", None
+        self.base, self.out, self.skipping, self.title, self.href = base, [], [], "", None
         self._in_title = False
+
+    @property
+    def skip(self) -> bool:
+        return bool(self.skipping)
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
         if tag in self.SKIP:
-            self.skip += 1
+            self.skipping.append(tag)
         if tag == "title":
             self._in_title = True
         if self.skip:
@@ -154,13 +252,14 @@ class _Text(HTMLParser):
             self.out.append("#" * int(tag[1]) + " ")
         if tag == "li":
             self.out.append("- ")
-        if tag == "a" and a.get("href") and not a["href"].startswith(("#", "javascript:")):
+        bare = re.sub(r"[\x00-\x20]", "", a.get("href") or "").lower()    # as a browser reads it: "Java\tScript:"
+        if tag == "a" and bare and not bare.startswith(("#", "javascript:")):
             self.href = urllib.parse.urljoin(self.base, a["href"])
             self.out.append("[")
 
     def handle_endtag(self, tag):
-        if tag in self.SKIP and self.skip:
-            self.skip -= 1
+        if tag in self.skipping:            # closes its own opening (and any left open inside it); a stray end tag
+            del self.skipping[len(self.skipping) - 1 - self.skipping[::-1].index(tag):]    # of another kind does not
         if tag == "title":
             self._in_title = False
         if self.skip:
@@ -192,12 +291,16 @@ class _Text(HTMLParser):
         return "\n".join(out)
 
 
-def fetch(url, get=_get) -> dict:
+def _fetch_get(url):
+    return _get(url, guard=True)
+
+
+def fetch(url, get=None) -> dict:
     """{url, title, type, text} for one page: HTML as readable text, plain text and JSON as they are, a PDF
     through `pdftotext` where it is installed. A bot check or a login wall is an error, not a page."""
-    if not re.match(r"https?://", str(url)):
+    if urllib.parse.urlsplit(str(url)).scheme.lower() not in ("http", "https") or "://" not in str(url):
         raise HamError(f"not a web address: {url}")
-    status, ctype, body = get(url)
+    status, ctype, body = (get or _fetch_get)(url)
     if status >= 400:
         raise HamError(f"{url}: HTTP {status}")
     kind = ctype.split(";")[0].strip().lower()
@@ -205,10 +308,23 @@ def fetch(url, get=_get) -> dict:
         if not shutil.which("pdftotext"):
             raise HamError(f"{url} is a PDF and pdftotext is not installed; download it (curl -o paper.pdf URL) and "
                            "read it with your own tools")
-        p = subprocess.run(["pdftotext", "-layout", "-", "-"], input=body, capture_output=True, timeout=120)
-        return {"url": url, "title": "", "type": "pdf", "text": p.stdout.decode("utf-8", "replace")}
-    charset = re.search(r"charset=([\w-]+)", ctype)
-    text = body.decode(charset.group(1) if charset else "utf-8", "replace")
+        try:
+            p = subprocess.run(["pdftotext", "-layout", "-", "-"], input=body, capture_output=True, timeout=120)
+        except subprocess.TimeoutExpired:
+            raise HamError(f"{url}: pdftotext took more than 2 minutes over this PDF; download it and read it with "
+                           "your own tools") from None
+        text = p.stdout[:MAX_BYTES].decode("utf-8", "replace")
+        if p.returncode or not text.strip():
+            why = p.stderr.decode("utf-8", "replace").strip()[-300:] or "no text in it"
+            raise HamError(f"{url}: pdftotext could not read this PDF ({why}); download it and read it with your "
+                           "own tools")
+        return {"url": url, "title": "", "type": "pdf", "text": text}
+    charset = re.search(r"charset=\"?([\w.:-]+)", ctype)
+    try:
+        codec = codecs.lookup(charset.group(1)).name if charset else "utf-8"
+    except LookupError:                     # a name no codec has: read it as UTF-8 rather than fail
+        codec = "utf-8"
+    text = body.decode(codec, "replace")
     if kind in ("text/html", "application/xhtml+xml") or text.lstrip()[:15].lower().startswith(("<!doctype html", "<html")):
         parser = _Text(url)
         parser.feed(text)
