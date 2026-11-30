@@ -10,7 +10,10 @@ import time
 import unittest
 import unittest.mock
 import urllib.error
+from http.server import ThreadingHTTPServer
 from pathlib import Path
+
+os.environ.setdefault("HAM_NO_ASK", "1")     # nothing here waits for an answer at a terminal
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
@@ -685,6 +688,191 @@ class TailscaleIdentity(unittest.TestCase):
         self.assertEqual(self.t.hub.team()["members"][got["agent"]]["owner"], "sam@github")
 
 
+class Invites(unittest.TestCase):
+    """Each person is invited with a code of their own; the first Tailscale login to use it is the one let in."""
+
+    def setUp(self):
+        from test_board import BoardTeam
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.t = BoardTeam(self.tmp.name)
+        self.addCleanup(self.t.close)
+        self.hub = self.t.hub
+        self.hub.trust_identity = True
+
+    call = TailscaleIdentity.call
+
+    def login(self, login, **body):
+        return self.call("/v1/login", {"name": "laptop", **body}, login=login)
+
+    def test_an_invite_lets_in_one_person_and_then_only_their_tailscale_login(self):
+        pid, code, entry = self.hub.add_person("erin@example.com")
+        self.assertEqual((pid, entry["email"]), ("erin", "erin@example.com"))
+        self.assertNotIn(code, json.dumps(self.hub.people()))                 # only its hash is kept
+        status, got = self.login("erin@github", invite=code)
+        self.assertEqual((status, got["owner"], got["verified"]), (200, "erin@github", True))
+        self.assertEqual(self.hub.team()["members"][got["agent"]]["person"], "erin")
+        status, rerun = self.login("erin@github", invite=code)               # the same line again: carries on
+        self.assertEqual(status, 200)
+        status, said = self.login("bob@github", invite=code)                  # the code forwarded to someone else
+        self.assertEqual(status, 403)
+        self.assertIn("used by another Tailscale account (erin@github)", said["error"])
+        status, more = self.login("erin@github")                             # another machine of theirs: no code
+        self.assertEqual((status, more["owner"]), (200, "erin@github"))
+        status, said = self.login("bob@github")                               # nobody invited bob
+        self.assertEqual(status, 403)
+        self.assertIn("lets in only the people its owner invited", said["error"])
+        status, said = self.login("bob@github", password="anything")
+        self.assertIn("takes no password", said["error"])                     # a run made with invites has none
+        self.assertEqual(self.hub.people()["erin"]["login"], "erin@github")
+
+        pid, entry, agents = self.hub.remove_person("erin@github")
+        self.assertEqual(sorted(agents), sorted([got["agent"], rerun["agent"], more["agent"]]))
+        self.assertIsNone(self.hub.token_member(got["key"])[0])               # every agent of theirs shut out
+        self.assertIn("removed you", self.login("erin@github")[1]["error"])
+        self.assertIn("removed you", self.login("erin@github", invite=code)[1]["error"])
+        _, again, _ = self.hub.add_person("erin")                            # invited back: a new code
+        self.assertEqual(self.login("erin@github", invite=again)[0], 200)
+
+    def test_an_unused_invite_runs_out(self):
+        _, code, _ = self.hub.add_person("carol@example.com", days=1)
+        with self.assertRaisesRegex(HamError, "expired"):
+            self.hub.enroll(None, "x", login="carol@github", invite=code, now=self.hub.clock() + 2 * 86400)
+
+    def test_people_who_got_in_another_way_are_on_the_list_and_a_removed_one_stays_out(self):
+        pw = self.hub.password()                                              # a run that also takes a password
+        self.assertEqual(self.login("sam@github", password=pw)[0], 200)
+        people = self.hub.people()
+        self.assertEqual(people["sam"]["via"], "the run's password")
+        self.assertIn("alice", people)                                        # the team's agents from before invites
+        self.assertEqual(people["alice"]["via"], "joined before invites")
+        self.hub.remove_person("sam")
+        self.assertIn("removed you", self.login("sam@github", password=pw)[1]["error"])   # the password is no way back
+        import urllib.request
+        page = lambda who: urllib.request.Request(self.t.url + "/", headers={"Tailscale-User-Login": who})
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(page("sam@github"), timeout=10)
+        self.assertEqual(e.exception.code, 401)
+        e.exception.close()
+        self.assertEqual(self.login("dan@github", password=pw)[0], 200)
+        with urllib.request.urlopen(page("dan@github"), timeout=10) as r:      # a person let in sees the status page
+            self.assertEqual(r.status, 200)
+
+
+class FakeTailscale:
+    """Tailscale's API, as much of it as sharing a machine uses."""
+
+    def __init__(self):
+        from http.server import BaseHTTPRequestHandler
+        self.invites, self.calls, self.next = {}, [], 1
+        self.expires = "2099-01-01T00:00:00Z"
+        fake = self
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def answer(self, code, body):
+                data = json.dumps(body).encode()
+                self.send_response(code)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def handle_any(self):
+                size = int(self.headers.get("Content-Length") or 0)
+                body = self.rfile.read(size) if size else b""
+                fake.calls.append((self.command, self.path))
+                auth = self.headers.get("Authorization")
+                if auth not in ("Bearer tskey-api-kSCOPED-x", "Bearer tskey-api-kMINE-y"):
+                    return self.answer(401, {"message": "bad token"})
+                if self.path.startswith("/tailnet/-/keys/"):
+                    scoped = "SCOPED" in auth
+                    return self.answer(200, {"id": self.path.rsplit("/", 1)[1], "keyType": "api", "expires": fake.expires,
+                                             **({"scopes": ["device_invites"]} if scoped else {})})
+                if "SCOPED" in auth and self.command == "POST":
+                    return self.answer(400, {"message": "API access token must be user-owned"})
+                if self.path == "/device/nDEV/device-invites" and self.command == "GET":
+                    return self.answer(200, list(fake.invites.values()))
+                if self.path == "/device/nDEV/device-invites" and self.command == "POST":
+                    made = []
+                    for req in json.loads(body):
+                        inv = {"id": str(fake.next), "email": req.get("email", ""), "accepted": False,
+                               "inviteUrl": f"https://login.tailscale.com/admin/invite/{fake.next}"}
+                        fake.invites[inv["id"]], fake.next = inv, fake.next + 1
+                        made.append(inv)
+                    return self.answer(200, made)
+                if self.path.startswith("/device-invites/") and self.command == "DELETE":
+                    return self.answer(200 if fake.invites.pop(self.path.rsplit("/", 1)[1], None) else 404, {})
+                return self.answer(404, {"message": "not found"})
+            do_GET = do_POST = do_DELETE = handle_any
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.url = f"http://127.0.0.1:{self.server.server_port}"
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class Sharing(unittest.TestCase):
+    """`ham hub invite` shares the machine on Tailscale; `ham hub remove` takes it back."""
+
+    def setUp(self):
+        from test_board import BoardTeam
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.t = BoardTeam(self.tmp.name)
+        self.addCleanup(self.t.close)
+        self.ts = FakeTailscale()
+        self.addCleanup(self.ts.close)
+        self.env = {**os.environ, "HAM_TAILSCALE_API": self.ts.url, "HAM_TAILSCALE_DEVICE": "nDEV",
+                    "HAM_CONFIG_DIR": str(Path(self.tmp.name) / "config"), "HAM_HUB_ROOT": str(Path(self.tmp.name) / "runs"), "HAM_NO_ASK": "1"}
+
+    def ham(self, *args, ok=True):
+        p = subprocess.run([str(Path(__file__).resolve().parent.parent / "bin" / "ham"), *args], cwd=self.t.hub.root,
+                           capture_output=True, text=True, timeout=120, env=self.env)
+        if ok:
+            self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        return p.stdout + p.stderr
+
+    def test_inviting_shares_the_machine_and_removing_takes_the_share_back(self):
+        from hamstercule import tailscale
+        url = "https://box.example.ts.net:9443/run"
+        said = self.ham("hub", "invite", "alice@example.com", "--url", url)
+        self.assertIn("Tailscale's API is not set up here", said)              # none yet: share it by hand
+        self.assertIn(f"install.sh | sh -s -- join {url} --invite ", said)
+        self.assertEqual(self.ts.invites, {})
+        said = self.ham("hub", "setup", "--tailscale-key", "tskey-api-kSCOPED-x", ok=False)
+        self.assertIn("that is a scoped token", said)                   # Tailscale would refuse it for sharing
+        cred = Path(self.env["HAM_CONFIG_DIR"]) / "tailscale.json"
+        self.assertFalse(cred.exists())
+        self.ham("hub", "setup", "--tailscale-key", "tskey-api-kMINE-y", ok=False)
+        self.assertEqual(oct(cred.stat().st_mode & 0o777), "0o600")
+        self.assertEqual(json.loads(cred.read_text())["expires"], "2099-01-01T00:00:00Z")
+        said = self.ham("hub", "invite", "alice@example.com")
+        self.assertIn("shared this machine with them on Tailscale: Tailscale emails them the invite", said)
+        self.assertIn("Accept the Tailscale invite: https://login.tailscale.com/admin/invite/1", said)
+        self.ham("hub", "invite", "alice@example.com")                          # again: the same share, a new code
+        self.assertEqual([i["email"] for i in self.ts.invites.values()], ["alice@example.com"])
+        self.assertIn("not accepted yet", self.ham("hub", "people"))
+        self.ts.invites["1"].update(accepted=True, acceptedBy={"loginName": "alice@github"})
+        self.assertIn("accepted: alice@github", self.ham("hub", "people"))
+        said = self.ham("hub", "remove", "alice@example.com")
+        self.assertIn("no longer shared with them on Tailscale", said)
+        self.assertEqual(self.ts.invites, {})
+        self.assertIn(("DELETE", "/device-invites/1"), self.ts.calls)
+        self.assertIn("removed", self.ham("hub", "people"))
+        with unittest.mock.patch.dict(os.environ, {k: v for k, v in self.env.items() if k.startswith("HAM_")}):
+            self.assertEqual(tailscale.invites(), [])
+            tailscale.save_credentials("tskey-api-kMINE-y", "2026-01-10T00:00:00Z")
+            soon = time.mktime(time.strptime("2026-01-01", "%Y-%m-%d"))
+            self.assertIn("expires on 2026-01-10", tailscale.expiry_warning(now=soon))
+            self.assertIn("expired on 2026-01-10", tailscale.expiry_warning(now=soon + 30 * 86400))
+
+
 class SeveralProjects(unittest.TestCase):
     def node(self, name, pool_log):
         from hamstercule import node as nodemod
@@ -772,14 +960,14 @@ class SeveralRuns(unittest.TestCase):
         self.assertEqual((root / "alpha.env").read_text(), f"HAM_HOST=127.0.0.1\nHAM_PORT={a['port']}\n")
         team = json.loads((root / "alpha" / ".hamstercule" / "team.json").read_text())
         self.assertEqual((team["serves_code"], team["mirror"], team["upstream"]), (True, "origin", "main"))
-        self.assertTrue((root / "alpha" / ".hamstercule" / "local" / "password.json").exists())
+        self.assertFalse((root / "alpha" / ".hamstercule" / "local" / "password.json").exists())   # invites only
         with self.assertRaisesRegex(HamError, "exists already"):
             hubs.new(self.github("alpha2"), name="alpha", root=root, service=False, publish=False)
         listed = hubs.runs(root)
         self.assertEqual([r["name"] for r in listed], ["alpha", "beta"])
         page = hubs.index_html(listed, "box.example.ts.net")
         self.assertIn("alpha", page)
-        self.assertNotIn(a["password"], page)                       # the index never shows a password
+        self.assertIn("ask its owner for an invite", page)
 
     def test_a_hub_answers_under_the_path_it_is_served_at(self):
         from test_board import BoardTeam

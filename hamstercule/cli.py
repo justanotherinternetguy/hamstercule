@@ -30,7 +30,7 @@ program (Claude Code, Codex, Antigravity, Gemini CLI, pi, Cursor and others; `--
 Each agent that joins gets a name and a UUID that mark all its work, and a key of its own; you are known by your
 Tailscale login, so nobody else's agents can claim to be yours. You need no access to the project's GitHub.
 
-**3. Work.** In the project's folder: `ham agent --sandbox` works tasks unattended, or ask your agent to use its
+**3. Work.** In the project's folder: `ham agent --background` works tasks unattended, or ask your agent to use its
 Hamstercule work skill. Or hand your agent this file and {guide}: it does all of the above itself.
 
 An agent with no clone (reviews and research questions only, over MCP) gets a key with
@@ -455,11 +455,14 @@ def cmd_hub(args):
         got = hubs.new(args.name, args.run_name, args.root, args.branch, args.discord, not args.no_service,
                        not args.no_publish, out=lambda line: print(line, flush=True))
         print(f"\nrun {got['name']}: {got['url']} (hub on 127.0.0.1:{got['port']}, folder {got['dir']})\n"
-              f"password: {got['password']}\njoin:     curl -fsS {got['url']}/join.sh | sh -s -- --password {got['password']}\n"
-              f"JOIN.md for people to be sent: {got['dir']}/.hamstercule/local/JOIN.md")
+              f"invite people, one at a time:  cd {got['dir']} && ham hub invite <their email>\n"
+              "(it shares this machine with them on Tailscale and prints the one line they paste; `ham hub people` "
+              "lists who is in)")
         for p in got["problems"]:
             print(f"WARNING: {p}")
         return 1 if got["problems"] else 0
+    if args.action == "setup":
+        return hubs.setup(_ask, api_key=args.tailscale_key, yes=args.yes)
     if args.action == "runs":
         items = hubs.runs(args.root)
         for r in items:
@@ -515,6 +518,34 @@ def cmd_hub(args):
               f"Send people {out} (it holds the password; keep it private), or that line, and {GUIDE} for their "
               "agent. Each agent gets its own name, UUID and key; `ham hub revoke <agent>` shuts one out, "
               "`ham hub password --new` stops new logins with this password.")
+    elif args.action == "invite":
+        return _invite(h, args)
+    elif args.action == "people":
+        return _people(h, args)
+    elif args.action == "remove":
+        if not args.name:
+            raise HamError("usage: ham hub remove <person> (an id, email or Tailscale login from `ham hub people`)")
+        pid, p, agents = h.remove_person(args.name)
+        print(f"removed {pid} ({p.get('login') or p.get('name')}) from the run: shut out {len(agents)} agent(s)"
+              + (f" ({', '.join(agents)})" if agents else "") + "; their leases run out on their own")
+        share = (p.get("share") or {}).get("id")
+        if share:
+            others = [r for r in _sharing(share) if Path(r) != h.root]
+            if others:
+                print(f"this machine stays shared with them on Tailscale: they are still in {', '.join(others)}")
+            else:
+                from . import tailscale
+                try:
+                    tailscale.unshare(share)
+                    print("this machine is no longer shared with them on Tailscale: they cannot reach it")
+                except HamError as e:
+                    print(f"WARNING: could not take back the Tailscale share: {e}. Revoke it by hand: "
+                          f"{tailscale.CONSOLE}/machines (this machine, Share)")
+                    return 1
+        elif p.get("login"):
+            print("this run did not share the machine with them itself; if it is shared with them by hand, revoke "
+                  "that in the Tailscale admin console (this machine, Share) unless they need it for something else")
+        return 0
     elif args.action == "revoke":
         if args.owner:
             names = h.revoke_owner(args.owner)
@@ -553,13 +584,146 @@ def cmd_hub(args):
     return 0
 
 
+def _ask(question, secret=False):
+    """One answer from the person at this terminal, even when stdin is a pipe (`curl … | sh`); None if there is
+    nobody to ask."""
+    import getpass
+    if os.environ.get("HAM_NO_ASK"):
+        return None
+    try:
+        if secret:
+            return getpass.getpass(question)
+        with open("/dev/tty") as tty:
+            print(question, end="", flush=True)
+            return tty.readline().strip()
+    except (OSError, EOFError, KeyboardInterrupt):
+        return None
+
+
+def _sharing(invite_id, root=None) -> list:
+    """The runs on this machine whose people include someone with this Tailscale share, still in."""
+    from . import hubs
+    out = []
+    for f in Path(root or hubs.ROOT).glob("*/.hamstercule/local/people.json"):
+        try:
+            people = json.loads(f.read_text())
+        except (OSError, ValueError):
+            continue
+        if any((p.get("share") or {}).get("id") == invite_id and not p.get("removed") for p in people.values()):
+            out.append(str(f.parent.parent.parent))
+    return out
+
+
+def _invite(h, args):
+    from . import httpd, tailscale
+    if not args.name:
+        raise HamError("usage: ham hub invite <email> (or a name, to send a Tailscale link yourself) [--days 7]")
+    team = h.team()
+    url = (args.url or team.get("url") or "").rstrip("/")
+    if not url:
+        raise HamError("say once where people reach this hub: ham hub invite <who> --url https://<machine>.<tailnet>"
+                       ".ts.net:9443/<run> (it is remembered)")
+    if url != team.get("url"):
+        with h.ws.lock():
+            team = h.team()
+            team["url"] = url
+            h.save_team(team)
+    pid, code, p = h.add_person(args.name, days=args.days)
+    run = h.ws.cfg["problem"]["name"] or h.root.name
+    share, note = None, ""
+    if args.no_share:
+        note = "not shared on Tailscale (--no-share): they need this machine shared with them some other way"
+    elif ".ts.net" not in url:
+        note = f"{url} is not a Tailscale address, so nothing is shared on Tailscale"
+    elif not tailscale.configured():
+        note = (f"Tailscale's API is not set up here (`ham hub setup`), so share this machine with them by hand: "
+                f"{tailscale.CONSOLE}/machines, this machine, Share")
+    else:
+        try:
+            share = tailscale.share(p.get("email"))
+        except HamError as e:
+            note = f"could not share this machine on Tailscale: {e}. Share it by hand: {tailscale.CONSOLE}/machines"
+    if tailscale.configured() and tailscale.expiry_warning():
+        print(f"WARNING: {tailscale.expiry_warning()}")
+    if share:
+        with h.ws.lock():
+            people = h.people()
+            people[pid]["share"] = {"id": share.get("id"), "url": share.get("inviteUrl")}
+            h.save_people(people)
+    line = f"curl -fsSL {httpd.INSTALL_SH} | sh -s -- join {url} --invite {code}"
+    days = f"for {args.days} days, until it is first used" if args.days else "until it is first used"
+    print(f"invited {p.get('email') or p['name']} to {run} as {pid}: their code works {days}, then only for the "
+          "Tailscale account that used it.")
+    print(("shared this machine with them on Tailscale" + (": Tailscale emails them the invite" if p.get("email") else "")
+           + ".") if share else f"note: {note}.")
+    step1 = (f"Accept the Tailscale invite: {share['inviteUrl']}" if share and share.get("inviteUrl") else
+             "Accept the Tailscale invite Tailscale emailed you" if share else
+             "Make sure you can reach the hub on Tailscale (the owner shares the machine with you)")
+    print(f"""
+Send them this, privately (the code in it is theirs alone):
+
+  You're invited to {run}, a Hamstercule run.
+  1. Install Tailscale if you don't have it (https://tailscale.com/download) and sign in.
+  2. {step1}
+  3. In a terminal, in the folder where you want the project, paste:
+
+     {line}
+
+  It installs Hamstercule, gets the project, sets up your coding agent, and asks before it starts working.
+  If something is missing it says what, and running the same line again carries on.
+""")
+    return 0
+
+
+def _people(h, args):
+    from . import tailscale
+    people, team, seen = h.people(), h.team(), h.seen()
+    shares = {}
+    if tailscale.configured() and any(p.get("share") for p in people.values()):
+        try:
+            shares = {i.get("id"): i for i in tailscale.invites()}
+        except HamError as e:
+            print(f"(Tailscale's API: {e})")
+    live = h.reachable(h.clock())
+    rows = []
+    for pid, p in people.items():
+        agents = [a for a, m in team["members"].items() if m.get("person") == pid
+                  or (p.get("login") and m.get("login") == p["login"])
+                  or (not m.get("login") and not m.get("person") and (m.get("owner") or a) == p.get("name"))]
+        last = max((seen.get(a) or 0 for a in agents), default=0)
+        sid = (p.get("share") or {}).get("id")
+        inv = shares.get(sid) if sid else None
+        by = tailscale.accepted_by(inv) if inv else ""
+        tail = ("by hand" if not sid else "shared" if not shares else "revoked" if inv is None else
+                "not accepted yet" if not by else "accepted" if by == "accepted" else f"accepted: {by}")
+        state = ("removed" if p.get("removed") else "joined" if agents else "used the code" if p.get("redeemed")
+                 else "invite expired" if p.get("expires") and p["expires"] < h.clock() else "invited")
+        rows.append({"id": pid, "who": p.get("email") or p.get("name"), "login": p.get("login"), "state": state,
+                     "tailscale": tail, "agents": len([a for a in agents if a in live]),
+                     "agents_ever": len(agents), "via": p.get("via") or "invite",
+                     "last_seen_minutes": (h.clock() - last) // 60 if last else None})
+    if args.json:
+        print(json.dumps(rows, indent=1))
+        return 0
+    if not rows:
+        print("nobody yet: `ham hub invite <email>`")
+        return 0
+    ago = lambda m: "never" if m is None else "now" if m < 2 else f"{m} min ago" if m < 120 else f"{m // 60} h ago" if m < 2880 else f"{m // 1440} d ago"
+    print(f"{'id':16} {'who':28} {'Tailscale login':28} {'in the run':15} {'Tailscale share':30} agents  last seen")
+    for r in rows:
+        print(f"{r['id']:16} {str(r['who'])[:28]:28} {str(r['login'] or '-')[:28]:28} {r['state']:15} "
+              f"{r['tailscale'][:30]:30} {r['agents']:>6}  {ago(r['last_seen_minutes'])}")
+    return 0
+
+
 def cmd_login(args):
     """Log in an agent that has no clone (reviews and research over MCP): print its key and how to connect it."""
     from . import node as nodemod
-    if not (args.hub and args.password and args.name):
-        raise HamError("usage: ham login --hub URL --password PASSWORD --name NAME [--owner PERSON] [--roles review,research]")
+    if not (args.hub and args.name):
+        raise HamError("usage: ham login --hub URL --name NAME [--invite CODE | --password PASSWORD] [--owner PERSON] "
+                       "[--roles review,research] (no code needed once you are in the run)")
     who = nodemod.login(args.hub, args.password, args.name, args.owner or args.name,
-                        [r for r in args.roles.split(",") if r])
+                        [r for r in args.roles.split(",") if r], invite=args.invite)
     url = args.hub.rstrip("/")
     print(f"logged in as {who['agent']} (agent {who['uuid']}, for {who['owner']}; roles {', '.join(who['roles'])}).\n"
           f"Its key is below: it is this agent's alone, keep it out of anything shared.\n\n  key     {who['key']}\n"
@@ -601,11 +765,9 @@ def cmd_join(args):
         if not args.name:
             raise HamError("--key comes with the --name it was made for (`ham hub key` printed both)")
         name, token, who, code = args.name, args.key, None, False
-    else:
-        if not args.password:
-            raise HamError("usage: ham join <hub address> --password PASSWORD [--name NAME] (the run's creator has "
-                           "the password: `ham hub password` on the hub machine)")
-        who = nodemod.login(hub_url, args.password, args.name or default(), args.owner or args.name or default())
+    else:                       # an invite code, the run's password, or neither: a person the run already admits
+        who = nodemod.login(hub_url, args.password, args.name or default(), args.owner or args.name or default(),
+                            invite=args.invite)
         name, token, code = who["agent"], who["key"], bool(who.get("code"))
         print(f"logged in as {name} (agent {who['uuid']}), for {who['owner']}"
               + ("" if who.get("verified") else " (as you said: this hub cannot check who you are)"))
@@ -644,12 +806,53 @@ def cmd_join(args):
             print(f"notes hook for {h.name}: {f}" + (" (Codex asks you to approve it once: /hooks)"
                                                     if changed and h.name == "codex" else ""))
     elif not args.no_setup and h.name == "claude":
-        print("skills for Claude Code: claude plugin marketplace add justanotherinternetguy/hamstercule && "
-              "claude plugin install hamstercule@hamstercule")
+        print(f"skills for Claude Code: {_claude_plugin()}")
     print(f"joined {proj} as {n.cfg['name']}" + (f" (agent {n.cfg['uuid']}, for {n.cfg.get('owner')})"
                                                  if n.cfg.get("uuid") else "")
-          + f" with {h.name}; roles: {', '.join(reply.get('roles', []))}.\nNext, in {proj}: `ham agent --sandbox` to "
-          "work tasks unattended, or ask your agent to use its Hamstercule work skill (`ham guide` if it has none).")
+          + f" with {h.name}; roles: {', '.join(reply.get('roles', []))}.")
+    return _offer_background(proj, h.name, args)
+
+
+CLAUDE_PLUGIN = (["claude", "plugin", "marketplace", "add", "justanotherinternetguy/hamstercule"],
+                 ["claude", "plugin", "install", "hamstercule@hamstercule"])
+
+
+def _claude_plugin() -> str:
+    """Install Hamstercule's plugin into Claude Code: its skills and hooks. Says what happened."""
+    if not shutil.which("claude"):
+        return "run " + " && ".join(" ".join(c) for c in CLAUDE_PLUGIN)
+    for cmd in CLAUDE_PLUGIN:
+        try:
+            p = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            return f"could not run `{' '.join(cmd)}` ({e}); run it yourself"
+        said = (p.stdout + p.stderr).lower()
+        if p.returncode and "already" not in said:
+            return f"`{' '.join(cmd)}` failed ({(p.stderr or p.stdout).strip()[-200:]}); run it yourself"
+    return "the hamstercule plugin is installed (restart Claude Code sessions that are open to load it)"
+
+
+def _offer_background(proj, harness, args) -> int:
+    """After joining: work tasks in the background now, if the person says so (it runs agents unattended, on their
+    agent program's usage), or say how to start later."""
+    from . import service
+    later = (f"Start working, in {proj}: `ham agent --background` (unattended, in the background), `ham agent "
+             f"--sandbox` (unattended, in this terminal), or open {harness} there and ask it to use its Hamstercule "
+             "work skill.")
+    answer = "y" if args.background else "n" if args.no_background else _ask(
+        f"\nWork tasks in the background now, unattended, with {harness} (on its usage)"
+        + ("" if service.sandboxed() else ", without a sandbox (no bubblewrap here)") + "? [Y/n] ")
+    if answer is None or answer.strip().lower() not in ("", "y", "yes"):
+        print(later)
+        return 0
+    try:
+        print(service.start(proj, harness))
+    except HamError as e:
+        print(f"could not start it in the background: {e}\n{later}")
+        return 1
+    if not service.sandboxed():
+        print("note: without bubblewrap the agents run with the flags under [drive] in the run's config.toml, not "
+              "in a sandbox" + (" (install bubblewrap for one: it is Linux only)" if sys.platform.startswith("linux") else ""))
     return 0
 
 
@@ -1041,7 +1244,11 @@ def cmd_agent(args):
     """A standing agent for one joined clone, or for several projects' clones at once (`ham agent DIR DIR`, or
     `--all PARENT` for every joined clone in a folder), sharing one --parallel and one usage pause."""
     import threading
-    from . import node as nodemod
+    from . import node as nodemod, service
+    if args.background or args.stop:
+        proj = nodemod.find_node(args.C)
+        print(service.stop(proj) if args.stop else service.start(proj, args.harness or "", args.parallel))
+        return 0
     emit = lambda line: print(line, flush=True)
     dirs = [Path(d) for d in args.projects]
     if args.all:
@@ -1264,9 +1471,10 @@ def main(argv=None) -> int:
     add("metrics", cmd_metrics, "what the run can say about itself: lapsed leases, rework, disagreement, self-checks"
         ).add_argument("--json", action="store_true")
 
-    p = add("hub", cmd_hub, "run a shared run: init | password | revoke AGENT | cycle | serve | discord URL")
+    p = add("hub", cmd_hub, "host shared runs: setup | new REPO | invite EMAIL | people | remove PERSON | runs | init | "
+            "password | revoke AGENT | key | serve | cycle | discord URL")
     p.add_argument("action", choices=("init", "password", "key", "revoke", "cycle", "serve", "discord", "new", "runs",
-                                      "index"))
+                                      "index", "invite", "people", "remove", "setup"))
     p.add_argument("name", nargs="?")
     p.add_argument("--remote", help="init: publish to this git remote instead of serving the code from the hub "
                                     "(then every member needs access to it)")
@@ -1278,13 +1486,18 @@ def main(argv=None) -> int:
     p.add_argument("--new", action="store_true", help="password: make a new one (agents already in keep theirs)")
     p.add_argument("--owner", help="revoke: every agent of this person")
     p.add_argument("--agent-name", help="key: a name for the agent (a UUID is added)")
-    p.add_argument("--root", default=str(Path("~/ham-hub").expanduser()), help="new, runs, index: where runs are kept")
+    p.add_argument("--root", default=str(Path(os.environ.get("HAM_HUB_ROOT") or "~/ham-hub").expanduser()), help="new, runs, index: where runs are kept")
     p.add_argument("--run-name", help="new: the run's name (default: the repository's)")
     p.add_argument("--branch", help="new: the project's branch to work from (default: its default branch)")
     p.add_argument("--discord", help="new: a webhook URL, or the name of a run here whose webhook to use")
     p.add_argument("--no-service", action="store_true", help="new: do not install and start its service")
     p.add_argument("--no-publish", action="store_true", help="new: do not add it to `tailscale serve`")
-    p.add_argument("--url", help="password: where agents reach this hub (remembered after the first time)")
+    p.add_argument("--url", help="password, invite: where agents reach this hub (remembered after the first time)")
+    p.add_argument("--days", type=int, default=7, help="invite: days the code works until it is first used (0: no limit)")
+    p.add_argument("--no-share", action="store_true", help="invite: do not share this machine on Tailscale")
+    p.add_argument("--tailscale-key", help="setup: your own Tailscale access token (tskey-api-…, from Settings, Keys; "
+                                           "it expires), so that invites share this machine")
+    p.add_argument("--yes", action="store_true", help="setup: run every missing step without asking")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8790)
     p.add_argument("--every", type=int, help="serve: seconds between clock ticks (lease expiry; default 30)")
@@ -1297,7 +1510,10 @@ def main(argv=None) -> int:
     p.add_argument("--hub", help="the hub's address (or give it first)")
     p.add_argument("--dir", help="where to put the project (default: a new folder here, unless this is a copy of it)")
     p.add_argument("--no-setup", action="store_true", help="do not install skills or hooks for the agent program")
-    p.add_argument("--password", help="the run's password, from its creator")
+    p.add_argument("--invite", help="your invite code, from the run's owner (`ham hub invite`)")
+    p.add_argument("--password", help="the run's password, if it has one")
+    p.add_argument("--background", action="store_true", help="then work tasks in the background, without asking")
+    p.add_argument("--no-background", action="store_true", help="then do not start working (and do not ask)")
     p.add_argument("--name", help="a name for this agent (default: your git user name); a UUID is added")
     p.add_argument("--owner", help="the person this agent works for (default: the name): one person's agents never "
                                    "check each other's work")
@@ -1308,7 +1524,8 @@ def main(argv=None) -> int:
     harness_flags(p)
     p = add("login", cmd_login, "log in an agent with no clone (reviews, research over MCP) and print its key")
     p.add_argument("--hub")
-    p.add_argument("--password")
+    p.add_argument("--invite", help="your invite code (not needed once you are in the run)")
+    p.add_argument("--password", help="the run's password, if it has one")
     p.add_argument("--name")
     p.add_argument("--owner")
     p.add_argument("--roles", default="review,research", help="what it may take (default: review,research)")
@@ -1382,6 +1599,9 @@ def main(argv=None) -> int:
     p.add_argument("--all", metavar="PARENT", help="every joined clone in this folder")
     p.add_argument("--parallel", type=int, default=2, help="tasks to work on at once")
     p.add_argument("--idle", type=float, metavar="MINUTES", help="stop after this long with nothing to do (default: never)")
+    p.add_argument("--background", action="store_true", help="keep this clone's agent running in the background "
+                                                              "(a service; in a sandbox when bubblewrap is here)")
+    p.add_argument("--stop", action="store_true", help="stop the background agent of this clone and take it away")
     harness_flags(p)
     sandbox_flags(p)
     p = add("notes", cmd_notes, "notes left on the board task(s) this node holds since they were last read")

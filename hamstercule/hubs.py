@@ -21,7 +21,7 @@ from pathlib import Path
 
 from .ws import WS, HamError
 
-ROOT = Path("~/ham-hub").expanduser()
+ROOT = Path(os.environ.get("HAM_HUB_ROOT") or "~/ham-hub").expanduser()
 SERVE_PORT = 9443          # an HTTPS port Tailscale Funnel cannot open: the hubs stay on the tailnet
 FIRST_PORT = 8790
 HERE = Path(__file__).resolve().parent.parent
@@ -164,7 +164,6 @@ def new(repo, name=None, root=ROOT, branch=None, discord=None, service=True, pub
         team = h.team()
         team["url"] = url
         h.save_team(team)
-    password = h.password()
     if discord:
         hook = discord if discord.startswith("https://") else discordmod.settings(
             hubmod.Workspace(root / discord)).get("webhook")
@@ -179,7 +178,7 @@ def new(repo, name=None, root=ROOT, branch=None, discord=None, service=True, pub
         err = serve_path(f"/{name}", port, https)
         if err:
             problems.append(f"tailscale serve refused: {err} (once: `sudo tailscale set --operator=$USER`)")
-    return {"name": name, "dir": str(dest), "port": port, "url": url, "password": password, "problems": problems,
+    return {"name": name, "dir": str(dest), "port": port, "url": url, "problems": problems,
             "pr": "opens once the first change lands" if h.team().get("upstream") else None}
 
 
@@ -189,18 +188,18 @@ def index_html(items, host=None) -> str:
     rows = []
     for r in items:
         url = r["url"] or ""
-        join = f"curl -fsS {url}/join.sh | sh -s -- --password &lt;the run's password&gt;" if url.startswith("https") else ""
         pr = f'<a href="{html.escape(r["pr"])}">pull request</a>' if r.get("pr") else ""
         rows.append(f"<tr><td><a href='{html.escape(url)}/'>{html.escape(r['name'])}</a></td>"
                     f"<td>{html.escape(str(r['status'] or ''))}</td><td>{r['members']}</td>"
                     f"<td>{r['open']} open, {r['working']} in progress, {r['done']} done</td>"
-                    f"<td>{html.escape(r.get('upstream') or '')} {pr}</td><td><code>{join}</code></td></tr>")
-    body = ("<table><tr><th>Run</th><th>Rounds</th><th>Agents</th><th>Board</th><th>GitHub</th><th>Join</th></tr>"
+                    f"<td>{html.escape(r.get('upstream') or '')} {pr}</td></tr>")
+    body = ("<table><tr><th>Run</th><th>Rounds</th><th>Agents</th><th>Board</th><th>GitHub</th></tr>"
             + "".join(rows) + "</table>") if rows else "<p>No runs here yet: <code>ham hub new &lt;repo&gt;</code>.</p>"
     return ("<!doctype html><meta charset=utf-8><title>Hamstercule</title><style>body{font:15px system-ui;margin:2em}"
             "td,th{padding:.3em .8em;text-align:left;border-bottom:1px solid #ddd}code{font-size:12px}</style>"
             f"<h1>Hamstercule{' on ' + html.escape(host) if host else ''}</h1>{body}"
-            "<p>Each run has its own password: ask its owner. You need this machine shared with you on Tailscale.</p>")
+            "<p>To take part in a run, ask its owner for an invite: it shares this machine with you on Tailscale and "
+            "comes with the one line to paste.</p>")
 
 
 def serve_index(root=ROOT, host="127.0.0.1", port=FIRST_PORT - 1):
@@ -226,3 +225,111 @@ def serve_index(root=ROOT, host="127.0.0.1", port=FIRST_PORT - 1):
         def log_message(self, *a):
             pass
     ThreadingHTTPServer((host, port), Index).serve_forever()
+
+
+# --------------------------------------------------------------------------- setting a machine up as a hub
+
+def _run(cmd, timeout=30) -> tuple:
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        return p.returncode, (p.stdout + p.stderr).strip()
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return 127, str(e)
+
+
+def setup_steps() -> list:
+    """What a machine needs to host runs, each as (what, done, how to do it: a command or a sentence)."""
+    from . import tailscale
+    user = os.environ.get("USER") or ""
+    have_ts = bool(shutil.which("tailscale"))
+    st = tailscale.status() if have_ts else {}
+    running = st.get("BackendState") == "Running"
+    try:
+        operator = json.loads(_run(["tailscale", "debug", "prefs"])[1] or "{}").get("OperatorUser") == user if running else False
+    except ValueError:
+        operator = False
+    pkg = next((f"sudo {m} bubblewrap" for exe, m in (("apt-get", "apt-get install -y"), ("dnf", "dnf install -y"),
+                                                       ("pacman", "pacman -S --noconfirm"), ("zypper", "zypper -n install"))
+                if shutil.which(exe)), None)
+    linger = _run(["loginctl", "show-user", user, "-p", "Linger"])[1].strip() == "Linger=yes" if shutil.which("loginctl") else None
+    return [
+        ("Tailscale installed", have_ts, "curl -fsSL https://tailscale.com/install.sh | sh"),
+        ("Tailscale signed in", running, "sudo tailscale up"),
+        ("`tailscale serve` allowed without sudo", operator, f"sudo tailscale set --operator={user}"),
+        ("GitHub CLI installed", bool(shutil.which("gh")), "install gh: https://github.com/cli/cli#installation"),
+        ("GitHub CLI signed in", bool(shutil.which("gh")) and _run(["gh", "auth", "status"])[0] == 0, "gh auth login"),
+        ("hubs keep running after you log out", linger, f"sudo loginctl enable-linger {user}"),
+        ("bubblewrap, to run checks in a sandbox", bool(shutil.which("bwrap")),
+         pkg or "install bubblewrap with your package manager"),
+        ("Tailscale's API, so invites share this machine", tailscale.configured(), "credentials"),
+    ]
+
+
+SHARED_RULE = """  To let the people you invite reach the hubs and nothing else on this machine, in the access controls
+  ({console}/acls):
+    - where a rule lets everyone in ("src": ["*"]), make it "src": ["autogroup:member"], so it no longer covers
+      people a machine was only shared with;
+    - add this rule, to the "grants" list (make one if there is none):
+        {{"src": ["autogroup:shared"], "dst": ["{host}"], "ip": ["tcp:{port}"]}}"""
+
+
+def use_token(api_key) -> str:
+    """Check a Tailscale access token and keep it. Returns '' or why it will not do."""
+    from . import tailscale
+    try:
+        info = tailscale.key_info(api_key)
+    except HamError as e:
+        return str(e)
+    if info["scoped"]:
+        return ("that is a scoped token, and Tailscale shares a machine only for a person's own token: "
+                f"{tailscale.KEYS_PAGE}, Generate access token (no scopes to choose)")
+    tailscale.save_credentials(api_key, info["expires"])
+    return ""
+
+
+def setup(ask, out=print, api_key=None, yes=False) -> int:
+    """Check each thing a hub machine needs; offer to do each one missing (a command it runs, or the Tailscale
+    token it asks for). `ask(question, secret=False)` answers from the person; None when nobody can answer."""
+    from . import tailscale
+    if api_key:
+        why = use_token(api_key)
+        if why:
+            out(f"  the Tailscale token was not kept: {why}")
+    missing = 0
+    for what, done, how in setup_steps():
+        if done or done is None:
+            out(f"  ok    {what}" if done else f"  --    {what}: not this machine's kind (skipped)")
+            if what.startswith("Tailscale's API") and done and tailscale.expiry_warning():
+                out(f"        but {tailscale.expiry_warning()}")
+            continue
+        if how == "credentials":
+            out(f"  TODO  {what}\n"
+                f"        Make an access token of your own: {tailscale.KEYS_PAGE}, Generate access token. Tailscale\n"
+                "        shares a machine only for a person's own token (not a scoped one, not an OAuth client). It\n"
+                "        can do what you can in the admin console, and expires within 90 days: ham warns before.")
+            key = ask("        Paste it here (tskey-api-…; empty to skip): ", secret=True)
+            why = use_token(key.strip()) if key else "skipped"
+            out(f"  ok    {what} (kept in {tailscale.cred_path()}, readable only by you)" if not why else
+                f"        {why}")
+            missing += bool(why)
+            continue
+        if not how.startswith(("sudo ", "gh ", "curl ")):
+            out(f"  TODO  {what}: {how}")
+            missing += 1
+            continue
+        answer = "y" if yes else ask(f"  TODO  {what}. Run `{how}` now? [Y/n] ")
+        if answer is None:
+            out(f"        run: {how}")
+            missing += 1
+            continue
+        if answer.strip().lower() in ("", "y", "yes"):
+            code = subprocess.run(how, shell=True).returncode
+            out(f"        {'done' if code == 0 else f'that failed (exit {code})'}")
+            missing += code != 0
+        else:
+            missing += 1
+    host = next(iter(tailscale.status().get("Self", {}).get("TailscaleIPs") or []), "<this machine's Tailscale IP>")
+    out("\n" + SHARED_RULE.format(console=tailscale.CONSOLE, host=host, port=SERVE_PORT))
+    out("\n" + ("This machine is ready to host runs: `ham hub new <owner/repo>`, then `ham hub invite <email>`."
+                if not missing else f"{missing} thing(s) still to do: run `ham hub setup` again once they are."))
+    return 1 if missing else 0

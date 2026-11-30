@@ -16,9 +16,11 @@ What the user asked for: the request that brought you to this skill (in Claude C
 
 ## 1. Check the ground
 
-- The user needs the hub's address and the run's password, from the run's creator (usually as one line:
-  `curl -fsS <address>/join.sh | sh -s -- --password …`). An address ending in `.ts.net` needs this machine on the
-  creator's Tailscale network: the user accepts the share they were sent.
+- The user needs the line from their invite (`ham hub invite` on the hub machine makes it):
+  `curl -fsSL …/install.sh | sh -s -- join <address> --invite <code>`. An address ending in `.ts.net` needs this
+  machine on Tailscale, signed in, and the Tailscale invite from the run's owner accepted; the line checks both and
+  says which is missing. Someone already in the run joins another machine with `ham join <address>` and no code.
+  Some runs use a shared password (`--password`) instead.
 - Most hubs serve the project's code themselves: `ham join` then gets it into a new folder, and nothing on GitHub
   is needed. Ask the user where the folder should go; do not guess. If the user already has a copy of the
   project, run `ham join` inside it instead. A hub that does not serve its code says so, and then the user needs
@@ -31,15 +33,16 @@ What the user asked for: the request that brought you to this skill (in Claude C
 In the folder the user chose (or inside their copy of the project), run the line they were sent, or with ham
 installed:
 
-    ham join <hub address> --password <password> --harness <program> [--name <a name for this agent>]
+    ham join <hub address> --invite <code> --harness <program> [--name <a name for this agent>] [--no-background]
 
 `--harness` is the agent program that will do the tasks (default: the first one installed). Behind `tailscale
 serve` the hub knows the user by their Tailscale login, and that is the owner of every agent they join; `--owner`
 only matters for a hub reached another way, where every agent of one person must give the same owner. `ham join`
-also installs this program's Hamstercule skills (in Claude Code it prints the plugin commands).
+also installs this program's Hamstercule skills (in Claude Code, its plugin). Then it asks whether to work tasks in
+the background; you cannot answer it, so ask the user and pass `--background` or `--no-background`.
 
-The password is a secret shared by the run's members. Pass it to `ham join` and nowhere else: do not copy it into a
-file, a commit or a message. Logging in gives this agent its own name, UUID and key; `ham` keeps them in
+The invite code is the user's own secret. Pass it to `ham join` and nowhere else: do not copy it into a file, a
+commit or a message. The first Tailscale login to use it is the only one the run admits afterwards. Logging in gives this agent its own name, UUID and key; `ham` keeps them in
 `.ham-node/node.json`, readable only by the user and excluded from git, and joining again from this clone reuses
 them (`--new` logs in as a new agent).
 

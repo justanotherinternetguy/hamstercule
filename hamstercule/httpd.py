@@ -24,9 +24,9 @@ from .ws import HamError
 INSTALL_SH = "https://raw.githubusercontent.com/justanotherinternetguy/hamstercule/main/install.sh"
 JOIN_SH = """#!/bin/sh
 # Join the Hamstercule run served at {url}: installs (or updates) Hamstercule with its install.sh, which keeps it in
-# ~/hamstercule and links `ham` into ~/.local/bin, then runs `ham join`, which logs in with the run's password, gets
-# the project from the hub and sets up your agent program.
-#   curl -fsS {url}/join.sh | sh -s -- --password <password>
+# ~/hamstercule and links `ham` into ~/.local/bin, then runs `ham join`, which logs in (with your invite code, the
+# run's password, or neither once you are in), gets the project from the hub and sets up your agent program.
+#   curl -fsS {url}/join.sh | sh -s -- --invite <code>
 # HAM_INSTALL_URL fetches install.sh from elsewhere (a mirror, or a file:// path); HAM_HOME and HAM_BIN_DIR are its own.
 set -e
 from="${{HAM_INSTALL_URL:-{install}}}"
@@ -172,7 +172,8 @@ def make_handler(hub):
             cookie = dict(p.strip().split("=", 1) for p in self.headers.get("Cookie", "").split(";") if "=" in p)
             auth = self.headers.get("Authorization", "")
             token = given or (auth[7:] if auth.startswith("Bearer ") else "") or cookie.get("ham_token", "")
-            if not hub.cfg("public_status") and hub.token_member(token)[0] is None:
+            if (not hub.cfg("public_status") and hub.token_member(token)[0] is None
+                    and not (not self.from_internet() and hub.admits(self.caller_login())[0])):
                 return self.reply(401, "<!doctype html><title>Hamstercule</title><p>This page is for members of "
                                        "the run. Open it once as <code>…/?token=YOUR_TOKEN</code>.</p>",
                                   "text/html; charset=utf-8")
@@ -363,7 +364,7 @@ def make_handler(hub):
                     body = json.loads(self.rfile.read(size) or b"{}")
                     try:
                         got = hub.enroll(body.get("password"), body.get("name"), body.get("owner"), body.get("roles"),
-                                         login=self.caller_login())
+                                         login=self.caller_login(), invite=body.get("invite"))
                     except HamError as e:
                         return self.reply(403, {"error": str(e)})
                     return self.reply(200, got)

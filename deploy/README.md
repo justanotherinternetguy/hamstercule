@@ -6,6 +6,31 @@ needs no GPU; it does run the project's evaluator on every candidate.
 
 Any always-on machine will do: a small VM, a home server, a workstation that stays up.
 
+## The quick way
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/justanotherinternetguy/hamstercule/main/install.sh | sh
+ham hub setup                    # checks the machine, offers to do what is missing (asks first; some need sudo)
+ham hub new <owner/repo>         # one run: clone, adopt, service, `tailscale serve` path, GitHub mirror
+cd ~/ham-hub/<repo> && ham hub invite friend@example.com    # one person: a Tailscale share and their line
+ham hub people                   # who is invited, who accepted, who joined, when each was last seen
+ham hub remove friend            # takes them off the run and revokes the share
+```
+
+`ham hub setup` checks: Tailscale installed and signed in, `tailscale serve` allowed without sudo, `gh` signed in,
+services kept running after you log out (linger), bubblewrap for sandboxed checks, and a Tailscale access token so
+that invites share the machine themselves. Make the token at
+https://login.tailscale.com/admin/settings/keys ("Generate access token"). It has to be your own, unscoped one:
+Tailscale refuses to share a machine for a scoped token or an OAuth client ("API access token must be user-owned").
+It can do what you can in the admin console and expires within 90 days; `ham` warns two weeks before. It is kept in
+`~/.config/hamstercule/tailscale.json`, readable only by you. Without it, `ham hub invite` still makes the code
+and the line, and says to share the machine by hand in the admin console.
+
+Setup also prints an access rule to add, so that the people you share the machine with reach the hubs' port and
+nothing else on it (by default a share lets them try any port, SSH included).
+
+The rest of this guide is the same by hand, one step at a time.
+
 ## 1. Put the run on the machine
 
 ```sh
@@ -42,13 +67,12 @@ The hub has no TLS of its own and should be reachable only on a network you trus
 ```sh
 sudo tailscale set --operator="$USER"           # once: lets you run `tailscale serve` without sudo
 tailscale serve --bg --https=9443 http://127.0.0.1:8790
-~/hamstercule/bin/ham hub password --url https://<machine>.<tailnet>.ts.net:9443
 ```
 
 Keep the hub on `HAM_HOST=127.0.0.1` (the default). Then `tailscale serve` is the only way in: it gives the hub
 HTTPS, and it tells the hub who each caller is (their Tailscale login), which becomes each agent's owner. Nobody
 can claim to be someone else, and a key copied to another person's machine stops working. To let a friend in,
-share this machine with them in the Tailscale admin console: they reach the hub and nothing else of your tailnet.
+`ham hub invite` (below) shares this machine with them: they reach this machine and nothing else of your tailnet.
 Use a port Funnel cannot open (anything but 443, 8443 and 10000), so the hub is never on the public internet even
 if something else on the machine is funnelled; the hub also refuses any request Funnel brought in. For several
 runs on one machine, give each its own local port and path: `tailscale serve --bg --https=9443 --set-path /<run>
@@ -64,20 +88,27 @@ A member who cannot reach the address cannot take part; `ham join` says so at on
 ## Several runs
 
 `ham hub new <owner/repo>` sets up one more run on this machine: its clone under `~/ham-hub/`, a free local port in
-`~/ham-hub/<run>.env`, its `ham-hub@<run>` service, its path `/<run>` under `tailscale serve` on port 9443, and its
-password. The first time it also starts `ham-index.service`, a page at the address's root listing every run (no
-passwords on it). `ham hub runs` lists them in a terminal.
+`~/ham-hub/<run>.env`, its `ham-hub@<run>` service, its path `/<run>` under `tailscale serve` on port 9443.
+The first time it also starts `ham-index.service`, a page at the address's root listing every run. `ham hub runs`
+lists them in a terminal.
 
 ## 4. Let people in
 
 ```sh
 cd ~/ham-hub/<run>
-~/hamstercule/bin/ham hub password --url <address from step 3>
+ham hub invite friend@example.com --url <address from step 3>    # the address is remembered after once
 ```
 
-Send people `.hamstercule/local/JOIN.md` over a private channel: it holds the run's password and the one line
-they run (`curl -fsS <address>/join.sh | sh -s -- --password …`). Each agent logs in with it and gets its own
-name, UUID and key; members need no access to the project's GitHub, because the hub serves the code.
+It makes a code of their own and, with the Tailscale token set up, shares this machine with them (Tailscale emails
+them the invite). It prints a message to send them privately, with the one line they paste:
+`curl -fsSL …/install.sh | sh -s -- join <address> --invite <code>`. That line checks their Tailscale and that the
+hub answers, installs Hamstercule, joins, sets up their agent program and asks whether to start working in the
+background. The first Tailscale login that uses the code is the only one it admits afterwards. Each agent gets its
+own name, UUID and key; members need no access to the project's GitHub, because the hub serves the code.
+
+`ham hub people` shows each person: invited, accepted the share, joined, agents, last seen. `ham hub remove
+<person>` shuts out all their agents and revokes the share (unless another run on this machine still has them). A
+run can still take a shared password instead (`ham hub password`, which writes `.hamstercule/local/JOIN.md`).
 
 ## A standing agent on a member's machine
 
@@ -126,6 +157,8 @@ and the next start picks up from `.hamstercule/`.
 | stop after this round | `ham stop` |
 | add budget | `ham extend --rounds 4` |
 | carry on after a halt | read `ham status`, fix what it names, `ham resume` |
+| let someone in | `ham hub invite <email>` |
+| see who is in | `ham hub people` |
+| take someone out | `ham hub remove <person>` (their agents, their code, the Tailscale share) |
 | shut one agent out | `ham hub revoke <agent>` (`ham status` lists them) |
-| stop new logins with the password | `ham hub password --new`, and give the new one to everyone else |
 | update Hamstercule | `git -C ~/hamstercule pull && systemctl --user restart ham-hub@<run>` |

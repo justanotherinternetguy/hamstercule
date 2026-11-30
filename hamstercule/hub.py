@@ -35,6 +35,7 @@ PROTO = 2    # 2: refs under ham/, workspace published as .hamstercule/
 UNPUBLISHED = ("local", "wt", "logs", "sub", ".lock", "library/blobs")     # attachments travel over HTTP
 MEMBER_ROLES = ("plan", "prove", "verify", "review", "build", "research", "post")
 WORK_ROLES = "plan,prove,verify,review,build,research"      # what an invitation gives unless told otherwise
+EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 
 
 EVERYONE = {"ledger_added", "champion", "halted", "done", "round_closed", "shared"}
@@ -104,6 +105,8 @@ def log_line(e) -> str | None:
         "shared": f"{who} shared {e.get('what')} {e.get('id')}: {e.get('title')}",
         "progress": f"{task} {who}: {str(e.get('text', ''))[:300]}",
         "joined": f"{who} joined, for {e.get('owner')}",
+        "invited": f"invited {e.get('who')}",
+        "removed": f"removed {e.get('who')} from the run" + (f", and shut out {', '.join(e['agents'])}" if e.get("agents") else ""),
         "intaken": f"{task}: {who} read the project and put {len(e.get('made', []))} task(s) on the board",
         "upstream_landed": f"{e.get('branch')} brought onto the integration branch ({str(e.get('commit'))[:8]})",
         "upstream_unmerged": f"{e.get('branch')} conflicts with the integration branch in {', '.join(e.get('files', []))}: "
@@ -226,26 +229,171 @@ class Hub:
                 os.chmod(path, 0o600)
         return cur["password"]
 
-    def enroll(self, password, name, owner=None, roles=None, now=None, login=None) -> dict:
-        """An agent logs in with the project password and gets an identity of its own: an id (its name and the start
-        of a fresh UUID), the full UUID that marks all its work, and a key it uses from then on. The person it
-        belongs to is `login`, the caller's Tailscale login, when the hub sits behind `tailscale serve`: that is
-        proven, and the agent cannot change it. Without one (a hub reached another way, or a request from the hub
-        machine itself) the owner is what the agent says, recorded as unverified."""
+    # ---- people: who may take part ---------------------------------------------
+    def people(self) -> dict:
+        """Everyone this run lets in, by a short id: whom the owner invited (`ham hub invite`), and who joined some
+        other way (the run's password, or before there were invites). Kept only on the hub machine. An entry's
+        `login` is the Tailscale login it is bound to: the first one that used its invite code."""
+        people = self.ws.read_json(self.ws.p("local", "people.json"), {})
+        known = {(p.get("login") or p.get("name")) for p in people.values()}
+        for agent, m in sorted((self.team() or {}).get("members", {}).items(), key=lambda kv: kv[1].get("joined") or 0):
+            if m.get("person") or m.get("issued") or agent == "local":
+                continue
+            who = m.get("login") or m.get("owner") or agent
+            if who not in known:            # joined before this run kept a list: on it, so nobody is locked out
+                people[self._person_id(people, who)] = {"name": who, "login": m.get("login"), "via": "joined before invites",
+                                                        "invited": None, "joined": m.get("joined")}
+                known.add(who)
+        return people
+
+    def save_people(self, people):
+        path = self.ws.p("local", "people.json")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.ws.write_json(path, people)
+        os.chmod(path, 0o600)
+
+    @staticmethod
+    def _person_id(people, who) -> str:
+        base = re.sub(r"[^a-z0-9]+", "-", str(who).split("@")[0].lower()).strip("-")[:24] or "person"
+        pid, n = base, 2
+        while pid in people:
+            pid, n = f"{base}-{n}", n + 1
+        return pid
+
+    def person(self, ref, people=None) -> tuple:
+        """(id, entry) for an id, an email, a Tailscale login or a name; (None, None) if nobody matches."""
+        people = self.people() if people is None else people
+        ref = str(ref or "").strip().lower()
+        if ref in people:
+            return ref, people[ref]
+        for pid, p in people.items():
+            if ref in {str(p.get(k) or "").lower() for k in ("email", "login", "name")} - {""}:
+                return pid, p
+        return None, None
+
+    def add_person(self, who, days=7, now=None) -> tuple:
+        """Invite one person: a code of their own, good for `days` until it is first used. The first Tailscale login
+        that uses it is bound to it: from then on the code, and this run, admit that login and no other, and that
+        login can add more agents without any code. Inviting someone again makes a new code (and lets them back in
+        if they were removed). Returns (id, code, entry)."""
+        now = self.clock() if now is None else now
+        who = " ".join(str(who or "").split())[:120]
+        if not who:
+            raise HamError("usage: ham hub invite <email, or a name>")
+        code = secrets.token_urlsafe(18)
+        while code.startswith("-"):                 # it is pasted after `--invite`
+            code = secrets.token_urlsafe(18)
+        with self.ws.lock():
+            people = self.people()
+            pid, entry = self.person(who, people)
+            pid = pid or self._person_id(people, who)
+            entry = {**(entry or {"name": who, "login": None}),
+                     "email": who if EMAIL.fullmatch(who) else (entry or {}).get("email"),
+                     "invited": now, "expires": now + days * 86400 if days else None, "removed": None,
+                     "code_sha256": hashlib.sha256(code.encode()).hexdigest()}
+            people[pid] = entry
+            self.save_people(people)
+        self.ws.event("invited", who=pid)
+        return pid, code, entry
+
+    def remove_person(self, ref) -> tuple:
+        """Take someone off the run: their code stops working, their login is refused, and every agent of theirs is
+        shut out. Returns (id, entry, agents revoked)."""
+        with self.ws.lock():
+            people = self.people()
+            pid, p = self.person(ref, people)
+            if pid is None:
+                raise HamError(f"nobody called {ref!r} in this run: `ham hub people` lists them")
+            p.update(removed=self.clock(), code_sha256=None)
+            people[pid] = p
+            self.save_people(people)
+        team = self.team()
+        agents = [a for a, m in team["members"].items()
+                  if m.get("person") == pid or (p.get("login") and m.get("login") == p["login"])
+                  or (not m.get("login") and (m.get("owner") or a) == p.get("name"))]
+        for a in agents:
+            self.revoke(a)
+        self.ws.event("removed", who=pid, agents=agents)
+        return pid, p, agents
+
+    def admits(self, login) -> tuple:
+        """(id, entry) of the person a Tailscale login belongs to, if this run lets them in."""
+        if not login:
+            return None, None
+        for pid, p in self.people().items():
+            if p.get("login") == login and not p.get("removed"):
+                return pid, p
+        return None, None
+
+    def enroll(self, password, name, owner=None, roles=None, now=None, login=None, invite=None) -> dict:
+        """An agent logs in and gets an identity of its own: an id (its name and the start of a fresh UUID), the
+        full UUID that marks all its work, and a key it uses from then on. It is let in by one of: its person's
+        invite code; a Tailscale login this run already admits (that person adding another agent); or the run's
+        password, if the run has one. The person it belongs to is `login`, the caller's Tailscale login, when the hub
+        sits behind `tailscale serve`: that is proven, and the agent cannot change it. Without one (a hub reached
+        another way, or a request from the hub machine itself) the owner is the invited name, or what the agent
+        says, recorded as unverified."""
         now = self.clock() if now is None else now
         path, fails = self.ws.p("local", "password.json"), self.ws.p("local", "login_failures.json")
-        cur = self.ws.read_json(path, {})
         recent = [t for t in self.ws.read_json(fails, []) if t > now - 600]
         if len(recent) >= 20:
-            raise HamError("too many wrong passwords in the last ten minutes: try again later")
-        given = hashlib.sha256(str(password or "").encode()).hexdigest()
-        if not cur.get("sha256") or not hmac.compare_digest(given, cur["sha256"]):
+            raise HamError("too many wrong passwords or invite codes in the last ten minutes: try again later")
+
+        def refuse(why):
             with self.ws.lock():
                 self.ws.write_json(fails, recent + [now])
-            raise HamError("wrong project password")
-        name = re.sub(r"[^A-Za-z0-9_-]+", "-", str(name or "agent")).strip("-")[:24] or "agent"
+            raise HamError(why)
         login = " ".join(str(login or "").split())[:120]
-        owner = login or " ".join(str(owner or name).split())[:40]
+        pid, person = self.admits(login)
+        if login and person is None and any(p.get("login") == login and p.get("removed") for p in self.people().values()):
+            raise HamError("the run's owner removed you from this run")
+        if invite:
+            with self.ws.lock():
+                people = self.people()
+                given = hashlib.sha256(str(invite).encode()).hexdigest()
+                pid, person = next(((k, p) for k, p in people.items() if p.get("code_sha256")
+                                    and hmac.compare_digest(p["code_sha256"], given)), (None, None))
+                if person is None:
+                    refuse("this invite code is not one of this run's (or its person was removed): ask the run's "
+                           "owner for a new invite")
+                if person.get("login") and login and person["login"] != login:
+                    raise HamError(f"this invite was used by another Tailscale account ({person['login']}). Sign "
+                                   "this machine in to Tailscale as that account, or ask the run's owner for an "
+                                   "invite of your own")
+                if not person.get("redeemed") and person.get("expires") and person["expires"] < now:
+                    raise HamError("this invite has expired: ask the run's owner for a new one (`ham hub invite`)")
+                person.update(login=person.get("login") or login or None, redeemed=person.get("redeemed") or now)
+                people[pid] = person
+                self.save_people(people)
+            owner = login or person.get("name")
+        elif password:
+            cur = self.ws.read_json(path, {})
+            if not cur.get("sha256"):
+                refuse("this run takes no password: ask its owner for an invite (`ham hub invite <you>`)")
+            if not hmac.compare_digest(hashlib.sha256(str(password).encode()).hexdigest(), cur["sha256"]):
+                refuse("wrong project password")
+            owner = login or " ".join(str(owner or name or "agent").split())[:40]
+            if person is None:              # the password let a new person in: on the list, for the owner to see
+                with self.ws.lock():
+                    people = self.people()
+                    pid, person = self.person(owner, people)
+                    if person is not None and person.get("removed"):
+                        raise HamError("the run's owner removed you from this run")
+                    if person is None:
+                        pid = self._person_id(people, owner)
+                        person = {"name": owner, "login": login or None, "via": "the run's password",
+                                  "invited": None, "joined": now}
+                        people[pid] = person
+                        self.save_people(people)
+        elif person is not None:
+            owner = login
+        else:
+            raise HamError("this run lets in only the people its owner invited: ask the run's owner for an invite "
+                           "(`ham hub invite <you>`)" if login else
+                           "log in with your invite code (`--invite`), or the run's password")
+        if person is not None and person.get("removed"):
+            raise HamError("the run's owner removed you from this run")
+        name = re.sub(r"[^A-Za-z0-9_-]+", "-", str(name or "agent")).strip("-")[:24] or "agent"
         allowed = WORK_ROLES.split(",")
         roles = [r for r in (roles or allowed) if r]
         bad = [r for r in roles if r not in allowed]
@@ -257,8 +405,13 @@ class Hub:
         with self.ws.lock():
             team = self.team()
             team["members"][agent].update(uuid=str(ident), label=name, joined=now, login=login or None,
-                                          verified=bool(login))
+                                          verified=bool(login), **({"person": pid} if pid else {}))
             self.save_team(team)
+            if pid:
+                people = self.people()
+                if pid in people and not people[pid].get("joined"):
+                    people[pid]["joined"] = now
+                    self.save_people(people)
         self.ws.event("joined", node=agent, owner=owner, uuid=str(ident), verified=bool(login))
         roots = git(self.root, "rev-list", "--max-parents=0", board.MAIN, check=False).split()[:8]
         return {"agent": agent, "uuid": str(ident), "key": key, "owner": owner, "roles": sorted(roles),

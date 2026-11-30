@@ -15,6 +15,8 @@ import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
+os.environ.setdefault("HAM_NO_ASK", "1")     # nothing here waits for an answer at a terminal
+
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
@@ -1152,7 +1154,21 @@ class ServedCode(unittest.TestCase):
                 (home / ".bashrc").write_text("alias ll='ls -l'\n")
                 sh(home, "add", ".bashrc")
                 sh(home, "-c", "user.email=b@x", "-c", "user.name=b", "commit", "-qm", "dotfiles")
-            said = ham(home, "join", url, "--password", password, "--name", name, "--owner", name, "--no-setup")
+            if name == "alice":                 # alice with the run's password
+                said = ham(home, "join", url, "--password", password, "--name", name, "--owner", name, "--no-setup")
+            else:                               # bob with an invite of his own, and the line it comes with
+                sent = ham(ws.root, "hub", "invite", "bob")
+                line = next(ln.strip() for ln in sent.splitlines() if "--invite" in ln)
+                self.assertIn(f"install.sh | sh -s -- join {url} --invite ", line)
+                code = line.split()[-1]
+                p = subprocess.run(["sh", str(HERE.parent / "install.sh"), "join", url, "--invite", code, "--name",
+                                    name, "--no-setup", "--no-background"], cwd=home, capture_output=True, text=True,
+                                   timeout=300, env={**os.environ, "HAM_BIN_DIR": str(tmp / "bin")})
+                said = p.stdout + p.stderr
+                self.assertEqual(p.returncode, 0, said)
+                self.assertIn("Step 3 of 3: joining the run", said)
+                self.assertIn("ham agent --background", said)          # how to start, since it was told not to
+                self.assertEqual(json.loads(ham(ws.root, "hub", "people", "--json"))[-1]["state"], "joined")
             self.assertIn("getting the project from the hub", said)
             proj = next(p for p in home.iterdir() if not p.name.startswith("."))
             if name == "bob":                   # it is left alone, and the project gets a folder of its own

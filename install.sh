@@ -4,6 +4,11 @@
 #   curl -fsSL https://raw.githubusercontent.com/justanotherinternetguy/hamstercule/main/install.sh | sh
 #   sh install.sh            # from a clone you already have: that clone is the one linked
 #   sh install.sh --quiet    # only the install itself (what a run's join.sh does before `ham join`)
+#   … | sh -s -- join <hub address> --invite <code>     # the line a run's owner sends: install, then join the run
+#
+# With `join`, it first checks what joining needs, in order, and stops at the first thing missing with what to do:
+# Tailscale installed and signed in, and the hub reachable (the owner's Tailscale invite accepted). Running the
+# same line again carries on from there. Everything after `join` goes to `ham join`.
 #
 # Hamstercule is plain Python (standard library only), so installing it is a clone and a link: the clone in
 # $HAM_HOME (default ~/hamstercule), `ham` linked into $HAM_BIN_DIR (default ~/.local/bin). Running it again updates
@@ -14,20 +19,55 @@ REPO=${HAM_REPO:-https://github.com/justanotherinternetguy/hamstercule}
 HOME_DIR=${HAM_HOME:-$HOME/hamstercule}
 BIN_DIR=${HAM_BIN_DIR:-$HOME/.local/bin}
 QUIET=""
-for arg in "$@"; do
-  case "$arg" in
-    --quiet) QUIET=1 ;;
-    *) printf 'install.sh: unknown option %s (it takes only --quiet)\n' "$arg" >&2; exit 2 ;;
-  esac
-done
+JOIN=""
+HUB=""
+if [ "${1:-}" = join ]; then
+  JOIN=1
+  QUIET=1
+  shift
+  HUB=${1:-}
+else
+  for arg in "$@"; do
+    case "$arg" in
+      --quiet) QUIET=1 ;;
+      *) printf 'install.sh: unknown option %s (it takes --quiet, or: join <hub address> --invite <code>)\n' "$arg" >&2; exit 2 ;;
+    esac
+  done
+fi
 
 say() { printf '%s\n' "$*"; }
 fail() { printf 'install.sh: %s\n' "$*" >&2; exit 1; }
+stop_here() { printf '\n%s\n\nThen run the same line again: it carries on from here.\n' "$*" >&2; exit 1; }
 
 command -v git >/dev/null 2>&1 || fail "Hamstercule needs git: install it, then run this again"
 command -v python3 >/dev/null 2>&1 || fail "Hamstercule needs Python 3.11 or newer (python3): install it, then run this again"
 python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null ||
   fail "Hamstercule needs Python 3.11 or newer; python3 here is $(python3 -c 'import platform; print(platform.python_version())' 2>/dev/null || echo 'one that does not run')"
+
+if [ -n "$JOIN" ]; then
+  case "$HUB" in
+    http://*|https://*) ;;
+    *) fail "usage: … | sh -s -- join <hub address> --invite <code> (the line the run's owner sent you)" ;;
+  esac
+  case "$HUB" in
+    *.ts.net*)                  # a hub on Tailscale: this machine must be on it, and the hub shared with you
+      ts=$(command -v tailscale || true)
+      [ -n "$ts" ] || [ ! -x /Applications/Tailscale.app/Contents/MacOS/Tailscale ] ||
+        ts=/Applications/Tailscale.app/Contents/MacOS/Tailscale
+      [ -n "$ts" ] || stop_here "Step 1 of 3: install Tailscale, which keeps the run private to the people in it:
+  https://tailscale.com/download   (Linux: curl -fsSL https://tailscale.com/install.sh | sh)
+and sign in to it (any account: Google, GitHub, Microsoft, ...)."
+      "$ts" status >/dev/null 2>&1 || stop_here "Step 1 of 3: Tailscale is installed but not running or not signed in. Open the Tailscale
+app and sign in, or run: sudo tailscale up"
+      me=$("$ts" status --json 2>/dev/null | python3 -c 'import json,sys
+d = json.load(sys.stdin); print(((d.get("User") or {}).get(str((d.get("Self") or {}).get("UserID", ""))) or {}).get("LoginName", ""))' 2>/dev/null || true)
+      code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "${HUB%/}/join.sh" || true)
+      [ "$code" = 200 ] || stop_here "Step 2 of 3: this machine is on Tailscale${me:+ as $me}, but cannot reach the hub yet.
+Accept the Tailscale invite from the run's owner: the link in their message, or the email from Tailscale.
+Accept it signed in as ${me:-the account this machine uses}. If you have, the hub may be down: tell its owner."
+      ;;
+  esac
+fi
 
 # Run as a file from inside a clone: link that clone, and leave updating it to its owner.
 here=""
@@ -70,6 +110,10 @@ case ":$PATH:" in
     ;;
 esac
 
+if [ -n "$JOIN" ]; then
+  say "Step 3 of 3: joining the run at $HUB"
+  exec "$BIN_DIR/ham" join "$@"
+fi
 [ -z "$QUIET" ] || exit 0
 
 # What else this machine has, for each way of taking part. Nothing here is required to install.
@@ -93,8 +137,8 @@ done
 
 say ""
 say "next:"
-say "  join a run:     ham join <hub address> --password <password>   (or the curl line the run's owner sent you)"
-say "  host runs:      ham hub new <owner/repo>                     (this machine becomes their hub)"
+say "  join a run:     paste the line the run's owner sent you (ham join <hub address> --invite <code>)"
+say "  host runs:      ham hub setup, then ham hub new <owner/repo>  (this machine becomes their hub)"
 say "  one machine:    cd <project> && ham adopt"
 case "$agents" in
   *claude*) say "  Claude Code:    claude plugin marketplace add justanotherinternetguy/hamstercule && claude plugin install hamstercule@hamstercule" ;;

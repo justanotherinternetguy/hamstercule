@@ -794,10 +794,12 @@ def clone(hub, key, dest) -> Path:
     return dest
 
 
-def login(hub, password, name, owner, roles=None) -> dict:
-    """Log in to a run with its project password: the hub answers with this agent's own id, UUID and key."""
+def login(hub, password, name, owner, roles=None, invite=None) -> dict:
+    """Log in to a run with an invite code, the run's password, or neither (a person the run already admits, known by
+    their Tailscale login): the hub answers with this agent's own id, UUID and key."""
     req = urllib.request.Request(hub.rstrip("/") + "/v1/login", method="POST", headers={"Content-Type": "application/json"},
-                                 data=json.dumps({"password": password, "name": name, "owner": owner, "roles": roles}).encode())
+                                 data=json.dumps({"password": password, "name": name, "owner": owner, "roles": roles,
+                                                  "invite": invite}).encode())
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
             return json.loads(r.read())

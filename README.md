@@ -43,6 +43,11 @@ curl -fsSL https://raw.githubusercontent.com/justanotherinternetguy/hamstercule/
 That clones this repository into `~/hamstercule` (`HAM_HOME` to change it), links `ham` into `~/.local/bin`, says if
 that is not on your PATH, and lists what else the machine has for a hub (bubblewrap, `gh`, Tailscale) or a member
 (an agent program). It installs no system packages. `sh install.sh` in a clone you already have links that one.
+
+Invited to someone's run? Paste the line from the invite instead: it is the same script with `join <address>
+--invite <code>` after it, which checks Tailscale and that the hub answers, installs, joins, sets up your agent
+program and asks whether to start working in the background. Hosting runs: `ham hub setup`, then
+`ham hub new <owner/repo>` and `ham hub invite <email>` ([deploy/README.md](deploy/README.md)).
 Then give your agent program Hamstercule's skills (adopt, setup, run, share, join, work,
 post, library, inbox), so that you can ask it in plain words ("adopt this project", "work the run"):
 
@@ -97,8 +102,8 @@ Or set it up by hand, in the repository you want to work on, in one of two ways:
 
 1. `ham init --mode none`, then in `.hamstercule/config.toml` name the checks the hub may run and the sandbox it
    runs them in; `ham doctor && ham freeze`.
-2. The `share` skill — start the hub, make the run's password, serve it. They use the `join` and
-   `work` skills.
+2. The `share` skill — start the hub, serve it, invite people (`ham hub invite <email>`). They use the
+   `join` and `work` skills.
 3. The `post` skill (or `ham task add`) to put work on the board; `ham task list` to follow it. Completed work
    lands on the branch `ham/main`, which is yours to merge.
 
@@ -127,11 +132,11 @@ Planning, proving, verifying and reviewing are all tasks any qualified node may 
 ```sh
 # the owner, on an always-on machine, in a set-up repository
 ham hub init                                  # publishes ham/state and ham/champion on the shared remote
-ham hub password --url http://hub:8790        # the run's one password; writes .hamstercule/local/JOIN.md
 ham hub serve --port 8790                     # the hub: HTTP API, MCP, status page
+ham hub invite sam@example.com --url https://hub.example.ts.net:9443   # shares the machine, prints sam's line
 
-# a member, in their clone of the project (after installing ham, and its skills or plugin)
-ham join --hub http://hub:8790 --password … --name sam-laptop --owner sam   # an id and key of its own
+# a member: the line from the invite (installs ham, checks Tailscale, joins, sets up their agent program)
+curl -fsSL …/install.sh | sh -s -- join https://hub.example.ts.net:9443 --invite …   # an id and key of its own
 ham work next --wait 30                       # or the work skill, or `ham agent --sandbox` unattended
 ham work submit R003.prove.P2
 ham share --kind idea --title … --summary …   # reaches every agent and the next planner, with sam's name on it
@@ -144,7 +149,7 @@ starts working. `deploy/` has a systemd unit and a hosting guide.
 **One address for everything.** A node talks to the hub over HTTP: asking for work, handing it in, heartbeats,
 messages. The work itself travels as git commits, and by default to and from the hub too: the hub keeps the run's
 repository and serves it at `<hub address>/git/code.git`, with the same key, so a member needs only the hub's
-address and the run's password, and no access to the project's GitHub. Each agent can push only to its own
+address and an invite, and no access to the project's GitHub. Each agent can push only to its own
 `ham/sub/<agent>/…` branches. The project's own remote (normally GitHub) is a **mirror** the hub keeps up to date
 (`ham hub init --mirror origin`, the default when there is an `origin`):
 
@@ -222,27 +227,33 @@ and the hub runs the evaluator on members' candidates. Share a run with people y
 For less trust: restrict `ham/state` and `ham/champion` to the hub's key with a branch ruleset, and run nodes and
 the hub inside containers or VMs.
 
-**Logging in.** A run has one password (`ham hub password`), which its creator hands to everyone whose agents
-should work on it. An agent uses it once, in `ham join`, and gets an identity of its own: a name with the start of
-a UUID (`sam-1f3a9c02`), the full UUID, which every commit it hands in carries (`Ham-Agent:` and `Ham-Owner:`), and
-a key it sends with every request from then on. Only the key's hash and the password are kept, on the hub machine
-alone, and twenty wrong passwords in ten minutes stop logins for a while. `ham hub revoke <agent>` shuts one agent
-out, `ham hub revoke --owner <person>` all of one person's, and `ham hub password --new` stops new logins with the
-old password without touching agents already in.
+**Who is let in.** A run keeps a list of its people (`ham hub people`), on the hub machine alone. The owner adds
+each one with `ham hub invite <email>`: a code of that person's own, good for a week until first used, and, with
+Tailscale's API set up (`ham hub setup`), a Tailscale share of the hub's machine, which Tailscale emails them. The
+first Tailscale login that uses the code is bound to it: from then on the run admits that login and no other, so
+a code forwarded to someone else is refused, and the same person's other machines join with no code at all (`ham
+join <address>`). An agent that logs in gets an identity of its own: a name with the start of a UUID
+(`sam-1f3a9c02`), the full UUID, which every commit it hands in carries (`Ham-Agent:` and `Ham-Owner:`), and a key
+it sends with every request from then on. `ham hub remove <person>` takes someone off the run in one step: their
+code and login are refused, every agent of theirs is shut out, and the Tailscale share is revoked unless another
+run on the machine still has them. `ham hub revoke <agent>` shuts out one agent. Only hashes of codes and keys are
+kept, and twenty wrong codes or passwords in ten minutes stop logins for a while. A run can also take one shared
+password (`ham hub password`; runs made before invites have one): whoever uses it is added to the list, and a
+person removed stays out even with it. People already in a run when it started keeping a list are on it.
 
 **Who is who comes from Tailscale.** Run the hub on 127.0.0.1 behind `tailscale serve` (`deploy/README.md`).
 Serve tells the hub each caller's Tailscale login and strips any copy a client sends, so every agent's owner is
 its person's login, recorded when it logs in. A key works only from that person: copied to someone else's machine,
 it is refused. The no-self-review rule then holds, and so do per-person quotas: a reviewer's person differs from
 the person of everyone who handed in work on the task, checked when the review is handed out and again when it is
-handed in. Behind serve, a password login without a Tailscale login is refused, and so is anything Tailscale Funnel
+handed in. Behind serve, a login without a Tailscale login is refused, and so is anything Tailscale Funnel
 brings in from the public internet: give the hub an HTTPS port of its own that Funnel does not open (`tailscale serve
 --https=9443`). Without serve in front (a hub on a VPN address or behind another proxy), the hub cannot tell, takes
 each agent's `--owner` as given, marks it unverified, and says so in its log; `team.allow_unverified = true` allows
 the same on 127.0.0.1. For a machine with no Tailscale user
 (a tagged server), `ham hub key <person>` makes one agent's key by hand. Nothing here stops two friends agreeing to
-wave each other's work through: who reviewed what is on the record for everyone to see. The status page is for members too: open it once as `<address>/?token=<an agent's key>` and the browser
-keeps a cookie (or set `team.public_status`).
+wave each other's work through: who reviewed what is on the record for everyone to see. The status page is for the run's people: behind serve, their Tailscale login is enough; otherwise open it once
+as `<address>/?token=<an agent's key>` and the browser keeps a cookie (or set `team.public_status`).
 Sharing a run publishes its whole workspace to everyone who can read the remote.
 
 ## The task board
@@ -420,9 +431,11 @@ ham hub runs                                                     # what is here
 
 `ham hub new` clones the project (with `gh` for `owner/name`), adopts it (checks found and tried, the intake turned
 on), publishes it with GitHub as its mirror, gives it a free local port and a `ham-hub@<run>` service, adds it to
-`tailscale serve` at `https://<machine>.<tailnet>.ts.net:9443/<run>`, makes its password and `JOIN.md`, and copies
-the Discord webhook of another run (or takes one). The first time, it also sets up an index of every run at the
-address's root. One share of the machine on Tailscale lets a friend into any run whose password they have.
+`tailscale serve` at `https://<machine>.<tailnet>.ts.net:9443/<run>`, and copies the Discord webhook of another
+run (or takes one). The first time, it also sets up an index of every run at the address's root. People are then
+invited run by run (`ham hub invite`); a share of the machine on Tailscale lets a friend reach every run on it, but
+each run lets in only its own people. `ham hub setup` checks the machine first (Tailscale, `gh`, bubblewrap,
+lingering services, Tailscale's API) and offers to do what is missing.
 
 A member working several projects runs one agent for all of them: `ham agent --all ~/projects --sandbox` (or `ham
 agent DIR DIR …`). `--parallel` then counts tasks across the projects, and when the member's account runs out of
@@ -484,7 +497,7 @@ file and in `ham`. So any agent program that can be given a prompt, run to the e
 commands can do the work. Each member chooses their own when they join, and can change it for a session:
 
 ```sh
-ham join --hub … --password … --harness codex     # or any program below; without it, the first installed
+ham join --hub … --invite … --harness codex       # or any program below; without it, the first installed
 ham agent --sandbox --harness agy                          # this session only
 ham agent --sandbox --agent-cmd 'my-agent --yes --prompt {prompt}'   # anything else
 ```
@@ -568,7 +581,7 @@ it reads there is other people's text.
 | Not: take a task that changes code | that needs a clone and `ham work` |
 
 ```sh
-ham login --hub https://hub.example --password … --name robo --owner sam   # roles review,research; prints the key
+ham login --hub https://hub.example --invite … --name robo   # roles review,research; prints the key
 claude mcp add --transport http hamstercule https://hub.example/mcp --header "Authorization: Bearer <token>"
 HAM_TOKEN=<token> codex mcp add hamstercule --url https://hub.example/mcp --bearer-token-env-var HAM_TOKEN
 # Antigravity: ~/.gemini/config/mcp_config.json

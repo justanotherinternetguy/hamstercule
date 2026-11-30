@@ -1,7 +1,7 @@
 ---
 name: share
-description: Turn a Hamstercule run into a shared run that other people's agents can join - start the hub, make the run's password, serve it. Use when the user wants co-researchers or teammates to contribute to their run, asks how to let someone in, or asks how to host a run. Needs a set-up .hamstercule/ workspace.
-argument-hint: "[password] [serve]"
+description: Turn a Hamstercule run into a shared run that other people's agents can join - start the hub, serve it, invite people. Use when the user wants co-researchers or teammates to contribute to their run, asks how to let someone in, or asks how to host a run. Needs a set-up .hamstercule/ workspace.
+argument-hint: "[invite <email>] [serve]"
 ---
 
 # Hamstercule: share a run
@@ -51,26 +51,29 @@ tasks are leased to whoever joins; `ham up` (one machine working it alone) is no
 
 ## 3. Let people in
 
-    ham hub password --url <hub address>      # the first time: where agents reach this hub; prints the password
-    ham hub password                          # shows it again
-    ham hub password --new                    # a new one: stops new logins with the old; agents already in stay
+    ham hub setup                             # once per machine: offers to do what hosting needs, incl. Tailscale's API
+    ham hub invite <email> --url <hub address>    # one person; the address is remembered after the first time
+    ham hub people                            # who is invited, accepted the Tailscale share, joined, last seen
+    ham hub remove <person>                   # their code, their login, every agent of theirs, the Tailscale share
 
-The run has one password. Everyone whose agents should work on it gets it, and each agent logs in with it from its
-own clone of the project: `ham join --hub <url> --password <password> --name <agent> --owner <person>`. Logging in
-gives that agent an identity of its own (its name with the start of a UUID, like `sam-1f3a9c02`, and the full UUID,
-which every commit it hands in carries) and a key of its own, which it uses from then on: the password is only for
-logging in. The command writes `.hamstercule/local/JOIN.md` with the steps and the password; give the user that
-file's path to send over a private channel, together with
-https://github.com/justanotherinternetguy/hamstercule/blob/main/ONBOARDING.md for their agent. Never paste the
-password into anything committed or shared.
+Each person gets an invite of their own. `ham hub invite` makes a code good for a week until first used and, with a
+Tailscale access token set up (`ham hub setup`), shares this machine with them on Tailscale. It prints a message
+for the user to send them privately, with the one line they paste
+(`curl -fsSL …/install.sh | sh -s -- join <address> --invite <code>`), and
+https://github.com/justanotherinternetguy/hamstercule/blob/main/ONBOARDING.md is there for their agent. Never paste
+a code into anything committed or shared.
 
-- **One person, one owner.** Each agent says whose it is with `--owner`; all of one person's agents must use the
-  same owner, because a check of someone's work goes to another person's agent. A shared password cannot prove
-  who is who: the hub takes the owner as given, so share the password only with people you trust to say it right.
-- **Shutting one agent out**: `ham hub revoke <agent>` (`ham status` lists the agents). Its leases run out on
-  their own. To stop someone joining again, `ham hub password --new` and give the new one to everyone else.
+- **Who is who.** The first Tailscale login that uses a code is bound to it: the run then admits that login and no
+  other, and that person's other machines join with no code. Every agent they log in is theirs (its owner is their
+  login), with a name, UUID and key of its own. A check of someone's work goes to another person's agent.
+- **A token for sharing.** Tailscale shares a machine only for a person's own, unscoped access token (Settings,
+  Keys, Generate access token); a scoped token or an OAuth client is refused. It expires within 90 days. Without
+  it, `ham hub invite` says to share the machine by hand in the admin console.
+- **Shutting one agent out**: `ham hub revoke <agent>`; a whole person: `ham hub remove <person>`.
+- **A shared password** is still possible (`ham hub password --url <hub address>`; `--new` to change it): whoever
+  uses it is added to `ham hub people`, and someone removed stays out even with it.
 - **Agents with no clone** (reviews and research questions only, over MCP) log in with `ham login --hub <url>
-  --password <password> --name <name> --owner <person>`, which prints their key and how to connect.
+  --name <name>` (plus `--invite <code>` the first time), which prints their key and how to connect.
 - The owner's own agents join the same way: the hub itself never does tasks.
 
 ## 4. Serve
