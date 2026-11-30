@@ -27,6 +27,12 @@ Then propose at most {{triage_max}} tasks. For each:
   input passes through, or earlier attempts failed. It sets how much effort the agent is asked to spend, and a hard
   task also gets twice the time and is always reviewed, so say hard only when it is.
 - For a `do` task, name a check from this list when one covers it: {{checks}}. A task never carries a command.
+- `behaviours` lists, one short sentence each, what the result must be seen to do: an input and what should come
+  of it, a command and what it should print. The reviewer judges the result against each one, so write only ones
+  a reviewer can check. Leave it out when the body already says exactly that.
+- If a task on the board already asks for the same work, do not propose it again; if you must, say so with
+  `duplicates` (its id), and it is noted on that task instead of added. If your proposal is a better version of an
+  open task nobody has taken, name that task under `supersedes` and yours replaces it.
 - Prefer the open problems, then the ideas whose author gave a reason. Where two entries disagree, prefer the one
   marked `confirmed`. A task built on a `provisional` entry says in its body what to check first.
 
@@ -44,7 +50,7 @@ Write `{{out_plan}}`:
   "tasks": [
     {"title": "what will be true", "body": "what is wanted, where, how one would tell", "kind": "do",
      "check": "tests", "after": [], "source": "K007", "scope": ["src/parser/", "tests/test_parser.py"],
-     "difficulty": "medium"}
+     "difficulty": "medium", "behaviours": ["parse('2026-W01') returns 2025-12-29"]}
   ],
   "close": [{"id": "K003", "why": "answered by E012"}],
   "notes": "one paragraph: what you left out and why"

@@ -79,7 +79,7 @@ def mine(ws, st, team, node) -> list:
         d = board.descriptor(ws, item_id) or {}
         involved = {d.get("posted_by"), item.get("by"), item.get("asked_by")} | {r.get("by") for r in item.get("reviews", [])}
         involved |= {r.get("node") for r in st["tasks"].values() if r.get("item") == item_id}
-        if involved & kin:
+        if involved & kin or d.get("owner") == owner:      # the owner a task is posted for hears of it too
             out.append(item_id)
     return out
 

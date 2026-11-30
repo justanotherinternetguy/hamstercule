@@ -34,6 +34,8 @@ their run's creator (`ham join --hub … --password …`). If the run is `done` 
    - `not leased to … any more`: the lease ran out and the task went to someone else. Your work is discarded.
    - If the task needed a decision only a person can make, the prompt file tells you to run `ham work ask`. Tell
      the user the question and go on to the next task.
+   - If the check the hub runs on the task looks wrong (it cannot be met honestly, or it tests something other
+     than what the task asks), the prompt file tells you to run `ham work flag`. Tell the user why and go on.
 5. Go to 1. Give the user a one-line update now and then (`ham status`).
 
 To stop early, `ham work release <task id>` for any task you still hold, so the hub can hand it on at once.

@@ -22,7 +22,7 @@ WEBHOOK = re.compile(r"https://(?:(?:canary|ptb)\.)?discord(?:app)?\.com/api/web
 PROGRESS_MAX = 1200
 # What a team following the run hears besides the agents' own progress: the event, its colour.
 WATCHED = {"leased": 0x95A5A6, "submitted": 0x3498DB, "task_completed": 0x2ECC71, "task_failed": 0xE74C3C,
-           "task_sent_back": 0xE67E22, "task_asked": 0xF1C40F, "champion": 0x9B59B6, "round_closed": 0x1ABC9C,
+           "task_sent_back": 0xE67E22, "task_asked": 0xF1C40F, "task_flagged": 0xF1C40F, "champion": 0x9B59B6, "round_closed": 0x1ABC9C,
            "halted": 0xE74C3C, "done": 0x2ECC71, "shared": 0x5865F2, "ledger_added": 0x16A085,
            "intaken": 0x2ECC71, "joined": 0x95A5A6}
 PROGRESS = 0x5865F2

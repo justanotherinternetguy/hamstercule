@@ -929,9 +929,23 @@ class Node:
             self.drop(tid)
         return reply
 
-    def post(self, title, body="", kind="do", check=None, deps=(), scope=(), difficulty=None) -> dict:
+    def flag(self, tid, reason) -> dict:
+        """Hand a board task back saying its check looks wrong, for a person to look at."""
+        lease = self.cfg["leases"].get(tid)
+        if not lease:
+            raise HamError(f"this node holds no lease on {tid}")
+        reply = self.send("flag", {"task": tid, "lease": lease["lease"], "reason": reason})
+        if reply.get("ok"):
+            self.drop(tid)
+        return reply
+
+    def post(self, title, body="", kind="do", check=None, deps=(), scope=(), difficulty=None, behaviours=(),
+             supersedes=None, duplicates=None) -> dict:
         return self.send("post", {"title": title, "body": body, "kind": kind, "check": check, "deps": list(deps),
-                                  "scope": list(scope), **({"difficulty": difficulty} if difficulty else {})})
+                                  "scope": list(scope), **({"difficulty": difficulty} if difficulty else {}),
+                                  **({"behaviours": list(behaviours)} if behaviours else {}),
+                                  **({"supersedes": supersedes} if supersedes else {}),
+                                  **({"duplicates": duplicates} if duplicates else {})})
 
 
 
@@ -959,6 +973,8 @@ def describe(e) -> str:
         return f"ledger {e.get('id')} ({e.get('what')}, {e.get('how')}): {e.get('statement', '')[:300]}"
     said = {"task_completed": "completed", "task_reviewed": f"reviewed by {who}: {e.get('verdict')}",
             "task_asked": f"is waiting for a person: {who} asked a question (`ham task show {task}`)",
+            "task_flagged": f"is waiting for a person: {who} says its check is wrong (`ham task show {task}`)",
+            "task_superseded": f"was replaced by {e.get('replacement')}",
             "task_answered": "was answered and is open again", "task_canceled": "was cancelled",
             "task_reopened": "was reopened", "task_rereview": "goes back to review: " + str(e.get("why", "")),
             "task_failed": "failed: " + "; ".join(e.get("problems", []))[:300],
