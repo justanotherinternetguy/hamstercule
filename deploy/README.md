@@ -134,7 +134,7 @@ systemctl --user enable --now ham-node@<run>
 
 `--no-background` matters: without it `ham join` offers to start its own background agent (`ham-agent@…`), and
 with `ham-node@<run>` as well, two services would work the same clone. (A run that takes a shared password instead
-of invites: `--password <password>`.) If you said yes to that offer already, you need no `ham-node@` service: the
+of invites: put it in `HAM_PASSWORD` in place of `--invite`.) If you said yes to that offer already, you need no `ham-node@` service: the
 `ham-agent@…` one is the same thing (`ham agent --stop` takes it away).
 
 It takes tasks as they open and runs each as an unattended headless agent of the program the clone joined with (`claude -p`, `codex exec`, `agy -p`, ...). The unit starts it with
