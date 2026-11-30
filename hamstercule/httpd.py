@@ -56,6 +56,15 @@ class TooBig(HamError):
     """A request body over its limit: answered 413."""
 
 
+def roots(hub) -> list:
+    """The first commits of the project's history, so a member can check that their clone is a copy of it. They
+    never change, so they are looked up once."""
+    if getattr(hub, "_roots", None) is None:
+        from .gitio import git
+        hub._roots = git(hub.root, "rev-list", "--max-parents=0", board.MAIN, check=False).split()[:8]
+    return hub._roots
+
+
 def status_json(hub) -> dict:
     ws = hub.ws
     st, team, seen = ws.state(), hub.team(), hub.seen()
@@ -82,6 +91,7 @@ def status_json(hub) -> dict:
                             "last_seen_minutes": (now - seen[n]) // 60 if seen.get(n) else None,
                             **credit.get(n, {})}
                         for n, m in team["members"].items()},
+            "roots": roots(hub),
             "board": board.rows(ws, board.load(ws)),
             "directions": list(ws.directions().values()), "ledger": len(ws.ledger()),
             "library": [{**e, "from": library.author(e), "trust": library.trust(e)}
@@ -607,43 +617,44 @@ def serve(hub, host="127.0.0.1", port=8790, every=None, out=None, trust_headers=
             "can send it and log in as any member. Listen on 127.0.0.1 behind `tailscale serve`, or leave "
             "--trust-tailscale-headers off.")
     server = Server((host, port), make_handler(hub))
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    hub.start_publisher(out)            # requests write files; this thread commits and pushes a moment later
-    from . import discord
-    discord.start(hub, out)             # the run's events to its Discord channel, when it has a webhook
-    hub.inline = False                  # merging, checking and landing board tasks gets a thread of its own:
-
-    def worker():                       # a check can take minutes and no request should wait for it
-        log, seen = hub.ws.p("events.jsonl"), 0
-        while not hub.stop.is_set():
-            try:
-                size = log.stat().st_size if log.exists() else 0    # a command run beside this hub leaves its
-                if hub.work() or size != seen:                      # change in the files: pick it up here
-                    hub.handle([])
-                seen = size
-            except Exception as e:
-                out(f"board work failed: {type(e).__name__}: {e}")
-            with hub.changed:
-                hub.changed.wait(2)
-    hub.spawn(worker)                   # shutdown() stops it before the last publish
-
-    out(f"hub for {hub.ws.cfg['problem']['name'] or hub.root.name}: http://{host}:{server.server_address[1]}/ "
-        f"(clock tick every {every}s)")
-    stop = threading.Event()
-
-    def journal():                      # the log of a service says what happened, as it happens
-        from .hub import log_line
-        seen = hub.events.count()       # the hub's own copy of the log: one in memory, not one per reader
-        while not stop.wait(1) and not hub.stop.is_set():
-            items, seen_now = hub.events.tail(seen)
-            for e in items:
-                line = log_line(e)
-                if line:
-                    out(line)
-            seen = seen_now
-    threading.Thread(target=journal, daemon=True).start()
+    stop, serving = threading.Event(), None
     last = ""
-    try:
+    try:                                # from here on, Ctrl-C or SIGTERM still runs the shutdown below
+        serving = threading.Thread(target=server.serve_forever, daemon=True)
+        serving.start()
+        hub.start_publisher(out)            # requests write files; this thread commits and pushes a moment later
+        from . import discord
+        discord.start(hub, out)             # the run's events to its Discord channel, when it has a webhook
+        hub.inline = False                  # merging, checking and landing board tasks gets a thread of its own:
+
+        def worker():                       # a check can take minutes and no request should wait for it
+            log, seen = hub.ws.p("events.jsonl"), 0
+            while not hub.stop.is_set():
+                try:
+                    size = log.stat().st_size if log.exists() else 0    # a command run beside this hub leaves its
+                    if hub.work() or size != seen:                      # change in the files: pick it up here
+                        hub.handle([])
+                    seen = size
+                except Exception as e:
+                    out(f"board work failed: {type(e).__name__}: {e}")
+                with hub.changed:
+                    hub.changed.wait(2)
+        hub.spawn(worker)                   # shutdown() stops it before the last publish
+
+        out(f"hub for {hub.ws.cfg['problem']['name'] or hub.root.name}: http://{host}:{server.server_address[1]}/ "
+            f"(clock tick every {every}s)")
+
+        def journal():                      # the log of a service says what happened, as it happens
+            from .hub import log_line
+            seen = hub.events.count()       # the hub's own copy of the log: one in memory, not one per reader
+            while not stop.wait(1) and not hub.stop.is_set():
+                items, seen_now = hub.events.tail(seen)
+                for e in items:
+                    line = log_line(e)
+                    if line:
+                        out(line)
+                seen = seen_now
+        threading.Thread(target=journal, daemon=True).start()
         while True:
             try:
                 hub.cycle()
@@ -659,7 +670,8 @@ def serve(hub, host="127.0.0.1", port=8790, every=None, out=None, trust_headers=
         pass
     finally:
         stop.set()
-        server.shutdown()
+        if serving is not None:         # shutdown() waits for serve_forever to return: it must have started
+            server.shutdown()
         server.server_close()
         try:                            # leave nothing unpublished behind: the hub's shutdown stops its threads
             hub.shutdown()              # and publishes last

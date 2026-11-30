@@ -551,8 +551,9 @@ def cmd_hub(args):
             print(f"no runs in {args.root}")
         return 0
     if args.action == "index":
-        print(f"index of {args.root} on http://{args.host}:{args.port}/", flush=True)
-        hubs.serve_index(args.root, args.host, args.port)
+        port = args.port or hubs.INDEX_PORT
+        print(f"index of {args.root} on http://{args.host}:{port}/", flush=True)
+        hubs.serve_index(args.root, args.host, port)
         return 0
     root = find_root(args.C)
     if args.action == "init":
@@ -649,7 +650,7 @@ def cmd_hub(args):
         _term_is_interrupt()            # stopped as a service: the same clean stop as Ctrl-C, state published
         trust = {"trust_headers": True} if args.trust_tailscale_headers else {}
         try:
-            httpd.serve(h, args.host, args.port, args.every, **_kw(httpd.serve, **trust))
+            httpd.serve(h, args.host, args.port or 8790, args.every, **_kw(httpd.serve, **trust))
         except KeyboardInterrupt:       # stopped while it was still starting: nothing to hand over yet
             pass
     elif args.action == "discord":
@@ -1930,7 +1931,7 @@ def main(argv=None) -> int:
                         "stays out of the shell's history")
     p.add_argument("--yes", action="store_true", help="setup: run every missing step without asking")
     p.add_argument("--host", default="127.0.0.1")
-    p.add_argument("--port", type=int, default=8790)
+    p.add_argument("--port", type=int, help="serve: default 8790; index: default 8770")
     p.add_argument("--every", type=int, help="serve: seconds between clock ticks (lease expiry; default 30)")
     p.add_argument("--trust-tailscale-headers", action="store_true",
                    help="serve: the hub is reached only through `tailscale serve`, so the caller's Tailscale login "
