@@ -69,8 +69,9 @@ TOOLS = [
             after={"type": "array", "items": STR}, scope={"type": "array", "items": STR},
             difficulty={"type": "string", "enum": list(board.DIFFICULTY)}, idempotency_key=KEY), "title")),
     ("message_send", "Leave a note on a board task (`to`: its id), or for an owner, `maintainers` or `team`. "
-                     "A note changes no task's state and is visible to the whole team.",
-     need(S(to=STR, text=STR, idempotency_key=KEY), "to", "text")),
+                     "A note changes no task's state and is visible to the whole team. `urgent`: the agent at work "
+                     "on that task should read it now, not after its next tool call.",
+     need(S(to=STR, text=STR, urgent=BOOL, idempotency_key=KEY), "to", "text")),
     ("inbox", "What others have written, since you last looked, in the threads that concern you.", S(peek=BOOL)),
     ("library_share", "Share an idea, a paper, an open problem or a finding with every agent on the run. `summary` "
                       "is a few lines on what it is and why it matters; `text` is the body, any length. The hub "
@@ -357,8 +358,8 @@ def tool_task_post(hub, member, title, body="", kind="do", check=None, after=Non
             "note": "" if r["state"] == "open" else "proposed: a person approves it on the hub machine before anyone is given it"}
 
 
-def tool_message_send(hub, member, to, text):
-    r = _send(hub, member, "message", {"to": to, "text": text})
+def tool_message_send(hub, member, to, text, urgent=False):
+    r = _send(hub, member, "message", {"to": to, "text": text, **({"urgent": True} if urgent else {})})
     return {"id": r["id"], "thread": r["thread"]}
 
 

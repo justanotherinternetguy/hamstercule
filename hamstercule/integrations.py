@@ -8,7 +8,8 @@ here, with the path of this `ham` filled in and the names made unique (`hamsterc
 The hook hands a working agent the notes others left on its task, within a tool call or two. Claude Code, Codex
 and Gemini CLI run a command after each tool call and pass what it prints back to the agent in the same shape
 (`hookSpecificOutput.additionalContext`), so one script serves all three. The other programs read notes when
-their task's instructions tell them to (`ham notes`, `ham check`)."""
+their task's instructions tell them to (`ham notes`, `ham check`). An urgent note can reach a Claude Code agent
+sooner, written into its running session by its node (node.Steer); the hook leaves out the ones it has had."""
 from __future__ import annotations
 
 import json

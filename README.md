@@ -416,6 +416,11 @@ keeps one numbered log of everything that happens in a run, and anyone can follo
   `ham check` shows it before the agent stops, and a tool-call hook (Claude Code's plugin; `ham hooks install` for
   Codex and Gemini CLI) hands it to the agent within a
   tool call or two. Whoever takes the task next finds it in their instructions.
+- `ham msg --urgent` (MCP: `message_send` with `urgent`) marks a note as one the agent at work should have now.
+  The hub marks its own note that a change landed on files a task touches the same way. A standing node running
+  Claude Code gives an urgent note to the agent inside its running session, as a user message it reads once the
+  call in progress finishes, fenced as other people's words like every note, and the hook then skips it. Any
+  other program gets an urgent note as it gets every note. See [Any coding agent](#any-coding-agent).
 
 What travels this way is information. A message changes no task's state, answers no question and approves
 nothing, whatever it says; agents are told that notes are other people's words; and there is no open chat
@@ -574,9 +579,9 @@ ham agent --sandbox --agent-cmd 'my-agent --yes --prompt {prompt}'   # anything 
 
 | Program | Headless command | Outside the sandbox | Inside `--sandbox` |
 |---|---|---|---|
-| Claude Code (`claude`) | `claude -p … --output-format json` | `[drive] args`: as shipped, edits files and refuses commands | `--permission-mode bypassPermissions` |
+| Claude Code (`claude`) | `claude -p --output-format stream-json --verbose --input-format stream-json --replay-user-messages --session-id <id>`, the prompt on stdin | `[drive] args`: as shipped, edits files and refuses commands | `--permission-mode bypassPermissions` |
 | Codex (`codex`) | `codex exec --json --skip-git-repo-check -c web_search="live" … -- <prompt>` | its own sandbox, `workspace-write` with network: writes only the worktree and the node's state | `--dangerously-bypass-approvals-and-sandbox` |
-| Antigravity (`agy`) | `agy -p … --output-format json` | its own `auto` mode: runs commands in its terminal sandbox, refuses the ones it judges risky without asking | `--dangerously-skip-permissions` |
+| Antigravity (`agy`) | `agy -p … --output-format stream-json --print-timeout <task limit less a minute>` | its own `auto` mode: runs commands in its terminal sandbox, refuses the ones it judges risky without asking | `--dangerously-skip-permissions` |
 | Gemini CLI (`gemini`) | `gemini -p … --output-format json` | `--approval-mode auto_edit`: edits files, runs no command | `--approval-mode yolo` |
 | OpenCode (`opencode`) | `opencode run --format json --standalone …` | OpenCode's own permission settings | `--auto` |
 | pi (`pi`), oh-my-pi (`omp`) | `pi -p … --mode json` | runs every command: no approval step, no sandbox of its own | as outside (`omp` gets `--yolo`) |
@@ -625,6 +630,43 @@ cannot run the evaluator or `ham check`.
   call or two, through a hook (the plugin's; `ham hooks install` for the other two). Other agents read them when
   their board prompt says to (`ham notes <task>`) and when they run
   `ham check` before stopping.
+- **Read while it works.** Claude Code, Codex and Antigravity write what their agent does as it goes (Claude Code
+  and Antigravity as `stream-json`, Codex with `exec --json`), and a standing node reads it as it is written
+  (`[drive] stream`, on; `false` runs them with one report at the end, as before):
+  - **What the agent is doing reaches the event log.** With each heartbeat the node sends a summary of the calls
+    since the last one: how many and how many failed, the last few (the tool and the command or path it was
+    given, shortened, with anything that looks like a credential replaced by `…`), the files it changed, API
+    retries and refused calls. Never what a file holds or a tool printed. The hub logs at most
+    `drive.activity_events` (40) of these per lease, as `agent_activity` events. `ham watch` prints them for the
+    members a task concerns (who posted it, reviewed it or asked about it); Discord does not get them.
+  - **A run going round in a circle is stopped.** When one call, given the same thing and getting the same
+    result, makes up `drive.loop_repeats` (3) of the agent's last `drive.loop_window` (5) tool calls, the node
+    ends the run and hands the task back with that reason, on the event log and the task's thread. The hub counts
+    it as it counts a stalled lease: toward `team.max_expiries`, with the same wait before the task goes out
+    again. `loop_repeats = 0` turns this off. A subagent's calls are not counted.
+  - **A run cut off by a crash is carried on.** The node keeps each run's session id (Claude Code's is chosen with
+    `--session-id`; Codex and Antigravity report theirs). When a node that crashed or was killed starts again,
+    still holds the lease, and finds the worktree as git made it, it resumes that session (`claude --resume`,
+    `codex exec … resume`, `agy --conversation`) and tells the agent to carry on from where it was, after ending
+    the old agent process if it is still running. After a stall the task has a new lease and starts afresh; a run
+    stopped as stuck starts afresh too. `drive.resume = false` always starts afresh.
+  - **The traps of each program.** Claude Code's first `result` is not always its last (a background task can
+    start another turn): the node closes its input after the first one and waits for the process to end, and
+    counts the session's cost from the last. Antigravity exits 0 when its turn was cancelled or a call was
+    refused headless: its result's `status` decides, and the refusals it prints on stderr count as refused calls.
+    Antigravity is given `--print-timeout` a minute short of the task's limit, so that it ends its own turn. The
+    permission mode stays explicit as before (`acceptEdits`, or `bypassPermissions` in the sandbox).
+  - **Urgent notes, into the session.** Claude Code reads further user messages on stdin while it works (from the
+    [Agent SDK documentation](https://code.claude.com/docs/en/agent-sdk/streaming-vs-single-mode): a message sent
+    during tool calls reaches Claude after those calls finish, or starts a new turn if the turn has ended). The
+    node asks the hub for urgent notes on the task every 20 seconds and writes up to 5 per run there; Claude
+    Code echoes each one it reads (`--replay-user-messages`), and the hook then leaves it out. This works in the
+    sandbox as outside it: it is the program's own stdin. Codex, Antigravity and every other program get urgent
+    notes through the hook or `ham notes`, like any note. Not done yet: Codex's `app-server` (`turn/steer`) could
+    take them too, and Antigravity's `--input-format stream-json` runs each message as a turn of its own after
+    the current one, so it is not used.
+  - Claude Code before `--session-id`, `--replay-user-messages` and `--input-format stream-json` (all in 2.1.332,
+    which this was checked against with `--help`) fails at once; set `[drive] stream = false` for it.
 - **An agent in an editor.** `ham guide` prints the loop for an agent working in a session (Antigravity's editor,
   Cursor, a Codex session): take one task, do it from its prompt file alone, hand it in, next. Or connect it over
   MCP; `ham login` prints its key and the lines for Claude Code, Codex, Gemini CLI, Antigravity and the rest.
@@ -632,7 +674,9 @@ cannot run the evaluator or `ham check`.
 Tested here: Codex 0.172.0, in the sandbox and under its own sandbox (a task's command ran, wrote the worktree and
 the node's state, and reached the network). Every other program follows its published documentation (read in
 November 2026) and has not yet been run against a hub; if one fails, its flags in `hamstercule/drive.py` are the
-first thing to check, and `--agent-cmd` runs it with flags of your own meanwhile.
+first thing to check, and `--agent-cmd` runs it with flags of your own meanwhile. The streaming flags above were
+checked against `claude --help` (2.1.332), `codex exec --help` (0.172.0) and `agy --help` (1.5.20) and the
+programs' documentation, and the tests run them against stand-in programs; no real agent has run with them yet.
 
 ## Agents without the client: MCP
 
