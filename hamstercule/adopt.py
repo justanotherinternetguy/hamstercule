@@ -15,8 +15,6 @@ import re
 import shlex
 import shutil
 import subprocess
-import tempfile
-import time
 import tomllib
 from pathlib import Path
 
@@ -24,9 +22,16 @@ from . import drive
 from .ws import WS, HamError
 
 DEPS = (".venv", "venv", "node_modules")     # untracked directories a task's checkout needs, linked into it
-STRICT = ("bwrap --ro-bind / / --dev /dev --proc /proc --tmpfs /tmp --tmpfs /home --tmpfs /root {binds}"
-          "--bind {tmp} {tmp} --bind {dir} {dir} --unshare-net --die-with-parent --chdir {dir} sh -c {cmd}")
 TRUSTING = "sh -c {cmd}"
+CHECK_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,39}")
+
+
+def strict(binds="") -> str:
+    """The hub's sandbox for checks, as a [runner] wrap line: the agents' sandbox (drive.confine: the system
+    read-only, /tmp, /run and the home directories empty, no other process in sight), with `binds`, the check's
+    scratch directory and checkout writable, and no network."""
+    return (" ".join(shlex.quote(w) for w in drive.confine()) + " " + binds
+            + "--bind {tmp} {tmp} --bind {dir} {dir} --unshare-net --chdir {dir} sh -c {cmd}")
 
 
 def _git(root, *a) -> str:
@@ -132,13 +137,16 @@ def wrap_for(root, links, checks) -> str:
     home = Path.home()
     paths = {os.path.expanduser(t) for t in drive.TOOLCHAINS if Path(os.path.expanduser(t)).exists()}
     for cmd in checks.values():
-        exe = shlex.split(cmd)[0]
-        if "/" not in exe:
+        try:
+            words = shlex.split(cmd)
+        except ValueError:              # unbalanced quotes: the check itself will say what is wrong with it
+            words = []
+        exe = words[0] if words else ""
+        if exe and "/" not in exe:
             paths |= {str(p) for p in drive.installed(exe)}
     paths |= {str(Path(root) / d) for d in links}
     paths = sorted(p for p in paths if home in Path(p).parents or Path(p) == home)
-    binds = "".join(f"--ro-bind {shlex.quote(p)} {shlex.quote(p)} " for p in paths)
-    return STRICT.replace("{binds}", binds)
+    return strict("".join(f"--ro-bind {shlex.quote(p)} {shlex.quote(p)} " for p in paths))
 
 
 def trial(root, name, cmd, wrap, links, timeout=600) -> dict:
@@ -198,9 +206,13 @@ def adopt(root, name=None, trust=False, extra_checks=None, links=None, out=print
     checks = dict(found["checks"])
     for spec in extra_checks or []:
         k, _, v = spec.partition("=")
+        k, v = k.strip(), v.strip()
         if not k or not v:
             raise HamError(f"--check NAME=COMMAND, not {spec!r}")
-        checks[k.strip()] = v.strip()
+        if not CHECK_NAME.fullmatch(k):
+            raise HamError(f"--check {k!r}: a check's name is letters, digits, - and _ (at most 40), e.g. "
+                           "--check lint='ruff check .'")
+        checks[k] = v
     found["links"] = list(dict.fromkeys([*found["links"], *(links or [])]))
     sandbox = bool(shutil.which("bwrap")) and not trust
     if not shutil.which("bwrap") and not trust:
@@ -218,18 +230,19 @@ def adopt(root, name=None, trust=False, extra_checks=None, links=None, out=print
             kept[k] = cmd
             out(f"  passes ({res.get('seconds', 0)}s)")
             continue
-        plain = trial(root, k, cmd, TRUSTING, found["links"]) if sandbox else res
-        reason = ("fails on the project as it is" if not plain.get("ok") else
-                  "passes outside the sandbox but not inside it (it needs the network, a login or something under "
-                  "the home directory)")
+        # A check that fails in the sandbox is never run again outside it to see why: the project's own files say
+        # what it runs, and a project could fail on purpose to be run unsandboxed. --trust-checks is the choice.
+        reason = ("fails in the sandbox the hub runs checks in: on the project as it is, or for want of the network, "
+                  "a login or something under the home directory" if sandbox else "fails on the project as it is")
         dropped[k] = {"cmd": cmd, "reason": reason, "tail": (res.get("tail") or "")[-600:]}
-        last = [l for l in (plain.get("tail") or res.get("tail") or "").splitlines() if l.strip()][-1:]
-        out(f"  left out: {reason}" + (f" (last line: {last[0][:200]})" if last else ""))
+        last = [l for l in (res.get("tail") or "").splitlines() if l.strip()][-1:]
+        out(f"  left out: {reason}" + (f" (last line: {last[0][:200]})" if last else "")
+            + ("; `ham adopt --trust-checks` runs the checks without a sandbox" if sandbox else ""))
     found.update(kept=kept, dropped=dropped, wrap=wrap)
     engine.init(root, found["name"], "none", "")
     ws = Workspace(root)
     cfg = ws.p("config.toml").read_text()
-    lines = ["[board.checks]"] + [f"{k} = {json.dumps(v)}" for k, v in kept.items()]
+    lines = ["[board.checks]"] + [f"{json.dumps(k)} = {json.dumps(v)}" for k, v in kept.items()]   # TOML strings
     cfg = cfg.replace("# [board.checks]\n", "\n".join(lines) + "\n", 1)
     cfg = cfg.replace("[board]\n", "[board]\nintake = true\n", 1)
     if wrap:
@@ -247,11 +260,7 @@ def adopt(root, name=None, trust=False, extra_checks=None, links=None, out=print
         stack=", ".join(found["stack"]) or "not recognised", readme=f"`{found['readme']}`" if found["readme"] else "none",
         checks="\n".join(lines)))
     Workspace(root).freeze()
-    exclude = Path(_git(root, "rev-parse", "--git-common-dir"))
-    exclude = (exclude if exclude.is_absolute() else root / exclude) / "info" / "exclude"
-    exclude.parent.mkdir(parents=True, exist_ok=True)
-    if f"{WS}/" not in (exclude.read_text() if exclude.exists() else ""):
-        with open(exclude, "a") as f:
-            f.write(f"\n{WS}/\n")
+    from .node import exclude_locally
+    exclude_locally(root, WS)
     found["dirty"] = bool(_git(root, "status", "--porcelain", "--untracked-files=no"))
     return found

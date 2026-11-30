@@ -57,6 +57,8 @@ class Harness:
     note: str = ""                  # said when its agents may not be able to run commands outside the sandbox
     always_runs: bool = False       # it runs commands headless whatever its flags (no approval step of its own)
     env: dict = field(default_factory=dict)         # set for every agent it runs
+    passes: tuple = ()              # host variables it needs inside the sandbox besides the shared ones (ENV_*)
+    custom: bool = False            # a command of the member's own (--agent-cmd), whatever it is named
     # Streaming (`[drive] stream`): `stream` names the format of the JSON lines it writes as it works (see
     # stream.py), `streamed` is its command line for that when `run` is not it already, and `resume` the one that
     # carries on a session (`{session}`) cut off by a crash. With `stdin`, the prompt goes to the program as its
@@ -88,7 +90,7 @@ HARNESSES = {h.name: h for h in (
             runs=("bypassPermissions", "--dangerously-skip-permissions", "--allowedTools", "--allowed-tools"),
             state=("$CLAUDE_CONFIG_DIR|~/.claude",),
             guarded=("settings.json", "settings.local.json", "CLAUDE.md", "hooks", "plugins", "skills", "agents",
-                     "commands", "keybindings.json"),
+                     "commands", "keybindings.json", "local"),     # local/: the program itself, when installed there
             copies=("~/.claude.json",), efforts=CLAUDE_EFFORTS),
     # Codex runs commands in a sandbox of its own, so outside ours it can work unattended as shipped. Inside ours
     # its own cannot nest, and its flag for that case says what it is for: "environments that are externally
@@ -183,6 +185,7 @@ HARNESSES = {h.name: h for h in (
             bypass=("--allow-all", "--no-sandbox"), strip=("--sandbox",),
             runs=("--allow-all", "--yolo", "--allow-all-tools", "--allow-tool"),
             state=("$COPILOT_HOME|~/.copilot",), read=("~/.agents",),
+            passes=("GH_TOKEN", "GITHUB_TOKEN", "GH_HOST", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"),
             guarded=("settings.json", "mcp-config.json", "lsp-config.json", "permissions-config.json", "providers.json",
                      "copilot-instructions.md", "instructions", "agents", "skills", "hooks", "extensions",
                      "installed-plugins"),
@@ -256,7 +259,7 @@ def harness(name=None, cmd=None) -> Harness:
             raise HamError("an agent command needs {prompt} where the task's prompt goes, e.g. "
                            "--agent-cmd 'my-agent --yes --prompt {prompt}'")
         return Harness(name or "custom", words[0], os.environ.get("HAM_FAMILY") or Path(words[0]).name,
-                       args=tuple(words[1:]), runs=("{prompt}",),
+                       args=tuple(words[1:]), runs=("{prompt}",), custom=True,
                        note="a command of your own runs exactly as given: whether it can run commands unattended "
                             "is up to its flags")
     name = (name or "claude").lower()
@@ -274,10 +277,10 @@ def flags(ws, h: Harness) -> tuple[list, list]:
     """The program to start and its flags outside the sandbox. A run's config.toml may set them: `[drive]
     claude` and `args` for Claude Code, as before, and `[drive.<program>] exe` and `args` for the others."""
     cfg = ws.cfg["drive"]
+    if h.custom:                                # a command of the member's own: exactly as they gave it, whatever
+        return [h.exe], list(h.args)            # it is named (`--harness codex --agent-cmd ...` too)
     if h.name == "claude":
         exe, args = cfg.get("claude", h.exe), cfg.get("args", list(h.args))
-    elif h.name not in HARNESSES:                # a command of the member's own: exactly as they gave it
-        return [h.exe], list(h.args)
     else:
         mine = cfg.get(h.name) if isinstance(cfg.get(h.name), dict) else {}
         exe, args = mine.get("exe", h.exe), mine.get("args", list(h.args))
@@ -323,31 +326,52 @@ def expand(spec) -> list:
     return out[:1]
 
 
+def hidden(home=None) -> list:
+    """The directories a sandbox shows empty: every home directory on the machine (other people's and root's
+    too, wherever /home really is) and this user's own, when it lies elsewhere."""
+    home = Path(home or Path.home())
+    out = [Path(os.path.realpath(d)) for d in ("/home", "/root") if os.path.isdir(d)]
+    return [*dict.fromkeys(out), *([] if any(home == d or d in home.parents for d in out) else [home])]
+
+
+def too_wide(p, home=None) -> bool:
+    """Would mounting `p` show more of a home directory than a program needs: a home directory itself, what holds
+    one, or a directory that holds everyone's logins and settings side by side (~/.local, ~/.config, ~/.cache)?"""
+    home, p = Path(home or Path.home()), Path(p)
+    roots = hidden(home)
+    return (p in roots or p in home.parents or p == home or any(p.parent == r for r in roots if r != home)
+            or p in {home / ".local", home / ".local" / "share", home / ".local" / "state", home / ".config",
+                     home / ".cache"})
+
+
 def installed(exe) -> list:
-    """What a sandboxed agent must be able to read to start a program installed under the home directory: the
+    """What a sandboxed agent must be able to read to start a program installed under a home directory: the
     directory it is found in, the package it belongs to, and the interpreter a script of it starts with (an
-    npm-installed CLI under nvm, a uv tool, a native install under ~/.local/share)."""
+    npm-installed CLI under nvm, a uv tool, a native install under ~/.local/share). Never a whole home directory
+    or ~/.local: only what the program and its interpreter are in."""
     home = Path.home()
     found = shutil.which(exe) if exe else None
     if not found:
         return []
     out = set()
     first, real = Path(found), Path(found).resolve()
+    roots = hidden(home)
 
     def keep(p):
-        if p and home in Path(p).parents:
-            out.add(Path(p))
+        p = Path(p)
+        if p.is_absolute() and any(r in p.parents for r in roots) and not too_wide(p, home):
+            out.add(p)
 
     keep(first.parent)
     keep(real.parent)
     for d in real.parents:                      # the package or environment the program belongs to
-        if home not in d.parents:
+        if not any(r in d.parents for r in roots):
             break
         if (d / "package.json").exists() or (d / "pyvenv.cfg").exists() or (d / "Cargo.toml").exists():
             keep(d)
             cfg = d / "pyvenv.cfg"
             if cfg.exists():                    # a virtual environment's interpreter lives elsewhere
-                for line in cfg.read_text().splitlines():
+                for line in cfg.read_text(errors="replace").splitlines():
                     if line.split("=")[0].strip() == "home":
                         keep(Path(line.split("=", 1)[1].strip()).parent)
             if (d / "package.json").exists():
@@ -359,21 +383,77 @@ def installed(exe) -> list:
         head = ""
     if head.startswith("#!"):                   # a script: the interpreter it names, wherever that is
         words = head[2:].split()
-        interp = words[1] if words and Path(words[0]).name == "env" and len(words) > 1 else (words[0] if words else "")
-        if interp:
-            path = shutil.which(interp) or interp
+        if words and Path(words[0]).name == "env":      # `env node`, `env -S deno run`, `env FOO=1 python3`
+            words = [w for w in words[1:] if not w.startswith("-") and "=" not in w]
+        interp = words[0] if words else ""
+        path = shutil.which(interp) if interp else None     # never a name looked up in the current directory
+        if path and Path(path).is_absolute():
             keep(Path(path).parent)
-            keep(Path(path).resolve().parent.parent)
+            where = Path(path).resolve()
+            keep(where.parent)
+            if where.parent.name == "bin":      # an interpreter's installation: its bin/ and the lib/ beside it
+                keep(where.parent.parent)
     return sorted(out)
 
 
+# /run holds the sockets of the machine's daemons (the session bus, systemd, an SSH agent, docker), and a read-only
+# mount does not stop a program connecting to one: a sandbox shows it empty, except what name resolution and a
+# NixOS system need to work at all.
+RUN_KEEP = ("/run/systemd/resolve", "/run/current-system", "/run/booted-system", "/run/wrappers",
+            "/run/opengl-driver", "/run/opengl-driver-32")
+SHARED = ("/home/linuxbrew/.linuxbrew",)        # programs installed for everyone under /home
+
+
+def confine(home=None) -> list:
+    """The start of every bubblewrap command here, the agents' sandbox and the hub's checks' alike: the system
+    read-only; /tmp, /run and every home directory empty; its own process numbers (it sees and can signal none of
+    the machine's other processes), shared memory, host name and terminal session; and it ends with its parent."""
+    out = ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--unshare-pid", "--unshare-ipc", "--unshare-uts",
+           "--new-session", "--die-with-parent", "--proc", "/proc", "--tmpfs", "/tmp", "--tmpfs", "/run"]
+    if os.path.isdir("/var/run") and not os.path.islink("/var/run"):    # mostly a link to /run, emptied with it
+        out += ["--tmpfs", "/var/run"]
+    resolv = os.path.realpath("/etc/resolv.conf")       # systemd-resolved: /etc/resolv.conf is a link into /run
+    for path in dict.fromkeys([*RUN_KEEP, *([os.path.dirname(resolv)] if resolv.startswith("/run/") else [])]):
+        if os.path.exists(path):
+            out += ["--ro-bind", path, path]
+    for d in hidden(home):
+        out += ["--tmpfs", str(d)]
+    for path in SHARED:
+        if os.path.isdir(path):
+            out += ["--ro-bind", path, path]
+    return out
+
+
+def scripts_in(state, skip=(), depth=4, budget=5000, most=300) -> list:
+    """What a later session of the program may run from its own directory: scripts and executables, at any depth
+    up to `depth`, looking at no more than `budget` entries (a directory of transcripts is not walked to its end)
+    and naming at most `most`. Guarded names (`skip`) are read-only already; node_modules is not walked."""
+    out, todo, seen = [], [(Path(state), 0)], 0
+    while todo and seen < budget and len(out) < most:
+        d, level = todo.pop()
+        try:
+            entries = list(os.scandir(d))
+        except OSError:
+            continue
+        for e in entries:
+            seen += 1
+            if level == 0 and e.name in skip or e.is_symlink():
+                continue
+            if e.is_dir(follow_symlinks=False):
+                if level + 1 < depth and e.name not in ("node_modules", ".git"):
+                    todo.append((Path(e.path), level + 1))
+            elif e.is_file(follow_symlinks=False) and (Path(e.name).suffix in SCRIPTS or os.access(e.path, os.X_OK)):
+                out.append(Path(e.path))
+    return out[:most]
+
+
 def sandbox(cwd, read=(), write=(), pins=(), config=None, h: Harness | None = None, cache=None) -> list:
-    """The command prefix that runs an agent inside bubblewrap. The system is read-only, the home directory and
-    /tmp are empty, the network is as it is. Readable besides: `read`. Writable: `cwd` (the task's worktree) and
-    `write`. `pins` stay read-only inside what is writable. The agent program's own directories are writable,
-    because it keeps its login and its transcripts there, except for the parts a later session would load or
-    run (and any script in them), which are made empty first where they are missing; a file it rewrites as it
-    runs is a private copy at `config`.
+    """The command prefix that runs an agent inside bubblewrap (see `confine`: the system read-only, /tmp, /run and
+    the home directories empty, no other process in sight), the network as it is. Readable besides: `read`.
+    Writable: `cwd` (the task's worktree) and `write`. `pins` stay read-only inside what is writable. The agent
+    program's own directories are writable, because it keeps its login and its transcripts there, except for
+    the parts a later session would load or run (and any script in them), which are made empty first where they
+    are missing; a file it rewrites as it runs is a private copy at `config`.
     What this does not keep in: whatever the agent can read (the clone, the node's token, its own login) can
     leave over the network, and it can still write transcripts and new files into its program's directory."""
     if not shutil.which("bwrap"):
@@ -382,11 +462,11 @@ def sandbox(cwd, read=(), write=(), pins=(), config=None, h: Harness | None = No
     home = Path.home()
     ro = lambda path: ["--ro-bind", str(path), str(path)] if Path(path).exists() else []
     rw = lambda path: ["--bind", str(path), str(path)] if Path(path).exists() else []
-    out = ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp", "--tmpfs", str(home)]
+    out = confine(home)
     if cache:                           # caches first: the toolchains under ~/.cache are mounted inside them
         for spec in CACHES:
             mine = Path(cache) / Path(spec).name.lstrip(".")
-            for p in (Path(cache), mine):   # in var/, which an earlier agent could write: a link left there would
+            for p in (Path(cache), mine):   # where an earlier agent may have written: a link left there would
                 if p.is_symlink() or p.exists() and not p.is_dir():     # mount what it points at, writable
                     p.unlink()
             mine.mkdir(parents=True, exist_ok=True)
@@ -398,33 +478,38 @@ def sandbox(cwd, read=(), write=(), pins=(), config=None, h: Harness | None = No
     for spec in h.read:
         for path in expand(spec):
             out += ro(path)
-    for spec in h.state:
-        for state in expand(spec):
-            out += rw(state)
-            for name in h.guarded:
-                if state.is_dir():
-                    hold(state / name)
-                out += ro(state / name)
-            if state.is_dir():                  # a script there is something a hook of a later session may run
-                for f in state.iterdir():
-                    if f.is_file() and (f.suffix in SCRIPTS or os.access(f, os.X_OK)):
-                        out += ro(f)
+    states = [state for spec in h.state for state in expand(spec)]
+    for state in states:
+        out += rw(state)
+        for name in h.guarded:
+            if state.is_dir():
+                hold(state / name)
+            out += ro(state / name)
+        if state.is_dir():                      # a script there is something a hook of a later session may run
+            for f in scripts_in(state, h.guarded):
+                out += ro(f)
     if config and h.copies:
         top = Path(os.path.expanduser(h.copies[0]))
-        if top.exists():                # the copy is in var/, where an agent could have left a link by its name
-            Path(config).unlink(missing_ok=True)
-            with os.fdopen(os.open(config, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), "wb") as f:
-                f.write(top.read_bytes())
-            out += ["--bind", str(config), str(top)]
+        # Always a private copy, the program's own file or none: without one, an agent could create the file in
+        # the program's writable directory, and a later session outside the sandbox would load it.
+        data = top.read_bytes() if top.is_file() else b"{}" if top.suffix == ".json" else b""
+        if not os.path.lexists(top) and any(top.parent == s or s in top.parents for s in states if s.is_dir()):
+            hold(top)                   # the place to mount on, in a directory of the host's: an empty one
+        Path(config).unlink(missing_ok=True)    # where an agent could have left a link by its name
+        with os.fdopen(os.open(config, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), "wb") as f:
+            f.write(data)
+        out += ["--bind", str(config), str(top)]
     for path in [cwd, *write]:
         out += rw(path)
     for path in pins:
         out += ro(path)
-    return [*out, "--die-with-parent", "--chdir", str(cwd)]
+    return [*out, "--chdir", str(cwd)]
 
 
 DIRS = {"hooks", "plugins", "skills", "agents", "rules", "prompts", "commands", "extensions", "memories", "cron",
-        "specs", "bin", "themes", "modes"}     # guarded names that are directories in every program that has them
+        "specs", "bin", "themes", "modes", "instructions", "installed-plugins", "droids", "hermes-agent"}
+# guarded names that are directories in every program that has them; `config` (Antigravity, Gemini CLI) is not
+# among them: which kind of thing it is there is not known here, so a missing one is left missing
 
 
 def hold(path):
@@ -448,6 +533,42 @@ def hold(path):
         pass
 
 
+# What of the node's environment a sandboxed agent is given: what any program needs to run (its path, its home,
+# its language, a proxy and the certificates to reach the network), the node's own HAM_* settings, and what the
+# agent programs read their provider logins and settings from. Nothing else: not the session bus, the SSH agent,
+# the runtime directory or whatever other secrets the member's shell holds.
+ENV_NAMES = {"PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LANGUAGE", "TERM", "COLORTERM", "NO_COLOR",
+             "FORCE_COLOR", "TZ", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "ALL_PROXY", "http_proxy", "https_proxy",
+             "no_proxy", "all_proxy", "SSL_CERT_FILE", "SSL_CERT_DIR", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE",
+             "NODE_EXTRA_CA_CERTS", "GIT_SSL_CAINFO", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME",
+             "XDG_STATE_HOME", "XDG_CONFIG_DIRS", "XDG_DATA_DIRS", "NVM_DIR", "NVM_BIN", "NVM_INC", "PYENV_ROOT",
+             "PYENV_VERSION", "BUN_INSTALL", "DENO_DIR", "DENO_INSTALL", "CARGO_HOME", "RUSTUP_HOME", "GOPATH",
+             "GOROOT", "VOLTA_HOME", "PNPM_HOME", "PLAYWRIGHT_BROWSERS_PATH", "API_TIMEOUT_MS", "MAX_THINKING_TOKENS",
+             "MAX_MCP_OUTPUT_TOKENS", "USE_BUILTIN_RIPGREP", "RUST_LOG", "CLOUD_ML_REGION"}
+ENV_PREFIXES = ("LC_", "HAM_", "ANTHROPIC_", "CLAUDE_", "OPENAI_", "CODEX_", "AZURE_", "GEMINI_", "GOOGLE_",
+                "CLOUDSDK_", "VERTEX_", "AWS_", "OPENROUTER_", "GROQ_", "MISTRAL_", "DEEPSEEK_", "XAI_", "TOGETHER_",
+                "FIREWORKS_", "CEREBRAS_", "OLLAMA_", "LITELLM_", "DASHSCOPE_", "MOONSHOT_", "NOUS_", "OPENCODE_",
+                "PI_", "OMP_", "HERMES_", "CURSOR_", "COPILOT_", "QWEN_", "FACTORY_", "DROID_", "KIMI_", "GOOSE_",
+                "AMP_", "CRUSH_", "DISABLE_", "MCP_", "BASH_DEFAULT_", "BASH_MAX_")
+
+
+def agent_env(h: Harness, root, sandboxed=False) -> dict:
+    """The environment an agent runs in. Outside the sandbox it is the node's own, as it always was: the agent can
+    read everything this user can anyway (the SSH agent's socket, the session bus), so taking variables away would
+    hide nothing, and would break what a member's own setup gives it. Inside, only what `ENV_*` name, what the
+    program itself needs (`passes`, the variables its directories are named by), and what $HAM_AGENT_ENV names
+    (`NAME` or `PREFIX_*`, separated by spaces or commas) for a program or a tool not known here."""
+    env = dict(os.environ)
+    if sandboxed:
+        extra = [w for w in re.split(r"[\s,]+", os.environ.get("HAM_AGENT_ENV", "")) if w]
+        names = ENV_NAMES | set(h.passes) | {a[1:] for spec in h.state + h.read for a in spec.split("|")
+                                            if a.startswith("$")} | {w for w in extra if not w.endswith("*")}
+        prefixes = ENV_PREFIXES + tuple(w[:-1] for w in extra if w.endswith("*") and len(w) > 1)
+        env = {k: v for k, v in env.items() if k in names or k.startswith(prefixes)}
+        env["TMPDIR"] = "/tmp"          # the sandbox's own; the node's may be a directory it cannot see
+    return {**env, **h.env, "HAM_ROOT": str(root)}      # `ham` finds the task from anywhere
+
+
 def mcp_commands(h: Harness) -> list:
     """The programs a Claude Code session starts as MCP servers: a sandboxed agent must be able to start them."""
     if h.name != "claude":
@@ -465,8 +586,9 @@ def mcp_commands(h: Harness) -> list:
 def command(h: Harness, base, args, prompt, model=None, effort=None, write=(), line=None, values=None) -> list:
     """The whole command line that runs one task headless. `line` is the program's command line to use (`run`
     unless said), and `values` fills its other places (`{session}`, `{timeout}`)."""
-    if h.name not in HARNESSES:     # a command of the member's own: the words as given, with the prompt put in
-        words = [w.replace("{prompt}", prompt).replace("{model}", model or "") for w in args]
+    if h.custom:                    # a command of the member's own: the words as given, with the prompt put in, in
+        put = {"{prompt}": prompt, "{model}": model or ""}      # one pass: a prompt that says `{model}` stays as it is
+        words = [re.sub(r"\{prompt\}|\{model\}", lambda m: put[m.group()], w) for w in args]
         return [*base, *(w for w in words if w)]
     fill = lambda spec, value: [w.replace("{}", str(value)) for w in spec] if spec and value else []
     flags = [*args, *(x for d in write if h.add_dir for x in (h.add_dir, str(d))),
@@ -490,14 +612,51 @@ def task_model(h: Harness, task) -> tuple[str | None, str | None]:
     return model, effort
 
 
+def strip(args, h: Harness) -> list:
+    """The member's flags without those the sandbox replaces: each of `h.strip` with its value (`--flag value` or
+    `--flag=value`), and each `-c key=value` of the program's own sandbox."""
+    args, out, i = list(args), [], 0
+    while i < len(args):
+        w = str(args[i])
+        if w in h.strip:
+            i += 2
+        elif any(w.startswith(f + "=") for f in h.strip if f.startswith("--")):
+            i += 1
+        elif w == "-c" and i + 1 < len(args) and any(str(args[i + 1]).startswith(u) for u in h.unset):
+            i += 2
+        else:
+            out.append(args[i])
+            i += 1
+    return out
+
+
+def units(words) -> list:
+    """Flags as they go together: a flag with the values after it (`--sandbox disabled`) is one."""
+    out = []
+    for w in map(str, words):
+        if w.startswith("-") or not out:
+            out.append([w])
+        else:
+            out[-1].append(w)
+    return out
+
+
+def bypassing(args, h: Harness) -> list:
+    """The bypass flags still to add to `args`: each flag with its value, unless that same pair is there already
+    (a value that happens to be among the member's words is no reason to leave its flag out)."""
+    have = units(args)
+    return [w for u in units(h.bypass) if u not in have for w in u]
+
+
 STEER_MAX = 5           # notes given to one running agent; any more reach it the ordinary way, after a tool call
 
 
 def run_task(ws, task, logs=None, box=None, stop=None, h: Harness | None = None, write=(), activity=None, steer=None,
              resume=None, started=None) -> str:
     """Run one task as a headless agent. Its log (what the agent said, turns, usage, refused calls) goes to
-    `logs`, or to the workspace's own logs/. With `box` ({"read": [...], "write": [...]}) it runs inside the
-    sandbox and with no permission prompts: the sandbox is the limit. `write` is where else, outside the
+    `logs`, or to the workspace's own logs/. With `box` ({"read": [...], "write": [...], "host": dir}) it runs
+    inside the sandbox and with no permission prompts: the sandbox is the limit; `host` is a directory of the
+    node's that no agent can write, for the caches and config copies it mounts. `write` is where else, outside the
     sandbox, an agent program that confines itself may write. `stop` is an event: once it is set the agent is
     ended, because nobody is waiting for its work any more.
     A program that streams what it does (`[drive] stream`, on as shipped) is read while it works. `activity` (a
@@ -508,25 +667,22 @@ def run_task(ws, task, logs=None, box=None, stop=None, h: Harness | None = None,
     urgent notes to give it now as [(ids, text)], and `delivered(ids)`, called once the program has read them."""
     h = h or HARNESSES["claude"]
     cfg = ws.cfg["drive"]
-    streaming = bool(h.stream) and h.name in HARNESSES and cfg.get("stream", True) is not False
+    streaming = bool(h.stream) and not h.custom and cfg.get("stream", True) is not False
     base, args, copy = *flags(ws, h), None
     if box is not None:
-        for flag in h.strip:
-            while flag in args:
-                i = args.index(flag)
-                del args[i:i + 2]
-        for i in reversed(range(len(args) - 1)):
-            if args[i] == "-c" and any(str(args[i + 1]).startswith(u) for u in h.unset):
-                del args[i:i + 2]
+        args = strip(args, h)
         seen = [p for exe in (base[0], "rsrc", "yt-dlp", "deno", "ham", *mcp_commands(h)) for p in installed(exe)]
         # The node runs git in this worktree afterwards, outside the sandbox: what tells git where its
         # repository and hooks are must not be the agent's to rewrite.
         pins = [g for g in [ws.root / ".git", *ws.p("trees").glob("*/.git")] if g.exists()]
-        if box.get("write") and h.copies:       # this agent's own copy of the config, gone when it is done
-            copy = Path(box["write"][0]) / f"{h.name}.{task['id']}.{task['attempt']}.json"
-        cache = Path(box["write"][0]) / "home-cache" if box.get("write") else None
+        # This agent's own copy of the config (gone when it is done) and the node's caches live where no agent
+        # can write (`host`): there, nothing an agent leaves can swap them for a link before the next one starts.
+        keep = box.get("host") or (box["write"][0] if box.get("write") else None)
+        if keep and h.copies:
+            copy = Path(keep) / f"{h.name}.{task['id']}.{task['attempt']}.json"
+        cache = Path(keep) / "home-cache" if keep else None
         base = [*sandbox(ws.root, [*box.get("read", []), *seen], box.get("write", []), pins, copy, h, cache), *base]
-        args += [f for f in h.bypass if f not in args]
+        args += bypassing(args, h)
         write = ()
     model, effort = task_model(h, task)
     resumed = bool(streaming and resume and h.resume)
@@ -547,9 +703,7 @@ def run_task(ws, task, logs=None, box=None, stop=None, h: Harness | None = None,
         # open long after the agent is done, and a long report would sit in memory as it came. A streaming one is
         # read back from its file as it grows.
         with open(log, "x+b") as fo, open(errs, "x+b") as fe, open(log, "rb") as tail:
-            p = subprocess.Popen(cmd, cwd=ws.root, stdout=fo, stderr=fe,
-                                 env={**os.environ, **h.env, "HAM_ROOT": str(ws.root)},   # `ham` finds the task
-                                                                                          # from anywhere
+            p = subprocess.Popen(cmd, cwd=ws.root, stdout=fo, stderr=fe, env=agent_env(h, ws.root, box is not None),
                                  stdin=subprocess.PIPE if piped else subprocess.DEVNULL,  # otherwise nothing to read:
                                                                                 # do not make the agent wait for it
                                  start_new_session=True)        # its own group: ending it ends what it started
@@ -592,7 +746,7 @@ def run_task(ws, task, logs=None, box=None, stop=None, h: Harness | None = None,
             finally:          # however the watching ends, the agent and whatever it left running end too
                 with contextlib.suppress(OSError):
                     os.killpg(p.pid, signal.SIGKILL)
-            p.wait()
+                p.wait()
             if feed:
                 feed.close()
             if reader is not None:
@@ -604,13 +758,14 @@ def run_task(ws, task, logs=None, box=None, stop=None, h: Harness | None = None,
                 fo.seek(0)
                 fe.seek(0)
                 out, err = fo.read().decode(errors="replace"), fe.read().decode(errors="replace")
-                limited = usage_limit(out, err, p.returncode)
-                denied = list(dict.fromkeys(denials(out) + soft_denials(err)))
+                evs = events(out)               # read once: the checks below all look at the same report
+                limited = usage_limit(evs if evs else out, err, p.returncode)
+                denied = list(dict.fromkeys(denials(evs) + soft_denials(err)))
                 # Antigravity exits 0 when its turn did not succeed too (cancelled, interrupted, a call refused
                 # headless): its result's status says how the turn ended.
                 status = str(reader.status or "") if reader is not None and h.stream == "agy" else ""
                 ok = p.returncode == 0 and (not status or status.upper() == "SUCCESS")
-                note = ("ok" if ok else f"exit {p.returncode}" if p.returncode else f"ended {status}") + usage(out)
+                note = ("ok" if ok else f"exit {p.returncode}" if p.returncode else f"ended {status}") + usage(evs)
                 if denied:
                     note += "; refused: " + "; ".join(denied[:5]) + (" …" if len(denied) > 5 else "")
     except OSError as e:
@@ -685,7 +840,7 @@ def first_words(h, task) -> str:
     details come last, the file's path among them. A command of the member's own (its words may be a shell line)
     and a very long prompt get the one-line pointer to the file."""
     path = task.get("prompt_file")
-    if h.name not in HARNESSES or not path:
+    if h.custom or not path:
         return task["prompt"]
     try:
         text = Path(path).read_text()
@@ -739,25 +894,39 @@ LIMIT = re.compile(r"usage limit|hit your (usage )?limit|out of (usage|credits)|
 
 def usage_limit(out, err, code, now=None) -> dict | None:
     """Did the agent stop because its account ran out of usage? Only a run that failed is asked, so a task that
-    is about rate limits is not mistaken for one. Returns when to try again: the reset time the program gave
-    (Claude Code reports `usage limit reached|<unix time>`), or half an hour from now."""
+    is about rate limits is not mistaken for one, and only where a program says how it ended: its stderr and its
+    final, result and error reports, never the transcript of its work (code that mentions "quota exceeded").
+    Returns when to try again: the reset time the program gave (Claude Code reports `usage limit reached|<unix
+    time>`, in seconds or milliseconds), or half an hour from now; never more than LIMIT_WAIT away."""
     now = now or time.time()
+    evs = events(out)
     failed = code != 0
-    for e in events(out)[-1:]:          # the last report of the run says how it ended
+    for e in evs[-1:]:                  # the last report of the run says how it ended
         failed = failed or bool(e.get("is_error") or str(e.get("status", "")).lower() == "error"
-                                or e.get("stopReason") == "error" or (e.get("metadata") or {}).get("status") == "error")
+                                or e.get("stopReason") == "error" or e.get("type") in ("turn.failed", "error")
+                                or isinstance(e.get("metadata"), dict) and e["metadata"].get("status") == "error")
     if not failed:
         return None
-    text = f"{out or ''}\n{err or ''}"
+    said = [e for e in evs if e.get("type") in ("result", "error", "turn.failed") or e.get("is_error")
+            or "error" in e or e is evs[-1]]
+    tail = "" if evs or not isinstance(out, str) else out[-2000:]     # a program that writes no JSON: its last words
+    text = "\n".join([err or "", tail, *(json.dumps(e)[-4000:] for e in said[-5:])])
     if not LIMIT.search(text):
         return None
-    m = re.search(r"limit[^|\n]{0,40}\|(\d{10})", text)
-    until = int(m.group(1)) if m and int(m.group(1)) > now else int(now + 1800)
+    m = re.search(r"limit[^|\n]{0,40}\|(\d{13}|\d{10})\b", text, re.I)
+    until = int(m.group(1)) / (1000 if len(m.group(1)) == 13 else 1) if m else 0
+    until = int(min(until, now + LIMIT_WAIT)) if until > now else int(now + 1800)
     return {"until": until, "say": "taking no task until " + time.strftime("%H:%M", time.localtime(until))}
 
 
+LIMIT_WAIT = 6 * 3600       # seconds: the longest a reset time a program reports is believed
+
+
 def events(stdout) -> list:
-    """An agent's report as a list of JSON objects: one object, an array of them (Qwen Code), or one per line."""
+    """An agent's report as a list of JSON objects: one object, an array of them (Qwen Code), or one per line.
+    A list is taken as read already."""
+    if isinstance(stdout, list):
+        return stdout
     try:
         d = json.loads(stdout)
         return [d] if isinstance(d, dict) else [e for e in d if isinstance(e, dict)] if isinstance(d, list) else []
@@ -851,13 +1020,18 @@ def soft_denials(stderr) -> list:
     """Calls Antigravity refused headless without asking. It goes on and exits 0, and says so only on stderr, one
     line each ("... required approval that headless mode cannot prompt for, so ... auto-denied ..."; the wording
     is from agy 1.5's own program text, not its documentation)."""
-    return [" ".join(line.split())[:200] for line in (stderr or "").splitlines() if SOFT_DENIED.search(line)][:50]
+    return [stream.redact(line)[:200] for line in (stderr or "").splitlines() if SOFT_DENIED.search(line)][:50]
 
 
 def called(d) -> str:
-    """One refused call as a short line: the tool and the command, path or address it was given."""
+    """One refused call as a short line: the tool and the command, path or address it was given, with what looks
+    like a credential taken out (the line goes to the hub, on the task's thread)."""
+    return stream.redact(_called(d))[:200]
+
+
+def _called(d) -> str:
     if not isinstance(d, dict):
-        return str(d)[:200]
+        return str(d)[:1000]
     name = next((str(d[k]) for k in ("tool_name", "tool", "name", "action", "step_type") if d.get(k)), "")
     for holder in (d, d.get("tool_input"), d.get("input"), d.get("tool_info"), d.get("args"), d.get("arguments"),
                    d.get("parameters")):
@@ -873,5 +1047,5 @@ def called(d) -> str:
             if v:
                 v = " ".join(map(str, v)) if isinstance(v, list) else str(v)
                 v = " ".join(v.split())
-                return (f"{name}: {v}" if name and name != v else v)[:200]
-    return name[:200] or json.dumps(d, sort_keys=True)[:200]
+                return (f"{name}: {v}" if name and name != v else v)[:1000]
+    return name[:1000] or json.dumps(d, sort_keys=True)[:1000]

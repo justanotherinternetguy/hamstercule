@@ -24,16 +24,26 @@ NAMED = ("command", "cmd", "CommandLine", "file_path", "notebook_path", "path", 
          "pattern", "url", "Url", "query", "Query", "description", "subagent_type", "skill")
 EDITS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}          # Claude Code's tools that change a file
 SECRET = re.compile(r"(?i)((?<![a-z0-9])(?:token|api[_-]?key|apikey|key|secret|password|passwd|pwd|auth|authorization)[\"']?\s*"
-                    r"[=:]\s*[\"']?(?:bearer\s+|basic\s+)?|\b(?:bearer|basic)\s+)[^\s\"'&]{6,}"
+                    r"[=:]\s*[\"']?(?:bearer\s+|basic\s+)?|\b(?:bearer|basic)\s+"
+                    # a secret given as the next word of its flag (`--password hunter22`): one with a digit or a
+                    # symbol in it, or a long one, so that `--key option` stays as it is
+                    r"|(?<![\w-])--?(?:password|passwd|token|api[_-]?key|key|secret|auth)\s+"
+                    r"(?=[^\s\"'&]*[0-9_+/=.~-]|[^\s\"'&]{16}))[^\s\"'&]{6,}"
+                    r"|(?<=://)[^/\s@:]+:[^/\s@]+(?=@)"           # the user and password of a URL: https://user:pw@host
                     r"|\b(?:sk|pk|rk)-[A-Za-z0-9_-]{12,}|\bgh[pousr]_[A-Za-z0-9]{20,}|\bgithub_pat_\w{20,}"
-                    r"|\bxox[abpr]-[\w-]{10,}|\bAKIA[A-Z0-9]{12,}|\bAIza[\w-]{20,}|\beyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]*")
+                    r"|\bxox[abpr]-[\w-]{10,}|\b(?-i:AKIA|ASIA)[A-Z0-9]{12,}|\bAIza[\w-]{20,}|\beyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]*"
+                    r"|\btskey-[a-z]+-[\w-]{8,}|\bnpm_[A-Za-z0-9]{30,}|\bpypi-[\w-]{30,}|\bhf_[A-Za-z0-9]{30,}")
 BRIEF = 100
+
+
+def redact(text) -> str:
+    """One line with what looks like a credential replaced by `…`, at its full length."""
+    return SECRET.sub(lambda m: (m.group(1) or "") + "…", " ".join(str(text).split()))
 
 
 def scrub(text) -> str:
     """One line, shortened, with what looks like a credential replaced by `…`."""
-    text = " ".join(str(text).split())
-    text = SECRET.sub(lambda m: (m.group(1) or "") + "…", text)
+    text = redact(text)
     return text if len(text) <= BRIEF else text[:BRIEF - 1] + "…"
 
 
@@ -118,24 +128,33 @@ class Activity:
 class Stream:
     """One run's JSON lines, fed as they are written. `kind` is the program's format: claude, agy or codex.
     `repeats` and `window`: a run whose last `window` tool calls hold one call (the tool, what it was given, what
-    it got back) `repeats` times is going round in a circle, and `loop` says so. `repeats` 0 never says it."""
+    it got back) `repeats` times is going round in a circle, and `loop` says so. `repeats` 0 never says it.
+    What is kept of a call is a digest of what it was given and its one-line summary, never the call itself (a
+    Write's whole file), and the calls still open, the events already counted and an unfinished line are capped."""
+    MAX_LINE = 32 << 20             # bytes: a longer line than this is no event the node needs, and is skipped
+    MAX_OPEN = 1000                 # calls started and not yet finished, and events remembered as counted
 
     def __init__(self, kind, activity=None, repeats=3, window=5, root=None):
         self.kind, self.activity = kind, activity or Activity(root)
         self.root, self.repeats = root, repeats
         self.steps = deque(maxlen=max(1, window))
         self.buf, self.session, self.results, self.status, self.loop = b"", None, 0, None, None
-        self.pending, self.seen, self.acked = {}, set(), set()
+        self.pending, self.seen, self.acked, self.skipping = {}, {}, set(), False
 
     def feed(self, data: bytes):
         self.buf += data
         *lines, self.buf = self.buf.split(b"\n")
         for line in lines:
+            if self.skipping:           # the rest of a line too long to keep
+                self.skipping = False
+                continue
             self.line(line)
+        if len(self.buf) > self.MAX_LINE:
+            self.buf, self.skipping = b"", True
 
     def close(self):
         """The run is over: what is left without a newline is its last line."""
-        if self.buf.strip():
+        if self.buf.strip() and not self.skipping:
             self.line(self.buf)
         self.buf = b""
 
@@ -145,18 +164,37 @@ class Stream:
         except ValueError:
             return
         if isinstance(e, dict):
-            getattr(self, "on_" + self.kind, lambda e: None)(e)
+            try:
+                getattr(self, "on_" + self.kind, lambda e: None)(e)
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass                    # a field of a kind the program never wrote before: not worth the agent
 
-    def step(self, name, args, output):
-        """One finished tool call of the agent's own (not a subagent's)."""
+    def mark(self, key) -> bool:
+        """Count an event once: True the first time `key` is seen."""
+        if key in self.seen:
+            return False
+        self.seen[key] = None
+        if len(self.seen) > self.MAX_OPEN:
+            del self.seen[next(iter(self.seen))]
+        return True
+
+    def opened(self, key, name, args, main=True):
+        """A call started: remember what the loop check and a refusal need of it, not the call itself."""
+        self.pending[key] = (name, digest(args), brief(name, args, self.root), main)
+        if len(self.pending) > self.MAX_OPEN:
+            del self.pending[next(iter(self.pending))]
+
+    def step(self, name, args, output, line=None):
+        """One finished tool call of the agent's own (not a subagent's). `args` may be the digest of what it was
+        given; `line` is its summary when known already."""
         if not self.repeats or self.loop:
             return
         key = digest(name, args, output)
-        self.steps.append((key, name, args))
+        self.steps.append((key, line or brief(name, args, self.root)))
         same = [s for s in self.steps if s[0] == key]
         if len(same) >= self.repeats:
             self.loop = (f"it made the same call with the same result {len(same)} times in its last "
-                         f"{len(self.steps)} tool calls ({brief(name, args, self.root)})")
+                         f"{len(self.steps)} tool calls ({same[-1][1]})")
 
     # ---- Claude Code -------------------------------------------------------
     def on_claude(self, e):
@@ -168,33 +206,41 @@ class Stream:
         main = e.get("parent_tool_use_id") is None
         if t == "assistant":
             for b in blocks:
-                if isinstance(b, dict) and b.get("type") == "tool_use" and b.get("id") not in self.pending:
+                if isinstance(b, dict) and b.get("type") == "tool_use" and isinstance(b.get("id"), str) \
+                        and b["id"] not in self.pending:
                     name, args = str(b.get("name") or "tool"), b.get("input") or {}
-                    self.pending[b.get("id")] = (name, args, main)
-                    self.activity.started(brief(name, args, self.root))
+                    self.opened(b["id"], name, args, main)
+                    self.activity.started(self.pending[b["id"]][2])
                     if name in EDITS and isinstance(args, dict):
                         path = args.get("file_path") or args.get("notebook_path")
-                        if path:
+                        if path and isinstance(path, str):
                             self.activity.changed(path)
         elif t == "user":
-            if e.get("isReplay") and e.get("uuid"):
+            if e.get("isReplay") and isinstance(e.get("uuid"), str):
                 self.acked.add(e["uuid"])
             for b in blocks:
-                if isinstance(b, dict) and b.get("type") == "tool_result" and b.get("tool_use_id") in self.pending:
-                    name, args, own = self.pending.pop(b["tool_use_id"])
+                if isinstance(b, dict) and b.get("type") == "tool_result" and isinstance(b.get("tool_use_id"), str) \
+                        and b["tool_use_id"] in self.pending:
+                    name, args, line, own = self.pending.pop(b["tool_use_id"])
                     self.activity.finished(not b.get("is_error"))
                     if own:
-                        self.step(name, args, b.get("content"))
+                        self.step(name, args, b.get("content"), line)
         elif t == "system" and sub == "api_retry":
             self.activity.retried(e.get("error") or e.get("error_status"))
         elif t == "system" and sub == "permission_denied":
-            name, args, _ = self.pending.get(e.get("tool_use_id"), (e.get("tool_name") or "tool", {}, True))
-            self.activity.refused(brief(name, args, self.root))
+            key = e.get("tool_use_id") if isinstance(e.get("tool_use_id"), str) else None
+            if key in self.pending:     # refused: no result will finish it
+                self.activity.refused(self.pending.pop(key)[2])
+                self.activity.finished(False)
+            else:
+                self.activity.refused(brief(str(e.get("tool_name") or "tool"), {}, self.root))
         elif t == "result":
             self.results += 1
             self.status = e.get("subtype") or self.status
 
     # ---- Antigravity -------------------------------------------------------
+    AGY_ENDED = {"DONE", "ERROR", "FAILED", "CANCELLED", "CANCELED"}
+
     def on_agy(self, e):
         t = e.get("type") or e.get("event")
         if not self.session and isinstance(e.get("conversation_id"), str) and e["conversation_id"]:
@@ -203,13 +249,14 @@ class Stream:
             info = e.get("tool_info") if isinstance(e.get("tool_info"), dict) else {}
             name, args = str(info.get("name") or e.get("tool_name") or "tool"), info.get("parameters") or {}
             idx = e.get("step_index")
-            if ("started", idx) not in self.seen:
-                self.seen.add(("started", idx))
+            if idx is None or isinstance(idx, (dict, list)):     # no number to tell it by: what it was given
+                idx = str(info.get("id") or digest(name, args))
+            if self.mark(("started", idx)):
                 self.activity.started(brief(name, args, self.root))
-            if str(e.get("state")).upper() == "DONE" and ("done", idx) not in self.seen:
-                self.seen.add(("done", idx))
-                self.activity.finished(not info.get("error"))
-                self.step(name, args, [info.get("output"), info.get("error")])
+            state = str(e.get("state")).upper()
+            if state in self.AGY_ENDED and self.mark(("done", idx)):
+                self.activity.finished(state == "DONE" and not info.get("error"))
+                self.step(name, args, [info.get("output"), info.get("error"), state])
         elif t == "result":
             self.results += 1
             self.status = e.get("status") or self.status
@@ -220,7 +267,8 @@ class Stream:
         if t == "thread.started" and isinstance(e.get("thread_id"), str):
             self.session = self.session or e["thread_id"]
         item = e.get("item") if isinstance(e.get("item"), dict) else {}
-        kind = item.get("type")
+        kind, iid = item.get("type"), item.get("id")
+        iid = iid if isinstance(iid, (str, int)) else None
         if kind == "command_execution":
             name, args = "shell", {"command": item.get("command")}
         elif kind == "mcp_tool_call":
@@ -228,26 +276,26 @@ class Stream:
         elif kind == "web_search":
             name, args = "web_search", {"query": item.get("query")}
         elif kind == "file_change" and t == "item.completed":
-            for c in item.get("changes") or []:
-                if isinstance(c, dict) and c.get("path"):
-                    self.activity.changed(c["path"])
+            if iid is None or self.mark(("done", iid)):
+                for c in item.get("changes") or []:
+                    if isinstance(c, dict) and isinstance(c.get("path"), str):
+                        self.activity.changed(c["path"])
             return
         else:
             if t in ("turn.completed", "turn.failed"):
                 self.results += 1
                 self.status = "failed" if t == "turn.failed" else "completed"
             return
-        if t == "item.started" and ("started", item.get("id")) not in self.seen:
-            self.seen.add(("started", item.get("id")))
+        if t == "item.started" and self.mark(("started", iid)):
             self.activity.started(brief(name, args, self.root))
-        elif t == "item.completed":
-            if ("started", item.get("id")) not in self.seen:      # a call reported only once it was over
-                self.seen.add(("started", item.get("id")))
+        elif t == "item.completed" and (iid is None or self.mark(("done", iid))):     # once, however often said
+            if self.mark(("started", iid)):         # a call reported only once it was over
                 self.activity.started(brief(name, args, self.root))
             status = str(item.get("status") or "").lower()
             if status in ("declined", "rejected", "denied"):
                 self.activity.refused(brief(name, args, self.root))
-            self.activity.finished(status == "completed" and item.get("exit_code") in (0, None))
+            self.activity.finished(status == "completed" and item.get("exit_code") in (0, None)
+                                   and not item.get("error"))
             self.step(name, args, [item.get("aggregated_output"), item.get("exit_code"), item.get("result"),
                                    item.get("error")])
 
