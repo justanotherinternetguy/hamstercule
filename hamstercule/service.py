@@ -4,19 +4,26 @@ service on Linux, a launchd agent on macOS, or else a plain background process (
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import plistlib
+import re
 import shutil
 import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 
-from .ws import HamError
+from .ws import HamError, write_private
 
 HERE = Path(__file__).resolve().parent.parent
 HAM = HERE / "bin" / "ham"
 UNIT = "ham-agent@.service"
+# What may go into the agent's flags. The systemd unit splits them on spaces, so a value with a space, a quote,
+# a glob or a `$` would become words or code of its own: a flag outside this set is refused instead.
+SAFE = re.compile(r"[A-Za-z0-9_@%+=:,./~-]+")
+STOP_WAIT = 70          # seconds a background process gets to hand its tasks back (a node waits 30 for its agents)
 
 
 def _run(*cmd) -> tuple:
@@ -47,6 +54,52 @@ def flags(harness="") -> list:
     return [*(["--sandbox"] if sandboxed() else []), *(["--harness", harness] if harness else [])]
 
 
+def user() -> str:
+    """This account's login name, from the system rather than $USER, which a service or `sudo -E` may not set."""
+    try:
+        import pwd
+        return pwd.getpwuid(os.getuid()).pw_name
+    except (ImportError, KeyError):
+        return os.environ.get("USER") or ""
+
+
+def agent_args(harness="", parallel=1, binds=(), idle=None) -> list:
+    """The `ham` arguments the background agent runs with, each checked: they end up in a service's environment
+    file and are split into words there."""
+    if harness and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", harness):
+        raise HamError(f"--harness {harness!r} is not the name of an agent program (`ham join --help` lists them)")
+    if isinstance(parallel, bool) or not isinstance(parallel, int) or parallel < 1:
+        raise HamError(f"--parallel must be a whole number of at least 1, not {parallel!r}")
+    extra = [*flags(harness)]
+    for b in binds or ():
+        extra += ["--bind", os.path.expanduser(str(b))]     # no shell in between to expand a ~
+    if idle:
+        if not isinstance(idle, (int, float)) or isinstance(idle, bool) or idle < 0:
+            raise HamError(f"--idle must be a number of minutes, not {idle!r}")
+        extra += ["--idle", f"{float(idle):g}"]
+    for word in extra:
+        if not SAFE.fullmatch(word):
+            raise HamError(f"{word!r} cannot be given to an agent in the background (only letters, digits and "
+                           "_@%+=:,./~- are kept intact by the service): rename or link it, or run `ham agent` in a "
+                           "terminal with it")
+    return ["agent", "--parallel", str(parallel), *extra]
+
+
+def _env_value(value) -> str:
+    """One value of a systemd environment file, in double quotes, with the characters that are special there
+    escaped. A line break would start a new variable, so it is refused."""
+    value = str(value)
+    if any(c in value for c in "\n\r\0"):
+        raise HamError(f"{value!r} holds a line break, which a service's environment cannot carry")
+    return '"' + re.sub(r'([\\"$`])', r"\\\1", value) + '"'
+
+
+def env_text(args, path) -> str:
+    """The agent.env the systemd unit reads: how many tasks at once, the agent's flags, which `ham`, and PATH."""
+    return "".join(f"{k}={_env_value(v)}\n" for k, v in (
+        ("HAM_PARALLEL", args[2]), ("HAM_AGENT_FLAGS", " ".join(args[3:])), ("HAM_BIN", HAM), ("PATH", path)))
+
+
 def _instance(proj) -> str:
     p = subprocess.run(["systemd-escape", "--path", str(proj)], capture_output=True, text=True)
     if p.returncode:
@@ -62,40 +115,50 @@ def _plist(proj) -> Path:
     return Path("~/Library/LaunchAgents").expanduser() / f"{_label(proj)}.plist"
 
 
-def start(proj, harness="", parallel=1) -> str:
-    """Start the clone's standing agent in the background, to keep running. Returns what was done and how to stop."""
+def plist_data(proj, args, path) -> dict:
+    """The launchd agent: `ham` and its arguments as a list, so nothing in them is read by a shell."""
+    log = str(Path(proj) / ".ham-node" / "agent.log")
+    return {"Label": _label(proj), "ProgramArguments": [str(HAM), *args], "WorkingDirectory": str(proj),
+            "EnvironmentVariables": {"PATH": path}, "RunAtLoad": True, "KeepAlive": {"SuccessfulExit": False},
+            "StandardOutPath": log, "StandardErrorPath": log}
+
+
+def start(proj, harness="", parallel=1, binds=(), idle=None) -> str:
+    """Start the clone's standing agent in the background, to keep running. Returns what was done and how to stop.
+    One started another way before (a process, then a service) is stopped first, so there is only ever one."""
     proj = Path(proj).resolve()
     node = proj / ".ham-node"
     if not (node / "node.json").exists():
         raise HamError(f"{proj} is not a joined clone: `ham join` first")
-    args = ["agent", "--parallel", str(parallel), *flags(harness)]
+    args = agent_args(harness, parallel, binds, idle)
     path = os.environ.get("PATH", "")
     via = how()
+    for other, fn in (("systemd", _stop_systemd), ("launchd", _stop_launchd), ("process", _stop_process)):
+        if other != via or via == "process":    # a process started before is replaced, not left running
+            fn(proj)
+    if (node / "agent.pid").exists():
+        raise HamError("the background agent started before is still handing its tasks back; run this again in a "
+                       "minute")
     if via == "systemd":
         dest = Path("~/.config/systemd/user").expanduser()
         dest.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(HERE / "deploy" / UNIT, dest / UNIT)
-        env = node / "agent.env"
-        env.write_text(f"HAM_PARALLEL={parallel}\nHAM_AGENT_FLAGS={' '.join(args[3:])}\nHAM_BIN={HAM}\nPATH={path}\n")
-        os.chmod(env, 0o600)
+        write_private(node / "agent.env", env_text(args, path))
         name = f"ham-agent@{_instance(proj)}.service"
         for cmd in (["daemon-reload"], ["enable", "--now", name], ["restart", name]):
             code, out = _run("systemctl", "--user", *cmd)
             if code:
                 raise HamError(f"systemctl --user {' '.join(cmd)} failed: {out[-300:]}")
-        user = os.environ.get("USER") or ""
-        linger = _run("loginctl", "show-user", user, "-p", "Linger")[1].strip() == "Linger=yes"
+        who = user()
+        linger = _run("loginctl", "show-user", who, "-p", "Linger")[1].strip() == "Linger=yes"
         return (f"working in the background as the systemd service {name}"
-                + ("" if linger else f" (it stops when you log out; to keep it running: sudo loginctl enable-linger {user})")
+                + ("" if linger else f" (it stops when you log out; to keep it running: sudo loginctl enable-linger {who})")
                 + f".\n  logs: journalctl --user -u '{name}' -f\n  stop: ham agent --stop (in {proj})")
     if via == "launchd":
         plist = _plist(proj)
         plist.parent.mkdir(parents=True, exist_ok=True)
-        log = node / "agent.log"
         with open(plist, "wb") as f:
-            plistlib.dump({"Label": _label(proj), "ProgramArguments": [str(HAM), *args], "WorkingDirectory": str(proj),
-                           "EnvironmentVariables": {"PATH": path}, "RunAtLoad": True, "KeepAlive": {"SuccessfulExit": False},
-                           "StandardOutPath": str(log), "StandardErrorPath": str(log)}, f)
+            plistlib.dump(plist_data(proj, args, path), f)
         uid = os.getuid()
         _run("launchctl", "bootout", f"gui/{uid}/{_label(proj)}")
         code, out = _run("launchctl", "bootstrap", f"gui/{uid}", str(plist))
@@ -104,39 +167,102 @@ def start(proj, harness="", parallel=1) -> str:
         if code:
             raise HamError(f"launchctl could not start it: {out[-300:]}")
         return (f"working in the background (launchd agent {_label(proj)}; it starts again when you log in).\n"
-                f"  logs: {log}\n  stop: ham agent --stop (in {proj})")
-    stop(proj, quiet=True)
+                f"  logs: {node / 'agent.log'}\n  stop: ham agent --stop (in {proj})")
     log = node / "agent.log"
     with open(log, "ab") as f:
         p = subprocess.Popen([str(HAM), *args], cwd=proj, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT,
                              start_new_session=True)
-    (node / "agent.pid").write_text(str(p.pid))
+    write_private(node / "agent.pid", json.dumps({"pid": p.pid, "started": _started(p.pid)}), mode=0o644)
     return (f"working in the background (process {p.pid}; it does not start again after a restart: run "
             f"`ham agent --background` in {proj} then).\n  logs: {log}\n  stop: ham agent --stop (in {proj})")
+
+
+def _started(pid) -> str | None:
+    """When process `pid` started, as the system says; None when there is no such process or it has exited. Two
+    processes with one number never share this, so it tells the agent started here from a later one."""
+    if os.path.isdir("/proc/self"):
+        try:
+            with open(f"/proc/{int(pid)}/stat") as f:
+                rest = f.read().rsplit(")", 1)[1].split()
+        except (OSError, IndexError, ValueError):
+            return None
+        if rest[0] in ("Z", "X"):           # exited; if it was ours, collect it
+            try:
+                os.waitpid(int(pid), os.WNOHANG)
+            except OSError:
+                pass
+            return None
+        return rest[19]
+    code, out = _run("ps", "-o", "stat=", "-o", "lstart=", "-p", str(int(pid)))
+    if code or not out or out.startswith("Z") or len(out.split(None, 1)) < 2:
+        return None
+    return out.split(None, 1)[1]
+
+
+def _ours(pid) -> bool:
+    """Is process `pid` a `ham` (of an agent.pid from before start times were kept)?"""
+    try:
+        with open(f"/proc/{int(pid)}/cmdline", "rb") as f:
+            return b"hamstercule" in f.read()
+    except OSError:
+        code, out = _run("ps", "-o", "command=", "-p", str(int(pid)))
+        return code == 0 and ("hamstercule" in out or "/bin/ham" in out)
+
+
+def _stop_systemd(proj) -> str | None:
+    if not (shutil.which("systemctl") and shutil.which("systemd-escape")):
+        return None
+    name, said = f"ham-agent@{_instance(proj)}.service", None
+    if _run("systemctl", "--user", "is-enabled", name)[0] == 0 or _run("systemctl", "--user", "is-active", name)[0] == 0:
+        _run("systemctl", "--user", "disable", "--now", name)
+        said = f"stopped the service {name}"
+    (proj / ".ham-node" / "agent.env").unlink(missing_ok=True)
+    return said
+
+
+def _stop_launchd(proj) -> str | None:
+    if not _plist(proj).exists():
+        return None
+    _run("launchctl", "bootout", f"gui/{os.getuid()}/{_label(proj)}")
+    _plist(proj).unlink()
+    return f"stopped the launchd agent {_label(proj)}"
+
+
+def _stop_process(proj, wait=None) -> str | None:
+    """Stop the background process, if it is still the one started here: a number in agent.pid may since have
+    gone to another process, which is left alone. The file goes only once the process has exited."""
+    pid_file = proj / ".ham-node" / "agent.pid"
+    try:
+        text = pid_file.read_text().strip()
+    except OSError:
+        return None
+    try:
+        rec = json.loads(text)
+        pid, was = (int(rec["pid"]), rec.get("started")) if isinstance(rec, dict) else (int(rec), None)
+    except (ValueError, TypeError, KeyError):
+        pid_file.unlink(missing_ok=True)
+        return None
+    now = _started(pid)
+    if now is None or (now != was if was else not _ours(pid)):
+        pid_file.unlink(missing_ok=True)            # it exited already
+        return None
+    try:
+        os.kill(pid, signal.SIGTERM)                # as Ctrl-C: its agents stop and their tasks go back
+    except OSError:
+        pass
+    deadline = time.time() + (STOP_WAIT if wait is None else wait)
+    while _started(pid) == now and time.time() < deadline:
+        time.sleep(0.2)
+    if _started(pid) == now:
+        return f"asked process {pid} to stop; it is still handing its tasks back (`ham agent --stop` again to check)"
+    pid_file.unlink(missing_ok=True)
+    return f"stopped process {pid}"
 
 
 def stop(proj, quiet=False) -> str:
     """Stop the clone's background agent, whichever way it was started, and take it away. Its tasks go back."""
     proj = Path(proj).resolve()
-    node, done = proj / ".ham-node", []
-    if shutil.which("systemctl") and shutil.which("systemd-escape"):
-        name = f"ham-agent@{_instance(proj)}.service"
-        if _run("systemctl", "--user", "is-enabled", name)[0] == 0 or _run("systemctl", "--user", "is-active", name)[0] == 0:
-            _run("systemctl", "--user", "disable", "--now", name)
-            done.append(f"stopped the service {name}")
-        (node / "agent.env").unlink(missing_ok=True)
-    if _plist(proj).exists():
-        _run("launchctl", "bootout", f"gui/{os.getuid()}/{_label(proj)}")
-        _plist(proj).unlink()
-        done.append(f"stopped the launchd agent {_label(proj)}")
-    pid_file = node / "agent.pid"
-    if pid_file.exists():
-        try:
-            os.kill(int(pid_file.read_text()), signal.SIGTERM)
-            done.append(f"stopped process {pid_file.read_text().strip()}")
-        except (OSError, ValueError):
-            pass
-        pid_file.unlink()
+    done = [d for d in (_stop_systemd(proj), _stop_launchd(proj), _stop_process(proj)) if d]
     if not done and not quiet:
         return "nothing was working in the background here"
     return "; ".join(done)
