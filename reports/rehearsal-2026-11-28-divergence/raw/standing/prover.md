@@ -1,6 +1,0 @@
-- [S001] Report every negative result (no improvement, timeout, infeasible) with the seeds, time limit and number of runs used, and label it as inconclusive unless those cover more than one seed or limit.
-- [S002] Write each claim only as far as you measured it. Leave out probability estimates and method-name parts that you did not measure or ablate.
-- [S003] Make the evidence command rerunnable without destroying the artifact: write script output to a new path, not over the submitted candidate file, and state the exact command that reproduces the reported score.
-- [S005] Before you file a draft that leaves your assigned direction unresolved, run the cheapest alternative your own draft lists, if it fits in the remaining time budget, and report its result; if you skip it, state why in the draft.
-- [S006] Read the ledger and the earlier drafts for your direction before you start, and state in the draft what your attempt does that no earlier attempt did. If you cannot name a difference, pick another approach.
-- [S007] Make the registered approach label match the method you actually ran; if the method changed, say so in the first line of the draft and update the label.

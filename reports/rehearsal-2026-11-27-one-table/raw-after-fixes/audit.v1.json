@@ -1,7 +1,0 @@
-{"verdict": "reject",
- "errors": [
-  {"where": "Result section: 'Re-score ... the gate ran this command and printed `bins 26`: python3 tools/score.py .hamstercule/champion/R001-P1/candidate.json'",
-   "text": "Misstated provenance (minor). rounds/R001/P1/gate.json records cmd 'python3 tools/score.py .hamstercule/rounds/R001/P1/candidate.json' (score 26.0, stdout 'bins 26'), not the champion path. I checked that the champion copy is byte-identical (cmp) and that the command on the champion path prints 'bins 26' when I run it, so the number is right. The gate did not run that exact command. Fix: say the gate scored the draft's copy, or drop 'the gate ran this command'."}
- ],
- "checked_ok": "Headline 26.0 matches gate.json. I re-ran the E001 command (60 2459 23) and score.py (bins 26). The pack.py description matches the source (BFD, 20000 restarts, seed 1, x0.8-1.2, early stop at <=25). E001-E003 are quoted faithfully and their statuses match the ledger. The comparison.json, results.json and record.md claims match. The K=25 timeout is reported as neither found nor refuted. All referenced files exist, and tools/exact_pack.py exists in the R001-P2 tree. Not re-run: the 20000-restart run and the P2 K=26 DFS. The report relies on the ledger for both (reproduced/checked). Minor omission, not an error: library K001 says its own K=25 DFS hit 240 s at about 46M nodes without an answer. The report cites 'L001' for the L2=25 note, but the library entry is K001. K001's L2 command is recomputable inline, so 'unsaved ad-hoc script' is slightly loose."
-}
