@@ -91,7 +91,7 @@ The numbers, with baseline, runs and seeds. A table where it helps.
 C1, C2, …: each a self-contained statement, its evidence (file paths), and the command to reproduce it.
 
 ## Candidate
-The artifact path, the score from `ham score`, and the command that regenerates it. Or "none".
+The artifact path, the score from `{{ham}} score`, and the command that regenerates it. Or "none".
 
 ## What did not work
 Tried and failed, with the evidence. Also what you took out of your starting point, and why. Be specific: this is
@@ -107,7 +107,7 @@ what stops a later prover repeating the one or putting the other back.
   "status": "complete | partial | in_progress | abandoned",
   "approach": "<method family>: <what this attempt changes>",
   "considered": ["<another approach you listed>: rough odds", "at least three, the chosen one included"],
-  "differs": "only when `ham approach` named an earlier attempt: what you change, and why its outcome does not apply",
+  "differs": "only when `{{ham}} approach` named an earlier attempt: what you change, and why its outcome does not apply",
   "method": "the approach, in a few sentences",
   "summary": "what this draft establishes, in a few sentences, with the key numbers",
   "uses": ["E004"],
@@ -124,7 +124,7 @@ what stops a later prover repeating the one or putting the other back.
 ```
 
 Set `candidate` to `null` when the draft has no artifact to score. `uses` lists the ledger entries the draft builds
-on (an empty list when it builds on none); `ham check` refuses an id the ledger does not have, or one it has
+on (an empty list when it builds on none); `{{ham}} check` refuses an id the ledger does not have, or one it has
 superseded. The draft needs every section of the template above, by its heading. Status:
 
 - `complete`: every claim listed is established and ready for verification, whether or not the direction as a

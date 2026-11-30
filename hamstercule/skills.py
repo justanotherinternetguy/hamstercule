@@ -18,9 +18,11 @@ lists it, which reaches the programs that have nothing installed.
 from __future__ import annotations
 
 import hashlib
+import os
 import posixpath
 import re
 import shutil
+import uuid
 
 from .ws import HamError
 
@@ -34,6 +36,9 @@ PART = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
 # (`--scripts`), having read them. Nothing is ever installed with its executable bit set.
 SCRIPTS = (".sh", ".bash", ".zsh", ".fish", ".py", ".pyw", ".js", ".mjs", ".cjs", ".ts", ".rb", ".pl", ".php",
            ".ps1", ".bat", ".cmd", ".lua", ".tcl", ".awk", ".command")
+# Files without an extension that are read, not run. Any other file without one may be a program (`bin/run`, a
+# Makefile), and counts as a script.
+PLAIN = ("readme", "license", "licence", "notice", "authors", "contributors", "changelog", "changes", "copying")
 KEEP_REJECTED = 5
 
 
@@ -47,25 +52,46 @@ def where(ws, state, name):
     return ws.p("skills", state, name)
 
 
-def frontmatter(text) -> dict:
+CHECKED = ("name", "description")       # the keys read here, and what every agent program reads a skill by
+
+
+def frontmatter(text, problems=None) -> dict:
     """The `key: value` lines between the opening `---` lines of a SKILL.md. Values may be quoted; nested YAML is
-    not read, and the two keys checked here are plain strings in every skill format."""
+    not read, and the two keys checked here are plain strings in every skill format. Those two must be written
+    as such, on one line and once: a YAML block (`description: |`), a value continued on the lines below, or a
+    key given twice would make an agent program read something other than what was checked here. Each such
+    problem is added to `problems` when it is given."""
     m = re.match(r"---\r?\n(.*?)\r?\n---\s*(\r?\n|$)", text, re.S)
     if not m:
         return {}
-    out = {}
+    out, said, last = {}, problems if problems is not None else [], None
     for line in m.group(1).splitlines():
         k, sep, v = line.partition(":")
         if sep and re.fullmatch(r"[A-Za-z][\w-]*", k.strip()) and not line[:1].isspace():
-            v = v.strip()
+            k, v = k.strip(), v.strip()
+            if k in out:
+                said.append(f"{k}: given twice in the frontmatter; give it once")
+            if k in CHECKED and re.fullmatch(r"[|>][-+0-9]*(\s+#.*)?", v):
+                said.append(f"{k}: write it on one line, as plain text, not as a YAML block ({v[:1]})")
             if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
                 v = v[1:-1]
-            out[k.strip()] = v
+            out[k], last = v, k
+        elif last in CHECKED and line.strip() and line[:1].isspace():
+            said.append(f"{last}: write it on one line; it goes on below its key")
+            last = None
+        elif line.strip():
+            last = None
     return out
 
 
 def scripts(files) -> list:
-    return sorted(p for p, text in files.items() if p.lower().endswith(SCRIPTS) or text.startswith("#!"))
+    """The files a program could run: by extension, by a `#!` line, or a file with no extension that is not a
+    well-known text file (`bin/run`, a Makefile)."""
+    def runnable(p, text):
+        name = p.rsplit("/", 1)[-1].lower()
+        return (name.endswith(SCRIPTS) or str(text).lstrip("\ufeff \t\r\n").startswith("#!")
+                or ("." not in name and name not in PLAIN))
+    return sorted(p for p, text in files.items() if runnable(p, text))
 
 
 def check(files) -> dict:
@@ -77,6 +103,15 @@ def check(files) -> dict:
     problems = []
     if len(files) > MAX_FILES:
         problems.append(f"{len(files)} files: a skill has at most {MAX_FILES}")
+    names = {str(p) for p in files}
+    for p in sorted(names):                     # `a` and `a/b` cannot both be: one would be a file and a folder
+        if any(q.startswith(p + "/") for q in names):
+            problems.append(f"{p[:80]!r} is a file, and also a folder of other files in the skill")
+    lower = {}
+    for p in sorted(names):                     # on a disk that ignores case they would be one file
+        if p.lower() in lower:
+            problems.append(f"{p[:80]!r} and {lower[p.lower()][:80]!r} differ only in case")
+        lower.setdefault(p.lower(), p)
     for p, text in files.items():
         parts = str(p).split("/")
         if not all(PART.fullmatch(x) for x in parts) or len(parts) > 4 or posixpath.normpath(str(p)) != p:
@@ -94,7 +129,7 @@ def check(files) -> dict:
     else:
         if len(md.encode()) > MAX_SKILL_MD:
             problems.append(f"SKILL.md is {len(md.encode())} bytes: at most {MAX_SKILL_MD}, or agent programs cut it")
-        meta = frontmatter(md)
+        meta = frontmatter(md, problems)
         if not meta:
             problems.append("SKILL.md starts with frontmatter: a `---` line, `name: …`, `description: …`, a `---` line")
         else:
@@ -117,11 +152,22 @@ def check(files) -> dict:
 
 
 def _write(ws, state, name, files):
+    """Write a skill's files as its folder, whole: they are written to a new folder beside it first, which then
+    takes the old one's place, so a failure on the way leaves the old skill as it was."""
     d = where(ws, state, name)
-    if d.is_symlink() or d.exists():
-        shutil.rmtree(d) if d.is_dir() and not d.is_symlink() else d.unlink()
-    for p, text in files.items():
-        ws.write_text(d / p, text)          # a fresh file: no executable bit, whatever the sender's had
+    tag = uuid.uuid4().hex[:12]
+    new, old = d.with_name(f".{name}.new-{tag}"), d.with_name(f".{name}.old-{tag}")
+    try:
+        for p, text in files.items():
+            ws.write_text(new / p, text, mode=0o644)    # a fresh file: no executable bit, whatever the sender's had
+        if d.is_symlink() or d.is_file():
+            d.unlink()
+        elif d.exists():
+            os.rename(d, old)
+        os.rename(new, d)
+    finally:
+        shutil.rmtree(new, ignore_errors=True)
+        shutil.rmtree(old, ignore_errors=True)
 
 
 def read(ws, state, name) -> dict:
@@ -160,11 +206,13 @@ def approve(ws, name, by, now, why="", allow_scripts=False) -> dict:
     if not p:
         raise HamError(f"no proposed skill named {name}" + (" (it is approved already)" if cur.get("approved") else ""))
     files = read(ws, "proposed", name)
-    if check(files)["sha256"] != p["sha256"]:
+    checked = check(files)
+    if checked["sha256"] != p["sha256"]:
         raise HamError(f"the files of {name} are not the ones proposed; reject it and have it proposed again")
-    if p["scripts"] and not allow_scripts:
-        raise HamError(f"{name} carries files a program could run: {', '.join(p['scripts'])}. Read them "
+    if checked["scripts"] and not allow_scripts:    # judged afresh: what counts as one may have changed since
+        raise HamError(f"{name} carries files a program could run: {', '.join(checked['scripts'])}. Read them "
                        f"(`ham skills show {name}`), then approve with --scripts if they may be installed")
+    p = {**p, "scripts": checked["scripts"]}
     _write(ws, "approved", name, files)
     shutil.rmtree(where(ws, "proposed", name), ignore_errors=True)
     idx = index(ws)
@@ -233,9 +281,13 @@ def files_from(path) -> dict:
     followed, and hidden files and caches are left out."""
     from pathlib import Path
     path = Path(path)
+    if path.is_symlink() and path.name == "SKILL.md":
+        raise HamError(f"{path} is a link; name the file itself, or the skill's folder")
     if path.is_file():
         if path.name != "SKILL.md":
             raise HamError(f"{path} is not a SKILL.md; name the skill's folder, or its SKILL.md")
+        if path.stat().st_size > MAX_SKILL_MD:
+            raise HamError(f"{path} is {path.stat().st_size} bytes: a SKILL.md is at most {MAX_SKILL_MD}")
         return {"SKILL.md": path.read_text(errors="replace")}
     if not path.is_dir():
         raise HamError(f"{path}: there is no such folder or file")
@@ -244,6 +296,8 @@ def files_from(path) -> dict:
         rel = f.relative_to(path)
         if any(p.startswith(".") or p == "__pycache__" for p in rel.parts) or f.is_symlink() or not f.is_file():
             continue
+        if f.stat().st_size > MAX_BYTES:
+            raise HamError(f"{rel} is {f.stat().st_size} bytes: a skill is at most {MAX_BYTES} in all")
         data = f.read_bytes()
         try:
             out[rel.as_posix()] = data.decode()

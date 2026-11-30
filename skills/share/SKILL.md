@@ -18,8 +18,9 @@ What the user asked for: the request that brought you to this skill (in Claude C
 
 - The run must be set up: `ham doctor` prints `ready`, and `ham status` shows a baseline. If not, use the
   `hamstercule:setup` skill first.
-- The project must be committed, and every member must be able to reach one git remote (normally `origin`) and
-  push to it or to a fork of it. Nodes push only under `ham/`.
+- The project must be committed. By default the hub serves the code to members itself (section 2), so they need
+  no access to the project's remote. Only a hub set up with `--remote origin` has members push there: then every
+  member must reach that remote and push to it or to a fork of it. Nodes push only under `ham/`.
 - Every member needs the evaluator and its data. Say in the project's own notes how to get them. A project
   setup command can go in `[team] setup_cmd` in `config.toml` (then `ham freeze` again): each node runs it when it
   joins.
@@ -128,5 +129,6 @@ A workspace made with `ham init --mode none` has only the board. In `config.toml
 
 ## What to tell the user at the end
 
-The remote and refs the run is published on, the hub's address if it serves HTTP, where the `JOIN.md` with the password is
-(to send privately), which agents have joined (`ham status`), and that the hub process must stay up.
+The remote and refs the run is published on, the hub's address, the invite message `ham hub invite` printed for
+each person (to send privately; a run with a shared password also has it in `.hamstercule/local/JOIN.md`), which
+agents have joined (`ham status`), and that the hub process must stay up.

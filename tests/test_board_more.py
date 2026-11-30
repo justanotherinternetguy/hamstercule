@@ -206,7 +206,7 @@ class Proposals(unittest.TestCase):
     def test_triage_and_intake_proposals_carry_links_and_behaviours(self):
         ws, st = self.project()
         a = board.post(ws, st, "Parse ISO week dates", "", by="human")
-        b = board.post(ws, st, "Add mul", "", by="bot")
+        b = board.post(ws, st, "Add mul", "", by="alice")      # a steward replaces only its own owner's tasks
         tri = board.post(ws, st, "Turn what was shared into tasks", "", "triage", None, (), "hub", True, 0)
         board.step(ws, st, 1)
         self.hand_in(ws, st, tri, {"tasks": [{"title": "x", "supersedes": "T999", "behaviours": "one"}], "notes": "n"})
