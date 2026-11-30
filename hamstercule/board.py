@@ -735,8 +735,11 @@ def check_intake(ws, st, t) -> list:
         if len(x["title"]) > 200 or len(str(x.get("text", ""))) > library.MAX_BODY:
             errs.append(f"{w}: a title of at most 200 characters and a text of at most {library.MAX_BODY}")
         errs += strings(x, ("tags", "links"), w)
-    if not tasks:
-        errs.append("tasks: at least one: what the project most needs done next")
+    mine = (getattr(t, "ctx", None) or {}).get("item")
+    waiting = [i for i, x in (st.get("items") or {}).items() if i != mine and x.get("state") not in SETTLED]
+    if not tasks and not waiting:       # none is an answer only when what is open already covers the project
+        errs.append("tasks: at least one: what the project most needs done next (none only while the board "
+                    "already has open tasks that cover it)")
     if len(tasks) > cfg["intake_max"]:
         errs.append(f"tasks: at most {cfg['intake_max']}; keep the ones that matter most and are clearest")
     for i, x in enumerate(tasks):

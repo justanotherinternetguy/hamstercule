@@ -59,3 +59,5 @@ Then write `{{out_intake}}`:
   a reviewer can check. Leave it out when the body already says exactly that.
 - Prefer small, clear, independent tasks to big vague ones. Do not invent features nobody asked for, and do not
   propose rewriting what works.
+- Look at what is already on the board first (`{{ham}} task list`) and do not repeat it. When the open tasks there
+  already cover what the project most needs, `tasks` may be an empty list.

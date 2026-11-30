@@ -217,6 +217,20 @@ class Board(unittest.TestCase):
                      "behaviours: a list of strings"):
             self.assertIn(want, errs)
 
+    def test_an_intake_may_add_no_tasks_only_while_others_are_open(self):
+        ws, st = self.ws, self.st
+        it = board.post(ws, st, "Read the project", "", "intake", None, (), "hub", True, 0)
+        board.step(ws, st, 1)
+        ok = {"overview": "what the project is, how it is built and tested " * 12, "library": [], "tasks": []}
+        self.submit(it, ok)
+        board.step(ws, st, 2)
+        self.assertIn("tasks: at least one", " ".join(st["tasks"][f"{it}.do"]["errors"]))  # an empty board: say what
+        board.post(ws, st, "Add multiply", "multiply(a, b) returns a * b, with a test", "do", None, (), "human",
+                   True, 3)
+        t = type("T", (), {"outputs": {"intake": ws.root / "intake.json"}, "ctx": {"item": it}})()
+        (ws.root / "intake.json").write_text(json.dumps(ok))
+        self.assertEqual(board.check_intake(ws, st, t), [])        # an open task already covers it: none is fine
+
     def test_a_duplicate_of_finished_work_is_not_added(self):
         ws, st = self.ws, self.st
         a = board.post(ws, st, "Add mul", "x", "do", None, (), "human", True, 0)
