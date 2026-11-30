@@ -26,10 +26,10 @@ def rate(part, whole):
 
 
 def compute(ws) -> dict:
-    ev = ws.read_jsonl(ws.p("events.jsonl"))
+    ev = [e for e in ws.read_jsonl(ws.p("events.jsonl")) if isinstance(e, dict) and isinstance(e.get("event"), str)]
     n = Counter(e["event"] for e in ev)
     team = (ws.team() or {}).get("members", {})
-    owner = lambda node: (team.get(node) or {}).get("owner") or node
+    owner = lambda node: str((team.get(node) or {}).get("owner") or node or "unknown")
     expired = [e for e in ev if e["event"] == "lease_expired"]
     out = {"leases": {"granted": n["leased"], "expired": len(expired),
                       "of_which_silent_node": sum(1 for e in expired if e.get("lapsed")),
@@ -44,6 +44,9 @@ def compute(ws) -> dict:
     reviews = [e for e in ev if e["event"] == "task_reviewed"]
     rejected = sum(1 for e in reviews if e.get("verdict") != "accept")
     st = board.load(ws)
+    # A change everything of which was on ham/main already lands as itself: completed, with ham/main as it was.
+    duplicate = sum(1 for x in st["items"].values() if x["state"] == "completed" and x.get("landed")
+                    and x["landed"] == x.get("main_at"))
     self_reviews = sum(1 for x in st["items"].values() for r in x.get("reviews", []) if r.get("self_check"))
     attempts = n["task_completed"] + len(back) + rejected
     out["board"] = {"posted": n["task_posted"], "completed": n["task_completed"],
@@ -52,7 +55,7 @@ def compute(ws) -> dict:
                     "rework_rate": rate(len(back) + rejected, attempts),
                     "reviews": len(reviews), "review_reject_rate": rate(rejected, len(reviews)),
                     "reviews_that_were_self_checks": self_reviews,
-                    "duplicate_work": why["already_present"]}
+                    "duplicate_work": duplicate}
     # Whether telling agents about each other helped: notes sent, and how often work still came back conflicting.
     out["board"]["agents_told"] = {"of_a_change_landed_on_their_files": n["task_nearby"],
                                    "of_another_agent_changing_their_files": n["task_overlap"],
@@ -68,8 +71,11 @@ def compute(ws) -> dict:
         c["tasks"] += 1
         c["completed"] += x["state"] == "completed"
         c["attempts"] += x.get("attempt", 0)
+        c["attempts_of_completed"] += x.get("attempt", 0) if x["state"] == "completed" else 0
         c["hot"] += bool(x.get("hot"))
-    out["board"]["by_difficulty"] = {k: {**c, "attempts_per_completed": rate(c["attempts"], c["completed"])}
+    # attempts per completed task: of the tasks that completed, not every attempt at every task
+    out["board"]["by_difficulty"] = {k: {**{f: v for f, v in c.items() if f != "attempts_of_completed"},
+                                         "attempts_per_completed": rate(c["attempts_of_completed"], c["completed"])}
                                      for k, c in sorted(by_level.items())}
     # Whether giving a failed change to somebody else, and letting agents say a check is wrong, pay: how often
     # a retry went to another owner, and how often an agent flagged its check instead of getting round it.
@@ -83,29 +89,39 @@ def compute(ws) -> dict:
     scouts = [x.get("trigger") for i, x in st["items"].items() if (board.descriptor(ws, i) or {}).get("kind") == "scout"]
     out["board"]["scouts"] = {"after_completed_work": scouts.count("work"), "on_the_timer": scouts.count("timer")}
     # How much of what each owner's agents proposed was worth doing, and the quota that earns them.
-    out["proposers"] = {o: {**c, "quota": dict(zip(("per_day", "open_at_once"), board.quota(ws, st, owner, o)))}
-                        for o, c in sorted(board.acceptance(ws, st, owner).items())}
+    acc, cfg = board.acceptance(ws, st, owner), ws.cfg["board"]    # once: it reads every task on the board
+    scale = lambda n, f: max(1, round(n * f)) if n else 0           # as board.quota does, with acc read once
+    out["proposers"] = {o: {**c, "quota": {"per_day": scale(int(cfg["proposals_per_day"]), c.get("factor", 1.0)),
+                                           "open_at_once": scale(int(cfg["max_open"]), c.get("factor", 1.0))}}
+                        for o, c in sorted(acc.items())}
 
     # ---- rounds
     rec = ws.record()
+    failed = set((ws.read_json(ws.p("state.json")) or {}).get("failed") or [])
     split = drafts = 0
     for slot in sorted(ws.p("rounds").glob("R*/P*")) if ws.p("rounds").exists() else []:
-        verdicts = set()
-        for f in slot.glob("verdict*.json"):
+        # Disagreement needs two verdicts to disagree: a draft with one verifier, or with one whose verdict never
+        # passed validation, cannot show it, and counting it would only make the rate look lower.
+        verdicts = []
+        for f in slot.glob("verdict.solo*.json"):
+            n_ = f.name[len("verdict.solo"):-len(".json")]
+            if f"{slot.parent.name}.verify.{slot.name}{'.v' + n_ if n_ else ''}" in failed:
+                continue
             try:
-                verdicts.add(json.loads(f.read_text()).get("verdict"))
+                v = json.loads(f.read_text())
             except (ValueError, OSError):
-                pass
-        verdicts.discard(None)
-        if verdicts:
+                continue
+            if isinstance(v, dict) and v.get("verdict") in ("accept", "reject"):
+                verdicts.append(v["verdict"])
+        if len(verdicts) > 1:
             drafts += 1
-            split += len(verdicts) > 1
+            split += len(set(verdicts)) > 1
     # How wide the rounds went, and whether starting away from the champion ever paid.
     apart = lambda e: e.get("mode") in ("explore", "combine")
     wins = [e for e in rec if e.get("champion")]
     labelled = [e for e in rec if e.get("approach")]
     per_round = {r: len({family(e) for e in labelled if e["round"] == r}) for r in sorted({e["round"] for e in labelled})}
-    out["rounds"] = {"attempts": len(rec), "accepted": sum(1 for e in rec if e["status"] == "accepted"),
+    out["rounds"] = {"attempts": len(rec), "accepted": sum(1 for e in rec if e.get("status") == "accepted"),
                      "champions": len(wins),
                      "drafts_verified": drafts, "drafts_where_verifiers_disagreed": split,
                      "verifier_disagreement_rate": rate(split, drafts),
@@ -132,11 +148,11 @@ def compute(ws) -> dict:
         if x.get("by") and x["state"] == "completed":
             who.setdefault(owner(x["by"]), Counter())["tasks_landed"] += 1
         for r in x.get("reviews", []):
-            who.setdefault(owner(r["by"]), Counter())["reviews"] += 1
+            who.setdefault(owner(r.get("by")), Counter())["reviews"] += 1
     for e in rec:
         if e.get("node"):
             who.setdefault(owner(e["node"]), Counter())["drafts"] += 1
-            who[owner(e["node"])]["drafts_accepted"] += e["status"] == "accepted"
+            who[owner(e["node"])]["drafts_accepted"] += e.get("status") == "accepted"
     for e in ev:
         if e["event"] == "message" and e.get("node"):
             who.setdefault(owner(e["node"]), Counter())["messages"] += 1
@@ -150,6 +166,7 @@ def compute(ws) -> dict:
 def text(m) -> str:
     pct = lambda x: "n/a" if x is None else f"{100 * x:.0f}%"
     b, r, led, le = m["board"], m["rounds"], m["ledger"], m["leases"]
+    told = ", ".join(f"{k.replace('_', ' ')} {v}" for k, v in b["agents_told"].items())
     lines = [
         f"Leases: {le['granted']} granted, {le['expired']} ran out ({pct(le['expiry_rate'])}), "
         f"{le['of_which_silent_node']} of those because the node went silent, {le['of_which_stalled']} because the "
@@ -159,6 +176,7 @@ def text(m) -> str:
         f"({', '.join(f'{k} {v}' for k, v in b['sent_back_by_the_hub'].items()) or 'none'}), reviewers rejected "
         f"{b['rejected_by_review']} of {b['reviews']} ({pct(b['review_reject_rate'])}). "
         f"{b['reviews_that_were_self_checks']} review(s) were self-checks. Duplicate work: {b['duplicate_work']}.",
+        f"Agents told: {told}.",
         f"After a failure: {b['retries_after_a_failure']['leased']} retries handed out, "
         f"{b['retries_after_a_failure']['to_another_owner']} to another owner's agent. "
         f"{b['checks_flagged_as_wrong']} check(s) flagged as wrong by the agent doing the task.",
@@ -178,6 +196,11 @@ def text(m) -> str:
         f"{led['superseded']} superseded, {led['verified_as_a_self_check']} verified as a self-check "
         f"({pct(led['self_check_share'])}).",
     ]
+    if b["by_difficulty"]:
+        lines.append("By difficulty:")
+    for k, c in b["by_difficulty"].items():
+        lines.append(f"  {k}: {c['tasks']} task(s), {c['completed']} completed, {c['hot']} hot; attempts per "
+                     f"completed task {c['attempts_per_completed'] if c['attempts_per_completed'] is not None else 'n/a'}")
     for o, c in m["owners"].items():
         lines.append(f"  {o}: " + ", ".join(f"{k.replace('_', ' ')} {v}" for k, v in c.items()))
     if m["proposers"]:

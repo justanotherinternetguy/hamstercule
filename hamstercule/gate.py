@@ -3,16 +3,22 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
 import shlex
-import os
 import shutil
 import signal
 import subprocess
+import tempfile
+import threading
 import time
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+
+from .ws import WS
 
 NUM = re.compile(r"[-+]?(?:\d+\.?\d*(?:[eE][-+]?\d+)?|\.\d+(?:[eE][-+]?\d+)?)")
+SAFE = re.compile(r"[A-Za-z0-9._/+-]+")
+KEEP = 1 << 20          # bytes of the evaluator's stdout (and of its stderr) kept: the score is at the end
 
 
 def parse_score(stdout: str, cfg: dict):
@@ -20,12 +26,17 @@ def parse_score(stdout: str, cfg: dict):
         if cfg["score_json"]:
             for line in reversed(stdout.strip().splitlines()):
                 try:
-                    return float(json.loads(line)[cfg["score_json"]])
-                except (ValueError, KeyError, TypeError):
+                    v = json.loads(line)[cfg["score_json"]]
+                except (ValueError, KeyError, TypeError, IndexError):
                     continue
+                if not isinstance(v, bool):     # true is not a score of 1
+                    return float(v)
             return None
         if cfg["score_regex"]:
-            hits = re.findall(cfg["score_regex"], stdout)
+            try:
+                hits = re.findall(cfg["score_regex"], stdout)
+            except re.error:
+                return None
             if not hits:
                 return None
             last = hits[-1]
@@ -33,33 +44,120 @@ def parse_score(stdout: str, cfg: dict):
         lines = [ln for ln in stdout.strip().splitlines() if ln.strip()]
         nums = NUM.findall(lines[-1]) if lines else []
         return float(nums[-1]) if nums else None
-    except ValueError:
+    except (ValueError, TypeError):
         return None
 
 
+def artifact_path(ws, artifact):
+    """(the artifact as a repo-relative path, None), or (None, what is wrong with it). An artifact is named by a
+    prover, and its name goes into a shell command and is copied from: so it has to be a plain path inside the
+    repository, made of letters, digits and . _ / + -, not starting with -, with no `..`, and not under .git/ or
+    the run's private local/ directory."""
+    a = str(artifact or "").strip()
+    if not a:
+        return None, "no artifact path given"
+    if os.path.isabs(a):           # a person may name it absolutely; what is stored and run is the relative form
+        p = Path(a)
+        try:
+            a = (p.parent.resolve() / p.name).relative_to(ws.root).as_posix()
+        except (ValueError, OSError):
+            return None, f"artifact {artifact!r} is outside the repository; name a file inside it"
+    if not SAFE.fullmatch(a):
+        return None, (f"artifact path {a!r} may use only letters, digits and . _ / + - (no spaces or shell "
+                      "characters): rename the file")
+    if a.startswith("-"):
+        return None, f"artifact path {a!r} starts with -, which a command would read as an option: rename it"
+    parts = PurePosixPath(a).parts
+    if ".." in parts:
+        return None, f"artifact path {a!r} uses ..; name the file by its path from the repository root"
+    if not parts:
+        return None, "the artifact has to be a file or directory inside the repository, not the repository itself"
+    rel = PurePosixPath(*parts).as_posix()
+    local = f"{WS}/local".lower()
+    try:
+        real = (ws.root / rel).resolve().relative_to(ws.root.resolve()).as_posix()
+    except (ValueError, OSError, RuntimeError):
+        return None, f"artifact {rel!r} leads outside the repository (through a link); name a file inside it"
+    for x in {rel.lower(), real.lower()}:       # nor a directory that holds local/ (the workspace itself)
+        if x == ".git" or x.startswith(".git/") or x == local or x.startswith(local + "/") or local.startswith(x + "/"):
+            return None, f"artifact {rel!r} is inside .git/ or {WS}/local/, which no evaluator may read"
+    return rel, None
+
+
+def _drain(pipe, buf):
+    """Read a pipe to its end, keeping only its last KEEP bytes."""
+    try:
+        for chunk in iter(lambda: pipe.read(65536), b""):
+            buf += chunk
+            if len(buf) > 2 * KEEP:
+                del buf[:-KEEP]
+    except (OSError, ValueError):
+        pass
+
+
+def _end(p):
+    """Kill the evaluator's whole process group; it may have gone already."""
+    try:
+        os.killpg(p.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+    try:
+        p.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        pass
+
+
 def run_eval(ws, artifact, cmd=None) -> dict:
-    """Run the evaluator (eval.cmd, or the command given) on one artifact from the repo root. No state changes."""
+    """Run the evaluator (eval.cmd, or the command given) on one artifact from the repo root. No state changes.
+
+    The artifact's path replaces {artifact} in the command and is in the evaluator's environment as HAM_ARTIFACT;
+    `artifact_path` decides which paths are allowed. With a [runner] wrap configured the evaluator runs inside it,
+    as the board's checks do, with a bare environment: a candidate is code an agent wrote."""
     cfg, mode = ws.cfg["eval"], ws.cfg["problem"]["mode"]
     template = cmd or cfg["cmd"]
     if not template:
         return {"ok": False, "error": "eval.cmd is not set in config.toml"}
-    path = Path(artifact)
-    if not path.is_absolute():
-        path = ws.root / path
-    shown = ws.rel(path)   # the evaluator runs from the repository root, so a relative path is portable
-    cmd = template.replace("{artifact}", shlex.quote(shown))
+    shown, why = artifact_path(ws, artifact)
+    if why:
+        return {"cmd": template, "artifact": str(artifact), "ok": False, "score": None, "error": why}
+    path = ws.root / shown
+    cmd = template.replace("{artifact}", shlex.quote(shown))  # only safe characters: the same text, quoted or not
     res = {"cmd": cmd, "artifact": shown, "ok": False, "score": None}
     if "{artifact}" in template and not path.exists():
         return {**res, "error": "artifact path does not exist"}
+    wrap, tmp = ws.cfg["runner"]["wrap"], None
+    env, full = {**os.environ, "HAM_ARTIFACT": shown}, cmd
+    if wrap:
+        if "{cmd}" not in wrap:
+            return {**res, "error": "[runner] wrap has no {cmd} placeholder"}
+        tmp = Path(tempfile.mkdtemp(prefix="ham-eval-"))
+        (tmp / "home").mkdir()
+        env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(tmp / "home"), "LANG": "C.UTF-8",
+               "TMPDIR": str(tmp / "home"), "HAM_ARTIFACT": shown}
+        fill = {"dir": shlex.quote(str(ws.root)), "tmp": shlex.quote(str(tmp)), "cmd": shlex.quote(cmd)}
+        full = re.sub(r"\{(dir|tmp|cmd)\}", lambda m: fill[m.group(1)], wrap)   # one pass: no value is re-read
+        res["sandboxed"] = True
     t0 = time.time()
-    p = subprocess.Popen(cmd, shell=True, cwd=ws.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                         errors="replace", start_new_session=True)   # its own group: a timeout ends all of it,
-    try:                                                              # not only the shell
-        out, err = p.communicate(timeout=cfg["timeout"])
-    except subprocess.TimeoutExpired:
-        os.killpg(p.pid, signal.SIGKILL)
-        p.communicate()
-        return {**res, "error": f"evaluator timed out after {cfg['timeout']}s"}
+    try:
+        p = subprocess.Popen(full, shell=True, cwd=ws.root, env=env, stdin=subprocess.DEVNULL,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                             start_new_session=True)  # its own group: a timeout ends all of it, not only the shell
+        bufs = (bytearray(), bytearray())
+        readers = [threading.Thread(target=_drain, args=(pipe, b), daemon=True) for pipe, b in zip((p.stdout, p.stderr), bufs)]
+        for r in readers:
+            r.start()
+        try:
+            p.wait(timeout=cfg["timeout"])
+        except subprocess.TimeoutExpired:
+            _end(p)
+            return {**res, "error": f"evaluator timed out after {cfg['timeout']}s"}
+        finally:
+            for r in readers:       # a process the evaluator left running may hold the pipes open: not waited on
+                r.join(timeout=5)
+    finally:
+        if tmp:
+            shutil.rmtree(tmp, ignore_errors=True)
+    out, err = (bytes(b[-KEEP:]).decode(errors="replace") for b in bufs)
     res.update(seconds=round(time.time() - t0, 1), returncode=p.returncode,
                stdout_tail=out[-1500:], stderr_tail=err[-1500:])
     if p.returncode != 0:
@@ -72,11 +170,16 @@ def run_eval(ws, artifact, cmd=None) -> dict:
     return {**res, "ok": True, "score": score}
 
 
+def _finite(x) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+
+
 def better(a, b, mode, min_delta=0.0) -> bool:
-    """Is score a an improvement on score b (None = no incumbent)?"""
-    if a is None:
+    """Is score a an improvement on score b (None = no incumbent)? A score that is not a finite number never
+    is, and an incumbent that is not one is no incumbent. A run with no score (mode none) improves on nothing."""
+    if a is None or mode not in ("satisfy", "max", "min") or mode != "satisfy" and not _finite(a):
         return False
-    if b is None or mode == "satisfy":
+    if b is None or mode == "satisfy" or not _finite(b):
         return True
     return a > b + min_delta if mode == "max" else a < b - min_delta
 
@@ -88,23 +191,40 @@ def reached(score, target, mode) -> bool:
 
 
 def store_copy(ws, artifact, tag, limit=500 * 1024 * 1024):
-    """Keep a copy of a champion artifact under .hamstercule/champion/<tag>/ so later rounds cannot lose it."""
-    src = Path(artifact)
+    """Keep a copy of a champion artifact under .hamstercule/champion/<tag>/ so later rounds cannot lose it. A copy
+    already there under the same tag is replaced (a baseline set again is a new baseline). A link is not copied:
+    what it points at can change, and a copy of it keeps nothing."""
+    rel, why = artifact_path(ws, artifact)
+    if why:
+        return None
+    src = ws.root / rel
     try:
+        if src.is_symlink() or not src.exists() or ws.dir.resolve().is_relative_to(src.resolve()):
+            return None             # a link, or a directory holding the workspace itself (`.`)
         if src.is_file():
             size = src.stat().st_size
         else:
-            size = sum(f.stat().st_size for f in src.rglob("*") if f.is_file())
+            size = sum(f.lstat().st_size for f in src.rglob("*") if f.is_file() and not f.is_symlink())
         if size > limit:
             return None
         dst = ws.p("champion", tag, src.name)
-        if dst.exists():
+        if dst.resolve() == src.resolve():      # the stored copy itself, set again
             return str(dst)
         dst.parent.mkdir(parents=True, exist_ok=True)
-        if src.is_file():
-            shutil.copy2(src, dst)
-        else:
-            shutil.copytree(src, dst, symlinks=True)
+        tmp = dst.with_name(f".{dst.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+        try:
+            if src.is_file():
+                shutil.copy2(src, tmp, follow_symlinks=False)
+            else:
+                shutil.copytree(src, tmp, symlinks=True)
+        except OSError:
+            shutil.rmtree(tmp, ignore_errors=True) if tmp.is_dir() else tmp.unlink(missing_ok=True)
+            raise
+        if dst.is_dir() and not dst.is_symlink():
+            shutil.rmtree(dst)
+        elif dst.exists() or dst.is_symlink():
+            dst.unlink()
+        os.replace(tmp, dst)
         return str(dst)
     except OSError:
         return None
