@@ -52,6 +52,24 @@ def compute(ws) -> dict:
                     "reviews": len(reviews), "review_reject_rate": rate(rejected, len(reviews)),
                     "reviews_that_were_self_checks": self_reviews,
                     "duplicate_work": why["already_present"]}
+    # Whether telling agents about each other helped: notes sent, and how often work still came back conflicting.
+    out["board"]["agents_told"] = {"of_a_change_landed_on_their_files": n["task_nearby"],
+                                   "of_another_agent_changing_their_files": n["task_overlap"],
+                                   "of_two_waiting_changes_that_conflict": n["task_clash"],
+                                   "changes_outside_their_declared_scope": n["task_outside_scope"]}
+    # How each difficulty fared: whether easy tasks land first time and hard ones are worth what they get.
+    by_level = {}
+    for item_id, x in st["items"].items():
+        d = board.descriptor(ws, item_id) or {}
+        if d.get("kind") not in board.POSTABLE:
+            continue
+        c = by_level.setdefault(d.get("difficulty") or "unlabelled", Counter())
+        c["tasks"] += 1
+        c["completed"] += x["state"] == "completed"
+        c["attempts"] += x.get("attempt", 0)
+        c["hot"] += bool(x.get("hot"))
+    out["board"]["by_difficulty"] = {k: {**c, "attempts_per_completed": rate(c["attempts"], c["completed"])}
+                                     for k, c in sorted(by_level.items())}
 
     # ---- rounds
     rec = ws.record()

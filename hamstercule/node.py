@@ -499,8 +499,10 @@ class Node:
                 (ws.abs(task.ctx["slot"]["dir"]) / "evidence").mkdir(parents=True, exist_ok=True)
             ws.write_text(path, self.prompt(ws, st, task, rec, rec.get("errors", [])))
         hint = ws.cfg["models"].get(task.role) or ws.cfg["models"].get("default") or {}
+        # How hard a board task is says how much thinking it gets: an easy one should not spend a hard one's usage.
+        effort = (ws.cfg["board"].get("effort") or {}).get(task.ctx.get("difficulty") or "") or hint.get("effort")
         return {"id": tid, "role": task.role, "attempt": lease["attempt"], "worktree": str(wt), "prompt_file": str(path),
-                "prompt": f"Read {path} and follow it exactly.", "model": hint.get("model"), "effort": hint.get("effort"),
+                "prompt": f"Read {path} and follow it exactly.", "model": hint.get("model"), "effort": effort,
                 **{k: v for k, v in hint.items() if k.endswith("_model")},
                 "until": lease["until"], "lease": lease["lease"]}
 
@@ -738,8 +740,21 @@ class Node:
                 f = self.dir / "wt" / t / WS / "progress.md"        # the agent's file: never followed out of
                 inside = (self.dir / "wt" / t).resolve() in f.resolve().parents     # its worktree by a link
                 said = " ".join(f.read_text().split())[:300] if inside and f.is_file() and not f.is_symlink() else ""
-            out[t] = self.send("beat", {"task": t, "lease": lease["lease"], "note": said}, wait)
+            out[t] = self.send("beat", {"task": t, "lease": lease["lease"], "note": said,
+                                        "files": self.touched(t, lease)}, wait)
         return out
+
+    def touched(self, tid, lease) -> list:
+        """The repository files an agent has changed in its worktree so far, committed or not, the workspace
+        left out: the hub tells it when another change lands on them, and tells two agents changing the same
+        file about each other."""
+        wt = self.dir / "wt" / tid
+        if not lease.get("base") or not (wt / ".git").exists():
+            return []
+        safe = ("-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false")    # nothing the worktree configures
+        names = git(wt, *safe, "diff", "-z", "--no-ext-diff", "--name-only", "--no-renames", lease["base"], check=False, timeout=30) \
+            + "\0" + git(wt, *safe, "ls-files", "-z", "--others", "--exclude-standard", check=False, timeout=30)
+        return sorted({n for n in names.split("\0") if n and n != WS and not n.startswith(WS + "/")})[:200]
 
     # ---- hearing from the hub ----------------------------------------------
     def cursor(self, key, value=None, default=0):
@@ -858,9 +873,9 @@ class Node:
             self.drop(tid)
         return reply
 
-    def post(self, title, body="", kind="do", check=None, deps=(), scope=()) -> dict:
+    def post(self, title, body="", kind="do", check=None, deps=(), scope=(), difficulty=None) -> dict:
         return self.send("post", {"title": title, "body": body, "kind": kind, "check": check, "deps": list(deps),
-                                  "scope": list(scope)})
+                                  "scope": list(scope), **({"difficulty": difficulty} if difficulty else {})})
 
 
 

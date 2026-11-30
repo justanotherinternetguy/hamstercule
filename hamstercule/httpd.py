@@ -95,8 +95,8 @@ def status_html(hub) -> str:
         f"<p>Champion: <b>{esc(champ.get('score'))}</b> from {esc(champ.get('source'))}"
         f"{' by ' + esc(champ.get('node')) if champ.get('node') else ''}; baseline {esc(s['baseline'])}. "
         f"Ledger: {s['ledger']} verified entries.</p>",
-        "<h2>Board</h2><table>", head(["task", "kind", "state", "title", "held by", "done by", "attempt"]),
-        rows(s["board"], ["id", "kind", "state", "title", "holder", "by", "attempt"]), "</table>",
+        "<h2>Board</h2><table>", head(["task", "kind", "state", "title", "held by", "done by", "attempt", "notes"]),
+        rows(s["board"], ["id", "kind", "state", "title", "holder", "by", "attempt", "flags"]), "</table>",
         "<h2>Round tasks in this phase</h2><table>", head(["task", "role", "state", "node", "minutes left"]),
         rows(s["tasks"], ["id", "role", "state", "node", "minutes_left"]), "</table>",
         "<h2>Members</h2><table>",

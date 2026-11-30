@@ -66,7 +66,8 @@ TOOLS = [
     ("task_post", "Propose a task for the board. It waits for a person to approve it unless your role lets you "
                   "post directly. `kind` is `do` (a change to the repository) or `research` (a written answer).",
      need(S(title=STR, body=STR, kind={"type": "string", "enum": list(board.POSTABLE)}, check=STR,
-            after={"type": "array", "items": STR}, idempotency_key=KEY), "title")),
+            after={"type": "array", "items": STR}, scope={"type": "array", "items": STR},
+            difficulty={"type": "string", "enum": list(board.DIFFICULTY)}, idempotency_key=KEY), "title")),
     ("message_send", "Leave a note on a board task (`to`: its id), or for an owner, `maintainers` or `team`. "
                      "A note changes no task's state and is visible to the whole team.",
      need(S(to=STR, text=STR, idempotency_key=KEY), "to", "text")),
@@ -347,8 +348,9 @@ def tool_task_ask(hub, member, task, question):
     return {"asked": task, "note": "the task now waits for a person and is no longer yours"}
 
 
-def tool_task_post(hub, member, title, body="", kind="do", check=None, after=None):
-    r = _send(hub, member, "post", {"title": title, "body": body, "kind": kind, "check": check, "deps": after or []})
+def tool_task_post(hub, member, title, body="", kind="do", check=None, after=None, scope=None, difficulty=None):
+    r = _send(hub, member, "post", {"title": title, "body": body, "kind": kind, "check": check, "deps": after or [],
+                                    "scope": scope or [], "difficulty": difficulty})
     return {"task": r["id"], "state": r["state"], "similar_tasks": r.get("similar", []),
             "note": "" if r["state"] == "open" else "proposed: a person approves it on the hub machine before anyone is given it"}
 

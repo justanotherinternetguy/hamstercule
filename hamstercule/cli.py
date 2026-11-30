@@ -1001,11 +1001,11 @@ def cmd_task(args):
     if a == "add":
         if not args.title:
             raise HamError("usage: ham task add --title TEXT [--body TEXT | --body-file FILE] [--kind do|research] "
-                           "[--check NAME] [--after T001,T002]")
+                           "[--check NAME] [--after T001,T002] [--scope PATH] [--difficulty easy|medium|hard]")
         body = _read(args.body_file) if args.body_file else args.body or ""
         deps = [d for d in (args.after or "").split(",") if d]
         if where == "node":
-            reply = x.post(args.title, body, args.kind, args.check, deps, args.scope or [])
+            reply = x.post(args.title, body, args.kind, args.check, deps, args.scope or [], args.difficulty)
             if not reply.get("ok"):
                 raise HamError(reply.get("error", "the hub refused the task"))
             tid, state, near = reply["id"], reply["state"], reply.get("similar", [])
@@ -1014,7 +1014,7 @@ def cmd_task(args):
                 st = board.load(ws)
                 near = board.similar(ws, st, args.title)
                 tid = board.post(ws, st, args.title, body, args.kind, args.check, deps, "human", True, x.clock(),
-                                 args.scope or [])
+                                 args.scope or [], args.difficulty)
                 board.save(ws, st)
                 state = st["items"][tid]["state"]
             x.handle([])
@@ -1037,7 +1037,10 @@ def cmd_task(args):
         print(f"{d['id']} [{row['state']}] {d['title']}\n"
               f"kind {d['kind']}, check {d['check'] or 'none'}, after {', '.join(d['deps']) or 'nothing'}, "
               f"posted by {d['posted_by']}, attempt {item['attempt']}"
-              + (f", held by {row['holder']}" if row["holder"] else "") + f"\n\n{d['body'] or '(no further text)'}")
+              + (f", held by {row['holder']}" if row["holder"] else "") + (f"; {row['flags']}" if row["flags"] else "")
+              + (f"\nscope {', '.join(d['scope'])}" if d.get("scope") else "")
+              + (f"\nchanged outside its scope: {', '.join(row['outside'])}" if row["outside"] else "")
+              + f"\n\n{d['body'] or '(no further text)'}")
         report = ws.p("board", args.task, "report.md")
         if report.exists() and item.get("by"):
             print(f"\n{'answer' if d['kind'] == 'research' else 'report'} by {item['by']}"
@@ -1640,6 +1643,8 @@ def main(argv=None) -> int:
     p.add_argument("--after", help="add: tasks that must be completed first, comma-separated")
     p.add_argument("--scope", action="append", metavar="PATH", help="add: a file or folder the change will touch; "
                    "two tasks whose scopes overlap are not worked on at once")
+    p.add_argument("--difficulty", choices=board.DIFFICULTY, help="add: how hard it is. It sets the agent's effort "
+                   "([board] effort); a hard task also gets twice the time and is always reviewed")
     p.add_argument("--text", help="answer: the answer to the question the task is waiting on")
     p = add("msg", cmd_msg, "leave a note on a board task, or for an owner, the maintainers or the team")
     p.add_argument("--to", help="a board task (T007), an owner's name, `maintainers` or `team`")

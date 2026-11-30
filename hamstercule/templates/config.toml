@@ -105,6 +105,13 @@ verifier_minutes = 20
 # triage_minutes = 30          # at most one triage this often when nothing new was shared; twice as long after each
 #                              # triage that made nothing, up to a day, until something new is shared
 # triage_max = 5               # tasks one triage may propose
+# hot = []                     # code every input passes through: entry points, parsers, validators, shared error
+#                              # handling (folders, files or globs). A change touching it is checked on its own,
+#                              # never in a batch, runs hot_check as well as its own check, and is always reviewed
+# hot_check = ""               # a check from [board.checks] every hot change runs too, e.g. the full test suite
+# effort = { easy = "medium", hard = "high" }      # the effort an agent program is asked to use for a task of
+#                              # this difficulty (easy, medium, hard: set when the task is posted or triaged);
+#                              # unset, the [models] effort applies. A hard task also gets twice the time and a review
 # [board.checks]
 # tests = "python3 -m pytest -q"
 

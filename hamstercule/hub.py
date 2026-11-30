@@ -55,7 +55,8 @@ EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 
 EVERYONE = {"ledger_added", "champion", "halted", "done", "round_closed", "shared"}
 ABOUT_A_TASK = {"task_approved", "task_asked", "task_answered", "task_canceled", "task_reopened", "task_reviewed",
-                "task_completed", "task_sent_back", "task_rereview", "task_failed", "submitted"}
+                "task_completed", "task_sent_back", "task_rereview", "task_failed", "submitted", "task_nearby",
+                "task_clash", "task_overlap", "task_outside_scope"}
 
 
 class Events:
@@ -786,7 +787,8 @@ class Hub:
             near = board.similar(self.ws, st, str(body.get("title", "")))
             tid = board.post(self.ws, st, body.get("title", ""), body.get("body", ""), body.get("kind") or "do",
                              body.get("check"), body.get("deps") or [], node, approved or auto, now,
-                             body.get("scope") if isinstance(body.get("scope"), list) else ())
+                             body.get("scope") if isinstance(body.get("scope"), list) else (),
+                             body.get("difficulty") or None)
         except HamError as e:
             return {"ok": False, "error": str(e)}
         st["items"][tid]["auto"] = auto
@@ -850,17 +852,45 @@ class Hub:
         return {"ok": True, "id": msg["id"], "thread": thread}
 
     def on_beat(self, turn, node, body, now):
-        """A holder says it is still at work, optionally with a line on where it is. Changes nothing published."""
+        """A holder says it is still at work, optionally with a line on where it is and the files its agent has
+        changed so far. Unpublished, so a beat costs no commit, unless it finds two agents changing one file."""
         rec = turn.tasks.get(body.get("task"))
         if not rec or rec["state"] != "leased" or rec["node"] != node or rec["lease"] != body.get("lease"):
             return {"ok": False, "error": "no such lease any more"}
         live = self.live()
         old = live.get(body["task"]) if (live.get(body["task"]) or {}).get("lease") == rec["lease"] else {}
         until = min(rec["until"], now + self.cfg("beat_minutes") * 60)
+        files = body.get("files") if isinstance(body.get("files"), list) else old.get("files", [])
         live[body["task"]] = {"lease": rec["lease"], "until": until, "t": now, "node": node,
-                              "note": str(body.get("note") or old.get("note") or "")[:500]}
+                              "note": str(body.get("note") or old.get("note") or "")[:500],
+                              "files": board.norm_scope([f for f in files if isinstance(f, str)][:200], cap=200),
+                              "told": old.get("told", {})}
+        if rec.get("role") == "worker" and rec.get("item"):
+            self.overlap(turn, body["task"], rec, live, now)
         self.ws.write_json(self.ws.p("local", "live.json"), live)
         return {"ok": True, "until": until, "every": self.cfg("beat_minutes") * 20}
+
+    def overlap(self, turn, tid, rec, live, now):
+        """Two agents at work on board tasks have changed the same files: each hears of the other, once for each
+        file, so they can leave each other a note. Neither is held back."""
+        mine = live[tid]
+        for other, beat in sorted(live.items()):
+            orec = turn.tasks.get(other)
+            if other == tid or not orec or orec.get("state") != "leased" or orec.get("lease") != beat.get("lease") \
+                    or orec.get("role") != "worker" or not orec.get("item") or orec["item"] == rec["item"]:
+                continue
+            both = sorted(set(mine["files"]) & set(beat.get("files") or []))
+            new = [f for f in both if f not in mine["told"].get(other, [])]
+            if not new:
+                continue
+            for a, b, held in ((rec["item"], orec["item"], orec["node"]), (orec["item"], rec["item"], rec["node"])):
+                messages.append(self.ws, a, "hub", "overlap",
+                                f"{b}, which {held} is working on now, has also changed {', '.join(new[:12])}. Neither "
+                                f"of you is held back: whichever lands second is merged onto the other and comes back "
+                                f"if that fails. `ham msg --to {b} --text …` leaves its agent a note.", now)
+            mine["told"][other] = both
+            beat.setdefault("told", {})[tid] = both
+            self.ws.event("task_overlap", task=rec["item"], other=orec["item"], files=new[:20])
 
     def on_progress(self, turn, node, body, now):
         """A working agent says where its task stands: what it did, what it found, what is next. Recorded as an
