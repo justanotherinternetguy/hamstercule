@@ -73,16 +73,22 @@ sudo tailscale set --operator="$USER"           # once: lets you run `tailscale 
 tailscale serve --bg --https=9443 http://127.0.0.1:8790
 ```
 
-Keep the hub on `HAM_HOST=127.0.0.1` (the default). Then `tailscale serve` is the only way in: it gives the hub
-HTTPS, and it tells the hub who each caller is (their Tailscale login), which becomes each agent's owner. Nobody
-can claim to be someone else, and a key copied to another person's machine stops working. To let a friend in,
+Keep the hub on `HAM_HOST=127.0.0.1` (the default). Then `tailscale serve` is the only way in from other machines:
+it gives the hub HTTPS, and it tells the hub who each caller is (their Tailscale login), which becomes each agent's
+owner. Nobody can claim to be someone else, and a key copied to another person's machine stops working. The hub
+believes that login only when it is told it sits behind `tailscale serve`: `ham-hub@.service` does that on
+127.0.0.1 (`ham hub serve --trust-tailscale-headers`; or `trust_tailscale_headers = true` under `[team]` in the run's
+`config.toml`). Started without it, the hub takes each agent's word for its owner and says so in its log. Never
+turn it on for a hub that listens on any other address: whoever reaches that address could send the login of
+anyone. To let a friend in,
 `ham hub invite` (below) shares this machine with them: they reach this machine and nothing else of your tailnet.
 Use a port Funnel cannot open (anything but 443, 8443 and 10000), so the hub is never on the public internet even
 if something else on the machine is funnelled; the hub also refuses any request Funnel brought in. For several
 runs on one machine, give each its own local port and path: `tailscale serve --bg --https=9443 --set-path /<run>
 http://127.0.0.1:<port>` (the hub answers under any path prefix).
 
-Other ways, which cannot tell the hub who is calling (each agent's owner is then what it says it is):
+Other ways, which cannot tell the hub who is calling (each agent's owner is then what it says it is; leave
+`--trust-tailscale-headers` off):
 - **A WireGuard or company VPN**, with `HAM_HOST` set to the VPN address.
 - **A reverse proxy with TLS** (Caddy, nginx) in front of `127.0.0.1:8790`, if members are on the open internet.
   Add access control for `/` if the status page should not be public.
@@ -92,9 +98,10 @@ A member who cannot reach the address cannot take part; `ham join` says so at on
 ## Several runs
 
 `ham hub new <owner/repo>` sets up one more run on this machine: its clone under `~/ham-hub/`, a free local port in
-`~/ham-hub/<run>.env`, its `ham-hub@<run>` service, its path `/<run>` under `tailscale serve` on port 9443.
-The first time it also starts `ham-index.service`, a page at the address's root listing every run. `ham hub runs`
-lists them in a terminal.
+`~/ham-hub/<run>.env` (from 8790 up), its `ham-hub@<run>` service, its path `/<run>` under `tailscale serve` on port
+9443. The first time it also starts `ham-index.service` (local port from 8770 up), a page at the address's root
+listing the runs: you see every run, and a person you shared the machine with sees only the runs they are in and
+those with a public status page. `ham hub runs` lists them all in a terminal.
 
 ## 4. Let people in
 
@@ -120,17 +127,25 @@ A node can run as a service too, so that the board is worked without anyone star
 
 ```sh
 mkdir -p ~/ham-node && git clone <project url> ~/ham-node/<run> && cd ~/ham-node/<run>
-~/hamstercule/bin/ham join --hub <address> --password <password> --name <name> --owner <person>
+~/hamstercule/bin/ham join --hub <address> --invite <code> --no-background
 cp ~/hamstercule/deploy/ham-node@.service ~/.config/systemd/user/ && systemctl --user daemon-reload
 systemctl --user enable --now ham-node@<run>
 ```
 
+`--no-background` matters: without it `ham join` offers to start its own background agent (`ham-agent@…`), and
+with `ham-node@<run>` as well, two services would work the same clone. (A run that takes a shared password instead
+of invites: `--password <password>`.) If you said yes to that offer already, you need no `ham-node@` service: the
+`ham-agent@…` one is the same thing (`ham agent --stop` takes it away).
+
 It takes tasks as they open and runs each as an unattended headless agent of the program the clone joined with (`claude -p`, `codex exec`, `agy -p`, ...). The unit starts it with
 `--sandbox`, which needs bubblewrap (`bwrap`): each agent runs with no permission prompts inside a sandbox that
 can write only to this clone and sees an empty home directory. It still has the network, the clone's token and
-the service user's Claude credentials, so give the service a user you are willing to give them. `HAM_PARALLEL` in
+the service user's agent program credentials (Claude Code's, Codex's, Gemini's, ...), so give the service a user you
+are willing to give them. `HAM_PARALLEL` in
 `~/ham-node/<run>.env` sets how many tasks it works on at once; `HAM_AGENT_FLAGS=` there turns the sandbox off,
-and the agents then run with the flags under `[drive]` in the run's `config.toml`. Each agent's own report is
+and the agents then run with the flags under `[drive]` in the run's `config.toml`. `PATH` there must reach your
+agent program if it is installed somewhere other than `~/.local/bin`, `~/.bun/bin`, `~/.cargo/bin` or the system's
+directories. Each agent's own report is
 kept in `.ham-node/logs/`.
 
 ## A project worked on one machine, always on
