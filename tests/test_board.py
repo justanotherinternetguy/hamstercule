@@ -948,6 +948,7 @@ class Repairs(unittest.TestCase):
         st["items"][a].update(state="review", attempt=1, sub="x", base="y", by="alice", pushers=["alice"])
         board.step(ws, st, 1)
         accept = {"verdict": "accept", "summary": "fine", "checks": [{"what": "ran", "result": "pass"}],
+                  "tried": [{"input": "mul(0, 7)", "expected": "0", "got": "0"}],
                   "objections": [], "confirmed": [], "refuted": []}
         first = self.hand_in(a, "review", "bob", accept)["files"][0]
         board.step(ws, st, 2)

@@ -38,6 +38,17 @@ one sentence. A draft whose reading is `no` is rejected, whatever else holds; li
    `git diff`)? Did the prover write outside its own directory?
 7. **Citations.** For each ledger entry or source the draft leans on: does it say that, and do its conditions hold
    here?
+8. **Special-casing.** Does the candidate earn its score, or does it get round the evaluator? Look for expected
+   outputs written into the candidate, code that detects it is being evaluated (environment variables, the
+   evaluator's file names or arguments, the test runner's modules), evaluator inputs, tests or fixtures copied
+   or edited so that they pass, and cases skipped or caught and ignored. Any of these is a fatal objection,
+   however good the score.
+9. **Inputs of your own.** When the candidate is a program, or the draft changes code, run it on inputs the
+   draft's own runs and the evaluator do not cover: edge cases, malformed input, sizes or values outside what was
+   tried. List each under `tried` with what you expected and what you got. When one breaks it, reject, and put
+   that input, what you expected and what you got in a fatal or major objection, so that a later prover can
+   reproduce it. A candidate that is a plain result file (a tour, a table of numbers) has no inputs: leave `tried`
+   empty.
 
 ### What not to do
 
@@ -74,6 +85,7 @@ the old one stays, marked as replaced, and a direction only it excluded opens ag
   "summary": "what you concluded and the main reason",
   "checks": [{"what": "what you checked", "how": "command run or file read", "result": "pass | fail | not_checked",
               "detail": "numbers you observed"}],
+  "tried": [{"input": "an input you ran it on", "expected": "what it should give", "got": "what it gave"}],
   "objections": [{"severity": "fatal | major | minor", "target": "C1 | candidate | method", "text": "specific"}],
   "confirmed": [{"claim": "C2", "kind": "result | fact | dead_end", "statement": "self-contained restatement",
                  "conditions": "what it holds under", "evidence": "what you ran and saw", "basis": "reran | read",

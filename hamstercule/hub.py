@@ -730,9 +730,13 @@ class Hub:
                 better = [lambda n: self.owner(turn.team, n) != mine] if group in twins else []
                 if family(node) in wrote:
                     better.append(lambda n: family(n) and family(n) not in wrote)
-                if better and now - rec.get("opened", now) < self.cfg("spread_seconds"):
+                # A score that jumped far past every earlier gain waits for another family for as long as one is
+                # around, not only for a moment: without its acceptance the candidate is not promoted.
+                wait = better if now - rec.get("opened", now) < self.cfg("spread_seconds") else \
+                    better[-1:] if family(node) in wrote and rec.get("other_family") else []
+                if wait:
                     around = self.seen() if around is None else around
-                    if any(any(ok(n) for ok in better) and rec.get("cap") in x.get("roles", [])
+                    if any(any(ok(n) for ok in wait) and rec.get("cap") in x.get("roles", [])
                            and x.get("qualified") and now - (around.get(n) or 0) <= 120
                            and self.owner(turn.team, n) not in self.judged(st, turn.team, rec)
                            for n, x in members.items()):

@@ -347,10 +347,24 @@ def check_verdict(ws, st, t):
                 errs.append(f"{w}excludes: unknown direction {d!r}")
             elif kind != "dead_end":
                 errs.append(f"{w}excludes: only a dead_end can exclude a direction")
+    tried = _list(v, "tried", errs)
+    for i, x in enumerate(tried):
+        w = f"tried[{i}]."
+        if not isinstance(x, dict):
+            errs.append(f"tried[{i}]: expected an object with input, expected and got")
+            continue
+        for k in ("input", "expected", "got"):
+            _req(x, k, str, errs, w)
     if verdict:
         _verdict_consistency(verdict, objections, errs)
     if verdict == "accept" and not any(isinstance(c, dict) and c.get("result") == "pass" for c in checks):
         errs.append("verdict accept needs at least one check you actually ran and passed")
+    # A reviewer who only re-ran the author's own tests has confirmed what the author already believed. A change
+    # to code is accepted only by one who also fed it an input of their own choosing. A written answer has no
+    # inputs, and a round's candidate may be a plain result file, so neither is held to this.
+    if verdict == "accept" and t.role == "board_reviewer" and t.ctx.get("kind") == "do" and not tried:
+        errs.append("tried: accepting a code change needs at least one input you ran it on yourself that the "
+                    "author's own tests do not cover, as {\"input\": ..., \"expected\": ..., \"got\": ...}")
     return errs
 
 
@@ -805,11 +819,46 @@ def evaluate(ws, job, incumbent) -> dict:
     return res
 
 
+def heldout_file(ws, source) -> Path:
+    """Where the held-out evaluator's result on one candidate is kept: under local/, which is never published. An
+    agent that could see this score could tune against it, so it is in no prompt, digest, event or tool output."""
+    return ws.p("local", "heldout", f"{source.replace('/', '-')}.json")
+
+
+def score_heldout(ws, source, artifact) -> dict:
+    res = gate.run_eval(ws, artifact, ws.cfg["eval"]["heldout_cmd"])
+    ws.write_json(heldout_file(ws, source), {"source": source, **res})
+    return res
+
+
+def surprise(ws, st, score) -> dict | None:
+    """Is this score's gain over the champion far larger than any gain the run has made before? Larger than
+    eval.surprise times the largest earlier champion's gain, once there are two earlier gains to go by. A jump like
+    that is more often a candidate that found a blind spot of the evaluator than one that is that much better."""
+    factor, mode = ws.cfg["eval"]["surprise"], ws.cfg["problem"]["mode"]
+    champ, gains = (st.get("champion") or {}).get("score"), st.get("gains") or []
+    if not factor or mode not in ("max", "min") or champ is None or score is None or len(gains) < 2:
+        return None
+    gain = score - champ if mode == "max" else champ - score
+    return {"gain": gain, "largest": max(gains), "factor": factor} if gain > factor * max(gains) else None
+
+
 def run_gates(ws, todo):
-    """Score candidates with the frozen evaluator. Called without the workspace lock: this can take minutes."""
-    incumbent = (ws.state().get("champion") or {}).get("score")
+    """Score candidates with the frozen evaluator, and with the held-out one when there is one. Called without the
+    workspace lock: this can take minutes."""
+    champ = ws.state().get("champion") or {}
+    incumbent, held = champ.get("score"), ws.cfg["eval"]["heldout_cmd"]
+    if held and champ.get("source") and not heldout_file(ws, champ["source"]).exists():
+        # what a candidate's held-out score is compared with: the champion's, scored once (usually the baseline's)
+        score_heldout(ws, champ["source"], champ.get("stored") or champ["artifact"])
+
+    def one(job):
+        res = evaluate(ws, job, incumbent)
+        if held and res.get("ok") and not job.get("final"):
+            score_heldout(ws, job["source"], job["artifact"])
+        return res
     with ThreadPoolExecutor(max_workers=min(4, len(todo))) as ex:
-        for job, res in zip(todo, ex.map(lambda job: evaluate(ws, job, incumbent), todo)):
+        for job, res in zip(todo, ex.map(one, todo)):
             ws.write_json(job["path"], res)
             ws.event("scored", source=job["source"], ok=bool(res.get("ok")), score=res.get("score"),
                      seconds=res.get("seconds"), **({"final": True} if job.get("final") else {}),
@@ -858,7 +907,7 @@ def exit_verify(ws, st):
         if slot not in checked:         # the gate's number stands; nobody was asked to verify what changes nothing
             e["status"] = "scored"
             continue
-        ok = True
+        ok, families = True, set()
         for tid, path, _ in solo_tasks(ws, r, slot):
             v = ws.read_json(path) if tid not in st["failed"] else None
             by = tid.split(".", 2)[2]
@@ -868,10 +917,14 @@ def exit_verify(ws, st):
                                         "text": "the verifier produced no valid verdict, so the draft is unverified"})
                 continue
             ok &= v.get("verdict") == "accept"
+            if v.get("verdict") == "accept":
+                families.add((who(ws, st, tid) or {}).get("family"))
             e["confirmed"] += len(v.get("confirmed", []))
             e["objections"] += [{"by": by, **o} for o in v.get("objections", [])]
             verdicts.append((slot, tid, v))
         e["status"] = "accepted" if ok else "rejected"
+        if ok and cand:
+            hold(ws, st, e, families - {None})
 
     champ = st.get("champion")
     best = None
@@ -881,6 +934,8 @@ def exit_verify(ws, st):
                 best = e
     st["improved"] = False
     if best and gate.better(best["gate_score"], (champ or {}).get("score"), mode, min_delta):
+        if (champ or {}).get("score") is not None and mode != "satisfy":    # what a later jump is measured against
+            st.setdefault("gains", []).append(abs(best["gate_score"] - champ["score"]))
         tag = f"{R}-{best['slot']}"
         stored = None
         if ws.cfg["eval"]["copy_champion"]:
@@ -917,6 +972,54 @@ def exit_verify(ws, st):
     forget(st)
     st["round"] += 1
     return "plan"
+
+
+def hold(ws, st, e, families):
+    """A verified candidate that beats the champion on the gate's score, and two reasons to still not promote it.
+
+    The held-out evaluator (eval.heldout_cmd) does not confirm the gain: its score does not beat the champion's
+    held-out score, less eval.heldout_margin. A candidate that learned the visible evaluator rather than the problem
+    scores well on it and nowhere else. It is not promoted, nor built on, and a person is told.
+
+    Its gain is far larger than any before (`surprise`) and no verifier of another model family than its prover's
+    accepted it, while the roster has one: a verifier from the prover's own family tends to miss the same tricks.
+    It is not promoted. With no other family on the roster it is promoted, and the record says nobody else looked.
+    `families`: the model families of the verifiers who accepted it."""
+    champ, mode, cfg = st.get("champion") or {}, ws.cfg["problem"]["mode"], ws.cfg["eval"]
+    if not gate.better(e["gate_score"], champ.get("score"), mode, cfg["min_delta"]):
+        return
+    src = key(e)
+    mine = ws.read_json(heldout_file(ws, src)) if cfg["heldout_cmd"] else None
+    if mine is not None:        # none: it was scored before eval.heldout_cmd was set, and has nothing to answer to
+        ref = ws.read_json(heldout_file(ws, champ["source"]), {}) if champ.get("source") else {}
+        bar = ref.get("score") if ref.get("ok") else None
+        if not mine.get("ok") or not gate.better(mine["score"], bar, mode, -cfg["heldout_margin"]):
+            why = ("Not promoted: it beats the champion on the evaluator agents can see, but the held-out evaluator, "
+                   "which no agent sees, does not confirm the gain. A person should look at it (`ham status`).")
+            e.update(status="rejected", held_back=why)
+            e["objections"].append({"by": "heldout", "severity": "fatal", "text": why})
+            ws.event("held_back", source=src, why="heldout", score=e["gate_score"], champion=champ.get("score"))
+            return
+    jump = surprise(ws, st, e["gate_score"])
+    if not jump:
+        return
+    made = (who(ws, st, f"{rid(e['round'])}.prove.{e['slot']}") or {}).get("family")
+    members = ((ws.team() or {}).get("members") or {}).values()
+    others = {m.get("family") for m in members if "verify" in m.get("roles", []) and m.get("qualified")} - {None, made}
+    said = (f"Its gain over the champion ({jump['gain']:g}) is more than {jump['factor']:g} times the largest gain "
+            f"an earlier champion made ({jump['largest']:g}).")
+    if made and families - {made}:
+        e["surprise"] = said + f" A verifier of another model family ({', '.join(sorted(families - {made}))}) accepted it."
+    elif made and others:
+        why = (said + f" Only verifiers of its prover's own model family ({made}) accepted it, and a jump like this "
+               "needs one of another family: not promoted. A person should look at it (`ham status`).")
+        e.update(status="rejected", held_back=why)
+        e["objections"].append({"by": "surprise", "severity": "major", "text": why})
+    else:
+        e["surprise"] = said + " No verifier of another model family was on the run to check it."
+    ws.event("surprise", source=src, gain=jump["gain"], largest=jump["largest"], held=e["status"] == "rejected")
+    if e["status"] == "rejected":
+        ws.event("held_back", source=src, why="surprise", score=e["gate_score"], champion=champ.get("score"))
 
 
 def enter_ledger(ws, st, verdicts, results) -> list:
@@ -1063,12 +1166,14 @@ def policy(ws, st, t: Task) -> dict:
     capability it takes, the tasks whose authors it judges, what it may write, how long it should take."""
     R, rd = rid(st["round"]), ws.rel(rdir(ws, st["round"]))
     lim, slot = ws.cfg["limits"], t.ctx.get("slot") or {}
-    prefixes, judges, code, minutes, deny = [], [], False, 0, []
+    prefixes, judges, code, minutes, deny, other = [], [], False, 0, [], False
     if t.role == "prover":      # its directory also holds what the hub and its verifiers write: not the prover's
         prefixes, code, minutes = [slot["dir"] + "/"], True, lim["prover_minutes"]
         deny = [f"{slot['dir']}/{x}" for x in ("gate.json", "verdict", "verify.")]
     elif t.role == "verifier":
         prefixes, judges, minutes = [f"{slot['dir']}/verify.{t.id}/"], [f"{R}.prove.{slot['slot']}"], lim["verifier_minutes"]
+        g = ws.read_json(ws.abs(slot["dir"]) / "gate.json") or {}
+        other = bool(g.get("ok") and surprise(ws, st, g.get("score")))     # the hub waits for another model family
     elif t.role == "final_auditor":         # audits the report: not by whoever wrote it
         n = t.ctx.get("n", 1)
         judges = ["F.write" if n == 1 else f"F.write.{n}"]
@@ -1076,6 +1181,8 @@ def policy(ws, st, t: Task) -> dict:
            "prefixes": prefixes, "code": code, "minutes": minutes}
     if deny:
         out["deny"] = deny
+    if other:
+        out["other_family"] = True
     return out
 
 
