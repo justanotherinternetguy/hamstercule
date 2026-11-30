@@ -80,7 +80,7 @@ verifier_minutes = 20
 # unclaimed_halt_hours = 48    # a task nobody claims for this long halts the run for a human
 # lease_slack = 2.0            # a lease lasts this many times the role's time limit (never under lease_floor_minutes)
 # lease_floor_minutes = 30
-# max_expiries = 3             # a task abandoned this many times is failed
+# max_expiries = 3             # a task abandoned more than this many times is failed
 # beat_minutes = 15            # once a node has sent a heartbeat for a lease (`ham watch`, `ham agent`),
 #                              # the lease lapses this long after the last one, without counting as abandoned
 # stall_minutes = 90           # a lease whose heartbeats show no change to the agent's work (its diff, new files,
