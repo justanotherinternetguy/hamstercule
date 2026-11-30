@@ -19,6 +19,7 @@ META = {"io.modelcontextprotocol/protocolVersion": "2026-07-28",
         "io.modelcontextprotocol/clientCapabilities": {}}
 VERDICT = {"verdict": "accept", "summary": "does what was asked",
            "checks": [{"what": "read the diff", "result": "pass", "evidence": "mul added, nothing else changed"}],
+           "tried": [{"input": "mul(-2, 0.5)", "expected": "-1.0", "got": "traced: returns -2 * 0.5 = -1.0"}],
            "objections": [], "confirmed": [], "refuted": []}
 ANSWER = "# What add does\n\n" + "It returns a + b for any two operands that support +. Verified by reading calc.py. " * 4
 
@@ -109,6 +110,9 @@ class Mcp(unittest.TestCase):
         said, err = self.call(t, "task_submit", task=task["task"], output=json.dumps({**VERDICT, "checks": []}))
         self.assertTrue(err)
         self.assertIn("at least one check", said)
+        said, err = self.call(t, "task_submit", task=task["task"], output=json.dumps({**VERDICT, "tried": []}))
+        self.assertTrue(err)                                        # an accept of code names an input of its own
+        self.assertIn("tried", said)
         self.assertEqual(t.board()["tasks"][task["task"]]["state"], "leased")
         done, err = self.call(t, "task_submit", task=task["task"], output=json.dumps(VERDICT), idempotency_key="k1")
         self.assertEqual((err, done["submitted"]), (False, task["task"]))

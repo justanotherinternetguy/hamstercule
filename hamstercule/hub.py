@@ -94,7 +94,9 @@ def log_line(e) -> str | None:
     k, task, who = e.get("event"), e.get("task", ""), e.get("node") or e.get("by") or ""
     said = {
         "leased": f"{task} taken by {who}", "submitted": f"{task} handed in by {who}",
-        "lease_expired": f"{task} is open again: {who} " + ("went silent" if e.get("lapsed") else "let the lease run out"),
+        "lease_expired": f"{task} is open again: {who} " + ("went silent" if e.get("lapsed") else
+                                                            "changed nothing for too long" if e.get("stalled") else
+                                                            "let the lease run out"),
         "task_failed": f"{task} FAILED: " + "; ".join(map(str, e.get("problems", [])))[:300],
         "task_sent_back": f"{task} sent back: " + "; ".join(map(str, e.get("why", [])))[:300],
         "task_posted": f"{task} posted by {who}" + ("" if e.get("approved") else ", waiting for `ham task approve`"),
@@ -119,6 +121,8 @@ def log_line(e) -> str | None:
         "mirror_refused": f"not publishing to {e.get('mirror')}: {e.get('error', '')}"[:600],
         "mirror_recovered": f"publishing to {e.get('mirror')} again",
         "shared": f"{who} shared {e.get('what')} {e.get('id')}: {e.get('title')}",
+        "library_confirmed": f"{e.get('by')} confirmed library entry {e.get('id')} on the hub machine",
+        "library_unconfirmed": f"{e.get('by')} took back the confirmation of library entry {e.get('id')}",
         "progress": f"{task} {who}: {str(e.get('text', ''))[:300]}",
         "joined": f"{who} joined, for {e.get('owner')}",
         "invited": f"invited {e.get('who')}",
@@ -526,6 +530,8 @@ class Hub:
         asks `inline`, and is offered only text-only tasks."""
         m = team["members"].get(node) or {}
         cap = rec.get("cap")
+        if rec.get("not_before", 0) > now:      # its last lease ran out a moment ago: see `expire`
+            return False
         if cap not in m.get("roles", []) or inline and not self.text_only(rec) or not (m.get("qualified") or inline):
             return False
         authors = self.judged(st, team, rec)
@@ -554,14 +560,23 @@ class Hub:
         return int(max(self.cfg("lease_floor_minutes"), rec.get("minutes", 0) * self.cfg("lease_slack")) * 60)
 
     def live(self) -> dict:
-        """Heartbeats: {task: {lease, until, note, t}}. Unpublished, so a beat costs no commit."""
+        """Heartbeats: {task: {lease, until, note, t, files, progress, changed_at}}. `progress` is the node's digest
+        of the agent's work and `changed_at` when it last changed. Unpublished, so a beat costs no commit."""
         return self.ws.read_json(self.ws.p("local", "live.json"), {})
 
     def expire(self, turn, now):
         """Reopen leases that ran out. A lease runs to its ceiling (`hard`) unless its holder has sent a
         heartbeat; from then on it lapses `team.beat_minutes` after the last one. A lapse says the node went
-        silent, not that the task was abandoned, so it does not count toward max_expiries."""
+        silent, not that the task was abandoned, so it does not count toward max_expiries.
+        A node alive and beating can still hold a task its agent has stopped working on (stuck, or repeating
+        itself). Its beats carry a digest of the work, and a lease whose digest has not changed for
+        `team.stall_minutes` lapses too. That one counts toward max_expiries: the agent was there and its work
+        went nowhere, which is what the limit is for. A node that sends no digest is never judged on it.
+        A task whose lease ran out, in any of these ways, is not handed out again at once: 10 seconds after the
+        first time in a row, doubling each time up to 5 minutes, so a task that kills or stalls every agent does
+        not cycle through the nodes as fast as they can take it."""
         live, touched, stale = self.live(), False, []
+        stall = self.cfg("stall_minutes") * 60
         for tid, rec in list(turn.tasks.items()):
             if rec["state"] == "open" and "item" not in rec \
                     and now - rec.get("opened", now) > self.cfg("unclaimed_halt_hours") * 3600:
@@ -570,11 +585,15 @@ class Hub:
                 continue
             beat = live.get(tid) if (live.get(tid) or {}).get("lease") == rec["lease"] else None
             deadline = beat["until"] if beat else rec["until"]
-            if deadline >= now:
+            stalled = bool(stall and beat and beat.get("progress")) and now - beat.get("changed_at", now) > stall
+            if deadline >= now and not stalled:
                 continue
-            lapsed = bool(beat) and now <= rec["until"]
-            rec.update(state="open", last_node=rec["node"], node=None, expiries=rec["expiries"] + (0 if lapsed else 1))
-            self.ws.event("lease_expired", task=tid, node=rec["last_node"], lapsed=lapsed)
+            lapsed = bool(beat) and now <= rec["until"] and not stalled
+            row = rec.get("expired_in_a_row", 0) + 1
+            rec.update(state="open", last_node=rec["node"], node=None, expiries=rec["expiries"] + (0 if lapsed else 1),
+                       expired_in_a_row=row, not_before=now + min(10 * 2 ** (row - 1), 300))
+            self.ws.event("lease_expired", task=tid, node=rec["last_node"], lapsed=lapsed,
+                          **({"stalled": True, "minutes": (now - beat["changed_at"]) // 60} if stalled else {}))
             if beat and beat.get("note") and "item" in rec:     # where it stood, for the next holder
                 messages.append(self.ws, rec["item"], rec["last_node"] or "hub", "progress", beat["note"], now)
             if tid in live:
@@ -711,9 +730,13 @@ class Hub:
                 better = [lambda n: self.owner(turn.team, n) != mine] if group in twins else []
                 if family(node) in wrote:
                     better.append(lambda n: family(n) and family(n) not in wrote)
-                if better and now - rec.get("opened", now) < self.cfg("spread_seconds"):
+                # A score that jumped far past every earlier gain waits for another family for as long as one is
+                # around, not only for a moment: without its acceptance the candidate is not promoted.
+                wait = better if now - rec.get("opened", now) < self.cfg("spread_seconds") else \
+                    better[-1:] if family(node) in wrote and rec.get("other_family") else []
+                if wait:
                     around = self.seen() if around is None else around
-                    if any(any(ok(n) for ok in better) and rec.get("cap") in x.get("roles", [])
+                    if any(any(ok(n) for ok in wait) and rec.get("cap") in x.get("roles", [])
                            and x.get("qualified") and now - (around.get(n) or 0) <= 120
                            and self.owner(turn.team, n) not in self.judged(st, turn.team, rec)
                            for n, x in members.items()):
@@ -771,7 +794,7 @@ class Hub:
         if errors:
             return {"ok": False, "error": "the submission was refused", "problems": errors[:20]}
         git(self.root, "update-ref", f"refs/ham/kept/{node}/{tid}.{body.get('attempt') or rec.get('attempt', 1)}", sha)
-        rec.update(state="submitted", node=node, sub=sha, until=0)
+        rec.update(state="submitted", node=node, sub=sha, until=0, expired_in_a_row=0)
         if task.role == "prover":       # published so that a verifier on another machine can start from it
             git(self.root, "update-ref", f"refs/heads/ham/draft/{tid[:4]}-{task.ctx['slot']['slot']}", sha)
         self.ws.event("submitted", task=tid, node=node, sha=sha)
@@ -795,8 +818,19 @@ class Hub:
         return {"ok": True, "id": tid, "state": st["items"][tid]["state"], "similar": near}
 
     def on_share(self, turn, node, body, now):
-        """A member adds an idea, a paper, an open problem or a finding to the library, for everyone at once."""
+        """A member adds an idea, a paper, an open problem or a finding to the library, for everyone at once. Where
+        it came from is stamped here, from the key that sent it and the hub's own tables; whatever the body says
+        about origin or trust is not read. A task the body names must be one this member holds or handed in."""
         owner = self.owner(turn.team, node)
+        named = body.get("task")
+        if named:
+            rec = turn.tasks.get(str(named))
+            if not rec or rec.get("node") != node or rec["state"] not in ("leased", "submitted"):
+                return {"ok": False, "error": f"{str(named)[:40]} is not a task this member holds: leave the task out"}
+            task = str(named)
+        else:
+            held = [t for t, r in turn.tasks.items() if r["state"] == "leased" and r.get("node") == node]
+            task = held[0] if len(held) == 1 else None
         path = self.ws.p("local", "msg_rate.json")
         rate = self.ws.read_json(path, {})
         recent = [t for t in rate.get(owner, []) if t > now - 3600]
@@ -807,12 +841,13 @@ class Hub:
             near = library.similar(self.ws, str(body.get("title", "")))
             e = library.share(self.ws, body.get("kind") or "note", body.get("title", ""), body.get("text", ""),
                               body.get("summary", ""), body.get("tags") or [], body.get("links") or [], node, owner,
-                              now, body.get("supersedes") or [], body.get("attachments") or [])
+                              now, body.get("supersedes") or [], body.get("attachments") or [],
+                              origin=library.origin(self.ws, turn.team, node, task))
         except (HamError, KeyError, TypeError) as err:
             return {"ok": False, "error": str(err)}
         rate[owner] = recent + [now]
         self.ws.write_json(path, rate)
-        return {"ok": True, "id": e["id"], "similar": [x for x in near if x != e["id"]]}
+        return {"ok": True, "id": e["id"], "similar": [x for x in near if x != e["id"]], "trust": e["trust"]}
 
     def on_ask(self, turn, node, body, now):
         """The agent doing a board task needs a person's decision: the task waits for an answer."""
@@ -852,8 +887,10 @@ class Hub:
         return {"ok": True, "id": msg["id"], "thread": thread}
 
     def on_beat(self, turn, node, body, now):
-        """A holder says it is still at work, optionally with a line on where it is and the files its agent has
-        changed so far. Unpublished, so a beat costs no commit, unless it finds two agents changing one file."""
+        """A holder says it is still at work, optionally with a line on where it is, the files its agent has
+        changed so far and a digest of that work (`progress`), whose last change `expire` goes by. A beat without
+        a digest, from a node older than that, leaves the lease to the clock alone. Unpublished, so a beat costs
+        no commit, unless it finds two agents changing one file."""
         rec = turn.tasks.get(body.get("task"))
         if not rec or rec["state"] != "leased" or rec["node"] != node or rec["lease"] != body.get("lease"):
             return {"ok": False, "error": "no such lease any more"}
@@ -861,10 +898,15 @@ class Hub:
         old = live.get(body["task"]) if (live.get(body["task"]) or {}).get("lease") == rec["lease"] else {}
         until = min(rec["until"], now + self.cfg("beat_minutes") * 60)
         files = body.get("files") if isinstance(body.get("files"), list) else old.get("files", [])
+        digest = body.get("progress")
+        digest = digest[:128] if isinstance(digest, str) and digest else old.get("progress")
         live[body["task"]] = {"lease": rec["lease"], "until": until, "t": now, "node": node,
                               "note": str(body.get("note") or old.get("note") or "")[:500],
                               "files": board.norm_scope([f for f in files if isinstance(f, str)][:200], cap=200),
                               "told": old.get("told", {})}
+        if digest:
+            same = digest == old.get("progress") and old.get("changed_at")
+            live[body["task"]].update(progress=digest, changed_at=old["changed_at"] if same else now)
         if rec.get("role") == "worker" and rec.get("item"):
             self.overlap(turn, body["task"], rec, live, now)
         self.ws.write_json(self.ws.p("local", "live.json"), live)
@@ -895,7 +937,7 @@ class Hub:
     def on_progress(self, turn, node, body, now):
         """A working agent says where its task stands: what it did, what it found, what is next. Recorded as an
         event (the team's Discord channel gets it, when the hub has a webhook) and kept as the task's latest note
-        for whoever takes it next. It changes nothing else."""
+        for whoever takes it next. It also counts as progress for the lease's stall clock; it changes nothing else."""
         tid = body.get("task")
         rec = turn.tasks.get(tid)
         if not rec or rec["state"] != "leased" or rec["node"] != node or rec["lease"] != body.get("lease"):
@@ -922,6 +964,8 @@ class Hub:
         live = self.live()
         if (live.get(tid) or {}).get("lease") == rec["lease"]:
             live[tid]["note"] = text[:500]
+            if live[tid].get("progress"):       # saying where the work stands is work: the stall clock starts again
+                live[tid]["changed_at"] = now
             self.ws.write_json(self.ws.p("local", "live.json"), live)
         return {"ok": True}
 

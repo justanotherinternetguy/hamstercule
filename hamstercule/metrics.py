@@ -33,6 +33,7 @@ def compute(ws) -> dict:
     expired = [e for e in ev if e["event"] == "lease_expired"]
     out = {"leases": {"granted": n["leased"], "expired": len(expired),
                       "of_which_silent_node": sum(1 for e in expired if e.get("lapsed")),
+                      "of_which_stalled": sum(1 for e in expired if e.get("stalled")),
                       "expiry_rate": rate(len(expired), n["leased"])}}
 
     # ---- board
@@ -137,7 +138,8 @@ def text(m) -> str:
     b, r, led, le = m["board"], m["rounds"], m["ledger"], m["leases"]
     lines = [
         f"Leases: {le['granted']} granted, {le['expired']} ran out ({pct(le['expiry_rate'])}), "
-        f"{le['of_which_silent_node']} of those because the node went silent.",
+        f"{le['of_which_silent_node']} of those because the node went silent, {le['of_which_stalled']} because the "
+        "agent's work stopped changing.",
         f"Board: {b['posted']} posted, {b['completed']} completed, {b['waiting_for_a_person']} waiting for a person. "
         f"Rework rate {pct(b['rework_rate'])}: the hub sent back {sum(b['sent_back_by_the_hub'].values())} "
         f"({', '.join(f'{k} {v}' for k, v in b['sent_back_by_the_hub'].items()) or 'none'}), reviewers rejected "

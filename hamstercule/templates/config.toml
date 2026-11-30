@@ -20,9 +20,21 @@ final_cmd = ""               # optional: a second evaluator, used only for the l
                              # decides the result the report presents (a held-out split, extra validity checks).
                              # No draft is scored with it during the run. Agents can read this file: keep what
                              # the command reads where they cannot.
+heldout_cmd = ""             # optional: a second evaluator run on every candidate next to cmd, whose score no agent
+                             # is shown. Keep what it reads under .hamstercule/local/ (never published) or at an
+                             # absolute path outside the repository. A candidate that beats the champion on cmd but
+                             # whose held-out score does not beat the champion's is not promoted; `ham status` shows it.
+heldout_margin = 0.0         # how far the held-out score may fall short of the champion's and still promote (0: it
+                             # must improve). Set it to the held-out evaluator's noise.
+surprise = 3.0               # a gain over the champion more than this many times the largest earlier champion's
+                             # gain (once there are two) is promoted only if a verifier of another model family than
+                             # its prover's accepts it, when the run has one. 0: off.
 # target = 0.0               # optional: stop once the champion reaches this
 copy_champion = true         # keep a copy of each champion artifact under .hamstercule/champion/
-# Files no agent may change: the evaluator, its data, the rules. Globs, relative to the repository root.
+# Files no agent may change: the evaluator, its data, the rules. Globs, relative to the repository root. Include the
+# files that decide how a check runs, unless agents are meant to change them: "**/conftest.py", "pytest.ini",
+# "tox.ini", "noxfile.py", "setup.cfg", the jest, vitest or mocha config, ".github/workflows/**", and any helpers
+# the evaluator imports (comparison or timing code).
 protected = []
 
 [round]
@@ -70,6 +82,9 @@ verifier_minutes = 20
 # max_expiries = 3             # a task abandoned this many times is failed
 # beat_minutes = 15            # once a node has sent a heartbeat for a lease (`ham watch`, `ham agent`),
 #                              # the lease lapses this long after the last one, without counting as abandoned
+# stall_minutes = 90           # a lease whose heartbeats show no change to the agent's work (its diff, new files,
+#                              # progress.md, `ham progress`) for this long lapses and counts as abandoned. Generous,
+#                              # because a long computation writes nothing for a while. 0: never
 # max_file_mb = 20             # largest file a submission may carry
 # publish_seconds = 2          # `ham hub serve` commits and pushes the state this long after a change, in the
 #                              # background; requests themselves never wait for git
@@ -109,6 +124,11 @@ verifier_minutes = 20
 #                              # handling (folders, files or globs). A change touching it is checked on its own,
 #                              # never in a batch, runs hot_check as well as its own check, and is always reviewed
 # hot_check = ""               # a check from [board.checks] every hot change runs too, e.g. the full test suite
+# guarded = ["**/conftest.py", "**/pytest.ini", "**/tox.ini", "**/noxfile.py", "**/setup.cfg", "**/jest.config.*",
+#            "**/vitest.config.*", "**/vitest.workspace.*", "**/.mocharc*", ".github/workflows/**"]
+#                              # files that decide how a check runs (globs; ** spans folders). A change touching
+#                              # them is checked on its own, never in a batch, and always reviewed; its reviewer is
+#                              # told which they are and to run the check without the change to them
 # effort = { easy = "medium", hard = "high" }      # the effort an agent program is asked to use for a task of
 #                              # this difficulty (easy, medium, hard: set when the task is posted or triaged);
 #                              # unset, the [models] effort applies. A hard task also gets twice the time and a review

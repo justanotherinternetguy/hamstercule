@@ -27,7 +27,8 @@ Then propose at most {{triage_max}} tasks. For each:
   input passes through, or earlier attempts failed. It sets how much effort the agent is asked to spend, and a hard
   task also gets twice the time and is always reviewed, so say hard only when it is.
 - For a `do` task, name a check from this list when one covers it: {{checks}}. A task never carries a command.
-- Prefer the open problems, then the ideas whose author gave a reason.
+- Prefer the open problems, then the ideas whose author gave a reason. Where two entries disagree, prefer the one
+  marked `confirmed`. A task built on a `provisional` entry says in its body what to check first.
 
 You may also mark library entries as dealt with (`close`) when the ledger or a completed task already answers
 them, with one line saying which.

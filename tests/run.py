@@ -31,6 +31,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("only", nargs="*", help="test modules, classes or tests to run (default: all)")
     ap.add_argument("-j", type=int, default=min(8, os.cpu_count() or 2), help="tests at once")
+    ap.add_argument("--slowest", type=int, default=5, help="name this many of the slowest tests")
     a = ap.parse_args()
     sys.path.insert(0, str(HERE))
     loader = unittest.defaultTestLoader
@@ -38,8 +39,12 @@ def main():
     names = sorted(ids(suite), key=lambda n: not n.startswith(SLOW))
     failed, t0 = [], time.time()
 
+    took = {}
+
     def one(name):
+        t = time.time()
         p = subprocess.run([sys.executable, "-m", "unittest", name], cwd=HERE, capture_output=True, text=True)
+        took[name] = time.time() - t
         return name, p.returncode, p.stderr
 
     with ThreadPoolExecutor(a.j) as pool:
@@ -47,7 +52,8 @@ def main():
             print("." if rc == 0 else "F", end="", flush=True)
             if rc != 0:
                 failed.append((name, err))
-    print(f"\n{len(names)} tests in {time.time() - t0:.0f}s on {a.j} workers")
+    print(f"\n{len(names)} tests in {time.time() - t0:.0f}s on {a.j} workers; slowest: "
+          + ", ".join(f"{n.split('.')[-1][:50]} {s:.0f}s" for n, s in sorted(took.items(), key=lambda x: -x[1])[:a.slowest]))
     for name, err in failed:
         print(f"\n==== FAILED {name}\n{err[-4000:]}")
     print("OK" if not failed else f"FAILED ({len(failed)})")

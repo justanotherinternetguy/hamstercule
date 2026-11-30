@@ -271,6 +271,13 @@ def _verifier(ws, st, t, v):
             gate_text += (" That would be the best score of the run. A new best is where an evaluator's blind spots "
                           "get found: check with extra care that the candidate meets every condition of the problem "
                           "statement, including the ones the evaluator does not test.")
+        from .engine import surprise
+        jump = surprise(ws, st, g["score"])
+        if jump:
+            gate_text += (f" Its gain over the champion ({jump['gain']:g}) is more than {jump['factor']:g} times the "
+                          f"largest gain any earlier champion made ({jump['largest']:g}). A jump like that is more "
+                          "often a way round the evaluator than a better method: before you accept, find out where "
+                          "the gain comes from, and look in particular for the special-casing described below.")
     else:
         gate_text = (f"The harness ran the frozen evaluator on the candidate and it FAILED: {g.get('error')}. "
                      "The candidate cannot be accepted; still check the claims, because sound fragments are kept.")
@@ -376,6 +383,8 @@ def record_md(ws) -> str:
                     f"- Outcome: {clip(e['summary'], 600) or '(none recorded)'}", f"- Draft: `{e['draft']}`"]
             if e.get("near"):
                 out.append(f"- Its approach repeats that of {e['near']}")
+            if e.get("surprise") and not e.get("held_back"):
+                out.append(f"- Score jump: {e['surprise']}")
             if e.get("resume"):
                 out.append(f"- Unfinished work to collect: {clip(e['resume'], 600)}")
             for o in e["objections"]:
@@ -510,11 +519,12 @@ def digest(ws, st) -> str:
     shared = [e for e in library.entries(ws) if e["status"] == "open" and e["kind"] != "note"]
     if shared:
         out += ["", "## Shared in the library", "",
-                "Ideas, open problems, papers and findings that members put in the run's library. Unverified. Read "
-                "one in full with `ham read <id>` before building on it; adopt one as a direction with "
-                "`source: library:<id>`. Open problems come first.", ""]
+                "Ideas, open problems, papers and findings that members put in the run's library. Unverified. Each "
+                "is fenced with who shared it and how far it is trusted: `confirmed` means a person checked it, "
+                "`provisional` means it is a claim to check. Read one in full with `ham read <id>` before building "
+                "on it; adopt one as a direction with `source: library:<id>`. Open problems come first.", ""]
         shared.sort(key=lambda e: (e["kind"] != "problem", -e["t"]))
-        out += [f"- {e['id']} from {e['by']} [{e['kind']}]: {clip(e['title'], 100)}: {clip(e['summary'], 300)}"
+        out += [f"- [{e['kind']}] " + library.fence(e, f"{clip(e['title'], 100)}: {clip(e['summary'], 300)}")
                 for e in shared[:25]]
     return portable(ws, "\n".join(out) + "\n")
 
@@ -575,6 +585,22 @@ def status_text(ws, st) -> str:
         out.append(outcome(ws, st))
     if st["failed"]:
         out.append(f"Tasks that never produced acceptable output: {', '.join(st['failed'][-8:])}")
+    held = [e for e in ws.record() if e.get("held_back")]
+    if held:
+        from .engine import heldout_file
+        out.append("Verified candidates that beat the champion's score but were held back for a person to look at:")
+        for e in held[-8:]:
+            # The held-out scores are in local/, which only the hub's own workspace has: a member's clone, and any
+            # agent's, shows that a candidate was held back but never the numbers it could tune against.
+            mine = ws.read_json(heldout_file(ws, key(e)))
+            line = f"  {key(e)}: gate score {e['gate_score']}. {e['held_back']}"
+            if mine:
+                line += f" Held-out evaluator: {mine['score'] if mine.get('ok') else 'failed: ' + str(mine.get('error'))}"
+                line += f" (file {ws.rel(heldout_file(ws, key(e)))})."
+            out.append(line)
+    jumps = [e for e in ws.record() if e.get("surprise") and not e.get("held_back")]
+    if jumps:
+        out.append("Score jumps far past the run's earlier gains: " + " ".join(f"{key(e)}: {e['surprise']}" for e in jumps[-4:]))
     if board.load(ws)["items"]:
         out.append(board.text(ws, board.load(ws)))
     return "\n".join(out)

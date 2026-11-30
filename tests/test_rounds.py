@@ -764,7 +764,8 @@ class SharedMaterial(unittest.TestCase):
                 {"id": "D2", "title": "random", "claim": "random x beats the champion", "source": "L002"}]}}},
                 until=lambda v: v["phase"] == "brief")
             digest = ws.p("rounds", "R001", "digest.md").read_text()
-            self.assertIn(f"- {k} from sam [problem]: is the optimum unique?", digest)
+            self.assertIn(f'- [problem] <shared-entry id="{k}" from="sam, origin not recorded" trust="provisional">'
+                          "is the optimum unique?", digest)
             self.assertNotIn("lunch", digest)                   # a note is not research material
             self.assertEqual(ws.directions()["D1"]["source"], f"library:{k}")
             entry = library.get(ws, k)

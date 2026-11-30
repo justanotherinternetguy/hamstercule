@@ -194,6 +194,22 @@ What the hub enforces, on top of the rules above:
   task reopens without counting as abandoned. A beat can carry one line on where the work stands; on a board
   task the next holder finds it in the task's notes. Beats never stretch a lease past its ceiling, and a node
   that sends none keeps the full length. Heartbeats are not published.
+- **A lease lasts while the work changes, not just while the node is alive.** Each beat also carries a digest of
+  the agent's work: its diff against the commit the lease named, the names and sizes of new files, and its
+  `progress.md`. A `ham progress` update counts as a change too. If the digest stays the same for
+  `team.stall_minutes` (90; 0 turns this off), the lease lapses as a silent node's does, and the last note stays
+  on the task for the next holder. Unlike a silent node, this counts toward `team.max_expiries`: the agent was
+  there but its work had stopped. The limit is generous because a long computation writes nothing for a while.
+  With the default time limits a 45-minute task's lease ends at 90 minutes anyway, so this matters most for hard
+  tasks and long limits. A node too old to send a digest is judged by the clock alone.
+- **A task whose lease ran out waits before it is handed out again.** After a lease expires, lapses or stalls,
+  the task waits 10 seconds, twice that after a second time in a row, and so on up to 5 minutes, so a task that
+  stops every agent does not go round the nodes as fast as they can take it. The board shows when it is free.
+- **A refused permission goes to a person.** When a standing agent (`ham agent`) ends without handing anything
+  in, and its program reports calls it refused for lack of permission, a board task goes to `input-required`
+  with the refused calls named on its thread, instead of being run again into the same wall. Claude Code reports
+  these; Codex, Antigravity and Gemini CLI are read where their reports say so. A round's task is handed back as
+  before, with the refused calls in the node's log. A program that reports no refusals is left as it was.
 - **Independence, per owner.** Every member has an owner, the person behind the node; two nodes of one person
   are not independent of each other (`ham join … --owner PERSON`). An owner's nodes are not given the
   verification of that owner's own draft, the review of their own change, nor the audit of a report they wrote,
@@ -347,9 +363,21 @@ What the hub enforces for the board:
   research report cites, describing the concurrent change fixed 82% of combined changes that broke.
 - **Code every input passes through gets more care.** `board.hot` lists entry points, parsers, validators or
   shared error handling. A change that touches them is never batched. It runs `board.hot_check` (say, the full
-  suite) as well as its own check, and another owner's agent always reviews it. That reviewer is told to try an
-  input nobody tried. A change that touches files outside its declared scope is flagged to its reviewer, not
-  refused.
+  suite) as well as its own check, and another owner's agent always reviews it. That reviewer is told to try
+  several inputs of their own. A change that touches files outside its declared scope is flagged to its
+  reviewer, not refused.
+- **A change to how checks run is reviewed.** `board.guarded` lists the files that decide how a check runs:
+  by default `conftest.py` at any depth, `pytest.ini`, `tox.ini`, `noxfile.py`, `setup.cfg`, the jest, vitest
+  and mocha configs, and `.github/workflows/`. A change there can make a check pass without the code being right.
+  So a change that touches them is never batched, and another owner's agent always reviews it. The reviewer is
+  told which files they are, and to run the check once with them as they were before the change. Files agents
+  should never change belong in `eval.protected` instead, which refuses the change outright.
+- **A reviewer tries to break the change.** A review of a change to code lists under `tried` the inputs the
+  reviewer ran it on that the author's own tests do not cover, each with what they expected and what they got.
+  The hub refuses a verdict that accepts a code change with none. A reviewer who finds an input that breaks it
+  rejects, with that input in the objection, so the author can reproduce it. Reviewers are also asked whether
+  the change passes its check honestly: expected outputs written into the code, code that detects it is under
+  test, tests or fixtures edited to pass, cases skipped. A written answer has no inputs and needs no `tried`.
 - **A task's difficulty sets what it gets.** Posters, triage and intake may mark a task `easy`, `medium` or
   `hard` (`ham task add --difficulty hard`). `board.effort` maps the difficulty to the effort the agent program is
   asked for: an easy task runs at medium effort, a hard one at high. A hard task also gets twice the time and is
@@ -399,7 +427,8 @@ a run with rounds, each champion's code. The hub never touches the project's own
 tree; merging `ham/main` is the owner's decision.
 
 An accepted answer to a `research` task is kept: it goes into the library as a finding that names the task, so
-the index every agent reads, a round's planner and `ham recall` find it, and `ham task show` prints it. A task
+the index every agent reads, a round's planner and `ham recall` find it, and `ham task show` prints it. It stays
+provisional, naming its reviewer, until a person confirms it (see the library below). A task
 hands in its report and whatever it put under `board/<task>/files/` (a script, a result its report relies on);
 nothing else in the workspace travels, so that is what a reviewer can check.
 
@@ -416,6 +445,7 @@ ham read K002                       # an entry in full; attachments are fetched
 ham read K002 --at 41200            # a long entry from the passage `ham recall` pointed to
 ham library --kind problem          # the open problems
 ham share --kind idea --link https://x.com/someone/status/1886192184808149383   # the post's text comes along
+ham library confirm K002 --why "ran it on 3.12"   # on the hub machine: a person has checked K002 (--undo takes it back)
 ```
 
 - **Kinds**: `idea`, `paper`, `problem`, `finding`, `note`. Any length of text; files ride along as attachments,
@@ -437,6 +467,25 @@ ham share --kind idea --link https://x.com/someone/status/1886192184808149383   
 - **Two tiers, kept apart.** The library is what members said; the ledger is what passed independent
   verification. Search results and instructions say which is which. An entry is never edited: a newer one
   supersedes it and the old one stays.
+- **Who said it, stamped by the hub.** Agents repeat one another, and an unchecked claim that two more agents
+  cite starts to read like a fact. So the hub records each entry's `origin` from the key that sent it: the
+  member, its owner, the agent program the roster has for it, the task it holds (the one it names, checked, or
+  its only lease) and the commit `ham/main` is at. Origin and trust fields in a request are ignored, and only the
+  hub writes them (for shares, accepted answers, intake and scout finds). Entries from before this show as
+  "origin not recorded".
+- **Provisional until a person confirms it.** Every new entry is `provisional`: a claim to check.
+  `ham library confirm K002 [--why TEXT]` on the hub machine makes it `confirmed`, with who ran it and when. It is
+  refused from a joined clone, like `ham task approve`: the hub cannot tell a person from an agent using the same
+  member key. An answer accepted in board review stays provisional and records `reviewed_by`, because an agent
+  reviewed it, not a person. A new entry is provisional whatever it supersedes, so nothing made from other
+  entries ranks above the least trusted of them. Who owns the hub machine is not recorded in the roster, so a
+  person confirming their own agent's entry is not refused; the entry shows both names. A confirmed entry can
+  be superseded only by a person sharing on the hub machine: an agent that would replace it is refused and told
+  to share a new entry that links to it, so the checked version never drops out of the index unseen.
+- **Fenced wherever an agent reads it.** `ham read`, `ham recall`, the MCP tools and the planner's digest show an
+  entry's words inside `<shared-entry id="K002" from="bob's agent (codex)" trust="provisional">…</shared-entry>`,
+  with the hub's own facts (origin, review, confirmation) outside the fence; a fence tag in the text is defused.
+  `INDEX.md` stays one line per entry: `- K002 [problem, open; provisional, bob/codex] …`.
 - **Not a chat.** An entry is a document with an author, not a message in a conversation.
 
 The `library` skill does this from an agent session.
@@ -702,13 +751,37 @@ These are rules of `ham`, not requests in a prompt.
 - **The champion never regresses.** It changes only to an accepted candidate whose gate score beats it by more
   than `eval.min_delta`. With `eval.confirm` above 1, a candidate that would replace the champion is evaluated
   that many times and its score is the mean, so one lucky run of a noisy evaluator promotes nothing.
+- **A held-out evaluator agents never see.** `eval.heldout_cmd`, when set, runs on every candidate next to
+  `eval.cmd`. Its score goes to `.hamstercule/local/heldout/`, which is never published, and into no prompt,
+  digest, event or tool output. A candidate that beats the champion on `eval.cmd` while its held-out score does
+  not beat the champion's (less `eval.heldout_margin`) is not promoted and not built on. The record says it was
+  held back, an event says so, and `ham status` on the hub machine lists it with its held-out score. Keep the
+  files the held-out command reads under `.hamstercule/local/` or at an absolute path outside the repository.
+  Agents read `config.toml`, so they can see the command line but not those files. On one machine
+  (`ham up`), that holds only for agents run with `--sandbox` while the repository is under the home directory:
+  other agents can read the hub's files.
+- **A surprising jump needs another family's verifier.** Sometimes a candidate's gain over the champion is more
+  than `eval.surprise` (3) times the largest gain an earlier champion made, once the run has two earlier gains.
+  A jump like that more often comes from a blind spot of the evaluator than from a better method. Its verifier
+  is told so, and the hub keeps the verification for a node of another model family than the prover's for as
+  long as one is around. The candidate is promoted only if a verifier of another family accepts it. When the
+  roster has no verifier of another family, it is promoted and the record says nobody else looked.
 - **The gate chooses the result.** The run's last evaluation ranks the finalists, with `eval.final_cmd` when one
   is set (a held-out split, extra validity checks). No agent selects the result.
 - **A verifier first says what was established.** A verdict opens with `reading`: does the draft establish the
   direction's claim as it was meant, or an easier one? A verdict that accepts a draft it reads as `no` is
   refused as malformed.
 - **The evaluator is frozen.** The evaluator, its data, `config.toml` and `problem.md` are fingerprinted by
-  `ham freeze`. Any change halts the run until a human re-freezes.
+  `ham freeze`. Any change halts the run until a human re-freezes. The hub runs the evaluator in its own
+  checkout, from the repository root. A submission only ever writes files under its own slot in
+  `.hamstercule/` there: a prover's copy of an evaluator file or a helper never replaces the one that runs. What
+  a candidate controls is its artifact. If the evaluator imports from the artifact's folder or runs a test tool
+  on it, a `conftest.py` or a module named like a helper inside the artifact would be picked up. Write the
+  evaluator to read the artifact as data.
+- **A verifier tries inputs of its own.** When the candidate is a program or the draft changes code, the
+  verifier runs it on inputs the draft did not cover and lists them under `tried`, and looks for special-casing:
+  expected outputs written into the candidate, code that detects the evaluator, evaluator inputs or tests copied
+  or edited.
 - **The ledger has two doors.** Entries are what a verifier confirmed in a draft it checked, or what a person
   added (`ham ledger add`, recorded as such). Only a ledger dead end can exclude a direction, and a plan that
   assigns an excluded direction is refused.
