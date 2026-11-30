@@ -326,12 +326,13 @@ def make_handler(hub):
                     q = parse_qs(url.query)
                     since, wait = number(q, "since", -1), number(q, "wait", 25.0, float, 0, 55)
                     kinds = set(q["kinds"][0].split(",")) if q.get("kinds") else None
-                    deadline = time.time() + wait
-                    while True:
-                        out = hub.stream(node, since, kinds, q.get("all", ["0"])[0] == "1")
-                        left = deadline - time.time()
+                    deadline, scanned = time.time() + wait, since
+                    while True:                         # each wake looks only at what was added since the last one:
+                        out = hub.stream(node, scanned, kinds, q.get("all", ["0"])[0] == "1")   # nothing before
+                        left = deadline - time.time()                                         # it concerned the caller
                         if out["events"] or since < 0 or left <= 0:
                             return self.reply(200, out)
+                        scanned = out["next"]
                         with hub.changed:               # woken by the hub; the short wait hears other processes too
                             hub.changed.wait(min(1.0, left))
                 if api == "/v1/recall":
@@ -501,16 +502,15 @@ def serve(hub, host="127.0.0.1", port=8790, every=None, out=None):
     stop = threading.Event()
 
     def journal():                      # the log of a service says what happened, as it happens
-        from .hub import Events, log_line
-        log = Events(hub.ws.p("events.jsonl"))
-        seen = len(log.read())
-        while not stop.wait(1):
-            items = log.read()
-            for e in items[seen:]:
+        from .hub import log_line
+        seen = hub.events.count()       # the hub's own copy of the log: one in memory, not one per reader
+        while not stop.wait(1) and not hub.stop.is_set():
+            items, seen_now = hub.events.tail(seen)
+            for e in items:
                 line = log_line(e)
                 if line:
                     out(line)
-            seen = len(items)
+            seen = seen_now
     threading.Thread(target=journal, daemon=True).start()
     last = ""
     try:

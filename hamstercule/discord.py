@@ -8,8 +8,9 @@ in, landed or failed, a new champion, a round closed). The relay keeps its place
 restarts posts nothing twice and loses nothing, and a slow or refusing Discord never holds up a request."""
 from __future__ import annotations
 
+import email.utils
+import http.client
 import json
-import os
 import re
 import threading
 import time
@@ -37,25 +38,52 @@ def settings(ws) -> dict:
 
 
 def configure(ws, url=None, events=None, off=False) -> dict:
-    """Set (or clear) the webhook. The relay starts from the end of the log: nothing older is posted."""
-    cur = settings(ws)
-    if off:
-        cur = {**cur, "webhook": ""}
+    """Set (or clear) the webhook. The relay starts from the end of the log: nothing older is posted. Under the
+    workspace lock, so a relay keeping its place at the same moment does not undo the change."""
+    from .hub import private_dir
     if url is not None:
         url = url.strip()
         if not WEBHOOK.fullmatch(url):
             raise HamError("not a Discord webhook address (https://discord.com/api/webhooks/<id>/<token>)")
-        from .hub import Events
-        cur.update(webhook=url, sent=len(Events(ws.p("events.jsonl")).read()))
-    if events is not None:
-        cur["events"] = bool(events)
-    cur.setdefault("events", True)
-    ws.p("local").mkdir(parents=True, exist_ok=True)
-    if not path(ws).exists():           # the webhook is never readable by others, not even for a moment
-        os.close(os.open(path(ws), os.O_CREAT | os.O_WRONLY, 0o600))
-    ws.write_json(path(ws), cur)
-    os.chmod(path(ws), 0o600)
+    with ws.lock():
+        cur = settings(ws)
+        if off:
+            cur = {**cur, "webhook": ""}
+        if url is not None:
+            cur.update(webhook=url, sent=lines_in(ws.p("events.jsonl")))
+            cur.pop("window", None)
+        if events is not None:
+            cur["events"] = bool(events)
+        cur.setdefault("events", True)
+        private_dir(ws.p("local"))
+        ws.write_json(path(ws), cur, mode=0o600)    # the webhook is never readable by others, not even for a moment
     return cur
+
+
+def lines_in(log) -> int:
+    """How many whole lines (events) a log holds, counted without parsing them."""
+    n = 0
+    try:
+        with open(log, "rb") as f:
+            for block in iter(lambda: f.read(1 << 20), b""):
+                n += block.count(b"\n")
+    except OSError:
+        pass
+    return n
+
+
+def seconds(value) -> float:
+    """A wait Discord asks for: seconds as a number, or an HTTP date (Retry-After may be either). 0 if neither."""
+    if value is None or value == "":
+        return 0.0
+    try:
+        return max(0.0, float(value))
+    except (TypeError, ValueError):
+        pass
+    try:
+        return max(0.0, email.utils.parsedate_to_datetime(str(value)).timestamp() - time.time())
+    except (TypeError, ValueError, IndexError, OverflowError):
+        return 0.0
 
 
 def post(url, payload, opener=urllib.request.urlopen) -> tuple[int, float]:
@@ -65,17 +93,18 @@ def post(url, payload, opener=urllib.request.urlopen) -> tuple[int, float]:
     try:
         with opener(req, timeout=15) as r:
             left = r.headers.get("X-RateLimit-Remaining")
-            reset = float(r.headers.get("X-RateLimit-Reset-After") or 0)
+            reset = seconds(r.headers.get("X-RateLimit-Reset-After"))
             return r.status, reset if left == "0" else 0.0
     except urllib.error.HTTPError as e:
         with e:
             try:
-                wait = float(json.loads(e.read() or b"{}").get("retry_after") or 0)
-            except ValueError:
+                said = json.loads(e.read() or b"{}")
+                wait = seconds(said.get("retry_after") if isinstance(said, dict) else None)
+            except (ValueError, OSError, http.client.HTTPException):
                 wait = 0.0
-            return e.code, wait or float(e.headers.get("Retry-After") or 0)
-    except (urllib.error.URLError, OSError):
-        return 0, 5.0
+            return e.code, wait or seconds((e.headers or {}).get("Retry-After"))
+    except (urllib.error.URLError, OSError, http.client.HTTPException, ValueError):
+        return 0, 5.0           # away, or an answer that is not HTTP: the same as no answer
 
 
 def message(e, team, titles=None, run=None) -> dict | None:
@@ -99,7 +128,7 @@ def message(e, team, titles=None, run=None) -> dict | None:
             return None
         text = line.split(" ", 1)[1] if " " in line else line         # the log line without its clock
         task = str(e.get("task") or "")
-        extra = (titles or {}).get(task.split(".")[0]) if task else None
+        extra = titles.get(task.split(".")[0]) if task and titles is not None else None    # (Titles: looked up now)
         embed = {"description": (text + (f"\n*{extra}*" if extra else ""))[:2000], "color": WATCHED[k],
                  "timestamp": stamp}
         if node:
@@ -108,8 +137,29 @@ def message(e, team, titles=None, run=None) -> dict | None:
         return None
     if run:                             # several runs can share one channel: each post says which it is from
         embed["footer"] = {"text": " · ".join(x for x in (run, (embed.get("footer") or {}).get("text")) if x)}
-    return {"username": f"Hamstercule · {run}"[:80] if run else "Hamstercule", "embeds": [embed],
+    return {"username": f"Hamstercule · {run}"[:80] if run else "Hamstercule", "embeds": [fit(embed)],
             "allowed_mentions": {"parse": []}}
+
+
+# What Discord takes in one embed: a longer field refuses the whole message.
+LIMITS = {"title": 256, "description": 4096, "footer": 2048, "author": 256, "field_name": 256, "field_value": 1024}
+
+
+def fit(embed) -> dict:
+    """An embed cut to Discord's limits, field by field. A member's name, a run's name or a task's title can be any
+    length; the post must still go."""
+    cut = lambda text, n: text if len(text) <= n else text[:n - 1] + "…"
+    out = dict(embed)
+    for k in ("title", "description"):
+        if out.get(k):
+            out[k] = cut(str(out[k]), LIMITS[k])
+    for k, inner in (("footer", "text"), ("author", "name")):
+        if (out.get(k) or {}).get(inner):
+            out[k] = {**out[k], inner: cut(str(out[k][inner]), LIMITS[k])}
+    if out.get("fields"):
+        out["fields"] = [{**f, "name": cut(str(f.get("name", "")), LIMITS["field_name"]),
+                          "value": cut(str(f.get("value", "")), LIMITS["field_value"])} for f in out["fields"][:25]]
+    return out
 
 
 ROUTINE = {"leased", "submitted", "task_completed", "task_sent_back", "shared", "ledger_added", "joined"}
@@ -142,8 +192,8 @@ def plan(events, team, titles, run, events_on=True) -> list:
                 "shared": "shared", "ledger_added": "ledger entries", "joined": "agents joined"}
         lines = [f"**{n} {said[k]}**: " + ", ".join(x for x in ids[k][:12] if x) + (" …" if len(ids[k]) > 12 else "")
                  for k, n in sorted(counts.items(), key=lambda kv: -kv[1])]
-        embeds.append({"title": f"{len(routine)} things happened", "description": "\n".join(lines)[:2000],
-                       "color": WATCHED["task_completed"], "footer": {"text": run}})
+        embeds.append(fit({"title": f"{len(routine)} things happened", "description": "\n".join(lines)[:2000],
+                           "color": WATCHED["task_completed"], "footer": {"text": run}}))
     name = f"Hamstercule · {run}"[:80] if run else "Hamstercule"
     batches, size = [], 0
     for embed in embeds:
@@ -166,45 +216,106 @@ def embed_chars(embed) -> int:
             + sum(len(f.get("name") or "") + len(f.get("value") or "") for f in embed.get("fields") or []))
 
 
+class Titles(dict):
+    """Board titles looked up when a message needs one, not every title of the board on every pass."""
+
+    def __init__(self, ws, items):
+        super().__init__()
+        self.ws, self.items = ws, items
+
+    def get(self, item, default=None):
+        if item not in self:
+            from . import board
+            self[item] = (board.descriptor(self.ws, item) or {}).get("title") if item in self.items else None
+        return dict.get(self, item) or default
+
+
+REFUSED: set = set()        # (webhook, HTTP status) the relay has already reported
+BACKOFF_MAX = 300           # seconds: the longest the relay waits between tries while Discord is away or busy
+
+
 def relay(hub, stop, out=print, poll=3.0, opener=urllib.request.urlopen, once=False, spacing=2.0):
-    """Post the run's events to the webhook as they are written, in order, from where the last post stopped."""
+    """Post the run's events to the webhook as they are written, in order, from where the last post stopped.
+    The place is kept after every message, not every stretch: a hub that restarts mid-stretch goes on from the
+    message after the last one Discord took. Nothing that goes wrong here (Discord away, a refused post, a broken
+    answer) ends the relay: it waits, longer each time up to BACKOFF_MAX, and reads its settings again, so
+    `ham hub discord --off` stops it at once."""
     from .hub import Events
     from . import board
-    log = Events(hub.ws.p("events.jsonl"))
+    log = getattr(hub, "events", None) or Events(hub.ws.p("events.jsonl"))
+    backoff = 0.0
     while not stop.is_set():
-        cfg = settings(hub.ws)
-        url, sent = cfg.get("webhook"), int(cfg.get("sent") or 0)
-        items = log.read()
-        if url and sent < len(items):
-            upto = min(len(items), sent + 500)
-            team = hub.team() or {}
-            st = board.load(hub.ws)
-            titles = {i: (board.descriptor(hub.ws, i) or {}).get("title") for i in st["items"]}
-            for msg in plan(items[sent:upto], team, titles, hub.ws.cfg["problem"]["name"] or hub.root.name,
-                            cfg.get("events", True)):
-                while not stop.is_set():
-                    status, wait = post(url, msg, opener)
-                    if status in (200, 204):
-                        stop.wait(max(wait, spacing))       # well within Discord's rate
-                        break
-                    if status == 429 or status == 0 or status >= 500:      # Discord says wait, or is away
-                        stop.wait(max(wait, 1.0))
-                        continue
-                    out(f"discord refused a post (HTTP {status}); check the webhook with `ham hub discord`")
-                    break
-                if stop.is_set():
-                    return
-            with hub.ws.lock():             # keep the place: a restart posts nothing twice
-                cur = settings(hub.ws)
-                if cur.get("webhook") == url:
-                    cur["sent"] = upto
-                    hub.ws.write_json(path(hub.ws), cur)
+        try:
+            relay_once(hub, stop, log, out, opener, spacing, board)
+            backoff = 0.0
+        except Exception as e:      # noqa: BLE001  the relay outlives any one bad pass
+            out(f"discord relay: {type(e).__name__}: {e}")
+            backoff = min(max(1.0, backoff * 2), BACKOFF_MAX)
         if once:
             return
-        stop.wait(poll)
+        stop.wait(max(poll, backoff))
+
+
+def relay_once(hub, stop, log, out, opener, spacing, board):
+    """One stretch of the log, up to 500 events, posted message by message, each one's place kept as it goes."""
+    cfg = settings(hub.ws)
+    url, sent = cfg.get("webhook"), int(cfg.get("sent") or 0)
+    if not url:
+        return
+    items, total = log.tail(sent)
+    if not items:
+        return
+    window = cfg.get("window") or {}
+    upto = window.get("upto") if window.get("from") == sent else None
+    upto = min(total, upto if isinstance(upto, int) and upto > sent else sent + 500)
+    done = int(window.get("posted") or 0) if window.get("from") == sent and window.get("upto") == upto else 0
+    st = board.load(hub.ws)
+    msgs = plan(items[:upto - sent], hub.team() or {}, Titles(hub.ws, st["items"]),
+                hub.ws.cfg["problem"]["name"] or hub.root.name, cfg.get("events", True))
+    wait = 1.0
+    for i in range(done, len(msgs)):
+        while True:
+            if stop.is_set():
+                return
+            if settings(hub.ws).get("webhook") != url:      # turned off, or another webhook: start again
+                return
+            status, asked = post(url, msgs[i], opener)
+            if status in (200, 204):
+                break
+            if status == 429 or status == 0 or status >= 500:      # Discord says wait, or is away
+                if stop.wait(min(max(asked, wait), BACKOFF_MAX)):
+                    return
+                wait = min(wait * 2, BACKOFF_MAX)
+                continue
+            if (url, status) not in REFUSED:                # said once, not for every message while it lasts
+                REFUSED.add((url, status))
+                out(f"discord refused a post (HTTP {status}); check the webhook with `ham hub discord`")
+            break                                           # that message is dropped; the rest go on
+        keep(hub, url, {"from": sent, "upto": upto, "posted": i + 1})
+        stop.wait(max(asked if status in (200, 204) else 0, spacing))      # well within Discord's rate
+    keep(hub, url, None, sent=upto)
+
+
+def keep(hub, url, window, sent=None):
+    """Keep the relay's place: a restart posts nothing twice. Only while the webhook is still the one posted to."""
+    with hub.ws.lock():
+        cur = settings(hub.ws)
+        if cur.get("webhook") != url:
+            return
+        if sent is not None:
+            cur["sent"] = sent
+        if window:
+            cur["window"] = window
+        else:
+            cur.pop("window", None)
+        hub.ws.write_json(path(hub.ws), cur, mode=0o600)
 
 
 def start(hub, out=print) -> threading.Event:
-    stop = threading.Event()
-    threading.Thread(target=relay, args=(hub, stop, out), daemon=True).start()
+    """Run the relay in a thread of the hub's own, which hub.shutdown() stops and waits for."""
+    stop = getattr(hub, "stop", None) or threading.Event()
+    if hasattr(hub, "spawn"):
+        hub.spawn(relay, hub, stop, out)
+    else:
+        threading.Thread(target=relay, args=(hub, stop, out), daemon=True).start()
     return stop

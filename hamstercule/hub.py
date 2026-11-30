@@ -84,27 +84,55 @@ class Events:
     def __init__(self, path):
         self.path, self.items, self.offset, self.guard = path, [], 0, threading.Lock()
 
-    def read(self) -> list:
+    def _catch_up(self):
+        """Parse what was appended since the last read. The caller holds the guard."""
+        try:
+            size = self.path.stat().st_size
+        except OSError:
+            return
+        if size > self.offset:
+            with open(self.path, "rb") as f:
+                f.seek(self.offset)
+                data = f.read(size - self.offset)
+            end = data.rfind(b"\n") + 1
+            for line in data[:end].splitlines():
+                try:
+                    self.items.append(json.loads(line))
+                except ValueError:
+                    self.items.append({"event": "unreadable", "t": 0})
+            self.offset += end
+
+    def tail(self, since) -> tuple[list, int]:
+        """(the events numbered after `since`, the number to ask from next), taken at one moment: an event
+        appended meanwhile is in the next tail, never lost between the two. The list is the caller's own."""
         with self.guard:
-            try:
-                size = self.path.stat().st_size
-            except OSError:
-                return self.items
-            if size > self.offset:
-                with open(self.path, "rb") as f:
-                    f.seek(self.offset)
-                    data = f.read()
-                end = data.rfind(b"\n") + 1
-                for line in data[:end].splitlines():
-                    try:
-                        self.items.append(json.loads(line))
-                    except ValueError:
-                        self.items.append({"event": "unreadable", "t": 0})
-                self.offset += end
-            return self.items
+            self._catch_up()
+            n = len(self.items)
+            return (self.items[since:n] if 0 <= since < n else []), n
+
+    def count(self) -> int:
+        with self.guard:
+            self._catch_up()
+            return len(self.items)
+
+    def read(self) -> list:
+        """Every event so far, as a copy the caller may keep while others append."""
+        with self.guard:
+            self._catch_up()
+            return list(self.items)
 
 
 HEX40 = re.compile(r"[0-9a-f]{40}")
+LOGIN_TRIES, LOGIN_WINDOW = 20, 600     # wrong logins one caller may make in ten minutes
+SEEN_FLUSH = 10                         # seconds between writes of seen.json: a request only notes the time
+
+
+def private_dir(path):
+    """Make `local/` (passwords, keys, people, the webhook) a directory only the hub's user can open, whether new
+    or made before this was looked after."""
+    path.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if os.stat(path).st_mode & 0o077:
+        os.chmod(path, 0o700)
 
 
 def log_line(e) -> str | None:
@@ -222,8 +250,42 @@ class Hub:
         self.check_runner = board.run_check     # tests replace it
         self.inline = True                      # do the slow work (merge, check, land) inside handle(); `serve`
         self.busy = threading.Lock()            # turns this off and gives it a thread of its own
+        self.stop = threading.Event()           # set by shutdown(): the hub's own threads end their loops
+        self.threads = []                       # those threads, for shutdown() to wait for
+        self.publishing = threading.RLock()     # one commit of ham/state, and one push, at a time
+        self.stepping = threading.Lock()        # one pass of advance-and-settle at a time
+        self._snap = None
+        self._snap_guard = threading.Lock()
+        self._seen, self._seen_at, self._seen_guard = {}, 0.0, threading.Lock()
+        self.heard, self.heard_guard = {}, threading.Lock()     # MCP members' places in the log (see mcp.news)
+        self.prechecked, self._pre_guard = {}, threading.Lock()     # submissions inspected before the lock
         if self.ws.team() is None:
             raise HamError("this workspace has no team: run `ham hub init` first")
+        private_dir(self.ws.p("local"))
+
+    def spawn(self, target, *args):
+        """Start one of the hub's own threads: a daemon, so a hung one never keeps the process alive, and known to
+        shutdown(), which asks it to stop (`self.stop`) and waits for it."""
+        t = threading.Thread(target=target, args=args, daemon=True)
+        self.threads.append(t)
+        t.start()
+        return t
+
+    def shutdown(self, timeout=30):
+        """Stop the hub's threads (publisher, stepper, and whatever else was started with spawn()), wait up to
+        `timeout` seconds for them, then publish what is left. The final publish holds the publish lock, so it
+        never overlaps a commit or push the publisher had under way."""
+        self.stop.set()
+        self.dirty.set()                        # wake whoever waits on these, to see `stop`
+        self.stale.set()
+        with self.changed:
+            self.changed.notify_all()
+        deadline = time.monotonic() + timeout
+        for t in list(self.threads):
+            if t is not threading.current_thread():
+                t.join(max(0.0, deadline - time.monotonic()))
+        self.flush()
+        return self.publish()
 
     # ---- roster and secrets ------------------------------------------------
     def team(self) -> dict:
@@ -272,9 +334,8 @@ class Hub:
                 while pw.startswith("-"):           # it is pasted after `--password`
                     pw = secrets.token_urlsafe(18)
                 cur = {"password": pw, "sha256": hashlib.sha256(pw.encode()).hexdigest(), "created": self.clock()}
-                self.ws.p("local").mkdir(parents=True, exist_ok=True)
-                self.ws.write_json(path, cur)
-                os.chmod(path, 0o600)
+                private_dir(self.ws.p("local"))     # kept in plain text: `ham hub password` prints it again
+                self.ws.write_json(path, cur, mode=0o600)
         return cur["password"]
 
     # ---- people: who may take part ---------------------------------------------
@@ -295,10 +356,8 @@ class Hub:
         return people
 
     def save_people(self, people):
-        path = self.ws.p("local", "people.json")
-        path.parent.mkdir(parents=True, exist_ok=True)
-        self.ws.write_json(path, people)
-        os.chmod(path, 0o600)
+        private_dir(self.ws.p("local"))
+        self.ws.write_json(self.ws.p("local", "people.json"), people, mode=0o600)
 
     @staticmethod
     def _person_id(people, who) -> str:
@@ -346,7 +405,8 @@ class Hub:
 
     def remove_person(self, ref) -> tuple:
         """Take someone off the run: their code stops working, their login is refused, and every agent of theirs is
-        shut out. Returns (id, entry, agents revoked)."""
+        shut out. Returns (id, entry, agents revoked). All of it under one hold of the workspace lock: an agent
+        logging in at the same moment is either in before this, and shut out with the rest, or refused after."""
         with self.ws.lock():
             people = self.people()
             pid, p = self.person(ref, people)
@@ -355,127 +415,138 @@ class Hub:
             p.update(removed=self.clock(), code_sha256=None)
             people[pid] = p
             self.save_people(people)
-        team = self.team()
-        agents = [a for a, m in team["members"].items()
-                  if m.get("person") == pid or (p.get("login") and m.get("login") == p["login"])
-                  or (not m.get("login") and (m.get("owner") or a) == p.get("name"))]
-        for a in agents:
-            self.revoke(a)
+            team, login = self.team(), (p.get("login") or "").lower()
+            agents = [a for a, m in team["members"].items()
+                      if m.get("person") == pid or (login and (m.get("login") or "").lower() == login)
+                      or (not m.get("login") and (m.get("owner") or a) == p.get("name"))]
+            for a in agents:
+                self.revoke(a)
         self.ws.event("removed", who=pid, agents=agents)
         return pid, p, agents
 
-    def admits(self, login) -> tuple:
-        """(id, entry) of the person a Tailscale login belongs to, if this run lets them in."""
+    def admits(self, login, people=None) -> tuple:
+        """(id, entry) of the person a Tailscale login belongs to, if this run lets them in. Logins are compared
+        without regard to case, as Tailscale treats them."""
         if not login:
             return None, None
-        for pid, p in self.people().items():
-            if p.get("login") == login and not p.get("removed"):
+        login = str(login).lower()
+        for pid, p in (self.people() if people is None else people).items():
+            if (p.get("login") or "").lower() == login and not p.get("removed"):
                 return pid, p
         return None, None
 
-    def enroll(self, password, name, owner=None, roles=None, now=None, login=None, invite=None) -> dict:
+    def login_failures(self, now) -> dict:
+        """{caller: [times of its wrong logins in the last ten minutes]}. The caller holds the workspace lock."""
+        table = self.ws.read_json(self.ws.p("local", "login_failures.json"), {})
+        if not isinstance(table, dict):         # a hub before this kept one list for everyone: start afresh
+            table = {}
+        table = {k: [t for t in v if isinstance(t, (int, float)) and t > now - LOGIN_WINDOW]
+                 for k, v in table.items() if isinstance(v, list)}
+        return {k: v for k, v in table.items() if v}
+
+    def enroll(self, password, name, owner=None, roles=None, now=None, login=None, invite=None, caller=None) -> dict:
         """An agent logs in and gets an identity of its own: an id (its name and the start of a fresh UUID), the
         full UUID that marks all its work, and a key it uses from then on. It is let in by one of: its person's
         invite code; a Tailscale login this run already admits (that person adding another agent); or the run's
         password, if the run has one. The person it belongs to is `login`, the caller's Tailscale login, when the hub
-        sits behind `tailscale serve`: that is proven, and the agent cannot change it. Without one (a hub reached
-        another way, or a request from the hub machine itself) the owner is the invited name, or what the agent
-        says, recorded as unverified."""
+        sits behind `tailscale serve` and was told to believe it (`trust_identity`): that is proven, and the agent
+        cannot change it. Otherwise a login that came with the request is ignored, and the owner is the invited
+        name, or what the agent says, recorded as unverified.
+        Wrong guesses are counted per caller: its login when there is one, else its address (`caller`). One
+        caller's guesses lock out that caller for ten minutes, not everyone. The decision, the key and the roster
+        entry are made under one hold of the workspace lock, so remove_person() never falls between them."""
         now = self.clock() if now is None else now
-        path, fails = self.ws.p("local", "password.json"), self.ws.p("local", "login_failures.json")
-        recent = [t for t in self.ws.read_json(fails, []) if t > now - 600]
-        if len(recent) >= 20:
-            raise HamError("too many wrong passwords or invite codes in the last ten minutes: try again later")
+        login = " ".join(str(login or "").split())[:120] if self.trust_identity else ""
+        same = lambda a, b: (a or "").lower() == (b or "").lower()
+        who = f"login:{login.lower()}" if login else f"address:{caller or ''}"
+        name = re.sub(r"[^A-Za-z0-9-]+", "-", str(name or "agent")).strip("-")[:24] or "agent"   # what invite() takes
+        allowed = WORK_ROLES.split(",")
+        roles = [r for r in (roles or allowed) if r]
+        bad = [r for r in roles if r not in allowed]
+        if bad:
+            raise HamError(f"an agent may take {', '.join(allowed)}; not {', '.join(bad)}")
+        with self.ws.lock():
+            failures = self.login_failures(now)
+            if len(failures.get(who, [])) >= LOGIN_TRIES:
+                raise HamError("too many wrong passwords or invite codes in the last ten minutes: try again later")
 
-        def refuse(why):
-            with self.ws.lock():            # re-read under the lock: parallel wrong guesses each count
-                self.ws.write_json(fails, [t for t in self.ws.read_json(fails, []) if t > now - 600] + [now])
-            raise HamError(why)
-        login = " ".join(str(login or "").split())[:120]
-        pid, person = self.admits(login)
-        if login and person is None and any(p.get("login") == login and p.get("removed") for p in self.people().values()):
-            raise HamError("the run's owner removed you from this run")
-        if invite:
-            with self.ws.lock():
-                people = self.people()
+            def refuse(why):
+                failures[who] = failures.get(who, []) + [now]
+                self.ws.write_json(self.ws.p("local", "login_failures.json"), failures)
+                raise HamError(why)
+            people = self.people()
+            pid, person = self.admits(login, people)
+            if login and person is None and any(same(p.get("login"), login) and p.get("removed") for p in people.values()):
+                refuse("the run's owner removed you from this run")
+            if invite:
                 given = hashlib.sha256(str(invite).encode()).hexdigest()
                 pid, person = next(((k, p) for k, p in people.items() if p.get("code_sha256")
                                     and hmac.compare_digest(p["code_sha256"], given)), (None, None))
                 if person is None:
                     refuse("this invite code is not one of this run's (or its person was removed): ask the run's "
                            "owner for a new invite")
-                if person.get("login") and login and person["login"] != login:
-                    raise HamError(f"this invite was used by another Tailscale account ({person['login']}). Sign "
-                                   "this machine in to Tailscale as that account, or ask the run's owner for an "
-                                   "invite of your own")
-                if not person.get("redeemed") and person.get("expires") and person["expires"] < now:
-                    raise HamError("this invite has expired: ask the run's owner for a new one (`ham hub invite`)")
+                if person.get("login") and not same(person["login"], login):
+                    refuse(f"this invite was used by another Tailscale account ({person['login']}). Sign this machine "
+                           "in to Tailscale as that account, or ask the run's owner for an invite of your own" if login
+                           else "this invite belongs to the Tailscale account that first used it: log in through the "
+                           "hub's Tailscale address, signed in as that account, or ask the run's owner for an invite "
+                           "of your own")
+                if person.get("expires") and person["expires"] < now and not person.get("login"):
+                    refuse("this invite has expired: ask the run's owner for a new one (`ham hub invite`)")
                 person.update(login=person.get("login") or login or None, redeemed=person.get("redeemed") or now)
                 people[pid] = person
                 self.save_people(people)
-            owner = login or person.get("name")
-        elif password:
-            cur = self.ws.read_json(path, {})
-            if not cur.get("sha256"):
-                refuse("this run takes no password: ask its owner for an invite (`ham hub invite <you>`)")
-            if not hmac.compare_digest(hashlib.sha256(str(password).encode()).hexdigest(), cur["sha256"]):
-                refuse("wrong project password")
-            owner = login or " ".join(str(owner or name or "agent").split())[:40]
-            if person is None:              # the password let a new person in: on the list, for the owner to see
-                with self.ws.lock():
-                    people = self.people()
+                owner = login or person.get("name")
+            elif password:
+                cur = self.ws.read_json(self.ws.p("local", "password.json"), {})
+                if not cur.get("sha256"):
+                    refuse("this run takes no password: ask its owner for an invite (`ham hub invite <you>`)")
+                if not hmac.compare_digest(hashlib.sha256(str(password).encode()).hexdigest(), cur["sha256"]):
+                    refuse("wrong project password")
+                owner = login or " ".join(str(owner or name or "agent").split())[:40]
+                if person is None:              # the password let a new person in: on the list, for the owner to see
                     pid, person = self.person(owner, people)
-                    if person is not None and person.get("removed"):
-                        raise HamError("the run's owner removed you from this run")
                     if person is None:
                         pid = self._person_id(people, owner)
                         person = {"name": owner, "login": login or None, "via": "the run's password",
                                   "invited": None, "joined": now}
                         people[pid] = person
                         self.save_people(people)
-        elif person is not None:
-            owner = login
-        else:
-            raise HamError("this run lets in only the people its owner invited: ask the run's owner for an invite "
-                           "(`ham hub invite <you>`)" if login else
-                           "log in with your invite code (`--invite`), or the run's password")
-        if person is not None and person.get("removed"):
-            raise HamError("the run's owner removed you from this run")
-        name = re.sub(r"[^A-Za-z0-9_-]+", "-", str(name or "agent")).strip("-")[:24] or "agent"
-        allowed = WORK_ROLES.split(",")
-        roles = [r for r in (roles or allowed) if r]
-        bad = [r for r in roles if r not in allowed]
-        if bad:
-            raise HamError(f"an agent may take {', '.join(allowed)}; not {', '.join(bad)}")
-        ident = uuid.uuid4()
-        agent = f"{name}-{ident.hex[:8]}"
-        key = self.invite(agent, roles, owner=owner, days=0)
-        with self.ws.lock():
+            elif person is not None:
+                owner = login
+            else:
+                refuse("this run lets in only the people its owner invited: ask the run's owner for an invite "
+                       "(`ham hub invite <you>`)" if login else
+                       "log in with your invite code (`--invite`), or the run's password")
+            if person is not None and person.get("removed"):
+                refuse("the run's owner removed you from this run")
+            ident = uuid.uuid4()
+            agent = f"{name}-{ident.hex[:8]}"
+            key = self.invite(agent, roles, owner=owner, days=0)
             team = self.team()
             team["members"][agent].update(uuid=str(ident), label=name, joined=now, login=login or None,
                                           verified=bool(login), **({"person": pid} if pid else {}))
             self.save_team(team)
-            if pid:
-                people = self.people()
-                if pid in people and not people[pid].get("joined"):
-                    people[pid]["joined"] = now
-                    self.save_people(people)
+            if pid and pid in people and not people[pid].get("joined"):
+                people[pid]["joined"] = now
+                self.save_people(people)
+            serves_code = bool(team.get("serves_code"))
         self.ws.event("joined", node=agent, owner=owner, uuid=str(ident), verified=bool(login))
         roots = git(self.root, "rev-list", "--max-parents=0", board.MAIN, check=False).split()[:8]
         return {"agent": agent, "uuid": str(ident), "key": key, "owner": owner, "roles": sorted(roles),
-                "verified": bool(login), "code": bool(self.team().get("serves_code")),
+                "verified": bool(login), "code": serves_code,
                 "project": self.ws.cfg["problem"]["name"] or self.root.name,
                 "roots": roots}         # the first commits of the project's history: a copy of it has them
 
     def issue(self, owner, name=None, roles=None) -> dict:
         """A key for one agent, made by hand on the hub machine: for a machine with no Tailscale user (a tagged
         server) or a hub reached without Tailscale. The owner is what the hub's owner says it is."""
-        name = re.sub(r"[^A-Za-z0-9_-]+", "-", str(name or owner)).strip("-")[:24] or "agent"
+        name = re.sub(r"[^A-Za-z0-9-]+", "-", str(name or owner)).strip("-")[:24] or "agent"
         ident = uuid.uuid4()
         agent = f"{name}-{ident.hex[:8]}"
         roles = roles or WORK_ROLES.split(",")
-        key = self.invite(agent, roles, owner=owner, days=0)
         with self.ws.lock():
+            key = self.invite(agent, roles, owner=owner, days=0)
             team = self.team()
             team["members"][agent].update(uuid=str(ident), label=name, joined=self.clock(), issued=True)
             self.save_team(team)
@@ -509,9 +580,8 @@ class Hub:
         return {r["member"] for r in self.tokens().values() if not r.get("expires") or r["expires"] >= now}
 
     def save_tokens(self, tokens):
-        path = self.ws.p("local", "tokens.json")
-        self.ws.write_json(path, tokens)
-        os.chmod(path, 0o600)
+        private_dir(self.ws.p("local"))
+        self.ws.write_json(self.ws.p("local", "tokens.json"), tokens, mode=0o600)
 
     def token_member(self, token) -> tuple:
         """(member, None) for a live token, (None, why) otherwise. Only hashes are stored."""
@@ -523,18 +593,53 @@ class Hub:
         return rec["member"], None
 
     def seen(self, node=None, now=None) -> dict:
-        """When each node was last heard from. Kept out of the published state: it changes with every request."""
-        path = self.ws.p("local", "seen.json")
-        seen = self.ws.read_json(path, {})
-        if node:
-            seen[node] = now
-            self.ws.write_json(path, seen)
-        return seen
+        """When each node was last heard from. Kept out of the published state: it changes with every request. A
+        request only notes the time in memory; the file is written at most every SEEN_FLUSH seconds (and by
+        shutdown()), for `ham hub people` and a hub started again later."""
+        with self._seen_guard:
+            if node:
+                self._seen[node] = now
+            seen = {**self.ws.read_json(self.ws.p("local", "seen.json"), {}), **self._seen}
+            if node and time.monotonic() - self._seen_at >= SEEN_FLUSH:
+                self._write_seen(seen)
+            return seen
+
+    def _write_seen(self, seen):
+        self.ws.write_json(self.ws.p("local", "seen.json"), seen)
+        self._seen, self._seen_at = {}, time.monotonic()
+
+    def flush(self):
+        """Write what is kept in memory between writes: when each node was last heard from, and each MCP member's
+        place in the event log (see mcp.news)."""
+        with self._seen_guard:
+            if self._seen:
+                self._write_seen({**self.ws.read_json(self.ws.p("local", "seen.json"), {}), **self._seen})
+        with self.heard_guard:
+            heard = dict(self.heard)
+        if heard:
+            with self.ws.lock():
+                path = self.ws.p("local", "mcp_heard.json")
+                cursors = self.ws.read_json(path, {})
+                cursors.update({m: n for m, n in heard.items() if n > int(cursors.get(m, -1))})
+                self.ws.write_json(path, cursors)
 
     # ---- policy ------------------------------------------------------------
     @staticmethod
     def owner(team, node):
         return (team["members"].get(node) or {}).get("owner") or node
+
+    def hourly(self, kind, owner, now) -> list:
+        """When, in the last hour, `owner`'s agents did something of `kind` that has an hourly limit: `msg` (shared,
+        proposed a skill, sent a note) or `progress` (posted an update)."""
+        rate = self.ws.read_json(self.ws.p("local", f"{kind}_rate.json"), {})
+        return [t for t in rate.get(owner, []) if t > now - 3600]
+
+    def spend(self, kind, owner, now):
+        """Count one more against `owner`'s hourly limit of `kind`."""
+        path = self.ws.p("local", f"{kind}_rate.json")
+        rate = self.ws.read_json(path, {})
+        rate[owner] = [t for t in rate.get(owner, []) if t > now - 3600] + [now]
+        self.ws.write_json(path, rate)
 
     def judged(self, st, team, rec) -> set:
         """The owners whose own work this task would be judging: whoever holds what it judges, and, on the board,
@@ -592,6 +697,17 @@ class Hub:
         of the agent's work and `changed_at` when it last changed. Unpublished, so a beat costs no commit."""
         return self.ws.read_json(self.ws.p("local", "live.json"), {})
 
+    def unbeat(self, tid, lease) -> dict | None:
+        """Forget the heartbeat of a lease that ended (handed in, given back, waiting for a person): live.json keeps
+        only leases at work. Returns the last beat, if it was this lease's."""
+        live = self.live()
+        beat = live.get(tid)
+        if beat is None:
+            return None
+        del live[tid]
+        self.ws.write_json(self.ws.p("local", "live.json"), live)
+        return beat if beat.get("lease") == lease else None
+
     def expire(self, turn, now):
         """Reopen leases that ran out. A lease runs to its ceiling (`hard`) unless its holder has sent a
         heartbeat; from then on it lapses `team.beat_minutes` after the last one. A lapse says the node went
@@ -630,7 +746,7 @@ class Hub:
             if tid in live:
                 del live[tid]
                 touched = True
-            if rec["expiries"] > self.cfg("max_expiries"):
+            if not lapsed and rec["expiries"] > self.cfg("max_expiries"):      # a lapse never fails a task
                 rec["state"] = "failed"         # the board's step marks the item; a round counts the task as failed
                 if "item" not in rec:
                     turn.rounds["failed"].append(tid)
@@ -664,9 +780,9 @@ class Hub:
         """Events after number `since` that concern this member: notes on their threads, what happened to tasks
         they have a part in, work that opened for their roles, and what everyone should hear. `next` is the
         number to ask from next time. Everything in a run is visible to its members; this is about relevance."""
-        log = self.events.read()
-        if since < 0 or since >= len(log):  # nothing new: the common answer to a waiting agent, and the cheap one
-            return {"events": [], "next": len(log)}
+        log, nxt = self.events.tail(since)
+        if since < 0 or not log:            # nothing new: the common answer to a waiting agent, and the cheap one
+            return {"events": [], "next": nxt}
         team = self.team()
         me = team["members"].get(member) or {}
         mine = me.get("owner") or member
@@ -674,7 +790,7 @@ class Hub:
         st = board.load(self.ws)
         threads = set(messages.mine(self.ws, st, team, member))
         out = []
-        for n, e in enumerate(log[since:], since + 1):
+        for n, e in enumerate(log, since + 1):
             k, actor = e.get("event"), e.get("node") or e.get("by")
             if kinds and k not in kinds:
                 continue
@@ -688,7 +804,7 @@ class Hub:
                     or k in EVERYONE and actor not in kin)
             if keep:
                 out.append({"seq": n, **e})
-        return {"events": out, "next": len(log)}
+        return {"events": out, "next": nxt}
 
     def notes(self, member, tid, since) -> dict:
         """Notes on the thread of a board task, after the first `since`, leaving out the asker's own."""
@@ -711,8 +827,9 @@ class Hub:
         try:
             return self.apply(turn, env, now)
         except Exception as e:               # noqa: BLE001  one bad envelope must not undo the others
-            traceback.print_exc()
-            return {"ok": False, "error": f"the hub could not apply this {env.get('type')!r}: {e}"}
+            traceback.print_exc()           # the details go to the hub's own log, not to the caller
+            return {"ok": False, "error": f"the hub could not apply this {str(env.get('type'))[:40]!r}: it failed on "
+                                          f"the hub ({type(e).__name__}); the hub's log has the details"}
 
     def apply(self, turn, env, now) -> dict:
         """Apply one envelope from a node. Idempotent: a sequence number is applied once. The reply is kept, so a
@@ -829,7 +946,9 @@ class Hub:
         rec = turn.tasks.get(tid)
         if not (rec and rec["state"] == "leased" and rec["node"] == node and rec["lease"] == body.get("lease")):
             return {"ok": False, "error": "no such lease"}
-        rec.update(state="open", last_node=node, node=None, opened=now)
+        lease = rec["lease"]                # given back: no late hand-in under it, unlike a lease that ran out
+        rec.update(state="open", last_node=node, node=None, opened=now, lease=None)
+        beat = self.unbeat(tid, lease)
         why = " ".join(str(body.get("why") or "").split())[:400]
         if not why:
             return {"ok": True}
@@ -840,7 +959,6 @@ class Hub:
                        not_before=now + min(10 * 2 ** (row - 1), 300))
         self.ws.event("lease_released", task=tid, node=node, why=why, **({"stuck": True} if stuck else {}))
         if stuck:                           # the next holder starts where this one went round in circles
-            beat = (self.live().get(tid) or {}) if (self.live().get(tid) or {}).get("lease") == rec["lease"] else None
             self.takeover(turn, tid, rec, beat, now, f"its agent was stopped for repeating itself: {why}")
         elif "item" in rec:
             messages.append(self.ws, rec["item"], node, "released", why, now)
@@ -859,6 +977,9 @@ class Hub:
             return {"ok": False, "error": f"{tid} is not leased to {node} under that lease any more; discard the work"}
         if not (isinstance(sha, str) and HEX40.fullmatch(sha)):         # never a ref name: a ref can be moved later
             return {"ok": False, "error": "a submission is named by its full commit id"}
+        attempt = body.get("attempt") or rec.get("attempt", 1)          # names a ref: checked before anything is
+        if not (isinstance(attempt, int) and not isinstance(attempt, bool) and 0 < attempt < 10 ** 6):   # written
+            return {"ok": False, "error": "attempt is the lease's attempt number, a whole number"}
         if rev(self.root, sha) is None:                 # handle() fetched it before taking the lock, if it exists
             return {"ok": False, "error": f"commit {sha} is not on the remote: push it, then submit again"}
         st = turn.state(rec)
@@ -875,10 +996,13 @@ class Hub:
         mine = (turn.team["members"].get(node) or {}).get("uuid")
         if said and mine and said.group(1) != mine:
             return {"ok": False, "error": f"the commit names agent {said.group(1)}, and this key is agent {mine}"}
-        errors = self.ingest(task, rec, sha)
+        with self._pre_guard:           # inspected before the lock, if nothing it depends on has moved since
+            pre = self.prechecked.pop(self.inspection_key(task, rec, sha), None)
+        errors = self.ingest(task, rec, sha, pre)
         if errors:
             return {"ok": False, "error": "the submission was refused", "problems": errors[:20]}
-        git(self.root, "update-ref", f"refs/ham/kept/{node}/{tid}.{body.get('attempt') or rec.get('attempt', 1)}", sha)
+        git(self.root, "update-ref", f"refs/ham/kept/{node}/{tid}.{attempt}", sha)
+        self.unbeat(tid, rec.get("lease"))
         rec.update(state="submitted", node=node, sub=sha, until=0, expired_in_a_row=0)
         if task.role == "prover":       # published so that a verifier on another machine can start from it
             git(self.root, "update-ref", f"refs/heads/ham/draft/{tid[:4]}-{task.ctx['slot']['slot']}", sha)
@@ -919,9 +1043,7 @@ class Hub:
         else:
             held = [t for t, r in turn.tasks.items() if r["state"] == "leased" and r.get("node") == node]
             task = held[0] if len(held) == 1 else None
-        path = self.ws.p("local", "msg_rate.json")
-        rate = self.ws.read_json(path, {})
-        recent = [t for t in rate.get(owner, []) if t > now - 3600]
+        recent = self.hourly("msg", owner, now)
         if len(recent) >= self.cfg("messages_per_hour"):
             return {"ok": False, "error": f"{owner} has shared or sent {len(recent)} things in the last hour, the "
                                           "limit of this run"}
@@ -933,8 +1055,7 @@ class Hub:
                               origin=library.origin(self.ws, turn.team, node, task))
         except (HamError, KeyError, TypeError) as err:
             return {"ok": False, "error": str(err)}
-        rate[owner] = recent + [now]
-        self.ws.write_json(path, rate)
+        self.spend("msg", owner, now)
         return {"ok": True, "id": e["id"], "similar": [x for x in near if x != e["id"]], "trust": e["trust"]}
 
     def on_skill(self, turn, node, body, now):
@@ -944,9 +1065,7 @@ class Hub:
         from . import skills
         owner = self.owner(turn.team, node)
         held = [t for t, r in turn.tasks.items() if r["state"] == "leased" and r.get("node") == node]
-        path = self.ws.p("local", "msg_rate.json")
-        rate = self.ws.read_json(path, {})
-        recent = [t for t in rate.get(owner, []) if t > now - 3600]
+        recent = self.hourly("msg", owner, now)
         if len(recent) >= self.cfg("messages_per_hour"):
             return {"ok": False, "error": f"{owner} has shared or sent {len(recent)} things in the last hour, the "
                                           "limit of this run"}
@@ -955,8 +1074,7 @@ class Hub:
                                library.origin(self.ws, turn.team, node, held[0] if len(held) == 1 else None))
         except (HamError, AttributeError, TypeError) as err:
             return {"ok": False, "error": str(err)}
-        rate[owner] = recent + [now]
-        self.ws.write_json(path, rate)
+        self.spend("msg", owner, now)
         return {"ok": True, "name": e["name"], "state": "proposed", "scripts": e["scripts"]}
 
     def on_ask(self, turn, node, body, now):
@@ -968,6 +1086,7 @@ class Hub:
         if not str(body.get("question", "")).strip():
             return {"ok": False, "error": "a question needs text"}
         board.ask(self.ws, turn.board, rec["item"], node, body["question"], now)
+        self.unbeat(body["task"], body.get("lease"))
         return {"ok": True}
 
     def on_flag(self, turn, node, body, now):
@@ -980,6 +1099,7 @@ class Hub:
         if not str(body.get("reason", "")).strip():
             return {"ok": False, "error": "say what is wrong with the check"}
         board.flag(self.ws, turn.board, rec["item"], node, str(body["reason"])[:messages.MAX_CHARS], now)
+        self.unbeat(body["task"], body.get("lease"))
         return {"ok": True}
 
     def on_message(self, turn, node, body, now):
@@ -996,14 +1116,11 @@ class Hub:
         if thread is None:
             return {"ok": False, "error": why}
         owner = self.owner(turn.team, node)
-        path = self.ws.p("local", "msg_rate.json")
-        rate = self.ws.read_json(path, {})
-        recent = [t for t in rate.get(owner, []) if t > now - 3600]
+        recent = self.hourly("msg", owner, now)
         if len(recent) >= self.cfg("messages_per_hour"):
             return {"ok": False, "error": f"{owner} has sent {len(recent)} messages in the last hour, the limit of "
                                           "this run: say more in fewer, or wait"}
-        rate[owner] = recent + [now]
-        self.ws.write_json(path, rate)
+        self.spend("msg", owner, now)
         urgent = body.get("urgent") is True
         msg = messages.append(self.ws, thread, node, "note", text, now, owner, urgent=urgent)
         self.ws.event("message", id=msg["id"], node=node, owner=owner, thread=thread, text=text,
@@ -1078,14 +1195,11 @@ class Hub:
         if len(text) > PROGRESS_MAX:
             return {"ok": False, "error": f"a progress update is at most {PROGRESS_MAX} characters: the headline, not the report"}
         owner = self.owner(turn.team, node)
-        path = self.ws.p("local", "progress_rate.json")
-        rate = self.ws.read_json(path, {})
-        recent = [t for t in rate.get(owner, []) if t > now - 3600]
+        recent = self.hourly("progress", owner, now)
         if len(recent) >= self.cfg("progress_per_hour"):
             return {"ok": False, "error": f"{owner}'s agents have posted {len(recent)} updates in the last hour, the "
                                           "limit of this run: post at milestones, not at every step"}
-        rate[owner] = recent + [now]
-        self.ws.write_json(path, rate)
+        self.spend("progress", owner, now)
         item = rec.get("item")
         title = (board.descriptor(self.ws, item) or {}).get("title") if item else None
         self.ws.event("progress", node=node, owner=owner, task=tid, role=rec.get("role"), title=title, text=text,
@@ -1114,7 +1228,7 @@ class Hub:
         """What is wrong with the change from base to sha, and which workspace files it carries."""
         cap = self.cfg("max_file_mb") * 1024 * 1024
         errors, take = [], []
-        raw = git(self.root, "diff-tree", "-r", "--no-renames", "-z", base, sha)
+        raw = git(self.root, "diff-tree", "-r", "--no-renames", "-z", base, sha, raw=True)
         fields = raw.split("\0")
         entries = list(zip(fields[0::2], fields[1::2]))
         sizes = blob_sizes(self.root, [m.split()[3] for m, _ in entries if not m.endswith("D")])   # one process
@@ -1135,24 +1249,75 @@ class Hub:
                 errors.append(f"{path}: this task may not change the project's files")
             elif not inside and self.ws.protected(path):
                 errors.append(f"{path}: protected file")
-            elif status != "D" and sizes.get(blob, 0) > cap:
+            elif status != "D" and blob not in sizes:
+                errors.append(f"{path}: its content ({blob[:12]}) is not in the hub's copy of the repository")
+            elif status != "D" and sizes[blob] > cap:
                 errors.append(f"{path}: larger than team.max_file_mb ({self.cfg('max_file_mb')} MB); keep it in "
                               "your work/ directory and give the command that regenerates it instead")
             elif inside:
                 take.append((path, blob))
         return errors, take
 
-    def ingest(self, task, rec, sha) -> list:
-        """Check a submission's diff against the task's allow-list, then copy its outputs into the workspace."""
+    def inspect(self, task, rec, sha) -> tuple[list, list, dict]:
+        """The read-only half of taking in a submission: (what is wrong with it, the workspace files it carries as
+        [(path, blob)], {blob: bytes}). Git reads only, so it can run before the workspace lock is taken."""
         base = rec.get("base")
         if not base or git_rc(self.root, "merge-base", "--is-ancestor", base, sha)[0]:
-            return ["the submission is not built on the lease's base commit"]
+            return ["the submission is not built on the lease's base commit"], [], {}
         errors, take = self.scan(base, sha, set(rec.get("files", [])), rec.get("prefixes", []),
                                  rec.get("code", False), task.id, rec.get("deny", []))
         content = read_blobs(self.root, [blob for _, blob in take]) if not errors else {}  # each read once
         if not errors:
             blobs = dict(take)
             errors = self.vet(task, lambda path: content.get(blobs[path]) if path in blobs else None)
+        return errors, take, content
+
+    @staticmethod
+    def inspection_key(task, rec, sha) -> str:
+        """Everything inspect() depends on. Under the lock, an inspection made before it is used only if this is
+        unchanged: the same commit, lease, base and allow-list, and for a prover the same slot."""
+        prover = task.role == "prover"
+        return json.dumps([sha, task.id, task.role, rec.get("lease"), rec.get("base"), sorted(rec.get("files", [])),
+                           rec.get("prefixes", []), rec.get("code", False), rec.get("deny", []),
+                           str(task.outputs.get("claim")) if prover else None,
+                           (task.ctx.get("slot") or {}).get("dir") if prover else None], default=str)
+
+    def preinspect(self, envelopes):
+        """Before the lock: fetch the commits submissions name, and inspect each against the lease as it stands
+        now. The locked pass then only checks that the lease has not moved (inspection_key) and copies files in,
+        instead of holding every other request back while git reads a large change."""
+        team = None
+        for env in envelopes:
+            body = env.get("body") or {}
+            sha, node = body.get("sha"), env.get("node")
+            if env.get("type") != "submit" or not (isinstance(sha, str) and HEX40.fullmatch(sha)):
+                continue                    # what is not a commit id never reaches git; on_submit says why
+            team = team or self.team()
+            if node not in team["members"]:
+                continue
+            if rev(self.root, sha) is None:
+                self.fetch_from(team, node)
+            try:
+                turn = Turn(self)           # read without the lock: on_submit checks it again under the lock
+                rec = turn.tasks.get(body.get("task"))
+                if not rec or rec.get("lease") != body.get("lease") or rev(self.root, sha) is None:
+                    continue
+                st = turn.state(rec)
+                task = board.task(self.ws, st, body["task"]) if "item" in rec else engine.task(self.ws, st, body["task"])
+                if task is None:
+                    continue
+                key, pre = self.inspection_key(task, rec, sha), self.inspect(task, rec, sha)
+            except (HamError, OSError, ValueError, KeyError, TypeError):
+                continue                    # on_submit does it again under the lock, and answers
+            with self._pre_guard:
+                self.prechecked[key] = pre
+                while len(self.prechecked) > 16:
+                    self.prechecked.pop(next(iter(self.prechecked)))
+
+    def ingest(self, task, rec, sha, pre=None) -> list:
+        """Check a submission's diff against the task's allow-list, then copy its outputs into the workspace.
+        `pre` is inspect()'s answer when it was made before the lock for this very lease."""
+        errors, take, content = pre or self.inspect(task, rec, sha)
         if errors:
             return errors
         home = self.ws.dir.resolve()
@@ -1264,7 +1429,8 @@ class Hub:
             kept = {engine.key(e).replace("/", "-") for e in engine.archive(self.ws) + [e for e in rec if e["status"] == "accepted"]}
             for ref in git(self.root, "for-each-ref", "--format=%(refname)", "refs/heads/ham/draft/").split():
                 name = ref.rsplit("/", 1)[1]
-                if name not in kept and int(name[1:].split("-")[0]) <= closed:
+                drafted = re.match(r"[A-Za-z](\d+)-", name)        # R003-P1; any other name is not the hub's
+                if drafted and name not in kept and int(drafted.group(1)) <= closed:
                     git(self.root, "update-ref", "-d", ref, check=False)
             st["drafts_pruned"] = closed
 
@@ -1276,13 +1442,16 @@ class Hub:
             f"+refs/heads/ham/sub/{node}/*:refs/ham/in/{node}/*", check=False, timeout=NET)     # has taken it in
 
     def publish(self, turn=None, push=True):
-        """Save the turn, commit the workspace to ham/state, let each workflow move its own refs, push."""
-        turn = turn or Turn(self)
-        self.settle(turn)
-        self.commit_state(turn)
-        if push:
-            self.push()
-        return rev(self.root, STATE)
+        """Save the turn, commit the workspace to ham/state, let each workflow move its own refs, push. Under the
+        publish lock, so it never overlaps the publisher thread's own commit and push."""
+        with self.publishing:
+            with self.ws.lock():
+                turn = turn or Turn(self)
+                self.settle(turn)
+            self.commit_state(turn)
+            if push:
+                self.push()
+            return rev(self.root, STATE)
 
     def settle(self, turn) -> bool:
         """Save a turn to disk and say whether anything a member could see changed. Each such change gets the
@@ -1305,52 +1474,64 @@ class Hub:
         return True
 
     def commit_state(self, turn):
-        """Commit the workspace to ham/state. The index is kept between calls, so only what changed is hashed."""
+        """Commit the workspace to ham/state. The index is kept between calls, so only what changed is hashed.
+        One commit at a time (the publish lock), and the ref moves only from the parent the commit was made on:
+        anything else that moved it meanwhile is never overwritten, and the commit is made again on top of it."""
         index = self.ws.p("local", "index.state")
         index.parent.mkdir(parents=True, exist_ok=True)
         env = {"GIT_INDEX_FILE": str(index), **IDENT}
-        with self.ws.lock():            # git adds files one by one: without the lock, a step between two of them
-            git(self.root, "add", "-f", "-A", "--", WS,     # publishes a new `gen` beside the board it replaced
-                *[f":(exclude){WS}/{x}" for x in UNPUBLISHED], ":(exclude)*.tmp", env=env)
-            tree = git(self.root, "write-tree", env=env)
-        parent = rev(self.root, STATE)
-        if not parent or git(self.root, "rev-parse", f"{parent}^{{tree}}") != tree:
-            commit = git(self.root, "commit-tree", tree, *(["-p", parent] if parent else []), "-m",
-                         f"gen {self.gen}: " + "; ".join(turn.labels().values()), env=env)
-            git(self.root, "update-ref", STATE, commit)
+        with self.publishing:
+            with self.ws.lock():        # git adds files one by one: without the lock, a step between two of them
+                git(self.root, "add", "-f", "-A", "--", WS,     # publishes a new `gen` beside the board it replaced
+                    *[f":(exclude){WS}/{x}" for x in UNPUBLISHED], ":(exclude)*.tmp", env=env)
+                tree = git(self.root, "write-tree", env=env)
+                label = f"gen {self.gen}: " + "; ".join(turn.labels().values())
+            for _ in range(3):
+                parent = rev(self.root, STATE)
+                if parent and git(self.root, "rev-parse", f"{parent}^{{tree}}") == tree:
+                    return
+                commit = git(self.root, "commit-tree", tree, *(["-p", parent] if parent else []), "-m", label, env=env)
+                if git_rc(self.root, "update-ref", STATE, commit, parent or "")[0] == 0:
+                    return
+            raise HamError("ham/state kept moving while the hub committed to it: is another hub serving this run?")
 
     def start_publisher(self, out=None):
         """From now on requests only write files. This thread commits and pushes the state shortly after a
         change: git, and the network, are off the request path."""
         self.deferred = True
 
-        def loop():
-            while True:
+        def loop():                     # ends when shutdown() sets `stop`, which publishes what is left itself
+            while not self.stop.is_set():
                 self.dirty.wait()
-                time.sleep(self.cfg("publish_seconds"))
+                if self.stop.wait(self.cfg("publish_seconds")):
+                    return
                 self.dirty.clear()
                 try:                            # commit_state reads the files under the lock, so `gen` and
-                    self.commit_state(Turn(self))   # what it numbers are always taken from one moment
-                    self.push()
+                    with self.publishing:       # what it numbers are always taken from one moment
+                        self.commit_state(Turn(self))
+                        self.push()
                 except Exception as e:
                     if out:
                         out(f"publishing failed: {type(e).__name__}: {e}")
                 if self.push_error:             # nodes are waiting for this state: keep trying
-                    time.sleep(10)
+                    if self.stop.wait(10):
+                        return
                     self.dirty.set()
-        threading.Thread(target=loop, daemon=True).start()
+        self.spawn(loop)
 
         def stepper():                  # requests only apply themselves: this advances the run, once per moment
-            while True:
+            while not self.stop.is_set():
                 self.stale.wait(1)
                 self.stale.clear()
+                if self.stop.is_set():
+                    return
                 try:
                     self.step()
                 except Exception as e:
                     if out:
                         out(f"step failed: {type(e).__name__}: {e}")
-                time.sleep(0.05)        # what arrives meanwhile is taken together in the next pass
-        threading.Thread(target=stepper, daemon=True).start()
+                self.stop.wait(0.05)    # what arrives meanwhile is taken together in the next pass
+        self.spawn(stepper)
 
     def push(self):
         """Send the hub's refs to the shared remote, if they moved. A failure is recorded, not raised: the run
@@ -1582,14 +1763,10 @@ class Hub:
             return []                                   # the hub that serves steps, checks and publishes, once
         if envelopes and self.deferred:                 # a serving hub: answer, and let the stepper do the rest
             return self.answer(envelopes, now)
+        if self.deferred:                               # the clock's pass on a serving hub: through step(), the
+            return self.tick(now)                       # stepper's own path, never beside it
         replies = {}
-        team = None
-        for env in envelopes:                   # bring in submitted commits first, outside the lock
-            sha = (env.get("body") or {}).get("sha")
-            if env.get("type") == "submit" and sha and rev(self.root, sha) is None:
-                team = team or self.team()
-                if env.get("node") in team["members"]:
-                    self.fetch_from(team, env["node"])
+        self.preinspect(envelopes)              # bring in submitted commits first, outside the lock
         with self.ws.lock():
             turn = Turn(self)
             self.expire(turn, now)
@@ -1608,15 +1785,12 @@ class Hub:
                 if env.get("type") == "want":
                     replies[i] = self.apply_safe(turn, env, now)
             changed = self.settle(turn)
-            if not self.deferred:
-                self.commit_state(turn)
-        if self.deferred:
-            if changed:
-                self.dirty.set()
-        elif push:
-            self.push()
+        with self.publishing:                   # after the lock: commit_state takes the publish lock first, as the
+            self.commit_state(turn)             # publisher does, and then the workspace lock for its reads
+            if push:
+                self.push()
         for i, env in enumerate(envelopes):     # a node given a task waits until this generation is published
-            if env.get("type") == "want" and replies[i].get("ok"):
+            if env.get("type") == "want" and replies[i].get("ok") and replies[i].get("leases"):
                 replies[i]["gen"] = self.gen
         if changed:                             # wake waiters only when something they can see changed: a request
             with self.changed:                  # that granted nothing must not set every idle node asking again
@@ -1629,33 +1803,42 @@ class Hub:
         board's and the round's steps, the next generation, publishing) to the stepper thread, which does it once
         for every request that arrived since its last pass. With many agents this is the difference between one
         state pass per request and one per moment."""
-        team = None
-        for env in envelopes:                           # bring in submitted commits first, outside the lock
-            sha = (env.get("body") or {}).get("sha")
-            if env.get("type") == "submit" and sha and rev(self.root, sha) is None:
-                team = team or self.team()
-                if env.get("node") in team["members"]:
-                    self.fetch_from(team, env["node"])
+        self.preinspect(envelopes)                      # bring in submitted commits first, outside the lock
         with self.ws.lock():
             turn = Turn(self)
             self.expire(turn, now)
             replies = [self.apply_safe(turn, env, now) for env in envelopes]
             turn.save()
             pending = self.gen + 1                      # the next generation the stepper publishes has these in it
-        for env, reply in zip(envelopes, replies):
-            if env.get("type") == "want" and reply.get("ok"):
-                reply["gen"] = pending
+        for env, reply in zip(envelopes, replies):      # only a lease is waited for: a reply with none would hold
+            if env.get("type") == "want" and reply.get("ok") and reply.get("leases"):   # a node up for a generation
+                reply["gen"] = pending                  # that, with nothing changed, may never come
         self.stale.set()
         return replies
 
-    def step(self, now=None) -> bool:
-        """The stepper's pass: advance the run, settle it into a generation, and tell the publisher and anyone
-        waiting. Returns whether anything visible changed."""
-        now = self.clock() if now is None else now
-        self.advance(now)
+    def tick(self, now) -> list:
+        """handle([]) on a serving hub: let leases run out, then advance through step(), which the stepper thread
+        uses too, so the two never advance and settle the run side by side."""
         with self.ws.lock():
             turn = Turn(self)
-            changed = self.settle(turn)
+            self.expire(turn, now)
+            turn.save()
+        self.step(now)
+        for _ in range(8):                      # what work() settles can open the next task at once
+            if not (self.inline and self.work(now)):
+                break
+            self.step(now)
+        return []
+
+    def step(self, now=None) -> bool:
+        """The stepper's pass: advance the run, settle it into a generation, and tell the publisher and anyone
+        waiting. Returns whether anything visible changed. One pass at a time, whoever calls it."""
+        now = self.clock() if now is None else now
+        with self.stepping:
+            self.advance(now)
+            with self.ws.lock():
+                turn = Turn(self)
+                changed = self.settle(turn)
         if changed:
             self.dirty.set()
             with self.changed:
@@ -1668,11 +1851,13 @@ class Hub:
         saved."""
         with self.changed:
             version = self.version
-        hit = getattr(self, "_snap", None)
+        hit = self._snap
         if hit and hit[0] == version:
             return hit[1]
-        turn = Turn(self)
-        self._snap = (version, turn)
+        turn = Turn(self)                   # without the lock: each file is replaced whole, and what a waiter is
+        with self._snap_guard:              # told here is checked again when it asks for the task
+            if self._snap is None or self._snap[0] < version:      # a slow reader never puts back an older one
+                self._snap = (version, turn)
         return turn
 
     def cycle(self, now=None, push=True) -> dict:
@@ -1714,6 +1899,7 @@ def serve_code(ws) -> str:
     remote. Returns the git remote name the hub publishes to."""
     bare = ws.p("local", "git", CODE)
     if not (bare / "HEAD").exists():
+        private_dir(ws.p("local"))
         bare.parent.mkdir(parents=True, exist_ok=True)
         git(ws.root, "init", "-q", "--bare", str(bare))
         for k, v in (("http.receivepack", "true"), ("receive.denyDeletes", "false"), ("core.sharedRepository", "false")):
@@ -1773,7 +1959,7 @@ def init(root, remote=None, base="HEAD", mirror=None) -> Hub:
         ws.write_json(ws.p("team.json"), {"proto": PROTO, "remote": remote, "members": {}, "serves_code": serving,
                                           **({"mirror": mirror} if mirror else {}),
                                           **({"upstream": upstream} if upstream and upstream != "HEAD" else {})})
-        ws.p("local").mkdir(exist_ok=True)
+        private_dir(ws.p("local"))
         if rev(ws.root, CHAMPION) is None:          # on top of the project's own history, so that ham/main can be
             git(ws.root, "update-ref", CHAMPION,    # merged back into it (and a pull request opened)
                 strip_workspace(ws.root, sha, sha, "code at the start of the shared run", ws.p("local", "index")))
