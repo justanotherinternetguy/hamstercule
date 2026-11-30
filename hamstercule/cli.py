@@ -254,7 +254,7 @@ def _serve_here(hub, port=0) -> int:
 
         def serve(want=want, failed=failed):
             try:
-                httpd.serve(hub, "127.0.0.1", want)
+                httpd.serve(hub, "127.0.0.1", want, local=True)
             except Exception as e:                  # noqa: BLE001  said by the loop below, in this thread
                 failed.append(e)
         th = threading.Thread(target=serve, daemon=True)

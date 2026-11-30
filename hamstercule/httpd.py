@@ -600,15 +600,16 @@ class Server(ThreadingHTTPServer):
         super().shutdown()
 
 
-def serve(hub, host="127.0.0.1", port=8790, every=None, out=None, trust_headers=False):
+def serve(hub, host="127.0.0.1", port=8790, every=None, out=None, trust_headers=False, local=False):
     """Serve the hub. Requests drive everything; a tick every `every` seconds lets the clock act too (leases run
     out, a silent node is noticed). Blocks until interrupted. `trust_headers`: the hub is behind `tailscale serve`,
-    so a request's Tailscale-User-Login says who is calling (also set by team.trust_tailscale_headers)."""
+    so a request's Tailscale-User-Login says who is calling (also set by team.trust_tailscale_headers). `local`:
+    a hub for this machine's own agents (`ham up`), which nobody reaches through Tailscale."""
     out = out or (lambda *a: print(*a, flush=True))     # a service's log is a pipe: do not sit in a buffer
     every = every or hub.cfg("poll_seconds")
     hub.serve_alone()
     hub.trust_identity = bool(trust_headers or hub.cfg("trust_tailscale_headers"))
-    if not hub.trust_identity:
+    if not hub.trust_identity and not local:
         out("note: the hub does not read callers' Tailscale logins, so it takes each agent's word for its owner. "
             "Behind `tailscale serve`, listening on 127.0.0.1, start it with `ham hub serve --trust-tailscale-headers` "
             "(or set trust_tailscale_headers = true under [team] in config.toml) and owners are the callers' "
