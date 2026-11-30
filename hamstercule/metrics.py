@@ -71,6 +71,20 @@ def compute(ws) -> dict:
         c["hot"] += bool(x.get("hot"))
     out["board"]["by_difficulty"] = {k: {**c, "attempts_per_completed": rate(c["attempts"], c["completed"])}
                                      for k, c in sorted(by_level.items())}
+    # Whether giving a failed change to somebody else, and letting agents say a check is wrong, pay: how often
+    # a retry went to another owner, and how often an agent flagged its check instead of getting round it.
+    retries = [e for e in ev if e["event"] == "leased" and e.get("after_failure")]
+    out["board"]["retries_after_a_failure"] = {"leased": len(retries),
+                                               "to_another_owner": sum(1 for e in retries if e.get("another_owner"))}
+    out["board"]["checks_flagged_as_wrong"] = n["task_flagged"]
+    out["board"]["proposals"] = {"replaced_by_a_later_one": n["task_superseded"],
+                                 "not_added_as_duplicates": n["task_duplicate"],
+                                 "deferred": sum(1 for e in ev if e["event"] == "task_deferred" and e.get("until"))}
+    scouts = [x.get("trigger") for i, x in st["items"].items() if (board.descriptor(ws, i) or {}).get("kind") == "scout"]
+    out["board"]["scouts"] = {"after_completed_work": scouts.count("work"), "on_the_timer": scouts.count("timer")}
+    # How much of what each owner's agents proposed was worth doing, and the quota that earns them.
+    out["proposers"] = {o: {**c, "quota": dict(zip(("per_day", "open_at_once"), board.quota(ws, st, owner, o)))}
+                        for o, c in sorted(board.acceptance(ws, st, owner).items())}
 
     # ---- rounds
     rec = ws.record()
@@ -145,6 +159,12 @@ def text(m) -> str:
         f"({', '.join(f'{k} {v}' for k, v in b['sent_back_by_the_hub'].items()) or 'none'}), reviewers rejected "
         f"{b['rejected_by_review']} of {b['reviews']} ({pct(b['review_reject_rate'])}). "
         f"{b['reviews_that_were_self_checks']} review(s) were self-checks. Duplicate work: {b['duplicate_work']}.",
+        f"After a failure: {b['retries_after_a_failure']['leased']} retries handed out, "
+        f"{b['retries_after_a_failure']['to_another_owner']} to another owner's agent. "
+        f"{b['checks_flagged_as_wrong']} check(s) flagged as wrong by the agent doing the task.",
+        f"Proposals: {b['proposals']['replaced_by_a_later_one']} replaced by a later one, "
+        f"{b['proposals']['not_added_as_duplicates']} not added as duplicates; {b['proposals']['deferred']} deferral(s). "
+        f"Scouts: {b['scouts']['after_completed_work']} after completed work, {b['scouts']['on_the_timer']} on the timer.",
         f"Rounds: {r['attempts']} attempts, {r['accepted']} accepted, {r['champions']} became champion. Verifiers "
         f"disagreed on {r['drafts_where_verifiers_disagreed']} of {r['drafts_verified']} drafts "
         f"({pct(r['verifier_disagreement_rate'])}).",
@@ -160,6 +180,13 @@ def text(m) -> str:
     ]
     for o, c in m["owners"].items():
         lines.append(f"  {o}: " + ", ".join(f"{k.replace('_', ' ')} {v}" for k, v in c.items()))
+    if m["proposers"]:
+        lines.append("Proposals by owner (accepted: taken, landed and not reverted; the quota scales with the share "
+                     "accepted once enough are settled):")
+    for o, c in m["proposers"].items():
+        lines.append(f"  {o}: {c['made']} proposed, {c['settled']} settled, {c['claimed']} taken, {c['landed']} landed, "
+                     f"{c['reverted']} reverted, {c['accepted']} accepted ({pct(c['rate'])}); quota "
+                     f"{c['quota']['per_day']} a day, {c['quota']['open_at_once']} open at once")
     lines.append("Not measured here:")
     lines += [f"  - {x}" for x in m["not_measured"]]
     return "\n".join(lines)

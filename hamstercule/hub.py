@@ -56,7 +56,8 @@ EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 EVERYONE = {"ledger_added", "champion", "halted", "done", "round_closed", "shared"}
 ABOUT_A_TASK = {"task_approved", "task_asked", "task_answered", "task_canceled", "task_reopened", "task_reviewed",
                 "task_completed", "task_sent_back", "task_rereview", "task_failed", "submitted", "task_nearby",
-                "task_clash", "task_overlap", "task_outside_scope"}
+                "task_clash", "task_overlap", "task_outside_scope", "task_flagged", "task_superseded",
+                "task_duplicate", "task_deferred", "task_woke"}
 
 
 class Events:
@@ -103,6 +104,12 @@ def log_line(e) -> str | None:
         "task_reviewed": f"{task} reviewed by {who}: {e.get('verdict')}",
         "task_completed": f"{task} completed" + (f", landed as {str(e.get('commit'))[:8]}" if e.get("commit") else ""),
         "task_asked": f"{task} waits for a person: {who} asked a question (`ham task show {task}`)",
+        "task_flagged": f"{task} waits for a person: {who} says its check `{e.get('check')}` is wrong "
+                        f"(`ham task show {task}`)",
+        "task_superseded": f"{task} was replaced by {e.get('replacement')}, proposed by {who}",
+        "task_duplicate": f"{who} proposed {task} again; noted on it, not added",
+        "task_deferred": f"{task} deferred" + (f" until {time.strftime('%Y-%m-%d %H:%M', time.localtime(e['until']))}"
+                                               if e.get("until") else ": woken"),
         "task_rereview": f"{task} goes back to review: {e.get('why', '')}",
         "checked": f"{task} check `{e.get('name')}` " + ("passed" if e.get("ok") else "FAILED") + f" in {e.get('seconds', 0)}s",
         "scored": (f"{e.get('source')} scored {e.get('score')}" if e.get("ok") else
@@ -736,6 +743,18 @@ class Hub:
                 # around, not only for a moment: without its acceptance the candidate is not promoted.
                 wait = better if now - rec.get("opened", now) < self.cfg("spread_seconds") else \
                     better[-1:] if family(node) in wrote and rec.get("other_family") else []
+                # A change that failed its check or its review is tried next by someone else: first another owner's
+                # agent, or, with none of those around, another agent program. The same agent tends to miss its
+                # own mistake again, and to work round a check it has already failed. For a while, then anyone.
+                failed = [n for n in rec.get("failed_by", []) if n]
+                if failed and now - rec.get("opened", now) < self.ws.cfg["board"]["retry_elsewhere_seconds"]:
+                    whose = {self.owner(turn.team, n) for n in failed}
+                    kind = lambda n: ((members.get(n) or {}).get("agent"), family(n))
+                    kinds = {kind(n) for n in failed}
+                    if mine in whose:
+                        wait = wait + [lambda n: self.owner(turn.team, n) not in whose]
+                        if kind(node) in kinds:
+                            wait.append(lambda n: kind(n) not in kinds)
                 if wait:
                     around = self.seen() if around is None else around
                     if any(any(ok(n) for ok in wait) and rec.get("cap") in x.get("roles", [])
@@ -748,7 +767,8 @@ class Hub:
                 rec.update(state="leased", node=node, lease=secrets.token_hex(4), until=now + self.ttl(rec),
                            base=self.base(turn, rec),
                            self_check=self.owner(turn.team, node) in self.judged(st, turn.team, rec))
-                self.ws.event("leased", task=tid, node=node)
+                self.ws.event("leased", task=tid, node=node, **({"after_failure": True, "another_owner": mine not in {
+                    self.owner(turn.team, n) for n in failed}} if failed else {}))
                 held.append(tid)
                 owned += 1
         leases = [{"task": t, **{k: turn.tasks[t][k] for k in ("lease", "until", "base", "role", "attempt")}}
@@ -813,7 +833,10 @@ class Hub:
             tid = board.post(self.ws, st, body.get("title", ""), body.get("body", ""), body.get("kind") or "do",
                              body.get("check"), body.get("deps") or [], node, approved or auto, now,
                              body.get("scope") if isinstance(body.get("scope"), list) else (),
-                             body.get("difficulty") or None)
+                             body.get("difficulty") or None, body.get("behaviours") or (),
+                             body.get("supersedes") or None, body.get("duplicates") or None)
+        except board.Duplicate as e:            # not added: the task it duplicates is told
+            return {"ok": True, "id": e.of, "state": "duplicate", "note": str(e)}
         except HamError as e:
             return {"ok": False, "error": str(e)}
         st["items"][tid]["auto"] = auto
@@ -882,6 +905,18 @@ class Hub:
         if not str(body.get("question", "")).strip():
             return {"ok": False, "error": "a question needs text"}
         board.ask(self.ws, turn.board, rec["item"], node, body["question"], now)
+        return {"ok": True}
+
+    def on_flag(self, turn, node, body, now):
+        """The agent doing a board task says its check looks wrong: the task waits for a person, marked as that
+        and not as an ordinary question."""
+        rec = turn.tasks.get(body.get("task"))
+        if not rec or "item" not in rec or rec["state"] != "leased" or rec["node"] != node or rec["lease"] != body.get("lease") \
+                or rec["role"] != "worker":
+            return {"ok": False, "error": "no such lease on a board task"}
+        if not str(body.get("reason", "")).strip():
+            return {"ok": False, "error": "say what is wrong with the check"}
+        board.flag(self.ws, turn.board, rec["item"], node, str(body["reason"])[:messages.MAX_CHARS], now)
         return {"ok": True}
 
     def on_message(self, turn, node, body, now):

@@ -964,6 +964,14 @@ def cmd_work(args):
         if not reply.get("ok"):
             raise HamError(reply.get("error", "the hub refused"))
         print(f"asked; {args.task} now waits for a person's answer and is no longer yours. Stop working on it.")
+    elif args.action == "flag":
+        if not (args.task and args.text):
+            raise HamError('usage: ham work flag TASK "what is wrong with the check"')
+        reply = n.flag(args.task, args.text)
+        if not reply.get("ok"):
+            raise HamError(reply.get("error", "the hub refused"))
+        print(f"flagged; {args.task} now waits for a person to look at its check and is no longer yours. "
+              "Stop working on it.")
     return 0
 
 
@@ -995,17 +1003,32 @@ def _hub_only(where, what):
         raise HamError(f"{what} is done by a person on the hub machine, not from a node")
 
 
+def _until(args, now) -> float:
+    """When a deferred task wakes: `--until` a local date or date and time, or `--days` from now."""
+    if (args.until is None) == (args.days is None):
+        raise HamError("usage: ham task defer TASK --until 2026-12-05 | --days N")
+    if args.days is not None:
+        return now + args.days * 86400
+    import datetime
+    try:
+        return datetime.datetime.fromisoformat(args.until).timestamp()
+    except ValueError:
+        raise HamError(f"--until {args.until!r}: a date like 2026-12-05, or 2026-12-05T14:00")
+
+
 def cmd_task(args):
     where, x, ws = _board_view(args)
     a = args.action
     if a == "add":
         if not args.title:
             raise HamError("usage: ham task add --title TEXT [--body TEXT | --body-file FILE] [--kind do|research] "
-                           "[--check NAME] [--after T001,T002] [--scope PATH] [--difficulty easy|medium|hard]")
+                           "[--check NAME] [--after T001,T002] [--scope PATH] [--difficulty easy|medium|hard] "
+                           "[--behaviour TEXT ...] [--supersedes TASK | --duplicates TASK]")
         body = _read(args.body_file) if args.body_file else args.body or ""
         deps = [d for d in (args.after or "").split(",") if d]
+        links = (args.behaviour or [], args.supersedes, args.duplicates)
         if where == "node":
-            reply = x.post(args.title, body, args.kind, args.check, deps, args.scope or [], args.difficulty)
+            reply = x.post(args.title, body, args.kind, args.check, deps, args.scope or [], args.difficulty, *links)
             if not reply.get("ok"):
                 raise HamError(reply.get("error", "the hub refused the task"))
             tid, state, near = reply["id"], reply["state"], reply.get("similar", [])
@@ -1013,11 +1036,17 @@ def cmd_task(args):
             with ws.lock():
                 st = board.load(ws)
                 near = board.similar(ws, st, args.title)
-                tid = board.post(ws, st, args.title, body, args.kind, args.check, deps, "human", True, x.clock(),
-                                 args.scope or [], args.difficulty)
+                try:
+                    tid = board.post(ws, st, args.title, body, args.kind, args.check, deps, "human", True, x.clock(),
+                                     args.scope or [], args.difficulty, *links)
+                    state = st["items"][tid]["state"]
+                except board.Duplicate as e:
+                    tid, state = e.of, "duplicate"
                 board.save(ws, st)
-                state = st["items"][tid]["state"]
             x.handle([])
+        if state == "duplicate":
+            print(f"not added: {tid} is the same work, and the proposal is noted on it")
+            return 0
         print(f"{tid} is on the board" if state == "open" else
               f"{tid} is proposed: a person approves it on the hub machine with `ham task approve {tid}`")
         if near:
@@ -1036,11 +1065,12 @@ def cmd_task(args):
         row = next(r for r in board.rows(ws, st) if r["id"] == args.task)
         print(f"{d['id']} [{row['state']}] {d['title']}\n"
               f"kind {d['kind']}, check {d['check'] or 'none'}, after {', '.join(d['deps']) or 'nothing'}, "
-              f"posted by {d['posted_by']}, attempt {item['attempt']}"
+              f"posted by {d['posted_by']}" + (f" for {d['owner']}" if d.get("owner") else "")
+              + f", attempt {item['attempt']}"
               + (f", held by {row['holder']}" if row["holder"] else "") + (f"; {row['flags']}" if row["flags"] else "")
               + (f"\nscope {', '.join(d['scope'])}" if d.get("scope") else "")
               + (f"\nchanged outside its scope: {', '.join(row['outside'])}" if row["outside"] else "")
-              + f"\n\n{d['body'] or '(no further text)'}")
+              + f"\n\n{d['body'] or '(no further text)'}" + board.behaviours_text(d))
         report = ws.p("board", args.task, "report.md")
         if report.exists() and item.get("by"):
             print(f"\n{'answer' if d['kind'] == 'research' else 'report'} by {item['by']}"
@@ -1076,9 +1106,11 @@ def cmd_task(args):
             board.cancel(ws, st, args.task)
         elif a == "reopen":
             board.reopen(ws, st, args.task)
+        elif a == "defer":
+            board.defer(ws, st, args.task, _until(args, x.clock()), x.clock())
         board.save(ws, st)
     x.handle([])
-    print(f"{args.task}: {board.load(ws)['items'][args.task]['state']}")
+    print(f"{args.task}: " + next(r["state"] for r in board.rows(ws, board.load(ws)) if r["id"] == args.task))
     return 0
 
 
@@ -1741,17 +1773,19 @@ def main(argv=None) -> int:
     p.add_argument("--owner")
     p.add_argument("--roles", default="review,research", help="what it may take (default: review,research)")
     p = add("work", cmd_work, "do tasks of a shared run: next | submit TASK | release TASK | ask TASK QUESTION | "
-                              "beat [TASK [NOTE]]")
-    p.add_argument("action", choices=("next", "submit", "release", "ask", "beat"))
+                              "flag TASK REASON | beat [TASK [NOTE]]")
+    p.add_argument("action", choices=("next", "submit", "release", "ask", "flag", "beat"))
     p.add_argument("task", nargs="?")
-    p.add_argument("text", nargs="?", help="ask: the question for a person.  beat: one line on where the work stands")
+    p.add_argument("text", nargs="?", help="ask: the question for a person.  flag: what is wrong with the task's "
+                   "check.  beat: one line on where the work stands")
     p.add_argument("-n", type=int, default=1, help="next: how many tasks to hold at once")
     p.add_argument("--wait", type=float, default=0, metavar="MINUTES",
                    help="next: wait this long for a task to open up before giving up (default: do not wait)")
     p.add_argument("--json", action="store_true")
     p = add("task", cmd_task, "the shared task board: add | list | show TASK | approve TASK | answer TASK | "
-                              "cancel TASK | reopen TASK (approve, answer, cancel, reopen: on the hub machine)")
-    p.add_argument("action", choices=("add", "list", "show", "approve", "answer", "cancel", "reopen"))
+                              "cancel TASK | reopen TASK | defer TASK (approve, answer, cancel, reopen, defer: on the "
+                              "hub machine)")
+    p.add_argument("action", choices=("add", "list", "show", "approve", "answer", "cancel", "reopen", "defer"))
     p.add_argument("task", nargs="?")
     p.add_argument("--title")
     p.add_argument("--body", help="add: what is wanted, and how one would tell it is done")
@@ -1764,6 +1798,15 @@ def main(argv=None) -> int:
                    "two tasks whose scopes overlap are not worked on at once")
     p.add_argument("--difficulty", choices=board.DIFFICULTY, help="add: how hard it is. It sets the agent's effort "
                    "([board] effort); a hard task also gets twice the time and is always reviewed")
+    p.add_argument("--behaviour", action="append", metavar="TEXT", help="add: a behaviour the result must show, "
+                   "one per flag; the reviewer judges the result against each")
+    p.add_argument("--supersedes", metavar="TASK", help="add: a task this one replaces, if nobody has taken it and "
+                   "it is not done")
+    p.add_argument("--duplicates", metavar="TASK", help="add: a live task this one repeats: it is noted there "
+                   "instead of added")
+    p.add_argument("--until", metavar="DATE", help="defer: the date (2026-12-05, or 2026-12-05T14:00) before which "
+                   "nobody is given the task")
+    p.add_argument("--days", type=float, help="defer: hide the task for this many days (0 wakes it now)")
     p.add_argument("--text", help="answer: the answer to the question the task is waiting on")
     p = add("msg", cmd_msg, "leave a note on a board task, or for an owner, the maintainers or the team")
     p.add_argument("--to", help="a board task (T007), an owner's name, `maintainers` or `team`")
