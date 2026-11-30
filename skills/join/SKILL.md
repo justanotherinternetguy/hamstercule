@@ -68,7 +68,7 @@ Gemini CLI hand a working agent the notes left on its task, as Claude Code's plu
 
 ## 4. Hand over
 
-Tell the user: the name and roles this node has, which transport it uses, and what comes next:
+Tell the user: the name and roles this node has, the hub it joined (`ham status`), and what comes next:
 
 - the `hamstercule:work` skill to start taking tasks from a session, or `ham agent --sandbox` to work the run
   unattended, each task as its own headless agent of the program this clone joined with (`ham join --help` lists

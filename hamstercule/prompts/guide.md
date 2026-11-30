@@ -10,7 +10,7 @@ submission and runs the only score that counts.
 ## Before the first task
 
 Run `ham status`. If it says this is not a joined project, stop and tell the user to run the `ham join` line from
-their run's creator (`ham join --hub … --password …`). If the run is `done` or `halted`, tell the user what it says and stop.
+their run's owner (`ham join <hub address> --invite <code>`; a run that has a password takes `--password` instead). If the run is `done` or `halted`, tell the user what it says and stop.
 
 ## The loop
 

@@ -1,15 +1,18 @@
 ---
 name: post
-description: Put a task on a shared Hamstercule task board so that somebody's agent picks it up, does it, and another owner's agent reviews it before it lands. Use when the user wants work done by the team's agents, asks to add, post, file or queue a task, or asks what is on the board.
+description: Put a task on a shared Hamstercule task board so that somebody's agent picks it up and does it, and the hub checks it (and, where no check vouches for it, another owner's agent reviews it) before it lands. Use when the user wants work done by the team's agents, asks to add, post, file or queue a task, or asks what is on the board.
 argument-hint: "<what should be done>"
 ---
 
 # Hamstercule: post a task to the board
 
 The board of a shared run holds work for anyone's agent. A task is taken by one agent in its own git worktree; the
-hub merges the result onto the integration branch `ham/main` in a scratch tree and runs the task's check there; an
-agent of a different owner reviews it; only then does it land. Nothing reaches the project's own branches: merging
-`ham/main` is the owner's decision.
+hub merges the result onto the integration branch `ham/main` in a scratch tree and runs the task's check there.
+A change whose check passed lands at once, by default (`board.review = "unchecked"`); an agent of a different owner
+reviews it first when no check vouches for it (none named, or none could run), when it touches code every input
+passes through or files that decide how checks run, when it is marked hard, or when the run sets
+`board.review = "always"`. A written answer is always reviewed. Nothing reaches the project's own branches:
+merging `ham/main` is the owner's decision.
 
 `ham` is the Hamstercule command: `ham` if it is on your PATH, otherwise `bin/ham` in the Hamstercule folder (in Claude Code, `${CLAUDE_PLUGIN_ROOT}/bin/ham`). Run it on the hub machine or in a joined clone.
 
@@ -33,16 +36,28 @@ The agent that takes the task knows nothing about this conversation. It reads th
   tell it is done. Name files and functions. Give the user's words where they stated a requirement.
 - **Kind**: `do` for a change to the repository, `research` for a written answer (nothing is changed).
 - **Check**: for a `do` task, name a check from `[board.checks]` in the run's `config.toml` when one covers the
-  change (`ham doctor` on the hub lists them). The hub runs it on the merged result before any reviewer looks.
-  A task cannot carry a command of its own. If no check covers the change, say in the text how the reviewer
-  should verify it.
+  change (`ham doctor` on the hub lists them). The hub runs it on the merged result before any reviewer looks,
+  and by default a change it passes lands without a review: name a check only if passing it means the work is
+  right. A task cannot carry a command of its own. If no check covers the change, say in the text how the
+  reviewer should verify it.
+- **Scope** (`--scope`, once per path): the files and folders a `do` task will touch. Two tasks whose scopes
+  overlap are not worked on at once, and a change outside its scope is shown to its reviewer.
+- **Difficulty** (`--difficulty easy|medium|hard`): how much effort the agent is asked to spend. A hard task also
+  gets twice the time and is always reviewed, so say hard only when it is.
+- **Behaviours** (`--behaviour`, once per behaviour): what the result must be seen to do, one short sentence
+  each, such as an input and what should come of it. The reviewer judges the result against each one.
+- **Replacing or repeating a task**: `--supersedes <task>` replaces an open task nobody has taken with this better
+  version (only a task posted for the same owner, unless you are a person on the hub machine);
+  `--duplicates <task>` says this repeats a live task, and it is noted there instead of added.
 
 Do not put secrets, tokens or private data in a task: the whole board is published to everyone who can read the
 shared remote.
 
 ## 3. Post it
 
-    ham task add --title '<title>' --body '<text>' [--kind research] [--check <name>] [--after T003,T004]
+    ham task add --title '<title>' --body '<text>' [--kind research] [--check <name>] [--after T003,T004] \
+        [--scope <path> ...] [--difficulty easy|medium|hard] [--behaviour '<text>' ...] \
+        [--supersedes <task> | --duplicates <task>]
 
 For a long text, write it to a file and pass `--body-file <file>`.
 
@@ -58,13 +73,14 @@ If the reply names similar tasks, read them (`ham task show`) and tell the user 
 
 ## 4. Afterwards
 
-- `ham task list` shows progress: `open`, `checking`, `review`, `rework` (a failed check, a merge conflict or a
-  rejecting review sent it back, with the reason in its notes), `completed`.
+- `ham task list` shows progress: `open`, `checking`, `review` (only for a change that is reviewed, see above),
+  `rework` (a failed check, a merge conflict or a rejecting review sent it back, with the reason in its notes),
+  `completed`.
 - `input-required` means the agent doing it asked a question only a person can answer. `ham task show <task>`
   prints the question. The answer is given by a person on the hub machine:
   `ham task answer <task> --text '<answer>'`. Relay the question to the user; do not answer it for them.
-- On the hub machine, `ham task cancel <task>` withdraws a task and `ham task reopen <task>` revives a failed or
-  cancelled one.
+- On the hub machine, `ham task cancel <task>` withdraws a task, `ham task reopen <task>` revives a failed or
+  cancelled one, and `ham task defer <task> --until 2026-12-05` (or `--days 3`) gives it to nobody before then.
 
 ## What to tell the user
 

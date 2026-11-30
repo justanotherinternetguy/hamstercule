@@ -60,7 +60,9 @@ The task board runs beside the rounds, on the same code: agents there build thin
 what they land is in every prover's worktree from then on. When a direction needs something built before its
 claim can be tested (a tool, a harness, a measurement, a prototype of an idea a round produced), or a question
 looked into that is not a claim to prove, ask the board for it under `build`: at most 3 tasks a round, each
-with what is wanted and how one would tell it is done, and the direction it serves. The digest shows, under
+with what is wanted and how one would tell it is done, and the direction it serves. A `do` task may name the
+check the hub runs on it before it lands, one of: {{checks}}; leave `check` out when none covers it. The digest
+shows, under
 each direction, what the board has done for it. Do not ask for the same thing twice.
 
 ### Standing instructions
@@ -98,7 +100,7 @@ concrete question a reader could answer, with why it matters now.
     {"direction": "{{next_direction}}", "note": ""}
   ],
   "build": [{"title": "short", "body": "what is wanted, and how one would tell it is done", "kind": "do | research",
-             "direction": "D1"}],
+             "check": "a check named above, for a do task, or leave it out", "direction": "D1"}],
   "standing": {"add": [{"role": "prover | verifier", "text": "the instruction", "evidence": ["R002/P1"]}],
                "retire": [{"id": "S003", "why": "no draft has made this mistake since round 2"}]}
 }

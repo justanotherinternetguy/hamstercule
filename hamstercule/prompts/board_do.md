@@ -15,7 +15,7 @@ Your change to the project's files is handed in, with `{{out_report}}` and anyth
 (a log or a result the report relies on). Nothing else under the workspace is, and no build artefacts.
 
 Then write `{{out_report}}`. A reviewer on another machine reads it next to your diff. It has these sections, and
-`ham check` looks for the first two:
+`{{ham}} check` looks for the first two:
 
 ```markdown
 ## What changed

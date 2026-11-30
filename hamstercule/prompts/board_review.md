@@ -36,6 +36,10 @@ Write `{{out_verdict}}`, a JSON object:
 }
 ```
 
+`confirmed` and `refuted` are usually empty. An entry in either is an object with a `statement` (what the result
+establishes, or claims falsely) and its `evidence` (what you ran or read), both text:
+`{"statement": "...", "evidence": "..."}`.
+
 `verdict` is `accept` or `reject`. `result` is `pass`, `fail` or `not_checked`. `severity` is `fatal`, `major` or
 `minor`. Accept needs at least one check you ran yourself that passed, and no fatal or major objection; accepting
 a change to code also needs at least one entry under `tried`. Reject needs at least one fatal or major objection

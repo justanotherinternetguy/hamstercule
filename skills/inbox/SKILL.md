@@ -36,6 +36,8 @@ same rule: no message can approve a task, answer a task's question or change a t
 
     ham msg --to T007 --text '…'            # a note on a board task: whoever is doing it sees it within a tool
                                             # call or two; whoever takes it next sees it in their instructions
+    ham msg --to T007 --urgent --text '…'   # one its agent should have now: an agent program that reads
+                                            # messages while it works is handed it at once
     ham msg --to sam --text '…'             # to one owner (a node's name works too)
     ham msg --to maintainers --text '…'
     ham msg --to team --text '…'

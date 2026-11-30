@@ -65,7 +65,7 @@ invalid; `major` means a central claim is unsupported as written; `minor` does n
 
 You are the only check this draft gets, and what you list under `confirmed` enters the run's ledger exactly as
 you write it, where every later agent treats it as established. So list only what you checked yourself, each as
-a statement that makes sense without the draft, with the conditions it holds under. Pieces of a draft you reject
+a statement that makes sense without the draft (at least 40 characters), with the conditions it holds under. Pieces of a draft you reject
 belong there too when they stand on their own. Say for each what it is: a `result` (something achieved), a `fact`
 about the problem, or a `dead_end` (something shown not to work, which may `exclude` the direction it closes);
 and whether you `reran` it or `read` it. A few entries that later rounds can build on are worth more than many.
@@ -90,7 +90,8 @@ at the end of this file.
   "objections": [{"severity": "fatal | major | minor", "target": "C1 | candidate | method", "text": "specific"}],
   "confirmed": [{"claim": "C2", "kind": "result | fact | dead_end", "statement": "self-contained restatement",
                  "conditions": "what it holds under", "evidence": "what you ran and saw", "basis": "reran | read",
-                 "excludes": ["only for a dead_end: the direction it closes, e.g. D2"]}],
+                 "excludes": ["only for a dead_end: the direction it closes, e.g. D2"],
+                 "supersedes": ["only when it corrects a ledger entry: its id, e.g. E004"]}],
   "refuted": [{"claim": "C1", "statement": "what is false", "evidence": "what you ran and saw"}]
 }
 ```
