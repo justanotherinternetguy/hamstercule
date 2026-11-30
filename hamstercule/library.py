@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import math
+import os
 import re
 from collections import Counter
 
@@ -160,16 +161,35 @@ def index(ws, limit=150) -> str:
 
 # --------------------------------------------------------------------------- finding things again
 
+_BAGS: dict = {}
+
+
+def bag(ws, e) -> Counter:
+    """The words of a library entry with its body, counted. Counted again only when one of its files changes:
+    every recall weighs every entry, and a body can be a whole paper."""
+    marks = []
+    for ext in ("json", "md"):
+        try:
+            st = os.stat(path(ws, e["id"], ext))
+            marks.append((st.st_mtime_ns, st.st_size, st.st_ino))
+        except OSError:
+            marks.append(None)
+    key = str(path(ws, e["id"]))
+    hit = _BAGS.get(key)
+    if hit is None or hit[0] != marks:
+        text = " ".join([e["title"]] * 3 + e["tags"] * 2 + [e["summary"], body(ws, e["id"])])
+        hit = _BAGS[key] = (marks, Counter(WORD.findall(text.lower())))
+    return hit[1]
+
+
 def documents(ws) -> list:
-    """Everything worth finding: library entries with their text, ledger entries, board tasks."""
+    """Everything worth finding: library entries with their words counted, ledger entries, board tasks."""
     from . import board
     docs = []
     for e in entries(ws):
         if e["status"] != "superseded":
-            text = body(ws, e["id"])
             docs.append({"id": e["id"], "where": "library", "kind": e["kind"], "title": e["title"],
-                         "summary": e["summary"], "status": e["status"], "body": text,
-                         "text": " ".join([e["title"]] * 3 + e["tags"] * 2 + [e["summary"], text])})
+                         "summary": e["summary"], "status": e["status"], "bag": bag(ws, e)})
     for e in ws.ledger():
         docs.append({"id": e["id"], "where": "ledger", "kind": e["kind"], "title": e["statement"][:120],
                      "summary": e["statement"], "status": e.get("claim_type", "verified"),
@@ -190,7 +210,7 @@ def recall(ws, query, kind=None, where=None, n=10) -> list:
     if not words:
         return []
     docs = [d for d in documents(ws) if (not kind or d["kind"] == kind) and (not where or d["where"] == where)]
-    bags = [Counter(WORD.findall(d["text"].lower())) for d in docs]
+    bags = [d["bag"] if "bag" in d else Counter(WORD.findall(d["text"].lower())) for d in docs]
     seen = Counter(w for bag in bags for w in set(bag))
     scored = []
     for d, bag in zip(docs, bags):
@@ -200,8 +220,9 @@ def recall(ws, query, kind=None, where=None, n=10) -> list:
         if score > 0:
             scored.append((score, d))
     scored.sort(key=lambda x: -x[0])
+    text = lambda d: body(ws, d["id"]) if d["where"] == "library" else ""     # read for what is shown only
     return [{k: d[k] for k in ("id", "where", "kind", "title", "summary", "status")} | {"score": round(s, 2)}
-            | ({"excerpts": excerpts(d["body"], words)} if d.get("body") else {})
+            | ({"excerpts": excerpts(t, words)} if (t := text(d)) else {})
             for s, d in scored[:n]]
 
 

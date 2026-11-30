@@ -855,5 +855,64 @@ class Knowledge(unittest.TestCase):
                 self.assertTrue(any(needle in p for p in problems), problems)
 
 
+class Settled(unittest.TestCase):
+    """What a round has accepted stays accepted, and what an agent writes cannot break the steps after it."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_an_accepted_draft_is_not_reopened_by_what_a_sibling_reserves_later(self):
+        ws = make_repo(self.tmp.name, rounds=9)
+        sc = {"approach": {"R002.P1": "tabu search: short memory"}}
+        run(ws, sc, until=lambda v: v["round"] == 2 and v["phase"] == "prove")
+        with ws.lock():
+            st = ws.state()
+            fake_agent.act(str(ws.p("prompts", "R002.prove.P1.json")), sc)
+            st["tasks"]["R002.prove.P1"]["state"] = "submitted"
+            ws.save_state(st)
+        engine.step(ws)
+        st = ws.state()
+        self.assertEqual(st["tasks"]["R002.prove.P1"]["state"], "done")
+        # P2 asks for nearly the same approach afterwards: P1 handed it in first, so it is not P2's
+        ok, said = engine.reserve(ws, st, "R002.prove.P2", "annealing: long steps", 5)
+        self.assertTrue(ok, said)
+        ok, said = engine.reserve(ws, st, "R002.prove.P2", "tabu search: short memory list", 7)
+        self.assertFalse(ok)
+        self.assertIn("P1 of this round has already taken nearly this approach", said)
+        rec = st["tasks"]["R002.prove.P2"]       # and what it had reserved before is still its own
+        self.assertEqual((rec["approach"], rec["approach_t"]), ("annealing: long steps", 5))
+        # a reservation that got in anyway (an older hub, a race) does not send P1's draft back
+        rec.update(approach="tabu search: short memory list", approach_t=1)
+        ws.save_state(st)
+        engine.step(ws)
+        st = ws.state()
+        self.assertEqual((st["tasks"]["R002.prove.P1"]["state"], st["issued"]["R002.prove.P1"]), ("done", 1))
+
+    def test_a_confirmed_statement_that_is_not_text_is_refused_before_it_reaches_the_ledger(self):
+        ws = make_repo(self.tmp.name, rounds=1)
+        path = ws.p("rounds", "v.json")
+        t = engine.Task("R001.verify.P1", "verifier", {"verdict": path}, engine.check_verdict, {})
+        good = {"kind": "fact", "statement": "the swap step never increases the cost on any instance tried",
+                "evidence": "ran it", "basis": "reran"}
+        for bad, field in (({"statement": ["the swap step never", "increases cost"]}, "statement"),
+                           ({"evidence": {"ran": True}}, "evidence"), ({"conditions": ["n < 5"]}, "conditions"),
+                           ({"supersedes": "E001"}, "supersedes")):
+            ws.write_json(path, {"verdict": "accept", "summary": "ok", "reading": "yes, it does",
+                                 "checks": [{"what": "ran", "result": "pass"}], "objections": [],
+                                 "confirmed": [{**good, **bad}]})
+            self.assertTrue(any(f"confirmed[0].{field}" in e for e in t.problems(ws, ws.state())), field)
+        self.assertEqual(engine.near(["a", "list"], [{"id": "E001", "statement": ["already", "poisoned"]}]), [])
+
+    def test_extending_a_run_in_its_final_phase_forgets_the_final_tasks(self):
+        ws = make_repo(self.tmp.name, rounds=1)
+        run(ws, until=lambda v: v["phase"] == "write")
+        self.assertIn("F.write", ws.state()["tasks"])
+        engine.extend(ws, rounds=1)
+        self.assertEqual([k for k in ws.state()["tasks"] if k.startswith("F.")], [])
+        v = run(ws)
+        self.assertEqual((v["status"], ws.state()["round"]), ("done", 2))
+
+
 if __name__ == "__main__":
     unittest.main()

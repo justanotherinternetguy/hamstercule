@@ -184,14 +184,15 @@ def check_plan(ws, st, t):
             errs.append(f"{w}direction: {did} is excluded by ledger entry {dirs[did].get('excluded_by')}; do not revisit it")
         elif dirs[did]["status"] == "parked" and did not in reopened:
             errs.append(f"{w}direction: {did} is parked; list it under reopen to assign it")
-    rec = {render.key(e): e for e in ws.record()}
+    done = ws.record()
+    rec = {render.key(e): e for e in done}
     for i, s in enumerate(slots):
         src = s.get("from") if isinstance(s, dict) else None
         if src is not None and (src not in rec or rec[src]["status"] in ("accepted", "scored")):
             errs.append(f"slots[{i}].from: names an unfinished or rejected attempt that this slot collects or repairs; "
                         "where the other slots start is the harness's to decide")
     named = [s.get("direction") for s in slots if isinstance(s, dict) and not s.get("from")]
-    if stage(ws, st) == "spread" and len(set(named)) < len(named):
+    if stage(ws, st, done) == "spread" and len(set(named)) < len(named):
         errs.append("slots: the run is still spreading out, so every slot of this round takes a different direction; "
                     "open another direction or assign fewer slots")
     _standing(ws, plan.get("standing", {}), errs)
@@ -317,10 +318,18 @@ def check_verdict(ws, st, t):
         _req(c, "what", str, errs, w)
         _req(c, "result", str, errs, w, ("pass", "fail", "not_checked"))
     objections = _objections(v, errs)
-    for key in ("confirmed", "refuted"):
+    for key in ("confirmed", "refuted"):      # what is confirmed enters the ledger as written: text, nothing else
         for i, f in enumerate(_list(v, key, errs)):
-            if not (isinstance(f, dict) and f.get("statement") and f.get("evidence")):
+            w = f"{key}[{i}]."
+            if not isinstance(f, dict):
                 errs.append(f"{key}[{i}]: needs statement and evidence")
+                continue
+            _req(f, "statement", str, errs, w)
+            _req(f, "evidence", str, errs, w)
+            if f.get("conditions") is not None and not isinstance(f["conditions"], str):
+                errs.append(f"{w}conditions: expected str")
+            if not isinstance(f.get("supersedes", []), list) or not all(isinstance(x, str) for x in f.get("supersedes", [])):
+                errs.append(f"{w}supersedes: a list of ledger ids, e.g. [\"E004\"]")
     dirs = ws.directions()
     for i, f in enumerate(v.get("confirmed") or [] if t.role == "verifier" else []):
         w = f"confirmed[{i}]."
@@ -436,10 +445,11 @@ def solo_tasks(ws, r, slot) -> list:
 
 # --------------------------------------------------------------------------- the archive, and where a slot starts
 
-def archive(ws) -> list:
+def archive(ws, rec=None) -> list:
     """Attempts a later prover may start from, best first: every candidate the gate scored that no checker found
-    fatally wrong. A champion-only memory would drop all of these but one."""
-    out = [e for e in ws.record() if e.get("gate_ok") and e.get("artifact")
+    fatally wrong. A champion-only memory would drop all of these but one. `rec`: the record, when the caller
+    has just read it."""
+    out = [e for e in (ws.record() if rec is None else rec) if e.get("gate_ok") and e.get("artifact")
            and not any(o.get("severity") == "fatal" for o in e["objections"])]
     return sorted(out, key=lambda e: e["gate_score"], reverse=ws.cfg["problem"]["mode"] != "min")
 
@@ -464,11 +474,11 @@ def nearest(label, attempts):
     return found
 
 
-def stage(ws, st) -> str:
+def stage(ws, st, rec=None) -> str:
     """Where the run is. `spread` while it cannot yet be sure of a good result: nothing has been verified, or
     fewer than round.spread method families have been scored, or it has stalled and spreads again. `deepen`
     after that. `finish` in the last third of the round budget, once something is verified."""
-    arch = archive(ws)
+    arch = archive(ws, rec)
     if not any(e["status"] == "accepted" for e in arch):
         return "spread"
     if st["round"] > budget(ws, st)["rounds"] * 2 / 3:
@@ -488,7 +498,7 @@ def starts(ws, st, asked) -> list:
     A slot the plan says continues an unfinished or rejected attempt starts from that attempt. A control round
     (round.control) gives every prover the same bare start."""
     n, mode, rec = len(asked), ws.cfg["problem"]["mode"], ws.record()
-    arch, champ = archive(ws), (st.get("champion") or {}).get("source")
+    arch, champ = archive(ws, rec), (st.get("champion") or {}).get("source")
     control = ws.cfg["round"]["control"]
     if control:
         rng = random.Random(f"{st.get('created')}/{st['round']}")
@@ -504,7 +514,7 @@ def starts(ws, st, asked) -> list:
         if key(e) != champ and not stuck(e):
             best.setdefault(family(e), key(e))
     top = (([champ] if champ else []) + list(best.values()))[:3]
-    now, more = stage(ws, st), ws.cfg["round"]["explore"]
+    now, more = stage(ws, st, rec), ws.cfg["round"]["explore"]
     k = n if now == "spread" else 0 if now == "finish" or n < 2 or not more else min(n - 1, more + (1 if st["stall"] else 0))
     out, i = [], 0
     for j, s in enumerate(asked):
@@ -520,9 +530,11 @@ def starts(ws, st, asked) -> list:
 
 def sibling(ws, st, tid, label):
     """Another prover of the same round who took nearly this approach first: (its task, its label), or None.
-    First is whoever reserved it first with `ham approach`; a prover that never asked comes after all who did."""
+    A draft already accepted came first, whatever anyone reserved after it. Among the rest, first is whoever
+    reserved it first with `ham approach`; a prover that never asked comes after all who did."""
     alike = lambda a, b: nearest(a, [{"approach": b}]) is not None
-    order = lambda t, rec, lab: (rec.get("approach_t", float("inf")) if alike(lab, rec.get("approach")) else float("inf"), t)
+    order = lambda t, rec, lab: (-1 if rec.get("state") == "done" else rec.get("approach_t", float("inf"))
+                                 if alike(lab, rec.get("approach")) else float("inf"), t)
     me = st["tasks"].get(tid) or {}
     for other, rec in sorted(st["tasks"].items()):
         if other == tid or "item" in rec or other.rsplit(".", 1)[0] != tid.rsplit(".", 1)[0]:
@@ -547,10 +559,12 @@ def reserve(ws, st, tid, label, now) -> tuple:
     if ws.cfg["round"]["control"]:
         return True, "This round is a control: approaches are not compared."
     slot = t.ctx["slot"]
+    was = {k: rec[k] for k in ("approach", "approach_t") if k in rec}
     rec.update(approach=label, approach_t=rec.get("approach_t", now) if rec.get("approach") == label else now)
     taken = sibling(ws, st, tid, label)
-    if taken:
+    if taken:               # refused: whatever this prover had reserved before is still its own
         rec.pop("approach"), rec.pop("approach_t")
+        rec.update(was)
         return False, (f"{taken[0].rsplit('.', 1)[1]} of this round has already taken nearly this approach ({taken[1]!r}). "
                        "Two provers of one round do not take the same approach: choose another.")
     earlier = [e for e in ws.record() if key(e) not in {slot.get("base"), *(slot.get("also") or [])}]
@@ -1152,7 +1166,7 @@ def _step_locked(ws, now):
             return view(ws, st)
         ensure_survey(ws, st)
         st.setdefault("phase_since", now)
-        pending, waiting, blocking = [], [], 0
+        pending, waiting, blocking, settled = [], [], 0, []
         for t in tasks_for(ws, st):
             if t.id in st["failed"]:
                 continue
@@ -1167,12 +1181,14 @@ def _step_locked(ws, now):
                     continue
                 waiting.append({"id": t.id, "role": t.role, "state": rec["state"], "node": rec["node"]})
                 blocking += not t.ctx.get("early")  # a verification opened early does not hold the phase
-            else:
-                errs = t.problems(ws, st)
+            elif rec["state"] != "done":            # accepted once is accepted: what a sibling reserves later,
+                errs = t.problems(ws, st)           # or anything else that changed since, does not reopen it
                 if errs:
                     pending.append((t, errs))
                 else:
-                    rec["state"] = "done"
+                    settled.append(rec)
+        for rec in settled:     # after the loop: two drafts handed in together are compared as they were handed in
+            rec["state"] = "done"
         issued = []
         for t, errs in pending:
             if st["issued"].get(t.id, 0) <= retries:
@@ -1292,7 +1308,7 @@ def near(statement, ledger) -> list:
     import difflib
     gone = superseded(ledger)
     return [e["id"] for e in ledger if e["id"] not in gone and
-            difflib.SequenceMatcher(None, statement.lower(), e["statement"].lower()).ratio() > 0.85]
+            difflib.SequenceMatcher(None, str(statement).lower(), str(e.get("statement")).lower()).ratio() > 0.85]
 
 
 def direction_add(ws, title, claim, source="human") -> str:
@@ -1323,6 +1339,7 @@ def extend(ws, rounds=0, calls=0):
         for k in [k for k in st["issued"] if k.startswith("F.")]:
             del st["issued"][k]
         st["failed"] = [k for k in st["failed"] if not k.startswith("F.")]
+        forget(st)          # the final phase's tasks, and any of the last round's: a new F.write is written afresh
     ws.save_state(st)
     ws.event("extend", rounds=rounds, calls=calls)
     return st

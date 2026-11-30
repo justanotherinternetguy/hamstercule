@@ -188,7 +188,8 @@ def act(sidecar, scenario=None):
 
 if __name__ == "__main__":
     prompt = sys.argv[sys.argv.index("-p") + 1]
-    md = re.search(r"Read (\S+\.md) and follow", prompt).group(1)
+    hit = re.search(r"Read (\S+\.md) and follow", prompt) or re.search(r"also in `(\S+\.md)`", prompt)
+    md = hit.group(1)
     scen = os.environ.get("FAKE_SCENARIO")
     act(md[:-3] + ".json", json.loads(Path(scen).read_text()) if scen else None)
     print(json.dumps({"type": "result", "is_error": False, "result": "ok"}))

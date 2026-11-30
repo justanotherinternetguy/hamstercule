@@ -328,17 +328,38 @@ What the hub enforces for the board:
 - **Reviews go to another owner, however long that takes.** There is no timeout after which an author reviews
   their own change. Only when the roster has no other owner does a fresh-context review count, and it is marked.
 - **A merge queue.** Changes that each have a check are landed `board.batch` at a time (8): merged one after
-  another onto `ham/main`, the check run once on the result, and all of them landed if it passes. If it fails, they
-  are checked one at a time, so only the change that broke it goes back. A slow test suite then costs one run per
-  batch, not per change.
+  another onto `ham/main`, the check run once on the result, and all of them landed if it passes. If it fails, the
+  batch is halved and each half checked on top of what passed, down to the change that broke it, which alone goes
+  back. A slow test suite then costs one run per batch, not per change.
 - **Changes to the same files wait for each other.** A task can say which files and folders it will touch
   (`ham task add --scope src/parser/`, or `scope` in what intake and triage propose). The hub does not hand it out
   while another change whose scope overlaps is taken, being checked or waiting to land, so neither is redone on
   top of the other. A task with no scope is handed out as before.
+- **Agents hear about work that meets theirs.** The hub tells an agent, through a note on its task (`ham notes`),
+  when:
+  - a change lands on `ham/main` touching files in its scope, or files its node says it has changed (each
+    heartbeat carries that list);
+  - another agent at work on another task has changed one of the same files;
+  - its handed-in change and another one waiting to land will conflict. The hub finds this by merging every pair
+    of waiting changes with `git merge-tree`, and the board shows it.
+
+  Nothing is held back because of these notes. Telling the agent what landed is what helps: in the study the
+  research report cites, describing the concurrent change fixed 82% of combined changes that broke.
+- **Code every input passes through gets more care.** `board.hot` lists entry points, parsers, validators or
+  shared error handling. A change that touches them is never batched. It runs `board.hot_check` (say, the full
+  suite) as well as its own check, and another owner's agent always reviews it. That reviewer is told to try an
+  input nobody tried. A change that touches files outside its declared scope is flagged to its reviewer, not
+  refused.
+- **A task's difficulty sets what it gets.** Posters, triage and intake may mark a task `easy`, `medium` or
+  `hard` (`ham task add --difficulty hard`). `board.effort` maps the difficulty to the effort the agent program is
+  asked for: an easy task runs at medium effort, a hard one at high. A hard task also gets twice the time and is
+  always reviewed. `ham metrics` counts tasks, attempts and landings per difficulty, so the run can see whether
+  the extra effort pays.
 - **Landing is a compare-and-swap.** `ham/main` moves only if it is still where the change was merged and
   checked. If it moved, the change is merged and checked again; if it no longer merges, the task goes back with
-  the conflicting files named and the earlier attempt kept at `ham/try/<task>.<n>`. This does not count as a
-  failed attempt.
+  the conflicting files named and the earlier attempt kept at `ham/try/<task>.<n>`. One conflict does not count
+  as a failed attempt; a second in a row does, toward `board.max_rework`, and so does a change that turns out to
+  change nothing. A change that is already on `ham/main` completes the task.
 - **What lands is what was reviewed.** If the branch moved after the review and changed any file the change
   touches, or no passing check vouches for the combination, the re-merged result goes back to review. Otherwise
   it lands on the strength of the review of the change and the check of the combination.
@@ -868,11 +889,15 @@ and run each setup several times: single runs differ from each other by as much 
 ## Tests
 
 ```sh
+python3 tests/run.py                         # everything, each test in its own process, 8 at a time: about a minute
+python3 tests/run.py test_board test_mcp     # some modules, classes or tests the same way
 python3 -m unittest tests.test_rounds        # the round state machine and the ledger, about 15 seconds
 python3 -m unittest tests.test_board         # the task board, heartbeats, messages: about a minute
 python3 -m unittest tests.test_mcp           # the MCP face, about 10 seconds
 python3 -m unittest tests.test_agents        # agent programs, the sandbox per program, rsrc capture: seconds
 python3 -m unittest tests.test_team          # shared rounds, a few minutes (many git round-trips)
+python3 -m unittest tests.test_http          # the HTTP face under bad input, and the evaluator's timeout
+python3 -m unittest tests.test_prompts       # every task of a role opens with the same words, for prompt caching
 ```
 
 All of them use scripted agents in place of models. The MCP suite was written against the published

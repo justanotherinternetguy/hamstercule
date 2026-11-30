@@ -17,7 +17,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 WS = ".hamstercule"
 _GUARD = threading.RLock()
-_FILES: dict = {}           # path -> ((mtime_ns, size), a pickled copy of what the file holds)  # one mutator at a time per process; flock extends that across processes
+_HELD: dict = {}            # workspace directory -> [its open .lock file, how deeply this process holds it]
+_FILES: dict = {}           # path -> ((mtime_ns, size, inode), a pickled copy of what the file holds)  # one mutator at a time per process; flock extends that across processes
 
 DEFAULTS = {
     "problem": {"name": "", "mode": "max"},
@@ -38,7 +39,8 @@ DEFAULTS = {
     "board": {"do_minutes": 45, "research_minutes": 30, "review_minutes": 20, "retries": 2,
               "check_timeout": 900, "checks": {}, "proposals_per_day": 6, "max_open": 8, "triage": True,
               "min_ready": 2, "triage_minutes": 30, "triage_max": 5, "max_rework": 3, "review": "unchecked",
-              "intake": False, "intake_max": 10, "batch": 8},
+              "intake": False, "intake_max": 10, "batch": 8, "hot": [], "hot_check": "",
+              "effort": {"easy": "medium", "hard": "high"}},
     "runner": {"wrap": ""},
     "scout": {"every_hours": 24, "topics": [], "x_accounts": [], "subreddits": [], "max_finds": 5, "since_days": 14},
     "drive": {"claude": "claude", "args": ["--permission-mode", "acceptEdits"], "task_timeout": 10800},
@@ -49,9 +51,29 @@ class HamError(Exception):
     pass
 
 
+def fresh(tmp: Path, data: bytes):
+    """Write a new file at `tmp`, never through what is there: in a worktree an agent can write, a link left at the
+    temporary name would otherwise send the write to whatever it points at."""
+    with contextlib.suppress(FileNotFoundError):
+        os.unlink(tmp)
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o644)
+    with os.fdopen(fd, "wb") as f:
+        f.write(data)
+
+
+def keep_mode(path: Path, tmp: Path):
+    """Give a replacement file the mode of the one it replaces: a secret written 0600 stays 0600 when rewritten."""
+    try:
+        os.chmod(tmp, os.stat(path).st_mode & 0o777)
+    except OSError:
+        pass
+
+
 def find_root(start=None) -> Path:
+    """The repository whose run a command is about: `-C`, else HAM_ROOT (set for every agent the node starts, so
+    a task's `ham` commands work from any directory), else the nearest one above the current directory."""
     env = os.environ.get("HAM_ROOT")
-    if env:
+    if env and not start:
         return Path(env).resolve()
     here = Path(start or os.getcwd()).resolve()
     for d in [here, *here.parents]:
@@ -153,19 +175,22 @@ class Workspace:
     @contextlib.contextmanager
     def lock(self):
         """Exclusive, re-entrant lock on the workspace: every command that changes state holds it."""
-        with _GUARD:
-            depth = getattr(self, "_depth", 0)
-            if depth == 0:
-                self._lockf = open(self.dir / ".lock", "w")
-                fcntl.flock(self._lockf, fcntl.LOCK_EX)
-            self._depth = depth + 1
+        key = os.path.realpath(self.dir)    # per directory, not per object: two Workspace objects for one
+        with _GUARD:                        # directory in one process would otherwise wait on each other's flock
+            held = _HELD.get(key)
+            if held is None:
+                f = open(self.dir / ".lock", "w")
+                fcntl.flock(f, fcntl.LOCK_EX)
+                held = _HELD[key] = [f, 0]
+            held[1] += 1
             try:
                 yield
             finally:
-                self._depth -= 1
-                if self._depth == 0:
-                    fcntl.flock(self._lockf, fcntl.LOCK_UN)
-                    self._lockf.close()
+                held[1] -= 1
+                if held[1] == 0:
+                    del _HELD[key]
+                    fcntl.flock(held[0], fcntl.LOCK_UN)
+                    held[0].close()
 
     @staticmethod
     def read_json(path, default=None):
@@ -178,13 +203,13 @@ class Workspace:
         except OSError:
             return default
         hit = _FILES.get(path)
-        if hit and hit[0] == (st.st_mtime_ns, st.st_size):
+        if hit and hit[0] == (st.st_mtime_ns, st.st_size, st.st_ino):
             return pickle.loads(hit[1])
         try:
             obj = json.loads(Path(path).read_text())
         except (OSError, ValueError):
             return default
-        _FILES[path] = ((st.st_mtime_ns, st.st_size), pickle.dumps(obj, pickle.HIGHEST_PROTOCOL))
+        _FILES[path] = ((st.st_mtime_ns, st.st_size, st.st_ino), pickle.dumps(obj, pickle.HIGHEST_PROTOCOL))
         return obj
 
     @staticmethod
@@ -196,7 +221,7 @@ class Workspace:
         if hit and hit[1] == snap:
             try:
                 st = os.stat(key)
-                if hit[0] == (st.st_mtime_ns, st.st_size):
+                if hit[0] == (st.st_mtime_ns, st.st_size, st.st_ino):
                     return
             except OSError:
                 pass
@@ -206,17 +231,20 @@ class Workspace:
         # Indented JSON goes through Python's slow pure-Python encoder: the big files a hub rewrites on every request
         # (the lease table, the run's state, the roster) are written compactly, which uses the C one.
         big = len(snap) > 32_768
-        tmp.write_text((json.dumps(obj, ensure_ascii=False) if big else json.dumps(obj, indent=1, ensure_ascii=False)) + "\n")
+        fresh(tmp, ((json.dumps(obj, ensure_ascii=False) if big else json.dumps(obj, indent=1, ensure_ascii=False))
+                    + "\n").encode())
+        keep_mode(path, tmp)
         os.replace(tmp, path)
         st = os.stat(path)
-        _FILES[key] = ((st.st_mtime_ns, st.st_size), snap)
+        _FILES[key] = ((st.st_mtime_ns, st.st_size, st.st_ino), snap)
 
     @staticmethod
     def write_text(path, text):
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name(path.name + ".tmp")
-        tmp.write_text(text)
+        fresh(tmp, text.encode())
+        keep_mode(path, tmp)
         os.replace(tmp, path)
 
     @staticmethod

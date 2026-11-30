@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import shlex
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -73,10 +74,13 @@ ROOT, HAMCMD = "\x00root\x00", "\x00ham\x00"
 def portable(ws, text, keep=False) -> str:
     """Rewrite absolute paths under the repository root as relative ones, so the text reads the same on any
     machine. With keep=True the two places that must stay absolute (the root itself, the ham command) are
-    restored from their placeholders."""
+    restored from their placeholders, quoted for the shell: the prompts run them as commands (`cd {{root}}`),
+    and a path may have a space in it."""
     text = text.replace(str(ws.root) + "/", "")
     if keep:
-        text = text.replace(ROOT, str(ws.root)).replace(HAMCMD, f"{HAM} -C {ws.root}")
+        # The ham command carries no path: it finds the task's repository from the directory it runs in (and
+        # from HAM_ROOT in an agent the node started), so it reads the same in every task's prompt.
+        text = text.replace(ROOT, shlex.quote(str(ws.root))).replace(HAMCMD, shlex.quote(str(HAM)))
     return text
 
 

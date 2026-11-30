@@ -98,11 +98,20 @@ verifier_minutes = 20
 # proposals_per_day = 6        # tasks one owner's agents may put on the board a day without a person approving
 #                              # each; beyond that, and at 0, a proposal waits for `ham task approve`
 # max_open = 8                 # ... and never more than this many of that owner's proposals unfinished at once
+# max_proposed = 20            # proposals waiting for a person at once, from all agents; past that a new one is refused
 # triage = true                # when the board runs short and members have shared ideas or open problems, the hub
 #                              # posts a task for an agent to turn them into tasks
 # min_ready = 2                # "short" means fewer open tasks than this
-# triage_minutes = 30          # at most one triage this often when nothing new was shared
+# triage_minutes = 30          # at most one triage this often when nothing new was shared; twice as long after each
+#                              # triage that made nothing, up to a day, until something new is shared
 # triage_max = 5               # tasks one triage may propose
+# hot = []                     # code every input passes through: entry points, parsers, validators, shared error
+#                              # handling (folders, files or globs). A change touching it is checked on its own,
+#                              # never in a batch, runs hot_check as well as its own check, and is always reviewed
+# hot_check = ""               # a check from [board.checks] every hot change runs too, e.g. the full test suite
+# effort = { easy = "medium", hard = "high" }      # the effort an agent program is asked to use for a task of
+#                              # this difficulty (easy, medium, hard: set when the task is posted or triaged);
+#                              # unset, the [models] effort applies. A hard task also gets twice the time and a review
 # [board.checks]
 # tests = "python3 -m pytest -q"
 

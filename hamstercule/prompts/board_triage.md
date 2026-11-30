@@ -22,6 +22,10 @@ Then propose at most {{triage_max}} tasks. For each:
 - `scope` lists the files and folders a `do` task will touch, as precisely as you can: two tasks whose
   scopes overlap are not worked on at the same time, so that one does not have to be redone on top of the other.
 - `kind` is `do` for a change to the repository, `research` for a written answer.
+- `difficulty` is `easy`, `medium` or `hard`. Easy: one clear change in one place that a check settles. Medium:
+  several places or a choice to make, but the way is clear. Hard: the way is unclear, the change reaches code every
+  input passes through, or earlier attempts failed. It sets how much effort the agent is asked to spend, and a hard
+  task also gets twice the time and is always reviewed, so say hard only when it is.
 - For a `do` task, name a check from this list when one covers it: {{checks}}. A task never carries a command.
 - Prefer the open problems, then the ideas whose author gave a reason.
 
@@ -38,7 +42,8 @@ Write `{{out_plan}}`:
 {
   "tasks": [
     {"title": "what will be true", "body": "what is wanted, where, how one would tell", "kind": "do",
-     "check": "tests", "after": [], "source": "K007", "scope": ["src/parser/", "tests/test_parser.py"]}
+     "check": "tests", "after": [], "source": "K007", "scope": ["src/parser/", "tests/test_parser.py"],
+     "difficulty": "medium"}
   ],
   "close": [{"id": "K003", "why": "answered by E012"}],
   "notes": "one paragraph: what you left out and why"

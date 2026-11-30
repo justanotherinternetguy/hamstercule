@@ -135,11 +135,18 @@ def install_hook(program) -> tuple[Path, bool]:
 
 
 def remove_hook(program) -> bool:
+    if program not in HOOKS:
+        raise HamError(f"{program} has no notes hook; hooks: {', '.join(HOOKS)}")
     spec, event, _, _ = HOOKS[program]
     f = where(spec)
     if not f.exists():
         return False
-    cfg = json.loads(f.read_text())
+    try:
+        cfg = json.loads(f.read_text())
+    except ValueError:
+        raise HamError(f"{f} is not valid JSON; fix it first, nothing was changed")
+    if not isinstance(cfg, dict):
+        return False
     groups = (cfg.get("hooks") or {}).get(event) or []
     kept = [g for g in groups if not any("ham-hook" in str(h.get("command", "")) for h in g.get("hooks", []))]
     if len(kept) == len(groups):

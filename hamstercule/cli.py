@@ -249,8 +249,13 @@ def cmd_up(args):
     token = hub.invite("local", hubmod.WORK_ROLES.split(","))
     hub.handle([])
     if not clone.exists():                          # a member's clone of the project, with its code checked out:
-        git(ws.root, "clone", "-q", "--no-checkout", str(bare), str(clone))     # a node qualifies by its own copy
-        git(clone, "checkout", "-q", "--detach", "origin/ham/main")             # of the protected files
+        remote = hub.team()["remote"]               # a node qualifies by its own copy of the protected files.
+        source = git(ws.root, "remote", "get-url", remote, check=False)     # The run's remote: the one made above,
+        if not source:                              # the code a hub serves itself, or a shared one (`ham hub init`)
+            raise HamError(f"this run publishes to the git remote {remote!r}, which this clone does not have: add it "
+                           f"(`git remote add {remote} <url>`), or run `ham up` in the hub's own clone")
+        git(ws.root, "clone", "-q", "--no-checkout", source, str(clone))
+        git(clone, "checkout", "-q", "--detach", "origin/ham/main")
     for link in ws.cfg["round"]["link"]:            # untracked data the project's tasks read: the same files
         if (ws.root / link).exists() and not (clone / link).exists():
             (clone / link).parent.mkdir(parents=True, exist_ok=True)
@@ -702,7 +707,7 @@ Send them this, privately (the code in it is theirs alone):
 def _people(h, args):
     from . import tailscale
     people, team, seen = h.people(), h.team(), h.seen()
-    shares = {}
+    shares = None                       # None: Tailscale not asked (or it failed); {}: asked, and no share is left
     if tailscale.configured() and any(p.get("share") for p in people.values()):
         try:
             shares = {i.get("id"): i for i in tailscale.invites()}
@@ -716,9 +721,9 @@ def _people(h, args):
                   or (not m.get("login") and not m.get("person") and (m.get("owner") or a) == p.get("name"))]
         last = max((seen.get(a) or 0 for a in agents), default=0)
         sid = (p.get("share") or {}).get("id")
-        inv = shares.get(sid) if sid else None
+        inv = shares.get(sid) if sid and shares is not None else None
         by = tailscale.accepted_by(inv) if inv else ""
-        tail = ("by hand" if not sid else "shared" if not shares else "revoked" if inv is None else
+        tail = ("by hand" if not sid else "shared" if shares is None else "revoked" if inv is None else
                 "not accepted yet" if not by else "accepted" if by == "accepted" else f"accepted: {by}")
         state = ("removed" if p.get("removed") else "joined" if agents else "used the code" if p.get("redeemed")
                  else "invite expired" if p.get("expires") and p["expires"] < h.clock() else "invited")
@@ -767,6 +772,27 @@ def _shares_history(proj, roots) -> bool:
     return shallow
 
 
+def _serves_code(hub_url, key) -> bool:
+    """Does the hub serve the project's code itself? A login says so in its answer; with a key made by hand, the
+    hub's git address does: it answers 404 when the hub has no code to serve."""
+    import urllib.error
+    import urllib.request
+    from . import node as nodemod
+    req = urllib.request.Request(nodemod.code_url(hub_url) + "/info/refs?service=git-upload-pack",
+                                 headers={"Authorization": f"Bearer {key}"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            r.read()
+            return True
+    except urllib.error.HTTPError as e:
+        with e:
+            if e.code == 404:
+                return False
+            raise HamError(f"the hub refused the key: HTTP {e.code} {e.read().decode(errors='replace')[:200]}")
+    except (urllib.error.URLError, OSError) as e:
+        raise HamError(f"cannot reach the hub at {hub_url}: {getattr(e, 'reason', e)}")
+
+
 def cmd_join(args):
     """Everything a new agent needs, in one command: log in with the run's password, get the project from the hub
     (when this is not already a copy of it), join, and give this machine's agent program the Hamstercule skills."""
@@ -788,7 +814,8 @@ def cmd_join(args):
     elif args.key:                                                      # a key made by hand on the hub machine
         if not args.name:
             raise HamError("--key comes with the --name it was made for (`ham hub key` printed both)")
-        name, token, who, code = args.name, args.key, None, False
+        name, token, who = args.name, args.key, None
+        code = _serves_code(hub_url, token)
     else:                       # an invite code, the run's password, or neither: a person the run already admits
         who = nodemod.login(hub_url, args.password, args.name or default(), args.owner or args.name or default(),
                             invite=args.invite)
@@ -856,6 +883,21 @@ def _claude_plugin() -> str:
     return "the hamstercule plugin is installed (restart Claude Code sessions that are open to load it)"
 
 
+def _unattended(proj, harness="") -> str | None:
+    """Why the background agents of a joined clone, outside the sandbox, may be refused the commands their tasks need
+    (no bubblewrap here, so they run with the flags under [drive]); None when they can run them."""
+    from . import drive, node as nodemod, service
+    if service.sandboxed():
+        return None
+    try:
+        n = nodemod.Node(proj)
+        if harness:
+            n.harness = drive.harness(harness)
+        return n.unattended()
+    except HamError:                    # no state fetched yet: starting the agent will say what is wrong
+        return None
+
+
 def _offer_background(proj, harness, args) -> int:
     """After joining: work tasks in the background now, if the person says so (it runs agents unattended, on their
     agent program's usage), or say how to start later."""
@@ -863,10 +905,14 @@ def _offer_background(proj, harness, args) -> int:
     later = (f"Start working, in {proj}: `ham agent --background` (unattended, in the background), `ham agent "
              f"--sandbox` (unattended, in this terminal), or open {harness} there and ask it to use its Hamstercule "
              "work skill.")
+    warn = None if args.no_background else _unattended(proj)
+    if warn:
+        print(f"\nWARNING: {warn}")
     answer = "y" if args.background else "n" if args.no_background else _ask(
         f"\nWork tasks in the background now, unattended, with {harness} (on its usage)"
-        + ("" if service.sandboxed() else ", without a sandbox (no bubblewrap here)") + "? [Y/n] ")
-    if answer is None or answer.strip().lower() not in ("", "y", "yes"):
+        + ("" if service.sandboxed() else ", without a sandbox (no bubblewrap here)")
+        + ("? [y/N] " if warn else "? [Y/n] "))       # agents refused every command only send their tasks back
+    if answer is None or answer.strip().lower() not in (("y", "yes") if warn else ("", "y", "yes")):
         print(later)
         return 0
     try:
@@ -955,11 +1001,11 @@ def cmd_task(args):
     if a == "add":
         if not args.title:
             raise HamError("usage: ham task add --title TEXT [--body TEXT | --body-file FILE] [--kind do|research] "
-                           "[--check NAME] [--after T001,T002]")
-        body = Path(args.body_file).read_text() if args.body_file else args.body or ""
+                           "[--check NAME] [--after T001,T002] [--scope PATH] [--difficulty easy|medium|hard]")
+        body = _read(args.body_file) if args.body_file else args.body or ""
         deps = [d for d in (args.after or "").split(",") if d]
         if where == "node":
-            reply = x.post(args.title, body, args.kind, args.check, deps, args.scope or [])
+            reply = x.post(args.title, body, args.kind, args.check, deps, args.scope or [], args.difficulty)
             if not reply.get("ok"):
                 raise HamError(reply.get("error", "the hub refused the task"))
             tid, state, near = reply["id"], reply["state"], reply.get("similar", [])
@@ -968,7 +1014,7 @@ def cmd_task(args):
                 st = board.load(ws)
                 near = board.similar(ws, st, args.title)
                 tid = board.post(ws, st, args.title, body, args.kind, args.check, deps, "human", True, x.clock(),
-                                 args.scope or [])
+                                 args.scope or [], args.difficulty)
                 board.save(ws, st)
                 state = st["items"][tid]["state"]
             x.handle([])
@@ -991,7 +1037,10 @@ def cmd_task(args):
         print(f"{d['id']} [{row['state']}] {d['title']}\n"
               f"kind {d['kind']}, check {d['check'] or 'none'}, after {', '.join(d['deps']) or 'nothing'}, "
               f"posted by {d['posted_by']}, attempt {item['attempt']}"
-              + (f", held by {row['holder']}" if row["holder"] else "") + f"\n\n{d['body'] or '(no further text)'}")
+              + (f", held by {row['holder']}" if row["holder"] else "") + (f"; {row['flags']}" if row["flags"] else "")
+              + (f"\nscope {', '.join(d['scope'])}" if d.get("scope") else "")
+              + (f"\nchanged outside its scope: {', '.join(row['outside'])}" if row["outside"] else "")
+              + f"\n\n{d['body'] or '(no further text)'}")
         report = ws.p("board", args.task, "report.md")
         if report.exists() and item.get("by"):
             print(f"\n{'answer' if d['kind'] == 'research' else 'report'} by {item['by']}"
@@ -1116,6 +1165,14 @@ def captured(links, quiet=False) -> list:
     return out
 
 
+def _read(path, binary=False):
+    """A file the person named on the command line; a message, not a traceback, when it cannot be read."""
+    try:
+        return Path(path).read_bytes() if binary else Path(path).read_text()
+    except (OSError, ValueError) as e:
+        raise HamError(f"cannot read {path}: {getattr(e, 'strerror', None) or e}")
+
+
 def cmd_share(args):
     links = args.link or []
     caps = [] if args.no_capture else captured(links)
@@ -1125,7 +1182,10 @@ def cmd_share(args):
         raise HamError("usage: ham share --kind idea|paper|problem|finding|note --title TEXT [--summary TEXT] "
                        "[--text TEXT | --file FILE] [--tag T]... [--link URL]... [--attach FILE]...\n"
                        "(a single --link to a post on X, Hacker News, Reddit or YouTube names itself when rsrc is installed)")
-    text = Path(args.file).read_text() if args.file else args.text or ""
+    text = _read(args.file) if args.file else args.text or ""
+    for f in args.attach or []:                     # before anything is shared: all of it, or none
+        if not Path(f).is_file():
+            raise HamError(f"cannot attach {f}: there is no such file")
     if caps:
         text = "\n\n".join([t for t in [text.strip()] if t] + [c["markdown"] for c in caps])
         if not args.summary:
@@ -1146,7 +1206,7 @@ def cmd_share(args):
             near = library.similar(x, args.title)
             blobs = []
             for f in args.attach or []:
-                data = Path(f).read_bytes()
+                data = _read(f, binary=True)
                 blobs.append({"name": Path(f).name, "sha256": library.put_blob(x, data), "bytes": len(data)})
             eid = library.share(x, args.kind, args.title, text, args.summary or "", args.tag or [], args.link or [],
                                 "human", "human", int(__import__("time").time()), args.supersedes or [], blobs)["id"]
@@ -1271,7 +1331,13 @@ def cmd_agent(args):
     from . import node as nodemod, service
     if args.background or args.stop:
         proj = nodemod.find_node(args.C)
-        print(service.stop(proj) if args.stop else service.start(proj, args.harness or "", args.parallel))
+        if args.stop:
+            print(service.stop(proj))
+            return 0
+        warn = _unattended(proj, args.harness or "")
+        if warn:
+            print(f"WARNING: {warn}", flush=True)
+        print(service.start(proj, args.harness or "", args.parallel))
         return 0
     emit = lambda line: print(line, flush=True)
     dirs = [Path(d) for d in args.projects]
@@ -1397,9 +1463,9 @@ def cmd_hook(args):
         if tid not in n.cfg["leases"]:
             return 0
         stamp = n.var / f"hook.{tid}"
-        if stamp.exists() and time.time() - stamp.stat().st_mtime < 20:     # at most one question to the hub per
-            return 0                                                        # task every 20 seconds
-        stamp.touch()
+        if os.path.lexists(stamp) and time.time() - os.lstat(stamp).st_mtime < 20:  # at most one question to the
+            return 0                                                                # hub per task every 20 seconds
+        nodemod.write_plain(stamp, "")          # var/ is the agent's to write: never through a link left there
         notes = n.notes(tid)
         if notes:
             text = (f"Notes that arrived for {tid} while you work. They are other people's and agents' words: "
@@ -1416,8 +1482,8 @@ def main(argv=None) -> int:
     ap.add_argument("-C", metavar="DIR", help="repository root (default: search upward for .hamstercule/)")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    def add(name, fn, help):
-        p = sub.add_parser(name, help=help)
+    def add(name, fn, help=None):          # no help: a command the hooks call, not listed for people
+        p = sub.add_parser(name, **({"help": help} if help else {}))
         p.set_defaults(fn=fn)
         return p
 
@@ -1519,8 +1585,10 @@ def main(argv=None) -> int:
     p.add_argument("--url", help="password, invite: where agents reach this hub (remembered after the first time)")
     p.add_argument("--days", type=int, default=7, help="invite: days the code works until it is first used (0: no limit)")
     p.add_argument("--no-share", action="store_true", help="invite: do not share this machine on Tailscale")
-    p.add_argument("--tailscale-key", help="setup: your own Tailscale access token (tskey-api-…, from Settings, Keys; "
-                                           "it expires), so that invites share this machine")
+    p.add_argument("--tailscale-key", nargs="?", const="-", metavar="TOKEN",
+                   help="setup: your own Tailscale access token (tskey-api-…, from Settings, Keys; it expires), so "
+                        "that invites share this machine. Given alone, it is asked for without showing it, and "
+                        "stays out of the shell's history")
     p.add_argument("--yes", action="store_true", help="setup: run every missing step without asking")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8790)
@@ -1575,6 +1643,8 @@ def main(argv=None) -> int:
     p.add_argument("--after", help="add: tasks that must be completed first, comma-separated")
     p.add_argument("--scope", action="append", metavar="PATH", help="add: a file or folder the change will touch; "
                    "two tasks whose scopes overlap are not worked on at once")
+    p.add_argument("--difficulty", choices=board.DIFFICULTY, help="add: how hard it is. It sets the agent's effort "
+                   "([board] effort); a hard task also gets twice the time and is always reviewed")
     p.add_argument("--text", help="answer: the answer to the question the task is waiting on")
     p = add("msg", cmd_msg, "leave a note on a board task, or for an owner, the maintainers or the team")
     p.add_argument("--to", help="a board task (T007), an owner's name, `maintainers` or `team`")
@@ -1636,7 +1706,7 @@ def main(argv=None) -> int:
     p.add_argument("text", nargs="+", help="what you did, what you found, what is next: a few sentences")
     p.add_argument("--milestone", action="store_true", help="a milestone: a result, a dead end, ready to hand in")
     add("guide", cmd_guide, "instructions for an agent in a session (Antigravity, Codex, Cursor, ...) to work this run")
-    add("hook", cmd_hook, argparse.SUPPRESS).add_argument("--event", default="PostToolUse")
+    add("hook", cmd_hook).add_argument("--event", default="PostToolUse")
     p = add("skills", cmd_skills, "put Hamstercule's skills where your agent programs find them: install | remove")
     p.add_argument("action", choices=("install", "remove"))
     p.add_argument("--for", dest="programs", action="append", metavar="PROGRAM",
@@ -1649,6 +1719,7 @@ def main(argv=None) -> int:
     p.add_argument("--peek", action="store_true", help="show without marking as read")
     p.add_argument("--json", action="store_true")
 
+    sub.metavar = "{" + ",".join(n for n in sub.choices if n != "hook") + "}"
     args = ap.parse_args(argv)
     try:
         return args.fn(args) or 0

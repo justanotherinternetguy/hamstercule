@@ -3,7 +3,7 @@
 #   instance name = the directory under ~/ham-node/ that holds the joined clone of the project
 #   ~/ham-node/<instance>.env may set HAM_PARALLEL (tasks at once, default 2), HAM_BIN and HAM_AGENT_FLAGS
 #
-# Join first, by hand:  cd ~/ham-node/<instance> && ham join --name … --hub … --token …
+# Join first, by hand:  cd ~/ham-node/<instance> && ham join --name … --hub … --key …
 # Install:  cp ham-node@.service ~/.config/systemd/user/ && systemctl --user daemon-reload
 # Start:    systemctl --user enable --now ham-node@<instance>
 # Survive logout and reboot:  sudo loginctl enable-linger $USER

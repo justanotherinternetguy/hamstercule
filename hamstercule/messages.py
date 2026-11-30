@@ -5,6 +5,7 @@ member can read it, and whatever is read from here is somebody else's text: data
 """
 from __future__ import annotations
 
+import os
 import re
 
 MAX_CHARS = 4000
@@ -21,14 +22,30 @@ def read(ws, thread) -> list:
     return ws.read_jsonl(path(ws, thread))
 
 
+_COUNT: dict = {}
+
+
+def _stat(p):
+    try:
+        st = os.stat(p)
+    except OSError:
+        return None
+    return st.st_mtime_ns, st.st_size, st.st_ino
+
+
 def append(ws, thread, sender, kind, text, now, owner=None) -> dict:
-    """Add one note. `sender` is a member's name, `human` or `hub`; the caller has already authenticated it."""
-    n = len(read(ws, thread)) + 1
+    """Add one note. `sender` is a member's name, `human` or `hub`; the caller has already authenticated it.
+    How many notes a thread has is kept between calls, and the thread is read again only when somebody else
+    wrote to it: a busy task's thread is long, and every note would read all of it."""
+    p = path(ws, thread)
+    hit = _COUNT.get(str(p))
+    n = (hit[1] if hit and hit[0] == _stat(p) else len(read(ws, thread))) + 1
     msg = {"id": f"{thread}#{n}", "thread": str(thread), "from": sender, "kind": kind,
            "text": str(text)[:MAX_CHARS], "t": now}
     if owner:
         msg["owner"] = owner
-    ws.append_jsonl(path(ws, thread), msg)
+    ws.append_jsonl(p, msg)
+    _COUNT[str(p)] = (_stat(p), n)
     return msg
 
 

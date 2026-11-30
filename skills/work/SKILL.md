@@ -92,8 +92,8 @@ The run's guarantees depend on these, on every node.
 - **No technical work in this session.** Do not write or repair drafts, verdicts or plans, and do not run a
   task's experiments yourself. Every task is done by its own agent in its own worktree, from its prompt file.
 - **No steering.** Add nothing to a task's prompt beyond what step 4 allows. Do not tell a verifier what you
-  think of a draft, or a prover which method to use. If you have an idea, post it with `hamstercule:idea`; the
-  planners will see it with this node's name on it.
+  think of a draft, or a prover which method to use. If you have an idea, share it with the `hamstercule:library`
+  skill (an entry of kind `idea`); the planners will see it with this node's name on it.
 - **No overriding.** Never edit an agent's output files before submitting, and never resubmit a task because you
   dislike its result.
 - **Nothing outside `ham`.** `ham work submit` is the only thing that pushes, and only under `ham/sub/`. Do not

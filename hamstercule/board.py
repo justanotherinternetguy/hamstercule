@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import posixpath
 import re
 import shlex
 import shutil
@@ -26,13 +27,14 @@ from pathlib import Path
 from . import library, messages, render
 from .engine import Task, check_verdict, next_id
 from .gitio import IDENT, git, git_rc, rev, strip_workspace
-from .ws import HamError
+from .ws import WS, HamError
 
 MAIN = "refs/heads/ham/main"
 KINDS = {"do": "build", "research": "research", "triage": "plan", "scout": "research", "intake": "plan"}
 POSTABLE = ("do", "research")                           # what a member may post; triage, scout and intake are the hub's
 FIND_KINDS = ("idea", "paper", "problem", "note")       # what a scout may bring into the library
 LIVE = ("open", "checking", "review", "integrating", "input-required")
+DIFFICULTY = ("easy", "medium", "hard")                 # how hard a task is: what it gets (effort, lease, review)
 HERE = Path(__file__).resolve().parent
 
 
@@ -70,7 +72,8 @@ def descriptor(ws, item_id):
     """A task's descriptor. Read once per change of the file: every view and every step asks for all of them."""
     path = ws.p("board", f"{item_id}.json")
     try:
-        mark = path.stat().st_mtime_ns
+        s = path.stat()
+        mark = (s.st_mtime_ns, s.st_size, s.st_ino)     # a rewrite within one clock tick still changes size or inode
     except OSError:
         return None
     hit = _SEEN.get(str(path))
@@ -99,12 +102,15 @@ def similar(ws, st, title) -> list:
 
 # --------------------------------------------------------------------------- what people do to items
 
-def norm_scope(scope) -> list:
+def norm_scope(scope, cap=40) -> list:
     """The paths a task expects to touch, as repository-relative folders or files, without `./` or a trailing /."""
     out = []
     for p in scope or []:
-        p = str(p).strip().lstrip("./").rstrip("/")
-        if p and ".." not in p.split("/") and len(out) < 40:
+        p = str(p).strip()
+        if ".." in p.split("/"):                    # nothing outside the repository, however it is spelled
+            continue
+        p = posixpath.normpath(p).lstrip("/") if p else ""      # `./src/`, `src//x`: a dotfile keeps its dot
+        if p and p != "." and len(out) < cap:
             out.append(p[:200])
     return out
 
@@ -126,8 +132,22 @@ def busy_scopes(ws, st, but=None) -> list:
     return [s for i in live - {but} for s in [(descriptor(ws, i) or {}).get("scope") or []] if s]
 
 
-def post(ws, st, title, body="", kind="do", check=None, deps=(), by="human", approved=True, now=0, scope=()) -> str:
+def changed(root, a, b) -> list:
+    """The repository files that differ between two commits, the workspace left out. A rename is both names."""
+    out = git(root, "diff", "-z", "--name-only", "--no-renames", a, b, check=False).split("\0")
+    return sorted(p for p in out if p and p != WS and not p.startswith(WS + "/"))
+
+
+def within(paths, files) -> list:
+    """Those of `files` that `paths` (scopes, hot paths: folders, files or globs) cover."""
+    return [f for f in files if paths and overlaps(paths, [f])]
+
+
+def post(ws, st, title, body="", kind="do", check=None, deps=(), by="human", approved=True, now=0, scope=(),
+         difficulty=None) -> str:
     title, body, deps = " ".join(str(title).split()), str(body), list(deps or [])
+    if difficulty not in (None, "", *DIFFICULTY):
+        raise HamError(f"difficulty is one of {', '.join(DIFFICULTY)}")
     if not title or len(title) > 200:
         raise HamError("a task needs a title of at most 200 characters")
     if len(body) > 20000:
@@ -141,9 +161,14 @@ def post(ws, st, title, body="", kind="do", check=None, deps=(), by="human", app
     missing = [d for d in deps if d not in st["items"]]
     if missing:
         raise HamError(f"no such task(s) to wait for: {', '.join(missing)}")
+    waiting = sum(x["state"] == "proposed" for x in st["items"].values())
+    if not approved and waiting >= int(ws.cfg["board"].get("max_proposed", 20)):     # a person reads every one
+        raise HamError(f"{waiting} proposed tasks already wait for a person to approve them (board.max_proposed); "
+                       "this one is not added. Post it again once some are approved or canceled")
     item_id = next_id("T", list(st["items"]))
     d = {"id": item_id, "title": title, "body": body, "kind": kind, "check": check or None, "deps": deps,
-         "posted_by": by, "posted": now, **({"scope": norm_scope(scope)} if norm_scope(scope) else {})}
+         "posted_by": by, "posted": now, **({"scope": norm_scope(scope)} if norm_scope(scope) else {}),
+         **({"difficulty": difficulty} if difficulty else {})}
     ws.write_json(ws.p("board", f"{item_id}.json"), d)
     st["items"][item_id] = {"state": "open" if approved else "proposed", "attempt": 0, "why": [], "reviews": [],
                             "approved": digest(d) if approved else None}
@@ -192,6 +217,8 @@ def answer(ws, st, item_id, text, by, now):
         raise HamError(f"no such task: {item_id}")
     messages.append(ws, item_id, by, "answer" if item["state"] == "input-required" else "note", text, now)
     if item["state"] == "input-required":
+        if item.get("blocked_on"):          # an answer to "it waits for a task that will never land": go ahead
+            item["waived"] = sorted(set(item.get("waived", [])) | set(item.pop("blocked_on")))
         item.update(state="open", bounces=0)
         ws.event("task_answered", task=item_id, by=by)
 
@@ -246,8 +273,10 @@ def check_triage(ws, st, t) -> list:
                         f"{', '.join(cfg['checks']) or '(none are defined)'} or none")
         if x.get("source") and x["source"] not in known:
             errs.append(f"{w}source: no library entry {x['source']!r}")
-        if not isinstance(x.get("after", []), list):
+        if not isinstance(x.get("after", []), list) or not all(isinstance(a, str) for a in x.get("after", [])):
             errs.append(f"{w}after: a list of task ids")
+        if x.get("difficulty") not in (None, *DIFFICULTY):
+            errs.append(f"{w}difficulty: {' or '.join(DIFFICULTY)}")
     if not isinstance(plan.get("close", []), list):
         errs.append("close: a list of {id, why}")
     for i, x in enumerate(plan.get("close", []) if isinstance(plan.get("close", []), list) else []):
@@ -266,13 +295,13 @@ def apply_triage(ws, st, item_id, item, rec, t, now):
     members = (ws.team() or {}).get("members", {})
     owner_of = lambda n: (members.get(n) or {}).get("owner") or n
     for x in plan.get("tasks", []):
-        after = [a for a in x.get("after", []) if a in st["items"]]
         try:                # beyond the owner's quota a proposal waits for a person, whoever asked for the plan
+            after = [a for a in x.get("after", []) if a in st["items"]]
             new = post(ws, st, x["title"], x.get("body", ""), x.get("kind", "do"), x.get("check"), after,
                        rec["node"], within_quota(ws, st, owner_of, owner_of(rec["node"]), now), now,
-                       x.get("scope") if isinstance(x.get("scope"), list) else ())
-        except HamError as e:
-            messages.append(ws, item_id, "hub", "refused", f"{x.get('title')}: {e}", now)
+                       x.get("scope") if isinstance(x.get("scope"), list) else (), x.get("difficulty"))
+        except Exception as e:      # one odd entry is refused with its reason; it never stops the board
+            messages.append(ws, item_id, "hub", "refused", f"{refused(x)}: {e}", now)
             continue
         st["items"][new]["auto"] = True
         made.append(new)
@@ -280,9 +309,19 @@ def apply_triage(ws, st, item_id, item, rec, t, now):
             library.mark(ws, x["source"], "adopted", task=new)
             messages.append(ws, new, "hub", "source", f"from library entry {x['source']}: read it with `ham read {x['source']}`", now)
     for x in plan.get("close", []):
-        library.mark(ws, x["id"], "resolved", why=str(x.get("why", ""))[:300])
+        try:
+            library.mark(ws, x["id"], "resolved", why=str(x.get("why", ""))[:300])
+        except Exception as e:
+            messages.append(ws, item_id, "hub", "refused", f"close {str(x)[:80]}: {e}", now)
     item.update(state="completed", done=now, by=rec["node"], made=made)
+    cfg = ws.cfg["board"]       # a triage that made nothing waits twice as long before the next, up to a day
+    st["triage_every"] = cfg["triage_minutes"] if made else min(2 * st.get("triage_every", cfg["triage_minutes"]), 1440)
     ws.event("triaged", task=item_id, node=rec["node"], made=made)
+
+
+def refused(x) -> str:
+    """What to call an entry the hub would not take, whatever shape it came in."""
+    return str(x.get("title") if isinstance(x, dict) else x)[:120]
 
 
 def triage_due(ws, st, now):
@@ -295,11 +334,15 @@ def triage_due(ws, st, now):
     if any(kinds[i] == "triage" and x["state"] in LIVE for i, x in st["items"].items()):
         return False
     ready = sum(1 for i, x in st["items"].items() if x["state"] == "open" and kinds[i] in POSTABLE)
+    if ready >= cfg["min_ready"]:                   # the common case, before reading the whole library
+        return False
     material = [e for e in library.entries(ws) if e["status"] == "open" and e["kind"] in ("idea", "problem", "finding")
                 and "answer" not in e.get("tags", [])]         # the board's own answers do not ask for more board
     last = st.get("triaged", 0)
-    return ready < cfg["min_ready"] and bool(material) and (
-        any(e["t"] > last for e in material) or now - last > cfg["triage_minutes"] * 60)
+    if any(e["t"] > last for e in material):        # something new: at once, and the wait starts over
+        st.pop("triage_every", None)
+        return True
+    return bool(material) and now - last > st.get("triage_every", cfg["triage_minutes"]) * 60
 
 
 def intake_due(ws, st):
@@ -335,6 +378,7 @@ def check_intake(ws, st, t) -> list:
             errs.append(f"{w}kind: one of {', '.join(library.KINDS)}")
         if len(" ".join(str(x.get("summary", "")).split())) < 30:
             errs.append(f"{w}summary: a few lines: what it is and where in the project (files, lines)")
+        errs += strings(x, ("tags", "links"), w)
     if not tasks:
         errs.append("tasks: at least one: what the project most needs done next")
     if len(tasks) > cfg["intake_max"]:
@@ -353,10 +397,18 @@ def check_intake(ws, st, t) -> list:
         for a in x.get("after", []) if isinstance(x.get("after", []), list) else ["?"]:
             if not (isinstance(a, int) and 0 <= a < i):
                 errs.append(f"{w}after: indexes of earlier tasks in this list")
+        if x.get("difficulty") not in (None, *DIFFICULTY):
+            errs.append(f"{w}difficulty: {' or '.join(DIFFICULTY)}")
         src = x.get("source")
         if src is not None and not (isinstance(src, int) and 0 <= src < len(lib)):
             errs.append(f"{w}source: the index of the library entry it comes from, or leave it out")
     return errs
+
+
+def strings(x, keys, w) -> list:
+    """Problems with fields that are lists of words or links, when present: `null` or a bare string is not one."""
+    return [f"{w}{k}: a list of strings, or leave it out" for k in keys
+            if not isinstance(x.get(k, []), list) or not all(isinstance(g, str) for g in x.get(k, []))]
 
 
 def apply_intake(ws, st, item_id, item, rec, t, now):
@@ -375,17 +427,18 @@ def apply_intake(ws, st, item_id, item, rec, t, now):
         try:
             lib.append(share(x.get("kind", "note"), x["title"], str(x.get("text", "")), x.get("summary", ""),
                              ["intake", *[str(g) for g in x.get("tags", [])][:6]], x.get("links", [])))
-        except (HamError, KeyError) as e:
+        except Exception as e:      # one odd entry is refused with its reason; it never stops the board
             lib.append(None)
-            messages.append(ws, item_id, "hub", "refused", f"{x.get('title')}: {e}", now)
+            messages.append(ws, item_id, "hub", "refused", f"{refused(x)}: {e}", now)
     for i, x in enumerate(out.get("tasks", [])):
-        after = [made[a] for a in x.get("after", []) if isinstance(a, int) and a < len(made) and made[a]]
         try:
+            after = [made[a] for a in x.get("after", []) if isinstance(a, int) and a < len(made) and made[a]]
             new = post(ws, st, x["title"], x.get("body", ""), x.get("kind", "do"), x.get("check"), after,
-                       rec["node"], True, now, x.get("scope") if isinstance(x.get("scope"), list) else ())
-        except HamError as e:
+                       rec["node"], True, now, x.get("scope") if isinstance(x.get("scope"), list) else (),
+                       x.get("difficulty"))
+        except Exception as e:
             made.append(None)
-            messages.append(ws, item_id, "hub", "refused", f"{x.get('title')}: {e}", now)
+            messages.append(ws, item_id, "hub", "refused", f"{refused(x)}: {e}", now)
             continue
         st["items"][new]["auto"] = True
         made.append(new)
@@ -474,6 +527,7 @@ def check_scout(ws, st, t) -> list:
             seen.add(norm_link(u))
         if len(str(x.get("text", ""))) > library.MAX_BODY:
             errs.append(f"{w}text: too long")
+        errs += strings(x, ("tags",), w)
     if not out["finds"] and not str(out.get("notes", "")).strip():
         errs.append("notes: say what you looked at and why nothing in it bears on the problem")
     return errs
@@ -491,8 +545,8 @@ def apply_scout(ws, st, item_id, item, rec, t, now):
             e = library.share(ws, x.get("kind", "idea"), x["title"], str(x.get("text", "")), x.get("summary", ""),
                               ["scout", *[str(g) for g in x.get("tags", [])][:6]], x.get("links", []),
                               by=rec["node"], owner=owner, now=now)
-        except (HamError, KeyError) as err:
-            messages.append(ws, item_id, "hub", "refused", f"{x.get('title')}: {err}", now)
+        except Exception as err:    # one odd find is refused with its reason; it never stops the board
+            messages.append(ws, item_id, "hub", "refused", f"{refused(x)}: {err}", now)
             continue
         made.append(e["id"])
     ws.write_json(ws.p("board", item_id, "searched.json"), {"searched": out.get("searched", []),
@@ -518,7 +572,8 @@ def task(ws, st, tid):
     if not (rec and item and d) or rec["state"] in ("done", "failed"):
         return None
     out = ws.abs(rec["files"][0])
-    ctx = {"item": item_id, "part": part, "kind": d["kind"], "title": d["title"]}
+    ctx = {"item": item_id, "part": part, "kind": d["kind"], "title": d["title"],
+           **({"difficulty": d["difficulty"]} if d.get("difficulty") else {})}
     if d["kind"] == "triage":
         return Task(tid, "steward", {"plan": out}, check_triage, ctx)
     if d["kind"] == "scout":
@@ -535,8 +590,10 @@ def issue(ws, st, item_id, part, now, errors=()):
     d, item, cfg = descriptor(ws, item_id), st["items"][item_id], ws.cfg["board"]
     tid, home = f"{item_id}.{part}", ws.rel(ws.p("board", item_id))
     old = st["tasks"].get(tid) or {}
-    fresh = old.get("for") != item["attempt"]           # a new attempt at the item, not a retry of bad output
-    rec = {"state": "open", "attempt": old.get("attempt", 0) + 1,
+    # A new attempt at the item, or a review asked for again after an accepting one: not a retry of bad output.
+    fresh = old.get("for") != item["attempt"] or old.get("state") == "done"
+    n = old.get("attempt", 0) + 1
+    rec = {"state": "open", "attempt": n,
            "try": 1 if fresh else old.get("try", 1) + 1,
            "for": item["attempt"], "item": item_id, "node": None, "lease": None, "until": 0,
            "expiries": 0 if fresh else old.get("expiries", 0), "base": None, "sub": None, "opened": now,
@@ -553,12 +610,19 @@ def issue(ws, st, item_id, part, now, errors=()):
     elif part == "do":
         rec.update(role="worker", cap=KINDS[d["kind"]], judges=[], files=[f"{home}/report.md"],
                    prefixes=[f"{home}/files/"],         # what the report relies on is handed in with it
-                   code=d["kind"] == "do", minutes=cfg["do_minutes"] if d["kind"] == "do" else cfg["research_minutes"])
+                   code=d["kind"] == "do", minutes=(cfg["do_minutes"] if d["kind"] == "do" else cfg["research_minutes"])
+                   * (2 if d.get("difficulty") == "hard" else 1))        # a hard task is given the time it takes
+        report = ws.p("board", item_id, "report.md")
+        if fresh and item["attempt"] > 1 and report.exists():  # the last attempt's report is not this one's: kept
+            report.replace(report.with_name(f"report.{item['attempt'] - 1}.md"))    # aside, never read as handed in
     else:       # strict: a review is never handed to its author's owner just because nobody else turned up
+        # Every review writes a file of its own: a verdict left by an earlier review is never read as this one's.
+        name = f"review.{item['attempt']}.json" if n == 1 else f"review.{item['attempt']}.{n}.json"
         rec.update(role="board_reviewer", cap="review", judges=[f"{item_id}.do"], strict=True, code=False,
                    pushers=list(item.get("pushers", [])),       # everyone whose work is in what it judges
-                   files=[f"{home}/review.{item['attempt']}.json"], prefixes=[f"{home}/review.scratch/"],
+                   files=[f"{home}/{name}"], prefixes=[f"{home}/review.scratch/"],
                    minutes=cfg["review_minutes"])
+        ws.p("board", item_id, name).unlink(missing_ok=True)
     st["tasks"][tid] = rec
     ws.event("task_open", task=tid, cap=rec["cap"])
     t = task(ws, st, tid)
@@ -588,58 +652,108 @@ def step(ws, st, now):
         new = post(ws, st, "Look for what is new outside the run", "", "scout", None, (), "hub", True, now)
         st["items"][new]["auto"], st["scouted"] = True, now
     for item_id in sorted(st["items"]):
-        item = st["items"][item_id]
-        if item["state"] not in LIVE:
-            if item["state"] != "proposed":             # finished for good: its leased tasks are history
-                for part in ("do", "review"):
-                    st["tasks"].pop(f"{item_id}.{part}", None)
-            continue
-        d = descriptor(ws, item_id)
-        if d is None:
-            continue
-        if item.get("approved") != digest(d):           # edited on the hub after a person approved it
+        try:
+            advance(ws, st, item_id, now, retries)
+        except Exception as e:      # named, so that whoever reads the hub's step_failed knows where to look
+            raise HamError(f"task {item_id}: {type(e).__name__}: {e}") from e
+
+
+def advance(ws, st, item_id, now, retries):
+    """One item of `step`."""
+    item = st["items"][item_id]
+    if item["state"] not in LIVE:
+        if item["state"] != "proposed":             # finished for good: its leased tasks are history
             for part in ("do", "review"):
                 st["tasks"].pop(f"{item_id}.{part}", None)
-            item.update(state="proposed", approved=None, why=["the task's text changed after it was approved"])
-            continue
-        part = {"open": "do", "review": "review"}.get(item["state"])
-        if part is None or any(st["items"][x]["state"] != "completed" for x in d["deps"] if x in st["items"]):
-            continue
-        tid = f"{item_id}.{part}"
-        rec = st["tasks"].get(tid)
-        if rec is None or rec["state"] == "done" or rec.get("for") != item["attempt"] and rec["state"] != "submitted":
-            if part == "do":
-                item["attempt"] += 1
-            issue(ws, st, item_id, part, now, item["why"] if part == "do" else ())
-        elif rec["state"] == "failed":
-            item.update(state="failed", why=["nobody finished " + tid + ": it was taken and abandoned too many times"])
-        elif rec["state"] == "submitted":
-            t = task(ws, st, tid)
-            errs = t.problems(ws, st)
-            if errs and rec["try"] <= retries:
-                issue(ws, st, item_id, part, now, errs)
-            elif errs:
-                item.update(state="failed", why=[f"{tid} never produced acceptable output: " + "; ".join(errs[:3])])
-                rec["state"] = "failed"
-                ws.event("task_failed", task=tid, problems=errs[:5])
-            elif d["kind"] == "triage":
-                rec["state"] = "done"
-                apply_triage(ws, st, item_id, item, rec, t, now)
-            elif d["kind"] == "scout":
-                rec["state"] = "done"
-                apply_scout(ws, st, item_id, item, rec, t, now)
-            elif d["kind"] == "intake":
-                rec["state"] = "done"
-                apply_intake(ws, st, item_id, item, rec, t, now)
-            elif part == "do":
-                rec["state"] = "done"
-                if rec["node"] not in item.setdefault("pushers", []):     # everyone whose work is in it, for
-                    item["pushers"].append(rec["node"])                   # the review: none of their owners judges it
-                item.update(sub=rec["sub"], base=rec["base"], by=rec["node"], why=[],
-                            state="checking" if d["kind"] == "do" else "review")
-            else:
-                rec["state"] = "done"
-                read_verdict(ws, st, item_id, item, d, rec, t, now)
+        return
+    d = descriptor(ws, item_id)
+    if d is None:
+        return
+    if item.get("approved") != digest(d):           # edited on the hub after a person approved it
+        for part in ("do", "review"):
+            st["tasks"].pop(f"{item_id}.{part}", None)
+        item.update(state="proposed", approved=None, why=["the task's text changed after it was approved"])
+        return
+    waived = item.get("waived", [])
+    dead = [x for x in d["deps"] if x not in waived and st["items"].get(x, {}).get("state") in ("failed", "canceled")]
+    if item["state"] == "input-required" and item.get("blocked_on") and not dead:
+        item.pop("blocked_on")                      # what it waits for was reopened: it waits as before
+        item["state"] = "open"
+    if item["state"] == "open" and dead:            # it would wait for ever: a person decides
+        st["tasks"].pop(f"{item_id}.do", None)
+        item.update(state="input-required", asked_by="hub", blocked_on=dead)
+        messages.append(ws, item_id, "hub", "question",
+                        f"This task waits for {', '.join(dead)}, which will not land "
+                        f"({', '.join(st['items'][x]['state'] for x in dead)}). `ham task reopen {dead[0]}` tries that "
+                        f"again and this one waits for it; `ham task answer {item_id} --text …` lets this one go ahead "
+                        f"without it; `ham task cancel {item_id}` drops it.", now)
+        ws.event("task_asked", task=item_id, node="hub")
+        return
+    part = {"open": "do", "review": "review"}.get(item["state"])
+    if part is None or any(st["items"][x]["state"] != "completed" for x in d["deps"]
+                           if x in st["items"] and x not in waived):
+        return
+    tid = f"{item_id}.{part}"
+    rec = st["tasks"].get(tid)
+    if rec is None or rec["state"] == "done" or rec.get("for") != item["attempt"] and rec["state"] != "submitted":
+        if part == "do":
+            item["attempt"] += 1
+        issue(ws, st, item_id, part, now, item["why"] if part == "do" else ())
+    elif rec["state"] == "failed":
+        item.update(state="failed", why=["nobody finished " + tid + ": it was taken and abandoned too many times"])
+    elif rec["state"] == "submitted":
+        t = task(ws, st, tid)
+        errs = t.problems(ws, st)
+        if errs and rec["try"] <= retries:
+            issue(ws, st, item_id, part, now, errs)
+        elif errs:
+            item.update(state="failed", why=[f"{tid} never produced acceptable output: " + "; ".join(errs[:3])])
+            rec["state"] = "failed"
+            ws.event("task_failed", task=tid, problems=errs[:5])
+        elif d["kind"] == "triage":
+            rec["state"] = "done"
+            apply_triage(ws, st, item_id, item, rec, t, now)
+        elif d["kind"] == "scout":
+            rec["state"] = "done"
+            apply_scout(ws, st, item_id, item, rec, t, now)
+        elif d["kind"] == "intake":
+            rec["state"] = "done"
+            apply_intake(ws, st, item_id, item, rec, t, now)
+        elif part == "do":
+            rec["state"] = "done"
+            if rec["node"] not in item.setdefault("pushers", []):     # everyone whose work is in it, for
+                item["pushers"].append(rec["node"])                   # the review: none of their owners judges it
+            item.update(sub=rec["sub"], base=rec["base"], by=rec["node"], why=[],
+                        state="checking" if d["kind"] == "do" else "review")
+            if d["kind"] == "do":
+                touches(ws, st, item_id, item, d, now)
+        else:
+            rec["state"] = "done"
+            read_verdict(ws, st, item_id, item, d, rec, t, now)
+
+
+def touches(ws, st, item_id, item, d, now):
+    """What a handed-in change touches, said where people and its reviewer see it. Files outside the scope the
+    task declared are flagged, not refused: a scope is a guess made before the work. Files under `board.hot`
+    (code every input passes through: entry points, parsers, validators, shared error handling) make it a hot
+    change, which is checked on its own, runs `board.hot_check` as well as its own check, and is always
+    reviewed by another owner's agent."""
+    files = changed(ws.root, item["base"], item["sub"])
+    scope, hot = d.get("scope") or [], within(ws.cfg["board"].get("hot") or [], files)
+    outside = [f for f in files if scope and f not in within(scope, files)]
+    item.update(hot=hot[:20], outside=outside[:20])
+    for k in ("hot", "outside"):
+        if not item[k]:
+            item.pop(k)
+    if outside:
+        messages.append(ws, item_id, "hub", "outside-scope",
+                        f"The change touches {len(outside)} file(s) outside the scope the task declared "
+                        f"({', '.join(scope[:6])}): {', '.join(outside[:12])}. Its reviewer is told.", now)
+        ws.event("task_outside_scope", task=item_id, files=outside[:20])
+    if hot:
+        messages.append(ws, item_id, "hub", "hot",
+                        f"The change touches code every input passes through (board.hot): {', '.join(hot[:12])}. "
+                        "It is checked on its own, and another owner's agent reviews it before it lands.", now)
 
 
 def adopt(ws, st, now):
@@ -734,31 +848,29 @@ def prompt(ws, st, t, errors) -> str:
     v["triage_max"] = ws.cfg["board"]["triage_max"]
     v["checks"] = ", ".join(f"`{k}` ({c})" for k, c in ws.cfg["board"]["checks"].items()) or "(none are defined)"
     v["sources"] = render.sources_text()
-    if d["kind"] == "triage":
-        v["body_role"] = render.fill((HERE / "prompts" / "board_triage.md").read_text(), v)
-        return render.portable(ws, render.fill((HERE / "prompts" / "board_frame.md").read_text(), v), keep=True)
-    if d["kind"] == "intake":
-        v.update(intake_max=ws.cfg["board"]["intake_max"])
-        v["body_role"] = render.fill((HERE / "prompts" / "board_intake.md").read_text(), v)
+
+    def framed(body):       # errors on a first issue are the reasons an earlier attempt was sent back, not a retry's
+        v["body_role"] = render.fill((HERE / "prompts" / body).read_text(), v)
         text = render.fill((HERE / "prompts" / "board_frame.md").read_text(), v)
-        if errors:
+        if errors and rec.get("try", 1) > 1:
             text += ("\n\n## This is a retry\n\nA previous attempt left output that could not be accepted:\n\n"
                      + "\n".join(f"- {e}" for e in list(errors)[:12]) + "\n\nFix these; earlier files may still be there.\n")
         return render.portable(ws, text, keep=True)
+    if d["kind"] == "triage":
+        return framed("board_triage.md")
+    if d["kind"] == "intake":
+        v.update(intake_max=ws.cfg["board"]["intake_max"])
+        return framed("board_intake.md")
     if d["kind"] == "scout":
         cfg = ws.cfg["scout"]
-        last = sorted(ws.p("board").glob("T*/searched.json"))[-3:]
+        num = lambda f: int(f.parent.name[1:]) if f.parent.name[1:].isdigit() else 0     # T1000 after T999
+        last = sorted(ws.p("board").glob("T*/searched.json"), key=num)[-3:]
         v.update(max_finds=cfg["max_finds"], since=time.strftime("%Y-%m-%d", time.gmtime(time.time() - 86400 * cfg["since_days"])),
                  topics="\n".join(f"- {q}" for q in cfg["topics"]) or "- (none: take them from the problem statement)",
                  x_accounts=", ".join(f"@{a.lstrip('@')}" for a in cfg["x_accounts"]) or "(none)",
                  subreddits=", ".join(f"r/{r.removeprefix('r/')}" for r in cfg["subreddits"]) or "(none)",
                  earlier="\n".join(f"- `{ws.rel(f)}`" for f in last) or "- none: this is the first")
-        v["body_role"] = render.fill((HERE / "prompts" / "board_scout.md").read_text(), v)
-        text = render.fill((HERE / "prompts" / "board_frame.md").read_text(), v)
-        if errors:
-            text += ("\n\n## This is a retry\n\nA previous attempt left output that could not be accepted:\n\n"
-                     + "\n".join(f"- {e}" for e in list(errors)[:12]) + "\n\nFix these; earlier files may still be there.\n")
-        return render.portable(ws, text, keep=True)
+        return framed("board_scout.md")
     if part == "do":
         v["check_line"] = (f"The hub runs the check `{d['check']}` (`{cmd}`) on your change merged onto the "
                            "integration branch, and sends it back if that fails. Run it yourself before you finish."
@@ -772,6 +884,9 @@ def prompt(ws, st, t, errors) -> str:
                            + (f"\n\nThat attempt is commit `{prev}`. `git cherry-pick -n {prev}` brings it into this "
                               "worktree without committing, if you want to build on it; resolve any conflict it "
                               "reports, keeping what the integration branch has gained since." if prev else ""))
+            was = report.with_name(f"report.{item['attempt'] - 1}.md")
+            if d["kind"] == "research" and was.exists():
+                v["rework"] += f"\n\nThe answer that was sent back is `{was}`; write this attempt's own."
         body = "board_do.md" if d["kind"] == "do" else "board_research.md"
     else:
         chk = ws.read_json(ws.p("board", item_id, f"check.{item['attempt']}.json")) or {}
@@ -784,6 +899,13 @@ def prompt(ws, st, t, errors) -> str:
             v["subject"] = ("Your worktree is the result as it would land: the integration branch with this task's "
                             "change as its last commit. `git show --stat HEAD` and `git diff HEAD~1 HEAD` show "
                             "exactly the change.")
+            if item.get("hot"):
+                v["subject"] += (" It changes code every input passes through (" + ", ".join(item["hot"][:8]) + "): "
+                                 "before you accept, run it on at least one input that neither the change's tests "
+                                 "nor its author's report covers, and say which.")
+            if item.get("outside"):
+                v["subject"] += (" It also changes files outside the scope the task declared ("
+                                 + ", ".join(item["outside"][:8]) + "): judge whether the task needed them.")
             v["check_line"] = (
                 f"The hub ran the check `{d['check']}` (`{cmd}`) on exactly this tree and it passed. Re-run it if "
                 "the change gives you reason to doubt that the check covers it." if chk.get("ok") else
@@ -791,12 +913,7 @@ def prompt(ws, st, t, errors) -> str:
                 "yourself and report the result as one of your checks; a failure is a fatal objection." if cmd else
                 "No automated check exists for this task: your reading and your own runs are the only verification.")
         body = "board_review.md"
-    v["body_role"] = render.fill((HERE / "prompts" / body).read_text(), v)
-    text = render.fill((HERE / "prompts" / "board_frame.md").read_text(), v)
-    if errors and part != "do" or errors and not item["why"]:
-        text += ("\n\n## This is a retry\n\nA previous attempt left output that could not be accepted:\n\n"
-                 + "\n".join(f"- {e}" for e in list(errors)[:12]) + "\n\nFix these; earlier files may still be there.\n")
-    return render.portable(ws, text, keep=True)
+    return framed(body)
 
 
 def inline_prompt(ws, st, t) -> str:
@@ -893,11 +1010,12 @@ def run_check(hub, name, commit) -> dict:
 
 
 def merge(hub, item_id, item, d, main, index):
-    """The item's change on top of `main`, as one commit. Returns (commit, code, problems)."""
+    """The item's change on top of `main`, as one commit. Returns (commit, code, problems, why): `why` names what
+    kind of problem it is (nothing, conflict, there, scan), for what a send-back counts as."""
     root = hub.root
     code = strip_workspace(root, item["sub"], item["base"], f"{item_id}: {d['title']}", index)
     if code == item["base"]:
-        return None, code, ["the submission changes nothing outside the workspace"]
+        return None, code, ["the submission changes nothing outside the workspace"], "nothing"
     rc, out, err = git_rc(root, "merge-tree", "--write-tree", "--name-only", "--merge-base", item["base"], main, code)
     lines = out.splitlines()
     if rc == 1:
@@ -907,15 +1025,46 @@ def merge(hub, item_id, item, d, main, index):
                 break
             names.append(ln)
         return None, code, ["it no longer merges onto the integration branch, which moved while you worked: "
-                            "conflicts in " + ", ".join(names[:12])]
+                            "conflicts in " + ", ".join(names[:12])], "conflict"
     if rc != 0 or not lines:
-        return None, code, [f"git could not merge it onto the integration branch: {(err or out)[-300:]}"]
+        return None, code, [f"git could not merge it onto the integration branch: {(err or out)[-300:]}"], "conflict"
     if lines[0] == git(root, "rev-parse", f"{main}^{{tree}}"):
-        return None, code, ["merged onto the integration branch it changes nothing: the change is already there"]
+        return None, code, ["merged onto the integration branch it changes nothing: the change is already there"], "there"
     cand = git(root, "commit-tree", lines[0], "-p", main, "-m",
                f"{item_id}: {d['title']}\n\nby {item.get('by')}, attempt {item['attempt']}", env=IDENT)
     problems, _ = hub.scan(main, cand, set(), [], True, item_id)
-    return (None if problems else cand), code, problems
+    return (None if problems else cand), code, problems, "scan" if problems else None
+
+
+def unmerged(hub, item_id, item, code, problems, why, main) -> dict:
+    """What a change that did not merge comes to. One whose every line is on ham/main already has nothing left to
+    land: it is done. Otherwise it goes back, and what the author made stays reachable for the next attempt."""
+    if why == "there":
+        return {"state": "completed", "main_at": main, "landed": main, "already": True}
+    if code != item["base"]:
+        git(hub.root, "update-ref", f"refs/heads/ham/try/{item_id}.{item['attempt']}", code)
+    return {"state": "open", "why": problems, "merge": why}
+
+
+def failed_check(d, check) -> list:
+    return [f"the check `{check.get('name') or d['check']}` failed on your change merged onto the integration branch"
+            + (f" (timed out after {check['timed_out']}s)" if check.get("timed_out") else f" (exit {check.get('exit')})")
+            + ": " + " ".join(str(check.get("tail", "")).split())[-600:]]
+
+
+def same(item, snap) -> bool:
+    return bool(item) and item["state"] == snap["state"] and item.get("sub") == snap.get("sub")
+
+
+def land(hub, snaps, tip, main) -> bool:
+    """Move ham/main from `main` to `tip`, only if it is still at `main` and every change in it is still waiting
+    to land as it was when it was judged: a task canceled meanwhile stays off ham/main."""
+    ws = hub.ws
+    with ws.lock():
+        st = load(ws)
+        if not all(same(st["items"].get(i), snap) for i, snap in snaps.items()):
+            return False
+        return git_rc(hub.root, "update-ref", MAIN, tip, main)[0] == 0      # compare-and-swap
 
 
 def judge(hub, item_id, item) -> dict:
@@ -931,34 +1080,37 @@ def judge(hub, item_id, item) -> dict:
         return {"state": "completed", "cand": cand, "main_at": main, "landed": cand}   # landed, never recorded
     moved = item["state"] == "integrating" and item.get("main_at") != main
     if item["state"] == "checking" or moved:                            # first time, or main moved since
-        cand, code, problems = merge(hub, item_id, item, d, main, index)
+        cand, code, problems, why = merge(hub, item_id, item, d, main, index)
         tryref = f"refs/heads/ham/try/{item_id}.{item['attempt']}"
         if problems:
-            if code != item["base"]:
-                git(root, "update-ref", tryref, code)   # what the author made stays reachable for the next attempt
-            return {"state": "open", "why": problems}
+            return unmerged(hub, item_id, item, code, problems, why, main)
         check = hub.check_runner(hub, d["check"], cand) if d["check"] else None
         if check and check.get("ok") is False:
             git(root, "update-ref", tryref, cand)
-            return {"state": "open", "check": check,
-                    "why": [f"the check `{d['check']}` failed on your change merged onto the integration branch"
-                            + (f" (timed out after {check['timed_out']}s)" if check.get("timed_out") else
-                               f" (exit {check.get('exit')})") + ": " + " ".join(str(check.get("tail", "")).split())[-600:]]}
+            return {"state": "open", "check": check, "why": failed_check(d, check)}
+        extra = ws.cfg["board"].get("hot_check") or ""     # a hot change answers to more than its author named
+        if item.get("hot") and extra in ws.cfg["board"]["checks"] and extra != d["check"]:
+            more = hub.check_runner(hub, extra, cand)
+            if more.get("ok") is False:
+                git(root, "update-ref", tryref, cand)
+                return {"state": "open", "check": more, "why": failed_check(d, more)}
+            check = check or more
         git(root, "update-ref", tryref, cand)
     if item["state"] == "checking":     # a change its check vouches for lands without waiting for a reviewer,
-        vouched = bool(check and check.get("ok")) and ws.cfg["board"]["review"] != "always"     # unless told otherwise
+        vouched = bool(check and check.get("ok")) and ws.cfg["board"]["review"] != "always" \
+            and not item.get("hot") and d.get("difficulty") != "hard"             # unless told otherwise
         return {"state": "integrating" if vouched else "review", "cand": cand, "main_at": main, "check": check}
     if moved:
         # The reviewer accepted this change on an older branch. It merges and (if it has a check) passes on the
         # new one, but that only vouches for what the check covers. If the branch changed the same files, or
         # nothing mechanical ran, what would land is not what was reviewed: it is reviewed again.
-        names = lambda a, b: set(git(root, "diff", "--name-only", a, b).split())
+        names = lambda a, b: set(git(root, "diff", "-z", "--name-only", a, b).split("\0")) - {""}
         overlap = names(item["main_at"], main) & names(item["main_at"], seen)
         if overlap or not (check and check.get("ok")):
             why = ("the integration branch changed " + ", ".join(sorted(overlap)[:6]) + " under it" if overlap else
                    "the integration branch moved and no check vouches for the combination")
             return {"state": "review", "cand": cand, "main_at": main, "check": check, "rereview": why}
-    if git_rc(root, "update-ref", MAIN, cand, main)[0] == 0:            # compare-and-swap: only if main is still `main`
+    if land(hub, {item_id: item}, cand, main):
         return {"state": "completed", "cand": cand, "main_at": main, "check": check, "landed": cand}
     return {"state": "integrating", "cand": cand, "main_at": main, "check": check}
 
@@ -968,8 +1120,12 @@ def record(hub, ws, st, item_id, item, snap, res, now) -> bool:
     if "blocked" in res:
         st["blocked"] = res["blocked"]
         return False
-    if not (item and item["state"] == snap["state"] and item.get("sub") == snap.get("sub")):
+    landed = res.get("state") == "completed" and res.get("landed")
+    if not item or item["state"] == "completed" or not (same(item, snap) or landed):
         return True                                     # it changed meanwhile: the next pass looks again
+    if not same(item, snap):                            # canceled, say, while it landed: ham/main has it all the same
+        messages.append(ws, item_id, "hub", "landed",
+                        f"it had already landed on ham/main as {str(landed)[:12]} when it became {item['state']}", now)
     if (res.get("check") or {}).get("cmd"):             # a fresh run, not the gist carried in the state
         ws.write_json(ws.p("board", item_id, f"check.{item['attempt']}.json"), res["check"])
         if res["check"].get("ok") is not None:
@@ -986,48 +1142,126 @@ def record(hub, ws, st, item_id, item, snap, res, now) -> bool:
         for w in res["why"]:
             messages.append(ws, item_id, "hub", "sent-back", w, now)
         ws.event("task_sent_back", task=item_id, why=res["why"][:3])
-        if res.get("check"):                            # a failed check counts; a conflict is nobody's fault
+        # A failed check counts, and so does a change that changes nothing. A conflict is nobody's fault once,
+        # since the branch moved under it; the same task conflicting again, attempt after attempt, is not converging.
+        if res.get("merge") == "conflict":
+            item["conflicts"] = item.get("conflicts", 0) + 1
+        if res.get("check") or res.get("merge") in ("nothing", "scan") or item.get("conflicts", 0) > 1:
             bounce(ws, st, item_id, item, now)
-    elif res["state"] == "completed":
+    else:
+        item.pop("conflicts", None)
+    if res["state"] == "completed":
         item["done"] = now
+        if res.get("already"):
+            messages.append(ws, item_id, "hub", "landed", "everything it changes is on ham/main already, from "
+                            "another change: there is nothing left to land", now)
         for ref in git(hub.root, "for-each-ref", "--format=%(refname)", f"refs/heads/ham/try/{item_id}.*").split():
             git(hub.root, "update-ref", "-d", ref, check=False)     # the attempts are in ham/main now
         ws.event("task_completed", task=item_id, by=item.get("by"), commit=res["landed"])
+        if not res.get("already"):
+            nearby(hub, ws, st, item_id, res["landed"], now)
     return True
+
+
+def nearby(hub, ws, st, item_id, commit, now):
+    """A change just landed: tell every agent at work on a change that touches the same files what landed, while
+    it can still fit its own work to it. Its declared scope counts, and so do the files its node last said it
+    has changed. Told nothing, the second of two changes finds out only when it fails to merge or to pass."""
+    files = changed(hub.root, f"{commit}^", commit)
+    if not files:
+        return
+    live = ws.read_json(ws.p("local", "live.json"), {})        # the hub's heartbeats: where each agent stands
+    title = (descriptor(ws, item_id) or {}).get("title", "")
+    for tid, r in sorted(st["tasks"].items()):
+        other = r.get("item")
+        if r.get("state") != "leased" or r.get("role") != "worker" or not other or other == item_id:
+            continue
+        beat = live.get(tid) or {}
+        theirs = list((descriptor(ws, other) or {}).get("scope") or []) \
+            + (beat.get("files") or [] if beat.get("lease") == r.get("lease") else [])
+        both = within(theirs, files)
+        if not both:
+            continue
+        more = f" and {len(both) - 12} more" if len(both) > 12 else ""
+        messages.append(ws, other, "hub", "landed-nearby",
+                        f"While you worked, {item_id} ({title}) landed on ham/main as {commit[:12]}, changing "
+                        f"{', '.join(both[:12])}{more}, which this task touches too. When you hand in, your change is "
+                        f"merged onto ham/main with it and the check runs there. `git show {commit[:12]}` shows it if "
+                        "your clone has it. Fit your change to those files as they now are before you hand in.", now)
+        ws.event("task_nearby", task=other, landed=item_id, commit=commit, files=both[:20])
 
 
 def batch(hub, jobs) -> dict | None:
     """A merge queue: several waiting changes, each with a check, merged one after another onto ham/main and
-    checked once, together. If every check passes on the result they all land at once. Returns {item: result}
-    for each item, or None when the combined check failed and they must be judged one at a time."""
+    checked once, together. If every check passes on the result they all land at once. If not, the batch is
+    halved, and each half checked on top of what passed before it, down to the change that broke it: one bad
+    change in eight costs about seven runs, not one per change and a combined run after each. Returns
+    {item: result}, or None when fewer than two changes merge or nothing could be run, for the ordinary path."""
     ws, root = hub.ws, hub.root
     main = rev(root, MAIN)
     index = ws.p("local", "index.board")
     index.parent.mkdir(parents=True, exist_ok=True)
-    tip, landed, out = main, [], {}
-    for item_id, item in jobs:
-        d = descriptor(ws, item_id)
-        cand, code, problems = merge(hub, item_id, item, d, tip, index)
-        if problems:
-            if code != item["base"]:
-                git(root, "update-ref", f"refs/heads/ham/try/{item_id}.{item['attempt']}", code)
-            out[item_id] = {"state": "open", "why": problems}
-            continue
-        tip = cand
-        landed.append((item_id, item, d, cand))
-    if len(landed) < 2:
-        return out if not landed else None             # one left: the ordinary path judges it
-    names = sorted({d["check"] for _, _, d, _ in landed})
-    together = [i for i, *_ in landed]
-    results = {name: hub.check_runner(hub, name, tip) for name in names}
-    if not all(r.get("ok") for r in results.values()):
-        return None                                     # find the one that broke it, one at a time
-    if git_rc(root, "update-ref", MAIN, tip, main)[0]:
-        return {}                                       # ham/main moved meanwhile: the next pass tries again
-    for item_id, item, d, cand in landed:
-        check = {**results[d["check"]], "together_with": [i for i in together if i != item_id]}
-        out[item_id] = {"state": "completed", "cand": cand, "main_at": main, "check": check, "landed": cand,
-                        "batch": together}
+    out = {}
+
+    def chain(group, base):         # each change merged onto the one before; what does not merge goes back
+        tip, merged = base, []
+        for item_id, item in group:
+            d = descriptor(ws, item_id)
+            cand, code, problems, why = merge(hub, item_id, item, d, tip, index)
+            if problems and why == "there" and tip != main:
+                continue                # it may be in an earlier change of this batch only: judged on its own later
+            if problems:
+                out[item_id] = unmerged(hub, item_id, item, code, problems, why, main)
+                continue
+            tip = cand
+            merged.append((item_id, item, d, cand))
+        return tip, merged
+
+    def run(tip, merged, known=None):   # each change answers to its own check
+        names = sorted({d["check"] for _, _, d, _ in merged})
+        if known and set(names) <= set(known):
+            return {n: known[n] for n in names}
+        return {n: hub.check_runner(hub, n, tip) for n in names}
+
+    def settle(group, base, known=None):
+        """What of `group` passes on top of `base`: (the new tip, [(item, d, cand, results)]). `known` is what a
+        run on exactly the tree this chain makes came to, when the caller has it."""
+        tip, merged = chain(group, base)
+        if not merged:
+            return base, []
+        results = run(tip, merged, known)
+        if all(r.get("ok") for r in results.values()):
+            return tip, [(i, d, c, results) for i, _, d, c in merged]
+        if len(merged) == 1:
+            item_id, item, d, cand = merged[0]
+            check = results[d["check"]]
+            if check.get("ok") is None:
+                return base, []         # nothing ran: judged on its own, and so reviewed
+            git(root, "update-ref", f"refs/heads/ham/try/{item_id}.{item['attempt']}", cand)
+            out[item_id] = {"state": "open", "check": check, "why": failed_check(d, check)}
+            return base, []
+        group = [(i, item) for i, item, _, _ in merged]
+        half = len(group) // 2
+        tip_a, good_a = settle(group[:half], base)
+        # When the first half passed whole, the second on top of it is the very tree that just failed.
+        tip_b, good_b = settle(group[half:], tip_a, results if len(good_a) == half else None)
+        return tip_b, good_a + good_b
+
+    tip, merged = chain(jobs, main)
+    if len(merged) < 2:
+        return out or None             # one left: the ordinary path judges it
+    first = run(tip, merged)
+    if any(r.get("ok") is None for r in first.values()):
+        return None                     # nothing ran (no sandbox): one at a time, each to a reviewer
+    tip, good = settle([(i, item) for i, item, _, _ in merged], main, first)
+    if good:
+        if not land(hub, {i: dict(jobs)[i] for i, *_ in good}, tip, main):
+            return {}                   # ham/main moved, or one of them was canceled: the next pass tries again
+        together = [i for i, *_ in good]
+        for item_id, d, cand, results in good:
+            check = {**results[d["check"]], "together_with": [i for i in together if i != item_id]}
+            out[item_id] = {"state": "completed", "cand": cand, "main_at": main, "check": check, "landed": cand,
+                            "batch": together}
     return out
 
 
@@ -1044,11 +1278,14 @@ def work(hub, now) -> bool:
                                                     if x["state"] in ("checking", "integrating")]
         if not waiting:
             break
-        queue = [(i, x) for i, x in waiting if x["state"] == "checking" and (descriptor(ws, i) or {}).get("check")
-                 and ws.cfg["board"]["review"] != "always"][:size]
+        # An accepted change waiting to land goes first: a batch landed ahead of it would send it round again.
+        first = next((w for w in waiting if w[1]["state"] == "integrating"), None)
+        queue = [] if first else [(i, x) for i, x in waiting if x["state"] == "checking" and not x.get("hot")
+                                  and (descriptor(ws, i) or {}).get("check") and ws.cfg["board"]["review"] != "always"
+                                  and (descriptor(ws, i) or {}).get("difficulty") != "hard"][:size]
         results = batch(hub, queue) if size > 1 and len(queue) > 1 else None
-        if results is None:                             # one at a time: the first waiting item
-            item_id, snap = waiting[0]
+        if results is None:                             # one at a time
+            item_id, snap = first or waiting[0]
             results, snaps = {item_id: judge(hub, item_id, snap)}, {item_id: snap}
         else:
             snaps = dict(queue)
@@ -1060,7 +1297,64 @@ def work(hub, now) -> bool:
                     return True
             save(ws, st)
         changed = True
-    return changed
+    return replay(hub, now) or changed
+
+
+# --------------------------------------------------------------------------- changes that meet
+
+_REPLAYED: dict = {}        # (commit, commit) -> the files they conflict in: a pair is merged once
+
+
+def conflicts(root, a, b) -> list:
+    """The files two commits conflict in when merged, without touching any tree: `git merge-tree`."""
+    key = (a, b) if a < b else (b, a)
+    if key not in _REPLAYED:
+        rc, out, _ = git_rc(root, "merge-tree", "--write-tree", "--name-only", "--no-messages", *key)
+        names = []
+        for ln in out.splitlines()[1:] if rc == 1 else []:
+            if not ln:
+                break
+            names.append(ln)
+        _REPLAYED[key] = sorted(set(names))
+        if len(_REPLAYED) > 4096:
+            _REPLAYED.pop(next(iter(_REPLAYED)))
+    return _REPLAYED[key]
+
+
+def replay(hub, now) -> bool:
+    """Merge every pair of changes waiting to land (in review, or accepted and waiting) with each other, and say
+    which will conflict: both threads hear of it, and the board shows it. Nothing is held back for it; whichever
+    lands second comes back to be fitted to the other, as it would have anyway, but its author and reviewer know
+    beforehand. Returns whether a new conflict was found."""
+    ws, root = hub.ws, hub.root
+    with ws.lock():
+        st = load(ws)
+        waiting = {i: x["cand"] for i, x in sorted(st["items"].items())
+                   if x["state"] in ("review", "integrating") and x.get("cand")}
+        before = st.get("clashes", {})
+    ids = list(waiting)[:30]
+    found = {f"{a}|{b}": files for n, a in enumerate(ids) for b in ids[n + 1:]
+             for files in [conflicts(root, waiting[a], waiting[b])] if files}
+    if found == before:
+        return False
+    with ws.lock():
+        st = load(ws)
+        now_cands = {i: x.get("cand") for i, x in st["items"].items() if x["state"] in ("review", "integrating")}
+        found = {k: v for k, v in found.items() if all(now_cands.get(i) == waiting[i] for i in k.split("|"))}
+        new = [k for k in found if k not in st.get("clashes", {})]
+        for key in new:
+            a, b = key.split("|")
+            files = ", ".join(found[key][:12])
+            for me, other in ((a, b), (b, a)):
+                title = (descriptor(ws, other) or {}).get("title", "")
+                messages.append(ws, me, "hub", "conflict",
+                                f"This change and {other}'s ({title}), both waiting to land, conflict in {files}. "
+                                "Neither is held back: whichever lands second comes back to its author to be fitted "
+                                "to the other.", now)
+            ws.event("task_clash", task=a, other=b, files=found[key][:20])
+        st["clashes"] = found
+        save(ws, st)
+    return bool(new)
 
 
 # --------------------------------------------------------------------------- views
@@ -1071,16 +1365,22 @@ def rows(ws, st) -> list:
     for item_id in sorted(st["items"]):
         item, d = st["items"][item_id], descriptor(ws, item_id) or {}
         holder = holders.get(item_id)
-        waits = [x for x in d.get("deps", []) if st["items"].get(x, {}).get("state") != "completed"]
+        waits = [x for x in d.get("deps", []) if st["items"].get(x, {}).get("state") != "completed"
+                 and x not in item.get("waived", [])]
         state = item["state"]
         if state == "open":
             state = "waiting on " + ", ".join(waits) if waits else "rework" if item["attempt"] and item["why"] else "open"
         if d.get("kind") in ("triage", "scout", "intake") and state == "completed":
             continue                                    # housekeeping: its result is the tasks it made
+        clash = sorted({o for k in st.get("clashes", {}) if item_id in k.split("|") for o in k.split("|")} - {item_id})
         out.append({"id": item_id, "kind": d.get("kind"), "title": d.get("title"), "state": state,
                     "attempt": item["attempt"], "by": item.get("by"), "holder": holder, "posted_by": d.get("posted_by"),
                     "check": (item.get("check") or {}).get("ok") if item.get("check") else None,
-                    "why": item.get("why", [])[:2]})
+                    "why": item.get("why", [])[:2], "difficulty": d.get("difficulty"), "hot": bool(item.get("hot")),
+                    "outside": item.get("outside", []), "conflicts_with": clash,
+                    "flags": "; ".join(f for f in (d.get("difficulty"),
+                                                   "hot code" if item.get("hot") and item["state"] != "completed" else "",
+                                                   "conflicts with " + ", ".join(clash) if clash else "") if f)})
     return out
 
 
@@ -1103,7 +1403,8 @@ def text(ws, st) -> str:
             if r["holder"] else r["state"]
         lines.append(f"  {r['id']} [{state}] {r['title']}"
                      + (f" (held by {r['holder']})" if r["holder"] else "")
-                     + (f" (done by {r['by']})" if r["state"] == "completed" and r["by"] else ""))
+                     + (f" (done by {r['by']})" if r["state"] == "completed" and r["by"] else "")
+                     + (f" ({r['flags']})" if r["flags"] else ""))
     phase = (ws.read_json(ws.p("state.json")) or {}).get("phase", "")
     for name in sorted({r["round"] for r in research}):
         mine = [r for r in research if r["round"] == name]

@@ -12,7 +12,10 @@ import shutil
 import subprocess
 import tempfile
 import threading
+import math
+import re
 import time
+import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -92,8 +95,8 @@ def status_html(hub) -> str:
         f"<p>Champion: <b>{esc(champ.get('score'))}</b> from {esc(champ.get('source'))}"
         f"{' by ' + esc(champ.get('node')) if champ.get('node') else ''}; baseline {esc(s['baseline'])}. "
         f"Ledger: {s['ledger']} verified entries.</p>",
-        "<h2>Board</h2><table>", head(["task", "kind", "state", "title", "held by", "done by", "attempt"]),
-        rows(s["board"], ["id", "kind", "state", "title", "holder", "by", "attempt"]), "</table>",
+        "<h2>Board</h2><table>", head(["task", "kind", "state", "title", "held by", "done by", "attempt", "notes"]),
+        rows(s["board"], ["id", "kind", "state", "title", "holder", "by", "attempt", "flags"]), "</table>",
         "<h2>Round tasks in this phase</h2><table>", head(["task", "role", "state", "node", "minutes left"]),
         rows(s["tasks"], ["id", "role", "state", "node", "minutes_left"]), "</table>",
         "<h2>Members</h2><table>",
@@ -111,9 +114,30 @@ def status_html(hub) -> str:
     return "".join(parts)
 
 
+TOKEN_SHAPE = re.compile(r"[A-Za-z0-9_.~-]{1,256}")
+
+
+def number(q, key, default, cast=int, lo=None, hi=None):
+    """A query value as a finite number, clamped to [lo, hi]; a bad one is the caller's error, not a hung thread
+    (`wait=nan` never reaches a deadline) or a dropped connection."""
+    raw = q.get(key, [None])[0]
+    try:
+        v = cast(raw) if raw not in (None, "") else default
+    except (TypeError, ValueError):
+        raise HamError(f"{key}={raw!r} is not a number") from None
+    if isinstance(v, float) and not math.isfinite(v):
+        raise HamError(f"{key}={raw!r} is not a number")
+    if lo is not None:
+        v = max(lo, v)
+    if hi is not None:
+        v = min(hi, v)
+    return v
+
+
 def make_handler(hub):
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
+        timeout = 120           # a silent or idle connection gives its thread back; long polls wait at most 55 s
 
         def log_message(self, *a):
             pass
@@ -121,6 +145,9 @@ def make_handler(hub):
         def reply(self, code, body, ctype="application/json"):
             data = body.encode() if isinstance(body, str) else json.dumps(body).encode()
             self.send_response(code)
+            if code >= 400:                 # a refused request may have left body unread: never parse it as the
+                self.close_connection = True    # next request on this connection
+                self.send_header("Connection", "close")
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
@@ -177,7 +204,7 @@ def make_handler(hub):
                 return self.reply(401, "<!doctype html><title>Hamstercule</title><p>This page is for members of "
                                        "the run. Open it once as <code>…/?token=YOUR_TOKEN</code>.</p>",
                                   "text/html; charset=utf-8")
-            if given:
+            if given and TOKEN_SHAPE.fullmatch(given) and hub.token_member(given)[0] is not None:
                 self.send_response(303)
                 self.send_header("Set-Cookie", f"ham_token={given}; HttpOnly; SameSite=Strict; Path=/")
                 self.send_header("Location", url.path or "/")
@@ -199,7 +226,12 @@ def make_handler(hub):
                     n += size
                     if n > limit:
                         raise HamError(f"a push is at most {limit // 1024 ** 2} MB")
-                    out.write(self.rfile.read(size))
+                    while size > 0:                 # in pieces: a chunk may claim to be gigabytes
+                        piece = self.rfile.read(min(size, 1 << 16))
+                        if not piece:
+                            raise HamError("the push ended in the middle of a chunk")
+                        out.write(piece)
+                        size -= len(piece)
                     self.rfile.readline()
             else:
                 left = int(self.headers.get("Content-Length") or 0)
@@ -282,7 +314,7 @@ def make_handler(hub):
                     return self.git(node)
                 if api == "/v1/published":       # long-poll: returns once generation `gen` can be fetched
                     q = parse_qs(url.query)
-                    want, wait = int(q.get("gen", ["0"])[0]), min(float(q.get("wait", ["25"])[0]), 55)
+                    want, wait = number(q, "gen", 0), number(q, "wait", 25.0, float, 0, 55)
                     with hub.published:
                         if hub.published_gen < want:
                             hub.published.wait_for(lambda: hub.published_gen >= want, timeout=wait)
@@ -291,7 +323,7 @@ def make_handler(hub):
                     return self.reply(200, status_json(hub))
                 if api == "/v1/events":          # the stream: returns the moment something concerns the caller
                     q = parse_qs(url.query)
-                    since, wait = int(q.get("since", ["-1"])[0]), min(float(q.get("wait", ["25"])[0]), 55)
+                    since, wait = number(q, "since", -1), number(q, "wait", 25.0, float, 0, 55)
                     kinds = set(q["kinds"][0].split(",")) if q.get("kinds") else None
                     deadline = time.time() + wait
                     while True:
@@ -305,7 +337,7 @@ def make_handler(hub):
                     q = parse_qs(url.query)
                     return self.reply(200, {"found": library.recall(
                         hub.ws, q.get("q", [""])[0], q.get("kind", [None])[0], q.get("where", [None])[0],
-                        min(int(q.get("n", ["10"])[0]), 50))})
+                        number(q, "n", 10, int, 1, 50))})
                 if api.startswith("/v1/library/"):
                     e = library.get(hub.ws, api.rsplit("/", 1)[1])
                     return self.reply(200, {**e, "text": library.body(hub.ws, e["id"])})
@@ -323,25 +355,38 @@ def make_handler(hub):
                     return self.wfile.write(data)
                 if api == "/v1/notes":
                     q = parse_qs(url.query)
-                    return self.reply(200, hub.notes(node, q.get("task", [""])[0], int(q.get("since", ["0"])[0])))
+                    return self.reply(200, hub.notes(node, q.get("task", [""])[0], number(q, "since", 0)))
                 if api == "/v1/tasks":           # long-poll: returns as soon as anything changes on the hub
                     q = parse_qs(url.query)
-                    seen, wait = int(q.get("since", ["-1"])[0]), min(float(q.get("wait", ["25"])[0]), 55)
+                    seen, wait = number(q, "since", -1), number(q, "wait", 25.0, float, 0, 55)
                     with hub.changed:
                         if hub.version == seen:
                             hub.changed.wait(wait)
                         version = hub.version
                     turn, now = hub.snapshot(), hub.clock()  # one shared read per change, for every waiter
-                    return self.reply(200, {
+                    mine = hub.owner(turn.team, node)       # open means a `want` would be granted it: the tests
+                    full = sum(1 for r in turn.tasks.values() if r["state"] == "leased"    # on_want applies, or an
+                               and hub.owner(turn.team, r["node"]) == mine) >= hub.cfg("max_leases")   # idle node
+                    return self.reply(200, {                                                # asks in a loop
                         "version": version, "status": turn.status(),
-                        "open": [t for t, r in turn.tasks.items() if r["state"] == "open"
-                                 and turn.open(r) and hub.eligible(turn.rounds, turn.team, node, t, r, now)],
+                        "open": [] if full else [t for t, r in turn.tasks.items() if r["state"] == "open"
+                                                 and turn.open(r) and hub.eligible(turn.rounds, turn.team, node, t, r, now)
+                                                 and not hub.clashes(turn, r)],
                         "mine": [t for t, r in turn.tasks.items() if r["state"] == "leased" and r["node"] == node]})
                 self.reply(404, {"error": "not found"})
             except HamError as e:
                 self.reply(400, {"error": str(e)})
+            except Exception as e:      # noqa: BLE001  answer, so the caller sees an error and not a hang-up
+                self.server_error(e)
 
         do_DELETE = do_GET
+
+        def server_error(self, e):
+            traceback.print_exc()
+            try:
+                self.reply(500, {"error": f"the hub failed on this request: {type(e).__name__}: {e}"})
+            except OSError:
+                self.close_connection = True
 
         def do_POST(self):
             try:
@@ -362,6 +407,8 @@ def make_handler(hub):
                                                          "machine with no Tailscale user gets a key from the hub's "
                                                          "owner instead (`ham hub key <person>`)"})
                     body = json.loads(self.rfile.read(size) or b"{}")
+                    if not isinstance(body, dict):
+                        return self.reply(400, {"error": "a login is a JSON object"})
                     try:
                         got = hub.enroll(body.get("password"), body.get("name"), body.get("owner"), body.get("roles"),
                                          login=self.caller_login(), invite=body.get("invite"))
@@ -399,10 +446,14 @@ def make_handler(hub):
                 if api != "/v1/envelope":
                     return self.reply(404, {"error": "not found"})
                 env = json.loads(raw)
+                if not isinstance(env, dict):
+                    return self.reply(400, {"error": "an envelope is a JSON object"})
                 env["node"] = node               # the token, not the body, says who is speaking
                 self.reply(200, hub.handle([env])[0])
             except (ValueError, HamError) as e:
                 self.reply(400, {"error": str(e)})
+            except Exception as e:      # noqa: BLE001
+                self.server_error(e)
     return Handler
 
 

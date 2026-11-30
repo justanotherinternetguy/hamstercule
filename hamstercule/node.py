@@ -11,6 +11,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import threading
 import time
@@ -68,7 +69,42 @@ class Refused(HamError):
     """The hub answered, and the answer was no."""
 
 
+# var/ is writable inside the sandbox, and the node works there from outside it: what an agent leaves at one of the
+# node's names (a link to ~/.bashrc, a pipe) must never be written through, emptied or waited on.
+def read_plain(path) -> str | None:
+    """The text of a plain file, or None when there is no plain file at path."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError:
+        return None
+    with os.fdopen(fd, "rb") as f:
+        return f.read().decode(errors="replace") if stat.S_ISREG(os.fstat(fd).st_mode) else None
+
+
+def clear(path):
+    """Take away whatever is at path, without following it anywhere."""
+    path = Path(path)
+    if path.is_dir() and not path.is_symlink():
+        shutil.rmtree(path, ignore_errors=True)
+    else:
+        with contextlib.suppress(FileNotFoundError):
+            path.unlink()
+
+
+def write_plain(path, text):
+    """Replace path with a new file: a new name renamed over the old, so it is never written through a link and
+    never left half written."""
+    path = Path(path)
+    tmp = path.with_name(path.name + ".tmp")
+    clear(tmp)
+    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), "w") as f:
+        f.write(text)
+    os.replace(tmp, path)
+
+
 class Node:
+    RETRY = 15                      # seconds a standing agent waits after a pass that went wrong
+
     def __init__(self, proj):
         self.proj = Path(proj).resolve()
         self.dir = self.proj / DIR
@@ -101,8 +137,10 @@ class Node:
             if str(who.get(k) or "").startswith("-"):
                 raise HamError(f"node.json: {k} is not a git remote")
         try:
-            now = json.loads((self.var / "state.json").read_text())
-        except (OSError, ValueError):
+            now = json.loads(read_plain(self.var / "state.json") or "")
+            if not isinstance(now, dict):
+                raise ValueError(now)
+        except ValueError:
             now = {k: who[k] for k in MUTABLE if k in who}      # a clone joined before the two were apart
         leases = now.get("leases") if isinstance(now.get("leases"), dict) else {}
         self.cfg = {**{k: v for k, v in who.items() if k not in MUTABLE},
@@ -111,17 +149,38 @@ class Node:
                                and HEX40.fullmatch(str(x.get("base") or "")) and isinstance(x.get("attempt"), int)}}
 
     def save(self):
-        tmp = self.var / "state.json.tmp"
-        tmp.write_text(json.dumps({k: self.cfg[k] for k in MUTABLE}, indent=1))
-        os.replace(tmp, self.var / "state.json")
+        write_plain(self.var / "state.json", json.dumps({k: self.cfg[k] for k in MUTABLE}, indent=1))
+
+    @contextlib.contextmanager
+    def locked(self):
+        """The node's lock. It is in var/ because the `ham` commands an agent runs in the sandbox take it too: so
+        it is opened without following a link and without emptying what it opens."""
+        path = self.var / ".lock"
+        for _ in range(3):
+            try:
+                fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+            except OSError:
+                fd = None
+            if fd is not None:
+                st = os.fstat(fd)
+                if stat.S_ISREG(st.st_mode) and st.st_nlink == 1:
+                    break
+                os.close(fd)
+            clear(path)
+        else:
+            raise HamError(f"cannot take the node's lock at {path}: something keeps replacing it")
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            yield
+        finally:
+            os.close(fd)
 
     @contextlib.contextmanager
     def edit(self):
         """Change the node's state under a lock, starting from what is on disk now. Several `ham` processes
         share it (a dispatcher asking for work while another submits), and a sequence number must never be used
         twice: the hub would answer the second envelope with the first one's reply."""
-        with open(self.var / ".lock", "w") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
+        with self.locked():
             self.load()
             yield self.cfg
             self.save()
@@ -177,15 +236,18 @@ class Node:
             if int(got.get("published") or 0) >= gen:
                 return
 
-    def materialise(self, dest, clean=False) -> Workspace:
-        """Unpack the hub's published workspace into dest/.hamstercule and open it."""
+    def materialise(self, dest, clean=False, tar=None) -> Workspace:
+        """Unpack the hub's published workspace into dest/.hamstercule and open it. `tar` is its archive, when
+        one caller unpacks it in several places."""
         dest = Path(dest)
         if clean:
-            shutil.rmtree(dest / WS, ignore_errors=True)
+            clear(dest / WS)
         dest.mkdir(parents=True, exist_ok=True)
-        tar = git(self.proj, "archive", "refs/ham/state", WS, binary=True)
-        subprocess.run(["tar", "-x", "-C", str(dest)], input=tar, check=True)
+        subprocess.run(["tar", "-x", "-C", str(dest)], input=tar or self.archive(), check=True)
         return Workspace(dest)
+
+    def archive(self) -> bytes:
+        return git(self.proj, "archive", "refs/ham/state", WS, binary=True)
 
     # ---- talking to the hub ------------------------------------------------
     def send(self, kind, body, wait=None) -> dict:
@@ -195,6 +257,10 @@ class Node:
         with self.edit() as cfg:
             cfg["seq"] += 1
             env = {"proto": PROTO, "node": cfg["name"], "seq": cfg["seq"], "type": kind, "body": body}
+            if kind in ("want", "beat"):    # where the node stands, not news: a hub back from an outage needs the
+                same = lambda x: x.get("type") == kind and (kind == "want" or       # latest of each, not hundreds
+                                                            (x.get("body") or {}).get("task") == body.get("task"))
+                cfg["outbox"] = [x for x in cfg["outbox"] if not same(x)]
             cfg["outbox"].append(env)
         reply = None
         for e in list(self.cfg["outbox"]):
@@ -222,7 +288,10 @@ class Node:
                 return json.loads(r.read() or b"{}")
         except urllib.error.HTTPError as e:
             with e:
-                raise Refused(f"hub answered {e.code}: {e.read().decode(errors='replace')[:300]}")
+                said = f"hub answered {e.code}: {e.read().decode(errors='replace')[:300]}"
+            if e.code >= 500:       # the proxy in front of a hub that is restarting, not the hub saying no: what
+                raise HamError(f"cannot reach the hub at {self.cfg['hub']}: {said}")    # was sent stays queued
+            raise Refused(said)
         except (urllib.error.URLError, OSError) as e:
             raise HamError(f"cannot reach the hub at {self.cfg['hub']}: {e}")
 
@@ -276,10 +345,13 @@ class Node:
             git(self.proj, "worktree", "remove", "--force", str(wt), check=False)
 
     def worktree(self, wt, base, links):
-        if Path(wt).exists() and not self.genuine(wt):      # something else is in the way: not git's, so not kept
-            shutil.rmtree(wt, ignore_errors=True)
-            git(self.proj, "worktree", "prune", check=False)
-        if not Path(wt).exists():
+        """A checkout of `base` at wt. One already there is kept only if it is git's and at that commit: a task
+        handed in from an older base would undo everything that landed since."""
+        wt = Path(wt)
+        git(self.proj, "worktree", "prune", check=False)        # one gone from disk but still registered blocks `add`
+        if (wt.exists() or wt.is_symlink()) and not (self.genuine(wt) and rev(wt, "HEAD") == rev(self.proj, base)):
+            self.discard(wt)
+        if not wt.exists():
             git(self.proj, "worktree", "add", "-q", "--detach", str(wt), base)
             for link in links:
                 src, dst = self.proj / link, Path(wt) / link
@@ -287,7 +359,24 @@ class Node:
                     dst.parent.mkdir(parents=True, exist_ok=True)
                     os.symlink(src, dst)
 
-    def draft_trees(self, ws, base, only=None):
+    def discard(self, wt):
+        """Remove a worktree and the drafts' checkouts inside it. An agent may have written anything there: no
+        link is followed, and only what is git's own is handed to git to remove."""
+        wt = Path(wt)
+        if wt.is_symlink() or wt.exists() and not wt.is_dir():
+            wt.unlink()
+        elif wt.exists():
+            trees = wt / WS / "trees"
+            if not (wt / WS).is_symlink() and not trees.is_symlink() and trees.is_dir():
+                for tree in sorted(trees.iterdir()):
+                    if self.genuine(tree):
+                        git(self.proj, "worktree", "remove", "--force", str(tree), check=False)
+            if self.genuine(wt):
+                git(self.proj, "worktree", "remove", "--force", str(wt), check=False)
+            shutil.rmtree(wt, ignore_errors=True)
+        git(self.proj, "worktree", "prune", check=False)
+
+    def draft_trees(self, ws, base, only=None, tar=None):
         """A task that reads several drafts starts from one commit, and a draft may have changed the project's
         code. Give each such draft a checkout of its own inside the task's worktree, and say so in an index the
         prompt is written from: otherwise a reader reports the draft's code as missing. With `only`, just the
@@ -307,7 +396,7 @@ class Node:
             name = ref.rsplit("/", 1)[1]
             tree = ws.p("trees", name)
             self.worktree(tree, sha, ws.cfg["round"]["link"])
-            self.materialise(tree)
+            self.materialise(tree, tar=tar)
             found[name] = {"commit": sha, "changed": [" ".join(c.split(None, 1)) for c in differs[:30]],
                            "more": max(0, len(differs) - 30)}
         if found:
@@ -330,38 +419,53 @@ class Node:
                     break
 
     def idle(self, seconds) -> bool:
-        """Wait for news from the hub. True when asking again is worth it: something is open for this node, the
-        run stopped, or the hub cannot say. Over HTTP a long-poll returns the moment something visible changes."""
+        """Wait for news from the hub, after asking for work and getting none. True when asking again is worth it:
+        something new is open for this node, the run stopped, or the hub cannot say. Over HTTP a long-poll returns
+        the moment something visible changes. Tasks the hub lists as open that were open the last time too are no
+        reason to ask again at once: the hub may not lease them to this node yet (a twin left for another owner,
+        an owner at its limit), and asking again would be refused again, many times a second."""
         try:
             now = self.http("GET", "/v1/tasks?wait=0")
-            if not now.get("open") and now.get("status") == "running":
+            listed = set(now.get("open") or [])
+            if listed <= getattr(self, "listed", set()) and now.get("status") == "running":
                 now = self.http("GET", f"/v1/tasks?since={now['version']}&wait={min(seconds, 25):.0f}")
+            self.listed = set(now.get("open") or [])
             return bool(now.get("open")) or now.get("status") != "running"
         except HamError:
             time.sleep(min(seconds, 20))    # the hub is restarting or out of reach: try again shortly
             return True
 
     def ask(self, n=1, skip=()) -> dict:
-        """One request for work. `skip` names tasks already being worked on in this process: their worktrees are
-        left alone."""
+        """One request for work: `n` is how many leases this node wants to hold in all, counting those it holds.
+        `skip` names tasks already being worked on in this process: their worktrees are left alone. A lease whose
+        worktree cannot be made is reported under `failed`, and the others go ahead."""
         reply = self.send("want", {"n": n})
         if not reply.get("ok"):
             raise HamError(reply.get("error", "the hub refused"))
         leases = {l["task"]: l for l in reply.get("leases", [])}
         with self.edit() as cfg:
             before, cfg["leases"] = cfg["leases"], leases
-        for t in before:
-            if t not in leases:
-                self.unlink(t)
         held = {t: (before.get(t) or {}).get("lease") == l["lease"] for t, l in leases.items()}
+        for t in before:
+            if not held.get(t):             # gone, or leased again from scratch: what was done under the old
+                self.unlink(t)              # lease is at an older base, and any agent at work on it is ended
+        tar = None
         if not all(held.values()):          # only a new lease needs the hub's state brought here
             self.sync(reply.get("gen", 0))
-            self.materialise(self.dir / "state", clean=True)
-        out = [self.prepare(l, held[t]) for t, l in leases.items() if t not in skip]
+            tar = self.archive()
+            self.materialise(self.dir / "state", clean=True, tar=tar)
+        out, failed = [], []
+        for t, l in leases.items():
+            if t in skip:
+                continue
+            try:
+                out.append(self.prepare(l, held[t], tar))
+            except Exception as e:          # one lease that cannot be set up here must not keep the others back
+                failed.append({"id": t, "error": f"{type(e).__name__}: {e}" if not isinstance(e, HamError) else str(e)})
         return {"tasks": out, "reason": reply.get("reason", ""), "status": reply.get("status"),
-                "unqualified": reply.get("qualified") is False}
+                "unqualified": reply.get("qualified") is False, **({"failed": failed} if failed else {})}
 
-    def prepare(self, lease, held=False) -> dict:
+    def prepare(self, lease, held=False, tar=None) -> dict:
         """The worktree and prompt of a lease. A lease this node already holds is left exactly as it is: an agent
         may be at work in it."""
         tid = lease["task"]
@@ -372,8 +476,9 @@ class Node:
             ws = Workspace(wt)
         else:
             ws0 = Workspace(self.dir / "state")
+            self.discard(wt)            # what an earlier lease left (its prompt, its drafts' trees) starts over
             self.worktree(wt, lease["base"], ws0.cfg["round"]["link"])
-            ws = self.materialise(wt)
+            ws = self.materialise(wt, tar=tar)
         task, st, rec = board.find(ws, tid)
         if task is None:
             raise HamError(f"{tid} is not a current task on the hub any more; release it with `ham work release {tid}`")
@@ -383,9 +488,10 @@ class Node:
                 self.notes(tid)
             elif task.role == "prover":             # the results its slot starts from, and no others
                 slot = task.ctx["slot"]
-                self.draft_trees(ws, lease["base"], {str(k).replace("/", "-") for k in [slot.get("base"), *slot.get("also", [])]})
+                self.draft_trees(ws, lease["base"], {str(k).replace("/", "-") for k in [slot.get("base"), *slot.get("also", [])]},
+                                 tar)
             elif task.role != "verifier":
-                self.draft_trees(ws, lease["base"])
+                self.draft_trees(ws, lease["base"], tar=tar)
             for out in task.outputs.values():       # git carries no empty directories: a fresh worktree lacks
                 out.parent.mkdir(parents=True, exist_ok=True)       # the ones the prompt names
             if task.ctx.get("slot"):
@@ -393,10 +499,12 @@ class Node:
                 (ws.abs(task.ctx["slot"]["dir"]) / "evidence").mkdir(parents=True, exist_ok=True)
             ws.write_text(path, self.prompt(ws, st, task, rec, rec.get("errors", [])))
         hint = ws.cfg["models"].get(task.role) or ws.cfg["models"].get("default") or {}
+        # How hard a board task is says how much thinking it gets: an easy one should not spend a hard one's usage.
+        effort = (ws.cfg["board"].get("effort") or {}).get(task.ctx.get("difficulty") or "") or hint.get("effort")
         return {"id": tid, "role": task.role, "attempt": lease["attempt"], "worktree": str(wt), "prompt_file": str(path),
-                "prompt": f"Read {path} and follow it exactly.", "model": hint.get("model"), "effort": hint.get("effort"),
+                "prompt": f"Read {path} and follow it exactly.", "model": hint.get("model"), "effort": effort,
                 **{k: v for k, v in hint.items() if k.endswith("_model")},
-                "until": lease["until"]}
+                "until": lease["until"], "lease": lease["lease"]}
 
     @staticmethod
     def prompt(ws, st, task, rec, errors) -> str:
@@ -416,7 +524,7 @@ class Node:
             raise HamError(f"{tid} is no longer a current task; release it")
         problems = task.problems(ws, st)
         if problems:        # the next agent to read the prompt file sees what was wrong
-            ws.write_text(ws.p("prompts", f"{tid}.md"), self.prompt(ws, st, task, rec, problems))
+            self.reprompt(ws, st, task, rec, problems)
             return {"ok": False, "error": "output is not valid yet", "problems": problems}
         idx = self.dir / f"index.{tid}"
         env = {"GIT_INDEX_FILE": str(idx), **IDENT}
@@ -450,10 +558,19 @@ class Node:
                                      "attempt": lease["attempt"]})
         if reply.get("ok") or "not leased" in reply.get("error", ""):
             self.drop(tid)
+        elif reply.get("problems"):     # the hub's own checks refused it, and the lease stands: an agent that
+            self.reprompt(ws, st, task, rec, reply["problems"])       # tries again is told why
         if reply.get("ok"):         # the hub has the commit: its ref on the remote has done its job
             git(wt if wt.exists() else self.proj, "push", "-q", self.push_remote(), f":{ref}", check=False, timeout=NET,
                 env=self.net())
         return {**reply, "sha": commit}
+
+    def reprompt(self, ws, st, task, rec, problems):
+        """Write the task's prompt again with what was wrong at the end. The worktree is the agent's to write:
+        nothing it left there is written through."""
+        d = ws.p("prompts")
+        if not (ws.dir.is_symlink() or d.is_symlink()) and d.is_dir():
+            write_plain(d / f"{task.id}.md", self.prompt(ws, st, task, rec, [str(p) for p in problems]))
 
     def release(self, tid):
         lease = self.cfg["leases"].get(tid)
@@ -469,11 +586,7 @@ class Node:
     def unlink(self, tid):
         if tid in self.stops:               # an agent still at work on it has nobody to hand it to: end it, so
             self.stops.pop(tid).set()       # its place goes to work that is wanted
-        wt = self.dir / "wt" / tid
-        for tree in sorted((wt / WS / "trees").glob("*")):      # the checkouts of other drafts go with it
-            if tree.is_dir():
-                git(self.proj, "worktree", "remove", "--force", str(tree), check=False)
-        git(self.proj, "worktree", "remove", "--force", str(wt), check=False)
+        self.discard(self.dir / "wt" / tid)     # the checkouts of other drafts go with it
         (self.var / f"hook.{tid}").unlink(missing_ok=True)
 
     def serve(self, parallel=2, agent=None, out=print, stop=None, idle=None, pool=None) -> int:
@@ -494,8 +607,9 @@ class Node:
                         out(f"{t['id']} handed back: this node is stopping")    # is unfinished; the task is free
                         self.release(t["id"])
                         return
-                    if t["id"] not in self.cfg["leases"]:       # the hub gave up on it while the agent worked
-                        out(f"{t['id']} is no longer this node's: its agent was stopped")
+                    held = self.cfg["leases"].get(t["id"])
+                    if held is None or "lease" in t and held.get("lease") != t["lease"]:   # the hub gave up on it
+                        out(f"{t['id']} is no longer this node's: its agent was stopped")   # while the agent worked
                         return
                     limited = getattr(ran, "limited", None)
                     if limited:         # nothing it did counts, and the next task would fail the same way: hand
@@ -505,7 +619,7 @@ class Node:
                             f"{limited['say']}")
                         self.release(t["id"])
                         return
-                    res = self.submit(t["id"])      # on invalid output it appends the problems to the prompt file
+                    res = self.submit(t["id"])      # a refusal's problems go to the end of the prompt file
                     if res.get("ok") or not res.get("problems") or attempt == 2:
                         break
                 if res.get("ok"):
@@ -527,46 +641,56 @@ class Node:
                     done[0] += 1
 
         beat_at, quiet_since = 0.0, time.time()
-        while not stop.is_set() and not getattr(self, "closing", False):
-            with guard:
-                busy = set(running)
-            try:
-                if busy and time.time() - beat_at >= self.beat_every:
-                    for tid, reply in self.beat().items():
-                        if "no such lease" in str(reply.get("error", "")):      # failed, expired or re-issued
-                            self.drop(tid)
-                    beat_at = time.time()
-                if len(busy) >= parallel or pool.room() <= 0:
-                    stop.wait(2 if len(busy) >= parallel else 0.3)      # other projects free slots any moment
-                    continue
-                pause = max(self.paused, pool.paused)
-                if time.time() < pause:             # out of usage: take nothing until the account resets
-                    stop.wait(min(60, pause - time.time()))
-                    continue
-                got = self.ask(min(parallel - len(busy), pool.room()), skip=busy)
-                fresh = [t for t in got["tasks"] if t["id"] not in busy]
-            except HamError as e:
-                out(f"hub out of reach ({e}); trying again")
-                stop.wait(15)
-                continue
-            for t in list(fresh):
-                if not pool.take():                 # another project took the last slot meanwhile: hand it on
-                    self.release(t["id"])
-                    fresh.remove(t)
-                    continue
-                th = threading.Thread(target=work, args=(t,), daemon=True)
+        try:
+            while not stop.is_set() and not getattr(self, "closing", False):
                 with guard:
-                    running[t["id"]] = th
-                out(f"{t['id']} ({t['role']}) started in {t['worktree']}")
-                th.start()
-            if fresh or busy:
-                quiet_since = time.time()
-            elif idle is not None and time.time() - quiet_since >= idle:
-                break
-            if not fresh:                           # nothing new: wait until the hub says something opened
-                self.idle(20 if idle is None else max(0.0, min(20, idle)))
-        if running:                                 # stopped with agents at work: end them, hand their tasks back
-            self.shutdown()
+                    busy = set(running)
+                try:
+                    if busy and time.time() - beat_at >= self.beat_every:
+                        replies = self.beat()
+                        for tid, reply in replies.items():
+                            if "no such lease" in str(reply.get("error", "")):      # failed, expired or re-issued
+                                self.drop(tid)
+                        every = [r["every"] for r in replies.values() if isinstance(r, dict) and r.get("every")]
+                        self.beat_every = min(every) if every else self.beat_every   # as often as the hub asks
+                        beat_at = time.time()                                        # (`team.beat_minutes`)
+                    if len(busy) >= parallel or pool.room() <= 0:
+                        stop.wait(2 if len(busy) >= parallel else 0.3)      # other projects free slots any moment
+                        continue
+                    pause = max(self.paused, pool.paused)
+                    if time.time() < pause:             # out of usage: take nothing until the account resets
+                        stop.wait(min(60, pause - time.time()))
+                        continue
+                    # the hub counts what it hands out against the leases held: the ones at work, and the room left
+                    got = self.ask(len(busy) + min(parallel - len(busy), pool.room()), skip=busy)
+                    for f in got.get("failed", []):
+                        out(f"{f['id']} could not be set up here: {f['error']}")
+                    fresh = [t for t in got["tasks"] if t["id"] not in busy]
+                    for t in list(fresh):
+                        if not pool.take():                 # another project took the last slot meanwhile: hand
+                            self.release(t["id"])           # it on
+                            fresh.remove(t)
+                            continue
+                        th = threading.Thread(target=work, args=(t,), daemon=True)
+                        with guard:
+                            running[t["id"]] = th
+                        out(f"{t['id']} ({t['role']}) started in {t['worktree']}")
+                        th.start()
+                    if fresh or busy:
+                        quiet_since = time.time()
+                    elif idle is not None and time.time() - quiet_since >= idle:
+                        break
+                    if not fresh:                           # nothing new: wait until the hub says something opened
+                        self.idle(20 if idle is None else max(0.0, min(20, idle)))
+                except HamError as e:
+                    out(f"hub out of reach ({e}); trying again")
+                    stop.wait(self.RETRY)
+                except Exception as e:      # a full disk, a git that failed: the agents at work are still this
+                    out(f"this node's loop failed: {type(e).__name__}: {e}; trying again")  # node's to look after
+                    stop.wait(self.RETRY)
+        finally:
+            if running:                             # stopped with agents at work: end them, hand their tasks back
+                self.shutdown()
         return done[0]
 
     def shutdown(self, wait=30):
@@ -592,7 +716,7 @@ class Node:
         """Set how this node's headless agents run. Returns a warning when they could not run a command."""
         if sandbox:
             from .render import HERE
-            drive.sandbox(self.proj)            # fails here, with the reason, when bubblewrap is missing
+            drive.sandbox(self.proj, h=self.harness)    # fails here, with the reason, when bubblewrap is missing
             self.box = {"read": [self.proj, HERE.parent, *read], "write": [self.var]}
             return None
         return drive.unattended_warning(Workspace(self.dir / "state"), self.harness)
@@ -616,19 +740,35 @@ class Node:
                 f = self.dir / "wt" / t / WS / "progress.md"        # the agent's file: never followed out of
                 inside = (self.dir / "wt" / t).resolve() in f.resolve().parents     # its worktree by a link
                 said = " ".join(f.read_text().split())[:300] if inside and f.is_file() and not f.is_symlink() else ""
-            out[t] = self.send("beat", {"task": t, "lease": lease["lease"], "note": said}, wait)
+            out[t] = self.send("beat", {"task": t, "lease": lease["lease"], "note": said,
+                                        "files": self.touched(t, lease)}, wait)
         return out
+
+    def touched(self, tid, lease) -> list:
+        """The repository files an agent has changed in its worktree so far, committed or not, the workspace
+        left out: the hub tells it when another change lands on them, and tells two agents changing the same
+        file about each other."""
+        wt = self.dir / "wt" / tid
+        if not lease.get("base") or not (wt / ".git").exists():
+            return []
+        safe = ("-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false")    # nothing the worktree configures
+        names = git(wt, *safe, "diff", "-z", "--no-ext-diff", "--name-only", "--no-renames", lease["base"], check=False, timeout=30) \
+            + "\0" + git(wt, *safe, "ls-files", "-z", "--others", "--exclude-standard", check=False, timeout=30)
+        return sorted({n for n in names.split("\0") if n and n != WS and not n.startswith(WS + "/")})[:200]
 
     # ---- hearing from the hub ----------------------------------------------
     def cursor(self, key, value=None, default=0):
         """Where this node has read up to: the event stream (`watch`, `inbox`) and each task's notes."""
         path = self.var / "cursors.json"
-        with open(self.var / ".lock", "w") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
-            cur = json.loads(path.read_text()) if path.exists() else {}
+        with self.locked():
+            try:
+                cur = json.loads(read_plain(path) or "{}")
+            except ValueError:
+                cur = None
+            cur = cur if isinstance(cur, dict) else {}      # unreadable: start again from where listening starts
             if value is not None:
                 cur[key] = value
-                path.write_text(json.dumps(cur))
+                write_plain(path, json.dumps(cur))
             return cur.get(key, default)
 
     def events(self, wait=0, key="watch", kinds=None, peek=False, start=-1) -> list:
@@ -733,9 +873,9 @@ class Node:
             self.drop(tid)
         return reply
 
-    def post(self, title, body="", kind="do", check=None, deps=(), scope=()) -> dict:
+    def post(self, title, body="", kind="do", check=None, deps=(), scope=(), difficulty=None) -> dict:
         return self.send("post", {"title": title, "body": body, "kind": kind, "check": check, "deps": list(deps),
-                                  "scope": list(scope)})
+                                  "scope": list(scope), **({"difficulty": difficulty} if difficulty else {})})
 
 
 

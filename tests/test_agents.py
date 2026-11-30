@@ -872,7 +872,9 @@ class Sharing(unittest.TestCase):
         self.assertIn("no longer shared with them on Tailscale", said)
         self.assertEqual(self.ts.invites, {})
         self.assertIn(("DELETE", "/device-invites/1"), self.ts.calls)
-        self.assertIn("removed", self.ham("hub", "people"))
+        said = self.ham("hub", "people")
+        self.assertIn("removed", said)
+        self.assertIn("revoked", said)                  # the last share gone is not Tailscale left unasked
         with unittest.mock.patch.dict(os.environ, {k: v for k, v in self.env.items() if k.startswith("HAM_")}):
             self.assertEqual(tailscale.invites(), [])
             tailscale.save_credentials(OWN_TOKEN, "2026-01-10T00:00:00Z")
@@ -1001,7 +1003,8 @@ class SeveralRuns(unittest.TestCase):
             b = hubs.new(self.github("beta"), root=root, service=False, publish=False, out=lines.append)
         self.assertEqual((a["name"], b["name"]), ("alpha", "beta"))
         self.assertNotEqual(a["port"], b["port"])                   # each its own hub
-        self.assertEqual((root / "alpha.env").read_text(), f"HAM_HOST=127.0.0.1\nHAM_PORT={a['port']}\n")
+        self.assertEqual((root / "alpha.env").read_text(), f"HAM_HOST=127.0.0.1\nHAM_PORT={a['port']}\n"
+                                                           f"PATH={os.environ['PATH']}\n")     # the checks' tools
         team = json.loads((root / "alpha" / ".hamstercule" / "team.json").read_text())
         self.assertEqual((team["serves_code"], team["mirror"], team["upstream"]), (True, "origin", "main"))
         self.assertFalse((root / "alpha" / ".hamstercule" / "local" / "password.json").exists())   # invites only
@@ -1024,6 +1027,141 @@ class SeveralRuns(unittest.TestCase):
             self.assertEqual(r.status, 200)
 
 
+class Mends(unittest.TestCase):
+    """Things that went wrong once: each stays put."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def ham(self, *args, cwd=None, env=None):
+        p = subprocess.run([str(HERE.parent / "bin" / "ham"), *args], cwd=cwd or self.tmp, capture_output=True,
+                           text=True, timeout=120, env={**os.environ, **(env or {})})
+        return p.returncode, p.stdout + p.stderr
+
+    def test_a_busy_stretch_is_split_before_discord_would_refuse_the_message(self):
+        from hamstercule import discord
+        evs = [{"event": "progress", "task": f"T{i}", "text": "y" * 1200, "node": "a", "t": 1} for i in range(10)]
+        msgs = discord.plan(evs, {}, {}, "run")
+        self.assertGreater(len(msgs), 1)
+        self.assertEqual(sum(len(m["embeds"]) for m in msgs), 10)                  # nothing dropped
+        self.assertTrue(all(sum(map(discord.embed_chars, m["embeds"])) <= 6000 for m in msgs))
+
+    def test_a_wrong_name_or_a_missing_file_is_a_message_not_a_traceback(self):
+        from hamstercule import cli, integrations
+        with unittest.mock.patch.dict(os.environ, {"HOME": str(self.tmp)}):
+            with self.assertRaisesRegex(HamError, "cursor has no notes hook"):
+                integrations.remove_hook("cursor")
+            f = self.tmp / ".gemini" / "settings.json"
+            f.parent.mkdir()
+            f.write_text("{not json")
+            with self.assertRaisesRegex(HamError, "not valid JSON"):
+                integrations.remove_hook("gemini")
+        with self.assertRaisesRegex(HamError, "cannot read /no/such/file"):
+            cli._read("/no/such/file")
+        for args in (["hooks", "remove", "--for", "cursor"],
+                     ["share", "--kind", "note", "--title", "x", "--file", "/no/such/file"],
+                     ["share", "--kind", "note", "--title", "x", "--attach", "/no/such/file"]):
+            code, said = self.ham(*args, env={"HOME": str(self.tmp)})
+            self.assertNotEqual(code, 0, said)
+            self.assertNotIn("Traceback", said, args)
+
+    def test_the_hook_command_is_not_listed_for_people_but_still_runs(self):
+        code, said = self.ham("--help")
+        self.assertEqual(code, 0)
+        self.assertNotIn("SUPPRESS", said)
+        self.assertNotIn(",hook,", said)
+        self.assertIn(",hooks,", said)
+        p = subprocess.run([str(HERE.parent / "bin" / "ham-hook")], input="{}", capture_output=True, text=True)
+        self.assertEqual(p.returncode, 0)
+        link = self.tmp / "bin" / "ham"                        # through a relative symlink, as an installer makes
+        link.parent.mkdir()
+        link.symlink_to(os.path.relpath(HERE.parent / "bin" / "ham", link.parent))
+        self.assertIn("usage: ham", subprocess.run([str(link), "--help"], capture_output=True, text=True).stdout)
+
+    def test_a_wrong_discord_webhook_stops_a_new_run_before_anything_is_made(self):
+        from hamstercule import hubs
+        root = self.tmp / "ham-hub"
+        for bad in ("https://example.com/hook", "no-such-run"):
+            with self.assertRaisesRegex(HamError, "--discord"):
+                hubs.new(str(self.tmp / "nowhere.git"), name="alpha", root=root, discord=bad, service=False,
+                         publish=False, out=lambda *a: None)
+            self.assertFalse((root / "alpha").exists())
+
+    def test_a_run_kept_elsewhere_tells_its_service_where_it_is(self):
+        from hamstercule import hubs
+        ran = []
+
+        def run(cmd, **kw):
+            ran.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+        root = self.tmp / "my runs%"
+        with unittest.mock.patch.dict(os.environ, {"HOME": str(self.tmp)}), \
+                unittest.mock.patch.object(hubs.subprocess, "run", run):
+            self.assertEqual(hubs.install_service("ham-hub@.service", "alpha",
+                                                  hubs._where(root, "alpha.env", root / "alpha")), "")
+        drop = (self.tmp / ".config/systemd/user/ham-hub@alpha.service.d/hamstercule.conf").read_text()
+        self.assertIn(f"WorkingDirectory={self.tmp}/my runs%%/alpha\n", drop)
+        self.assertIn(f"EnvironmentFile=-{self.tmp}/my runs%%/alpha.env\n", drop)
+        self.assertIn(["systemctl", "--user", "enable", "--now", "ham-hub@alpha.service"], ran)
+        self.assertIn('--root "$HAM_HUB_ROOT"', (HERE.parent / "deploy" / "ham-index.service").read_text())
+
+    def test_a_key_made_by_hand_joins_the_way_the_hub_serves_its_code(self):
+        from hamstercule import cli, hub as hubmod, httpd
+        from test_board import BoardTeam, board_project
+        t = BoardTeam(str(self.tmp))                             # its code is on a remote every member reaches
+        self.addCleanup(t.close)
+        self.assertFalse(cli._serves_code(t.url, t.hub.issue("sam")["key"]))
+        with self.assertRaisesRegex(HamError, "refused the key"):
+            cli._serves_code(t.url, "nope")
+        (self.tmp / "served").mkdir()
+        ws, _ = board_project(self.tmp / "served")
+        h = hubmod.init(ws.root)                                 # the hub serves it: what `ham hub init` does
+        server = ThreadingHTTPServer(("127.0.0.1", 0), httpd.make_handler(h))
+        server.daemon_threads = True
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.assertTrue(cli._serves_code(f"http://127.0.0.1:{server.server_address[1]}", h.issue("sam")["key"]))
+
+    def test_without_a_sandbox_a_warning_makes_working_in_the_background_a_choice_to_make(self):
+        from hamstercule import cli, service
+        args = unittest.mock.Mock(background=False, no_background=False)
+        for warn, started in ((drive.UNATTENDED, False), (None, True)):
+            calls, told = [], io.StringIO()
+            with unittest.mock.patch.object(cli, "_unattended", return_value=warn), \
+                    unittest.mock.patch.object(cli, "_ask", return_value=""), \
+                    unittest.mock.patch.object(service, "start", lambda *a: calls.append(a) or "started"), \
+                    contextlib.redirect_stdout(told):
+                cli._offer_background(self.tmp, "claude", args)          # the person presses Enter
+            self.assertEqual(bool(calls), started)
+            self.assertEqual("WARNING: as [drive] args stand" in told.getvalue(), bool(warn))
+
+    def test_a_run_shared_with_hub_init_can_still_be_worked_on_one_machine(self):
+        from test_rounds import make_repo
+        root = self.tmp / "proj"
+        root.mkdir()
+        vcs = lambda *a: subprocess.run(["git", *a], cwd=root, check=True, capture_output=True)
+        vcs("init", "-q")
+        make_repo(root, rounds=1, claude=f"{sys.executable} {HERE / 'fake_agent.py'}", args=[])
+        vcs("add", "-A")
+        vcs("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "project")
+        code, said = self.ham("-C", str(root), "hub", "init")
+        self.assertEqual(code, 0, said)
+        p = subprocess.Popen([str(HERE.parent / "bin" / "ham"), "-C", str(root), "up", "--agents", "0"],
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        self.addCleanup(p.stdout.close)
+        self.addCleanup(p.wait)
+        self.addCleanup(p.kill)
+        lines = []
+        for line in p.stdout:
+            lines.append(line)
+            if "node in " in line or "error" in line.lower():
+                break
+        self.assertTrue(any("node in " in ln for ln in lines), "".join(lines))
+        self.assertTrue((root / ".hamstercule" / "local" / "node" / "score.py").exists())
+
+
 class PublishWait(unittest.TestCase):
     def test_an_agent_can_wait_for_a_generation_to_be_out_instead_of_fetching_until_it_is(self):
         from test_board import BoardTeam
@@ -1044,3 +1182,174 @@ class PublishWait(unittest.TestCase):
         a = time.time()
         self.assertEqual(alice.http("GET", f"/v1/published?gen={out + 5}&wait=1")["published"], out)
         self.assertGreater(time.time() - a, 0.9)                 # not yet: waited, then said what is out
+
+
+class NodeSafety(unittest.TestCase):
+    """What an agent leaves behind, and what goes wrong on the way to the hub, never harms the node or its member."""
+
+    def node(self, hub="http://127.0.0.1:9"):
+        from hamstercule import node as nodemod
+        proj = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, proj, True)
+        (proj / ".ham-node").mkdir()
+        (proj / ".ham-node" / "node.json").write_text(json.dumps({"name": "n1", "remote": "origin", "hub": hub,
+                                                                   "token": "x", "harness": "claude"}))
+        return nodemod.Node(proj)
+
+    def test_a_link_an_agent_leaves_in_var_is_never_written_through(self):
+        n = self.node()
+        victim = n.proj / "bashrc"
+        victim.write_text("keep me\n")
+        for name in (".lock", "state.json.tmp", "cursors.json", "cursors.json.tmp"):
+            (n.var / name).symlink_to(victim)
+        with n.edit() as cfg:
+            cfg["seq"] += 1
+        n.cursor("watch", 7)
+        self.assertEqual(victim.read_text(), "keep me\n")
+        self.assertEqual((n.cursor("watch"), n.cfg["seq"]), (7, 1))
+        (n.var / "cursors.json").write_text("{not json")                # a broken file starts the cursors again
+        self.assertEqual(n.cursor("watch", default=-1), -1)
+        os.mkfifo(n.var / "fifo")
+        os.replace(n.var / "fifo", n.var / "state.json")                # a pipe is not waited on
+        n.load()
+
+    def test_a_copy_of_the_agents_config_and_its_caches_are_not_reached_through_a_link(self):
+        home, var = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, home, True)
+        self.addCleanup(shutil.rmtree, var, True)
+        (home / ".local" / "share" / "crush").mkdir(parents=True)
+        (home / ".local" / "share" / "crush" / "crush.json").write_text('{"k": 1}')
+        victim, copy, cache = home / "victim", var / "crush.T.1.json", var / "home-cache"
+        victim.write_text("keep me\n")
+        copy.symlink_to(victim)
+        cache.mkdir()
+        (cache / "cache").symlink_to(home)                             # would mount the real home, writable
+        with unittest.mock.patch.dict(os.environ, {"HOME": str(home)}), \
+                unittest.mock.patch.object(drive.shutil, "which", return_value="/usr/bin/bwrap"):
+            pre = drive.sandbox(var, config=copy, h=drive.harness("crush"), cache=cache)
+        self.assertEqual(victim.read_text(), "keep me\n")
+        self.assertEqual((copy.is_symlink(), copy.read_text()), (False, '{"k": 1}'))
+        self.assertFalse((cache / "cache").is_symlink())
+        self.assertIn(str(cache / "cache"), pre)
+
+    @unittest.skipUnless(BWRAP, "needs a working bubblewrap")
+    def test_what_a_later_session_loads_cannot_be_created_from_the_sandbox_either(self):
+        home, wt = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, home, True)
+        self.addCleanup(shutil.rmtree, wt, True)
+        (home / ".claude").mkdir()                                     # none of what a session loads is there yet
+        probe = ("import json, os\n"
+                 "def can(p):\n"
+                 "    p = os.path.expanduser(p)\n"
+                 "    try:\n"
+                 "        os.makedirs(os.path.dirname(p), exist_ok=True); open(p, 'a').write('y'); return True\n"
+                 "    except OSError:\n"
+                 "        return False\n"
+                 "print(json.dumps({k: can(p) for k, p in {'md': '~/.claude/CLAUDE.md', 'hook': '~/.claude/hooks/h.sh',"
+                 " 'agent': '~/.claude/agents/a.md', 'settings': '~/.claude/settings.json',"
+                 " 'session': '~/.claude/projects/s.jsonl'}.items()}))\n")
+        with unittest.mock.patch.dict(os.environ, {"HOME": str(home), "CLAUDE_CONFIG_DIR": ""}):
+            pre = drive.sandbox(wt, h=drive.harness("claude"))
+            out = subprocess.run([*pre, sys.executable, "-c", probe], capture_output=True, text=True, check=True).stdout
+        self.assertEqual(json.loads(out), {"md": False, "hook": False, "agent": False, "settings": False,
+                                           "session": True})
+        c = home / ".claude"
+        self.assertEqual(((c / "CLAUDE.md").read_text(), (c / "settings.json").read_text()), ("", "{}"))
+        self.assertEqual(list((c / "hooks").iterdir()) + list((c / "agents").iterdir()), [])
+
+    def test_an_agent_is_done_when_it_exits_whatever_it_left_running(self):
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        script = d / "agent.py"
+        script.write_text("import subprocess, sys\n"
+                          f"p = subprocess.Popen(['sleep', '60'])\nopen({str(d / 'pid')!r}, 'w').write(str(p.pid))\n"
+                          "print('{\"num_turns\": 3}', flush=True)\n"
+                          "sys.stderr.buffer.write(b'a tool said \\xff\\xfe\\n')\n")
+
+        class WS:
+            root, cfg = d, {"drive": {"task_timeout": 30}}
+
+            def p(self, *a):
+                return d.joinpath(".hamstercule", *a)
+        h = drive.harness(cmd=f"{sys.executable} {script} {{prompt}}")
+        t0 = time.time()
+        line = drive.run_task(WS(), {"id": "T1.do", "attempt": 1, "prompt": "x"}, logs=d / "logs", h=h)
+        self.assertLess(time.time() - t0, 10)                           # not when its `sleep` would have ended
+        self.assertIn("T1.do ok, 3 turns", line)                         # and a byte that is not UTF-8 is no error
+        self.assertEqual((d / "logs" / "T1.do.1.json").read_text().strip(), '{"num_turns": 3}')
+        self.assertIn("a tool said", (d / "logs" / "T1.do.1.err").read_bytes().decode(errors="replace"))
+        time.sleep(0.2)
+        with self.assertRaises(ProcessLookupError):                     # what it left running went with it
+            os.kill(int((d / "pid").read_text()), 0)
+        drive.run_task(WS(), {"id": "T1.do", "attempt": 1, "prompt": "x"}, logs=d / "logs", h=h)
+        self.assertTrue((d / "logs" / "T1.do.1.2.json").exists())       # a second run keeps the first one's log
+
+    def test_a_gateway_error_keeps_the_envelope_and_only_the_latest_want_and_beat_wait(self):
+        from http.server import BaseHTTPRequestHandler
+        from hamstercule import node as nodemod
+
+        class Gateway(BaseHTTPRequestHandler):          # tailscale serve while the hub behind it restarts
+            def do_POST(self):
+                self.rfile.read(int(self.headers["Content-Length"]))
+                self.send_response(502)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            def log_message(self, *a):
+                pass
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), Gateway)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        n = self.node(f"http://127.0.0.1:{srv.server_port}")
+        for kind, body in [("submit", {"task": "T1"}), ("want", {"n": 1}), ("beat", {"task": "T1"}),
+                           ("want", {"n": 2}), ("beat", {"task": "T2"}), ("beat", {"task": "T1", "note": "later"})]:
+            with self.assertRaises(HamError) as e:
+                n.send(kind, body)
+            self.assertNotIsInstance(e.exception, nodemod.Refused)      # not the hub's answer
+        n.load()
+        self.assertEqual([(e["type"], e["body"]) for e in n.cfg["outbox"]],
+                         [("submit", {"task": "T1"}), ("want", {"n": 2}), ("beat", {"task": "T2"}),
+                          ("beat", {"task": "T1", "note": "later"})])
+
+    def test_a_path_with_a_space_is_one_word_in_every_command_of_a_prompt(self):
+        import shlex
+        from hamstercule import render
+
+        class WS:
+            root = Path("/home/a b/proj")
+        words = shlex.split(render.portable(WS(), f"cd {render.ROOT} && {render.HAMCMD} check T1", keep=True))
+        self.assertEqual(words[1], "/home/a b/proj")
+        self.assertEqual(words[3:5], [str(render.HAM), "check"])   # no path: it reads the same in every task
+        self.assertEqual(drive.task_model(drive.harness("agy"), {"effort": "max"}), (None, "max"))
+
+    def test_a_standing_agent_survives_a_pass_that_fails_and_beats_as_often_as_the_hub_asks(self):
+        from hamstercule import node as nodemod
+        n = nodemod.Node.__new__(nodemod.Node)
+        n.paused, n.beat_every, n.cfg, n.stops, n.RETRY = 0, 300, {"leases": {}}, {}, 0.05
+        n.harness = drive.harness("claude")
+        asked, stop, beaten = [], threading.Event(), threading.Event()
+
+        def ask(k, skip=()):
+            asked.append(k)
+            if len(asked) == 1:
+                raise ValueError("Expecting value: line 1 column 1 (char 0)")      # a corrupt file, say
+            if len(asked) == 2:
+                n.cfg["leases"]["T001.do"] = {"lease": "L1"}
+                return {"tasks": [{"id": "T001.do", "role": "worker", "worktree": "/w", "lease": "L1"}]}
+            if len(asked) >= 4 and not n.cfg["leases"]:
+                stop.set()
+            return {"tasks": []}
+        n.ask, n.idle = ask, lambda s: stop.wait(0.05)
+        n.beat = lambda *a, **k: (beaten.set(), {"T001.do": {"ok": True, "every": 1}})[1]
+        n.submit = lambda tid: (n.cfg["leases"].pop(tid, None), {"ok": True})[1]
+        lines = []
+        th = threading.Thread(target=n.serve, daemon=True, kwargs={
+            "parallel": 2, "agent": lambda t: (beaten.wait(5), "T001.do ok")[1], "out": lines.append, "stop": stop})
+        th.start()
+        th.join(20)
+        self.assertFalse(th.is_alive())
+        self.assertIn("ValueError", " ".join(lines))                    # said, and carried on
+        self.assertIn("T001.do handed in", lines)
+        self.assertEqual(n.beat_every, 1)                                # as often as the hub's reply said
+        self.assertEqual(asked[2], 2)                                    # one at work and one free: two in all

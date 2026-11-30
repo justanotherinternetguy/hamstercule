@@ -1,12 +1,15 @@
 """Headless agents: one task, one agent process (Claude Code, Codex, Antigravity, Gemini CLI, OpenCode or a
 command of the member's own), optionally inside a sandbox.
 
-Every task is the same short prompt, "Read <file> and follow it exactly.", so an agent program needs only three
+Every task is one prompt file. A known agent program is given the file's text itself, which opens with the same
+words for every task so that a provider's prompt cache can reuse them; a command of the member's own is given
+"Read <file> and follow it exactly." So an agent program needs only three
 things to take part: a way to be given that prompt and run to the end without a person, a way to run commands
 (the evaluator, `ham check`), and nothing else. What differs between programs is how to ask for that: the flags,
 where each keeps its login, and what it reports when it is done. That is all this module knows about them."""
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -94,7 +97,7 @@ HARNESSES = {h.name: h for h in (
             guarded=("config", "AGENTS.md", "GEMINI.md", "skills", "antigravity-cli/settings.json",
                      "antigravity-cli/skills", "antigravity-cli/keybindings.json", "settings.json", "extensions",
                      "commands"),
-            efforts={"low": "low", "medium": "medium", "high": "high", "xhigh": "high", "max": "high"},
+            efforts=CLAUDE_EFFORTS,
             note="agy decides for itself which commands it runs headless (its `auto` mode); it refuses the ones it "
                  "judges risky without asking, and a task may then be handed in incomplete. --sandbox removes that"),
     Harness("gemini", "gemini", "gemini",
@@ -340,7 +343,8 @@ def sandbox(cwd, read=(), write=(), pins=(), config=None, h: Harness | None = No
     /tmp are empty, the network is as it is. Readable besides: `read`. Writable: `cwd` (the task's worktree) and
     `write`. `pins` stay read-only inside what is writable. The agent program's own directories are writable,
     because it keeps its login and its transcripts there, except for the parts a later session would load or
-    run (and any script in them); a file it rewrites as it runs is a private copy at `config`.
+    run (and any script in them), which are made empty first where they are missing; a file it rewrites as it
+    runs is a private copy at `config`.
     What this does not keep in: whatever the agent can read (the clone, the node's token, its own login) can
     leave over the network, and it can still write transcripts and new files into its program's directory."""
     if not shutil.which("bwrap"):
@@ -353,6 +357,9 @@ def sandbox(cwd, read=(), write=(), pins=(), config=None, h: Harness | None = No
     if cache:                           # caches first: the toolchains under ~/.cache are mounted inside them
         for spec in CACHES:
             mine = Path(cache) / Path(spec).name.lstrip(".")
+            for p in (Path(cache), mine):   # in var/, which an earlier agent could write: a link left there would
+                if p.is_symlink() or p.exists() and not p.is_dir():     # mount what it points at, writable
+                    p.unlink()
             mine.mkdir(parents=True, exist_ok=True)
             out += ["--bind", str(mine), os.path.expanduser(spec)]
     for spec in TOOLCHAINS:
@@ -366,6 +373,8 @@ def sandbox(cwd, read=(), write=(), pins=(), config=None, h: Harness | None = No
         for state in expand(spec):
             out += rw(state)
             for name in h.guarded:
+                if state.is_dir():
+                    hold(state / name)
                 out += ro(state / name)
             if state.is_dir():                  # a script there is something a hook of a later session may run
                 for f in state.iterdir():
@@ -373,15 +382,41 @@ def sandbox(cwd, read=(), write=(), pins=(), config=None, h: Harness | None = No
                         out += ro(f)
     if config and h.copies:
         top = Path(os.path.expanduser(h.copies[0]))
-        if top.exists():
-            shutil.copyfile(top, config)
-            os.chmod(config, 0o600)
+        if top.exists():                # the copy is in var/, where an agent could have left a link by its name
+            Path(config).unlink(missing_ok=True)
+            with os.fdopen(os.open(config, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), "wb") as f:
+                f.write(top.read_bytes())
             out += ["--bind", str(config), str(top)]
     for path in [cwd, *write]:
         out += rw(path)
     for path in pins:
         out += ro(path)
     return [*out, "--die-with-parent", "--chdir", str(cwd)]
+
+
+DIRS = {"hooks", "plugins", "skills", "agents", "rules", "prompts", "commands", "extensions", "memories", "cron",
+        "specs", "bin", "themes", "modes"}     # guarded names that are directories in every program that has them
+
+
+def hold(path):
+    """Make a guarded path that is not there yet, so that it can be mounted read-only: otherwise an agent could
+    create it (a CLAUDE.md, a hooks directory) and a later session outside the sandbox would load what it wrote.
+    bubblewrap would leave an empty file there anyway, as the place to mount on. A name with a suffix is a file,
+    empty (`{}` for JSON: no settings); a name without one is an empty directory."""
+    path = Path(path)
+    if os.path.lexists(path):
+        return
+    if not (path.suffix or path.name.startswith(".") or path.name in DIRS):
+        return                          # a name that could be either (`config`): making the wrong kind of thing
+    try:                                # would break the program outside the sandbox too, so it is left alone
+        if path.suffix or path.name.startswith("."):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), "w") as f:
+                f.write("{}" if path.suffix == ".json" else "")
+        else:
+            path.mkdir(parents=True)
+    except FileExistsError:             # another agent starting at the same moment made it
+        pass
 
 
 def mcp_commands(h: Harness) -> list:
@@ -450,41 +485,94 @@ def run_task(ws, task, logs=None, box=None, stop=None, h: Harness | None = None,
         args += [f for f in h.bypass if f not in args]
         write = ()
     model, effort = task_model(h, task)
-    cmd = command(h, base, args, task["prompt"], model, effort, write)
-    log = (Path(logs) if logs else ws.p("logs")) / f"{task['id']}.{task['attempt']}.json"
-    log.parent.mkdir(parents=True, exist_ok=True)
+    cmd = command(h, base, args, first_words(h, task), model, effort, write)
+    log = new_log(Path(logs) if logs else ws.p("logs"), f"{task['id']}.{task['attempt']}")
+    errs = log.with_suffix(".err")
     t0, limited = time.time(), None
     try:
-        p = subprocess.Popen(cmd, cwd=ws.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                             env={**os.environ, **h.env} if h.env else None,
-                             stdin=subprocess.DEVNULL,      # nothing to read: do not make the agent wait for it
-                             start_new_session=True)        # its own group: ending it ends what it started
-        while True:
-            try:
-                out, err = p.communicate(timeout=1)
-                log.write_text(out or err)
+        # The agent's report goes to files, not pipes: a process it leaves running (`server &`) would hold a pipe
+        # open long after the agent is done, and a long report would sit in memory as it came.
+        with open(log, "x+b") as fo, open(errs, "x+b") as fe:
+            p = subprocess.Popen(cmd, cwd=ws.root, stdout=fo, stderr=fe,
+                                 env={**os.environ, **h.env, "HAM_ROOT": str(ws.root)},   # `ham` finds the task
+                                                                                          # from anywhere
+                                 stdin=subprocess.DEVNULL,      # nothing to read: do not make the agent wait for it
+                                 start_new_session=True)        # its own group: ending it ends what it started
+            note = None
+            while note is None:
+                if ended(p):
+                    note = ""
+                elif time.time() - t0 > ws.cfg["drive"]["task_timeout"]:
+                    note = "timed out"
+                elif stop is not None and stop.is_set():
+                    note = "stopped before it finished"
+                else:
+                    (stop.wait if stop is not None else time.sleep)(0.5)
+            with contextlib.suppress(OSError):  # the agent if it is still at work, and whatever it left running
+                os.killpg(p.pid, signal.SIGKILL)
+            p.wait()
+            if not note:
+                fo.seek(0)
+                fe.seek(0)
+                out, err = fo.read().decode(errors="replace"), fe.read().decode(errors="replace")
                 limited = usage_limit(out, err, p.returncode)
                 note = ("ok" if p.returncode == 0 else f"exit {p.returncode}") + usage(out)
-                break
-            except subprocess.TimeoutExpired:
-                late = time.time() - t0 > ws.cfg["drive"]["task_timeout"]
-                if late or stop is not None and stop.is_set():
-                    try:
-                        os.killpg(p.pid, signal.SIGKILL)
-                    except OSError:
-                        pass
-                    p.communicate()
-                    note = "timed out" if late else "stopped before it finished"
-                    break
     except OSError as e:
         note = f"could not start: {e}"
     finally:
         if copy:
             copy.unlink(missing_ok=True)
+        with contextlib.suppress(OSError):
+            if errs.stat().st_size == 0:
+                errs.unlink()
     if limited:
         note += f"; usage limit reached, {limited['say']}"
     line = f"{task['id']} {note} ({time.time() - t0:.0f}s)"
     return Done(line, limited)
+
+
+INLINE_MAX = 100_000    # bytes: one command-line argument may be at most 128 KiB on Linux
+
+
+def first_words(h, task) -> str:
+    """What the agent is told first. A known program gets the prompt file's own text: every task's prompt opens
+    with the same rules, and a provider reuses what it has cached of an opening it has seen, so the task's own
+    details come last, the file's path among them. A command of the member's own (its words may be a shell line)
+    and a very long prompt get the one-line pointer to the file."""
+    path = task.get("prompt_file")
+    if h.name not in HARNESSES or not path:
+        return task["prompt"]
+    try:
+        text = Path(path).read_text()
+    except OSError:
+        return task["prompt"]
+    if len(text.encode()) > INLINE_MAX:
+        return task["prompt"]
+    return (text.rstrip() + f"\n\n(These instructions are also in `{path}`. If your work is sent back, read that "
+            "file again: it will say why.)\n")
+
+
+def new_log(d, stem) -> Path:
+    """A name in `d` for one run's report (stdout; stderr goes beside it as .err) that nothing has yet: a second
+    run of the same attempt keeps the first one's."""
+    d.mkdir(parents=True, exist_ok=True)
+    k = 1
+    while True:
+        log = d / (f"{stem}.json" if k == 1 else f"{stem}.{k}.json")
+        if not (os.path.lexists(log) or os.path.lexists(log.with_suffix(".err"))):
+            return log
+        k += 1
+
+
+def ended(p) -> bool:
+    """Has the agent's process ended? It is left unreaped, so its number still names its process group and
+    nothing else, for the group to be ended after it."""
+    if not hasattr(os, "waitid"):       # a system without it: reaped, and its number free a moment early
+        return p.poll() is not None
+    try:
+        return os.waitid(os.P_PID, p.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT) is not None
+    except ChildProcessError:
+        return True
 
 
 class Done(str):
