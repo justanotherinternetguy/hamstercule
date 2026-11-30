@@ -32,8 +32,8 @@ their run's owner (`ham join <hub address> --invite <code>`; a run that has a pa
    - `the submission was refused` with a list of paths: you wrote somewhere the task may not. Undo those changes
      and submit again.
    - `not leased to … any more`: the lease ran out and the task went to someone else. Your work is discarded.
-   - If the task needed a decision only a person can make, the prompt file tells you to run `ham work ask`. Tell
-     the user the question and go on to the next task.
+   - If the task needed a decision the agent could not make, the prompt file tells you to run `ham work ask`. The
+     run's orchestrator agent answers it; go on to the next task without waiting.
    - If the check the hub runs on the task looks wrong (it cannot be met honestly, or it tests something other
      than what the task asks), the prompt file tells you to run `ham work flag`. Tell the user why and go on.
 5. Go to 1. Give the user a one-line update now and then (`ham status`).

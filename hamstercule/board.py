@@ -9,6 +9,9 @@ person (`input-required`) without stopping anything else.
 Item states: proposed -> open -> checking -> review -> integrating -> completed, with open again after a failed
 check, a merge conflict or a rejecting review, and input-required, failed, canceled on the side. An open item can
 be deferred to a date, before which nobody is given it.
+
+While `board.orchestrate` is on (the default), nothing waits for a person: an item that goes to input-required is put
+to an orchestrator agent (a `steer` item, see `steering`), which answers it or cancels it, and the board goes on.
 """
 from __future__ import annotations
 
@@ -32,8 +35,10 @@ from .gitio import IDENT, git, git_rc, rev, strip_workspace
 from .ws import WS, HamError, globbed, norm_pattern
 
 MAIN = "refs/heads/ham/main"
-KINDS = {"do": "build", "research": "research", "triage": "plan", "scout": "research", "intake": "plan"}
-POSTABLE = ("do", "research")                           # what a member may post; triage, scout and intake are the hub's
+KINDS = {"do": "build", "research": "research", "triage": "plan", "scout": "research", "intake": "plan",
+         "steer": "plan"}
+POSTABLE = ("do", "research")                           # what a member may post; the other kinds are the hub's
+HOUSEKEEPING = ("triage", "scout", "intake", "steer")   # the hub's own items: their result is what they made or decided
 FIND_KINDS = ("idea", "paper", "problem", "note")       # what a scout may bring into the library
 LIVE = ("open", "checking", "review", "integrating", "input-required")
 SETTLED = ("completed", "failed", "canceled")
@@ -258,7 +263,7 @@ def replace(ws, st, old, new, by, now):
 
 
 def post(ws, st, title, body="", kind="do", check=None, deps=(), by="human", approved=True, now=0, scope=(),
-         difficulty=None, behaviours=(), supersedes=None, duplicates=None) -> str:
+         difficulty=None, behaviours=(), supersedes=None, duplicates=None, target=None) -> str:
     """Put a task on the board. A proposal may name a live task it `duplicates`: then it is not added, the task it
     names is told, and `Duplicate` says which task stands for it. A proposal that `supersedes` a task replaces it
     once it is on the board, if nobody has taken that task and it is not done. A proposal that duplicates a task
@@ -314,7 +319,7 @@ def post(ws, st, title, body="", kind="do", check=None, deps=(), by="human", app
          "posted_by": by, "posted": now, **({"owner": owner} if owner else {}),
          **({"scope": norm_scope(scope)} if norm_scope(scope) else {}),
          **({"difficulty": difficulty} if difficulty else {}), **({"behaviours": behaviours} if behaviours else {}),
-         **({"supersedes": supersedes} if supersedes else {})}
+         **({"supersedes": supersedes} if supersedes else {}), **({"target": target} if target else {})}
     ws.write_json(ws.p("board", f"{item_id}.json"), d)
     st["items"][item_id] = {"state": "open" if approved else "proposed", "attempt": 0, "why": [], "reviews": [],
                             "approved": digest(d) if approved else None}
@@ -461,7 +466,8 @@ def approve(ws, st, item_id, by="human") -> str:
 
 
 def ask(ws, st, item_id, node, question, now):
-    """The agent doing the task needs a decision from a person: the task waits, nothing else does."""
+    """The agent doing the task needs a decision it cannot make itself: the task waits, nothing else does. With
+    `board.orchestrate` on, an orchestrator agent makes it (`steering`); otherwise a person does."""
     item = st["items"][item_id]
     st["tasks"].pop(f"{item_id}.do", None)
     item.update(state="input-required", asked_by=node)
@@ -471,8 +477,8 @@ def ask(ws, st, item_id, node, question, now):
 
 def flag(ws, st, item_id, node, reason, now):
     """The agent doing the task says the check it must pass looks wrong: it cannot be met honestly, or it tests
-    something other than what the task asks. The task waits for a person, as for a question, but marked as a
-    doubt about the check, so that a person can tell the two apart. An agent that can say this has no reason to
+    something other than what the task asks. The task waits for a decision, as for a question, but marked as a
+    doubt about the check, so that whoever decides can tell the two apart. An agent that can say this has no reason to
     get round the check instead."""
     item = st["items"][item_id]
     st["tasks"].pop(f"{item_id}.do", None)
@@ -516,14 +522,15 @@ def answer(ws, st, item_id, text, by, now):
 
 
 def cancel(ws, st, item_id, by="human"):
-    """Drop a task. A person on the hub machine drops any; anyone else only one posted for their own owner, never
+    """Drop a task. A person on the hub machine drops any, and so does the hub carrying out an orchestrator's
+    decision (`apply_steer`, which never drops a person's); anyone else only one posted for their own owner, never
     the hub's or a person's."""
     item = st["items"].get(item_id)
     if item is None:
         raise HamError(f"no such task: {item_id}")
     if item["state"] == "completed":
         raise HamError(f"{item_id} is completed; it has landed on ham/main")
-    if by != "human":
+    if by not in ("human", "hub"):
         d, team = descriptor(ws, item_id) or {}, ws.team()
         if d.get("posted_by") in ("human", "hub") or \
                 proposer(d, lambda n: messages.owner(team, n)) != messages.owner(team, by):
@@ -815,6 +822,87 @@ def apply_intake(ws, st, item_id, item, rec, t, now):
     ws.event("intaken", task=item_id, node=rec["node"], made=made, shared=kept + [k for k in lib if k])
 
 
+def steering(ws, st, now):
+    """Nothing waits for a person while `board.orchestrate` is on. Each item that would (its agent asked a question
+    or doubted its check, it waits for a task that will never land, it keeps being sent back, the hub could not
+    move it on) is put to an orchestrator: an agent that reads its thread and the project, as the run's lead would,
+    and answers it, which sends it back to work with that answer, or cancels it. One decision at a time for an item,
+    and at most `board.steer_max` for it: one that is still stuck after that many waits for a person after all."""
+    cfg = ws.cfg["board"]
+    if not cfg["orchestrate"]:
+        return
+    kind = lambda i: (descriptor(ws, i) or {}).get("kind")
+    pending = set()
+    for i, x in st["items"].items():
+        if kind(i) != "steer":
+            continue
+        if x["state"] == "input-required":      # an orchestrator does not ask in turn: the decision is put afresh
+            st["tasks"].pop(f"{i}.do", None)
+            x.update(state="canceled", why=["the orchestrator asked instead of deciding"])
+            ws.event("task_canceled", task=i, by="hub")
+        elif x["state"] in LIVE:
+            pending.add((descriptor(ws, i) or {}).get("target"))
+    for item_id in sorted(st["items"]):
+        item = st["items"][item_id]
+        if item["state"] != "input-required" or item_id in pending or kind(item_id) == "steer":
+            continue
+        if item.get("steered", 0) >= int(cfg["steer_max"]):
+            continue                            # decided for that many times and still stuck: a person's to settle
+        title = f"Decide for {item_id}: {(descriptor(ws, item_id) or {}).get('title', '')}"[:MAX_TITLE]
+        new = post(ws, st, title, "", "steer", None, (), "hub", True, now, target=item_id)
+        st["items"][new]["auto"] = True
+        item["steered"] = item.get("steered", 0) + 1
+        ws.event("task_steered", task=item_id, by=new)
+
+
+STEER_ACTIONS = ("answer", "cancel")
+
+
+def check_steer(ws, st, t) -> list:
+    path = t.outputs["decision"]
+    try:
+        out = json.loads(Path(path).read_text())
+    except OSError:
+        return [f"missing file: {ws.rel(path)}"]
+    except ValueError as e:
+        return [f"{ws.rel(path)} is not valid JSON: {e}"]
+    if not isinstance(out, dict):
+        return ["the file is a JSON object with `action` and `text`"]
+    errs = []
+    if out.get("action") not in STEER_ACTIONS:
+        errs.append(f"action: one of {', '.join(STEER_ACTIONS)}")
+    text = out.get("text")
+    if not isinstance(text, str) or len(" ".join(text.split())) < 40:
+        errs.append("text: the decision, as text: for `answer`, what the agent is to do and why, in enough detail to "
+                    "act on without asking again; for `cancel`, why the task should not be done")
+    elif len(text) > MAX_TEXT:
+        errs.append(f"text: at most {MAX_TEXT} characters; put long material in the repository and name it")
+    target = (descriptor(ws, (getattr(t, "ctx", None) or {}).get("item")) or {}).get("target")
+    if out.get("action") == "cancel" and (descriptor(ws, target) or {}).get("posted_by") == "human":
+        errs.append("action: a task a person posted is never canceled by an agent: answer it")
+    return errs
+
+
+def apply_steer(ws, st, item_id, item, rec, t, now):
+    """Carry out an orchestrator's decision on the item it was asked about, if that item still waits: a person who
+    settled it meanwhile has the last word."""
+    out = ws.read_json(t.outputs["decision"]) or {}
+    target = (descriptor(ws, item_id) or {}).get("target")
+    tgt = st["items"].get(target) or {}
+    action, text, by = out.get("action"), str(out.get("text", "")).strip(), rec["node"]
+    item.update(state="completed", done=now, by=by, made=[])
+    if tgt.get("state") != "input-required":
+        messages.append(ws, item_id, "hub", "note", f"{target} no longer waits ({tgt.get('state')}): the decision "
+                        "was not applied.", now)
+        return
+    if action == "cancel":
+        messages.append(ws, target, by, "note", f"The orchestrator canceled this task: {text}", now)
+        cancel(ws, st, target, by="hub")
+    else:
+        answer(ws, st, target, text, by, now)
+    ws.event("steered", task=item_id, node=by, target=target, action=action)
+
+
 def scouting(ws) -> dict | None:
     """The scout's standing orders from config.toml, or None when nobody asked for scouting."""
     cfg = ws.cfg["scout"]
@@ -963,6 +1051,8 @@ def task(ws, st, tid):
         return Task(tid, "scout", {"finds": out}, check_scout, ctx)
     if d["kind"] == "intake":
         return Task(tid, "intake", {"intake": out}, check_intake, ctx)
+    if d["kind"] == "steer":
+        return Task(tid, "orchestrator", {"decision": out}, check_steer, ctx)
     if part == "do":
         return Task(tid, "worker", {"report": out}, check_report, ctx)
     return Task(tid, "board_reviewer", {"verdict": out}, check_verdict, ctx)
@@ -992,6 +1082,12 @@ def issue(ws, st, item_id, part, now, errors=()):
     elif d["kind"] == "scout":
         rec.update(role="scout", cap="research", judges=[], files=[f"{home}/finds.json"], prefixes=[], code=False,
                    minutes=cfg["research_minutes"])
+    elif d["kind"] == "steer":
+        rec.update(role="orchestrator", cap="plan", judges=[], files=[f"{home}/decision.json"], prefixes=[],
+                   code=False, minutes=cfg["review_minutes"])
+        asker = (st["items"].get(d.get("target")) or {}).get("asked_by")
+        if asker and asker != "hub":    # decided, for a while, by an agent of another owner or program if one is
+            rec["failed_by"] = [asker]  # around (board.retry_elsewhere_seconds): a second pair of eyes
     elif part == "do":
         rec.update(role="worker", cap=KINDS[d["kind"]], judges=[],
                    files=[f"{home}/report.md", f"{home}/lessons.json"],     # the lessons file is optional
@@ -1044,6 +1140,7 @@ def step(ws, st, now):
         new = post(ws, st, "Look for what is new outside the run", "", "scout", None, (), "hub", True, now)
         st["items"][new].update(auto=True, trigger=why)
         st["scouted"] = now
+    steering(ws, st, now)
     for item_id in sorted(st["items"]):
         # What `advance` may change of this item, kept, so that one that raises is put back as it was: nothing of
         # it is half applied. It is then set aside for a person, and every other item goes on.
@@ -1146,6 +1243,9 @@ def advance(ws, st, item_id, now, retries):
         elif d["kind"] == "intake":
             rec["state"] = "done"
             apply_intake(ws, st, item_id, item, rec, t, now)
+        elif d["kind"] == "steer":
+            rec["state"] = "done"
+            apply_steer(ws, st, item_id, item, rec, t, now)
         elif part == "do":
             rec["state"] = "done"
             if rec["node"] not in item.setdefault("pushers", []):     # everyone whose work is in it, for
@@ -1368,6 +1468,7 @@ def prompt(ws, st, t, errors) -> str:
     v["triage_max"] = ws.cfg["board"]["triage_max"]
     v["checks"] = ", ".join(f"`{k}` ({c})" for k, c in ws.cfg["board"]["checks"].items()) or "(none are defined)"
     v["sources"] = render.sources_text()
+    v["decider"] = "The run's orchestrator agent" if ws.cfg["board"]["orchestrate"] else "A person on the hub machine"
     worker = part == "do" and d["kind"] in POSTABLE
     v["closing"] = render.closing(ws, rules(ws, st, t), rec.get("lessons") if worker else None,
                                   report.with_name("lessons.json") if worker else None)
@@ -1384,6 +1485,20 @@ def prompt(ws, st, t, errors) -> str:
     if d["kind"] == "intake":
         v.update(intake_max=ws.cfg["board"]["intake_max"])
         return framed("board_intake.md")
+    if d["kind"] == "steer":
+        target = d.get("target") or ""
+        td, ti = descriptor(ws, target) or {}, st["items"].get(target) or {}
+        why = ("its agent says the check it must pass is wrong" if ti.get("flagged") else
+               f"the hub could not move it on: {ti['step_error']}" if ti.get("step_error") else
+               f"it waits for {', '.join(ti['blocked_on'])}, which will not land" if ti.get("blocked_on") else
+               "it keeps being sent back" if ti.get("asked_by") == "hub" else
+               "its agent asked a question")
+        v.update(target=target, target_title=render.defuse(td.get("title", ""), "task-text"),
+                 target_body=task_text(td) if td else "", target_kind=td.get("kind", ""),
+                 target_by=td.get("posted_by", ""), target_why=why, target_thread=messages.render(ws, target),
+                 cancelable="was posted by a person: answer it" if td.get("posted_by") == "human"
+                 else "may be canceled if it should not be done")
+        return framed("board_steer.md")
     if d["kind"] == "scout":
         cfg = ws.cfg["scout"]
         num = lambda f: int(f.parent.name[1:]) if f.parent.name[1:].isdigit() else 0     # T1000 after T999
@@ -2025,7 +2140,7 @@ def rows(ws, st) -> list:
             state = "deferred until " + time.strftime("%Y-%m-%d %H:%M", time.localtime(item["defer_until"]))
         elif state == "open":
             state = "waiting on " + ", ".join(waits) if waits else "rework" if item["attempt"] and item["why"] else "open"
-        if d.get("kind") in ("triage", "scout", "intake") and state == "completed":
+        if d.get("kind") in HOUSEKEEPING and state == "completed":
             continue                                    # housekeeping: its result is the tasks it made
         clash = sorted({o for k in st.get("clashes", {}) if item_id in k.split("|") for o in k.split("|")} - {item_id})
         out.append({"id": item_id, "kind": d.get("kind"), "title": d.get("title"), "state": state,

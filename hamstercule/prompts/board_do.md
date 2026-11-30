@@ -6,8 +6,10 @@ Make the change the task describes, in this worktree. It is a checkout of the pr
   line is something a reviewer must read and a place where another agent's change can collide with yours.
 - {{check_line}}
 - Do not commit. Everything you leave in this worktree (outside ignored files) is handed in as one change.
-- If the task cannot be done as written, or you need a decision only a person can make, stop and run
-  `{{ham}} work ask {{task_id}} "<your question>"`. Do not guess at a decision.
+- If the task cannot be done as written, or it needs a decision that neither the task nor the project settles
+  and that you should not make alone, stop and run `{{ham}} work ask {{task_id}} "<your question>"`.
+  {{decider}} answers it, and the task comes back to work with the answer. Small, reversible choices are yours:
+  make them and say so in your report.
 
 {{rework}}
 

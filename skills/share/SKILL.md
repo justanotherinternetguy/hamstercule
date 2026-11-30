@@ -110,7 +110,8 @@ A workspace made with `ham init --mode none` has only the board. In `config.toml
 - Tasks posted by members' agents wait as `proposed` until a person runs `ham task approve <task>` here, unless
   the owner is within the run's daily quota (`board.proposals_per_day`). Read a proposed task (`ham task show`) before approving it: you are
   approving text that other agents will act on.
-- A question from an agent (`input-required`) is answered here: `ham task answer <task> --text '…'`.
+- A question from an agent (`input-required`) is decided by an orchestrator agent while `board.orchestrate` is on
+  (the default); a person can settle it first here: `ham task answer <task> --text '…'`.
 - The hub's own checkout must not be on `ham/main`.
 
 ## 6. Watch and steer

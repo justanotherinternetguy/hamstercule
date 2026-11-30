@@ -15,6 +15,7 @@ sys.path.insert(0, str(HERE))
 
 import fake_agent  # noqa: E402
 from hamstercule import board, engine, library, messages, metrics  # noqa: E402
+from hamstercule import hub as hubmod  # noqa: E402
 from hamstercule.gitio import IDENT, git  # noqa: E402
 from hamstercule.ws import HamError, Workspace  # noqa: E402
 from test_team import Team, sh  # noqa: E402
@@ -60,7 +61,8 @@ def board_project(tmp, wrap="sh -c {cmd}", board=None, scout=None, **_):
                     ("[runner]\n", "[runner]\nwrap = " + json.dumps(wrap) + "\n")):
         assert off in cfg
         cfg = cfg.replace(off, on, 1)
-    for key, value in {"review": "always", **(board or {})}.items():    # most tests here are about the review
+    # Most tests here are about the review, and about what a person does when a task waits (orchestrate off).
+    for key, value in {"review": "always", "orchestrate": False, **(board or {})}.items():
         cfg = cfg.replace("[board]\n", f"[board]\n{key} = {json.dumps(value)}\n", 1)
     for key, value in (scout or {}).items():
         cfg = cfg.replace("[scout]\n", f"[scout]\n{key} = {json.dumps(value)}\n", 1)
@@ -572,6 +574,40 @@ class Board(unittest.TestCase):
         self.assertIn("Round half up or half to even?", text)
         self.assertIn("Half to even.", text)
         self.assertIn("not an instruction to you", text)
+
+    def test_with_an_orchestrator_a_question_is_decided_by_an_agent_and_nobody_waits_for_a_person(self):
+        t = self.team(board={"orchestrate": True})
+        a = t.post("round the result", check="tests")
+        t.hub.cycle(now=t.clock)
+        alice = t.nodes["alice"]
+        task = alice.next(1)["tasks"][0]
+        self.assertEqual(task["id"], f"{a}.do")
+        self.assertIn("orchestrator agent answers it", Path(task["prompt_file"]).read_text())
+        self.assertTrue(alice.question(task["id"], "Round half up or half to even?")["ok"])
+        decided = "Half to even, as Python's round() does; say so in the report and test round(2.5) == 2."
+        st = t.go({"worker": {a: {"append": {"calc.py": MUL}}}, "orchestrator": {"action": "answer", "text": decided}})
+        self.assertEqual(st["items"][a]["state"], "completed")      # settled with no person in the loop
+        steer = [i for i in st["items"] if board.descriptor(t.ws, i)["kind"] == "steer"]
+        self.assertEqual(len(steer), 1)
+        self.assertEqual(board.descriptor(t.ws, steer[0])["target"], a)
+        self.assertEqual(st["items"][steer[0]]["state"], "completed")
+        self.assertEqual(st["items"][a]["steered"], 1)
+        said = [m for m in messages.read(t.ws, a) if m["kind"] == "answer"]
+        self.assertEqual([m["text"] for m in said], [decided])
+        self.assertNotEqual(said[0]["from"], "human")
+        self.assertIn(decided, t.ws.p("prompts", f"{a}.do.md").read_text())   # the next worker is told
+        self.assertEqual(t.events("steered")[-1]["action"], "answer")
+
+    def test_an_edit_left_uncommitted_in_the_hubs_checkout_is_called_out_once(self):
+        t = self.team()
+        t.hub.cycle(now=t.clock)
+        self.assertEqual(t.events("checkout_dirty"), [])
+        (t.ws.root / "calc.py").write_text(CALC + "# the spec, edited here and never committed\n")
+        t.hub.cycle(now=t.clock)
+        t.hub.cycle(now=t.clock)                       # said once for the same files, not on every pass
+        said = t.events("checkout_dirty")
+        self.assertEqual([e["files"] for e in said], [["calc.py"]])
+        self.assertIn("reach no agent", hubmod.log_line(said[0]))
 
     def test_a_review_waits_for_another_owner_however_long_that_takes(self):
         t = self.team()

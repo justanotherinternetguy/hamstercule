@@ -70,7 +70,8 @@ verifier_minutes = 20
 
 [models]
 # Optional per-role model and effort, used by the drivers. Roles of the rounds: planner, reviewer, prover, verifier,
-# writer, final_auditor. Roles of the task board: worker, board_reviewer, steward (triage), scout, intake. And
+# writer, final_auditor. Roles of the task board: worker, board_reviewer, steward (triage), scout, intake,
+# orchestrator (steer). And
 # default, for any role not named.
 # prover = { model = "opus", effort = "high" }
 
@@ -137,6 +138,11 @@ verifier_minutes = 20
 # intake = false               # true: the first task of an empty board is an agent reading the project and putting
 #                              # its overview, known problems and first tasks on the board (`ham adopt` turns it on)
 # intake_max = 10              # tasks that first reading may propose
+# orchestrate = true           # nothing waits for a person: a task that would (its agent asked a question or doubted
+#                              # its check, it waits for a task that will never land, it keeps being sent back) is
+#                              # put to an orchestrator agent, which answers it or cancels it, and the board goes on
+# steer_max = 3                # decisions the orchestrator makes for one task; one still stuck after that many
+#                              # waits for a person
 # batch = 8                    # changes whose checks pass are merged onto ham/main and checked together, up to this
 #                              # many at once; a batch that fails is split until the change at fault is found
 # hot = []                     # code every input passes through: entry points, parsers, validators, shared error

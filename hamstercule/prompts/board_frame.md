@@ -33,9 +33,12 @@ something others should know and your task's output is not the place for it, `{{
    file-writing tool. If a plain command you need is still refused, say so in your output and stop.
 8. If a check the hub runs on your work looks wrong (it cannot be met honestly, or it tests something other than
    what the task asks), do not work around it or edit the test to pass: say so with `{{ham}} work flag <task id>
-   "<what is wrong with the check>"`, then stop. A person looks at the check; flagging it is not a failure.
+   "<what is wrong with the check>"`, then stop. {{decider}} looks at the check; flagging it is not a failure.
    Special-casing a check is worse than handing in nothing. A question that is not about the check goes to
    `{{ham}} work ask` instead.
+9. Nobody is watching you work. Never stop to ask the person or program that started you what to do, and never
+   wait for a reply: decide what you can from the task and the project, and put what you cannot decide to the run
+   with `{{ham}} work ask`.
 
 ## Keeping the team posted
 

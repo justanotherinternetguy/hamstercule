@@ -8,8 +8,8 @@ file anywhere else does not exist for them.
 
 - Lead with the answer. Then the evidence: files and lines, commands and what they printed, sources with links.
 - Separate what you verified from what you infer, and say what you could not find out.
-- If the question cannot be answered without a decision only a person can make, stop and run
-  `{{ham}} work ask {{task_id}} "<your question>"`.
+- If the question cannot be answered without a decision that neither the task nor the project settles, stop and
+  run `{{ham}} work ask {{task_id}} "<your question>"`. {{decider}} answers it.
 
 {{sources}}
 

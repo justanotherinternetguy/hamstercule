@@ -76,9 +76,11 @@ If the reply names similar tasks, read them (`ham task show`) and tell the user 
 - `ham task list` shows progress: `open`, `checking`, `review` (only for a change that is reviewed, see above),
   `rework` (a failed check, a merge conflict or a rejecting review sent it back, with the reason in its notes),
   `completed`.
-- `input-required` means the agent doing it asked a question only a person can answer. `ham task show <task>`
-  prints the question. The answer is given by a person on the hub machine:
-  `ham task answer <task> --text '<answer>'`. Relay the question to the user; do not answer it for them.
+- `input-required` means the task waits for a decision: its agent asked a question or doubted its check, or it
+  is stuck. `ham task show <task>` prints why. With `board.orchestrate` on (the default) the hub puts it to an
+  orchestrator agent, shown on the board as a `Decide for …` task, and it goes back to work by itself. A person on
+  the hub machine may still settle it first: `ham task answer <task> --text '<answer>'`. Do not answer it for the
+  user.
 - On the hub machine, `ham task cancel <task>` withdraws a task, `ham task reopen <task>` revives a failed or
   cancelled one, and `ham task defer <task> --until 2026-12-05` (or `--days 3`) gives it to nobody before then.
 

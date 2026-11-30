@@ -15,6 +15,9 @@ Read, as far as they exist:
   and your tools can read them (`gh issue list`, the project's page on the web).
 - The code itself: its layout, its entry points, its tests, and where it is thin.
 
+A project that is new, small or nearly empty is not a reason to stop: a goal stated anywhere (`problem.md`, the
+README, the run's name) is enough to plan the first steps toward it, and those first steps are the tasks.
+
 Use everything your agent program offers to do this well (subagents to read parts in parallel, its web tools for
 the project's issue tracker or docs site). Keep the team posted with `{{ham}} progress {{task_id}}` as you go.
 

@@ -65,12 +65,13 @@ When it prints `open for this node`, go to step 1 at once instead of waiting out
      refused paths. Do not delete or repair files yourself.
    - `not leased to … any more`: the lease ran out and the task went to someone else. The work is discarded.
      Tell the user if this keeps happening: the limits in the run's configuration may be too short for this machine.
-   - The agent reports that it ran `ham work ask …`: it needed a decision only a person can make. The task now
-     waits for an answer on the hub and is no longer held here. Tell the user the question (`ham task show <task>`
-     prints it); do not answer it yourself and do not restart the task.
+   - The agent reports that it ran `ham work ask …`: it needed a decision it could not make. The task now waits
+     for an answer on the hub and is no longer held here: the run's orchestrator agent answers it (a person does
+     only where the run has `board.orchestrate = false`). Do not answer it yourself, do not restart the task, and
+     do not stop to ask the user: go on to the next task, and mention the question in your next update.
    - The agent reports that it ran `ham work flag …`: it found the task's check wrong (it cannot be met honestly,
-     or it tests something other than what the task asks). The task waits for a person, as with `work ask`. Tell
-     the user the reason (`ham task show <task>`); do not make the check pass some other way.
+     or it tests something other than what the task asks). The task waits for a decision, as with `work ask`.
+     Do not make the check pass some other way; go on to the next task.
 5. Go to 1. Give the user a one-line update now and then: what was submitted, what the run's phase and champion
    are (`ham status`).
 

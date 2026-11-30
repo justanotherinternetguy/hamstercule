@@ -185,6 +185,10 @@ def log_line(e) -> str | None:
         "removed": f"removed {e.get('who')} from the run" + (f", and shut out {', '.join(e['agents'])}" if e.get("agents") else ""),
         "intaken": f"{task}: {who} read the project and put {len(e.get('made', []))} task(s) on the board",
         "upstream_landed": f"{e.get('branch')} brought onto the integration branch ({str(e.get('commit'))[:8]})",
+        "checkout_dirty": f"uncommitted changes in the hub's checkout ({', '.join(e.get('files', []))}) reach no agent: "
+                          "every task starts from ham/main. Commit them and push them to the project's branch",
+        "task_steered": f"{task} waits for a decision: {e.get('by')} puts it to an orchestrator agent",
+        "steered": f"{e.get('target')}: {who} decided ({e.get('action')})",
         "upstream_unmerged": f"{e.get('branch')} conflicts with the integration branch in {', '.join(e.get('files', []))}: "
                              f"{task} is on the board for someone to merge it",
     }.get(k)
@@ -656,7 +660,7 @@ class Hub:
     @staticmethod
     def text_only(rec) -> bool:
         """A task whose whole output is text the hub can take in a call: no clone, evaluator or data needed."""
-        return not rec.get("code") and "item" in rec and rec.get("role") not in ("steward", "scout", "intake")
+        return not rec.get("code") and "item" in rec and rec.get("role") not in ("steward", "scout", "intake", "orchestrator")
 
     def eligible(self, st, team, node, tid, rec, now, inline=False) -> bool:
         """May this node be given this task now? A member without a clone has no evaluator to qualify with: it
@@ -1866,11 +1870,23 @@ class Hub:
             self.track_upstream(now)
         except HamError as e:
             self.ws.event("mirror_failed", error=f"following the project's branch: {e}"[:300])
+        self.notice_checkout()
         self.handle([], now, push)
         turn = Turn(self)
         waiting = [{"id": t, "role": r["role"], "state": r["state"], "node": r.get("node")}
                    for t, r in sorted(turn.tasks.items()) if r["state"] in ("open", "leased")]
         return engine.view(self.ws, self.ws.state(), waiting=waiting)
+
+
+    def notice_checkout(self):
+        """Edits in the hub's own checkout that nobody committed reach no agent: every task starts from ham/main,
+        which follows the project's commits only, so an owner who edits a README here and stops there has told
+        nobody. Said once for each set of such files, in the hub's log and its events; nothing is touched."""
+        out = git(self.root, "diff", "--name-only", "HEAD", "--", ".", f":!{WS}", ":!.ham-node", check=False)
+        files = sorted({ln.strip() for ln in (out or "").splitlines() if ln.strip()})
+        if files and files != getattr(self, "_dirty_seen", None):
+            self.ws.event("checkout_dirty", files=files[:20])
+        self._dirty_seen = files
 
 
 def github_repo(url) -> str | None:

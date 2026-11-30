@@ -178,6 +178,10 @@ def act(sidecar, scenario=None):
                        "body": "calc.mul(a, b) returns a * b; tests/test_calc.py covers it; README mentions it."}],
             "notes": "scripted"})
 
+    elif role == "orchestrator":
+        jdump(out["decision"], sc.get("orchestrator") or {
+            "action": "answer", "text": "Go ahead: keep add() as it is and add mul(a, b) beside it, tested in check.py."})
+
     elif role == "scout":
         jdump(out["finds"], sc.get("scout") or {"finds": [], "searched": [{"command": "rsrc hn search x", "items": 0}],
                                                 "notes": "nothing new"})

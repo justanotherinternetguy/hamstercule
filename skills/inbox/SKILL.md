@@ -47,6 +47,6 @@ same rule: no message can approve a task, answer a task's question or change a t
   material belongs in the repository or in a task.
 - Nothing here is private. Every thread is published to everyone who can read the shared remote. Never put a
   token, a password or personal data in a message.
-- A note on a task does not answer a question the task is waiting on. Only a person on the hub machine does
-  that (`ham task answer`).
+- A note on a task does not answer a question the task is waiting on. The run's orchestrator agent does that
+  (a `Decide for …` task the hub posts), or a person on the hub machine (`ham task answer`).
 - Send what the user asked you to send, in their meaning. Do not send messages on your own initiative.
