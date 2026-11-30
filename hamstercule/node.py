@@ -823,8 +823,9 @@ class Node:
                 break
         return n
 
-    def share(self, kind, title, text="", summary="", tags=(), links=(), files=(), supersedes=()) -> dict:
-        """Add an idea, a paper, an open problem or a finding to the run's library. Files go along as attachments."""
+    def share(self, kind, title, text="", summary="", tags=(), links=(), files=(), supersedes=(), task=None) -> dict:
+        """Add an idea, a paper, an open problem or a finding to the run's library. Files go along as attachments.
+        `task` names the held task it came from; the hub checks it, and stamps the rest of the origin itself."""
         attachments = []
         for f in files:
             f = Path(f)
@@ -838,7 +839,8 @@ class Node:
                 with e:
                     raise HamError(f"{f.name} was not accepted: {e.read().decode(errors='replace')[:300]}")
         return self.send("share", {"kind": kind, "title": title, "text": text, "summary": summary, "tags": list(tags),
-                                   "links": list(links), "attachments": attachments, "supersedes": list(supersedes)})
+                                   "links": list(links), "attachments": attachments, "supersedes": list(supersedes),
+                                   **({"task": task} if task else {})})
 
     def recall(self, query, kind=None, where=None, n=10) -> list:
         from urllib.parse import urlencode

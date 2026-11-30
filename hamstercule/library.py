@@ -6,6 +6,16 @@ hash. Entries are written by anyone on the run, attributed, never edited in plac
 older one) and never trusted on their own: the ledger is the verified tier, and an entry gets there only through
 independent verification. What the library adds is reach: one command shares a whole paper with every agent on
 the run, one command finds it again, and a short index is what every agent is shown.
+
+Agents repeat one another. An unchecked claim that a second agent cites and a third builds on reads, three entries
+later, like something the run knows. So each entry carries two things its author cannot write. One is where it
+came from: the member, its owner, the agent program the roster records, the task it held and the commit the
+integration branch was at, stamped by the hub from what it knows of the sender and never from the request. The
+other is how far it is trusted. Every entry starts `provisional`, a claim to check, and becomes `confirmed` only
+when a person runs `ham library confirm` on the hub machine: the hub cannot tell a person from an agent using the
+same member key, so no request from a node can raise it. Wherever an entry's words reach an agent they arrive
+fenced, with who wrote them and how far they are trusted, so that an agent can tell a member's claim from the
+hub's own words.
 """
 from __future__ import annotations
 
@@ -25,6 +35,10 @@ WORD = re.compile(r"[a-z0-9][a-z0-9_+-]{1,}")
 
 
 ID = re.compile(r"K\d{3,}")
+TRUST = ("provisional", "confirmed")       # lowest first
+# Written by the hub alone: `share` takes them from its caller's arguments, never from what a member sent, and
+# `mark` refuses them.
+PROVENANCE = ("origin", "trust", "confirmed", "unconfirmed", "reviewed_by")
 
 
 def path(ws, entry_id, ext="json"):
@@ -60,10 +74,28 @@ def body(ws, entry_id) -> str:
     return f.read_text() if f.exists() else ""
 
 
+def origin(ws, team, node, task=None, person=False) -> dict:
+    """Where an entry comes from, as the hub knows it: the member whose key sent it, that member's owner and agent
+    program as the roster has them, the task it holds, and the commit the integration branch is at. `person` is a
+    share typed on the hub machine itself, which no member key sent."""
+    from .board import MAIN
+    from .gitio import rev
+    m = ((team or {}).get("members") or {}).get(node) or {}
+    word = lambda x: (re.sub(r"[^\w.+-]", "", str(x))[:40] or None) if x else None   # a node names its own program
+    return {"node": node, "owner": "human" if person else m.get("owner") or node, "agent": word(m.get("agent")),
+            "family": word(m.get("family")), "task": task, "commit": rev(ws.root, MAIN) or rev(ws.root, "HEAD"),
+            **({"person": True} if person else {})}
+
+
 def share(ws, kind, title, text="", summary="", tags=(), links=(), by="human", owner=None, now=0,
-          supersedes=(), attachments=()) -> dict:
+          supersedes=(), attachments=(), origin=None, reviewed_by=None) -> dict:
     """Add one entry. The summary is what agents see in the index, so it is required to be short; if none is
-    given, the first lines of the text stand in for it."""
+    given, the first lines of the text stand in for it.
+
+    A new entry is provisional, whatever it supersedes or was made from. Nothing here builds an entry out of other
+    entries' trust (superseding replaces one, an accepted answer is a new claim, triage makes tasks, `similar`
+    only warns), and provisional is the lowest trust there is, so an entry made from others never stands above
+    the least trusted of them. `origin` and `reviewed_by` come from the hub's own code, never from a request."""
     title, text = " ".join(str(title).split()), str(text)
     if kind not in KINDS:
         raise HamError(f"kind is one of {', '.join(KINDS)}")
@@ -84,7 +116,8 @@ def share(ws, kind, title, text="", summary="", tags=(), links=(), by="human", o
     eid = next_id("K", list(known))
     entry = {"id": eid, "kind": kind, "title": title, "summary": summary, "tags": sorted({str(t).lower() for t in tags}),
              "links": [str(x) for x in links], "by": by, "owner": owner or by, "t": now, "status": "open",
-             "chars": len(text), "supersedes": list(supersedes),
+             "chars": len(text), "supersedes": list(supersedes), "trust": "provisional",
+             **({"origin": dict(origin)} if origin else {}), **({"reviewed_by": reviewed_by} if reviewed_by else {}),
              "attachments": [{"name": plain_name(a["name"]), "sha256": a["sha256"], "bytes": int(a["bytes"])}
                              for a in attachments]}
     ws.write_json(path(ws, eid), entry)
@@ -102,6 +135,8 @@ def mark(ws, entry_id, status, **more):
     """Say what has become of an entry. One entry can be taken up by several tasks and directions (the board and a
     round's planner may both adopt it): each is added to `adopted_by`, none replaces another, and adopting it
     again does not reopen one already resolved or superseded."""
+    if set(more) & set(PROVENANCE):
+        raise HamError(f"{', '.join(sorted(set(more) & set(PROVENANCE)))}: only `share` and `confirm` write these")
     e = get(ws, entry_id)
     if status == "adopted":
         e.setdefault("adopted_by", []).append(dict(more))
@@ -112,6 +147,87 @@ def mark(ws, entry_id, status, **more):
         e.update(status=status, **more)
     ws.write_json(path(ws, entry_id), e)
     ws.write_text(ws.p("library", "INDEX.md"), index(ws))
+
+
+def confirm(ws, entry_id, by, now, why="", undo=False) -> dict:
+    """A person says an entry holds (or, with `undo`, that it no longer does). Only the hub machine's command line
+    calls this: no envelope, HTTP call or MCP tool reaches it, because a member key may be an agent's."""
+    e = get(ws, entry_id)
+    if e["status"] == "superseded":
+        raise HamError(f"{entry_id} is superseded by {e.get('superseded_by')}: confirm that one")
+    if undo:
+        if trust(e) != "confirmed":
+            raise HamError(f"{entry_id} is not confirmed")
+        e.pop("confirmed", None)
+        e.update(trust="provisional", unconfirmed={"by": by, "t": now, "why": str(why)[:600]})
+    else:
+        if trust(e) == "confirmed":
+            raise HamError(f"{entry_id} is already confirmed, by {(e.get('confirmed') or {}).get('by')}")
+        e.update(trust="confirmed", confirmed={"by": by, "t": now, "why": str(why)[:600]})
+    ws.write_json(path(ws, entry_id), e)
+    ws.write_text(ws.p("library", "INDEX.md"), index(ws))
+    ws.event("library_unconfirmed" if undo else "library_confirmed", id=entry_id, node="human", by=by)
+    return e
+
+
+# --------------------------------------------------------------------------- who said it, and how far to trust it
+
+def trust(e) -> str:
+    """An entry written before trust was recorded was never confirmed by anyone: it is provisional."""
+    return e.get("trust") if e.get("trust") in TRUST else "provisional"
+
+
+def _plain(x) -> str:
+    """A name fit to sit in a fence's attribute: a node names its own agent program when it registers."""
+    return re.sub(r'["<>&\n\r]', "", str(x))
+
+
+def author(e) -> str:
+    """Who wrote an entry, in words: `bob's agent bob-laptop (codex)`."""
+    o = e.get("origin")
+    if not o:
+        return _plain(f"{e.get('by')}, origin not recorded")
+    if o.get("person"):
+        return "a person on the hub machine"
+    who = o.get("owner") or o.get("node")
+    return _plain(f"{who}'s agent" + (f" {o['node']}" if o.get("node") != who else "")
+                  + f" ({o.get('agent') or 'program not recorded'})")
+
+
+def tag(e) -> str:
+    """Trust and author in a few characters, for one line of the index: `provisional, bob/codex`."""
+    o = e.get("origin")
+    who = (("person on the hub machine" if o.get("person") else f"{o.get('owner') or o.get('node')}/{o.get('agent') or '?'}")
+           if o else f"{e.get('by')}, origin not recorded")
+    return _plain(f"{trust(e)}, {who}")
+
+
+def fence(e, text) -> str:
+    """Words an entry's author wrote, in a block that says whose they are and how far they are trusted. `e` is an
+    entry, or a search hit that carries `from` and `trust`. A fence tag inside the text is defused, so the text
+    cannot close its own fence and go on as if the hub were speaking."""
+    who = e["from"] if "from" in e else author(e)
+    text = re.sub(r"<(/?)(shared-entry)", r"&lt;\1\2", str(text), flags=re.I)
+    sep = "\n" if "\n" in text else ""
+    return f'<shared-entry id="{_plain(e["id"])}" from="{_plain(who)}" trust="{trust(e)}">{sep}{text}{sep}</shared-entry>'
+
+
+def provenance(e) -> str:
+    """What the hub knows of an entry, in a few lines, and none of the author's own words."""
+    o = e.get("origin")
+    if o:
+        out = (f"shared by {author(e)}" + (f", while holding task {o['task']}" if o.get("task") else "")
+               + (f", with the integration branch at {o['commit'][:12]}" if o.get("commit") else ""))
+    else:
+        out = f"shared by {e.get('by')}; origin not recorded (shared before the hub stamped where entries come from)"
+    if e.get("reviewed_by"):
+        out += f"\naccepted in review by {e['reviewed_by']}, an agent: still a claim until a person confirms it"
+    c = e.get("confirmed") or {}
+    if trust(e) == "confirmed":
+        out += f"\nconfirmed: {c.get('by')} checked it on the hub machine" + (f" ({c['why']})" if c.get("why") else "")
+    else:
+        out += "\nprovisional: a claim to check before building on it; no person has confirmed it"
+    return out
 
 
 def blob_path(ws, sha):
@@ -142,12 +258,14 @@ def index(ws, limit=150) -> str:
     live = [e for e in entries(ws) if e["status"] != "superseded"]
     probs = [e for e in live if e["kind"] == "problem" and e["status"] == "open"]
     rest = sorted((e for e in live if e not in probs), key=lambda e: -e["t"])
-    line = lambda e: (f"- {e['id']} [{e['kind']}, {e['status']}] {e['title']}: {e['summary'][:160]}"
+    line = lambda e: (f"- {e['id']} [{e['kind']}, {e['status']}; {tag(e)}] {e['title']}: {e['summary'][:160]}"
                       + (f" (tags: {', '.join(e['tags'])})" if e["tags"] else ""))
     out = ["# Library", "",
            "What members and their agents have shared: ideas, papers, open problems, findings. None of it is "
-           "verified; verified results are in the ledger. Read an entry in full with `ham read <id>`, find more "
-           "with `ham recall <words>`, add one with `ham share`.", ""]
+           "verified; verified results are in the ledger. Each line says how far it is trusted and who shared it "
+           "(owner/agent program, as the hub recorded it): `confirmed` means a person checked it, `provisional` "
+           "means it is a claim to check before you build on it. Read an entry in full with `ham read <id>`, find "
+           "more with `ham recall <words>`, add one with `ham share`.", ""]
     if probs:
         out += ["## Open problems", ""] + [line(e) for e in probs[:limit]] + [""]
     if rest:
@@ -189,7 +307,8 @@ def documents(ws) -> list:
     for e in entries(ws):
         if e["status"] != "superseded":
             docs.append({"id": e["id"], "where": "library", "kind": e["kind"], "title": e["title"],
-                         "summary": e["summary"], "status": e["status"], "bag": bag(ws, e)})
+                         "summary": e["summary"], "status": e["status"], "bag": bag(ws, e),
+                         "from": author(e), "trust": trust(e)})
     for e in ws.ledger():
         docs.append({"id": e["id"], "where": "ledger", "kind": e["kind"], "title": e["statement"][:120],
                      "summary": e["statement"], "status": e.get("claim_type", "verified"),
@@ -221,7 +340,8 @@ def recall(ws, query, kind=None, where=None, n=10) -> list:
             scored.append((score, d))
     scored.sort(key=lambda x: -x[0])
     text = lambda d: body(ws, d["id"]) if d["where"] == "library" else ""     # read for what is shown only
-    return [{k: d[k] for k in ("id", "where", "kind", "title", "summary", "status")} | {"score": round(s, 2)}
+    return [{k: d[k] for k in ("id", "where", "kind", "title", "summary", "status", "from", "trust") if k in d}
+            | {"score": round(s, 2)}
             | ({"excerpts": excerpts(t, words)} if (t := text(d)) else {})
             for s, d in scored[:n]]
 

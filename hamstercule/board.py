@@ -415,10 +415,11 @@ def apply_intake(ws, st, item_id, item, rec, t, now):
     """Put what an agent learned of the project into the library, and its first tasks on the board. The hub
     asked for this, so the tasks are approved as posted, up to the cap they were checked against."""
     out = ws.read_json(t.outputs["intake"]) or {}
-    members = (ws.team() or {}).get("members", {})
-    owner = (members.get(rec["node"]) or {}).get("owner") or rec["node"]
+    team = ws.team() or {}
+    owner = (team.get("members", {}).get(rec["node"]) or {}).get("owner") or rec["node"]
+    came = library.origin(ws, team, rec["node"], t.id)
     share = lambda kind, title, text, summary, tags, links=(): library.share(
-        ws, kind, title, text, summary, tags, links, by=rec["node"], owner=owner, now=now)["id"]
+        ws, kind, title, text, summary, tags, links, by=rec["node"], owner=owner, now=now, origin=came)["id"]
     made, kept = [], []
     overview = str(out.get("overview", ""))
     kept.append(share("note", "Project overview", overview, overview[:500], ["overview", "intake"]))
@@ -537,14 +538,14 @@ def apply_scout(ws, st, item_id, item, rec, t, now):
     """Put what a scout found into the library, under the name of the member whose agent found it. It is
     unverified material like anything else shared: triage and the planners decide what becomes of it."""
     out = ws.read_json(t.outputs["finds"]) or {}
-    members = (ws.team() or {}).get("members", {})
-    owner = (members.get(rec["node"]) or {}).get("owner") or rec["node"]
-    made = []
+    team = ws.team() or {}
+    owner = (team.get("members", {}).get(rec["node"]) or {}).get("owner") or rec["node"]
+    came, made = library.origin(ws, team, rec["node"], t.id), []
     for x in out.get("finds", []):
         try:
             e = library.share(ws, x.get("kind", "idea"), x["title"], str(x.get("text", "")), x.get("summary", ""),
                               ["scout", *[str(g) for g in x.get("tags", [])][:6]], x.get("links", []),
-                              by=rec["node"], owner=owner, now=now)
+                              by=rec["node"], owner=owner, now=now, origin=came)
         except Exception as err:    # one odd find is refused with its reason; it never stops the board
             messages.append(ws, item_id, "hub", "refused", f"{refused(x)}: {err}", now)
             continue
@@ -814,17 +815,21 @@ def bounce(ws, st, item_id, item, now):
 
 
 def keep_answer(ws, item_id, item, d, reviewer, now):
-    """An accepted answer is something the run now knows. It goes into the library as a finding, where every
-    agent's index, the planner's digest and `ham recall` find it: a board nobody reads back is not memory."""
+    """An accepted answer goes into the library as a finding, where every agent's index, the planner's digest and
+    `ham recall` find it: a board nobody reads back is not memory. It stays provisional, like anything shared: an
+    agent reviewed it, not a person, and a review is recorded as `reviewed_by`, never as trust."""
     path = ws.p("board", item_id, "report.md")
     if not path.exists() or item.get("finding"):
         return
     text = path.read_text()
     said = " ".join(ln.strip() for ln in text.splitlines() if ln.strip() and not ln.lstrip().startswith(("#", "|", "```")))
+    by, team = item.get("by") or "hub", ws.team() or {}
     try:
         entry = library.share(ws, "finding", d["title"], text=text[:library.MAX_BODY],
                               summary=f"Answer to {item_id}, accepted in review by {reviewer}. {said}"[:600],
-                              links=[item_id], by=item.get("by") or "hub", now=now, tags=["answer"])
+                              links=[item_id], by=by, owner=(team.get("members", {}).get(by) or {}).get("owner") or by,
+                              now=now, tags=["answer"], origin=library.origin(ws, team, by, f"{item_id}.do"),
+                              reviewed_by=reviewer)
         item["finding"] = entry["id"]
     except HamError:
         pass                # the answer is still on the board

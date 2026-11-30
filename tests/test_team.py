@@ -154,8 +154,8 @@ class Shared(unittest.TestCase):
         self.assertIn("Produced by", t.ws.p("ledger.md").read_text())
         again = t.nodes["bob"].share("idea", "warm start", summary="starting from the champion beats starting from zero")
         self.assertEqual(again["similar"][0], "K001")                           # said before: the sender is told
-        # the idea reached the planner with its author's name
-        self.assertIn("K001 from carol [idea]", t.ws.p("rounds", "R001", "digest.md").read_text())
+        # the idea reached the planner with its author's name, fenced, as a claim nobody has confirmed
+        self.assertIn('[idea] <shared-entry id="K001" from="carol\'s agent', t.ws.p("rounds", "R001", "digest.md").read_text())
         # what the remote holds: published state, champion code without workspace files, the drafts
         refs = sh(t.remote, "for-each-ref", "--format=%(refname)")
         self.assertNotIn("refs/heads/ham/sub/", refs)          # a submission's ref goes once the hub has the commit

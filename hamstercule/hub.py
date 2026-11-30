@@ -119,6 +119,8 @@ def log_line(e) -> str | None:
         "mirror_refused": f"not publishing to {e.get('mirror')}: {e.get('error', '')}"[:600],
         "mirror_recovered": f"publishing to {e.get('mirror')} again",
         "shared": f"{who} shared {e.get('what')} {e.get('id')}: {e.get('title')}",
+        "library_confirmed": f"{e.get('by')} confirmed library entry {e.get('id')} on the hub machine",
+        "library_unconfirmed": f"{e.get('by')} took back the confirmation of library entry {e.get('id')}",
         "progress": f"{task} {who}: {str(e.get('text', ''))[:300]}",
         "joined": f"{who} joined, for {e.get('owner')}",
         "invited": f"invited {e.get('who')}",
@@ -795,8 +797,19 @@ class Hub:
         return {"ok": True, "id": tid, "state": st["items"][tid]["state"], "similar": near}
 
     def on_share(self, turn, node, body, now):
-        """A member adds an idea, a paper, an open problem or a finding to the library, for everyone at once."""
+        """A member adds an idea, a paper, an open problem or a finding to the library, for everyone at once. Where
+        it came from is stamped here, from the key that sent it and the hub's own tables; whatever the body says
+        about origin or trust is not read. A task the body names must be one this member holds or handed in."""
         owner = self.owner(turn.team, node)
+        named = body.get("task")
+        if named:
+            rec = turn.tasks.get(str(named))
+            if not rec or rec.get("node") != node or rec["state"] not in ("leased", "submitted"):
+                return {"ok": False, "error": f"{str(named)[:40]} is not a task this member holds: leave the task out"}
+            task = str(named)
+        else:
+            held = [t for t, r in turn.tasks.items() if r["state"] == "leased" and r.get("node") == node]
+            task = held[0] if len(held) == 1 else None
         path = self.ws.p("local", "msg_rate.json")
         rate = self.ws.read_json(path, {})
         recent = [t for t in rate.get(owner, []) if t > now - 3600]
@@ -807,12 +820,13 @@ class Hub:
             near = library.similar(self.ws, str(body.get("title", "")))
             e = library.share(self.ws, body.get("kind") or "note", body.get("title", ""), body.get("text", ""),
                               body.get("summary", ""), body.get("tags") or [], body.get("links") or [], node, owner,
-                              now, body.get("supersedes") or [], body.get("attachments") or [])
+                              now, body.get("supersedes") or [], body.get("attachments") or [],
+                              origin=library.origin(self.ws, turn.team, node, task))
         except (HamError, KeyError, TypeError) as err:
             return {"ok": False, "error": str(err)}
         rate[owner] = recent + [now]
         self.ws.write_json(path, rate)
-        return {"ok": True, "id": e["id"], "similar": [x for x in near if x != e["id"]]}
+        return {"ok": True, "id": e["id"], "similar": [x for x in near if x != e["id"]], "trust": e["trust"]}
 
     def on_ask(self, turn, node, body, now):
         """The agent doing a board task needs a person's decision: the task waits for an answer."""
