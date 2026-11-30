@@ -8,23 +8,28 @@ from __future__ import annotations
 import contextlib
 import fcntl
 import hashlib
+import io
 import json
 import os
+import posixpath
 import re
 import shutil
 import signal
 import stat
 import subprocess
+import sys
+import tarfile
 import threading
 import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from urllib.parse import quote
 
 from . import board, drive, instructions, library, messages, render, stream
-from .gitio import IDENT, NET, git, rev
+from .gitio import IDENT, NET, git, git_rc, rev
 from .hub import PROTO
-from .ws import WS, HamError, Workspace, fingerprint
+from .ws import WS, HamError, Workspace, fingerprint, fresh, write_private
 
 DIR = ".ham-node"
 
@@ -67,21 +72,32 @@ class Pool:
         with self.lock:
             self.used -= 1
 
+    def pause(self, until):
+        """Take no task until `until`: the account the agents run on is out of usage."""
+        with self.lock:
+            self.paused = max(self.paused, until)
+
 
 class Refused(HamError):
     """The hub answered, and the answer was no."""
 
 
-# var/ is writable inside the sandbox, and the node works there from outside it: what an agent leaves at one of the
-# node's names (a link to ~/.bashrc, a pipe) must never be written through, emptied or waited on.
+# var/ is writable inside the sandbox (the `ham` commands an agent runs there keep the node's sequence number and
+# outbox in it), and the node works there from outside it: what an agent leaves at one of the node's names (a link
+# to ~/.bashrc, a pipe, a directory) must never be written through, emptied or waited on. What the node trusts
+# besides (the processes it started, the lock, the caches and config copies it mounts) is in host/, which a
+# sandboxed agent can read but not write.
 def read_plain(path) -> str | None:
     """The text of a plain file, or None when there is no plain file at path."""
     try:
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     except OSError:
         return None
+    if not stat.S_ISREG(os.fstat(fd).st_mode):      # a directory, a pipe: no plain file
+        os.close(fd)
+        return None
     with os.fdopen(fd, "rb") as f:
-        return f.read().decode(errors="replace") if stat.S_ISREG(os.fstat(fd).st_mode) else None
+        return f.read().decode(errors="replace")
 
 
 def clear(path):
@@ -96,13 +112,84 @@ def clear(path):
 
 def write_plain(path, text):
     """Replace path with a new file: a new name renamed over the old, so it is never written through a link and
-    never left half written."""
+    never left half written. A directory left at the name is taken away first: a file cannot be renamed over one."""
     path = Path(path)
-    tmp = path.with_name(path.name + ".tmp")
-    clear(tmp)
-    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), "w") as f:
-        f.write(text)
-    os.replace(tmp, path)
+    if path.is_dir() and not path.is_symlink():
+        clear(path)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    try:
+        fresh(tmp, text.encode(), 0o600)
+        os.replace(tmp, path)
+    finally:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp)
+
+
+def exclude_locally(root, entry):
+    """Keep `entry` (a directory of the run's or the node's own) out of git in this clone: a line in
+    .git/info/exclude, the clone's own ignore list that is never committed."""
+    root = Path(root)
+    where = Path(git(root, "rev-parse", "--git-common-dir"))
+    f = (where if where.is_absolute() else root / where) / "info" / "exclude"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    line = entry.rstrip("/") + "/"
+    if line not in (f.read_text(errors="replace") if f.exists() else "").splitlines():
+        with open(f, "a") as out:
+            out.write(f"\n{line}\n")
+
+
+def link_into(src_root, dst_root, links) -> list:
+    """Link each of the run's `round.link` entries (untracked data and dependencies a checkout needs) from
+    src_root into dst_root. An entry is a path inside the project: one that is absolute, climbs out with `..`, or
+    leads out of either tree through a link is skipped, and so is one whose place is taken. Returns those linked."""
+    src_root, dst_root = Path(src_root).resolve(), Path(dst_root)
+    top, made = dst_root.resolve(), []
+    for link in links:
+        rel = posixpath.normpath(str(link))
+        if not rel or rel == "." or rel.startswith(("/", "../")) or rel == ".." or "\0" in rel:
+            continue
+        src, dst = src_root / rel, dst_root / rel
+        try:
+            inside = src_root in src.resolve().parents
+        except (OSError, RuntimeError):
+            continue
+        if not inside or not src.exists() or dst.exists() or dst.is_symlink():
+            continue
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if dst.parent.resolve() != top and top not in dst.parent.resolve().parents:
+            continue                        # a link in the checkout would put it somewhere else
+        os.symlink(src, dst)
+        made.append(rel)
+    return made
+
+
+TAR_TIMEOUT = 300       # seconds `git archive` may take to give the hub's published state
+
+
+def unpack(data, dest):
+    """Unpack a tar of the hub's published state into dest. Every entry must stay inside dest: none absolute, none
+    climbing out with `..`, no device or other special file, no link pointing out (tarfile's "data" filter, which
+    also drops set-id bits and never sets the owner)."""
+    dest = Path(dest)
+    try:
+        with tarfile.open(fileobj=io.BytesIO(data), mode="r:") as tf:
+            members = tf.getmembers()
+            for m in members:
+                name = posixpath.normpath(m.name)
+                bad = m.name.startswith("/") or name == ".." or name.startswith("../") or not (
+                    m.isfile() or m.isdir() or m.issym())
+                if m.issym() and not bad:
+                    target = posixpath.normpath(posixpath.join(posixpath.dirname(name), m.linkname))
+                    bad = m.linkname.startswith("/") or target == ".." or target.startswith("../")
+                if bad:
+                    raise HamError(f"the hub's published state holds {m.name!r}, which would land outside {dest}: "
+                                   "nothing of it was unpacked")
+            if hasattr(tarfile, "data_filter"):
+                tf.extractall(dest, members=members, filter="data")
+            else:                       # Python before 3.11.4: checked above, entry by entry
+                tf.extractall(dest, members=members)
+    except (tarfile.TarError, OSError) as e:
+        raise HamError(f"the hub's published state could not be unpacked into {dest}: {e}")
 
 
 class Node:
@@ -113,6 +200,13 @@ class Node:
         self.dir = self.proj / DIR
         self.var = self.dir / "var"     # what changes as the node works; all a sandboxed agent may write here
         self.var.mkdir(exist_ok=True)
+        self.host = self.dir / "host"   # what only the node writes: read-only to a sandboxed agent
+        self.mu = threading.RLock()     # one thread at a time changes the node's state, in this process
+        self.sending = threading.Lock()     # and one sends: outbox drained and reply taken in one go
+        self.orphans = set()            # tasks whose worktree goes once the thread at work in it is done
+        with contextlib.suppress(OSError):  # read-only inside the sandbox, where it is there already
+            self.host.mkdir(mode=0o700, exist_ok=True)
+            self.migrate()
         self.beat_every = 300       # seconds between heartbeats while agents work
         self.box = None             # what headless agents may read and write inside the sandbox, when asked for
         self.stops = {}             # task -> event that ends the agent working on it
@@ -123,6 +217,16 @@ class Node:
         self.load()
         self.harness = drive.harness(self.cfg.get("harness"), self.cfg.get("agent_cmd"))
 
+    _MADE = {"mu": threading.RLock, "sending": threading.Lock, "orphans": set, "stops": dict}
+
+    def __getattr__(self, name):
+        """What __init__ makes, for a node put together without it (as tests do): made when first wanted."""
+        if name in self._MADE:
+            return self.__dict__.setdefault(name, self._MADE[name]())
+        if name == "host" and "dir" in self.__dict__:
+            return self.dir / "host"
+        raise AttributeError(name)
+
     def use(self, name=None, cmd=None):
         """Run tasks with another agent program than the one this clone joined with, and tell the hub, which
         prefers a check by another model family when one is around."""
@@ -132,11 +236,24 @@ class Node:
             self.register(quick=True)
         return h
 
+    def migrate(self):
+        """A node made before host/ existed kept everything in var/: its caches move to host/ (downloads one task
+        made serve the next). Its record of agent sessions does not: an agent could have written it, so a process
+        it names cannot be shown to be one this node started; a task it names starts afresh, once."""
+        old, new = self.var / "home-cache", self.host / "home-cache"
+        if old.is_dir() and not old.is_symlink() and not os.path.lexists(new):
+            os.replace(old, new)
+        for name in ("sessions.json", ".lock"):
+            clear(self.var / name)
+
     def load(self):
         """node.json says who this node is: its name, the hub, the token, the git remotes. It is written when
         joining and never again. Sequence number, outbox and leases live in var/state.json, which an agent in
-        the sandbox can write: so nothing from there is used as a path or handed to git before it is checked."""
+        the sandbox can write: so nothing from there is used as a path or handed to git before it is checked, and
+        what is not of the right kind is left out rather than stopping the node."""
         who = json.loads((self.dir / "node.json").read_text())
+        if not isinstance(who, dict):
+            raise HamError(f"{self.dir / 'node.json'} is not this node's settings; run `ham join` again")
         for k in ("remote", "push"):
             if str(who.get(k) or "").startswith("-"):
                 raise HamError(f"node.json: {k} is not a git remote")
@@ -146,35 +263,59 @@ class Node:
                 raise ValueError(now)
         except ValueError:
             now = {k: who[k] for k in MUTABLE if k in who}      # a clone joined before the two were apart
+        try:
+            seq = max(0, int(now.get("seq") or 0))
+        except (TypeError, ValueError, OverflowError):
+            seq = 0
+        outbox = now.get("outbox") if isinstance(now.get("outbox"), list) else []
         leases = now.get("leases") if isinstance(now.get("leases"), dict) else {}
-        self.cfg = {**{k: v for k, v in who.items() if k not in MUTABLE},
-                    "seq": int(now.get("seq") or 0), "outbox": list(now.get("outbox") or []),
-                    "leases": {t: x for t, x in leases.items() if TASK.fullmatch(t) and isinstance(x, dict)
-                               and HEX40.fullmatch(str(x.get("base") or "")) and isinstance(x.get("attempt"), int)}}
+        self.cfg = {**{k: v for k, v in who.items() if k not in MUTABLE}, "seq": seq,
+                    "outbox": [x for x in outbox if isinstance(x, dict) and type(x.get("seq")) is int
+                               and isinstance(x.get("type"), str) and isinstance(x.get("body"), dict)],
+                    "leases": {t: x for t, x in leases.items() if isinstance(t, str) and TASK.fullmatch(t)
+                               and isinstance(x, dict) and HEX40.fullmatch(str(x.get("base") or ""))
+                               and type(x.get("attempt")) is int and isinstance(x.get("lease"), str)}}
 
     def save(self):
         write_plain(self.var / "state.json", json.dumps({k: self.cfg[k] for k in MUTABLE}, indent=1))
 
+    LOCK_WAIT = 60          # seconds the node waits for its lock before it says who may be holding it
+
     @contextlib.contextmanager
     def locked(self):
-        """The node's lock. It is in var/ because the `ham` commands an agent runs in the sandbox take it too: so
-        it is opened without following a link and without emptying what it opens."""
-        path = self.var / ".lock"
+        """The node's lock, in host/. The `ham` commands an agent runs in the sandbox take it too, where host/ is
+        read-only: there it is opened for reading, which is all a lock needs. It is opened without following a
+        link, and waited for at most LOCK_WAIT seconds: a process that holds it for good stops nothing for good."""
+        path = self.host / ".lock"
         for _ in range(3):
-            try:
-                fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
-            except OSError:
-                fd = None
+            fd = None
+            for flags in (os.O_RDWR | os.O_CREAT, os.O_RDONLY):
+                try:
+                    fd = os.open(path, flags | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+                    break
+                except OSError:
+                    continue
             if fd is not None:
                 st = os.fstat(fd)
                 if stat.S_ISREG(st.st_mode) and st.st_nlink == 1:
                     break
                 os.close(fd)
-            clear(path)
+            with contextlib.suppress(OSError):
+                clear(path)
         else:
             raise HamError(f"cannot take the node's lock at {path}: something keeps replacing it")
         try:
-            fcntl.flock(fd, fcntl.LOCK_EX)
+            deadline = time.time() + self.LOCK_WAIT
+            while True:
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    if time.time() > deadline:
+                        raise HamError(f"the node's lock ({path}) has been held for over {self.LOCK_WAIT}s by "
+                                       "another process: a `ham` command that hangs, or an agent's. Stop it "
+                                       "(`fuser -v` on the file names it) and try again")
+                    time.sleep(0.05)
             yield
         finally:
             os.close(fd)
@@ -184,10 +325,15 @@ class Node:
         """Change the node's state under a lock, starting from what is on disk now. Several `ham` processes
         share it (a dispatcher asking for work while another submits), and a sequence number must never be used
         twice: the hub would answer the second envelope with the first one's reply."""
-        with self.locked():
+        with self.mu, self.locked():
             self.load()
             yield self.cfg
             self.save()
+
+    def leases(self) -> dict:
+        """The leases held, as they stand now: a copy to go through while other threads take and drop them."""
+        with self.mu:
+            return dict(self.cfg["leases"])
 
     def genuine(self, wt) -> bool:
         """Is this still the worktree git made? A sandboxed agent can write inside it, and the node runs git
@@ -210,13 +356,14 @@ class Node:
         if gen:
             self.wait_published(gen, deadline)
         while True:
-            git(self.proj, "fetch", "-q", "--no-tags", self.cfg["remote"], "+refs/heads/ham/state:refs/ham/state",
-                "+refs/heads/ham/champion:refs/ham/champion", "+refs/heads/ham/draft/*:refs/ham/draft/*",
-                "+refs/heads/ham/main:refs/ham/main", "+refs/heads/ham/try/*:refs/ham/try/*", check=False,
-                timeout=NET, env=self.net())
+            rc, _, err = git_rc(self.proj, "fetch", "-q", "--no-tags", self.cfg["remote"],
+                                "+refs/heads/ham/state:refs/ham/state", "+refs/heads/ham/champion:refs/ham/champion",
+                                "+refs/heads/ham/draft/*:refs/ham/draft/*", "+refs/heads/ham/main:refs/ham/main",
+                                "+refs/heads/ham/try/*:refs/ham/try/*", timeout=NET, env=self.net())
+            said = f" (git fetch: {err.splitlines()[-1][:300]})" if rc and err.strip() else ""
             if rev(self.proj, "refs/ham/state") is None:
                 raise HamError(f"no shared run on remote {self.cfg['remote']!r} (ham/state is missing): "
-                               "has the hub run `ham hub init`, and can you fetch from the remote?")
+                               f"has the hub run `ham hub init`, and can you fetch from the remote?{said}")
             try:
                 have = int(git(self.proj, "show", f"refs/ham/state:{WS}/gen", check=False) or 0)
             except ValueError:
@@ -225,7 +372,8 @@ class Node:
                 return
             if time.time() > deadline:
                 raise HamError(f"the hub has not published what it told this node about within {wait}s (it is at "
-                               f"generation {have}, the task needs {gen}): is the hub able to push to the remote?")
+                               f"generation {have}, the task needs {gen}): is the hub able to push to the remote?"
+                               + said)
             time.sleep(0.5)
 
     def wait_published(self, gen, deadline):
@@ -247,17 +395,26 @@ class Node:
         if clean:
             clear(dest / WS)
         dest.mkdir(parents=True, exist_ok=True)
-        subprocess.run(["tar", "-x", "-C", str(dest)], input=tar or self.archive(), check=True)
+        unpack(tar or self.archive(), dest)
         return Workspace(dest)
 
     def archive(self) -> bytes:
-        return git(self.proj, "archive", "refs/ham/state", WS, binary=True)
+        return git(self.proj, "archive", "refs/ham/state", WS, binary=True, timeout=TAR_TIMEOUT)
 
     # ---- talking to the hub ------------------------------------------------
     def send(self, kind, body, wait=None) -> dict:
         """Deliver one envelope and return the hub's reply. An envelope the hub could not be reached for stays in
         the outbox and goes out, in order, ahead of the next one: delivery is at least once, and the sequence
-        number makes a repeat harmless."""
+        number makes a repeat harmless. One thread sends at a time, so no two post the same envelope and none
+        finds its own gone; another process (an agent's `ham` command) may still deliver it first, and the hub,
+        which keeps its recent replies, gives the reply again."""
+        with self.sending:
+            reply = self._send(kind, body)
+            if reply.get("duplicate") and kind in ("want", "beat"):    # replaced by a later one before it went out:
+                reply = self._send(kind, body)                          # say it again, as news
+            return reply
+
+    def _send(self, kind, body) -> dict:
         with self.edit() as cfg:
             cfg["seq"] += 1
             env = {"proto": PROTO, "node": cfg["name"], "seq": cfg["seq"], "type": kind, "body": body}
@@ -280,7 +437,9 @@ class Node:
                 cfg["outbox"] = [x for x in cfg["outbox"] if x["seq"] != e["seq"]]
             if e["seq"] == env["seq"]:
                 reply = r
-        return reply
+        if reply is None:               # delivered by another process meanwhile
+            reply = self.http("POST", "/v1/envelope", env)
+        return reply if isinstance(reply, dict) else {"ok": False, "error": "the hub's reply was not understood"}
 
     def http(self, method, path, body=None, timeout=60):
         req = urllib.request.Request(self.cfg["hub"].rstrip("/") + path, method=method,
@@ -308,11 +467,22 @@ class Node:
         return auth_env(self.cfg.get("token")) if self.cfg.get("code") else {}
 
     # ---- joining -----------------------------------------------------------
-    def register(self, quick=False) -> dict:
+    def register(self, quick=False, run_setup=None) -> dict:
+        """Tell the hub this node is here, and which files it holds of those the run protects. Unless `quick`,
+        the run's setup command (`team.setup_cmd`) is run here, and the champion scored here with the run's
+        evaluator (`eval.cmd`) to catch an environment that differs: both are commands the run chose, and they run
+        outside any sandbox, so they run only on a yes. `run_setup` True or False is that answer; None asks a person
+        at a terminal, and without one runs neither and says how to."""
         self.sync()
         ws = self.materialise(self.dir / "state", clean=True)
         setup = ws.cfg["team"]["setup_cmd"]
-        if setup and not quick:
+        champ = ws.state().get("champion") or {}
+        art = champ.get("stored") or champ.get("artifact")
+        rescore = bool(not quick and art and isinstance(art, str) and champ.get("score") is not None
+                       and ws.cfg["eval"]["cmd"] and (self.dir / "state" / art).exists())
+        yes = not quick and (setup or rescore) and self.consent(setup, ws.cfg["eval"]["cmd"] if rescore else "",
+                                                                 run_setup)
+        if setup and yes:
             p = subprocess.run(setup, shell=True, cwd=self.proj)
             if p.returncode:
                 raise HamError(f"the project's setup command failed ({setup!r}); fix that, then run `ham join` again")
@@ -329,24 +499,44 @@ class Node:
         if reply and reply.get("acked"):
             with self.edit() as cfg:        # a fresh clone of a known node: carry on after its last number
                 cfg["seq"] = max(cfg["seq"], reply["acked"])
-        if reply and reply.get("ok") and reply.get("qualified") and not quick:
-            champ = (ws.state().get("champion") or {})
-            art = champ.get("stored") or champ.get("artifact")
-            if art and ws.abs(art).exists() and champ.get("score") is not None:
-                mine = self.score_here(ws, art)
+        if reply and reply.get("ok") and reply.get("qualified") and rescore and yes:
+            mine = self.score_here(ws, art)
+            if mine is not None:
                 reply["rescore"] = {"hub": champ["score"], "here": mine, "match": mine == champ["score"]}
         return reply
 
+    @staticmethod
+    def consent(setup, evaluator, run_setup) -> bool:
+        """May the run's own commands run on this machine, outside any sandbox? `run_setup` answers when given;
+        otherwise a person at a terminal is shown them and asked."""
+        if run_setup is not None:
+            return bool(run_setup)
+        what = ([f"  setup:     {setup}"] if setup else []) + ([f"  evaluator: {evaluator}  (to score the champion "
+                                                                  "here)"] if evaluator else [])
+        print("This run asks to run its own commands on this machine, outside any sandbox:\n" + "\n".join(what),
+              flush=True)
+        if sys.stdin.isatty() and sys.stdout.isatty() and not os.environ.get("HAM_NO_ASK"):
+            try:
+                return input("Run them now? [y/N] ").strip().lower() in ("y", "yes")
+            except EOFError:
+                return False
+        print("Not run: nobody is at a terminal to say yes. `ham join --run-setup` runs them.", flush=True)
+        return False
+
     def score_here(self, ws, artifact):
-        """Score the champion with this node's evaluator and data, to catch an environment that differs."""
+        """Score the champion with this node's evaluator and data, to catch an environment that differs. None
+        when there is no champion to check out."""
         from . import gate
+        base = rev(self.proj, "refs/ham/champion")
+        if base is None:
+            return None
         wt = self.dir / "wt" / "_qualify"
-        self.worktree(wt, rev(self.proj, "refs/ham/champion"), ws.cfg["round"]["link"])
         try:
+            self.worktree(wt, base, ws.cfg["round"]["link"])
             local = self.materialise(wt)
             return gate.run_eval(local, artifact).get("score")
         finally:
-            git(self.proj, "worktree", "remove", "--force", str(wt), check=False)
+            self.discard(wt)
 
     def worktree(self, wt, base, links):
         """A checkout of `base` at wt. One already there is kept only if it is git's and at that commit: a task
@@ -357,11 +547,7 @@ class Node:
             self.discard(wt)
         if not wt.exists():
             git(self.proj, "worktree", "add", "-q", "--detach", str(wt), base)
-            for link in links:
-                src, dst = self.proj / link, Path(wt) / link
-                if src.exists() and not dst.exists() and not dst.is_symlink():
-                    dst.parent.mkdir(parents=True, exist_ok=True)
-                    os.symlink(src, dst)
+            link_into(self.proj, wt, links)
 
     def discard(self, wt):
         """Remove a worktree and the drafts' checkouts inside it. An agent may have written anything there: no
@@ -388,21 +574,31 @@ class Node:
         found = {}
         refs = git(self.proj, "for-each-ref", "--format=%(refname) %(objectname)", "refs/ham/draft/", check=False)
         for line in refs.splitlines():
-            ref, sha = line.split()
-            if only is not None and ref.rsplit("/", 1)[1] not in only:
+            parts = line.split()
+            if len(parts) != 2 or not HEX40.fullmatch(parts[1]):
                 continue
-            changed = git(self.proj, "diff", "--name-status", "--no-renames", f"{sha}^", sha, "--", ".",
-                          f":(exclude){WS}", check=False).splitlines()
-            blob = lambda commit, c: git(self.proj, "rev-parse", "-q", "--verify", f"{commit}:{c.split(None, 1)[1]}", check=False)
-            differs = [c for c in changed if blob(base, c) != blob(sha, c)]     # the champion's code is already here
+            ref, sha = parts
+            name = ref.rsplit("/", 1)[1]
+            if only is not None and name not in only:
+                continue
+            spec = ["--", ".", f":(exclude){WS}"]
+            rc, out, _ = git_rc(self.proj, "diff", "-z", "--name-status", "--no-renames", f"{sha}^", sha, *spec)
+            if rc:                              # a draft with no parent: all it holds is its change
+                rc, out, _ = git_rc(self.proj, "diff-tree", "-z", "-r", "--root", "--no-commit-id", "--name-status",
+                                    "--no-renames", sha, *spec)
+            words = out.split("\0")
+            changed = [(words[i], words[i + 1]) for i in range(0, len(words) - 1, 2) if words[i]]
+            # The champion's code is already here: only what differs from the task's base needs a tree. One diff
+            # of the two commits says which, instead of a lookup per file in each.
+            other = set(git(self.proj, "diff", "-z", "--name-only", "--no-renames", base, sha, check=False,
+                            raw=True).split("\0"))
+            differs = [f"{st} {path}" for st, path in changed if path in other]
             if not differs:
                 continue
-            name = ref.rsplit("/", 1)[1]
             tree = ws.p("trees", name)
             self.worktree(tree, sha, ws.cfg["round"]["link"])
             self.materialise(tree, tar=tar)
-            found[name] = {"commit": sha, "changed": [" ".join(c.split(None, 1)) for c in differs[:30]],
-                           "more": max(0, len(differs) - 30)}
+            found[name] = {"commit": sha, "changed": differs[:30], "more": max(0, len(differs) - 30)}
         if found:
             ws.write_json(ws.p("trees", "index.json"), found)
 
@@ -428,6 +624,9 @@ class Node:
         the moment something visible changes. Tasks the hub lists as open that were open the last time too are no
         reason to ask again at once: the hub may not lease them to this node yet (a twin left for another owner,
         an owner at its limit), and asking again would be refused again, many times a second."""
+        if seconds < 1:                 # too little left to ask the hub to wait: wait it out here
+            time.sleep(max(0.0, seconds))
+            return False
         try:
             now = self.http("GET", "/v1/tasks?wait=0")
             listed = set(now.get("open") or [])
@@ -446,7 +645,10 @@ class Node:
         reply = self.send("want", {"n": n})
         if not reply.get("ok"):
             raise HamError(reply.get("error", "the hub refused"))
-        leases = {l["task"]: l for l in reply.get("leases", [])}
+        if reply.get("duplicate"):          # not an answer about leases: change nothing on it
+            return {"tasks": [], "reason": "", "status": None, "unqualified": False}
+        leases = {l["task"]: l for l in reply.get("leases", [])
+                  if isinstance(l, dict) and isinstance(l.get("task"), str) and TASK.fullmatch(l["task"])}
         with self.edit() as cfg:
             before, cfg["leases"] = cfg["leases"], leases
         held = {t: (before.get(t) or {}).get("lease") == l["lease"] for t, l in leases.items()}
@@ -532,31 +734,14 @@ class Node:
             self.reprompt(ws, st, task, rec, problems)
             return {"ok": False, "error": "output is not valid yet", "problems": problems}
         idx = self.dir / f"index.{tid}"
-        env = {"GIT_INDEX_FILE": str(idx), **IDENT}
-        idx.unlink(missing_ok=True)
-        git(wt, "read-tree", lease["base"], env=env)
-        if rec.get("code"):         # the change, without what running it left behind
-            git(wt, "add", "-A", "--", ".", f":(exclude){WS}", *[f":(exclude,glob)**/{x}" for x in LITTER],
-                *[f":(exclude){x}" for x in ws.cfg["round"]["link"]], env=env)
-        keep = [p for p in rec.get("files", []) if (wt / p).exists()] \
-            + [p.rstrip("/") for p in rec.get("prefixes", []) if (wt / p).exists()]
-        scratch, also = [], None                    # a prover's bulky scratch stays here, except the candidate itself
-        if task.role == "prover":
-            slot = task.ctx["slot"]
-            art = ((ws.read_json(task.outputs["claim"]) or {}).get("candidate") or {}).get("artifact")
-            scratch, also = [slot["work"]], str(art) if art and str(art).startswith(slot["dir"] + "/") else None
-        if keep:                    # its outputs, without scratch and without the hub's own files beside them
-            mine = [f":(exclude,glob){d}{tail}" for d in rec.get("deny", []) for tail in ("*", "*/**")]
-            git(wt, "add", "-f", "-A", "--", *keep, *[f":(exclude){x}" for x in scratch], *mine, env=env)
-        if also and (wt / also).exists():
-            git(wt, "add", "-f", "-A", "--", also, env=env)
-        instructions.keep_out(wt, lease["base"], env)      # the harness's section never lands
-        tree = git(wt, "write-tree", env=env)
-        idx.unlink(missing_ok=True)
+        try:
+            tree = self.stage(ws, wt, task, rec, lease, idx)
+        finally:
+            idx.unlink(missing_ok=True)
         msg = f"{tid} by {self.cfg['name']}" + (f"\n\nHam-Agent: {self.cfg['uuid']}\nHam-Owner: {self.cfg.get('owner', '')}"
                                                  if self.cfg.get("uuid") else "")      # every change says whose agent made it
         commit = git(wt, "commit-tree", tree, "-p", lease["base"], "-m", msg,       # the agent is its author
-                     env={**env, "GIT_AUTHOR_NAME": self.cfg["name"],
+                     env={**IDENT, "GIT_AUTHOR_NAME": self.cfg["name"],
                           "GIT_AUTHOR_EMAIL": f"{self.cfg['name']}@agents.hamstercule.invalid"})
         ref = f"refs/heads/ham/sub/{self.cfg['name']}/{tid}.{lease['attempt']}"
         git(wt, "push", "-q", "--force", self.push_remote(), f"{commit}:{ref}", timeout=NET, env=self.net())
@@ -570,6 +755,31 @@ class Node:
             git(wt if wt.exists() else self.proj, "push", "-q", self.push_remote(), f":{ref}", check=False, timeout=NET,
                 env=self.net())
         return {**reply, "sha": commit}
+
+    def stage(self, ws, wt, task, rec, lease, idx) -> str:
+        """The tree a submission commits, built in its own index file: exactly what the task may write."""
+        env = {"GIT_INDEX_FILE": str(idx), **IDENT}
+        idx.unlink(missing_ok=True)
+        git(wt, "read-tree", lease["base"], env=env)
+        if rec.get("code"):         # the change, without what running it left behind
+            git(wt, "add", "-A", "--", ".", f":(exclude){WS}", *[f":(exclude,glob)**/{x}" for x in LITTER],
+                *[f":(exclude){x}" for x in ws.cfg["round"]["link"]], env=env)
+        keep = [p for p in rec.get("files", []) if (wt / p).exists()] \
+            + [p.rstrip("/") for p in rec.get("prefixes", []) if (wt / p).exists()]
+        scratch, also = [], None                    # a prover's bulky scratch stays here, except the candidate itself
+        if task.role == "prover":
+            slot = task.ctx["slot"]
+            art = ((ws.read_json(task.outputs["claim"]) or {}).get("candidate") or {}).get("artifact")
+            art = posixpath.normpath(art) if isinstance(art, str) and art else ""      # `slot/../../x` is not in it
+            scratch = [slot["work"]]
+            also = art if art.startswith(posixpath.normpath(slot["dir"]) + "/") else None
+        if keep:                    # its outputs, without scratch and without the hub's own files beside them
+            mine = [f":(exclude,glob){d}{tail}" for d in rec.get("deny", []) for tail in ("*", "*/**")]
+            git(wt, "add", "-f", "-A", "--", *keep, *[f":(exclude){x}" for x in scratch], *mine, env=env)
+        if also and (wt / also).exists():
+            git(wt, "add", "-f", "-A", "--", also, env=env)
+        instructions.keep_out(wt, lease["base"], env)      # the harness's section never lands
+        return git(wt, "write-tree", env=env)
 
     def reprompt(self, ws, st, task, rec, problems):
         """Write the task's prompt again with what was wrong at the end. The worktree is the agent's to write:
@@ -595,16 +805,31 @@ class Node:
     def unlink(self, tid):
         if tid in self.stops:               # an agent still at work on it has nobody to hand it to: end it, so
             self.stops.pop(tid).set()       # its place goes to work that is wanted
-        self.discard(self.dir / "wt" / tid)     # the checkouts of other drafts go with it
+        with self.mu:                       # a thread of `serve` still at work in its worktree (its agent ending,
+            th = getattr(self, "working", {}).get(tid)      # a submit under way) takes it away once done
+            later = th is not None and th is not threading.current_thread() and th.is_alive()
+            if later:
+                self.orphans.add(tid)
+        if not later:
+            self.discard(self.dir / "wt" / tid)     # the checkouts of other drafts go with it
         (self.var / f"hook.{tid}").unlink(missing_ok=True)
-        if (self.var / "sessions.json").exists():      # a session of a lease that is gone is never resumed
-            self.sessions(tid, drop=True)
+        if (self.host / "sessions.json").exists():     # a session of a lease that is gone is never resumed
+            with contextlib.suppress(OSError, HamError):    # (host/ is read-only to an agent's `ham` command)
+                self.sessions(tid, drop=True)
+
+    def done_with(self, tid):
+        """A thread of `serve` has finished with a task's worktree: take it away now if its lease went meanwhile."""
+        with self.mu:
+            gone = tid in self.orphans and tid not in self.cfg["leases"]
+            self.orphans.discard(tid)
+        if gone:
+            self.discard(self.dir / "wt" / tid)
 
     def serve(self, parallel=2, agent=None, out=print, stop=None, idle=None, pool=None) -> int:
         """A standing agent: take work the moment it opens, run each task as its own agent, hand it in, keep
         going. It waits on the hub when there is nothing to do and does not quit, so the board is worked without
         anyone starting a session. With `idle` (seconds) it stops after that long with nothing held."""
-        running, done, guard = {}, [0], threading.Lock()
+        running, done, guard = {}, [0], self.mu
         self.working = running
         stop = stop or threading.Event()
         pool = pool or Pool(parallel)
@@ -630,8 +855,9 @@ class Node:
                         return
                     limited = getattr(ran, "limited", None)
                     if limited:         # nothing it did counts, and the next task would fail the same way: hand
-                        self.paused = max(self.paused, limited["until"])    # it on, and wait for the account
-                        pool.paused = max(pool.paused, limited["until"])    # (every project's tasks use it)
+                        with guard:         # it on, and wait for the account (every project's tasks use it)
+                            self.paused = max(self.paused, limited["until"])
+                        pool.pause(limited["until"])
                         out(f"{t['id']} handed back: this node's {self.harness.name} account is out of usage; "
                             f"{limited['say']}")
                         self.release(t["id"])
@@ -657,9 +883,11 @@ class Node:
             finally:
                 pool.give()
                 getattr(self, "activity", {}).pop(t["id"], None)
+                self.stops.pop(t["id"], None)       # a later lease of the task starts with an event of its own
                 with guard:
                     running.pop(t["id"], None)
                     done[0] += 1
+                self.done_with(t["id"])
 
         beat_at, quiet_since = 0.0, time.time()
         try:
@@ -684,8 +912,10 @@ class Node:
                         continue
                     # the hub counts what it hands out against the leases held: the ones at work, and the room left
                     got = self.ask(len(busy) + min(parallel - len(busy), pool.room()), skip=busy)
-                    for f in got.get("failed", []):
+                    for f in got.get("failed", []):     # handed back, not held (and beaten for) with nobody at it
                         out(f"{f['id']} could not be set up here: {f['error']}")
+                        with contextlib.suppress(HamError):
+                            self.release(f["id"], why=f"it could not be set up on this node: {f['error']}"[:400])
                     fresh = [t for t in got["tasks"] if t["id"] not in busy]
                     for t in list(fresh):
                         if not pool.take():                 # another project took the last slot meanwhile: hand
@@ -702,7 +932,7 @@ class Node:
                     elif idle is not None and time.time() - quiet_since >= idle:
                         break
                     if not fresh:                           # nothing new: wait until the hub says something opened
-                        self.idle(20 if idle is None else max(0.0, min(20, idle)))
+                        self.idle(20 if idle is None else max(0.0, min(20, idle - (time.time() - quiet_since))))
                 except HamError as e:
                     out(f"hub out of reach ({e}); trying again")
                     stop.wait(self.RETRY)
@@ -748,7 +978,9 @@ class Node:
         started under the same lease and never saw end, because the node crashed or was killed, is carried on
         instead of started again."""
         ws = Workspace(t["worktree"])         # the worktree goes when the task is handed in; its log stays
-        stop = self.stops.setdefault(t["id"], threading.Event())
+        stop = self.stops.get(t["id"])
+        if stop is None or stop.is_set():   # one set for an earlier lease would end this agent at once
+            stop = self.stops[t["id"]] = threading.Event()
         acts = getattr(self, "activity", None)
         act = acts.setdefault(t["id"], stream.Activity(ws.root)) if acts is not None else None
         steer = Steer(self, t["id"]) if self.harness.stdin and ws.cfg["drive"].get("steer", True) is not False \
@@ -770,9 +1002,9 @@ class Node:
 
     def sessions(self, tid=None, drop=False, **change) -> dict:
         """The agent sessions this node started, by task: {lease, harness, session, pid, start, state, fresh}. In
-        var/, which an agent in the sandbox can write: a session id is used only if it looks like one, and a
-        process is ended only if its start time is the one recorded."""
-        path = self.var / "sessions.json"
+        host/, which no agent can write, since the node ends a process it names: and even so a session id is
+        used only if it looks like one, and a process is ended only if its start time is the one recorded."""
+        path = self.host / "sessions.json"
         with self.locked():
             try:
                 cur = json.loads(read_plain(path) or "{}")
@@ -809,7 +1041,7 @@ class Node:
         if sandbox:
             from .render import HERE
             drive.sandbox(self.proj, h=self.harness)    # fails here, with the reason, when bubblewrap is missing
-            self.box = {"read": [self.proj, HERE.parent, *read], "write": [self.var]}
+            self.box = {"read": [self.proj, HERE.parent, *read], "write": [self.var], "host": self.host}
             return None
         return drive.unattended_warning(Workspace(self.dir / "state"), self.harness)
 
@@ -824,14 +1056,14 @@ class Node:
         """Tell the hub this node is still at work on what it holds. The note is one line on where the work
         stands: given here, or the first lines of `.hamstercule/progress.md` in the task's worktree."""
         out = {}
-        for t, lease in list(self.cfg["leases"].items()):
+        for t, lease in self.leases().items():
             if tid and t != tid:
                 continue
             said = note
             if said is None:
                 said = " ".join(self.progress_file(t).decode(errors="replace").split())[:300]
-            body = {"task": t, "lease": lease["lease"], "note": said, "files": self.touched(t, lease)}
-            digest = self.worked(t, lease)
+            files, digest = self.scan(t, lease)
+            body = {"task": t, "lease": lease["lease"], "note": said, "files": files}
             if digest:
                 body["progress"] = digest
             act = (getattr(self, "activity", None) or {}).get(t)
@@ -841,50 +1073,63 @@ class Node:
             out[t] = self.send("beat", body, wait)
         return out
 
+    PROGRESS_MAX = 64 << 10         # bytes of progress.md read: a note and a digest need no more
+
     def progress_file(self, tid) -> bytes:
         """What the agent wrote in `.hamstercule/progress.md`, or nothing. The file is the agent's: it is never
-        followed out of the worktree by a link."""
-        f = self.dir / "wt" / tid / WS / "progress.md"
-        inside = (self.dir / "wt" / tid).resolve() in f.resolve().parents
+        followed out of the worktree by a link, never waited on, and read only so far."""
+        wt = self.dir / "wt" / tid
         try:
-            return f.read_bytes() if inside and f.is_file() and not f.is_symlink() else b""
+            if wt.is_symlink() or (wt / WS).is_symlink():
+                return b""
+            fd = os.open(wt / WS / "progress.md", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
         except OSError:
             return b""
+        with os.fdopen(fd, "rb") as f:
+            try:
+                return f.read(self.PROGRESS_MAX) if stat.S_ISREG(os.fstat(fd).st_mode) else b""
+            except OSError:
+                return b""
 
-    def worked(self, tid, lease) -> str | None:
-        """A digest of the agent's work so far: its diff against the lease's base, the names and sizes of files it
-        made that git does not track, and its progress.md. The hub lets the lease lapse once this has not changed
-        for `team.stall_minutes`, so an agent that is stuck, or repeating itself, does not hold its task until the
-        lease's ceiling. None when there is no worktree to look at; the hub then judges the lease by the clock."""
+    def scan(self, tid, lease) -> tuple[list, str | None]:
+        """What the agent has done in its worktree so far, from one look at it: the repository files it changed
+        (`touched`) and a digest of its work (`worked`). Nothing when there is no worktree git made to look at:
+        git runs there only if it is still the one this node made, reading this clone's repository."""
         wt = self.dir / "wt" / tid
-        if not lease.get("base") or not (wt / ".git").exists():
-            return None
+        if not lease.get("base") or not self.genuine(wt):
+            return [], None
         safe = ("-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false")    # nothing the worktree configures
-        h = hashlib.sha256()                        # runs, and no diff or text-conversion program of its own either
-        h.update(git(wt, *safe, "diff", "--no-ext-diff", "--no-textconv", lease["base"], "--", check=False, binary=True,
-                     timeout=60))
-        new = git(wt, *safe, "ls-files", "-z", "--others", "--exclude-standard", check=False, timeout=30)
-        for name in sorted(n for n in new.split("\0") if n)[:20000]:
+        diff = git(wt, *safe, "diff", "--no-ext-diff", "--no-textconv", lease["base"], "--", check=False, binary=True,
+                   timeout=60)          # runs, and no diff or text-conversion program of its own either
+        named = git(wt, *safe, "diff", "-z", "--no-ext-diff", "--name-only", "--no-renames", lease["base"],
+                    check=False, timeout=30, raw=True)
+        new = [n for n in git(wt, *safe, "ls-files", "-z", "--others", "--exclude-standard", check=False, timeout=30,
+                              raw=True).split("\0") if n]
+        h = hashlib.sha256(diff)
+        for name in sorted(new)[:20000]:
             try:
                 size = os.lstat(wt / name).st_size
             except OSError:
                 size = -1
             h.update(f"\0{name}\0{size}".encode())
         h.update(b"\0progress\0" + self.progress_file(tid))
-        return h.hexdigest()
+        ours = instructions.unchanged(wt, lease["base"])        # nothing in them but the harness's section
+        files = sorted({n for n in [*named.split("\0"), *new] if n and n != WS and not n.startswith(WS + "/")
+                        and n not in ours})[:200]
+        return files, h.hexdigest()
+
+    def worked(self, tid, lease) -> str | None:
+        """A digest of the agent's work so far: its diff against the lease's base, the names and sizes of files it
+        made that git does not track, and its progress.md. The hub lets the lease lapse once this has not changed
+        for `team.stall_minutes`, so an agent that is stuck, or repeating itself, does not hold its task until the
+        lease's ceiling. None when there is no worktree to look at; the hub then judges the lease by the clock."""
+        return self.scan(tid, lease)[1]
 
     def touched(self, tid, lease) -> list:
         """The repository files an agent has changed in its worktree so far, committed or not, the workspace
         left out: the hub tells it when another change lands on them, and tells two agents changing the same
         file about each other."""
-        wt = self.dir / "wt" / tid
-        if not lease.get("base") or not (wt / ".git").exists():
-            return []
-        safe = ("-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false")    # nothing the worktree configures
-        names = git(wt, *safe, "diff", "-z", "--no-ext-diff", "--name-only", "--no-renames", lease["base"], check=False, timeout=30) \
-            + "\0" + git(wt, *safe, "ls-files", "-z", "--others", "--exclude-standard", check=False, timeout=30)
-        ours = instructions.unchanged(wt, lease["base"])        # nothing in them but the harness's section
-        return sorted({n for n in names.split("\0") if n and n != WS and not n.startswith(WS + "/") and n not in ours})[:200]
+        return self.scan(tid, lease)[0]
 
     # ---- hearing from the hub ----------------------------------------------
     def cursor(self, key, value=None, default=0):
@@ -919,7 +1164,8 @@ class Node:
     def notes(self, tid, peek=False) -> list:
         """Notes left on a board task since its holder last looked: how a message reaches an agent at work."""
         key = f"notes/{tid}"
-        got = self.http("GET", f"/v1/notes?task={tid}&since={self.cursor(key)}")
+        since = quote(str(self.cursor(key)), safe="")
+        got = self.http("GET", f"/v1/notes?task={quote(str(tid), safe='')}&since={since}")
         if not peek:
             self.cursor(key, got["next"])
         return got["notes"]
@@ -931,15 +1177,16 @@ class Node:
         n, quiet_since, beat_at = 0, time.time(), 0.0
         while not passes or n < passes:
             n += 1
-            self.load()             # other processes take and drop leases
-            if self.cfg["leases"] and time.time() - beat_at >= (every or 300):
-                replies = self.beat()
-                every = every or next((r["every"] for r in replies.values() if r.get("every")), 300)
-                gone = [t for t, r in replies.items() if not r.get("ok")]
-                if gone:
-                    out(f"no longer held by this node: {', '.join(gone)}")
-                beat_at = time.time()
+            with self.mu:
+                self.load()         # other processes take and drop leases
             try:
+                if self.cfg["leases"] and time.time() - beat_at >= (every or 300):
+                    replies = self.beat()
+                    every = every or next((r["every"] for r in replies.values() if r.get("every")), 300)
+                    gone = [t for t, r in replies.items() if not r.get("ok")]
+                    if gone:
+                        out(f"no longer held by this node: {', '.join(gone)}")
+                    beat_at = time.time()
                 heard = self.events(wait=0 if passes else min(every or 300, 25))
             except HamError as e:
                 out(f"hub out of reach ({e}); trying again")
@@ -968,6 +1215,8 @@ class Node:
             except urllib.error.HTTPError as e:
                 with e:
                     raise HamError(f"{f.name} was not accepted: {e.read().decode(errors='replace')[:300]}")
+            except (urllib.error.URLError, OSError, ValueError) as e:
+                raise HamError(f"{f.name} could not be sent to the hub at {self.cfg['hub']}: {getattr(e, 'reason', e)}")
         return self.send("share", {"kind": kind, "title": title, "text": text, "summary": summary, "tags": list(tags),
                                    "links": list(links), "attachments": attachments, "supersedes": list(supersedes),
                                    **({"task": task} if task else {})})
@@ -979,15 +1228,23 @@ class Node:
 
     def read(self, entry_id, fetch=False) -> dict:
         """A library entry with its full text. With `fetch`, its attachments are saved beside the node's files."""
-        e = self.http("GET", f"/v1/library/{entry_id}")
+        e = self.http("GET", f"/v1/library/{quote(str(entry_id), safe='')}")
         if fetch:
             for a in e.get("attachments", []):
                 dest = self.dir / "library" / library.plain_name(entry_id) / library.plain_name(a["name"])
                 dest.parent.mkdir(parents=True, exist_ok=True)
-                req = urllib.request.Request(self.cfg["hub"].rstrip("/") + f"/v1/blob/{a['sha256']}",
+                blob = quote(str(a["sha256"]), safe="")
+                req = urllib.request.Request(self.cfg["hub"].rstrip("/") + f"/v1/blob/{blob}",
                                              headers={"Authorization": f"Bearer {self.cfg.get('token', '')}"})
-                with urllib.request.urlopen(req, timeout=300) as r:
-                    dest.write_bytes(r.read())
+                try:
+                    with urllib.request.urlopen(req, timeout=300) as r:
+                        dest.write_bytes(r.read())
+                except urllib.error.HTTPError as err:
+                    with err:
+                        raise HamError(f"{a['name']} could not be fetched: hub answered {err.code}")
+                except (urllib.error.URLError, OSError) as err:
+                    raise HamError(f"{a['name']} could not be fetched from the hub at {self.cfg['hub']}: "
+                                   f"{getattr(err, 'reason', err)}")
                 a["saved"] = str(dest)
         return e
 
@@ -1046,7 +1303,7 @@ class Steer:
             shown = 0
         since = max(self.since, shown)
         try:
-            got = self.node.http("GET", f"/v1/notes?task={self.tid}&since={since}", timeout=10)
+            got = self.node.http("GET", f"/v1/notes?task={quote(self.tid, safe='')}&since={since}", timeout=10)
         except HamError:
             return []
         self.since = got.get("next", since) if isinstance(got.get("next"), int) else since
@@ -1170,9 +1427,10 @@ def login(hub, password, name, owner, roles=None, invite=None) -> dict:
 
 
 def join(proj, name, remote="origin", hub="", token="", push="", harness="", agent_cmd="", password="", owner="",
-         who=None, code=False) -> tuple[Node, dict]:
+         who=None, code=False, run_setup=None) -> tuple[Node, dict]:
     """Make this clone a node of the run served at `hub`. Git is how the node's code reaches the hub and the
-    hub's state reaches the node; everything else goes over HTTP."""
+    hub's state reaches the node; everything else goes over HTTP. `run_setup` is the answer to running the
+    run's own setup and evaluator here (Node.register): None asks at a terminal."""
     proj = Path(proj).resolve()
     if rev(proj, "HEAD") is None and git(proj, "rev-parse", "--git-dir", check=False) == "":
         raise HamError(f"{proj} is not a git repository; clone the project first")
@@ -1184,32 +1442,28 @@ def join(proj, name, remote="origin", hub="", token="", push="", harness="", age
         name, token = who["agent"], who["key"]
     d = proj / DIR
     d.mkdir(exist_ok=True)
-    exclude = Path(git(proj, "rev-parse", "--git-common-dir"))
-    exclude = (exclude if exclude.is_absolute() else proj / exclude) / "info" / "exclude"
-    exclude.parent.mkdir(parents=True, exist_ok=True)
-    if DIR not in (exclude.read_text() if exclude.exists() else ""):
-        with open(exclude, "a") as f:
-            f.write(f"\n{DIR}/\n")
+    exclude_locally(proj, DIR)
     if code:                        # the hub serves the project: fetch from it and hand work in to it
         git(proj, "remote", "remove", "ham", check=False)
         git(proj, "remote", "add", "ham", code_url(hub))
         remote, push = "ham", ""
     harness = harness or ("" if agent_cmd else drive.installed_default())
     drive.harness(harness or None, agent_cmd or None)      # fails here, with the reason, for one it does not know
-    (d / "node.json").write_text(json.dumps({"name": name, "remote": remote, "push": push, "hub": hub,
-                                             "token": token, "harness": harness or "claude",
-                                             **({"agent_cmd": agent_cmd} if agent_cmd else {}),
-                                             **({"code": True} if code else {}),
-                                             **({"uuid": who["uuid"], "owner": who["owner"]} if who else {})}, indent=1))
-    os.chmod(d / "node.json", 0o600)
+    write_private(d / "node.json", json.dumps({"name": name, "remote": remote, "push": push, "hub": hub,   # its key
+                                               "token": token, "harness": harness or "claude",
+                                               **({"agent_cmd": agent_cmd} if agent_cmd else {}),
+                                               **({"code": True} if code else {}),
+                                               **({"uuid": who["uuid"], "owner": who["owner"]} if who else {})},
+                                              indent=1))
     node = Node(proj)               # a clone that joined before keeps its sequence number and its leases
     with node.edit() as cfg:
         cfg["outbox"] = []
     node.http("GET", "/v1/status", timeout=15)      # fails here, with the reason, if the hub cannot be reached
-    reply = node.register()
+    reply = node.register(run_setup=run_setup)
     if reply.get("uuid") and not node.cfg.get("uuid"):     # a key made by hand: the hub knows whose agent this is
         who = json.loads((d / "node.json").read_text())
         who.update(uuid=reply["uuid"], owner=reply.get("owner"))
-        (d / "node.json").write_text(json.dumps(who, indent=1))
-        node.load()
+        write_private(d / "node.json", json.dumps(who, indent=1))
+        with node.mu:
+            node.load()
     return node, reply

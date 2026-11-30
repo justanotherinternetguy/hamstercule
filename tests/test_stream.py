@@ -99,7 +99,7 @@ class Parsing(unittest.TestCase):
         self.assertEqual(drive.denials(CLAUDE), drive.denials(one))
         limited = J({"type": "system", "subtype": "init", "session_id": "S1"},
                     {"type": "result", "subtype": "success", "is_error": True, "result": "Claude AI usage limit reached|4102444800"})
-        self.assertEqual(drive.usage_limit(limited, "", 1)["until"], 4102444800)
+        self.assertEqual(drive.usage_limit(limited, "", 1, now=4102444800 - 3600)["until"], 4102444800)
         agy = J({"type": "init", "cwd": "/w"},
                 {"type": "step_update", "conversation_id": "c-1", "step_type": "agent_response",
                  "usage": {"total_tokens": 700}},
