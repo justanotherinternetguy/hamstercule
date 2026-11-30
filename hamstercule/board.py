@@ -370,9 +370,12 @@ def proposer(d, owner_of) -> str:
 
 
 def within_quota(ws, st, owner_of, owner, now) -> bool:
-    """May this owner's agents put one more task on the board without a person approving it? A daily count and
-    a cap on how many of their proposals are unfinished at once: enough for agents to keep a board moving, not
-    enough for one of them to bury it. Both scale with how much of what the owner proposed was worth doing."""
+    """May this owner's agents put one more task on the board without a person approving it? Always, unless the
+    run turned `board.approval` on. Then: a daily count and a cap on how many of their proposals are unfinished
+    at once, enough for agents to keep a board moving, not enough for one of them to bury it. Both scale with how
+    much of what the owner proposed was worth doing."""
+    if not ws.cfg["board"]["approval"]:
+        return True
     day, open_ = 0, 0
     for item_id, item in st["items"].items():
         d = descriptor(ws, item_id) or {}
@@ -1127,6 +1130,11 @@ def step(ws, st, now):
     if st["blocked"]:
         return
     retries = int(ws.cfg["board"]["retries"])
+    if not ws.cfg["board"]["approval"]:     # nothing waits to be approved: what was proposed is let in
+        for item_id in sorted(i for i, x in st["items"].items() if x["state"] == "proposed"):
+            if descriptor(ws, item_id) is not None:
+                approve(ws, st, item_id, by="hub")
+                st["items"][item_id]["auto"] = True
     adopt(ws, st, now)
     if intake_due(ws, st):
         new = post(ws, st, "Read the project and put its first work on the board", "", "intake", None, (), "hub",
@@ -1187,6 +1195,9 @@ def advance(ws, st, item_id, now, retries):
     d = descriptor(ws, item_id)
     if d is None:
         return
+    if item.get("approved") != digest(d) and not ws.cfg["board"]["approval"]:
+        item["approved"] = digest(d)                # edited on the hub: with no approval, it stands as edited
+        ws.event("task_approved", task=item_id, by="hub", digest=item["approved"])
     if item.get("approved") != digest(d):           # edited on the hub after a person approved it
         for part in ("do", "review"):
             st["tasks"].pop(f"{item_id}.{part}", None)

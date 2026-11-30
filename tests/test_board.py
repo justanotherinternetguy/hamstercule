@@ -61,8 +61,9 @@ def board_project(tmp, wrap="sh -c {cmd}", board=None, scout=None, **_):
                     ("[runner]\n", "[runner]\nwrap = " + json.dumps(wrap) + "\n")):
         assert off in cfg
         cfg = cfg.replace(off, on, 1)
-    # Most tests here are about the review, and about what a person does when a task waits (orchestrate off).
-    for key, value in {"review": "always", "orchestrate": False, **(board or {})}.items():
+    # Most tests here are about the review, and about what a person does when a task waits or is proposed
+    # (orchestrate off, approval on).
+    for key, value in {"review": "always", "orchestrate": False, "approval": True, **(board or {})}.items():
         cfg = cfg.replace("[board]\n", f"[board]\n{key} = {json.dumps(value)}\n", 1)
     for key, value in (scout or {}).items():
         cfg = cfg.replace("[scout]\n", f"[scout]\n{key} = {json.dumps(value)}\n", 1)

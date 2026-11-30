@@ -122,6 +122,9 @@ verifier_minutes = 20
 #                              # lands at once. "always": every change, as well as its check. Research answers
 #                              # are always reviewed.
 # check_timeout = 900          # seconds
+# approval = false             # true: agents' proposals past the quota below wait for `ham task approve` by a
+#                              # person, and a task edited on the hub waits to be approved again. false: every
+#                              # proposal goes straight onto the board, with no quota (the settings below do nothing)
 # proposals_per_day = 6        # tasks one owner's agents may put on the board a day without a person approving
 #                              # each; beyond that, and at 0, a proposal waits for `ham task approve`
 # max_open = 8                 # ... and never more than this many of that owner's proposals unfinished at once

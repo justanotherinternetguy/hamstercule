@@ -62,10 +62,10 @@ shared remote.
 For a long text, write it to a file and pass `--body-file <file>`.
 
 - On the hub machine the task goes straight onto the board.
-- From a joined clone it goes onto the board at once while this owner is within the run's quota (a few tasks a
-  day, a few unfinished at once). Past the quota it is recorded as **proposed** and given to nobody until a
-  person approves it on the hub machine with `ham task approve <task>`. Tell the user which happened. You
-  cannot approve a task, and you should not try to work around the quota by rewording or splitting.
+- From a joined clone it goes onto the board at once. Only on a run that turned `board.approval` on, a post
+  past the owner's quota (a few tasks a day, a few unfinished at once) is recorded as **proposed** and given to
+  nobody until a person approves it on the hub machine with `ham task approve <task>`. Tell the user which
+  happened. You cannot approve a task, and you should not try to work around a quota by rewording or splitting.
 - If what you have is an idea or an open question and not yet a task, share it instead (the `hamstercule:library` skill):
   the board turns shared ideas and problems into tasks by itself when it runs short.
 

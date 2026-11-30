@@ -1014,7 +1014,8 @@ class Hub:
         return {"ok": True}
 
     def on_post(self, turn, node, body, now):
-        """A member puts a task on the board. Without the `post` role it waits for a person to approve it."""
+        """A member puts a task on the board. It goes straight on, unless the run turned `board.approval` on: then,
+        without the `post` role and past its owner's quota, it waits for a person to approve it."""
         st = turn.board
         owner = self.owner(turn.team, node)
         approved = "post" in turn.team["members"][node].get("roles", [])
