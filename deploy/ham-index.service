@@ -6,6 +6,7 @@
 [Unit]
 Description=Hamstercule index of runs
 After=network-online.target
+Wants=network-online.target
 
 [Service]
 Environment=HAM_BIN=%h/hamstercule/bin/ham HAM_INDEX_PORT=8770 HAM_HUB_ROOT=%h/ham-hub

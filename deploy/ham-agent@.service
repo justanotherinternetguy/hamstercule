@@ -17,7 +17,8 @@ Wants=network-online.target
 WorkingDirectory=%f
 Environment=HAM_PARALLEL=1 HAM_BIN=%h/hamstercule/bin/ham HAM_AGENT_FLAGS=--sandbox
 EnvironmentFile=-%f/.ham-node/agent.env
-ExecStart=/bin/sh -c 'exec "$HAM_BIN" agent --parallel "$HAM_PARALLEL" $HAM_AGENT_FLAGS'
+# set -f: the flags are split into words at spaces, but a * or ? in them is not matched against file names
+ExecStart=/bin/sh -c 'set -f; exec "$HAM_BIN" agent --parallel "$HAM_PARALLEL" $HAM_AGENT_FLAGS'
 KillMode=mixed
 TimeoutStopSec=60
 Restart=on-failure

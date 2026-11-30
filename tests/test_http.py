@@ -1,6 +1,7 @@
 """The hub's HTTP face under bad input: every request gets an answer, and a bad one costs nothing but itself."""
 import http.client
 import json
+import os
 import sys
 import tempfile
 import time
@@ -74,13 +75,30 @@ class Evaluator(unittest.TestCase):
             ws = make_repo(Path(tmp))
             ws = Workspace(ws.root if hasattr(ws, "root") else ws)
             ws.cfg["eval"]["timeout"] = 1
-            mark = Path(tmp) / "alive"
+            mark, pid = Path(tmp) / "alive", Path(tmp) / "pid"
             t0 = time.time()
-            res = gate.run_eval(ws, "x", cmd=f"true; sleep 3; touch {mark}")
+            res = gate.run_eval(ws, "x", cmd=f"sleep 3 & echo $! > {pid}; wait; touch {mark}")
             self.assertIn("timed out", res["error"])
             self.assertLess(time.time() - t0, 2.5)
-            time.sleep(3)
-            self.assertFalse(mark.exists())                     # the shell's child went with it
+            child, deadline = int(pid.read_text()), time.time() + 2
+            while alive(child) and time.time() < deadline:     # the shell's child went with it: no need to wait
+                time.sleep(0.05)                                # out the 3 s it would have slept
+            self.assertFalse(alive(child))
+            self.assertFalse(mark.exists())
+
+
+def alive(pid) -> bool:
+    """A process still running (a zombie waiting to be reaped has ended)."""
+    if Path("/proc/self/stat").exists():
+        try:
+            return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] != "Z"
+        except OSError:
+            return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
 
 
 if __name__ == "__main__":
