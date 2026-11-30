@@ -759,6 +759,10 @@ class Invites(unittest.TestCase):
             self.assertEqual(r.status, 200)
 
 
+# Made-up tokens for the fake API, put together here so that no text in the repository looks like a real one.
+SCOPED_TOKEN, OWN_TOKEN = "-".join(("tskey", "api", "kSCOPED", "x")), "-".join(("tskey", "api", "kMINE", "y"))
+
+
 class FakeTailscale:
     """Tailscale's API, as much of it as sharing a machine uses."""
 
@@ -785,7 +789,7 @@ class FakeTailscale:
                 body = self.rfile.read(size) if size else b""
                 fake.calls.append((self.command, self.path))
                 auth = self.headers.get("Authorization")
-                if auth not in ("Bearer tskey-api-kSCOPED-x", "Bearer tskey-api-kMINE-y"):
+                if auth not in (f"Bearer {SCOPED_TOKEN}", f"Bearer {OWN_TOKEN}"):
                     return self.answer(401, {"message": "bad token"})
                 if self.path.startswith("/tailnet/-/keys/"):
                     scoped = "SCOPED" in auth
@@ -845,11 +849,11 @@ class Sharing(unittest.TestCase):
         self.assertIn("Tailscale's API is not set up here", said)              # none yet: share it by hand
         self.assertIn(f"install.sh | sh -s -- join {url} --invite ", said)
         self.assertEqual(self.ts.invites, {})
-        said = self.ham("hub", "setup", "--tailscale-key", "tskey-api-kSCOPED-x", ok=False)
+        said = self.ham("hub", "setup", "--tailscale-key", SCOPED_TOKEN, ok=False)
         self.assertIn("that is a scoped token", said)                   # Tailscale would refuse it for sharing
         cred = Path(self.env["HAM_CONFIG_DIR"]) / "tailscale.json"
         self.assertFalse(cred.exists())
-        self.ham("hub", "setup", "--tailscale-key", "tskey-api-kMINE-y", ok=False)
+        self.ham("hub", "setup", "--tailscale-key", OWN_TOKEN, ok=False)
         self.assertEqual(oct(cred.stat().st_mode & 0o777), "0o600")
         self.assertEqual(json.loads(cred.read_text())["expires"], "2099-01-01T00:00:00Z")
         said = self.ham("hub", "invite", "alice@example.com")
@@ -867,7 +871,7 @@ class Sharing(unittest.TestCase):
         self.assertIn("removed", self.ham("hub", "people"))
         with unittest.mock.patch.dict(os.environ, {k: v for k, v in self.env.items() if k.startswith("HAM_")}):
             self.assertEqual(tailscale.invites(), [])
-            tailscale.save_credentials("tskey-api-kMINE-y", "2026-01-10T00:00:00Z")
+            tailscale.save_credentials(OWN_TOKEN, "2026-01-10T00:00:00Z")
             soon = time.mktime(time.strptime("2026-01-01", "%Y-%m-%d"))
             self.assertIn("expires on 2026-01-10", tailscale.expiry_warning(now=soon))
             self.assertIn("expired on 2026-01-10", tailscale.expiry_warning(now=soon + 30 * 86400))
