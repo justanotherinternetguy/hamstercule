@@ -152,8 +152,10 @@ def run_eval(ws, artifact, cmd=None) -> dict:
             _end(p)
             return {**res, "error": f"evaluator timed out after {cfg['timeout']}s"}
         finally:
-            for r in readers:       # a process the evaluator left running may hold the pipes open: not waited on
-                r.join(timeout=5)
+            for r, pipe in zip(readers, (p.stdout, p.stderr)):
+                r.join(timeout=5)   # a process the evaluator left running may hold a pipe open: not waited on,
+                if not r.is_alive():    # and that pipe is left to its reader (closing it would wait as well)
+                    pipe.close()
     finally:
         if tmp:
             shutil.rmtree(tmp, ignore_errors=True)
