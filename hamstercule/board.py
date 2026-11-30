@@ -1572,20 +1572,28 @@ def tail(path, n) -> str:
         return f.read().decode(errors="replace")[-n:]
 
 
-def linked(root, tree, link):
+def linked(root, tree, link) -> bool:
     """Lay a data directory named in `round.link` into a checkout `tree` as a link to the one in `root`. The name
-    is a path inside the repository: an absolute one, or one with `..`, is not laid out, and neither is one whose
-    folder in the checkout leads out of it (the checked-out commit may hold a link of its own there)."""
+    is a path inside the repository: an absolute one, or one with `..`, is not laid out, and neither is one that
+    leads out of `root` through a link, nor one whose folder in the checkout leads out of it (the checked-out
+    commit may hold a link of its own there). One whose place is taken is left. True when it was laid out."""
     rel = Path(str(link))
-    if not str(link).strip() or rel.is_absolute() or ".." in rel.parts:
-        return
+    if not str(link).strip() or "\0" in str(link) or rel.is_absolute() or ".." in rel.parts:
+        return False
+    root, tree = Path(root), Path(tree)
     src, dst = root / rel, tree / rel
-    if not src.exists() or dst.exists() or dst.is_symlink():
-        return
-    if not dst.parent.resolve().is_relative_to(tree.resolve()):
-        return
+    try:
+        if not src.exists() or not src.resolve().is_relative_to(root.resolve()):
+            return False
+    except (OSError, RuntimeError):
+        return False
+    if dst.exists() or dst.is_symlink():
+        return False
     dst.parent.mkdir(parents=True, exist_ok=True)
+    if not dst.parent.resolve().is_relative_to(tree.resolve()):
+        return False
     os.symlink(src, dst)
+    return True
 
 
 def merge(hub, item_id, item, d, main, index):

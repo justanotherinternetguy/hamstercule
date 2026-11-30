@@ -142,25 +142,8 @@ def link_into(src_root, dst_root, links) -> list:
     """Link each of the run's `round.link` entries (untracked data and dependencies a checkout needs) from
     src_root into dst_root. An entry is a path inside the project: one that is absolute, climbs out with `..`, or
     leads out of either tree through a link is skipped, and so is one whose place is taken. Returns those linked."""
-    src_root, dst_root = Path(src_root).resolve(), Path(dst_root)
-    top, made = dst_root.resolve(), []
-    for link in links:
-        rel = posixpath.normpath(str(link))
-        if not rel or rel == "." or rel.startswith(("/", "../")) or rel == ".." or "\0" in rel:
-            continue
-        src, dst = src_root / rel, dst_root / rel
-        try:
-            inside = src_root in src.resolve().parents
-        except (OSError, RuntimeError):
-            continue
-        if not inside or not src.exists() or dst.exists() or dst.is_symlink():
-            continue
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        if dst.parent.resolve() != top and top not in dst.parent.resolve().parents:
-            continue                        # a link in the checkout would put it somewhere else
-        os.symlink(src, dst)
-        made.append(rel)
-    return made
+    src_root = Path(src_root).resolve()
+    return [posixpath.normpath(str(link)) for link in links if board.linked(src_root, dst_root, link)]
 
 
 TAR_TIMEOUT = 300       # seconds `git archive` may take to give the hub's published state

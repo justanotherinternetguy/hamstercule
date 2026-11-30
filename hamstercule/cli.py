@@ -71,13 +71,6 @@ def _secret(value, env, what) -> str | None:
     return value or from_env or None
 
 
-def _kw(fn, **kw) -> dict:
-    """The keyword arguments `fn` takes, of those given: a newer argument is passed only where it exists."""
-    import inspect
-    have = inspect.signature(fn).parameters
-    return {k: v for k, v in kw.items() if k in have}
-
-
 def _ws(args) -> Workspace:
     if getattr(args, "_ws", None) is None:      # one instance per process: the workspace lock is tied to it
         args._ws = Workspace(find_root(args.C))
@@ -340,7 +333,7 @@ def cmd_up(args):
     # The hub answers already (_serve_here waited for it), so a failure here is a real one, said as it is. It is
     # this person's own run on this machine: its setup command is theirs, and runs without asking.
     node, _ = nodemod.join(clone, "local", remote="origin", hub=url, token=token, harness=args.harness or "",
-                           agent_cmd=args.agent_cmd or "", **_kw(nodemod.join, run_setup=True))
+                           agent_cmd=args.agent_cmd or "", run_setup=True)
     print(f"hub at {url}/?token={token}  (open it to watch)\nnode in {clone}", flush=True)
     _term_is_interrupt()
     if not args.agents:
@@ -648,9 +641,8 @@ def cmd_hub(args):
             print(f"  {w['id']} ({w['role']}): {w['state']}" + (f" by {w['node']}" if w["node"] else ""))
     elif args.action == "serve":
         _term_is_interrupt()            # stopped as a service: the same clean stop as Ctrl-C, state published
-        trust = {"trust_headers": True} if args.trust_tailscale_headers else {}
         try:
-            httpd.serve(h, args.host, args.port or 8790, args.every, **_kw(httpd.serve, **trust))
+            httpd.serve(h, args.host, args.port or 8790, args.every, trust_headers=args.trust_tailscale_headers)
         except KeyboardInterrupt:       # stopped while it was still starting: nothing to hand over yet
             pass
     elif args.action == "discord":
@@ -945,7 +937,7 @@ def cmd_join(args):
         proj = nodemod.clone(hub_url, token, dest)
     n, reply = nodemod.join(proj, name, args.remote, hub_url, token, args.push or "", args.harness or "",
                             args.agent_cmd or "", "", "", who, code,
-                            **_kw(nodemod.join, run_setup=True if args.run_setup else None))
+                            run_setup=True if args.run_setup else None)
     if not reply.get("ok"):
         raise HamError(reply.get("error", "the hub refused the registration"))
     if not reply.get("qualified"):
