@@ -1102,8 +1102,13 @@ def _board_view(args):
     where, x = _place(args)
     if where == "hub":
         return where, x, x.ws
+    snap = x.dir / "state"
+    if not (os.access(snap, os.W_OK) and os.access(x.proj / ".git", os.W_OK)):
+        if (ws_dir(snap) / "config.toml").exists():     # inside the sandbox, where neither can be written: the
+            return where, x, Workspace(snap)            # node unpacked this copy just before the task began
+        raise HamError("this clone has no copy of the board yet and cannot fetch one from here (read-only)")
     x.sync()
-    return where, x, x.materialise(x.dir / "state", clean=True)
+    return where, x, x.materialise(snap, clean=True)
 
 
 def _hub_only(where, what):
