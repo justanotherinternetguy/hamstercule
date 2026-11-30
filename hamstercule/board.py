@@ -379,11 +379,13 @@ def within_quota(ws, st, owner_of, owner, now) -> bool:
     return day < per_day and open_ < most
 
 
-def quota(ws, st, owner_of, owner) -> tuple:
+def quota(ws, st, owner_of, owner, acc=None) -> tuple:
     """(proposals a day, proposals unfinished at once) for one owner: `board.proposals_per_day` and
-    `board.max_open`, times the factor `acceptance` gives the owner. A quota of 0 stays 0: every proposal waits."""
+    `board.max_open`, times the factor `acceptance` gives the owner. A quota of 0 stays 0: every proposal waits.
+    `acc` is acceptance() already worked out, for a caller asking about many owners at once."""
     cfg = ws.cfg["board"]
-    f = (acceptance(ws, st, owner_of).get(owner) or {}).get("factor", 1.0)
+    acc = acceptance(ws, st, owner_of) if acc is None else acc
+    f = (acc.get(owner) or {}).get("factor", 1.0)
     scale = lambda n: max(1, round(n * f)) if n else 0
     return scale(int(cfg["proposals_per_day"])), scale(int(cfg["max_open"]))
 

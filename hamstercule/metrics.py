@@ -89,10 +89,9 @@ def compute(ws) -> dict:
     scouts = [x.get("trigger") for i, x in st["items"].items() if (board.descriptor(ws, i) or {}).get("kind") == "scout"]
     out["board"]["scouts"] = {"after_completed_work": scouts.count("work"), "on_the_timer": scouts.count("timer")}
     # How much of what each owner's agents proposed was worth doing, and the quota that earns them.
-    acc, cfg = board.acceptance(ws, st, owner), ws.cfg["board"]    # once: it reads every task on the board
-    scale = lambda n, f: max(1, round(n * f)) if n else 0           # as board.quota does, with acc read once
-    out["proposers"] = {o: {**c, "quota": {"per_day": scale(int(cfg["proposals_per_day"]), c.get("factor", 1.0)),
-                                           "open_at_once": scale(int(cfg["max_open"]), c.get("factor", 1.0))}}
+    acc = board.acceptance(ws, st, owner)          # once: it reads every task on the board
+    quotas = {o: board.quota(ws, st, owner, o, acc) for o in acc}
+    out["proposers"] = {o: {**c, "quota": {"per_day": quotas[o][0], "open_at_once": quotas[o][1]}}
                         for o, c in sorted(acc.items())}
 
     # ---- rounds

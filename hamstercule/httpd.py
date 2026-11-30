@@ -534,10 +534,11 @@ def make_handler(hub):
                     return
                 if api.startswith("/git/"):
                     return self.git(node)
-                blob = api == "/v1/blob"                # an attachment may be as large as a submitted file
-                raw = self.body(hub.cfg("max_file_mb") * 1024 * 1024 if blob else MAX_BODY)
-                if blob:
-                    return self.reply(200, {"sha256": library.put_blob(hub.ws, raw), "bytes": len(raw)})
+                if api == "/v1/blob":                   # as large as a submitted file: streamed to disk, not memory
+                    f, n = self.body_file(hub.cfg("max_file_mb") * 1024 * 1024, "an attachment")
+                    with f:
+                        return self.reply(200, {"sha256": library.put_blob(hub.ws, f), "bytes": n})
+                raw = self.body(MAX_BODY)
                 raw = raw or b"{}"
                 if api.startswith("/mcp"):
                     try:

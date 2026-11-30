@@ -135,8 +135,11 @@ def install_team(d, team, out=print) -> list:
                 to = dest / f.relative_to(src)
                 to.parent.mkdir(parents=True, exist_ok=True)
                 if f.relative_to(src).as_posix() == "SKILL.md":
-                    text = re.sub(r"^name:.*$", f"name: {TEAM}{name}", f.read_text(errors="replace"), count=1,
-                                  flags=re.M)
+                    text = f.read_text(errors="replace")
+                    m = re.match(r"---\r?\n(.*?)\r?\n---", text, re.S)     # the name in the front matter only, as
+                    if m:                                               # skills.frontmatter() reads it
+                        head = re.sub(r"^name:.*$", f"name: {TEAM}{name}", m.group(1), count=1, flags=re.M)
+                        text = text[:m.start(1)] + head + text[m.end(1):]
                     to.write_text(text)
                 else:                   # any other file as it is, byte for byte (an image, a data file)
                     shutil.copyfile(f, to)
