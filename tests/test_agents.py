@@ -798,7 +798,7 @@ class FakeTailscale:
                 if self.path.startswith("/tailnet/-/keys/"):
                     scoped = "SCOPED" in auth
                     return self.answer(200, {"id": self.path.rsplit("/", 1)[1], "keyType": "api", "expires": fake.expires,
-                                             **({"scopes": ["device_invites"]} if scoped else {})})
+                                             "scopes": ["devices:core"] if scoped else ["all", "all:read"]})
                 if "SCOPED" in auth and self.command == "POST":
                     return self.answer(400, {"message": "API access token must be user-owned"})
                 if self.path == "/device/nDEV/device-invites" and self.command == "GET":

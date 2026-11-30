@@ -61,10 +61,13 @@ def token(cred=None) -> str:
 
 
 def key_info(api_key) -> dict:
-    """What Tailscale says of an access token: whether it is a person's own (no scopes) and when it expires."""
+    """What Tailscale says of an access token: whether it is limited to some scopes and when it expires. A token
+    made with "Generate access token" can do everything, and Tailscale lists that as the scopes "all" and
+    "all:read"; a scoped one lists only what it may do (e.g. "devices:core")."""
     key_id = api_key.split("-")[2] if api_key.count("-") >= 3 else ""
     got = _request("GET", f"{api_base()}/tailnet/-/keys/{key_id}", None, {"Authorization": f"Bearer {api_key}"}) or {}
-    return {"expires": got.get("expires"), "scoped": bool(got.get("scopes")), "type": got.get("keyType")}
+    scopes = got.get("scopes") or []
+    return {"expires": got.get("expires"), "scoped": bool(scopes) and "all" not in scopes, "type": got.get("keyType")}
 
 
 def days_left(now=None):
