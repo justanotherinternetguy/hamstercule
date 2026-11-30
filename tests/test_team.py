@@ -1027,7 +1027,8 @@ class CommandLine(unittest.TestCase):
         out = ham(ws.root, "hub", "password", "--url", url)
         password = next(ln.split()[-1] for ln in out.splitlines() if ln.startswith("the run's password:"))
         join = ["ham", "join", "--hub", url, "--password", password]                        # from a clone they have
-        self.assertIn(f"--password {password}", ws.p("local", "JOIN.md").read_text())
+        self.assertIn(f"HAM_PASSWORD={password} sh", ws.p("local", "JOIN.md").read_text())  # not in a command's
+        self.assertEqual(ws.p("local", "JOIN.md").stat().st_mode & 0o777, 0o600)          # arguments; private
         self.assertIn(f"password: {password}", ham(ws.root, "hub", "password"))             # the same one, remembered
         published = sh(remote, "ls-tree", "-r", "--name-only", "ham/state")
         self.assertNotIn("JOIN", published)                                                 # the password stays on
@@ -1101,10 +1102,6 @@ class CommandLine(unittest.TestCase):
         self.assertIn(f"Ham-Agent: {agents['alice']['uuid']}", mine + log + sh(ws.root, "log", "--all", "--format=%B"))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class ServedCode(unittest.TestCase):
     """The hub serves the project itself: members need its address and the password, and nothing on GitHub. The
     project's own remote (here a bare repository standing in for GitHub) is a mirror the hub keeps up to date."""
@@ -1117,8 +1114,8 @@ class ServedCode(unittest.TestCase):
         exe = str(HERE.parent / "bin" / "ham")
         log = tmp / "serve.log"
 
-        def ham(cwd, *args, ok=True):
-            p = subprocess.run([exe, *args], cwd=cwd, capture_output=True, text=True, timeout=300)
+        def ham(cwd, *args, ok=True, env=None):
+            p = subprocess.run([exe, *args], cwd=cwd, capture_output=True, text=True, timeout=300, env=env)
             if ok:
                 self.assertEqual(p.returncode, 0, f"ham {' '.join(args)}\n{p.stdout}\n{p.stderr}\nhub log:\n"
                                                   f"{log.read_text() if log.exists() else ''}")
@@ -1163,8 +1160,8 @@ class ServedCode(unittest.TestCase):
             port = s.getsockname()[1]
         url = f"http://127.0.0.1:{port}"
         out = ham(ws.root, "hub", "password", "--url", url)
-        password = next(w for ln in out.splitlines() if "--password" in ln for w in [ln.split()[-1]])
-        self.assertIn(f"{url}/join.sh | sh -s -- --password {password}", out)
+        password = next(ln.split()[-1] for ln in out.splitlines() if ln.startswith("the run's password:"))
+        self.assertIn(f"{url}/join.sh | HAM_PASSWORD={password} sh", out)
         f = open(log, "w")
         self.addCleanup(f.close)
         serve = subprocess.Popen([exe, "hub", "serve", "--port", str(port), "--every", "1"], cwd=ws.root,
@@ -1190,8 +1187,9 @@ class ServedCode(unittest.TestCase):
                 (home / ".bashrc").write_text("alias ll='ls -l'\n")
                 sh(home, "add", ".bashrc")
                 sh(home, "-c", "user.email=b@x", "-c", "user.name=b", "commit", "-qm", "dotfiles")
-            if name == "alice":                 # alice with the run's password
-                said = ham(home, "join", url, "--password", password, "--name", name, "--owner", name, "--no-setup")
+            if name == "alice":                 # alice with the run's password, kept out of the process list
+                said = ham(home, "join", url, "--name", name, "--owner", name, "--no-setup",
+                           env={**os.environ, "HAM_PASSWORD": password})
             else:                               # bob with an invite of his own, and the line it comes with
                 sent = ham(ws.root, "hub", "invite", "bob")
                 line = next(ln.strip() for ln in sent.splitlines() if "--invite" in ln)
@@ -1258,3 +1256,7 @@ class ServedCode(unittest.TestCase):
         h = hubmod.Hub(ws.root)
         h.track_upstream()
         self.assertEqual(sh(ws.root, "show", "ham/main:NOTES.md"), "pushed on GitHub")    # and new tasks start from it
+
+
+if __name__ == "__main__":
+    unittest.main()

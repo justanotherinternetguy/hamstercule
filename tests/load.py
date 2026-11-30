@@ -11,7 +11,6 @@ import argparse
 import json
 import os
 import socket
-import statistics
 import subprocess
 import sys
 import tempfile
@@ -69,6 +68,11 @@ def cpu_seconds(pid):
     return (int(parts[13]) + int(parts[14])) / os.sysconf("SC_CLK_TCK")
 
 
+def rss_kb(pid):
+    with open(f"/proc/{pid}/status") as f:
+        return int(next(ln.split()[1] for ln in f if ln.startswith("VmRSS")))
+
+
 def pct(xs, q):
     xs = sorted(xs)
     return round(xs[min(len(xs) - 1, int(q * len(xs)))], 3) if xs else None
@@ -100,7 +104,7 @@ def main():
                 phases.setdefault(name, []).append(value)
 
         def sync(self, gen=0, wait=90):                 # the same as Node.sync, with each part timed
-            from hamstercule.gitio import NET, git, rev
+            from hamstercule.gitio import NET, git
             from hamstercule.ws import WS
             deadline, fetches, fetching, sleeping = time.time() + wait, 0, 0.0, 0.0
             t = time.time()
@@ -143,11 +147,28 @@ def main():
     serve = subprocess.Popen([*prefix, *([sys.executable, "-m", "hamstercule"] if prefix else [str(HERE.parent / "bin" / "ham")]),
                               "hub", "serve", "--port", str(port), "--every", "1"],
                              cwd=ws.root, stdout=log, stderr=subprocess.STDOUT)
+    try:
+        result = measure(args, ws, url, pw, tmp, serve, prefix)
+    finally:                                    # the hub goes, whatever happened to the measuring
+        if serve.poll() is None:
+            serve.terminate()
+            try:
+                serve.wait(10)
+            except subprocess.TimeoutExpired:
+                serve.kill()
+                serve.wait()
+        log.close()
+    print(json.dumps({**result, **({"phases": {k: {"calls": len(v), "p50": pct(v, .5), "p95": pct(v, .95),
+                                                   "total": round(sum(v), 1)} for k, v in phases.items()}}
+                                   if phases else {})}, indent=1))
+
+
+def measure(args, ws, url, pw, tmp, serve, prefix) -> dict:
+    """Join the agents, let them work the board until it is done or the time is up, and say how it went."""
     for _ in range(100):
         if url in (tmp / "serve.log").read_text():
             break
         time.sleep(0.1)
-    t0 = time.time()
     nodes, join_s = [], []
     for i in range(args.agents):
         a = time.time()
@@ -169,9 +190,7 @@ def main():
                 with guard:
                     errors.append(f"next: {type(e).__name__}: {e}"[:200])
                 continue
-            if not got["tasks"]:
-                if "no task" in str(got.get("reason", "")) or not got.get("reason"):
-                    continue
+            if not got["tasks"]:                # next() waited for one; the main loop says when it is over
                 continue
             with guard:
                 lease_s.append(time.time() - a)
@@ -202,7 +221,7 @@ def main():
         if landed >= args.tasks:
             break
         time.sleep(1)
-    wall = time.time() - joined_at
+    wall = max(time.time() - joined_at, 1e-3)
     stop.set()
     cpu = cpu_seconds(serve.pid) - cpu0
     st = board.load(ws)
@@ -211,15 +230,13 @@ def main():
     sub_t = {e["task"].split(".")[0]: e["t"] for e in ev if e.get("event") == "submitted"}
     land_t = {e["task"]: e["t"] for e in ev if e.get("event") == "task_completed"}
     lag = [land_t[i] - sub_t[i] for i in land_t if i in sub_t]
-    rss = int(next(ln.split()[1] for ln in open(f"/proc/{serve.pid}/status") if ln.startswith("VmRSS")))
+    rss = rss_kb(serve.pid)
     if prefix:                                  # a profiler writes what it saw when interrupted, not when killed
         import signal
         serve.send_signal(signal.SIGINT)
         serve.wait(60)
-    else:
-        serve.terminate()
-        serve.wait(10)
-    print(json.dumps({
+
+    return {
         "agents": args.agents, "tasks": args.tasks, "landed": landed, "seconds": round(wall, 1),
         "landed_per_minute": round(landed / wall * 60, 1),
         "join_seconds_p50": pct(join_s, .5), "join_seconds_p95": pct(join_s, .95),
@@ -227,9 +244,7 @@ def main():
         "hand_in_seconds_p50": pct(submit_s, .5), "hand_in_seconds_p95": pct(submit_s, .95),
         "hand_in_to_landed_seconds_p50": pct(lag, .5), "hand_in_to_landed_seconds_p95": pct(lag, .95),
         "hub_cpu_seconds": round(cpu, 1), "hub_cpu_share_of_one_core": round(cpu / wall, 2), "hub_memory_mb": rss // 1024,
-        "errors": len(errors), "first_errors": errors[:5], "dir": str(tmp),
-        **({"phases": {k: {"calls": len(v), "p50": pct(v, .5), "p95": pct(v, .95), "total": round(sum(v), 1)}
-                       for k, v in phases.items()}} if phases else {})}, indent=1))
+        "errors": len(errors), "first_errors": errors[:5], "dir": str(tmp)}
 
 
 if __name__ == "__main__":

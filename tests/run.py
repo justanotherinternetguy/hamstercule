@@ -10,13 +10,18 @@ import argparse
 import os
 import subprocess
 import sys
+import threading
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SLOW = ("test_team.", "test_board.Board.test_standing")    # started first, so they do not finish last
+# Started first, so they do not finish last: the slowest tests of the last full runs (whole runs
+# with real hubs and agents), and the classes they are in.
+SLOW = ("test_team.Shared.test_three_nodes", "test_team.OneMachine.", "test_team.CommandLine.", "test_team.ServedCode.",
+        "test_board.Board.test_standing")
+TIMEOUT = 600               # seconds one test may take before it counts as failed (a hang, not a slow test)
 
 
 def ids(suite):
@@ -32,6 +37,7 @@ def main():
     ap.add_argument("only", nargs="*", help="test modules, classes or tests to run (default: all)")
     ap.add_argument("-j", type=int, default=min(8, os.cpu_count() or 2), help="tests at once")
     ap.add_argument("--slowest", type=int, default=5, help="name this many of the slowest tests")
+    ap.add_argument("--timeout", type=float, default=TIMEOUT, help="seconds one test may take (default %(default)s)")
     a = ap.parse_args()
     sys.path.insert(0, str(HERE))
     loader = unittest.defaultTestLoader
@@ -39,23 +45,31 @@ def main():
     names = sorted(ids(suite), key=lambda n: not n.startswith(SLOW))
     failed, t0 = [], time.time()
 
-    took = {}
+    took, guard = {}, threading.Lock()
 
     def one(name):
         t = time.time()
-        p = subprocess.run([sys.executable, "-m", "unittest", name], cwd=HERE, capture_output=True, text=True)
-        took[name] = time.time() - t
-        return name, p.returncode, p.stderr
+        try:
+            p = subprocess.run([sys.executable, "-m", "unittest", name], cwd=HERE, capture_output=True, text=True,
+                               timeout=a.timeout)
+            rc, out, err = p.returncode, p.stdout, p.stderr
+        except subprocess.TimeoutExpired as e:      # the child is killed; what it printed so far is kept
+            said = lambda b: (b.decode(errors="replace") if isinstance(b, bytes) else b or "")
+            rc, out, err = -1, said(e.stdout), said(e.stderr) + f"\n(timed out after {a.timeout:.0f}s)"
+        with guard:
+            took[name] = time.time() - t
+        return name, rc, out, err
 
     with ThreadPoolExecutor(a.j) as pool:
-        for name, rc, err in pool.map(one, names):
+        for name, rc, out, err in pool.map(one, names):
             print("." if rc == 0 else "F", end="", flush=True)
             if rc != 0:
-                failed.append((name, err))
+                failed.append((name, out, err))
     print(f"\n{len(names)} tests in {time.time() - t0:.0f}s on {a.j} workers; slowest: "
           + ", ".join(f"{n.split('.')[-1][:50]} {s:.0f}s" for n, s in sorted(took.items(), key=lambda x: -x[1])[:a.slowest]))
-    for name, err in failed:
-        print(f"\n==== FAILED {name}\n{err[-4000:]}")
+    for name, out, err in failed:
+        print(f"\n==== FAILED {name}" + (f"\n---- its output\n{out[-4000:]}" if out.strip() else "")
+              + f"\n---- its errors\n{err[-4000:]}")
     print("OK" if not failed else f"FAILED ({len(failed)})")
     return 1 if failed else 0
 

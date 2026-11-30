@@ -200,7 +200,7 @@ if __name__ == "__main__":
         prompt = first["message"]["content"]
         sid = sys.argv[sys.argv.index("--session-id") + 1] if "--session-id" in sys.argv else "resumed"
         print(json.dumps({"type": "system", "subtype": "init", "session_id": sid}), flush=True)
-        hit = re.search(r"Read (\S+\.md) and follow", prompt) or re.search(r"also in `(\S+\.md)`", prompt)
+        hit = re.search(r"Read (/[^\n]+?\.md) and follow", prompt) or re.search(r"also in `([^`]+?\.md)`", prompt)
         scen = os.environ.get("FAKE_SCENARIO")
         act(hit.group(1)[:-3] + ".json", json.loads(Path(scen).read_text()) if scen else None)
         print(json.dumps({"type": "result", "subtype": "success", "is_error": False, "result": "ok",
@@ -208,7 +208,7 @@ if __name__ == "__main__":
         sys.stdin.read()                        # it exits once its input is closed, as Claude Code does
         sys.exit(0)
     prompt = sys.argv[sys.argv.index("-p") + 1]
-    hit = re.search(r"Read (\S+\.md) and follow", prompt) or re.search(r"also in `(\S+\.md)`", prompt)
+    hit = re.search(r"Read (/[^\n]+?\.md) and follow", prompt) or re.search(r"also in `([^`]+?\.md)`", prompt)
     md = hit.group(1)
     scen = os.environ.get("FAKE_SCENARIO")
     act(md[:-3] + ".json", json.loads(Path(scen).read_text()) if scen else None)

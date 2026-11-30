@@ -1,9 +1,11 @@
 #!/bin/sh
 # ham: the Hamstercule CLI. Works from any directory and through symlinks.
 self=$0         # follow symlinks by hand: `readlink -f` is missing before macOS 12.3
-while [ -L "$self" ]; do
-  link=$(readlink "$self")
-  case "$link" in /*) self=$link ;; *) self=$(dirname "$self")/$link ;; esac
+n=0
+while [ -L "$self" ] && [ "$n" -lt 40 ]; do     # a loop of links ends here, as the kernel's own limit would
+  link=$(readlink -- "$self")
+  case "$link" in /*) self=$link ;; *) self=$(dirname -- "$self")/$link ;; esac
+  n=$((n + 1))
 done
-root=$(cd "$(dirname "$self")/.." && pwd -P)
+root=$(CDPATH= cd -- "$(dirname -- "$self")/.." && pwd -P)
 PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" exec "${HAM_PYTHON:-python3}" -m hamstercule "$@"
