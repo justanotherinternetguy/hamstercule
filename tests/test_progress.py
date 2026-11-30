@@ -1,0 +1,239 @@
+"""Leases kept by progress, not by liveness: the digest a heartbeat carries, the stall that lets a lease lapse,
+the wait before a task is handed out again, and a refused permission sent to a person instead of run again."""
+import json
+import sys
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE))
+
+import fake_agent  # noqa: E402
+from hamstercule import drive, messages  # noqa: E402
+from test_board import MUL, BoardTeam  # noqa: E402
+
+MIN = 60
+
+
+class Progress(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def team(self, *a, **k):
+        t = BoardTeam(self.tmp.name, *a, **k)
+        self.addCleanup(t.close)
+        return t
+
+    def hard_task(self, t):
+        """A hard task: a lease of 180 minutes, so a stall of 90 shows before the lease's ceiling."""
+        a = t.post("add mul", check="tests", difficulty="hard")
+        t.hub.cycle(now=t.clock)
+        task = t.nodes["alice"].next(1)["tasks"][0]
+        self.assertEqual(t.board()["tasks"][task["id"]]["until"] - t.clock, 180 * MIN)
+        return a, task
+
+    def beat_until(self, t, node, tid, minute, start, body=None):
+        """Beat every ten minutes from `start` to `minute` (counted from `t0`), cycling the hub after each."""
+        for m in range(start, minute + 1, 10):
+            t.clock = self.t0 + m * MIN
+            if body is None:
+                reply = node.beat()[tid]
+            else:
+                reply = node.send("beat", {"task": tid, "lease": node.cfg["leases"][tid]["lease"], **body})
+            self.assertTrue(reply["ok"], (m, reply))
+            t.hub.cycle(now=t.clock)
+
+    def test_a_lease_whose_work_stops_changing_lapses_and_counts(self):
+        t = self.team()
+        a, task = self.hard_task(t)
+        self.t0, tid, alice = t.clock, task["id"], t.nodes["alice"]
+        (Path(task["worktree"]) / ".hamstercule" / "progress.md").write_text("reading the parser\n")
+        self.beat_until(t, alice, tid, 100, 10)                 # beating, alive, and changing nothing
+        self.assertEqual(t.hub.live()[tid]["changed_at"], self.t0 + 10 * MIN)   # the first beat it was seen at
+        self.assertEqual(t.board()["tasks"][tid]["state"], "leased")            # 90 minutes unchanged: not yet
+        t.clock = self.t0 + 101 * MIN                           # the beat's 15 minutes still run, its work does not
+        t.hub.cycle(now=t.clock)
+        rec = t.board()["tasks"][tid]
+        self.assertEqual((rec["state"], rec["expiries"], rec["last_node"]), ("open", 1, "alice"))  # counts, unlike
+        gone = t.events("lease_expired")[-1]                                                     # a silent node
+        self.assertEqual((gone["stalled"], gone["lapsed"], gone["minutes"]), (True, False, 91))
+        self.assertEqual([m["text"] for m in messages.read(t.ws, a) if m["kind"] == "progress"],
+                         ["reading the parser"])                # the last note stays for the next holder
+        self.assertEqual(rec["not_before"], t.clock + 10)
+        self.assertNotIn(tid, t.hub.live())
+        self.assertFalse(alice.beat()[tid]["ok"])
+
+    def test_a_change_to_the_work_or_a_progress_update_starts_the_clock_again(self):
+        t = self.team()
+        a, task = self.hard_task(t)
+        self.t0, tid, alice = t.clock, task["id"], t.nodes["alice"]
+        self.beat_until(t, alice, tid, 50, 10)
+        with open(Path(task["worktree"]) / "calc.py", "a") as f:    # the diff changes
+            f.write(MUL)
+        self.beat_until(t, alice, tid, 60, 60)
+        self.assertEqual(t.hub.live()[tid]["changed_at"], self.t0 + 60 * MIN)
+        self.beat_until(t, alice, tid, 140, 70)                     # 130 minutes in: alive on that change
+        self.assertTrue(alice.progress(tid, "mul written; the check is next")["ok"])
+        self.assertEqual(t.hub.live()[tid]["changed_at"], self.t0 + 140 * MIN)
+        self.beat_until(t, alice, tid, 170, 150)                    # past 60 + 90: alive on the update
+        (Path(task["worktree"]) / "notes.txt").write_text("x")      # a new file nobody tracks yet is work too
+        self.beat_until(t, alice, tid, 175, 175)
+        self.assertEqual(t.hub.live()[tid]["changed_at"], self.t0 + 175 * MIN)
+        self.assertEqual(t.board()["tasks"][tid]["state"], "leased")
+        self.assertEqual(t.events("lease_expired"), [])
+
+    def test_an_older_node_that_sends_no_digest_keeps_its_lease_by_the_clock(self):
+        t = self.team()
+        a, task = self.hard_task(t)
+        self.t0, tid, alice = t.clock, task["id"], t.nodes["alice"]
+        self.beat_until(t, alice, tid, 170, 10, body={"note": "an old node at work"})
+        self.assertTrue(alice.progress(tid, "still going")["ok"])
+        self.assertNotIn("progress", t.hub.live()[tid])
+        self.assertNotIn("changed_at", t.hub.live()[tid])
+        self.assertEqual(t.board()["tasks"][tid]["state"], "leased")    # never judged on a digest it never sent
+        t.clock = self.t0 + 181 * MIN                                   # the ceiling, as before
+        t.hub.cycle(now=t.clock)
+        rec = t.board()["tasks"][tid]
+        self.assertEqual((rec["state"], rec["expiries"]), ("open", 1))
+        self.assertNotIn("stalled", t.events("lease_expired")[-1])
+
+    def test_a_task_whose_lease_ran_out_is_handed_out_again_after_a_wait_that_doubles(self):
+        t = self.team()
+        a = t.post("add mul", check="tests")
+        t.hub.cycle(now=t.clock)
+        alice, bob = t.nodes["alice"], t.nodes["bob"]
+        tid = alice.next(1)["tasks"][0]["id"]
+        for n, wait in ((1, 10), (2, 20), (3, 40)):
+            t.clock += 90 * MIN + 1                                     # nobody beat: the ceiling
+            t.hub.cycle(now=t.clock)
+            rec = t.board()["tasks"][tid]
+            self.assertEqual((rec["state"], rec["expired_in_a_row"], rec["not_before"]), ("open", n, t.clock + wait))
+            self.assertEqual(bob.next(1)["tasks"], [])                  # asked at once: not yet
+            t.clock += wait - 1
+            self.assertEqual(bob.next(1)["tasks"], [])
+            t.clock += 1
+            self.assertEqual(bob.next(1)["tasks"][0]["id"], tid)
+            bob, alice = alice, bob
+        t.human(lambda ws, st: st["tasks"][tid].update(expired_in_a_row=7, expiries=0))
+        t.clock += 90 * MIN + 1
+        t.hub.cycle(now=t.clock)
+        self.assertEqual(t.board()["tasks"][tid]["not_before"], t.clock + 300)     # never more than five minutes
+        t.clock += 300
+        task = bob.next(1)["tasks"][0]
+        fake_agent.act(task["prompt_file"][:-3] + ".json", {"worker": {a: {"append": {"calc.py": MUL}}}})
+        self.assertTrue(bob.submit(tid)["ok"])
+        self.assertEqual(t.board()["tasks"][tid].get("expired_in_a_row"), 0)      # a hand-in ends the run of them
+
+    def serve_once(self, t, node, agent):
+        """Run the node's standing loop with `agent` in place of an agent program, until it is done with the task."""
+        lines, stop = [], threading.Event()
+
+        def out(line):
+            lines.append(line)
+            if "waits for a person" in line or "could not be handed in" in line:
+                stop.set()
+        th = threading.Thread(target=node.serve, kwargs={"parallel": 1, "agent": agent, "out": out, "stop": stop},
+                              daemon=True)
+        th.start()
+        stop.wait(60)
+        stop.set()
+        th.join(30)
+        return lines
+
+    def test_a_refused_permission_sends_a_board_task_to_a_person_with_the_calls_named(self):
+        t = self.team()
+        a = t.post("add mul", check="tests")
+        t.hub.cycle(now=t.clock)
+        alice = t.nodes["alice"]
+        ran = []
+
+        def agent(task):                    # writes nothing; its program says what it was not allowed to do
+            ran.append(task["id"])
+            return drive.Done(f"{task['id']} ok", None, ["Bash: pip install sympy", "WebFetch: https://example.org"])
+        lines = self.serve_once(t, alice, agent)
+        self.assertEqual(ran, [f"{a}.do"])                              # not run a second time into the same wall
+        self.assertEqual(t.board()["items"][a]["state"], "input-required")
+        asked = [m["text"] for m in messages.read(t.ws, a) if m["kind"] == "question"]
+        self.assertEqual(len(asked), 1)
+        self.assertIn("pip install sympy", asked[0])
+        self.assertIn("https://example.org", asked[0])
+        self.assertTrue(any("refused 2 call(s)" in line for line in lines), lines)
+        self.assertEqual(alice.cfg["leases"], {})
+
+    def test_a_run_with_no_word_on_permissions_is_handed_back_as_before(self):
+        t = self.team()
+        a = t.post("add mul", check="tests")
+        t.hub.cycle(now=t.clock)
+        ran = []
+
+        def agent(task):
+            ran.append(task["id"])
+            return drive.Done(f"{task['id']} ok")
+        self.serve_once(t, t.nodes["alice"], agent)
+        self.assertEqual(ran, [f"{a}.do"] * 2)                          # tried again, as it always was
+        self.assertEqual(t.board()["items"][a]["state"], "open")
+        self.assertEqual([m for m in messages.read(t.ws, a) if m["kind"] == "question"], [])
+
+    def test_a_task_that_is_not_a_board_change_is_only_logged(self):
+        t = self.team()
+        lines = []
+        self.assertFalse(t.nodes["alice"].refused({"id": "R001.prove.P1", "role": "prover"}, ["Bash: make"],
+                                                  lines.append))
+        self.assertEqual(lines, ["R001.prove.P1: its agent was refused 1 call(s) for lack of permission: Bash: make"])
+
+
+class Denials(unittest.TestCase):
+    """What each agent program reports about calls it refused, read from its own output."""
+
+    def test_each_programs_report_names_the_refused_calls(self):
+        claude = json.dumps({"type": "result", "num_turns": 3, "permission_denials": [
+            {"tool_name": "Bash", "tool_use_id": "t1", "tool_input": {"command": "git push origin main"}},
+            {"tool_name": "Write", "tool_use_id": "t2", "tool_input": {"file_path": "/etc/hosts"}},
+            {"tool_name": "Bash", "tool_use_id": "t3", "tool_input": {"command": "git push origin main"}}]})
+        self.assertEqual(drive.denials(claude), ["Bash: git push origin main", "Write: /etc/hosts"])
+        self.assertIn("3 call(s) refused for lack of permission", drive.usage(claude))
+        codex = "\n".join(json.dumps(e) for e in [
+            {"type": "thread.started", "thread_id": "x"},
+            {"type": "item.completed", "item": {"type": "command_execution", "command": "bash -lc 'rm -rf /srv'",
+                                                "aggregated_output": "exec command rejected by user",
+                                                "exit_code": 1, "status": "failed"}},
+            {"type": "item.completed", "item": {"type": "command_execution", "command": "make test",
+                                                "aggregated_output": "1 failed", "exit_code": 1, "status": "failed"}},
+            {"type": "item.completed", "item": {"type": "command_execution", "command": ["curl", "x.org"],
+                                                "status": "declined"}}])
+        self.assertEqual(drive.denials(codex), ["bash -lc 'rm -rf /srv'", "curl x.org"])    # a failing test is not one
+        gemini = json.dumps({"response": "done", "stats": {"tools": {"byName": {
+            "run_shell_command": {"count": 4, "decisions": {"accept": 2, "reject": 2}},
+            "read_file": {"count": 1, "decisions": {"accept": 1, "reject": 0}}}}}})
+        self.assertEqual(drive.denials(gemini), ["run_shell_command (2 time(s))"])
+        agy = json.dumps({"result": "done", "num_turns": 2, "denied_actions": [
+            {"tool_name": "run_command", "tool_info": {"command": "sudo apt install jq"}}]})
+        self.assertEqual(drive.denials(agy), ["run_command: sudo apt install jq"])
+        for silent in ("", "all done, no JSON here", json.dumps({"result": "ok", "num_turns": 4})):
+            self.assertEqual(drive.denials(silent), [])
+
+    def test_a_run_carries_what_its_program_refused(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: __import__("shutil").rmtree(tmp, True))
+        t = BoardTeam(tmp)
+        self.addCleanup(t.close)
+        script = tmp / "agent.py"
+        script.write_text("import json\nprint(json.dumps({'num_turns': 1, 'permission_denials': [{'tool_name': 'Bash', "
+                          "'tool_input': {'command': 'npm publish'}}]}))\n")
+        h = drive.harness(cmd=f"{sys.executable} {script} {{prompt}}")
+        ran = drive.run_task(t.ws, {"id": "T001.do", "attempt": 1, "prompt": "go"}, logs=tmp / "logs", h=h)
+        self.assertEqual(ran.denied, ["Bash: npm publish"])
+        self.assertIn("refused: Bash: npm publish", ran)
+        quiet = tmp / "quiet.py"
+        quiet.write_text("print('done')\n")
+        ran = drive.run_task(t.ws, {"id": "T001.do", "attempt": 2, "prompt": "go"}, logs=tmp / "logs",
+                             h=drive.harness(cmd=f"{sys.executable} {quiet} {{prompt}}"))
+        self.assertEqual(ran.denied, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

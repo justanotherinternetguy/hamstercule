@@ -1362,6 +1362,8 @@ def replay(hub, now) -> bool:
 def rows(ws, st) -> list:
     out = []
     holders = {r.get("item"): r["node"] for r in st["tasks"].values() if r["state"] == "leased"}
+    resting = {r.get("item"): r["not_before"] for r in st["tasks"].values()     # its lease ran out a moment ago
+               if r["state"] == "open" and r.get("not_before", 0) > time.time()}
     for item_id in sorted(st["items"]):
         item, d = st["items"][item_id], descriptor(ws, item_id) or {}
         holder = holders.get(item_id)
@@ -1380,6 +1382,9 @@ def rows(ws, st) -> list:
                     "outside": item.get("outside", []), "conflicts_with": clash,
                     "flags": "; ".join(f for f in (d.get("difficulty"),
                                                    "hot code" if item.get("hot") and item["state"] != "completed" else "",
+                                                   "handed out again from " + time.strftime(
+                                                       "%H:%M:%S", time.localtime(resting[item_id]))
+                                                   if item_id in resting else "",
                                                    "conflicts with " + ", ".join(clash) if clash else "") if f)})
     return out
 

@@ -684,6 +684,7 @@ class Board(unittest.TestCase):
         self.assertEqual((rec["state"], rec["expiries"], rec["last_node"]), ("open", 0, "alice"))   # silent, not abandoned
         self.assertEqual([m["text"] for m in messages.read(t.ws, a) if m["kind"] == "progress"], ["half way"])
         self.assertFalse(alice.beat()[task["id"]]["ok"])        # too late: it is not hers any more
+        t.clock += 10                                           # handed out again after a short wait
         got = bob.next(1)["tasks"][0]
         self.assertEqual(got["id"], task["id"])
         self.assertIn("half way", Path(got["prompt_file"]).read_text())         # the next holder starts from her note

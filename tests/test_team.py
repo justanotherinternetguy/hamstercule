@@ -234,7 +234,8 @@ class Shared(unittest.TestCase):
         rec = t.ws.state()["tasks"][task["id"]]
         self.assertEqual((rec["state"], rec["expiries"], rec["node"]), ("open", 1, None))
         self.assertEqual(t.ws.state()["issued"][task["id"]], issued)            # expiry is not a failed attempt
-        got = b.next(1)["tasks"][0]
+        t.clock += 10                                           # the wait before a task whose lease ran out is
+        got = b.next(1)["tasks"][0]                             # handed out again
         self.assertEqual(got["id"], task["id"])
         late = a.submit(task["id"])
         self.assertFalse(late["ok"])
@@ -826,7 +827,7 @@ class Shared(unittest.TestCase):
         self.assertEqual([(s["mode"], s["base"]) for s in slots], [("refine", "R001/P1"), ("refine", "R001/P2"), ("explore", None)])
         self.assertIn("This slot **builds on** the result below", prompts["R002.prove.P2"])
         self.assertIn("- R001/P2: `tools/p2.py` (added). Its tree: `.hamstercule/trees/R001-P2`", prompts["R002.prove.P2"])
-        self.assertNotIn("trees/", prompts["R002.prove.P1"])            # the champion's code is its worktree's own
+        self.assertNotIn(".hamstercule/trees/", prompts["R002.prove.P1"])   # the champion's code is its worktree's own
         self.assertEqual({e["slot"]: e["status"] for e in t.ws.record() if e["round"] == 1},
                          {"P1": "accepted", "P2": "accepted", "P3": "rejected"})
         drafts = lambda repo: {r.rsplit("/", 1)[1] for r in sh(repo, "for-each-ref", "--format=%(refname)",

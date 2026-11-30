@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import contextlib
 import fcntl
+import hashlib
 import json
 import os
 import re
@@ -600,7 +601,7 @@ class Node:
 
         def work(t):
             try:
-                res = {}
+                res, denied = {}, []
                 for attempt in (1, 2):
                     ran = (agent or self.headless)(t)
                     if getattr(self, "closing", False):     # ended because this node is stopping: what it did
@@ -619,11 +620,14 @@ class Node:
                             f"{limited['say']}")
                         self.release(t["id"])
                         return
+                    denied = list(getattr(ran, "denied", None) or [])
                     res = self.submit(t["id"])      # a refusal's problems go to the end of the prompt file
-                    if res.get("ok") or not res.get("problems") or attempt == 2:
-                        break
+                    if res.get("ok") or not res.get("problems") or attempt == 2 or denied:
+                        break                       # (run again, it would be refused the same calls)
                 if res.get("ok"):
                     out(f"{t['id']} handed in")
+                elif denied and self.refused(t, denied, out):
+                    pass
                 else:
                     out(f"{t['id']} could not be handed in: {res.get('error')} {res.get('problems', '')}")
                     if t["id"] in self.cfg["leases"]:
@@ -704,6 +708,23 @@ class Node:
         for th in list(getattr(self, "working", {}).values()):
             th.join(timeout=max(0.1, deadline - time.time()))
 
+    def refused(self, t, denied, out) -> bool:
+        """The agent ended without handing anything in, and its program reported calls it was refused for lack of
+        permission. Run again, the task would hit the same wall, so a board task waits for a person, its thread
+        naming the refused calls. True when the hub took it so; any other task is handed back as usual, with the
+        refusals in this node's log."""
+        named = "; ".join(denied[:10]) + (f"; and {len(denied) - 10} more" if len(denied) > 10 else "")
+        out(f"{t['id']}: its agent was refused {len(denied)} call(s) for lack of permission: {named}")
+        if t.get("role") != "worker" or t["id"] not in self.cfg["leases"]:
+            return False
+        reply = self.question(t["id"], f"The agent ({self.harness.name}) stopped without handing anything in: "
+                                       f"it was refused these calls for lack of permission: {named}. A person should "
+                                       "allow them on this node, or say how the task can be done without them, "
+                                       "before it is run again.")
+        if reply.get("ok"):
+            out(f"{t['id']} waits for a person: the refused calls are on its thread")
+        return bool(reply.get("ok"))
+
     def headless(self, t):
         ws = Workspace(t["worktree"])         # the worktree goes when the task is handed in; its log stays
         stop = self.stops.setdefault(t["id"], threading.Event())
@@ -737,12 +758,45 @@ class Node:
                 continue
             said = note
             if said is None:
-                f = self.dir / "wt" / t / WS / "progress.md"        # the agent's file: never followed out of
-                inside = (self.dir / "wt" / t).resolve() in f.resolve().parents     # its worktree by a link
-                said = " ".join(f.read_text().split())[:300] if inside and f.is_file() and not f.is_symlink() else ""
-            out[t] = self.send("beat", {"task": t, "lease": lease["lease"], "note": said,
-                                        "files": self.touched(t, lease)}, wait)
+                said = " ".join(self.progress_file(t).decode(errors="replace").split())[:300]
+            body = {"task": t, "lease": lease["lease"], "note": said, "files": self.touched(t, lease)}
+            digest = self.worked(t, lease)
+            if digest:
+                body["progress"] = digest
+            out[t] = self.send("beat", body, wait)
         return out
+
+    def progress_file(self, tid) -> bytes:
+        """What the agent wrote in `.hamstercule/progress.md`, or nothing. The file is the agent's: it is never
+        followed out of the worktree by a link."""
+        f = self.dir / "wt" / tid / WS / "progress.md"
+        inside = (self.dir / "wt" / tid).resolve() in f.resolve().parents
+        try:
+            return f.read_bytes() if inside and f.is_file() and not f.is_symlink() else b""
+        except OSError:
+            return b""
+
+    def worked(self, tid, lease) -> str | None:
+        """A digest of the agent's work so far: its diff against the lease's base, the names and sizes of files it
+        made that git does not track, and its progress.md. The hub lets the lease lapse once this has not changed
+        for `team.stall_minutes`, so an agent that is stuck, or repeating itself, does not hold its task until the
+        lease's ceiling. None when there is no worktree to look at; the hub then judges the lease by the clock."""
+        wt = self.dir / "wt" / tid
+        if not lease.get("base") or not (wt / ".git").exists():
+            return None
+        safe = ("-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false")    # nothing the worktree configures
+        h = hashlib.sha256()                        # runs, and no diff or text-conversion program of its own either
+        h.update(git(wt, *safe, "diff", "--no-ext-diff", "--no-textconv", lease["base"], "--", check=False, binary=True,
+                     timeout=60))
+        new = git(wt, *safe, "ls-files", "-z", "--others", "--exclude-standard", check=False, timeout=30)
+        for name in sorted(n for n in new.split("\0") if n)[:20000]:
+            try:
+                size = os.lstat(wt / name).st_size
+            except OSError:
+                size = -1
+            h.update(f"\0{name}\0{size}".encode())
+        h.update(b"\0progress\0" + self.progress_file(tid))
+        return h.hexdigest()
 
     def touched(self, tid, lease) -> list:
         """The repository files an agent has changed in its worktree so far, committed or not, the workspace
@@ -908,7 +962,9 @@ def describe(e) -> str:
             "task_failed": "failed: " + "; ".join(e.get("problems", []))[:300],
             "submitted": f"was handed in by {who}", "task_approved": "was approved and is on the board",
             "task_posted": f"was proposed by {who} and waits for approval (`ham task approve {task}`)",
-            "lease_expired": f"is no longer held by {who}: the lease ran out"}.get(k)
+            "lease_expired": f"is no longer held by {who}: " + ("its work had not changed for "
+                                                                f"{e.get('minutes')} minutes" if e.get("stalled") else
+                                                                "the lease ran out")}.get(k)
     if said:
         return f"{task} {said}"
     return f"{k}: " + ", ".join(f"{a}={b}" for a, b in e.items() if a not in ("event", "t", "seq"))[:300]

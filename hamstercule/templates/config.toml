@@ -70,6 +70,9 @@ verifier_minutes = 20
 # max_expiries = 3             # a task abandoned this many times is failed
 # beat_minutes = 15            # once a node has sent a heartbeat for a lease (`ham watch`, `ham agent`),
 #                              # the lease lapses this long after the last one, without counting as abandoned
+# stall_minutes = 90           # a lease whose heartbeats show no change to the agent's work (its diff, new files,
+#                              # progress.md, `ham progress`) for this long lapses and counts as abandoned. Generous,
+#                              # because a long computation writes nothing for a while. 0: never
 # max_file_mb = 20             # largest file a submission may carry
 # publish_seconds = 2          # `ham hub serve` commits and pushes the state this long after a change, in the
 #                              # background; requests themselves never wait for git

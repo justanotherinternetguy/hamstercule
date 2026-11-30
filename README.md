@@ -194,6 +194,22 @@ What the hub enforces, on top of the rules above:
   task reopens without counting as abandoned. A beat can carry one line on where the work stands; on a board
   task the next holder finds it in the task's notes. Beats never stretch a lease past its ceiling, and a node
   that sends none keeps the full length. Heartbeats are not published.
+- **A lease lasts while the work changes, not just while the node is alive.** Each beat also carries a digest of
+  the agent's work: its diff against the commit the lease named, the names and sizes of new files, and its
+  `progress.md`. A `ham progress` update counts as a change too. If the digest stays the same for
+  `team.stall_minutes` (90; 0 turns this off), the lease lapses as a silent node's does, and the last note stays
+  on the task for the next holder. Unlike a silent node, this counts toward `team.max_expiries`: the agent was
+  there but its work had stopped. The limit is generous because a long computation writes nothing for a while.
+  With the default time limits a 45-minute task's lease ends at 90 minutes anyway, so this matters most for hard
+  tasks and long limits. A node too old to send a digest is judged by the clock alone.
+- **A task whose lease ran out waits before it is handed out again.** After a lease expires, lapses or stalls,
+  the task waits 10 seconds, twice that after a second time in a row, and so on up to 5 minutes, so a task that
+  stops every agent does not go round the nodes as fast as they can take it. The board shows when it is free.
+- **A refused permission goes to a person.** When a standing agent (`ham agent`) ends without handing anything
+  in, and its program reports calls it refused for lack of permission, a board task goes to `input-required`
+  with the refused calls named on its thread, instead of being run again into the same wall. Claude Code reports
+  these; Codex, Antigravity and Gemini CLI are read where their reports say so. A round's task is handed back as
+  before, with the refused calls in the node's log. A program that reports no refusals is left as it was.
 - **Independence, per owner.** Every member has an owner, the person behind the node; two nodes of one person
   are not independent of each other (`ham join … --owner PERSON`). An owner's nodes are not given the
   verification of that owner's own draft, the review of their own change, nor the audit of a report they wrote,

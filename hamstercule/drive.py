@@ -488,7 +488,7 @@ def run_task(ws, task, logs=None, box=None, stop=None, h: Harness | None = None,
     cmd = command(h, base, args, first_words(h, task), model, effort, write)
     log = new_log(Path(logs) if logs else ws.p("logs"), f"{task['id']}.{task['attempt']}")
     errs = log.with_suffix(".err")
-    t0, limited = time.time(), None
+    t0, limited, denied = time.time(), None, []
     try:
         # The agent's report goes to files, not pipes: a process it leaves running (`server &`) would hold a pipe
         # open long after the agent is done, and a long report would sit in memory as it came.
@@ -516,7 +516,10 @@ def run_task(ws, task, logs=None, box=None, stop=None, h: Harness | None = None,
                 fe.seek(0)
                 out, err = fo.read().decode(errors="replace"), fe.read().decode(errors="replace")
                 limited = usage_limit(out, err, p.returncode)
+                denied = denials(out)
                 note = ("ok" if p.returncode == 0 else f"exit {p.returncode}") + usage(out)
+                if denied:
+                    note += "; refused: " + "; ".join(denied[:5]) + (" …" if len(denied) > 5 else "")
     except OSError as e:
         note = f"could not start: {e}"
     finally:
@@ -528,7 +531,7 @@ def run_task(ws, task, logs=None, box=None, stop=None, h: Harness | None = None,
     if limited:
         note += f"; usage limit reached, {limited['say']}"
     line = f"{task['id']} {note} ({time.time() - t0:.0f}s)"
-    return Done(line, limited)
+    return Done(line, limited, denied)
 
 
 INLINE_MAX = 100_000    # bytes: one command-line argument may be at most 128 KiB on Linux
@@ -577,10 +580,12 @@ def ended(p) -> bool:
 
 class Done(str):
     """The one-line summary of a run, which also says whether the agent program hit its account's usage limit
-    (`limited`: when to try again, and what to say)."""
-    def __new__(cls, line, limited=None):
+    (`limited`: when to try again, and what to say) and which calls it was refused for lack of permission
+    (`denied`, as the program named them; empty when it names none)."""
+    def __new__(cls, line, limited=None, denied=()):
         s = super().__new__(cls, line)
         s.limited = limited
+        s.denied = list(denied)
         return s
 
 
@@ -647,8 +652,62 @@ def usage(stdout) -> str:
                 cost += _num(u.get("cost_usd")) + (_num((u.get("cost") or {}).get("total")) if isinstance(u.get("cost"), dict) else 0)
                 tokens += _num(u.get("total_tokens")) or _num(u.get("totalTokens")) or _num(u.get("total")) or sum(
                     _num(u.get(k)) for k in ("input_tokens", "output_tokens", "input", "output"))
-    refused = len(evs[-1].get("permission_denials") or []) if len(evs) == 1 else 0
+    refused = len(denials(stdout, unique=False))
     parts = ([f"{int(turns)} turns"] if turns else []) + ([f"${cost:.2f}"] if cost else []) \
         + ([f"{int(tokens)} tokens"] if tokens and not cost else []) \
         + ([f"{refused} call(s) refused for lack of permission"] if refused else [])
     return ", " + ", ".join(parts) if parts else ""
+
+
+REJECTED = re.compile(r"rejected by user|declined by (the )?user|approval (was )?(denied|declined)", re.I)
+
+
+def denials(stdout, unique=True) -> list:
+    """The calls an agent program says it refused its agent for lack of permission, each as a short line (the
+    command, or the tool and what it was given), without repeats. Each program says it its own way, when at all:
+    Claude Code lists `permission_denials` on its result; Antigravity's result has a `denied_actions` field (found
+    in its program, not yet seen in a run); Codex reports a command it declined, or one that failed with output
+    saying the approval settings rejected it; Gemini CLI counts rejected calls per tool in `stats`. A program
+    that says none of these gives an empty list, which is not a claim that nothing was refused. `unique=False`
+    keeps every one, for counting."""
+    out = []
+    for e in events(stdout):
+        for key in ("permission_denials", "denied_actions"):
+            if isinstance(e.get(key), list):
+                out += [called(d) for d in e[key]]
+        item = e.get("item") if isinstance(e.get("item"), dict) else {}
+        if item.get("type") == "command_execution" and (
+                str(item.get("status")).lower() in ("declined", "rejected", "denied")
+                or item.get("status") == "failed" and REJECTED.search(str(item.get("aggregated_output") or "")[-2000:])):
+            out.append(called(item))
+        tools = e["stats"].get("tools") if isinstance(e.get("stats"), dict) else None
+        by = tools.get("byName") if isinstance(tools, dict) else None
+        for name, tool in (by.items() if isinstance(by, dict) else ()):
+            n = _num(((tool or {}).get("decisions") or {}).get("reject")) if isinstance(tool, dict) else 0
+            if n:
+                out.append(f"{name} ({int(n)} time(s))")
+    out = [x for x in out if x]
+    return list(dict.fromkeys(out))[:50] if unique else out
+
+
+def called(d) -> str:
+    """One refused call as a short line: the tool and the command, path or address it was given."""
+    if not isinstance(d, dict):
+        return str(d)[:200]
+    name = next((str(d[k]) for k in ("tool_name", "tool", "name", "action", "step_type") if d.get(k)), "")
+    for holder in (d, d.get("tool_input"), d.get("input"), d.get("tool_info"), d.get("args"), d.get("arguments"),
+                   d.get("parameters")):
+        if isinstance(holder, str):
+            try:
+                holder = json.loads(holder)
+            except ValueError:
+                continue
+        if not isinstance(holder, dict):
+            continue
+        for k in ("command", "cmd", "file_path", "path", "url", "pattern"):
+            v = holder.get(k)
+            if v:
+                v = " ".join(map(str, v)) if isinstance(v, list) else str(v)
+                v = " ".join(v.split())
+                return (f"{name}: {v}" if name and name != v else v)[:200]
+    return name[:200] or json.dumps(d, sort_keys=True)[:200]
