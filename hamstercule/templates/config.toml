@@ -156,6 +156,14 @@ verifier_minutes = 20
 # max_finds = 5
 # since_days = 14
 
+[lessons]
+# What finished tasks teach later ones. After a board task lands or a round's draft passes verification, the hub
+# keeps up to three lessons its agent wrote (an optional lessons.json beside its output); after one is sent back,
+# it keeps the reason as a pitfall. Lessons are library entries of kind `lesson`, and each counts the tasks given it
+# that then landed (helped) or were sent back (hurt).
+# per_task = 3                 # how many lessons, matched to a task's words, go into its instructions (0: none)
+# retire_margin = 3            # a lesson whose hurt count is this much above its helped count is no longer given
+
 [runner]
 # How the hub runs a check: a command line with {cmd} (the check) and {dir} (the scratch checkout it runs in).
 # The check executes code written by members' agents, on the machine that holds the hub's push credentials, so

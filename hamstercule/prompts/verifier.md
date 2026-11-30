@@ -74,7 +74,8 @@ the old one stays, marked as replaced, and a direction only it excluded opens ag
 
 ### Standing instructions
 
-{{standing_verifier}}
+The orchestrator's instructions for verifiers are listed word for word, each with its id, under "Must / Must not"
+at the end of this file.
 
 ### Output: `{{out_verdict}}`
 

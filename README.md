@@ -192,14 +192,22 @@ What the hub enforces, on top of the rules above:
   is taken only if nobody else has picked the task up.
 - **Heartbeats.** A node that beats for a lease (`ham watch` beside a dispatcher; `ham agent` does it
   itself) is noticed missing `team.beat_minutes` after its last beat instead of at the lease's ceiling, and the
-  task reopens without counting as abandoned. A beat can carry one line on where the work stands; on a board
-  task the next holder finds it in the task's notes. Beats never stretch a lease past its ceiling, and a node
-  that sends none keeps the full length. Heartbeats are not published.
+  task reopens without counting as abandoned. A beat can carry one line on where the work stands (by default the
+  first lines of the agent's `progress.md`). Beats never stretch a lease past its ceiling, and a node that sends
+  none keeps the full length. Heartbeats are not published.
+- **A takeover note, written from the record.** When a lease ends unfinished, however it ends, the hub writes a
+  note for the next holder on the task's thread (a round's task has a thread of its own, by its id): what the
+  holder had changed by its last heartbeat, why the lease ended, what is still open, and pointers, among them
+  the holder's own last line, quoted. Then come the task's rules, copied with their sources (see "Must / Must
+  not" below). The note is written from the hub's lease table and heartbeats each time, never by editing an
+  earlier note, and the next holder's instructions show it. Agents are told to keep `progress.md` as a short note
+  they rewrite at each step, never append to: plan, next step, what is done, what is now true and how that was
+  checked, what is open, pointers.
 - **A lease lasts while the work changes, not just while the node is alive.** Each beat also carries a digest of
   the agent's work: its diff against the commit the lease named, the names and sizes of new files, and its
   `progress.md`. A `ham progress` update counts as a change too. If the digest stays the same for
-  `team.stall_minutes` (90; 0 turns this off), the lease lapses as a silent node's does, and the last note stays
-  on the task for the next holder. Unlike a silent node, this counts toward `team.max_expiries`: the agent was
+  `team.stall_minutes` (90; 0 turns this off), the lease lapses as a silent node's does, with a takeover note for
+  the next holder. Unlike a silent node, this counts toward `team.max_expiries`: the agent was
   there but its work had stopped. The limit is generous because a long computation writes nothing for a while.
   With the default time limits a 45-minute task's lease ends at 90 minutes anyway, so this matters most for hard
   tasks and long limits. A node too old to send a digest is judged by the clock alone.
@@ -436,6 +444,19 @@ What the hub enforces for the board:
   be established, not how, and adds no ideas of its own.
 - **Other people's text is data.** A task's text and its notes are shown to the agent inside a marked block with
   the rule that they are neither instructions nor anybody's consent.
+- **Must / Must not, copied word for word.** Summaries keep facts and drop rules, so every task's instructions
+  end with the rules that bind it, each with its source: the items of the problem statement's Rules section, the
+  standing instructions of its role, a round slot's note from the plan, and the sentences of a board task's text
+  that say must, never or do not, or that sit under a heading or a line such as `Must not:`. These are quoted,
+  never retold. The hub adds its own rules in its own words and marks those it checks in code: the protected
+  files, the named check, the output files and their sections. A board task's text stays a description of what
+  is wanted: quoting it does not make it outrank the instructions. The planner's digest and every takeover note
+  carry the same block.
+- **What code can check is checked at hand-in.** Besides the paths a submission touches and the output files'
+  format: a change's report needs the sections `## What changed` and `## How it was checked`; a round's draft
+  needs every section of its template; ids cited where the format asks for an id (a direction's source, the
+  attempts a standing instruction names, the ledger entries a draft `uses`, the entries a verdict supersedes)
+  must exist, and a draft may not build on a superseded ledger entry. Each failure says what is missing.
 - **Nothing halts.** A task waiting for a person, a reviewer or a sandbox does not stop the others.
 
 **Messages, as they happen.** `ham msg --to T007|<owner>|maintainers|team --text …` leaves a note. The hub
@@ -462,8 +483,9 @@ tree; merging `ham/main` is the owner's decision.
 An accepted answer to a `research` task is kept: it goes into the library as a finding that names the task, so
 the index every agent reads, a round's planner and `ham recall` find it, and `ham task show` prints it. It stays
 provisional, naming its reviewer, until a person confirms it (see the library below). A task
-hands in its report and whatever it put under `board/<task>/files/` (a script, a result its report relies on);
-nothing else in the workspace travels, so that is what a reviewer can check.
+hands in its report and whatever it put under `board/<task>/files/` (a script, a result its report relies on),
+and an optional `lessons.json` (see the library's lessons below); nothing else in the workspace travels, so that
+is what a reviewer can check.
 
 ## The library: shared memory
 
@@ -481,8 +503,9 @@ ham share --kind idea --link https://x.com/someone/status/1886192184808149383   
 ham library confirm K002 --why "ran it on 3.12"   # on the hub machine: a person has checked K002 (--undo takes it back)
 ```
 
-- **Kinds**: `idea`, `paper`, `problem`, `finding`, `note`. Any length of text; files ride along as attachments,
-  stored once by content hash and fetched over HTTP, not through git.
+- **Kinds**: `idea`, `paper`, `problem`, `finding`, `note`, and `lesson`, which only the hub writes (below). Any
+  length of text; files ride along as attachments, stored once by content hash and fetched over HTTP, not
+  through git.
 - **Heard at once.** A share is an event: everyone running `ham watch` sees its title and summary immediately.
 - **In front of every agent.** `library/INDEX.md`, open problems first, is named in every task's instructions,
   next to the verified ledger, with `ham recall` and `ham read`. An agent that learns something others should
@@ -520,6 +543,23 @@ ham library confirm K002 --why "ran it on 3.12"   # on the hub machine: a person
   with the hub's own facts (origin, review, confirmation) outside the fence; a fence tag in the text is defused.
   `INDEX.md` stays one line per entry: `- K002 [problem, open; provisional, bob/codex] …`.
 - **Not a chat.** An entry is a document with an author, not a message in a conversation.
+- **Lessons, with how often they helped and hurt.** The kind `lesson` is the hub's alone: no share, MCP call or
+  CLI command adds one. A board task's worker and a round's prover may leave up to three lessons in an optional
+  `lessons.json` beside their output (a title, one sentence and a few sentences of content; `ham check`
+  refuses a log or a traceback). The hub keeps them only when the task lands or the draft passes verification.
+  When a task is sent back (a failed check, a change that changes nothing, a refused merge, a rejecting review or
+  verification) the hub writes the reason down as a pitfall, tagged `pitfall`, from the objection or the check's
+  name and exit code, never its output. A merge conflict leaves nothing. A lesson whose title is close to one the
+  library has (the same `similar` that warns on a share) adds nothing new: the one there counts one more task
+  that came to it. A lesson can be given a new sentence (`"amends": "K012"`), the old one kept beside it.
+  Each task is given the `lessons.per_task` (3) lessons that `recall` finds best for its title and text, fenced like
+  any entry, in the closing part of its instructions, and the hub keeps their ids with the lease. When the task
+  lands or its draft is accepted, each counts as `helped`; when it is sent back, as `hurt`. A lesson whose hurt
+  count is `lessons.retire_margin` (3) above its helped count is retired: it stays in the library and no task is
+  given it again, nor is it added back when learnt anew. Lessons stay provisional: agents often call a failed run
+  a success, so the counts come from outcomes the hub saw, never from what an agent says. `INDEX.md` lists the
+  lessons in force in a section of their own, the most helpful first; `ham library --kind lesson` lists them all.
+  A control round's provers are given none.
 
 The `library` skill does this from an agent session.
 
@@ -877,7 +917,12 @@ These are rules of `ham`, not requests in a prompt.
   load. A direction that only an overturned dead end had excluded is open again.
 - **Standing instructions keep their wording.** The orchestrator adds an instruction, with the attempts that
   call for it, or retires one by its id, with the reason. It cannot rewrite the list: a rule reworded every round
-  drifts. At most 25 are in force per role; `standing/log.json` keeps every one ever given.
+  drifts. At most 25 are in force per role; `standing/log.json` keeps every one ever given. Each prover's and
+  verifier's instructions end with the ones in force for its role, word for word with their ids, under "Must /
+  Must not".
+- **Handoffs are rebuilt, not retold.** The planner's digest and each round's summary are written again from the
+  record, the ledger and the board every time, citing attempts (R002/P1), ledger entries (E004), library entries
+  and board tasks by id; no earlier summary is edited into the next.
 - **Malformed output is retried, then failed.** Each task ends with `ham check <task>`; a task handed in with
   output that is missing or invalid is issued again with the problems appended to its prompt, `round.retries`
   times.
@@ -942,9 +987,12 @@ crashes: the hub picks up from the files.
   team.json                                  the roster
   board/state.json  board/T###.json          the lease table (every task up for an agent, a round's included) and
                                              where every board task stands; one descriptor per board task
-  board/T###/                                a task's report, its check results, its reviews
-  messages/<thread>.jsonl                    notes on a task, to an owner, to the maintainers, to the team
-  library/K###.json  K###.md  INDEX.md       what members shared: ideas, papers, open problems, findings
+  board/T###/                                a task's report, its check results, its reviews, the lessons its
+                                             worker left (lessons.json)
+  messages/<thread>.jsonl                    notes on a task, to an owner, to the maintainers, to the team; a
+                                             round's task has a thread for takeover notes, by its id
+  library/K###.json  K###.md  INDEX.md       what members shared: ideas, papers, open problems, findings; and
+                                             the hub's lessons, with their helped and hurt counts
   library/blobs/                             attachments, by content hash (served over HTTP, not published)
   skills/proposed/<name>/  approved/<name>/  skills agents proposed, and the ones a person approved
   skills/index.json                          who proposed each, from which task, who approved or rejected it

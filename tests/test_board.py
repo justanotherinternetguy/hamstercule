@@ -682,7 +682,9 @@ class Board(unittest.TestCase):
         t.hub.cycle(now=t.clock)
         rec = t.board()["tasks"][task["id"]]
         self.assertEqual((rec["state"], rec["expiries"], rec["last_node"]), ("open", 0, "alice"))   # silent, not abandoned
-        self.assertEqual([m["text"] for m in messages.read(t.ws, a) if m["kind"] == "progress"], ["half way"])
+        notes = [m["text"] for m in messages.read(t.ws, a) if m["kind"] == "takeover"]
+        self.assertEqual(len(notes), 1)
+        self.assertIn('last note, in its own words: "half way"', notes[0])     # quoted in the hub's takeover note
         self.assertFalse(alice.beat()[task["id"]]["ok"])        # too late: it is not hers any more
         t.clock += 10                                           # handed out again after a short wait
         got = bob.next(1)["tasks"][0]

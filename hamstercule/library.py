@@ -16,10 +16,17 @@ when a person runs `ham library confirm` on the hub machine: the hub cannot tell
 same member key, so no request from a node can raise it. Wherever an entry's words reach an agent they arrive
 fenced, with who wrote them and how far they are trusted, so that an agent can tell a member's claim from the
 hub's own words.
+
+A lesson is the one kind no request can add. After a task lands or a draft passes verification, the hub keeps up
+to three lessons its agent wrote down; after one is sent back, it keeps the reason as a pitfall. Each lesson counts
+how often a task whose instructions included it then landed (`helped`) or was sent back (`hurt`). The counts come
+from outcomes the hub saw, never from what an agent says about its own work, and a lesson that hurts clearly more
+than it helps is retired. Lessons change only by small edits made here: a count, a new sentence, retirement.
 """
 from __future__ import annotations
 
 import hashlib
+import json
 import math
 import os
 import re
@@ -28,7 +35,8 @@ from collections import Counter
 from .engine import next_id
 from .ws import HamError
 
-KINDS = ("idea", "paper", "problem", "finding", "note")
+KINDS = ("idea", "paper", "problem", "finding", "note")      # what a member or an agent may share
+LESSON = "lesson"                       # added by the hub's own code alone, from how a task ended
 OPEN = ("open",)                       # other statuses: adopted (a task works on it), resolved, verified, superseded
 MAX_BODY = 2_000_000
 WORD = re.compile(r"[a-z0-9][a-z0-9_+-]{1,}")
@@ -38,7 +46,8 @@ ID = re.compile(r"K\d{3,}")
 TRUST = ("provisional", "confirmed")       # lowest first
 # Written by the hub alone: `share` takes them from its caller's arguments, never from what a member sent, and
 # `mark` refuses them.
-PROVENANCE = ("origin", "trust", "confirmed", "unconfirmed", "reviewed_by")
+PROVENANCE = ("origin", "trust", "confirmed", "unconfirmed", "reviewed_by", "helped", "hurt", "seen", "amended",
+              "retired")
 
 
 def path(ws, entry_id, ext="json"):
@@ -88,7 +97,7 @@ def origin(ws, team, node, task=None, person=False) -> dict:
 
 
 def share(ws, kind, title, text="", summary="", tags=(), links=(), by="human", owner=None, now=0,
-          supersedes=(), attachments=(), origin=None, reviewed_by=None) -> dict:
+          supersedes=(), attachments=(), origin=None, reviewed_by=None, lesson=False) -> dict:
     """Add one entry. The summary is what agents see in the index, so it is required to be short; if none is
     given, the first lines of the text stand in for it.
 
@@ -96,9 +105,10 @@ def share(ws, kind, title, text="", summary="", tags=(), links=(), by="human", o
     may supersede a confirmed one. Nothing here builds an entry out of other
     entries' trust (superseding replaces one, an accepted answer is a new claim, triage makes tasks, `similar`
     only warns), and provisional is the lowest trust there is, so an entry made from others never stands above
-    the least trusted of them. `origin` and `reviewed_by` come from the hub's own code, never from a request."""
+    the least trusted of them. `origin` and `reviewed_by` come from the hub's own code, never from a request, and
+    so does `lesson`, the only way a lesson is added."""
     title, text = " ".join(str(title).split()), str(text)
-    if kind not in KINDS:
+    if kind not in KINDS and not (lesson and kind == LESSON):
         raise HamError(f"kind is one of {', '.join(KINDS)}")
     if not title or len(title) > 200:
         raise HamError("an entry needs a title of at most 200 characters")
@@ -124,6 +134,7 @@ def share(ws, kind, title, text="", summary="", tags=(), links=(), by="human", o
              "links": [str(x) for x in links], "by": by, "owner": owner or by, "t": now, "status": "open",
              "chars": len(text), "supersedes": list(supersedes), "trust": "provisional",
              **({"origin": dict(origin)} if origin else {}), **({"reviewed_by": reviewed_by} if reviewed_by else {}),
+             **({"helped": 0, "hurt": 0, "seen": 1} if kind == LESSON else {}),
              "attachments": [{"name": plain_name(a["name"]), "sha256": a["sha256"], "bytes": int(a["bytes"])}
                              for a in attachments]}
     ws.write_json(path(ws, eid), entry)
@@ -133,7 +144,8 @@ def share(ws, kind, title, text="", summary="", tags=(), links=(), by="human", o
         known[old].update(status="superseded", superseded_by=eid)
         ws.write_json(path(ws, old), known[old])
     ws.write_text(ws.p("library", "INDEX.md"), index(ws))
-    ws.event("shared", id=eid, what=kind, title=title, summary=summary[:300], node=by)
+    # A lesson is the hub's bookkeeping after a task, not news: it does not go out to everyone as a share does.
+    ws.event("lesson" if kind == LESSON else "shared", id=eid, what=kind, title=title, summary=summary[:300], node=by)
     return entry
 
 
@@ -195,6 +207,8 @@ def author(e) -> str:
         return _plain(f"{e.get('by')}, origin not recorded")
     if o.get("person"):
         return "a person on the hub machine"
+    if o.get("hub"):
+        return "the hub, from the reason a task was sent back"
     who = o.get("owner") or o.get("node")
     return _plain(f"{who}'s agent" + (f" {o['node']}" if o.get("node") != who else "")
                   + f" ({o.get('agent') or 'program not recorded'})")
@@ -203,9 +217,10 @@ def author(e) -> str:
 def tag(e) -> str:
     """Trust and author in a few characters, for one line of the index: `provisional, bob/codex`."""
     o = e.get("origin")
-    who = (("person on the hub machine" if o.get("person") else f"{o.get('owner') or o.get('node')}/{o.get('agent') or '?'}")
-           if o else f"{e.get('by')}, origin not recorded")
-    return _plain(f"{trust(e)}, {who}")
+    who = (("person on the hub machine" if o.get("person") else "hub" if o.get("hub") else
+            f"{o.get('owner') or o.get('node')}/{o.get('agent') or '?'}") if o else f"{e.get('by')}, origin not recorded")
+    counts = f"; helped {e.get('helped', 0)}, hurt {e.get('hurt', 0)}" if e.get("kind") == LESSON else ""
+    return _plain(f"{trust(e)}, {who}{counts}")
 
 
 def fence(e, text) -> str:
@@ -259,9 +274,13 @@ def similar(ws, title) -> list:
             difflib.SequenceMatcher(None, title.lower(), e["title"].lower()).ratio() > 0.8]
 
 
-def index(ws, limit=150) -> str:
-    """What every agent is shown: open problems first, then the newest of everything else, one line each."""
-    live = [e for e in entries(ws) if e["status"] != "superseded"]
+def index(ws, limit=150, lessons=30) -> str:
+    """What every agent is shown: open problems first, then the newest of everything else, one line each, and the
+    lessons in force in a section of their own, the most helpful first. One level: every line leads to an entry."""
+    every = entries(ws)
+    live = [e for e in every if e["status"] != "superseded" and e["kind"] != LESSON]
+    taught = sorted((e for e in every if e["kind"] == LESSON and e["status"] == "open"),
+                    key=lambda e: (e.get("hurt", 0) - e.get("helped", 0), -e["t"]))
     probs = [e for e in live if e["kind"] == "problem" and e["status"] == "open"]
     rest = sorted((e for e in live if e not in probs), key=lambda e: -e["t"])
     line = lambda e: (f"- {e['id']} [{e['kind']}, {e['status']}; {tag(e)}] {e['title']}: {e['summary'][:160]}"
@@ -278,7 +297,15 @@ def index(ws, limit=150) -> str:
         out += ["## Everything else, newest first", ""] + [line(e) for e in rest[:max(0, limit - len(probs))]]
         if len(rest) > limit - len(probs):
             out.append(f"- … and {len(rest) - (limit - len(probs))} older entries: use `ham recall`")
-    if not live:
+    if taught:
+        out += ["", "## Lessons, the most helpful first", "",
+                "What earlier tasks learned, or the reason one was sent back (a pitfall). `helped` and `hurt` count the "
+                "tasks given a lesson in their instructions that then landed or were sent back. Each task is given "
+                "the few that match it best.", ""]
+        out += [line(e) for e in taught[:lessons]]
+        if len(taught) > lessons:
+            out.append(f"- … and {len(taught) - lessons} more: use `ham recall`")
+    if not live and not taught:
         out.append("Empty so far.")
     return "\n".join(out) + "\n"
 
@@ -367,3 +394,152 @@ def excerpts(text, words, n=3, span=110) -> list:
         if len(out) >= n:
             break
     return sorted(out, key=lambda x: x["at"])
+
+
+# --------------------------------------------------------------------------- lessons
+
+LIMITS = {"title": 120, "sentence": 300, "content": 1500}
+
+
+def check_lessons(ws, file) -> list:
+    """What is wrong with the lessons file an agent left, if it left one: the file is optional, its shape is not.
+    A lesson is advice in a few sentences. A log or a transcript in front of the next agent does more harm than
+    good, so long or log-like content is refused rather than trimmed."""
+    from pathlib import Path
+    p, name = Path(file), ws.rel(file)
+    if not p.exists():
+        return []
+    try:
+        data = json.loads(p.read_text())
+    except (OSError, ValueError) as e:
+        return [f"{name} is not valid JSON: {e}"]
+    if not isinstance(data, list):
+        return [f'{name}: a JSON list of at most 3 lessons, each {{"title", "sentence", "content"}}']
+    errs = [f"{name}: at most 3 lessons; keep the ones a later task would most want"] if len(data) > 3 else []
+    known = {e["id"]: e for e in entries(ws) if e["kind"] == LESSON}
+    for i, x in enumerate(data):
+        w = f"{name}[{i}]"
+        if not isinstance(x, dict):
+            errs.append(f"{w}: an object with title, sentence and content")
+            continue
+        amends = x.get("amends")
+        for k, cap in LIMITS.items():
+            v = x.get(k)
+            if v is None and amends is not None and k != "sentence":    # an amendment changes the sentence only
+                continue
+            if not isinstance(v, str) or not v.strip():
+                errs.append(f"{w}.{k}: required, as text")
+            elif len(v) > cap:
+                errs.append(f"{w}.{k}: at most {cap} characters")
+        if isinstance(x.get("sentence"), str) and "\n" in x["sentence"].strip():
+            errs.append(f"{w}.sentence: one sentence, on one line")
+        c = x.get("content")
+        if isinstance(c, str) and (c.count("\n") >= 20 or "Traceback (most recent call last)" in c):
+            errs.append(f"{w}.content: say in a few sentences what to do or avoid, and why; a log, a traceback or "
+                        "a transcript is not a lesson (name the file it is in instead)")
+        if "pitfall" in x and not isinstance(x["pitfall"], bool):
+            errs.append(f"{w}.pitfall: true or false")
+        if amends is not None:
+            e = known.get(amends) if isinstance(amends, str) else None
+            if e is None:
+                errs.append(f"{w}.amends: {str(amends)[:40]!r} is not a lesson in the library")
+            elif e["status"] != "open" or trust(e) == "confirmed":
+                errs.append(f"{w}.amends: {amends} is "
+                            + ("confirmed by a person" if trust(e) == "confirmed" else e["status"])
+                            + "; write a new lesson instead")
+    return errs
+
+
+def read_lessons(ws, file) -> list:
+    """The lessons in a file that passes `check_lessons`, or none: a file that does not is not half used."""
+    from pathlib import Path
+    if not Path(file).exists() or check_lessons(ws, file):
+        return []
+    return json.loads(Path(file).read_text())[:3]
+
+
+def pitfall(subject, outcome, reason) -> dict:
+    """A task that was sent back, as a lesson: what it was, what happened, and the reason in the words of the
+    objection or the hub, clipped. Callers pass a reason, never a check's output."""
+    reason = " ".join(str(reason).split())
+    first = re.split(r"(?<=[.!?])\s+", reason, maxsplit=1)[0]
+    cut = lambda t, n: t if len(t) <= n else t[: n - 1] + "…"
+    return {"title": cut(f"{' '.join(str(subject).split())}: {outcome}", LIMITS["title"]),
+            "sentence": cut(first, LIMITS["sentence"]), "content": cut(reason, 600), "pitfall": True}
+
+
+def hub_origin(ws, task) -> dict:
+    """Where a pitfall comes from: the hub itself, writing down why a task was sent back."""
+    from .board import MAIN
+    from .gitio import rev
+    return {"node": "hub", "owner": "hub", "hub": True, "task": task,
+            "commit": rev(ws.root, MAIN) or rev(ws.root, "HEAD")}
+
+
+def learn(ws, items, task, origin, by, owner, now) -> list:
+    """Keep up to three lessons from one task. A lesson whose title is close to one the library has (`similar`)
+    is not added again: the one there counts one more task that came to it. One that names a lesson under
+    `amends` gives that one a new sentence, the old one kept beside it. Returns the ids added, counted or amended."""
+    out = []
+    for x in items[:3]:
+        lessons = {e["id"]: e for e in entries(ws) if e["kind"] == LESSON}
+        if x.get("amends") is not None:
+            e = lessons.get(x["amends"])
+            if e is None or e["status"] != "open" or trust(e) == "confirmed":
+                continue
+            e["amended"] = (e.get("amended") or [])[-9:] + [{"was": e["summary"], "task": task, "t": now}]
+            e["summary"] = " ".join(str(x["sentence"]).split())[:600]
+            ws.write_json(path(ws, e["id"]), e)
+            out.append(e["id"])
+            continue
+        twin = next((i for i in similar(ws, str(x.get("title", ""))) if i in lessons), None)
+        if twin:                    # a retired one too: a lesson that hurt does not come back under a new id
+            e = lessons[twin]
+            e["seen"] = int(e.get("seen", 1)) + 1
+            e["links"] = (e.get("links") or []) + ([task] if task not in (e.get("links") or []) else [])
+            ws.write_json(path(ws, twin), e)
+            out.append(twin)
+            continue
+        try:
+            e = share(ws, LESSON, x["title"], text=x["content"], summary=x["sentence"],
+                      tags=["pitfall"] if x.get("pitfall") else [], links=[task], by=by, owner=owner, now=now,
+                      origin=origin, lesson=True)
+        except HamError:
+            continue
+        out.append(e["id"])
+    if out:
+        ws.write_text(ws.p("library", "INDEX.md"), index(ws))
+    return out
+
+
+def tally(ws, ids, helped, now, margin=3) -> list:
+    """A task whose instructions included these lessons landed or passed (`helped`), or was sent back. A lesson
+    whose hurt count is `margin` or more above its helped count is retired: it stays in the library, and no task
+    is given it again. Returns the ids retired now."""
+    retired = []
+    for i in dict.fromkeys(ids or []):
+        try:
+            e = get(ws, i)
+        except HamError:
+            continue
+        if e.get("kind") != LESSON:
+            continue
+        k = "helped" if helped else "hurt"
+        e[k] = int(e.get(k, 0)) + 1
+        if not helped and margin and e["status"] == "open" and e["hurt"] - int(e.get("helped", 0)) >= margin:
+            e.update(status="retired", retired={"t": now, "why": f"hurt {e['hurt']} times, helped {e.get('helped', 0)}"})
+            retired.append(i)
+        ws.write_json(path(ws, i), e)
+    if ids:
+        ws.write_text(ws.p("library", "INDEX.md"), index(ws))
+    for i in retired:
+        ws.event("lesson_retired", id=i, node="hub")
+    return retired
+
+
+def pick(ws, text, n) -> list:
+    """The lessons in force that best match a task's words, at most `n`: `recall`, limited to lessons."""
+    if n <= 0:
+        return []
+    hits = recall(ws, text, kind=LESSON, where="library", n=4 * n)
+    return [h["id"] for h in hits if h["status"] == "open"][:n]
