@@ -782,6 +782,9 @@ def apply_intake(ws, st, item_id, item, rec, t, now):
         messages.append(ws, item_id, "hub", "refused", f"the overview: {e}", now)
     lib = []
     for x in out.get("library", []):
+        if str(x.get("title", "")).strip().lower() == "project overview":   # the overview is kept once, above:
+            lib.append(kept[0] if kept else None)       # a task citing this entry cites that one
+            continue
         try:
             lib.append(share(x.get("kind", "note"), x["title"], str(x.get("text", "")), x.get("summary", ""),
                              ["intake", *[str(g) for g in x.get("tags", [])][:6]], x.get("links", [])))

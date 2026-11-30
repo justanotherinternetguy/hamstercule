@@ -231,6 +231,22 @@ class Board(unittest.TestCase):
         (ws.root / "intake.json").write_text(json.dumps(ok))
         self.assertEqual(board.check_intake(ws, st, t), [])        # an open task already covers it: none is fine
 
+    def test_an_intake_keeps_one_project_overview_whatever_its_library_says(self):
+        ws, st = self.ws, self.st
+        it = board.post(ws, st, "Read the project", "", "intake", None, (), "hub", True, 0)
+        board.step(ws, st, 1)
+        overview = "what the project is, how it is built and tested " * 12
+        summary = "calc is one function, calc.add, in calc.py, with one unittest test"
+        body = "multiply(a, b) returns a * b, with a test of multiply(3, 4) == 12"
+        self.submit(it, {"overview": overview, "tasks": [{"title": "Add multiply", "body": body, "source": 0}],
+                         "library": [{"kind": "note", "title": "Project overview", "summary": summary},
+                                     {"kind": "note", "title": "Tests run from the root", "summary": summary}]})
+        board.step(ws, st, 2)
+        self.assertEqual(st["items"][it]["state"], "completed", st["tasks"].get(f"{it}.do", {}).get("errors"))
+        titles = [e["title"] for e in library.entries(ws)]
+        self.assertEqual(titles.count("Project overview"), 1, titles)       # the hub's, not a second from the agent
+        self.assertIn("Tests run from the root", titles)
+
     def test_a_duplicate_of_finished_work_is_not_added(self):
         ws, st = self.ws, self.st
         a = board.post(ws, st, "Add mul", "x", "do", None, (), "human", True, 0)
