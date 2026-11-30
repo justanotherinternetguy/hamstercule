@@ -28,7 +28,7 @@ import time
 import traceback
 import uuid
 
-from . import board, engine, library, messages
+from . import board, engine, library, messages, render
 from .gitio import (CHAMPION, IDENT, NET, STATE, blob_sizes, git, git_rc, read_blobs, rev,  # noqa: F401
                     strip_workspace)  # (re-exported)
 from .ws import WS, HamError, Workspace
@@ -123,6 +123,8 @@ def log_line(e) -> str | None:
         "shared": f"{who} shared {e.get('what')} {e.get('id')}: {e.get('title')}",
         "library_confirmed": f"{e.get('by')} confirmed library entry {e.get('id')} on the hub machine",
         "library_unconfirmed": f"{e.get('by')} took back the confirmation of library entry {e.get('id')}",
+        "lesson": f"lesson {e.get('id')} kept: {e.get('title')}",
+        "lesson_retired": f"lesson {e.get('id')} retired: it was sent back with tasks more often than it helped them",
         "progress": f"{task} {who}: {str(e.get('text', ''))[:300]}",
         "joined": f"{who} joined, for {e.get('owner')}",
         "invited": f"invited {e.get('who')}",
@@ -594,8 +596,11 @@ class Hub:
                        expired_in_a_row=row, not_before=now + min(10 * 2 ** (row - 1), 300))
             self.ws.event("lease_expired", task=tid, node=rec["last_node"], lapsed=lapsed,
                           **({"stalled": True, "minutes": (now - beat["changed_at"]) // 60} if stalled else {}))
-            if beat and beat.get("note") and "item" in rec:     # where it stood, for the next holder
-                messages.append(self.ws, rec["item"], rec["last_node"] or "hub", "progress", beat["note"], now)
+            self.takeover(turn, tid, rec, beat, now,
+                          f"its lease lapsed: its work had not changed for {(now - beat['changed_at']) // 60} minutes, "
+                          "by the digests its heartbeats carried" if stalled else
+                          f"its lease lapsed: no heartbeat came for {self.cfg('beat_minutes')} minutes" if lapsed else
+                          "its lease ran to its end without a hand-in")
             if tid in live:
                 del live[tid]
                 touched = True
@@ -609,6 +614,24 @@ class Hub:
         if stale and turn.rounds["status"] == "running":    # a round stops for a human; it never fails unseen work
             engine.halt(self.ws, turn.rounds, f"no node has claimed {', '.join(stale[:5])} for "
                         f"{self.cfg('unclaimed_halt_hours')} hours; `ham resume` once nodes are back")
+
+    def takeover(self, turn, tid, rec, beat, now, why):
+        """The note for whoever takes a task whose lease ended unfinished, on the task's thread (a round's task has
+        a thread of its own, by its id). Written from the hub's records each time a lease ends, never by editing an
+        earlier note: what the holder had changed by its last heartbeat, why the lease ended, what is still open,
+        the holder's own last line as a pointer, and the rules that bind the task, copied with their sources."""
+        st, item = turn.state(rec), rec.get("item")
+        try:
+            t = board.task(self.ws, st, tid) if item else engine.task(self.ws, st, tid)
+            rules = ((board.rules if item else render.rules)(self.ws, st, t)) if t else []
+        except Exception:       # noqa: BLE001  the note helps the next holder; the task reopens without it
+            rules = []
+        x = (turn.board["items"].get(item) or {}) if item else {}
+        open_ = [f"the reasons the last attempt was sent back: {'; '.join(map(str, x['why'][:4]))}"] if x.get("why") else []
+        point = [f"`ham task show {item}` and the notes above" if item else "`record.md` and `ledger.md` in the workspace"]
+        text = render.takeover(tid, rec.get("last_node") or "a node", why, beat, (beat or {}).get("files") or [],
+                               rules, open_, point)
+        messages.append(self.ws, item or tid, "hub", "takeover", text, now, cap=16000)
 
     # ---- the event stream --------------------------------------------------
     def stream(self, member, since, kinds=None, everything=False) -> dict:

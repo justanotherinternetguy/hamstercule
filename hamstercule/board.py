@@ -25,7 +25,7 @@ import time
 from pathlib import Path
 
 from . import library, messages, render
-from .engine import Task, check_verdict, next_id
+from .engine import Task, check_verdict, next_id, sections
 from .gitio import IDENT, git, git_rc, rev, strip_workspace
 from .ws import WS, HamError, globbed
 
@@ -570,7 +570,13 @@ def check_report(ws, st, t) -> list:
     except OSError:
         return [f"missing file: {ws.rel(path)}"]
     need = 200 if t.ctx["kind"] == "research" else 80
-    return [] if len(text) >= need else [f"{ws.rel(path)} is too short to be useful to a reviewer ({len(text)} characters)"]
+    errs = [] if len(text) >= need else [f"{ws.rel(path)} is too short to be useful to a reviewer ({len(text)} characters)"]
+    if t.ctx["kind"] == "do":
+        errs += sections(path, REPORT_SECTIONS)
+    return errs + library.check_lessons(ws, Path(path).with_name("lessons.json"))
+
+
+REPORT_SECTIONS = ("What changed", "How it was checked")      # what a reviewer of a change reads first
 
 
 def task(ws, st, tid):
@@ -616,13 +622,19 @@ def issue(ws, st, item_id, part, now, errors=()):
         rec.update(role="scout", cap="research", judges=[], files=[f"{home}/finds.json"], prefixes=[], code=False,
                    minutes=cfg["research_minutes"])
     elif part == "do":
-        rec.update(role="worker", cap=KINDS[d["kind"]], judges=[], files=[f"{home}/report.md"],
+        rec.update(role="worker", cap=KINDS[d["kind"]], judges=[],
+                   files=[f"{home}/report.md", f"{home}/lessons.json"],     # the lessons file is optional
                    prefixes=[f"{home}/files/"],         # what the report relies on is handed in with it
                    code=d["kind"] == "do", minutes=(cfg["do_minutes"] if d["kind"] == "do" else cfg["research_minutes"])
                    * (2 if d.get("difficulty") == "hard" else 1))        # a hard task is given the time it takes
         report = ws.p("board", item_id, "report.md")
         if fresh and item["attempt"] > 1 and report.exists():  # the last attempt's report is not this one's: kept
             report.replace(report.with_name(f"report.{item['attempt'] - 1}.md"))    # aside, never read as handed in
+        if fresh:               # lessons left by an attempt that was sent back are not kept, nor read as this one's
+            ws.p("board", item_id, "lessons.json").unlink(missing_ok=True)
+        # Chosen once, here, and kept with the lease: the prompt a node writes shows the same ones, and the hub knows
+        # which to credit or blame for how this attempt ends.
+        rec["lessons"] = library.pick(ws, f"{d['title']}\n{d['body']}", int(ws.cfg["lessons"]["per_task"]))
     else:       # strict: a review is never handed to its author's owner just because nobody else turned up
         # Every review writes a file of its own: a verdict left by an earlier review is never read as this one's.
         name = f"review.{item['attempt']}.json" if n == 1 else f"review.{item['attempt']}.{n}.json"
@@ -731,6 +743,7 @@ def advance(ws, st, item_id, now, retries):
             rec["state"] = "done"
             if rec["node"] not in item.setdefault("pushers", []):     # everyone whose work is in it, for
                 item["pushers"].append(rec["node"])                   # the review: none of their owners judges it
+            item["briefed"] = list(rec.get("lessons") or [])        # credited or blamed when this attempt ends
             item.update(sub=rec["sub"], base=rec["base"], by=rec["node"], why=[],
                         state="checking" if d["kind"] == "do" else "review")
             if d["kind"] == "do":
@@ -807,11 +820,30 @@ def read_verdict(ws, st, item_id, item, d, rec, t, now):
             if d["kind"] == "research":
                 keep_answer(ws, item_id, item, d, rec["node"], now)
             ws.event("task_completed", task=item_id, by=item.get("by"))
+            learned(ws, item_id, item, d, now, True)
     else:
         item.update(state="open", why=[f"the reviewer ({rec['node']}) rejected it: {x}" for x in serious[:8]])
         for x in serious[:8]:
             messages.append(ws, item_id, rec["node"], "objection", x, now)
+        learned(ws, item_id, item, d, now, False, "rejected in review", serious[0] if serious else v.get("summary"))
         bounce(ws, st, item_id, item, now)
+
+
+def learned(ws, item_id, item, d, now, landed, outcome="", reason=None):
+    """An attempt at a task has ended. The lessons its agent was given count it as help if it landed (or, for a
+    written answer, was accepted) and as harm if it was sent back for something its agent could have done
+    differently. A landed attempt leaves the lessons its agent wrote; one sent back leaves a pitfall the hub writes
+    from the reason. A merge conflict is nobody's doing, and its callers say nothing here."""
+    tid = f"{item_id}.do"
+    library.tally(ws, item.pop("briefed", None), landed, now, int(ws.cfg["lessons"]["retire_margin"]))
+    if landed:
+        by, team = item.get("by") or "hub", ws.team() or {}
+        owner = (team.get("members", {}).get(by) or {}).get("owner") or by
+        library.learn(ws, library.read_lessons(ws, ws.p("board", item_id, "lessons.json")), tid,
+                      library.origin(ws, team, by, tid), by, owner, now)
+    elif reason:
+        library.learn(ws, [library.pitfall(d["title"], outcome, reason)], tid, library.hub_origin(ws, tid), "hub",
+                      "hub", now)
 
 
 def bounce(ws, st, item_id, item, now):
@@ -851,6 +883,37 @@ def keep_answer(ws, item_id, item, d, reviewer, now):
 
 # --------------------------------------------------------------------------- prompts
 
+def rules(ws, st, t) -> list:
+    """Every rule that binds a board task: the problem statement's Rules; what the task's own text requires,
+    quoted (it is still a description of what is wanted, which the frame's rules outrank); its check and scope;
+    and the rules the hub checks in code when the task is handed in."""
+    item_id, part = t.ctx["item"], t.ctx["part"]
+    d = descriptor(ws, item_id) or {}
+    out = render.problem_rules(ws)
+    if d.get("kind") in POSTABLE:
+        out += [render.rule(x, f"the text of task {item_id}, as posted by {d.get('posted_by')}")
+                for x in render.rules_in(d.get("body"), loose=True)]
+        if d.get("check"):
+            out.append(render.rule(f"Pass the check `{d['check']}` on the change merged onto the integration branch",
+                                   f"task {item_id}'s check", quoted=False, checked=True))
+        if d.get("scope"):
+            out.append(render.rule(f"Keep the change to {', '.join(d['scope'][:12])}", f"task {item_id}'s declared "
+                                   "scope; files outside it are shown to its reviewer", quoted=False))
+    out.append(render.protected_rule(ws))
+    if t.role == "worker" and d.get("kind") == "do":
+        out.append(render.rule('Give the report the sections "What changed" and "How it was checked"', "the hub",
+                               quoted=False, checked=True))
+    elif t.role == "worker":
+        out.append({**render.rule("Change the project's files: only the answer and what is under its files/ folder "
+                                  "are handed in", "the hub", quoted=False, checked=True), "not": True})
+    elif t.role == "board_reviewer":
+        out.append(render.rule("Accept only with a check of your own that passed and no fatal or major objection"
+                               + (", and an input of your own under `tried`" if d.get("kind") == "do" else "")
+                               + "; reject with at least one fatal or major objection", "the hub", quoted=False,
+                               checked=True))
+    return out
+
+
 def prompt(ws, st, t, errors) -> str:
     item_id, part = t.ctx["item"], t.ctx["part"]
     d, item, rec = descriptor(ws, item_id), st["items"][item_id], st["tasks"][t.id]
@@ -867,6 +930,9 @@ def prompt(ws, st, t, errors) -> str:
     v["triage_max"] = ws.cfg["board"]["triage_max"]
     v["checks"] = ", ".join(f"`{k}` ({c})" for k, c in ws.cfg["board"]["checks"].items()) or "(none are defined)"
     v["sources"] = render.sources_text()
+    worker = part == "do" and d["kind"] in POSTABLE
+    v["closing"] = render.closing(ws, rules(ws, st, t), rec.get("lessons") if worker else None,
+                                  report.with_name("lessons.json") if worker else None)
 
     def framed(body):       # errors on a first issue are the reasons an earlier attempt was sent back, not a retry's
         v["body_role"] = render.fill((HERE / "prompts" / body).read_text(), v)
@@ -999,7 +1065,8 @@ def inline_prompt(ws, st, t) -> str:
                   f"Call `task_submit` with task `{t.id}` and `output` set to the answer in Markdown."]
         if item["why"]:
             lines += ["", "An earlier answer was sent back:"] + [f"- {w}" for w in item["why"][:8]]
-    return "\n".join(lines)
+    more = render.closing(ws, rules(ws, st, t), (st["tasks"].get(t.id) or {}).get("lessons") if part == "do" else None)
+    return "\n".join(lines) + ("\n\n" + more if more else "")
 
 
 # --------------------------------------------------------------------------- the hub's own work: merge, check, land
@@ -1183,6 +1250,19 @@ def record(hub, ws, st, item_id, item, snap, res, now) -> bool:
         # since the branch moved under it; the same task conflicting again, attempt after attempt, is not converging.
         if res.get("merge") == "conflict":
             item["conflicts"] = item.get("conflicts", 0) + 1
+        chk = res.get("check") or {}
+        if chk:             # the check's output is a log: the pitfall says which check failed, never what it printed
+            learned(ws, item_id, item, descriptor(ws, item_id) or {"title": item_id}, now, False,
+                    f"failed its check `{chk.get('name')}`",
+                    f"The check `{chk.get('name')}` failed ("
+                    + (f"timed out after {chk['timed_out']}s" if chk.get("timed_out") else f"exit {chk.get('exit')}")
+                    + ") on the change merged onto the integration branch. Run it on the merged result before "
+                    "handing in.")
+        elif res.get("merge") in ("nothing", "scan"):
+            learned(ws, item_id, item, descriptor(ws, item_id) or {"title": item_id}, now, False,
+                    "changed nothing" if res["merge"] == "nothing" else "refused when merged", res["why"][0])
+        else:
+            item.pop("briefed", None)
         if res.get("check") or res.get("merge") in ("nothing", "scan") or item.get("conflicts", 0) > 1:
             bounce(ws, st, item_id, item, now)
     else:
@@ -1197,6 +1277,9 @@ def record(hub, ws, st, item_id, item, snap, res, now) -> bool:
         ws.event("task_completed", task=item_id, by=item.get("by"), commit=res["landed"])
         if not res.get("already"):
             nearby(hub, ws, st, item_id, res["landed"], now)
+            learned(ws, item_id, item, descriptor(ws, item_id) or {"title": item_id}, now, True)
+        else:               # another change did the work: nothing this attempt was told helped or hurt
+            item.pop("briefed", None)
     return True
 
 

@@ -118,6 +118,38 @@ def check_md(path, min_chars=200):
     return [] if len(text.strip()) >= min_chars else [f"{path} is too short to be a real document"]
 
 
+DRAFT_SECTIONS = ("Claim addressed", "Method", "Results", "Claims", "Candidate", "What did not work", "Open issues")
+HEADING = re.compile(r"^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$", re.M)
+
+
+def sections(path, names) -> list:
+    """The sections a report lacks, of those its template asks for: a Markdown heading that starts with the name,
+    in any case. Missing headings are cheap to see and cheap to fix, and a reader looks for them by name."""
+    try:
+        heads = [h.strip().lower() for h in HEADING.findall(Path(path).read_text())]
+    except OSError:
+        return []                       # a missing file is reported by whoever checks that it exists
+    gone = [n for n in names if not any(h.startswith(n.lower()) for h in heads)]
+    return [f"{Path(path).name} has no section " + ", ".join(f'"## {n}"' for n in gone)
+            + ": give it every section of the template in the instructions"] if gone else []
+
+
+CITE = re.compile(r"\b(R\d{3}/P\d+|[EKLT]\d{3,})\b")
+
+
+def missing(ws, text) -> list:
+    """The ids a text cites that this run does not have: attempts (R002/P1), ledger entries (E004), library
+    entries (K007), literature reviews (L002) and board tasks (T007). Used only on fields whose format is an id,
+    never on free prose, where E501 is as likely a lint code as a ledger entry."""
+    found = list(dict.fromkeys(CITE.findall(str(text or ""))))
+    if not found:
+        return []
+    from . import board, library
+    have = ({key(e) for e in ws.record()} | {e["id"] for e in ws.ledger()} | {e["id"] for e in ws.literature()}
+            | {e["id"] for e in library.entries(ws)} | set(board.load(ws)["items"]))
+    return [x for x in found if x not in have]
+
+
 def resolve(ws, path) -> Path:
     p = Path(path)
     return p if p.is_absolute() else ws.root / p
@@ -146,7 +178,8 @@ def check_plan(ws, st, t):
         did = _req(d, "id", str, errs, w)
         _req(d, "title", str, errs, w)
         _req(d, "claim", str, errs, w)
-        _req(d, "source", str, errs, w)
+        for x in missing(ws, _req(d, "source", str, errs, w)):
+            errs.append(f"{w}source: {x} is not in this run; name a review, attempt, ledger or library entry it has")
         if did:
             if did in dirs or did in new_ids:
                 errs.append(f"{w}id: {did} already exists; new directions need a fresh id")
@@ -225,7 +258,9 @@ def check_plan(ws, st, t):
 
 
 def check_claim(ws, st, t):
-    errs = check_md(t.outputs["draft"])
+    from . import library
+    errs = check_md(t.outputs["draft"]) + sections(t.outputs["draft"], DRAFT_SECTIONS)
+    errs += library.check_lessons(ws, Path(t.outputs["draft"]).with_name("lessons.json"))
     c, e = _load(t.outputs["claim"])
     errs += e
     if c is None:
@@ -252,6 +287,17 @@ def check_claim(ws, st, t):
         errs.append(f"approach: {taken[0].rsplit('.', 1)[1]} of this round took nearly this approach first ({taken[1]!r}). "
                     "Two provers of one round do not hand in the same approach: this draft has to take another")
     _req(c, "summary", str, errs)
+    uses = c.get("uses", [])
+    if not (isinstance(uses, list) and all(isinstance(x, str) for x in uses)):
+        errs.append('uses: a list of the ledger ids the draft builds on, e.g. ["E004"], or []')
+    else:
+        led = ws.ledger()
+        known, gone = {e["id"] for e in led}, superseded(led)
+        for x in uses:
+            if x not in known:
+                errs.append(f"uses: {x} is not in the ledger; ledger.md lists the entries there are")
+            elif x in gone:
+                errs.append(f"uses: {x} was superseded by {gone[x]}, which replaces it: build on {gone[x]} instead")
     ids = set()
     claims = _list(c, "claims", errs)
     for i, cl in enumerate(claims):
@@ -318,6 +364,7 @@ def check_verdict(ws, st, t):
         _req(c, "what", str, errs, w)
         _req(c, "result", str, errs, w, ("pass", "fail", "not_checked"))
     objections = _objections(v, errs)
+    ledger_ids = {e["id"] for e in ws.ledger()}
     for key in ("confirmed", "refuted"):      # what is confirmed enters the ledger as written: text, nothing else
         for i, f in enumerate(_list(v, key, errs)):
             w = f"{key}[{i}]."
@@ -330,6 +377,10 @@ def check_verdict(ws, st, t):
                 errs.append(f"{w}conditions: expected str")
             if not isinstance(f.get("supersedes", []), list) or not all(isinstance(x, str) for x in f.get("supersedes", [])):
                 errs.append(f"{w}supersedes: a list of ledger ids, e.g. [\"E004\"]")
+            elif key == "confirmed":
+                for x in f.get("supersedes", []):
+                    if x not in ledger_ids:
+                        errs.append(f"{w}supersedes: {x} is not in the ledger; name an entry ledger.md lists")
     dirs = ws.directions()
     for i, f in enumerate(v.get("confirmed") or [] if t.role == "verifier" else []):
         w = f"confirmed[{i}]."
@@ -394,8 +445,11 @@ def _standing(ws, standing, errs):
         text = _req(x, "text", str, errs, w)
         if text and len(text) > 500:
             errs.append(f"{w}text: at most 500 characters")
-        if not [e for e in _list(x, "evidence", errs, w) if isinstance(e, str) and e]:
+        evidence = [e for e in _list(x, "evidence", errs, w) if isinstance(e, str) and e]
+        if not evidence:
             errs.append(f"{w}evidence: name the attempts or tasks that call for it")
+        for e in missing(ws, " ".join(evidence)):
+            errs.append(f"{w}evidence: {e} is not in this run")
         if role:
             count[role] += 1
     for role, n in count.items():
@@ -953,6 +1007,7 @@ def exit_verify(ws, st):
         ws.append_jsonl(ws.p("record.jsonl"), e)
     ws.write_json(rd / "results.json", entries)
     added = enter_ledger(ws, st, verdicts, {e["slot"]: e for e in entries})
+    learned(ws, st, entries)
     ws.write_text(ws.p("ledger.md"), render.ledger_md(ws))
     ws.write_text(ws.p("record.md"), render.record_md(ws))
 
@@ -972,6 +1027,34 @@ def exit_verify(ws, st):
     forget(st)
     st["round"] += 1
     return "plan"
+
+
+def learned(ws, st, entries):
+    """What a closed round's verified drafts teach the run. A draft that passed verification counts as help for
+    the lessons its prover was given and leaves the lessons its prover wrote down; a rejected one counts against
+    them and leaves a pitfall, written by the hub from the objection that sank it. A draft nobody verified (it did
+    not beat the champion) or that never was complete says nothing either way."""
+    from . import library
+    R, cfg, now, dirs = rid(st["round"]), ws.cfg["lessons"], int(time.time()), ws.directions()
+    for e in entries:
+        if e["status"] not in ("accepted", "rejected"):
+            continue
+        tid, ok = f"{R}.prove.{e['slot']}", e["status"] == "accepted"
+        library.tally(ws, task_field(st, tid, "lessons"), ok, now, int(cfg["retire_margin"]))
+        if ok:
+            made = who(ws, st, tid) or {}       # nobody, in a run driven without a hub
+            by = made.get("node") or "local agent"
+            library.learn(ws, library.read_lessons(ws, ws.abs(e["draft"]).with_name("lessons.json")), tid,
+                          library.origin(ws, ws.team(), by, tid) if made else None, by, made.get("owner") or by, now)
+            continue
+        # The held-out evaluator and a surprising jump judge the evaluator's blind spots, not how the work was done.
+        worst = next((o for o in e["objections"] if o.get("severity") in ("fatal", "major")
+                      and o.get("by") not in ("heldout", "surprise")), None)
+        if worst:
+            what = "its candidate failed the gate" if worst.get("by") == "gate" else "rejected by its verifier"
+            subject = (dirs.get(e["direction"]) or {}).get("title") or e["direction"]
+            library.learn(ws, [library.pitfall(subject, what, worst.get("text"))], tid, library.hub_origin(ws, tid),
+                          "hub", "hub", now)
 
 
 def hold(ws, st, e, families):
@@ -1223,6 +1306,15 @@ def issue(ws, st, t: Task, errors, now=0):
                          "expiries": old.get("expiries", 0), "base": None, "sub": None, "opened": now,
                          "errors": list(errors[:12]) if n > 1 else [], "last_node": old.get("node"),
                          **policy(ws, st, t)}
+    slot = t.ctx.get("slot") or {}
+    # The lessons a prover is given are chosen once, here, and kept with its lease, so that the prompt a node
+    # writes shows the same ones and the hub knows which to credit or blame for how the draft ends. A control
+    # round measures what a prover does without the run's shared memory, and lessons are part of it.
+    if t.role == "prover" and slot.get("mode") != "control" and not ws.cfg["round"]["control"]:
+        from . import library
+        d = ws.directions().get(slot.get("direction"), {})
+        st["tasks"][t.id]["lessons"] = library.pick(ws, f"{d.get('title', '')} {d.get('claim', '')} {slot.get('note', '')}",
+                                                    int(ws.cfg["lessons"]["per_task"]))
     ws.event("task_open", task=t.id, cap=st["tasks"][t.id]["cap"])
     if t.role == "planner":
         ws.write_text(t.ctx["digest"], render.digest(ws, st))

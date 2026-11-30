@@ -682,7 +682,8 @@ class Divergence(unittest.TestCase):
         log = {x["id"]: x for x in engine.standing_items(ws)}
         self.assertEqual(log["S001"]["retired"], {"round": 3, "why": "no draft has drifted since"})
         self.assertEqual((log["S003"]["round"], log["S003"]["evidence"]), (3, ["R002/P1"]))
-        self.assertIn("- [S003] Say how many seeds you ran.", ws.p("prompts", "R004.prove.P1.md").read_text())
+        self.assertIn('- "Say how many seeds you ran." (standing instruction S003)',      # word for word, at the end
+                      ws.p("prompts", "R004.prove.P1.md").read_text())
         self.assertIn("- [S002] Re-run the evaluator", ws.p("rounds", "R004", "digest.md").read_text())    # the planner sees them
         # what the orchestrator may not do to them
         st = ws.state()

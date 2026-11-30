@@ -70,7 +70,10 @@ def act(sidecar, scenario=None):
     elif role == "prover":
         slot = ctx["slot"]
         how = sc.get("prover", {}).get(key(slot["slot"]), "good")
-        Path(out["draft"]).write_text(f"# {slot['slot']} draft\n\n{FILLER}\n")
+        Path(out["draft"]).write_text(f"# {slot['slot']} draft\n\n{FILLER}\n\n" + "".join(f"## {s}\n\n(scripted)\n\n" for s in (
+            "Claim addressed", "Method", "Results", "Claims", "Candidate", "What did not work", "Open issues and next steps")))
+        if key(slot["slot"]) in sc.get("lessons", {}):          # what this prover leaves for later ones
+            jdump(Path(out["draft"]).with_name("lessons.json"), sc["lessons"][key(slot["slot"])])
         label = sc.get("approach", {}).get(key(slot["slot"]), f"family{R}{slot['slot']}: variant{R}{slot['slot']}")
         claim = {"status": "complete", "method": f"scripted prover ({how})", "summary": f"{how} attempt",
                  "approach": label, "considered": [label, "random restarts: 20%", "exact search: 10%"],
@@ -134,6 +137,7 @@ def act(sidecar, scenario=None):
 
     elif role == "worker":
         # scenario: {"worker": {"T001": {...} or [{... attempt 1}, {... attempt 2}]}} with keys write / append / remove
+        # (and lessons: what it writes to lessons.json)
         plan = sc.get("worker", {}).get(ctx["item"], {"write": {f"notes/{ctx['item']}.txt": f"done by {tid}\n"}})
         if isinstance(plan, list):
             plan = plan[min(t["attempt"], len(plan)) - 1]
@@ -147,7 +151,9 @@ def act(sidecar, scenario=None):
             for path in plan.get("remove", []):
                 (root / path).unlink()
         Path(out["report"]).parent.mkdir(parents=True, exist_ok=True)
-        Path(out["report"]).write_text(f"# {tid}\n\n{FILLER}\n")
+        Path(out["report"]).write_text(f"# {tid}\n\n## What changed\n\n{FILLER}\n\n## How it was checked\n\nscripted\n")
+        if plan.get("lessons") is not None:                     # what this worker leaves for later ones
+            jdump(Path(out["report"]).with_name("lessons.json"), plan["lessons"])
         for name, text in plan.get("files", {}).items():       # what the report relies on, handed in with it
             f = Path(out["report"]).parent / "files" / name
             f.parent.mkdir(parents=True, exist_ok=True)

@@ -61,8 +61,10 @@ class Progress(unittest.TestCase):
         self.assertEqual((rec["state"], rec["expiries"], rec["last_node"]), ("open", 1, "alice"))  # counts, unlike
         gone = t.events("lease_expired")[-1]                                                     # a silent node
         self.assertEqual((gone["stalled"], gone["lapsed"], gone["minutes"]), (True, False, 91))
-        self.assertEqual([m["text"] for m in messages.read(t.ws, a) if m["kind"] == "progress"],
-                         ["reading the parser"])                # the last note stays for the next holder
+        notes = [m["text"] for m in messages.read(t.ws, a) if m["kind"] == "takeover"]
+        self.assertEqual(len(notes), 1)                         # the last note stays for the next holder, quoted
+        self.assertIn('"reading the parser"', notes[0])         # in the hub's takeover note
+        self.assertIn("its work had not changed for 91 minutes", notes[0])
         self.assertEqual(rec["not_before"], t.clock + 10)
         self.assertNotIn(tid, t.hub.live())
         self.assertFalse(alice.beat()[tid]["ok"])

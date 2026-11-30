@@ -124,7 +124,7 @@ class Changes(Steps):
             rec = st["tasks"][f"{a}.do"]
             path = ws.abs(rec["files"][0])
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text("# report\n\n" + "I changed calc.py. " * 40)
+            path.write_text("# report\n\n## What changed\n\n" + "I changed calc.py. " * 40 + "\n\n## How it was checked\n\nRan it.\n")
             rec.update(state="submitted", node="alice", sub=sub, base=base)
             board.step(ws, st, 2)
             board.save(ws, st)
@@ -147,7 +147,7 @@ class Hot(Steps):
             rec = st["tasks"][f"{a}.do"]
             path = self.ws.abs(rec["files"][0])
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text("# report\n\n" + "What I did and how I checked it. " * 30)
+            path.write_text("# report\n\n## What changed\n\n" + "What I did and how I checked it. " * 30 + "\n\n## How it was checked\n\nRan it.\n")
             rec.update(state="submitted", node="alice", sub=sub, base=base)
             board.step(self.ws, st, 2)
             board.save(self.ws, st)
