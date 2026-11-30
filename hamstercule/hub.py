@@ -57,7 +57,24 @@ EVERYONE = {"ledger_added", "champion", "halted", "done", "round_closed", "share
 ABOUT_A_TASK = {"task_approved", "task_asked", "task_answered", "task_canceled", "task_reopened", "task_reviewed",
                 "task_completed", "task_sent_back", "task_rereview", "task_failed", "submitted", "task_nearby",
                 "task_clash", "task_overlap", "task_outside_scope", "task_flagged", "task_superseded",
-                "task_duplicate", "task_deferred", "task_woke"}
+                "task_duplicate", "task_deferred", "task_woke", "lease_released",
+                "agent_activity"}
+
+
+def activity(act) -> dict | None:
+    """A node's summary of what its agent did since its last beat (stream.Activity), as the event log keeps it:
+    only these fields, each of a known type and size. Whatever a node sends, the log stays small."""
+    if not isinstance(act, dict):
+        return None
+    lines = lambda k, n, size: [str(x)[:size] for x in act.get(k) or [] if isinstance(x, str)][:n] \
+        if isinstance(act.get(k), list) else []
+    count = lambda k: max(0, min(act[k], 10 ** 6)) \
+        if isinstance(act.get(k), int) and not isinstance(act.get(k), bool) else 0
+    out = {"calls": count("calls"), "failed": count("failed"), "recent": lines("recent", 6, 120),
+           "files": lines("files", 20, 200), "retries": count("retries"),
+           "retry_error": str(act.get("retry_error") or "")[:40], "denied": lines("denied", 5, 200)}
+    out = {k: v for k, v in out.items() if v}
+    return out or None
 
 
 class Events:
@@ -805,11 +822,34 @@ class Hub:
                 "qualified": bool(member.get("qualified"))}
 
     def on_release(self, turn, node, body, now):
-        rec = turn.tasks.get(body.get("task"))
-        if rec and rec["state"] == "leased" and rec["node"] == node and rec["lease"] == body.get("lease"):
-            rec.update(state="open", last_node=node, node=None, opened=now)
+        """A node hands a task back. With `why`, it says why, on the event log and on a board task's thread. With
+        `stuck` (its agent was stopped for repeating itself), the release counts as a stalled lease does: toward
+        `max_expiries`, and with the same wait before the task is handed out again."""
+        tid = body.get("task")
+        rec = turn.tasks.get(tid)
+        if not (rec and rec["state"] == "leased" and rec["node"] == node and rec["lease"] == body.get("lease")):
+            return {"ok": False, "error": "no such lease"}
+        rec.update(state="open", last_node=node, node=None, opened=now)
+        why = " ".join(str(body.get("why") or "").split())[:400]
+        if not why:
             return {"ok": True}
-        return {"ok": False, "error": "no such lease"}
+        stuck = body.get("stuck") is True
+        if stuck:
+            row = rec.get("expired_in_a_row", 0) + 1
+            rec.update(expiries=rec.get("expiries", 0) + 1, expired_in_a_row=row,
+                       not_before=now + min(10 * 2 ** (row - 1), 300))
+        self.ws.event("lease_released", task=tid, node=node, why=why, **({"stuck": True} if stuck else {}))
+        if stuck:                           # the next holder starts where this one went round in circles
+            beat = (self.live().get(tid) or {}) if (self.live().get(tid) or {}).get("lease") == rec["lease"] else None
+            self.takeover(turn, tid, rec, beat, now, f"its agent was stopped for repeating itself: {why}")
+        elif "item" in rec:
+            messages.append(self.ws, rec["item"], node, "released", why, now)
+        if stuck and rec["expiries"] > self.cfg("max_expiries"):
+            rec["state"] = "failed"         # as `expire` does: the board's step marks the item
+            if "item" not in rec:
+                turn.rounds["failed"].append(tid)
+            self.ws.event("task_failed", task=tid, problems=["its agents were stopped as stuck too many times"])
+        return {"ok": True}
 
     def on_submit(self, turn, node, body, now):
         tid, sha = body.get("task"), body.get("sha")
@@ -964,15 +1004,18 @@ class Hub:
                                           "this run: say more in fewer, or wait"}
         rate[owner] = recent + [now]
         self.ws.write_json(path, rate)
-        msg = messages.append(self.ws, thread, node, "note", text, now, owner)
-        self.ws.event("message", id=msg["id"], node=node, owner=owner, thread=thread, text=text)
+        urgent = body.get("urgent") is True
+        msg = messages.append(self.ws, thread, node, "note", text, now, owner, urgent=urgent)
+        self.ws.event("message", id=msg["id"], node=node, owner=owner, thread=thread, text=text,
+                      **({"urgent": True} if urgent else {}))
         return {"ok": True, "id": msg["id"], "thread": thread}
 
     def on_beat(self, turn, node, body, now):
         """A holder says it is still at work, optionally with a line on where it is, the files its agent has
         changed so far and a digest of that work (`progress`), whose last change `expire` goes by. A beat without
         a digest, from a node older than that, leaves the lease to the clock alone. Unpublished, so a beat costs
-        no commit, unless it finds two agents changing one file."""
+        no commit, unless it finds two agents changing one file or carries a summary of what the agent did since
+        the last one (`activity`), which goes on the event log, at most `drive.activity_events` times a lease."""
         rec = turn.tasks.get(body.get("task"))
         if not rec or rec["state"] != "leased" or rec["node"] != node or rec["lease"] != body.get("lease"):
             return {"ok": False, "error": "no such lease any more"}
@@ -985,10 +1028,14 @@ class Hub:
         live[body["task"]] = {"lease": rec["lease"], "until": until, "t": now, "node": node,
                               "note": str(body.get("note") or old.get("note") or "")[:500],
                               "files": board.norm_scope([f for f in files if isinstance(f, str)][:200], cap=200),
-                              "told": old.get("told", {})}
+                              "told": old.get("told", {}), "activity": old.get("activity", 0)}
         if digest:
             same = digest == old.get("progress") and old.get("changed_at")
             live[body["task"]].update(progress=digest, changed_at=old["changed_at"] if same else now)
+        act = activity(body.get("activity"))
+        if act and live[body["task"]]["activity"] < self.ws.cfg["drive"]["activity_events"]:
+            live[body["task"]]["activity"] += 1
+            self.ws.event("agent_activity", task=body["task"], node=node, **act)
         if rec.get("role") == "worker" and rec.get("item"):
             self.overlap(turn, body["task"], rec, live, now)
         self.ws.write_json(self.ws.p("local", "live.json"), live)

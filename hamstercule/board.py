@@ -1572,7 +1572,8 @@ def nearby(hub, ws, st, item_id, commit, now):
                         f"While you worked, {item_id} ({title}) landed on ham/main as {commit[:12]}, changing "
                         f"{', '.join(both[:12])}{more}, which this task touches too. When you hand in, your change is "
                         f"merged onto ham/main with it and the check runs there. `git show {commit[:12]}` shows it if "
-                        "your clone has it. Fit your change to those files as they now are before you hand in.", now)
+                        "your clone has it. Fit your change to those files as they now are before you hand in.", now,
+                        urgent=True)        # the sooner it knows, the less of its work is built on the old files
         ws.event("task_nearby", task=other, landed=item_id, commit=commit, files=both[:20])
 
 

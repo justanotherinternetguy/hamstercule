@@ -12,15 +12,19 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import queue
 import re
 import shlex
 import signal
 import shutil
 import subprocess
+import threading
 import time
+import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import stream
 from .ws import HamError
 
 
@@ -53,6 +57,14 @@ class Harness:
     note: str = ""                  # said when its agents may not be able to run commands outside the sandbox
     always_runs: bool = False       # it runs commands headless whatever its flags (no approval step of its own)
     env: dict = field(default_factory=dict)         # set for every agent it runs
+    # Streaming (`[drive] stream`): `stream` names the format of the JSON lines it writes as it works (see
+    # stream.py), `streamed` is its command line for that when `run` is not it already, and `resume` the one that
+    # carries on a session (`{session}`) cut off by a crash. With `stdin`, the prompt goes to the program as its
+    # first stream-json user message instead of on the command line, and a note can follow while it works.
+    stream: str = ""
+    streamed: tuple = ()
+    resume: tuple = ()
+    stdin: bool = False
 
 
 CLAUDE_EFFORTS = {e: e for e in ("low", "medium", "high", "xhigh", "max")}
@@ -61,8 +73,16 @@ UNCONFINED = ("runs every command it is asked to, with no sandbox of its own: ou
               "do anything this user can")
 
 HARNESSES = {h.name: h for h in (
+    # Streaming, Claude Code reads its prompt, and any note sent while it works, as user messages on stdin; it
+    # echoes each one back once read (--replay-user-messages), which is how the node knows a note arrived. The
+    # session's id is chosen here (--session-id), so it is known before the program has said anything.
     Harness("claude", "claude", "claude",
             run=("-p", "{prompt}", "--output-format", "json", "{args}"), model=("--model", "{}"), effort=("--effort", "{}"),
+            stream="claude", stdin=True,
+            streamed=("-p", "--output-format", "stream-json", "--verbose", "--input-format", "stream-json",
+                      "--replay-user-messages", "--session-id", "{session}", "{args}"),
+            resume=("-p", "--output-format", "stream-json", "--verbose", "--input-format", "stream-json",
+                    "--replay-user-messages", "--resume", "{session}", "{args}"),
             args=("--permission-mode", "acceptEdits"), bypass=("--permission-mode", "bypassPermissions"),
             strip=("--permission-mode",),
             runs=("bypassPermissions", "--dangerously-skip-permissions", "--allowedTools", "--allowed-tools"),
@@ -74,8 +94,11 @@ HARNESSES = {h.name: h for h in (
     # its own cannot nest, and its flag for that case says what it is for: "environments that are externally
     # sandboxed". The mode is set with `-c sandbox_mode=…`, not `--sandbox`: in Codex 0.172 the flag made it ignore
     # `network_access`, and a task's agent must reach the hub (`ham approach`, `ham notes`).
+    # `codex exec --json` streams already; a session is resumed with `exec … resume <id>`, the flags before `resume`.
     Harness("codex", "codex", "gpt",
             run=("exec", "--json", "--skip-git-repo-check", "{args}", "--", "{prompt}"), add_dir="--add-dir",
+            stream="codex",
+            resume=("exec", "--json", "--skip-git-repo-check", "{args}", "resume", "{session}", "--", "{prompt}"),
             model=("-m", "{}"), effort=("-c", 'model_reasoning_effort="{}"'),
             args=("-c", 'sandbox_mode="workspace-write"', "-c", "sandbox_workspace_write.network_access=true",
                   "-c", 'web_search="live"'),     # headless, it does not search the web unless told to
@@ -89,8 +112,14 @@ HARNESSES = {h.name: h for h in (
             efforts={"low": "low", "medium": "medium", "high": "high", "xhigh": "xhigh", "max": "xhigh"}),
     # Antigravity's CLI replaced Gemini CLI in 2026. Headless, it runs in its own `auto` mode where the machine
     # supports it, which runs commands in its terminal sandbox and refuses, without asking, those it judges risky.
+    # Its print mode waits without limit unless told otherwise (`--print-timeout`, 0s by default): streaming, it is
+    # given the task's own limit, a minute early, so that it ends its turn and reports before the node ends it.
     Harness("agy", "agy", "gemini",
             run=("-p", "{prompt}", "--output-format", "json", "{args}"), model=("--model", "{}"), effort=("--effort", "{}"),
+            stream="agy",
+            streamed=("-p", "{prompt}", "--output-format", "stream-json", "--print-timeout", "{timeout}", "{args}"),
+            resume=("-p", "{prompt}", "--output-format", "stream-json", "--print-timeout", "{timeout}",
+                    "--conversation", "{session}", "{args}"),
             bypass=("--dangerously-skip-permissions",), strip=("--mode",),
             runs=("--dangerously-skip-permissions",),
             state=("~/.gemini",),
@@ -433,17 +462,20 @@ def mcp_commands(h: Harness) -> list:
     return [str(x["command"]) for x in servers if isinstance(x, dict) and x.get("command")]
 
 
-def command(h: Harness, base, args, prompt, model=None, effort=None, write=()) -> list:
-    """The whole command line that runs one task headless."""
+def command(h: Harness, base, args, prompt, model=None, effort=None, write=(), line=None, values=None) -> list:
+    """The whole command line that runs one task headless. `line` is the program's command line to use (`run`
+    unless said), and `values` fills its other places (`{session}`, `{timeout}`)."""
     if h.name not in HARNESSES:     # a command of the member's own: the words as given, with the prompt put in
         words = [w.replace("{prompt}", prompt).replace("{model}", model or "") for w in args]
         return [*base, *(w for w in words if w)]
     fill = lambda spec, value: [w.replace("{}", str(value)) for w in spec] if spec and value else []
     flags = [*args, *(x for d in write if h.add_dir for x in (h.add_dir, str(d))),
              *fill(h.model, model), *fill(h.effort, effort)]
+    values = values or {}
     out = list(base)
-    for w in h.run:
-        out += flags if w == "{args}" else [prompt] if w == "{prompt}" else [w]
+    for w in line or h.run:
+        out += flags if w == "{args}" else [prompt] if w == "{prompt}" else \
+            [str(values[w[1:-1]])] if w[:1] == "{" and w[1:-1] in values else [w]
     return out
 
 
@@ -458,13 +490,25 @@ def task_model(h: Harness, task) -> tuple[str | None, str | None]:
     return model, effort
 
 
-def run_task(ws, task, logs=None, box=None, stop=None, h: Harness | None = None, write=()) -> str:
+STEER_MAX = 5           # notes given to one running agent; any more reach it the ordinary way, after a tool call
+
+
+def run_task(ws, task, logs=None, box=None, stop=None, h: Harness | None = None, write=(), activity=None, steer=None,
+             resume=None, started=None) -> str:
     """Run one task as a headless agent. Its log (what the agent said, turns, usage, refused calls) goes to
     `logs`, or to the workspace's own logs/. With `box` ({"read": [...], "write": [...]}) it runs inside the
     sandbox and with no permission prompts: the sandbox is the limit. `write` is where else, outside the
     sandbox, an agent program that confines itself may write. `stop` is an event: once it is set the agent is
-    ended, because nobody is waiting for its work any more."""
+    ended, because nobody is waiting for its work any more.
+    A program that streams what it does (`[drive] stream`, on as shipped) is read while it works. `activity` (a
+    stream.Activity) collects a summary of its calls for the hub. A run whose last `loop_window` tool calls hold
+    one call with one result `loop_repeats` times is ended as stuck. `started` is told the process (`pid`,
+    `start`) and the session's id as soon as each is known, so that a run cut off by a crash can be carried on:
+    `resume` is such a session's id. `steer`, for a program that reads messages while it works, has `due()`, the
+    urgent notes to give it now as [(ids, text)], and `delivered(ids)`, called once the program has read them."""
     h = h or HARNESSES["claude"]
+    cfg = ws.cfg["drive"]
+    streaming = bool(h.stream) and h.name in HARNESSES and cfg.get("stream", True) is not False
     base, args, copy = *flags(ws, h), None
     if box is not None:
         for flag in h.strip:
@@ -485,44 +529,95 @@ def run_task(ws, task, logs=None, box=None, stop=None, h: Harness | None = None,
         args += [f for f in h.bypass if f not in args]
         write = ()
     model, effort = task_model(h, task)
-    cmd = command(h, base, args, first_words(h, task), model, effort, write)
+    resumed = bool(streaming and resume and h.resume)
+    line = h.resume if resumed else (h.streamed or h.run) if streaming else h.run
+    session = resume if resumed else str(uuid.uuid4()) if "{session}" in line else None
+    limit = ws.cfg["drive"]["task_timeout"]
+    prompt = carry_on(task) if resumed else first_words(h, task)
+    piped = streaming and h.stdin               # the prompt, and any note after it, go on stdin
+    cmd = command(h, base, args, prompt, model, effort, write, line,
+                  {"session": session, "timeout": f"{max(60, int(limit) - 60)}s"})
     log = new_log(Path(logs) if logs else ws.p("logs"), f"{task['id']}.{task['attempt']}")
     errs = log.with_suffix(".err")
-    t0, limited, denied = time.time(), None, []
+    t0, limited, denied, feed = time.time(), None, [], None
+    reader = stream.Stream(h.stream, activity, int(cfg.get("loop_repeats", 3) or 0),
+                           int(cfg.get("loop_window", 5) or 5), root=ws.root) if streaming else None
     try:
         # The agent's report goes to files, not pipes: a process it leaves running (`server &`) would hold a pipe
-        # open long after the agent is done, and a long report would sit in memory as it came.
-        with open(log, "x+b") as fo, open(errs, "x+b") as fe:
+        # open long after the agent is done, and a long report would sit in memory as it came. A streaming one is
+        # read back from its file as it grows.
+        with open(log, "x+b") as fo, open(errs, "x+b") as fe, open(log, "rb") as tail:
             p = subprocess.Popen(cmd, cwd=ws.root, stdout=fo, stderr=fe,
                                  env={**os.environ, **h.env, "HAM_ROOT": str(ws.root)},   # `ham` finds the task
                                                                                           # from anywhere
-                                 stdin=subprocess.DEVNULL,      # nothing to read: do not make the agent wait for it
+                                 stdin=subprocess.PIPE if piped else subprocess.DEVNULL,  # otherwise nothing to read:
+                                                                                # do not make the agent wait for it
                                  start_new_session=True)        # its own group: ending it ends what it started
-            note = None
-            while note is None:
-                if ended(p):
-                    note = ""
-                elif time.time() - t0 > ws.cfg["drive"]["task_timeout"]:
-                    note = "timed out"
-                elif stop is not None and stop.is_set():
-                    note = "stopped before it finished"
-                else:
-                    (stop.wait if stop is not None else time.sleep)(0.5)
-            with contextlib.suppress(OSError):  # the agent if it is still at work, and whatever it left running
-                os.killpg(p.pid, signal.SIGKILL)
+            try:
+                if started:
+                    started(pid=p.pid, start=proc_start(p.pid), session=session)
+                if piped:
+                    feed = Feed(p.stdin)
+                    feed.put(stream.user_message(prompt))
+                note, sent, given = None, {}, 0
+                while note is None:
+                    if reader is not None:
+                        reader.feed(tail.read())
+                        if reader.session and reader.session != session:
+                            session = reader.session
+                            if started:
+                                started(session=session)
+                        for u in [u for u in sent if u in reader.acked]:
+                            steer.delivered(sent.pop(u))
+                        if feed and reader.results:
+                            # A turn has ended. With its input closed, the program finishes what it still has (another
+                            # turn that a background task starts, a note it has read) and exits: the first result is not
+                            # always the last, so the run is over when the process is, not before.
+                            feed.close()
+                        elif feed and steer and given < STEER_MAX:
+                            for ids, text in steer.due()[:STEER_MAX - given]:
+                                u = str(uuid.uuid4())
+                                feed.put(stream.user_message(text, u))
+                                sent[u], given = ids, given + 1
+                    if ended(p):
+                        note = ""
+                    elif reader is not None and reader.loop:
+                        note = f"stopped: {reader.loop}"
+                    elif time.time() - t0 > limit:
+                        note = "timed out"
+                    elif stop is not None and stop.is_set():
+                        note = "stopped before it finished"
+                    else:
+                        (stop.wait if stop is not None else time.sleep)(0.5)
+            finally:          # however the watching ends, the agent and whatever it left running end too
+                with contextlib.suppress(OSError):
+                    os.killpg(p.pid, signal.SIGKILL)
             p.wait()
+            if feed:
+                feed.close()
+            if reader is not None:
+                reader.feed(tail.read())
+                reader.close()
+                for u in [u for u in sent if u in reader.acked]:
+                    steer.delivered(sent.pop(u))
             if not note:
                 fo.seek(0)
                 fe.seek(0)
                 out, err = fo.read().decode(errors="replace"), fe.read().decode(errors="replace")
                 limited = usage_limit(out, err, p.returncode)
-                denied = denials(out)
-                note = ("ok" if p.returncode == 0 else f"exit {p.returncode}") + usage(out)
+                denied = list(dict.fromkeys(denials(out) + soft_denials(err)))
+                # Antigravity exits 0 when its turn did not succeed too (cancelled, interrupted, a call refused
+                # headless): its result's status says how the turn ended.
+                status = str(reader.status or "") if reader is not None and h.stream == "agy" else ""
+                ok = p.returncode == 0 and (not status or status.upper() == "SUCCESS")
+                note = ("ok" if ok else f"exit {p.returncode}" if p.returncode else f"ended {status}") + usage(out)
                 if denied:
                     note += "; refused: " + "; ".join(denied[:5]) + (" …" if len(denied) > 5 else "")
     except OSError as e:
         note = f"could not start: {e}"
     finally:
+        if feed:
+            feed.close()
         if copy:
             copy.unlink(missing_ok=True)
         with contextlib.suppress(OSError):
@@ -531,7 +626,54 @@ def run_task(ws, task, logs=None, box=None, stop=None, h: Harness | None = None,
     if limited:
         note += f"; usage limit reached, {limited['say']}"
     line = f"{task['id']} {note} ({time.time() - t0:.0f}s)"
-    return Done(line, limited, denied)
+    return Done(line, limited, denied, loop=reader.loop if reader is not None else None, session=session)
+
+
+class Feed:
+    """What the node writes to an agent program's stdin, written by a thread of its own: a program slow to read
+    (or one that never does) must not hold up the loop that watches it and ends it."""
+
+    def __init__(self, pipe):
+        self.pipe, self.q, self.closed = pipe, queue.Queue(), False
+        threading.Thread(target=self.run, daemon=True).start()
+
+    def put(self, data):
+        if not self.closed:
+            self.q.put(data)
+
+    def close(self):
+        if not self.closed:
+            self.closed = True
+            self.q.put(None)
+
+    def run(self):
+        try:
+            while (data := self.q.get()) is not None:
+                self.pipe.write(data)
+                self.pipe.flush()
+        except (OSError, ValueError):       # the program has gone
+            pass
+        finally:
+            with contextlib.suppress(OSError, ValueError):
+                self.pipe.close()
+
+
+def proc_start(pid):
+    """When a process started, in the kernel's clock ticks since boot (Linux), or None: with its number, this tells
+    the process apart from a later one given the same number."""
+    try:
+        return int(Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[19])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def carry_on(task) -> str:
+    """What an agent whose session is resumed after a crash is told."""
+    where = f"`{task['prompt_file']}`" if task.get("prompt_file") else "the prompt that started this session"
+    return (f"This session was cut off before it finished: the machine running it stopped, and it has been started "
+            f"again. Carry on with the same task, {task['id']}, from where you were. Its instructions are in {where}; "
+            "read them again if you need them. Check what you already changed (`git status`, `git diff`) before you go "
+            "on, and finish the task as those instructions say.")
 
 
 INLINE_MAX = 100_000    # bytes: one command-line argument may be at most 128 KiB on Linux
@@ -580,12 +722,14 @@ def ended(p) -> bool:
 
 class Done(str):
     """The one-line summary of a run, which also says whether the agent program hit its account's usage limit
-    (`limited`: when to try again, and what to say) and which calls it was refused for lack of permission
-    (`denied`, as the program named them; empty when it names none)."""
-    def __new__(cls, line, limited=None, denied=()):
+    (`limited`: when to try again, and what to say), which calls it was refused for lack of permission
+    (`denied`, as the program named them; empty when it names none), why it was stopped as stuck (`loop`), and
+    its session's id (`session`) when its program said one."""
+    def __new__(cls, line, limited=None, denied=(), loop=None, session=None):
         s = super().__new__(cls, line)
         s.limited = limited
         s.denied = list(denied)
+        s.loop, s.session = loop, session
         return s
 
 
@@ -641,7 +785,12 @@ def usage(stdout) -> str:
     if not evs:
         return ""
     turns = max((_num(e.get("num_turns")) for e in evs), default=0)
-    cost = sum(_num(e.get("total_cost_usd")) for e in evs)
+    # Claude Code's `total_cost_usd` is the session's running total, on each turn's result.
+    cost = max((_num(e.get("total_cost_usd")) for e in evs), default=0)
+    # A streamed report counts usage on each step and again, in total, on its results: only the results count then.
+    totals = [e for e in evs if e.get("type") == "result"
+              and (isinstance(e.get("usage"), dict) or "total_cost_usd" in e)]
+    evs = totals if len(totals) < len(evs) and totals else evs
     tokens = 0
     for e in evs:
         holders = [e, e.get("message"), e.get("part"), e.get("metadata")]
@@ -670,11 +819,16 @@ def denials(stdout, unique=True) -> list:
     saying the approval settings rejected it; Gemini CLI counts rejected calls per tool in `stats`. A program
     that says none of these gives an empty list, which is not a claim that nothing was refused. `unique=False`
     keeps every one, for counting."""
-    out = []
+    out, ids = [], set()
     for e in events(stdout):
         for key in ("permission_denials", "denied_actions"):
             if isinstance(e.get(key), list):
-                out += [called(d) for d in e[key]]
+                for d in e[key]:            # each turn's result may list the session's refusals so far
+                    if isinstance(d, dict) and d.get("tool_use_id"):
+                        if d["tool_use_id"] in ids:
+                            continue
+                        ids.add(d["tool_use_id"])
+                    out.append(called(d))
         item = e.get("item") if isinstance(e.get("item"), dict) else {}
         if item.get("type") == "command_execution" and (
                 str(item.get("status")).lower() in ("declined", "rejected", "denied")
@@ -688,6 +842,16 @@ def denials(stdout, unique=True) -> list:
                 out.append(f"{name} ({int(n)} time(s))")
     out = [x for x in out if x]
     return list(dict.fromkeys(out))[:50] if unique else out
+
+
+SOFT_DENIED = re.compile(r"headless mode cannot prompt for")
+
+
+def soft_denials(stderr) -> list:
+    """Calls Antigravity refused headless without asking. It goes on and exits 0, and says so only on stderr, one
+    line each ("... required approval that headless mode cannot prompt for, so ... auto-denied ..."; the wording
+    is from agy 1.5's own program text, not its documentation)."""
+    return [" ".join(line.split())[:200] for line in (stderr or "").splitlines() if SOFT_DENIED.search(line)][:50]
 
 
 def called(d) -> str:

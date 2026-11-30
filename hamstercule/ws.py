@@ -51,7 +51,9 @@ DEFAULTS = {
     "scout": {"every_hours": 24, "after_tasks": 10, "topics": [], "x_accounts": [], "subreddits": [], "max_finds": 5,
               "since_days": 14},
     "lessons": {"per_task": 3, "retire_margin": 3},
-    "drive": {"claude": "claude", "args": ["--permission-mode", "acceptEdits"], "task_timeout": 10800},
+    "drive": {"claude": "claude", "args": ["--permission-mode", "acceptEdits"], "task_timeout": 10800,
+              "stream": True, "loop_repeats": 3, "loop_window": 5, "resume": True, "steer": True,
+              "activity_events": 40},
 }
 
 

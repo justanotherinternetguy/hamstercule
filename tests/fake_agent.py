@@ -195,6 +195,18 @@ def act(sidecar, scenario=None):
 
 
 if __name__ == "__main__":
+    if "--input-format" in sys.argv:            # streaming, as a node runs Claude Code: the prompt comes on stdin
+        first = json.loads(sys.stdin.readline())
+        prompt = first["message"]["content"]
+        sid = sys.argv[sys.argv.index("--session-id") + 1] if "--session-id" in sys.argv else "resumed"
+        print(json.dumps({"type": "system", "subtype": "init", "session_id": sid}), flush=True)
+        hit = re.search(r"Read (\S+\.md) and follow", prompt) or re.search(r"also in `(\S+\.md)`", prompt)
+        scen = os.environ.get("FAKE_SCENARIO")
+        act(hit.group(1)[:-3] + ".json", json.loads(Path(scen).read_text()) if scen else None)
+        print(json.dumps({"type": "result", "subtype": "success", "is_error": False, "result": "ok",
+                          "session_id": sid}), flush=True)
+        sys.stdin.read()                        # it exits once its input is closed, as Claude Code does
+        sys.exit(0)
     prompt = sys.argv[sys.argv.index("-p") + 1]
     hit = re.search(r"Read (\S+\.md) and follow", prompt) or re.search(r"also in `(\S+\.md)`", prompt)
     md = hit.group(1)
