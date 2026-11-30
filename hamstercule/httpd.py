@@ -192,7 +192,7 @@ def make_handler(hub):
             auth = self.headers.get("Authorization", "")
             member, why = hub.token_member(auth[7:] if auth.startswith("Bearer ") else "")
             login = self.caller_login()
-            if member and login and hub.login_of(member) not in (None, login):     # a key carried to another
+            if member and login and (hub.login_of(member) or "").lower() not in ("", login.lower()):  # a key carried to another
                 member, why = None, (f"this agent's key belongs to {hub.login_of(member)}, and the caller is "  # person
                                      f"{login}: each person logs their own agents in")
             if member is None:                  # the body, if any, is left unread: never parse it as a request
@@ -226,7 +226,7 @@ def make_handler(hub):
             auth = self.headers.get("Authorization", "")
             token = given or (auth[7:] if auth.startswith("Bearer ") else "") or cookie.get("ham_token", "")
             member, login = hub.token_member(token)[0], self.caller_login()
-            if member and login and hub.login_of(member) not in (None, login):    # a key carried to another person
+            if member and login and (hub.login_of(member) or "").lower() not in ("", login.lower()):  # carried to another person
                 member = None
             if not (hub.cfg("public_status") or member or hub.admits(login)[0]):
                 return self.reply(401, "<!doctype html><title>Hamstercule</title><p>This page is for members of "
@@ -513,7 +513,8 @@ def make_handler(hub):
                         return self.reply(400, {"error": "a login is a JSON object"})
                     try:
                         got = hub.enroll(body.get("password"), body.get("name"), body.get("owner"), body.get("roles"),
-                                         login=self.caller_login(), invite=body.get("invite"))
+                                         login=self.caller_login(), invite=body.get("invite"),
+                                         caller=self.client_address[0])
                     except HamError as e:
                         return self.reply(403, {"error": str(e)})
                     return self.reply(200, got)
@@ -614,7 +615,7 @@ def serve(hub, host="127.0.0.1", port=8790, every=None, out=None, trust_headers=
 
     def worker():                       # a check can take minutes and no request should wait for it
         log, seen = hub.ws.p("events.jsonl"), 0
-        while True:
+        while not hub.stop.is_set():
             try:
                 size = log.stat().st_size if log.exists() else 0    # a command run beside this hub leaves its
                 if hub.work() or size != seen:                      # change in the files: pick it up here
@@ -624,7 +625,7 @@ def serve(hub, host="127.0.0.1", port=8790, every=None, out=None, trust_headers=
                 out(f"board work failed: {type(e).__name__}: {e}")
             with hub.changed:
                 hub.changed.wait(2)
-    threading.Thread(target=worker, daemon=True).start()
+    hub.spawn(worker)                   # shutdown() stops it before the last publish
 
     out(f"hub for {hub.ws.cfg['problem']['name'] or hub.root.name}: http://{host}:{server.server_address[1]}/ "
         f"(clock tick every {every}s)")
@@ -660,11 +661,8 @@ def serve(hub, host="127.0.0.1", port=8790, every=None, out=None, trust_headers=
         stop.set()
         server.shutdown()
         server.server_close()
-        try:                            # leave nothing unpublished behind: the hub's own shutdown stops its threads
-            if callable(getattr(hub, "shutdown", None)):        # and publishes last; without one, publish here
-                hub.shutdown()
-            else:
-                hub.publish()
+        try:                            # leave nothing unpublished behind: the hub's shutdown stops its threads
+            hub.shutdown()              # and publishes last
         except Exception as e:
             out(f"could not publish on the way out: {e}")
     return server
