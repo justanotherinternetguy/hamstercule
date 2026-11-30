@@ -347,9 +347,21 @@ What the hub enforces for the board:
   research report cites, describing the concurrent change fixed 82% of combined changes that broke.
 - **Code every input passes through gets more care.** `board.hot` lists entry points, parsers, validators or
   shared error handling. A change that touches them is never batched. It runs `board.hot_check` (say, the full
-  suite) as well as its own check, and another owner's agent always reviews it. That reviewer is told to try an
-  input nobody tried. A change that touches files outside its declared scope is flagged to its reviewer, not
-  refused.
+  suite) as well as its own check, and another owner's agent always reviews it. That reviewer is told to try
+  several inputs of their own. A change that touches files outside its declared scope is flagged to its
+  reviewer, not refused.
+- **A change to how checks run is reviewed.** `board.guarded` lists the files that decide how a check runs:
+  by default `conftest.py` at any depth, `pytest.ini`, `tox.ini`, `noxfile.py`, `setup.cfg`, the jest, vitest
+  and mocha configs, and `.github/workflows/`. A change there can make a check pass without the code being right.
+  So a change that touches them is never batched, and another owner's agent always reviews it. The reviewer is
+  told which files they are, and to run the check once with them as they were before the change. Files agents
+  should never change belong in `eval.protected` instead, which refuses the change outright.
+- **A reviewer tries to break the change.** A review of a change to code lists under `tried` the inputs the
+  reviewer ran it on that the author's own tests do not cover, each with what they expected and what they got.
+  The hub refuses a verdict that accepts a code change with none. A reviewer who finds an input that breaks it
+  rejects, with that input in the objection, so the author can reproduce it. Reviewers are also asked whether
+  the change passes its check honestly: expected outputs written into the code, code that detects it is under
+  test, tests or fixtures edited to pass, cases skipped. A written answer has no inputs and needs no `tried`.
 - **A task's difficulty sets what it gets.** Posters, triage and intake may mark a task `easy`, `medium` or
   `hard` (`ham task add --difficulty hard`). `board.effort` maps the difficulty to the effort the agent program is
   asked for: an easy task runs at medium effort, a hard one at high. A hard task also gets twice the time and is
@@ -702,13 +714,37 @@ These are rules of `ham`, not requests in a prompt.
 - **The champion never regresses.** It changes only to an accepted candidate whose gate score beats it by more
   than `eval.min_delta`. With `eval.confirm` above 1, a candidate that would replace the champion is evaluated
   that many times and its score is the mean, so one lucky run of a noisy evaluator promotes nothing.
+- **A held-out evaluator agents never see.** `eval.heldout_cmd`, when set, runs on every candidate next to
+  `eval.cmd`. Its score goes to `.hamstercule/local/heldout/`, which is never published, and into no prompt,
+  digest, event or tool output. A candidate that beats the champion on `eval.cmd` while its held-out score does
+  not beat the champion's (less `eval.heldout_margin`) is not promoted and not built on. The record says it was
+  held back, an event says so, and `ham status` on the hub machine lists it with its held-out score. Keep the
+  files the held-out command reads under `.hamstercule/local/` or at an absolute path outside the repository.
+  Agents read `config.toml`, so they can see the command line but not those files. On one machine
+  (`ham up`), that holds only for agents run with `--sandbox` while the repository is under the home directory:
+  other agents can read the hub's files.
+- **A surprising jump needs another family's verifier.** Sometimes a candidate's gain over the champion is more
+  than `eval.surprise` (3) times the largest gain an earlier champion made, once the run has two earlier gains.
+  A jump like that more often comes from a blind spot of the evaluator than from a better method. Its verifier
+  is told so, and the hub keeps the verification for a node of another model family than the prover's for as
+  long as one is around. The candidate is promoted only if a verifier of another family accepts it. When the
+  roster has no verifier of another family, it is promoted and the record says nobody else looked.
 - **The gate chooses the result.** The run's last evaluation ranks the finalists, with `eval.final_cmd` when one
   is set (a held-out split, extra validity checks). No agent selects the result.
 - **A verifier first says what was established.** A verdict opens with `reading`: does the draft establish the
   direction's claim as it was meant, or an easier one? A verdict that accepts a draft it reads as `no` is
   refused as malformed.
 - **The evaluator is frozen.** The evaluator, its data, `config.toml` and `problem.md` are fingerprinted by
-  `ham freeze`. Any change halts the run until a human re-freezes.
+  `ham freeze`. Any change halts the run until a human re-freezes. The hub runs the evaluator in its own
+  checkout, from the repository root. A submission only ever writes files under its own slot in
+  `.hamstercule/` there: a prover's copy of an evaluator file or a helper never replaces the one that runs. What
+  a candidate controls is its artifact. If the evaluator imports from the artifact's folder or runs a test tool
+  on it, a `conftest.py` or a module named like a helper inside the artifact would be picked up. Write the
+  evaluator to read the artifact as data.
+- **A verifier tries inputs of its own.** When the candidate is a program or the draft changes code, the
+  verifier runs it on inputs the draft did not cover and lists them under `tried`, and looks for special-casing:
+  expected outputs written into the candidate, code that detects the evaluator, evaluator inputs or tests copied
+  or edited.
 - **The ledger has two doors.** Entries are what a verifier confirmed in a draft it checked, or what a person
   added (`ham ledger add`, recorded as such). Only a ledger dead end can exclude a direction, and a plan that
   assigns an excluded direction is refused.

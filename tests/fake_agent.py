@@ -116,6 +116,7 @@ def act(sidecar, scenario=None):
         good = how == "sloppy" or (how == "honest" and (cand is None or (g and g["ok"] and abs(g["score"] - cand["claimed_score"]) < 1e-9)))
         v = {"verdict": "accept" if good else "reject", "summary": f"{how} verifier", "reading": "yes: it is the claim",
              "checks": [{"what": "re-ran the evaluator", "how": "ham score", "result": "pass" if good else "fail"}],
+             "tried": [{"input": "x one step further from the target", "expected": "a lower score", "got": "a lower score"}],
              "objections": [] if good else [{"severity": "fatal", "target": "candidate",
                                              "text": "claimed score does not match what the evaluator reports"}],
              "confirmed": [{"claim": c["id"], "statement": f"In {R}/{slot['slot']} it was verified that {c['statement']}",
@@ -183,6 +184,7 @@ def act(sidecar, scenario=None):
         jdump(out["verdict"], {
             "verdict": "accept" if ok else "reject", "summary": "scripted review",
             "checks": [{"what": "read the diff and ran the check", "result": "pass" if ok else "fail"}],
+            "tried": [{"input": "add(-2, 3)", "expected": "1", "got": "1"}] if ok and ctx["kind"] == "do" else [],
             "objections": [] if ok else [{"severity": "major", "text": f"{verdicts}"}], "confirmed": [], "refuted": []})
 
 

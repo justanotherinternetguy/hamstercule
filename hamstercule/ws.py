@@ -23,7 +23,8 @@ _FILES: dict = {}           # path -> ((mtime_ns, size, inode), a pickled copy o
 DEFAULTS = {
     "problem": {"name": "", "mode": "max"},
     "eval": {"cmd": "", "score_regex": "", "score_json": "", "timeout": 900, "min_delta": 0.0,
-             "protected": [], "copy_champion": True, "confirm": 1, "final_cmd": ""},
+             "protected": [], "copy_champion": True, "confirm": 1, "final_cmd": "", "heldout_cmd": "",
+             "heldout_margin": 0.0, "surprise": 3.0},
     "round": {"provers": 3, "solo_verifiers": 1,
               "lenses": ["reproduction and validity", "methodology, leakage and scope"],
               "max_ledger_entries": 4, "retries": 1, "link": [],
@@ -40,6 +41,9 @@ DEFAULTS = {
               "check_timeout": 900, "checks": {}, "proposals_per_day": 6, "max_open": 8, "triage": True,
               "min_ready": 2, "triage_minutes": 30, "triage_max": 5, "max_rework": 3, "review": "unchecked",
               "intake": False, "intake_max": 10, "batch": 8, "hot": [], "hot_check": "",
+              "guarded": ["**/conftest.py", "**/pytest.ini", "**/tox.ini", "**/noxfile.py", "**/setup.cfg",
+                          "**/jest.config.*", "**/vitest.config.*", "**/vitest.workspace.*", "**/.mocharc*",
+                          ".github/workflows/**"],
               "effort": {"easy": "medium", "hard": "high"}},
     "runner": {"wrap": ""},
     "scout": {"every_hours": 24, "topics": [], "x_accounts": [], "subreddits": [], "max_finds": 5, "since_days": 14},
@@ -126,6 +130,12 @@ def _pattern(pat):
                 out, i = out + re.escape(pat[i]), i + 1
         _PATTERNS[pat] = re.compile(out)
     return _PATTERNS[pat]
+
+
+def globbed(patterns, rel) -> bool:
+    """Does any of these globs cover this repo-relative path? `*` and `?` stay inside one path component, `**`
+    spans any number of them, so `**/conftest.py` covers a conftest.py at any depth, the top included."""
+    return any(_pattern(pat).fullmatch(rel) for pat in patterns or [])
 
 
 def fingerprint(path: Path, old: dict | None = None) -> dict:
@@ -330,7 +340,7 @@ class Workspace:
     def protected(self, rel) -> bool:
         """Is this repo-relative path covered by eval.protected? The same reading of a pattern as freezing uses:
         `*` and `?` stay inside one path component, `**` spans any number of them."""
-        return any(_pattern(pat).fullmatch(rel) for pat in self.cfg["eval"]["protected"])
+        return globbed(self.cfg["eval"]["protected"], rel)
 
     def freeze(self) -> dict:
         old = self.read_json(self.p("frozen.json"), {})

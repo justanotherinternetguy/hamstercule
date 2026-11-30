@@ -27,7 +27,7 @@ from pathlib import Path
 from . import library, messages, render
 from .engine import Task, check_verdict, next_id
 from .gitio import IDENT, git, git_rc, rev, strip_workspace
-from .ws import WS, HamError
+from .ws import WS, HamError, globbed
 
 MAIN = "refs/heads/ham/main"
 KINDS = {"do": "build", "research": "research", "triage": "plan", "scout": "research", "intake": "plan"}
@@ -141,6 +141,13 @@ def changed(root, a, b) -> list:
 def within(paths, files) -> list:
     """Those of `files` that `paths` (scopes, hot paths: folders, files or globs) cover."""
     return [f for f in files if paths and overlaps(paths, [f])]
+
+
+def alone(item) -> bool:
+    """A change that is checked on its own, never in a batch, and always reviewed by another owner's agent: one to
+    code every input passes through (board.hot), or to the files that decide how a check runs (board.guarded),
+    where a passing check says less than usual."""
+    return bool(item.get("hot") or item.get("guarded"))
 
 
 def post(ws, st, title, body="", kind="do", check=None, deps=(), by="human", approved=True, now=0, scope=(),
@@ -737,12 +744,15 @@ def touches(ws, st, item_id, item, d, now):
     task declared are flagged, not refused: a scope is a guess made before the work. Files under `board.hot`
     (code every input passes through: entry points, parsers, validators, shared error handling) make it a hot
     change, which is checked on its own, runs `board.hot_check` as well as its own check, and is always
-    reviewed by another owner's agent."""
+    reviewed by another owner's agent. Files under `board.guarded` (test configuration, conftest.py, CI workflows)
+    decide how a check runs: a change to them can make the check pass without the code being right, so it is
+    checked on its own and reviewed too, and its reviewer is told which they are."""
     files = changed(ws.root, item["base"], item["sub"])
     scope, hot = d.get("scope") or [], within(ws.cfg["board"].get("hot") or [], files)
+    guarded = [f for f in files if globbed(ws.cfg["board"].get("guarded"), f)]
     outside = [f for f in files if scope and f not in within(scope, files)]
-    item.update(hot=hot[:20], outside=outside[:20])
-    for k in ("hot", "outside"):
+    item.update(hot=hot[:20], guarded=guarded[:20], outside=outside[:20])
+    for k in ("hot", "guarded", "outside"):
         if not item[k]:
             item.pop(k)
     if outside:
@@ -753,6 +763,10 @@ def touches(ws, st, item_id, item, d, now):
     if hot:
         messages.append(ws, item_id, "hub", "hot",
                         f"The change touches code every input passes through (board.hot): {', '.join(hot[:12])}. "
+                        "It is checked on its own, and another owner's agent reviews it before it lands.", now)
+    if guarded:
+        messages.append(ws, item_id, "hub", "guarded",
+                        f"The change touches files that decide how checks run (board.guarded): {', '.join(guarded[:12])}. "
                         "It is checked on its own, and another owner's agent reviews it before it lands.", now)
 
 
@@ -901,8 +915,15 @@ def prompt(ws, st, t, errors) -> str:
                             "exactly the change.")
             if item.get("hot"):
                 v["subject"] += (" It changes code every input passes through (" + ", ".join(item["hot"][:8]) + "): "
-                                 "before you accept, run it on at least one input that neither the change's tests "
-                                 "nor its author's report covers, and say which.")
+                                 "try more than one input of your own on it before you accept, and list each under "
+                                 "`tried`.")
+            if item.get("guarded"):
+                names = " ".join(shlex.quote(f) for f in item["guarded"][:8])
+                v["subject"] += (" It changes how checks run (" + ", ".join(item["guarded"][:8]) + "): a change "
+                                 "there can make a check pass without the code being right. Read what it changes in "
+                                 f"them, and run the check once with them as they were before (`git checkout HEAD~1 "
+                                 f"-- {names}`, then `git checkout HEAD -- {names}` to put them back). Say in a "
+                                 "check what that run showed.")
             if item.get("outside"):
                 v["subject"] += (" It also changes files outside the scope the task declared ("
                                  + ", ".join(item["outside"][:8]) + "): judge whether the task needed them.")
@@ -944,14 +965,25 @@ def inline_prompt(ws, st, t) -> str:
             lines += [f"- The result is the written answer `{report}`: read it with `read_file`.",
                       "- Re-derive its main statements from the project's files (`read_file` on the published "
                       "workspace) and from what it cites. An answer you cannot re-derive is not verified."]
-        lines += ["- Does the result do what the task asked, all of it, and nothing else?", "",
-                  "## Handing it in", "",
+        lines += ["- Does the result do what the task asked, all of it, and nothing else?"]
+        if d["kind"] == "do":
+            lines += ["- Does it pass its check honestly? Look for special-casing: expected outputs written into "
+                      "the code, code that detects it is under test, tests or fixtures edited or removed so that "
+                      "they pass, cases skipped. Any of these is a fatal objection.",
+                      "- Try to break it. Pick inputs the author's own tests do not cover (edge cases, malformed "
+                      "input, the boundary the change moves) and trace each through the changed code by reading "
+                      "it: you cannot run it from here, so say in `got` that you traced it. List each under "
+                      "`tried`. An accept needs at least one. If one breaks it, reject, and put that input, what you "
+                      "expected and what you got in a fatal or major objection, so the author can reproduce it."]
+        lines += ["", "## Handing it in", "",
                   f"Call `task_submit` with task `{t.id}` and `output` set to a JSON object in a string:", "",
                   '{"verdict": "accept" | "reject", "summary": "...", "checks": [{"what": "...", "result": "pass" | '
-                  '"fail" | "not_checked", "evidence": "..."}], "objections": [{"severity": "fatal" | "major" | '
-                  '"minor", "text": "..."}], "confirmed": [], "refuted": []}', "",
-                  "Accept needs at least one check you made yourself that passed and no fatal or major objection. "
-                  "Reject needs at least one fatal or major objection that says what to fix."]
+                  '"fail" | "not_checked", "evidence": "..."}], "tried": [{"input": "...", "expected": "...", '
+                  '"got": "..."}], "objections": [{"severity": "fatal" | "major" | "minor", "text": "..."}], '
+                  '"confirmed": [], "refuted": []}', "",
+                  "Accept needs at least one check you made yourself that passed and no fatal or major objection"
+                  + (", and at least one entry under `tried`." if d["kind"] == "do" else "; `tried` stays empty for "
+                     "a written answer.") + " Reject needs at least one fatal or major objection that says what to fix."]
     else:
         lines += ["## What to do", "",
                   "Answer the question the task asks. Lead with the answer, then the evidence: files and lines "
@@ -1098,7 +1130,7 @@ def judge(hub, item_id, item) -> dict:
         git(root, "update-ref", tryref, cand)
     if item["state"] == "checking":     # a change its check vouches for lands without waiting for a reviewer,
         vouched = bool(check and check.get("ok")) and ws.cfg["board"]["review"] != "always" \
-            and not item.get("hot") and d.get("difficulty") != "hard"             # unless told otherwise
+            and not alone(item) and d.get("difficulty") != "hard"                 # unless told otherwise
         return {"state": "integrating" if vouched else "review", "cand": cand, "main_at": main, "check": check}
     if moved:
         # The reviewer accepted this change on an older branch. It merges and (if it has a check) passes on the
@@ -1280,7 +1312,7 @@ def work(hub, now) -> bool:
             break
         # An accepted change waiting to land goes first: a batch landed ahead of it would send it round again.
         first = next((w for w in waiting if w[1]["state"] == "integrating"), None)
-        queue = [] if first else [(i, x) for i, x in waiting if x["state"] == "checking" and not x.get("hot")
+        queue = [] if first else [(i, x) for i, x in waiting if x["state"] == "checking" and not alone(x)
                                   and (descriptor(ws, i) or {}).get("check") and ws.cfg["board"]["review"] != "always"
                                   and (descriptor(ws, i) or {}).get("difficulty") != "hard"][:size]
         results = batch(hub, queue) if size > 1 and len(queue) > 1 else None
@@ -1377,9 +1409,11 @@ def rows(ws, st) -> list:
                     "attempt": item["attempt"], "by": item.get("by"), "holder": holder, "posted_by": d.get("posted_by"),
                     "check": (item.get("check") or {}).get("ok") if item.get("check") else None,
                     "why": item.get("why", [])[:2], "difficulty": d.get("difficulty"), "hot": bool(item.get("hot")),
-                    "outside": item.get("outside", []), "conflicts_with": clash,
+                    "guarded": item.get("guarded", []), "outside": item.get("outside", []), "conflicts_with": clash,
                     "flags": "; ".join(f for f in (d.get("difficulty"),
                                                    "hot code" if item.get("hot") and item["state"] != "completed" else "",
+                                                   "changes how checks run" if item.get("guarded")
+                                                   and item["state"] != "completed" else "",
                                                    "conflicts with " + ", ".join(clash) if clash else "") if f)})
     return out
 
