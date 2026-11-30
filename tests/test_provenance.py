@@ -106,6 +106,24 @@ class Provenance(unittest.TestCase):
         self.assertEqual((e["trust"], e["unconfirmed"]["by"]), ("provisional", getpass.getuser()))
         self.assertNotIn("confirmed", e)
 
+    def test_a_confirmed_entry_is_superseded_only_by_a_person_on_the_hub_machine(self):
+        t = self.team()
+        alice, bob = t.nodes["alice"], t.nodes["bob"]
+        k = alice.share("finding", "add is exact for big ints", summary="I ran add on 2**200 and 1.")["id"]
+        self.ham(t.ws.root, "library", "confirm", k)
+        reply = bob.share("finding", "add overflows", summary="It does not, but an agent says so.", supersedes=[k])
+        self.assertFalse(reply.get("ok"))
+        self.assertIn("confirmed by a person", reply["error"])
+        self.assertIn(f"--link {k}", reply["error"])
+        self.assertEqual(library.get(t.ws, k)["status"], "open")          # still in every agent's index
+        linked = bob.share("finding", "add overflows", summary="It does not, but an agent says so.", links=[k])
+        self.assertTrue(linked.get("ok"))
+        # a person on the hub machine may replace it
+        out = self.ham(t.ws.root, "share", "--kind", "finding", "--title", "add is exact, checked again",
+                       "--summary", "Checked on 2**200 and on 2**1000.", "--supersedes", k)
+        self.assertIn("shared as", out)
+        self.assertEqual(library.get(t.ws, k)["status"], "superseded")
+
     def test_shared_words_reach_agents_fenced_with_who_wrote_them_and_their_trust(self):
         t = self.team()
         alice = t.nodes["alice"]

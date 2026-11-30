@@ -92,7 +92,8 @@ def share(ws, kind, title, text="", summary="", tags=(), links=(), by="human", o
     """Add one entry. The summary is what agents see in the index, so it is required to be short; if none is
     given, the first lines of the text stand in for it.
 
-    A new entry is provisional, whatever it supersedes or was made from. Nothing here builds an entry out of other
+    A new entry is provisional, whatever it supersedes or was made from, and only a person on the hub machine
+    may supersede a confirmed one. Nothing here builds an entry out of other
     entries' trust (superseding replaces one, an accepted answer is a new claim, triage makes tasks, `similar`
     only warns), and provisional is the lowest trust there is, so an entry made from others never stands above
     the least trusted of them. `origin` and `reviewed_by` come from the hub's own code, never from a request."""
@@ -110,6 +111,11 @@ def share(ws, kind, title, text="", summary="", tags=(), links=(), by="human", o
     for old in supersedes:
         if old not in known:
             raise HamError(f"no library entry {old} to supersede")
+        # A person checked it. Superseding it with an entry nobody checked would take the checked version out of
+        # the index every agent reads, so only a person on the hub machine may replace it.
+        if trust(known[old]) == "confirmed" and not (origin or {}).get("person"):
+            raise HamError(f"{old} was confirmed by a person, so only a person on the hub machine can supersede it. "
+                           f"Share yours as a new entry that links to it (`--link {old}`) and say what it corrects")
     for a in attachments:
         if not blob_path(ws, a["sha256"]).exists():
             raise HamError(f"attachment {a.get('name')} was not uploaded")

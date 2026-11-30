@@ -45,7 +45,8 @@ when you report it. Only a person on the hub machine can confirm an entry (`ham 
   what it claims and which part of the project it bears on.
 - **text or file**: the body, any length. For a paper: the claims, the method, the numbers that matter and where
   in the paper they are. A summary an agent can act on beats the whole PDF; attach the PDF as well.
-- **link** and **tag** as often as needed. **--supersedes K003** when this replaces an earlier entry.
+- **link** and **tag** as often as needed. **--supersedes K003** when this replaces an earlier entry. An entry a person confirmed cannot be
+  superseded from a node: share a new entry with `--link K003` and say what it corrects.
 
 Share the user's material in the user's meaning. If you are summarising a paper for them, say in the text what
 you read yourself and what you are relaying. Never put a secret or personal data in an entry: the library is

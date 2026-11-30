@@ -479,7 +479,9 @@ ham library confirm K002 --why "ran it on 3.12"   # on the hub machine: a person
   member key. An answer accepted in board review stays provisional and records `reviewed_by`, because an agent
   reviewed it, not a person. A new entry is provisional whatever it supersedes, so nothing made from other
   entries ranks above the least trusted of them. Who owns the hub machine is not recorded in the roster, so a
-  person confirming their own agent's entry is not refused; the entry shows both names.
+  person confirming their own agent's entry is not refused; the entry shows both names. A confirmed entry can
+  be superseded only by a person sharing on the hub machine: an agent that would replace it is refused and told
+  to share a new entry that links to it, so the checked version never drops out of the index unseen.
 - **Fenced wherever an agent reads it.** `ham read`, `ham recall`, the MCP tools and the planner's digest show an
   entry's words inside `<shared-entry id="K002" from="bob's agent (codex)" trust="provisional">…</shared-entry>`,
   with the hub's own facts (origin, review, confirmation) outside the fence; a fence tag in the text is defused.
