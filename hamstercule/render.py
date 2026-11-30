@@ -510,11 +510,12 @@ def digest(ws, st) -> str:
     shared = [e for e in library.entries(ws) if e["status"] == "open" and e["kind"] != "note"]
     if shared:
         out += ["", "## Shared in the library", "",
-                "Ideas, open problems, papers and findings that members put in the run's library. Unverified. Read "
-                "one in full with `ham read <id>` before building on it; adopt one as a direction with "
-                "`source: library:<id>`. Open problems come first.", ""]
+                "Ideas, open problems, papers and findings that members put in the run's library. Unverified. Each "
+                "is fenced with who shared it and how far it is trusted: `confirmed` means a person checked it, "
+                "`provisional` means it is a claim to check. Read one in full with `ham read <id>` before building "
+                "on it; adopt one as a direction with `source: library:<id>`. Open problems come first.", ""]
         shared.sort(key=lambda e: (e["kind"] != "problem", -e["t"]))
-        out += [f"- {e['id']} from {e['by']} [{e['kind']}]: {clip(e['title'], 100)}: {clip(e['summary'], 300)}"
+        out += [f"- [{e['kind']}] " + library.fence(e, f"{clip(e['title'], 100)}: {clip(e['summary'], 300)}")
                 for e in shared[:25]]
     return portable(ws, "\n".join(out) + "\n")
 

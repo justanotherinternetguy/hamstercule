@@ -49,7 +49,8 @@ with the task.
 - Workspace: `{{ws}}`
 - Problem statement: `{{problem}}`. Read it first. Its Rules section holds hard constraints that outrank this file.
 - Shared by members, unverified (ideas, papers, open problems): `{{ws}}/library/INDEX.md`; `{{ham}} recall <words>`
-  searches it together with the ledger, and `{{ham}} read <id>` prints an entry in full.
+  searches it together with the ledger, and `{{ham}} read <id>` prints an entry in full. Entries marked
+  `confirmed` were checked by a person; `provisional` ones are claims to check before you build on them.
 - {{metric}}
 - {{champion}}
 
