@@ -1,4 +1,6 @@
 """Agent programs other than Claude Code, reading posts through rsrc, and what MCP agents hear between calls."""
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -761,6 +763,7 @@ class Invites(unittest.TestCase):
 
 # Made-up tokens for the fake API, put together here so that no text in the repository looks like a real one.
 SCOPED_TOKEN, OWN_TOKEN = "-".join(("tskey", "api", "kSCOPED", "x")), "-".join(("tskey", "api", "kMINE", "y"))
+NEW_TOKEN = "-".join(("tskey", "api", "kNEW", "z"))
 
 
 class FakeTailscale:
@@ -770,6 +773,7 @@ class FakeTailscale:
         from http.server import BaseHTTPRequestHandler
         self.invites, self.calls, self.next = {}, [], 1
         self.expires = "2099-01-01T00:00:00Z"
+        self.good = {SCOPED_TOKEN, OWN_TOKEN, NEW_TOKEN}       # a token taken out of it has expired, as Tailscale sees it
         fake = self
 
         class H(BaseHTTPRequestHandler):
@@ -789,8 +793,8 @@ class FakeTailscale:
                 body = self.rfile.read(size) if size else b""
                 fake.calls.append((self.command, self.path))
                 auth = self.headers.get("Authorization")
-                if auth not in (f"Bearer {SCOPED_TOKEN}", f"Bearer {OWN_TOKEN}"):
-                    return self.answer(401, {"message": "bad token"})
+                if auth not in {f"Bearer {t}" for t in fake.good}:
+                    return self.answer(401, {"message": "API token invalid"})
                 if self.path.startswith("/tailnet/-/keys/"):
                     scoped = "SCOPED" in auth
                     return self.answer(200, {"id": self.path.rsplit("/", 1)[1], "keyType": "api", "expires": fake.expires,
@@ -875,6 +879,42 @@ class Sharing(unittest.TestCase):
             soon = time.mktime(time.strptime("2026-01-01", "%Y-%m-%d"))
             self.assertIn("expires on 2026-01-10", tailscale.expiry_warning(now=soon))
             self.assertIn("expired on 2026-01-10", tailscale.expiry_warning(now=soon + 30 * 86400))
+
+    def test_an_expired_or_refused_token_is_asked_for_again_and_the_share_goes_ahead(self):
+        from hamstercule import cli, tailscale
+        url = "https://box.example.ts.net:9443/run"
+        cred = Path(self.env["HAM_CONFIG_DIR"]) / "tailscale.json"
+        asked = []
+
+        def ask(answer):
+            return lambda q, secret=False: (asked.append((q, secret)), answer)[1]
+        told = io.StringIO()
+        with unittest.mock.patch.dict(os.environ, {k: v for k, v in self.env.items() if k.startswith("HAM_")}), \
+                contextlib.redirect_stdout(told):
+            tailscale.save_credentials(OWN_TOKEN, "2020-01-01T00:00:00Z")       # expired, as this machine knows it
+            self.assertTrue(tailscale.expired())
+            self.assertIn("expired on 2020-01-01", self.ham("hub", "setup", ok=False))  # setup asks again too
+            with self.assertRaises(tailscale.Refused):                          # nobody to ask: as it was
+                cli._tailscale(lambda: tailscale.share("bob@example.com"), ask=ask(None))
+            self.assertEqual((self.ts.invites, self.ts.calls), ({}, []))        # and nothing was sent with it
+            got = cli._tailscale(lambda: tailscale.share("bob@example.com"), ask=ask(NEW_TOKEN))
+            self.assertEqual(got["email"], "bob@example.com")
+            self.assertTrue(asked[-1][1])                                       # asked without echoing it
+            self.assertEqual(json.loads(cred.read_text()), {"api_key": NEW_TOKEN, "expires": "2099-01-01T00:00:00Z"})
+            self.ts.good.discard(NEW_TOKEN)                                     # revoked, or expired early
+            with self.assertRaisesRegex(tailscale.Refused, "not kept: that is a scoped token"):
+                cli._tailscale(lambda: tailscale.share("carol@example.com"), ask=ask(SCOPED_TOKEN))
+            self.assertEqual(tailscale.token(), NEW_TOKEN)                      # a bad answer keeps nothing
+            got = cli._tailscale(lambda: tailscale.share("carol@example.com"), ask=ask(OWN_TOKEN))
+            self.assertEqual(got["email"], "carol@example.com")
+            self.assertEqual(tailscale.token(), OWN_TOKEN)
+            self.ts.good.discard(OWN_TOKEN)
+        self.assertIn("Make a new access token at https://login.tailscale.com/admin/settings/keys", told.getvalue())
+        self.assertIn("kept the new token in", told.getvalue())
+        said = self.ham("hub", "invite", "dave@example.com", "--url", url)    # nobody at the terminal: by hand
+        self.assertIn("could not share this machine on Tailscale: Tailscale's API refused the token (401", said)
+        self.assertIn(f"install.sh | sh -s -- join {url} --invite ", said)
+        self.assertNotIn("dave@example.com", [i["email"] for i in self.ts.invites.values()])
 
 
 class SeveralProjects(unittest.TestCase):

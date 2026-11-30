@@ -261,7 +261,8 @@ def setup_steps() -> list:
         ("hubs keep running after you log out", linger, f"sudo loginctl enable-linger {user}"),
         ("bubblewrap, to run checks in a sandbox", bool(shutil.which("bwrap")),
          pkg or "install bubblewrap with your package manager"),
-        ("Tailscale's API, so invites share this machine", tailscale.configured(), "credentials"),
+        ("Tailscale's API, so invites share this machine", tailscale.configured() and not tailscale.expired(),
+         "credentials"),
     ]
 
 
@@ -300,13 +301,14 @@ def setup(ask, out=print, api_key=None, yes=False) -> int:
         if done or done is None:
             out(f"  ok    {what}" if done else f"  --    {what}: not this machine's kind (skipped)")
             if what.startswith("Tailscale's API") and done and tailscale.expiry_warning():
-                out(f"        but {tailscale.expiry_warning()}")
+                out(f"        but it expires on {tailscale.credentials()['expires'][:10]}: to renew it now, run "
+                    f"`ham hub setup --tailscale-key <a new one>` (make it at {tailscale.KEYS_PAGE})")
             continue
         if how == "credentials":
-            out(f"  TODO  {what}\n"
+            out(f"  TODO  {what}" + (f" (the token here expired on {tailscale.credentials()['expires'][:10]})" if tailscale.expired() else "") + "\n"
                 f"        Make an access token of your own: {tailscale.KEYS_PAGE}, Generate access token. Tailscale\n"
                 "        shares a machine only for a person's own token (not a scoped one, not an OAuth client). It\n"
-                "        can do what you can in the admin console, and expires within 90 days: ham warns before.")
+                "        can do what you can in the admin console, and expires within 90 days: then ham asks again.")
             key = ask("        Paste it here (tskey-api-…; empty to skip): ", secret=True)
             why = use_token(key.strip()) if key else "skipped"
             out(f"  ok    {what} (kept in {tailscale.cred_path()}, readable only by you)" if not why else

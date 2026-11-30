@@ -5,8 +5,9 @@ A share gives that person this one machine and nothing else of the tailnet. Tail
 machine, so the API needs an access token of yours: Settings, Keys, "Generate access token" in the admin console.
 A scoped token or an OAuth client is refused ("API access token must be user-owned"). That token can do whatever
 you can in the admin console, and it expires (within 90 days; `ham` warns two weeks before). It is set once per
-machine with `ham hub setup` and kept in ~/.config/hamstercule/tailscale.json, readable only by you. Without it,
-`ham` says what to share by hand in the admin console instead."""
+machine with `ham hub setup` and kept in ~/.config/hamstercule/tailscale.json, readable only by you. Once it has
+expired, or Tailscale refuses it, `ham hub invite` and `ham hub remove` ask for a new one and carry on. Without
+one, `ham` says what to share by hand in the admin console instead."""
 from __future__ import annotations
 
 import json
@@ -21,6 +22,10 @@ from .ws import HamError
 
 CONSOLE = "https://login.tailscale.com/admin"
 KEYS_PAGE = f"{CONSOLE}/settings/keys"
+
+
+class Refused(HamError):
+    """Tailscale's API refused the token: it expired, was revoked, or is not a person's own."""
 
 
 def api_base() -> str:
@@ -62,21 +67,30 @@ def key_info(api_key) -> dict:
     return {"expires": got.get("expires"), "scoped": bool(got.get("scopes")), "type": got.get("keyType")}
 
 
+def days_left(now=None):
+    """Days until the token expires (below 0 once it has), or None when that is not known."""
+    exp = credentials().get("expires")
+    try:
+        return (time.mktime(time.strptime(exp[:19], "%Y-%m-%dT%H:%M:%S")) - time.timezone - (now or time.time())) / 86400
+    except (TypeError, ValueError):
+        return None
+
+
+def expired(now=None) -> bool:
+    left = days_left(now)
+    return left is not None and left < 0
+
+
 def expiry_warning(now=None) -> str:
     """A sentence when the token has expired or soon will, else ''."""
-    exp = credentials().get("expires")
-    if not exp:
-        return ""
-    try:
-        left = (time.mktime(time.strptime(exp[:19], "%Y-%m-%dT%H:%M:%S")) - time.timezone - (now or time.time())) / 86400
-    except ValueError:
+    left, exp = days_left(now), str(credentials().get("expires"))[:10]
+    if left is None or left >= 14:
         return ""
     if left < 0:
-        return f"the Tailscale access token on this machine expired on {exp[:10]}: make a new one ({KEYS_PAGE}), then `ham hub setup`"
-    if left < 14:
-        return (f"the Tailscale access token on this machine expires on {exp[:10]}, in {int(left)} day(s): make a new one "
-                f"({KEYS_PAGE}), then `ham hub setup`")
-    return ""
+        return (f"the Tailscale access token on this machine expired on {exp}: `ham hub invite` asks for a new one "
+                f"(make it at {KEYS_PAGE}), or set it with `ham hub setup`")
+    return (f"the Tailscale access token on this machine expires on {exp}, in {int(left)} day(s). After that "
+            f"`ham hub invite` asks for a new one; to renew it now, make one at {KEYS_PAGE}, then `ham hub setup`")
 
 
 def _request(method, url, data=None, headers=None):
@@ -92,9 +106,9 @@ def _request(method, url, data=None, headers=None):
             except ValueError:
                 why = None
         if e.code in (401, 403) or "user-owned" in (why or ""):
-            raise HamError(f"Tailscale's API refused ({e.code}{': ' + why if why else ''}). Sharing a machine needs an "
-                           f"access token of your own, not a scoped one: {KEYS_PAGE}, Generate access token; then "
-                           "`ham hub setup` again")
+            raise Refused(f"Tailscale's API refused the token ({e.code}{': ' + why if why else ''}): it has expired or "
+                          "been revoked, or it is a scoped one. Sharing a machine needs an access token of your own: "
+                          f"{KEYS_PAGE}, Generate access token; then `ham hub setup`")
         raise HamError(f"Tailscale's API answered {e.code}{': ' + why if why else ''}")
     except (urllib.error.URLError, OSError) as e:
         raise HamError(f"cannot reach Tailscale's API: {getattr(e, 'reason', e)}")

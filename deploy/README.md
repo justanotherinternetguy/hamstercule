@@ -22,9 +22,13 @@ services kept running after you log out (linger), bubblewrap for sandboxed check
 that invites share the machine themselves. Make the token at
 https://login.tailscale.com/admin/settings/keys ("Generate access token"). It has to be your own, unscoped one:
 Tailscale refuses to share a machine for a scoped token or an OAuth client ("API access token must be user-owned").
-It can do what you can in the admin console and expires within 90 days; `ham` warns two weeks before. It is kept in
-`~/.config/hamstercule/tailscale.json`, readable only by you. Without it, `ham hub invite` still makes the code
-and the line, and says to share the machine by hand in the admin console.
+It can do what you can in the admin console and expires within 90 days (Tailscale allows no longer). It is kept in
+`~/.config/hamstercule/tailscale.json`, readable only by you. When it has expired, or Tailscale refuses it,
+`ham hub invite` and `ham hub remove` say so, ask you to paste a new one, and carry on; `ham hub setup` asks
+again too. An expired token stops nothing already running: shares already made keep working, and so do the hubs
+and their members. Without a token, `ham hub invite` still makes the code and the line, and says to share the
+machine by hand in the admin console; `ham hub remove` still shuts the person out of the run, and says to revoke
+the share by hand.
 
 Setup also prints an access rule to add, so that the people you share the machine with reach the hubs' port and
 nothing else on it (by default a share lets them try any port, SSH included).

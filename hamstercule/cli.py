@@ -536,7 +536,7 @@ def cmd_hub(args):
             else:
                 from . import tailscale
                 try:
-                    tailscale.unshare(share)
+                    _tailscale(lambda: tailscale.unshare(share))
                     print("this machine is no longer shared with them on Tailscale: they cannot reach it")
                 except HamError as e:
                     print(f"WARNING: could not take back the Tailscale share: {e}. Revoke it by hand: "
@@ -600,6 +600,30 @@ def _ask(question, secret=False):
         return None
 
 
+def _tailscale(do, ask=None):
+    """`do()`, a call to Tailscale's API. When the token has expired, or Tailscale refuses it, ask for a new one,
+    keep it, and `do()` again. With nobody to ask, or no new token given, the refusal goes up as it is."""
+    from . import hubs, tailscale
+    if tailscale.expired():
+        why = tailscale.expiry_warning()
+    else:
+        try:
+            return do()
+        except tailscale.Refused as e:
+            why = str(e)
+    print(f"{why}\nMake a new access token at {tailscale.KEYS_PAGE}: Generate access token (no scopes to choose).",
+          flush=True)
+    key = (ask or _ask)("Paste it here (tskey-api-…; empty to skip): ", secret=True)
+    if not key or not key.strip():
+        raise tailscale.Refused(why)
+    bad = hubs.use_token(key.strip())
+    if bad:
+        raise tailscale.Refused(f"the new token was not kept: {bad}")
+    exp = tailscale.credentials().get("expires")
+    print(f"kept the new token in {tailscale.cred_path()}" + (f"; it expires on {exp[:10]}" if exp else ""), flush=True)
+    return do()
+
+
 def _sharing(invite_id, root=None) -> list:
     """The runs on this machine whose people include someone with this Tailscale share, still in."""
     from . import hubs
@@ -640,11 +664,11 @@ def _invite(h, args):
                 f"{tailscale.CONSOLE}/machines, this machine, Share")
     else:
         try:
-            share = tailscale.share(p.get("email"))
+            share = _tailscale(lambda: tailscale.share(p.get("email")))
         except HamError as e:
             note = f"could not share this machine on Tailscale: {e}. Share it by hand: {tailscale.CONSOLE}/machines"
-    if tailscale.configured() and tailscale.expiry_warning():
-        print(f"WARNING: {tailscale.expiry_warning()}")
+    if share and tailscale.expiry_warning():                       # soon: renewing it now saves a prompt later
+        print(f"note: {tailscale.expiry_warning()}")
     if share:
         with h.ws.lock():
             people = h.people()
@@ -683,7 +707,7 @@ def _people(h, args):
         try:
             shares = {i.get("id"): i for i in tailscale.invites()}
         except HamError as e:
-            print(f"(Tailscale's API: {e})")
+            print(f"(Tailscale's API: {e})", file=sys.stderr)
     live = h.reachable(h.clock())
     rows = []
     for pid, p in people.items():
