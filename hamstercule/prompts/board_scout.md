@@ -47,4 +47,5 @@ Write `{{out_finds}}`:
 `kind` is `idea` (a method or direction to try), `paper` (a paper, write-up or talk), `problem` (an open question
 or a difficulty someone reports) or `note`. List every command you ran under `searched`, including the ones that
 failed. If nothing you found bears on the problem, keep no finds and say what you looked at in `notes`: an empty
-pass is a result.
+pass is a result, and it is accepted as it is. The same goes when you could not search at all: keep no finds and
+say why in `notes`. Never keep a weak find to have something to show.

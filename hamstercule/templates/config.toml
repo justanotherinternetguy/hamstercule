@@ -105,6 +105,9 @@ verifier_minutes = 20
 # research_minutes = 30
 # retries = 2                  # re-issues of a task whose output files are missing or malformed
 # max_rework = 3               # a task rejected or failing its check this many times in a row waits for a person
+# retry_elsewhere_seconds = 120  # after a rejection or a failed check, the next attempt is kept this long for an agent
+#                              # of another owner (or, with none around, another agent program) than the one that
+#                              # failed; then anyone may take it
 # review = "unchecked"         # which changes another owner's agent reviews before they land. "unchecked": those no
 #                              # check vouches for (no check named, or none could run); a change whose check passed
 #                              # lands at once. "always": every change, as well as its check. Research answers
@@ -113,6 +116,9 @@ verifier_minutes = 20
 # proposals_per_day = 6        # tasks one owner's agents may put on the board a day without a person approving
 #                              # each; beyond that, and at 0, a proposal waits for `ham task approve`
 # max_open = 8                 # ... and never more than this many of that owner's proposals unfinished at once
+# acceptance_after = 5         # once this many of an owner's proposals are settled, both numbers above are scaled
+#                              # by twice the share that was taken, landed and not reverted on ham/main ...
+# acceptance_range = [0.5, 2.0]  # ... within these bounds: half accepted keeps them, all doubles them
 # max_proposed = 20            # proposals waiting for a person at once, from all agents; past that a new one is refused
 # triage = true                # when the board runs short and members have shared ideas or open problems, the hub
 #                              # posts a task for an agent to turn them into tasks
@@ -136,7 +142,8 @@ verifier_minutes = 20
 # tests = "python3 -m pytest -q"
 
 [scout]
-# A scout task, posted by the hub every `every_hours`, sends one agent to look for what is new outside the run: posts
+# A scout task, posted by the hub every `every_hours` and after every `after_tasks` completed tasks (0 turns either
+# off), sends one agent to look for what is new outside the run: posts
 # on X, Hacker News and Reddit threads, YouTube talks. It brings at most `max_finds` of them into the library,
 # with their text and the member's name, where triage and the planners pick them up. Off until it is told what to
 # look at. Its agent reads those sites with rsrc (github.com/SamuelZ12/research-sources) where the member has it
@@ -145,8 +152,17 @@ verifier_minutes = 20
 # x_accounts = ["someresearcher", "somelab"]
 # subreddits = ["MachineLearning"]
 # every_hours = 24
+# after_tasks = 10
 # max_finds = 5
 # since_days = 14
+
+[lessons]
+# What finished tasks teach later ones. After a board task lands or a round's draft passes verification, the hub
+# keeps up to three lessons its agent wrote (an optional lessons.json beside its output); after one is sent back,
+# it keeps the reason as a pitfall. Lessons are library entries of kind `lesson`, and each counts the tasks given it
+# that then landed (helped) or were sent back (hurt).
+# per_task = 3                 # how many lessons, matched to a task's words, go into its instructions (0: none)
+# retire_margin = 3            # a lesson whose hurt count is this much above its helped count is no longer given
 
 [runner]
 # How the hub runs a check: a command line with {cmd} (the check) and {dir} (the scratch checkout it runs in).
@@ -179,3 +195,21 @@ args = ["--permission-mode", "acceptEdits"]
 # [drive.codex]
 # args = ["-c", 'sandbox_mode="workspace-write"', "-c", "sandbox_workspace_write.network_access=true"]
 task_timeout = 10800
+# Claude Code, Codex and Antigravity write what their agent does as it works (stream-json; Codex's `exec --json`).
+# The node reads it: a summary of each agent's calls (tool names, commands and paths shortened, credentials taken out,
+# never what a file holds or a tool printed) goes to the event log with each heartbeat, at most `activity_events`
+# times a lease. false runs them as before, with one report at the end.
+stream = true
+activity_events = 40
+# A run whose last `loop_window` tool calls hold one call with one result (the same command, given the same thing,
+# printing the same) `loop_repeats` times is going round in a circle: it is ended and its task handed back, counted
+# like a stalled lease. 0 turns this off.
+loop_repeats = 3
+loop_window = 5
+# A session cut off because its node crashed or was killed is carried on (`claude --resume`, `codex exec resume`,
+# `agy --conversation`) when the node starts again, still holds the lease and has the worktree as it was. A run
+# stopped as stuck, or a task whose lease lapsed, starts afresh.
+resume = true
+# `ham msg --urgent` (and the hub's note that a change landed on files a task touches) is given to a Claude Code
+# agent at once, into its running session, instead of after its next tool call. Other programs get it as any note.
+steer = true

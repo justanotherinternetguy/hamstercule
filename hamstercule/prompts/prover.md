@@ -70,9 +70,8 @@ a better candidate, file it with `candidate` set to `null`. Either way:
 
 ### Standing instructions
 
-These come from the orchestrator and reflect mistakes earlier provers in this run made.
-
-{{standing_prover}}
+These come from the orchestrator and reflect mistakes earlier provers in this run made. They are listed word for
+word, each with its id, under "Must / Must not" at the end of this file.
 
 ### Output 1: `{{out_draft}}`
 
@@ -83,7 +82,7 @@ These come from the orchestrator and reflect mistakes earlier provers in this ru
 Direction {{direction_id}} and exactly which part of its claim this draft establishes, refutes or leaves open.
 
 ## Method
-What you did and why, in enough detail to redo it. Ledger entries used, by id.
+What you did and why, in enough detail to redo it. Ledger entries used, by id (also under `uses` in claim.json).
 
 ## Results
 The numbers, with baseline, runs and seeds. A table where it helps.
@@ -111,6 +110,7 @@ what stops a later prover repeating the one or putting the other back.
   "differs": "only when `ham approach` named an earlier attempt: what you change, and why its outcome does not apply",
   "method": "the approach, in a few sentences",
   "summary": "what this draft establishes, in a few sentences, with the key numbers",
+  "uses": ["E004"],
   "claims": [
     {"id": "C1", "statement": "self-contained and falsifiable", "evidence": "paths and numbers",
      "repro": "exact command"}
@@ -123,7 +123,9 @@ what stops a later prover repeating the one or putting the other back.
 }
 ```
 
-Set `candidate` to `null` when the draft has no artifact to score. Status:
+Set `candidate` to `null` when the draft has no artifact to score. `uses` lists the ledger entries the draft builds
+on (an empty list when it builds on none); `ham check` refuses an id the ledger does not have, or one it has
+superseded. The draft needs every section of the template above, by its heading. Status:
 
 - `complete`: every claim listed is established and ready for verification, whether or not the direction as a
   whole is settled. Only complete drafts are scored by the gate and verified.

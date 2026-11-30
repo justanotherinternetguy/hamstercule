@@ -45,10 +45,15 @@ DEFAULTS = {
               "guarded": ["**/conftest.py", "**/pytest.ini", "**/tox.ini", "**/noxfile.py", "**/setup.cfg",
                           "**/jest.config.*", "**/vitest.config.*", "**/vitest.workspace.*", "**/.mocharc*",
                           ".github/workflows/**"],
-              "effort": {"easy": "medium", "hard": "high"}},
+              "effort": {"easy": "medium", "hard": "high"}, "retry_elsewhere_seconds": 120,
+              "acceptance_after": 5, "acceptance_range": [0.5, 2.0]},
     "runner": {"wrap": ""},
-    "scout": {"every_hours": 24, "topics": [], "x_accounts": [], "subreddits": [], "max_finds": 5, "since_days": 14},
-    "drive": {"claude": "claude", "args": ["--permission-mode", "acceptEdits"], "task_timeout": 10800},
+    "scout": {"every_hours": 24, "after_tasks": 10, "topics": [], "x_accounts": [], "subreddits": [], "max_finds": 5,
+              "since_days": 14},
+    "lessons": {"per_task": 3, "retire_margin": 3},
+    "drive": {"claude": "claude", "args": ["--permission-mode", "acceptEdits"], "task_timeout": 10800,
+              "stream": True, "loop_repeats": 3, "loop_window": 5, "resume": True, "steer": True,
+              "activity_events": 40},
 }
 
 

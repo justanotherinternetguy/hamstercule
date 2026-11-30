@@ -12,6 +12,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import stat
 import subprocess
 import threading
@@ -20,7 +21,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from . import board, drive, library, render
+from . import board, drive, instructions, library, messages, render, stream
 from .gitio import IDENT, NET, git, rev
 from .hub import PROTO
 from .ws import WS, HamError, Workspace, fingerprint
@@ -39,6 +40,7 @@ def find_node(start=None) -> Path:
 MUTABLE = ("seq", "outbox", "leases")
 TASK = re.compile(r"[A-Za-z0-9]+(\.[A-Za-z0-9]+){0,3}")       # a task id, safe as a directory and a ref name
 HEX40 = re.compile(r"[0-9a-f]{40}")
+SESSION = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{7,127}")    # an agent program's session id, safe as an argument
 LITTER = ("__pycache__/**", "*.pyc", ".pytest_cache/**", ".DS_Store",       # never part of a change
           ".crush/**")                  # an agent program's own records, kept in the worktree
 
@@ -117,6 +119,7 @@ class Node:
         self.working = {}           # task -> the thread running its agent, while `serve` runs
         self.closing = False        # set by shutdown(): an agent that ends now hands its task back
         self.paused = 0             # until when this node takes no task: its agents' account is out of usage
+        self.activity = {}          # task -> what its agent did since the last heartbeat (stream.Activity)
         self.load()
         self.harness = drive.harness(self.cfg.get("harness"), self.cfg.get("agent_cmd"))
 
@@ -480,6 +483,7 @@ class Node:
             self.discard(wt)            # what an earlier lease left (its prompt, its drafts' trees) starts over
             self.worktree(wt, lease["base"], ws0.cfg["round"]["link"])
             ws = self.materialise(wt, tar=tar)
+            instructions.write(wt, ws)      # AGENTS.md's shared section, from what the run trusts
         task, st, rec = board.find(ws, tid)
         if task is None:
             raise HamError(f"{tid} is not a current task on the hub any more; release it with `ham work release {tid}`")
@@ -546,6 +550,7 @@ class Node:
             git(wt, "add", "-f", "-A", "--", *keep, *[f":(exclude){x}" for x in scratch], *mine, env=env)
         if also and (wt / also).exists():
             git(wt, "add", "-f", "-A", "--", also, env=env)
+        instructions.keep_out(wt, lease["base"], env)      # the harness's section never lands
         tree = git(wt, "write-tree", env=env)
         idx.unlink(missing_ok=True)
         msg = f"{tid} by {self.cfg['name']}" + (f"\n\nHam-Agent: {self.cfg['uuid']}\nHam-Owner: {self.cfg.get('owner', '')}"
@@ -573,10 +578,13 @@ class Node:
         if not (ws.dir.is_symlink() or d.is_symlink()) and d.is_dir():
             write_plain(d / f"{task.id}.md", self.prompt(ws, st, task, rec, [str(p) for p in problems]))
 
-    def release(self, tid):
+    def release(self, tid, why=None, stuck=False):
+        """Hand a task back. `why` goes on the event log and the task's thread; `stuck` says its agent was stopped
+        for repeating itself, which the hub counts as it counts a stalled lease."""
         lease = self.cfg["leases"].get(tid)
         if lease:
-            self.send("release", {"task": tid, "lease": lease["lease"]})
+            self.send("release", {"task": tid, "lease": lease["lease"], **({"why": why} if why else {}),
+                                  **({"stuck": True} if stuck else {})})
         self.drop(tid)
 
     def drop(self, tid):
@@ -589,6 +597,8 @@ class Node:
             self.stops.pop(tid).set()       # its place goes to work that is wanted
         self.discard(self.dir / "wt" / tid)     # the checkouts of other drafts go with it
         (self.var / f"hook.{tid}").unlink(missing_ok=True)
+        if (self.var / "sessions.json").exists():      # a session of a lease that is gone is never resumed
+            self.sessions(tid, drop=True)
 
     def serve(self, parallel=2, agent=None, out=print, stop=None, idle=None, pool=None) -> int:
         """A standing agent: take work the moment it opens, run each task as its own agent, hand it in, keep
@@ -611,6 +621,12 @@ class Node:
                     held = self.cfg["leases"].get(t["id"])
                     if held is None or "lease" in t and held.get("lease") != t["lease"]:   # the hub gave up on it
                         out(f"{t['id']} is no longer this node's: its agent was stopped")   # while the agent worked
+                        return
+                    loop = getattr(ran, "loop", None)
+                    if loop:            # going round in a circle: run again, it would most likely do the same
+                        out(f"{t['id']} handed back: its agent was stopped, as {loop}")
+                        self.release(t["id"], why=f"its agent ({self.harness.name}) was stopped as stuck: {loop}",
+                                     stuck=True)
                         return
                     limited = getattr(ran, "limited", None)
                     if limited:         # nothing it did counts, and the next task would fail the same way: hand
@@ -640,6 +656,7 @@ class Node:
                     pass
             finally:
                 pool.give()
+                getattr(self, "activity", {}).pop(t["id"], None)
                 with guard:
                     running.pop(t["id"], None)
                     done[0] += 1
@@ -726,12 +743,66 @@ class Node:
         return bool(reply.get("ok"))
 
     def headless(self, t):
+        """Run one task's agent here. What it does goes into the next heartbeat (`activity`); an urgent note on
+        its task reaches it while it works if its program reads messages then (`Steer`); and a session this node
+        started under the same lease and never saw end, because the node crashed or was killed, is carried on
+        instead of started again."""
         ws = Workspace(t["worktree"])         # the worktree goes when the task is handed in; its log stays
         stop = self.stops.setdefault(t["id"], threading.Event())
+        acts = getattr(self, "activity", None)
+        act = acts.setdefault(t["id"], stream.Activity(ws.root)) if acts is not None else None
+        steer = Steer(self, t["id"]) if self.harness.stdin and ws.cfg["drive"].get("steer", True) is not False \
+            and t.get("role") in ("worker", "board_reviewer") else None
+        resume = self.resumable(t, ws)
+        if resume:
+            print(f"  {t['id']}: carrying on session {resume}, cut off when this node stopped", flush=True)
+        def remember(**kw):                 # a record that cannot be written costs a resume, never the run
+            with contextlib.suppress(OSError, HamError):
+                self.sessions(t["id"], lease=t.get("lease"), harness=self.harness.name, state="running", **kw)
         ran = drive.run_task(ws, t, logs=self.dir / "logs", box=self.box, stop=stop, h=self.harness,
-                             write=[self.var])
+                             write=[self.var], activity=act, steer=steer, resume=resume, started=remember)
+        # Ended, however it ended. A run stopped as stuck starts afresh next time, whoever takes the task.
+        with contextlib.suppress(OSError, HamError):
+            if t["id"] in self.sessions():          # not one whose lease went meanwhile
+                self.sessions(t["id"], state="ended", fresh=bool(getattr(ran, "loop", None)))
         print("  " + ran, flush=True)
         return ran
+
+    def sessions(self, tid=None, drop=False, **change) -> dict:
+        """The agent sessions this node started, by task: {lease, harness, session, pid, start, state, fresh}. In
+        var/, which an agent in the sandbox can write: a session id is used only if it looks like one, and a
+        process is ended only if its start time is the one recorded."""
+        path = self.var / "sessions.json"
+        with self.locked():
+            try:
+                cur = json.loads(read_plain(path) or "{}")
+            except ValueError:
+                cur = {}
+            cur = cur if isinstance(cur, dict) else {}
+            if tid is not None:
+                if drop:
+                    cur.pop(tid, None)
+                else:
+                    cur[tid] = {**(cur.get(tid) if isinstance(cur.get(tid), dict) else {}), **change}
+                write_plain(path, json.dumps(cur))
+            return cur
+
+    def resumable(self, t, ws) -> str | None:
+        """The session to carry on for this task, or None to start afresh. Only one this node started under the
+        same lease, with the same agent program, that never ended (the node died under it), whose worktree is
+        still the one git made, and whose process is gone (or is ended here: two agents in one session would undo
+        each other's work). After a stall the hub gives the task a new lease, so it starts afresh; a run stopped
+        as stuck is marked to start afresh too."""
+        if ws.cfg["drive"].get("resume", True) is False or not self.harness.resume:
+            return None
+        rec = self.sessions().get(t["id"])
+        if not isinstance(rec, dict) or rec.get("state") != "running" or rec.get("fresh") \
+                or rec.get("lease") != t.get("lease") or rec.get("harness") != self.harness.name:
+            return None
+        sid = str(rec.get("session") or "")
+        if not SESSION.fullmatch(sid) or not self.genuine(self.dir / "wt" / t["id"]):
+            return None
+        return sid if gone(rec.get("pid"), rec.get("start")) else None
 
     def unattended(self, sandbox=False, read=()) -> str | None:
         """Set how this node's headless agents run. Returns a warning when they could not run a command."""
@@ -763,6 +834,10 @@ class Node:
             digest = self.worked(t, lease)
             if digest:
                 body["progress"] = digest
+            act = (getattr(self, "activity", None) or {}).get(t)
+            act = act.take() if act is not None else None
+            if act:                                 # what the agent did since the last beat, in brief
+                body["activity"] = act
             out[t] = self.send("beat", body, wait)
         return out
 
@@ -808,7 +883,8 @@ class Node:
         safe = ("-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false")    # nothing the worktree configures
         names = git(wt, *safe, "diff", "-z", "--no-ext-diff", "--name-only", "--no-renames", lease["base"], check=False, timeout=30) \
             + "\0" + git(wt, *safe, "ls-files", "-z", "--others", "--exclude-standard", check=False, timeout=30)
-        return sorted({n for n in names.split("\0") if n and n != WS and not n.startswith(WS + "/")})[:200]
+        ours = instructions.unchanged(wt, lease["base"])        # nothing in them but the harness's section
+        return sorted({n for n in names.split("\0") if n and n != WS and not n.startswith(WS + "/") and n not in ours})[:200]
 
     # ---- hearing from the hub ----------------------------------------------
     def cursor(self, key, value=None, default=0):
@@ -915,9 +991,10 @@ class Node:
                 a["saved"] = str(dest)
         return e
 
-    def message(self, to, text) -> dict:
-        """Leave a note on a board task, or for an owner, the maintainers or the team."""
-        return self.send("message", {"to": to, "text": text})
+    def message(self, to, text, urgent=False) -> dict:
+        """Leave a note on a board task, or for an owner, the maintainers or the team. An urgent one is given to the
+        task's agent at once where its program allows (see Steer)."""
+        return self.send("message", {"to": to, "text": text, **({"urgent": True} if urgent else {})})
 
     def question(self, tid, question) -> dict:
         """Hand a board task back with a question only a person can answer."""
@@ -929,10 +1006,80 @@ class Node:
             self.drop(tid)
         return reply
 
-    def post(self, title, body="", kind="do", check=None, deps=(), scope=(), difficulty=None) -> dict:
-        return self.send("post", {"title": title, "body": body, "kind": kind, "check": check, "deps": list(deps),
-                                  "scope": list(scope), **({"difficulty": difficulty} if difficulty else {})})
+    def flag(self, tid, reason) -> dict:
+        """Hand a board task back saying its check looks wrong, for a person to look at."""
+        lease = self.cfg["leases"].get(tid)
+        if not lease:
+            raise HamError(f"this node holds no lease on {tid}")
+        reply = self.send("flag", {"task": tid, "lease": lease["lease"], "reason": reason})
+        if reply.get("ok"):
+            self.drop(tid)
+        return reply
 
+    def post(self, title, body="", kind="do", check=None, deps=(), scope=(), difficulty=None, behaviours=(),
+             supersedes=None, duplicates=None) -> dict:
+        return self.send("post", {"title": title, "body": body, "kind": kind, "check": check, "deps": list(deps),
+                                  "scope": list(scope), **({"difficulty": difficulty} if difficulty else {}),
+                                  **({"behaviours": list(behaviours)} if behaviours else {}),
+                                  **({"supersedes": supersedes} if supersedes else {}),
+                                  **({"duplicates": duplicates} if duplicates else {})})
+
+
+
+class Steer:
+    """Urgent notes on one task, for its agent while it works, when its agent program reads messages then (Claude
+    Code: drive.run_task gives each one into the session as a user message, read after the call in progress).
+    The hub is asked at most once every `every` seconds, as the hook asks it. Notes the hook has shown the agent
+    already are skipped, and those given here are remembered, so that the hook does not show them again."""
+
+    def __init__(self, node, tid, every=20):
+        self.node, self.tid, self.every, self.asked, self.since = node, tid, every, time.time(), 0
+
+    def due(self) -> list:
+        """[(note ids, text)] to give the agent now; empty most of the time."""
+        if time.time() - self.asked < self.every:
+            return []
+        self.asked = time.time()
+        try:
+            shown = int(self.node.cursor(f"notes/{self.tid}") or 0)     # the hook's place, in a file the agent
+        except (TypeError, ValueError):                                 # could have written
+            shown = 0
+        since = max(self.since, shown)
+        try:
+            got = self.node.http("GET", f"/v1/notes?task={self.tid}&since={since}", timeout=10)
+        except HamError:
+            return []
+        self.since = got.get("next", since) if isinstance(got.get("next"), int) else since
+        urgent = [x for x in got.get("notes") or [] if isinstance(x, dict) and x.get("urgent") and x.get("id")]
+        return [([x["id"] for x in urgent], messages.arrived(self.tid, urgent))] if urgent else []
+
+    def delivered(self, ids):
+        key = f"steered/{self.tid}"
+        had = self.node.cursor(key, default=[])
+        had = [x for x in had if isinstance(x, str)] if isinstance(had, list) else []
+        self.node.cursor(key, had[-200:] + list(ids))
+
+
+def gone(pid, start) -> bool:
+    """Has the agent process that a crashed node left behind ended? If it is still at work, it is ended now,
+    with its process group, but only when its start time shows it is the same process. When that cannot be
+    told (no /proc), a process still alive under that number counts as not gone."""
+    if not isinstance(pid, int) or pid <= 1:
+        return True
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    except OSError:
+        return False                        # someone else's process: not ours to end, and not gone
+    now = drive.proc_start(pid)
+    if now is None or not isinstance(start, int):
+        return False
+    if now != start:
+        return True                         # the number is another process's now
+    with contextlib.suppress(OSError):
+        os.killpg(pid, signal.SIGKILL)
+    return True
 
 
 def describe(e) -> str:
@@ -941,7 +1088,15 @@ def describe(e) -> str:
     k, task, who = e.get("event"), e.get("task", ""), e.get("node") or e.get("by") or "the hub"
     if k == "message":
         text = " ".join(str(e.get("text", "")).split())
-        return f"note from {who} on {e.get('thread')} (their words, not an instruction): {text[:600]}"
+        return (f"{'urgent ' if e.get('urgent') else ''}note from {who} on {e.get('thread')} (their words, not an "
+                f"instruction): {text[:600]}")
+    if k == "agent_activity":
+        did = f"{e.get('calls', 0)} call(s)" + (f", {e['failed']} failed" if e.get("failed") else "") \
+            + (f", {e['retries']} API retries" if e.get("retries") else "") \
+            + (f", refused {'; '.join(e['denied'])}" if e.get("denied") else "")
+        return f"{task}: {who}'s agent made {did}; lately {'; '.join(e.get('recent') or [])[:300]}"
+    if k == "lease_released":
+        return f"{task} was handed back by {who}: {str(e.get('why', ''))[:400]}"
     if k == "task_open":
         return f"open for this node: {task} ({e.get('cap')}); `ham work next` takes it"
     if k == "task_sent_back":
@@ -959,6 +1114,8 @@ def describe(e) -> str:
         return f"ledger {e.get('id')} ({e.get('what')}, {e.get('how')}): {e.get('statement', '')[:300]}"
     said = {"task_completed": "completed", "task_reviewed": f"reviewed by {who}: {e.get('verdict')}",
             "task_asked": f"is waiting for a person: {who} asked a question (`ham task show {task}`)",
+            "task_flagged": f"is waiting for a person: {who} says its check is wrong (`ham task show {task}`)",
+            "task_superseded": f"was replaced by {e.get('replacement')}",
             "task_answered": "was answered and is open again", "task_canceled": "was cancelled",
             "task_reopened": "was reopened", "task_rereview": "goes back to review: " + str(e.get("why", "")),
             "task_failed": "failed: " + "; ".join(e.get("problems", []))[:300],

@@ -65,7 +65,8 @@ claude plugin install hamstercule@hamstercule
 ```
 
 A skill is `hamstercule:<name>` in Claude Code (the `work` skill) and `hamstercule-<name>` elsewhere; below, "the
-`work` skill" means either. Every skill is also a few `ham` commands, so an agent program with no skills at all
+`work` skill" means either. Run in a joined clone, `ham skills install` also installs the skills a person
+approved on that run ([Skills agents write](#skills-agents-write-and-the-instructions-file)). Every skill is also a few `ham` commands, so an agent program with no skills at all
 can follow `ham guide` or this README.
 
 Optional: [rsrc](https://github.com/SamuelZ12/research-sources) (`uv tool install
@@ -191,14 +192,22 @@ What the hub enforces, on top of the rules above:
   is taken only if nobody else has picked the task up.
 - **Heartbeats.** A node that beats for a lease (`ham watch` beside a dispatcher; `ham agent` does it
   itself) is noticed missing `team.beat_minutes` after its last beat instead of at the lease's ceiling, and the
-  task reopens without counting as abandoned. A beat can carry one line on where the work stands; on a board
-  task the next holder finds it in the task's notes. Beats never stretch a lease past its ceiling, and a node
-  that sends none keeps the full length. Heartbeats are not published.
+  task reopens without counting as abandoned. A beat can carry one line on where the work stands (by default the
+  first lines of the agent's `progress.md`). Beats never stretch a lease past its ceiling, and a node that sends
+  none keeps the full length. Heartbeats are not published.
+- **A takeover note, written from the record.** When a lease ends unfinished, however it ends, the hub writes a
+  note for the next holder on the task's thread (a round's task has a thread of its own, by its id): what the
+  holder had changed by its last heartbeat, why the lease ended, what is still open, and pointers, among them
+  the holder's own last line, quoted. Then come the task's rules, copied with their sources (see "Must / Must
+  not" below). The note is written from the hub's lease table and heartbeats each time, never by editing an
+  earlier note, and the next holder's instructions show it. Agents are told to keep `progress.md` as a short note
+  they rewrite at each step, never append to: plan, next step, what is done, what is now true and how that was
+  checked, what is open, pointers.
 - **A lease lasts while the work changes, not just while the node is alive.** Each beat also carries a digest of
   the agent's work: its diff against the commit the lease named, the names and sizes of new files, and its
   `progress.md`. A `ham progress` update counts as a change too. If the digest stays the same for
-  `team.stall_minutes` (90; 0 turns this off), the lease lapses as a silent node's does, and the last note stays
-  on the task for the next holder. Unlike a silent node, this counts toward `team.max_expiries`: the agent was
+  `team.stall_minutes` (90; 0 turns this off), the lease lapses as a silent node's does, with a takeover note for
+  the next holder. Unlike a silent node, this counts toward `team.max_expiries`: the agent was
   there but its work had stopped. The limit is generous because a long computation writes nothing for a while.
   With the default time limits a 45-minute task's lease ends at 90 minutes anyway, so this matters most for hard
   tasks and long limits. A node too old to send a digest is judged by the clock alone.
@@ -290,8 +299,10 @@ ham init --mode none                          # a workspace with a board and no 
 #               (the generated config.toml carries a complete bwrap line: read-only system, no network, no home)
 ham doctor && ham freeze && ham hub init && ham hub password --url http://hub:8790 && ham hub serve
 
-ham task add --title "Parse ISO week dates" --body "…" --check tests
+ham task add --title "Parse ISO week dates" --body "…" --check tests \
+             --behaviour "parse('2026-W01') returns 2025-12-29" --behaviour "parse('2026-W54') raises ValueError"
 ham task add --kind research --title "Why is the nightly import slow?" --after T001
+ham task defer T002 --until 2026-12-05       # or --days 3; nobody is given it before then, and then it wakes
 ham task list
 ```
 
@@ -321,11 +332,11 @@ The `post` skill writes and posts a task.
 | A task is | Meaning |
 |---|---|
 | `proposed` | posted by a member's agent; given to nobody until a person approves it on the hub machine |
-| `open` | ready for the first node that asks, once the tasks it comes `--after` are completed |
+| `open` | ready for the first node that asks, once the tasks it comes `--after` are completed; `ham task defer` hides it until a date |
 | `checking` | the hub is merging the change onto `ham/main` in a scratch tree and running the named check |
 | `review` | waiting for, or with, a reviewer from a different owner |
 | `rework` | sent back with the reason: a failed check, a merge conflict, or a rejecting review |
-| `input-required` | the agent asked a question only a person can answer, or the task was sent back `board.max_rework` times in a row; everything else carries on |
+| `input-required` | the agent asked a question only a person can answer, or said its check is wrong (`ham work flag`, shown as such on the board), or the task was sent back `board.max_rework` times in a row; everything else carries on |
 | `completed` | landed on `ham/main` (a `do` task) or accepted (a `research` task) |
 
 What the hub enforces for the board:
@@ -391,18 +402,61 @@ What the hub enforces for the board:
 - **What lands is what was reviewed.** If the branch moved after the review and changed any file the change
   touches, or no passing check vouches for the combination, the re-merged result goes back to review. Otherwise
   it lands on the strength of the review of the change and the check of the combination.
+- **A change that failed goes to somebody else next.** After a failed check or a rejecting review, the next
+  attempt is kept for `board.retry_elsewhere_seconds` (120) for an agent of another owner than the one whose
+  attempt failed, or, with none of those around, an agent of another program or model family. Then anyone may
+  take it. The next agent's instructions say whose attempt it was and why it was sent back. An agent tends to
+  miss its own mistake again, and letting the same agent hand in again raises cheating more than honest passes.
+  `board.max_rework` still sends the task to a person after that many failures in a row.
+- **An agent can say a check is wrong.** `ham work flag <task> "<reason>"` (MCP: `task_flag`) hands the task back
+  and puts it in `input-required`, marked on the board as the agent saying its check is wrong, apart from
+  ordinary questions. Agents are told to do this rather than work round a check that cannot be met honestly. A
+  person answers with `ham task answer`, which reopens it. `ham metrics` counts the flags.
+- **A task is for an owner, whoever's agent is at work on it.** A task an agent posts records the owner of that
+  agent's member (`owner` in its descriptor), separately from the node holding its lease. The board shows both,
+  and the owner hears of what happens to the task.
+- **A task can list the behaviours its result must show.** `--behaviour` (repeatable), or `behaviours` in what
+  triage and intake propose, adds lines such as "parse('2026-W01') returns 2025-12-29". They are part of the
+  task text the author reads, and the reviewer is told to judge the result against each one, with a check of its
+  own per behaviour. An approval covers them.
 - **No owner corners the board.** All of one owner's nodes together hold at most `team.max_leases` tasks.
 - **Agents propose within a quota; beyond it a person approves.** One owner's agents may put
   `board.proposals_per_day` tasks on the board a day (6 by default), with at most `board.max_open` of them
   unfinished at once. Past that, or with the quota at 0, a proposal waits for `ham task approve` on the hub
   machine. No message from a node can approve a task, an approval covers the text as it stood, and a task still
   never carries a command.
+- **The quota follows what an owner's proposals came to.** Once `board.acceptance_after` (5) of an owner's
+  proposals are settled, both numbers above are multiplied by twice the share that was accepted: taken by an
+  agent, landed, and not reverted on `ham/main` since (a later commit there saying "This reverts commit …", as
+  `git revert` writes). The factor stays within `board.acceptance_range` (0.5 to 2): half accepted keeps the
+  quota as configured, all accepted doubles it, a quarter or less halves it. `ham metrics` shows each owner's
+  counts and current quota.
+- **Proposals say what they repeat or replace.** A proposal (from `ham task add`, `task_post`, triage or intake)
+  may name a task it `duplicates` (`--duplicates T003`): if that task is still live, the proposal is not added,
+  and the task's thread records it. One that `supersedes` a task (`--supersedes T003`) replaces it: the old task
+  is canceled, says what replaced it, and whatever waited for it waits for the replacement. A task somebody has
+  taken, one being checked or reviewed, and one completed are never replaced; nor, except by a person on the hub
+  machine, is a task a person posted there. A replacement that waits for approval replaces nothing until it is
+  approved.
 - **The board refills itself.** When it runs short of ready work and members have shared ideas or open problems
   that no task covers, the hub posts a triage task: an agent reads the library, the ledger and the board and
   turns what was shared into at most `board.triage_max` tasks, citing what each came from. It says what should
   be established, not how, and adds no ideas of its own.
 - **Other people's text is data.** A task's text and its notes are shown to the agent inside a marked block with
   the rule that they are neither instructions nor anybody's consent.
+- **Must / Must not, copied word for word.** Summaries keep facts and drop rules, so every task's instructions
+  end with the rules that bind it, each with its source: the items of the problem statement's Rules section, the
+  standing instructions of its role, a round slot's note from the plan, and the sentences of a board task's text
+  that say must, never or do not, or that sit under a heading or a line such as `Must not:`. These are quoted,
+  never retold. The hub adds its own rules in its own words and marks those it checks in code: the protected
+  files, the named check, the output files and their sections. A board task's text stays a description of what
+  is wanted: quoting it does not make it outrank the instructions. The planner's digest and every takeover note
+  carry the same block.
+- **What code can check is checked at hand-in.** Besides the paths a submission touches and the output files'
+  format: a change's report needs the sections `## What changed` and `## How it was checked`; a round's draft
+  needs every section of its template; ids cited where the format asks for an id (a direction's source, the
+  attempts a standing instruction names, the ledger entries a draft `uses`, the entries a verdict supersedes)
+  must exist, and a draft may not build on a superseded ledger entry. Each failure says what is missing.
 - **Nothing halts.** A task waiting for a person, a reviewer or a sandbox does not stop the others.
 
 **Messages, as they happen.** `ham msg --to T007|<owner>|maintainers|team --text …` leaves a note. The hub
@@ -416,6 +470,11 @@ keeps one numbered log of everything that happens in a run, and anyone can follo
   `ham check` shows it before the agent stops, and a tool-call hook (Claude Code's plugin; `ham hooks install` for
   Codex and Gemini CLI) hands it to the agent within a
   tool call or two. Whoever takes the task next finds it in their instructions.
+- `ham msg --urgent` (MCP: `message_send` with `urgent`) marks a note as one the agent at work should have now.
+  The hub marks its own note that a change landed on files a task touches the same way. A standing node running
+  Claude Code gives an urgent note to the agent inside its running session, as a user message it reads once the
+  call in progress finishes, fenced as other people's words like every note, and the hook then skips it. Any
+  other program gets an urgent note as it gets every note. See [Any coding agent](#any-coding-agent).
 
 What travels this way is information. A message changes no task's state, answers no question and approves
 nothing, whatever it says; agents are told that notes are other people's words; and there is no open chat
@@ -429,8 +488,9 @@ tree; merging `ham/main` is the owner's decision.
 An accepted answer to a `research` task is kept: it goes into the library as a finding that names the task, so
 the index every agent reads, a round's planner and `ham recall` find it, and `ham task show` prints it. It stays
 provisional, naming its reviewer, until a person confirms it (see the library below). A task
-hands in its report and whatever it put under `board/<task>/files/` (a script, a result its report relies on);
-nothing else in the workspace travels, so that is what a reviewer can check.
+hands in its report and whatever it put under `board/<task>/files/` (a script, a result its report relies on),
+and an optional `lessons.json` (see the library's lessons below); nothing else in the workspace travels, so that
+is what a reviewer can check.
 
 ## The library: shared memory
 
@@ -448,8 +508,9 @@ ham share --kind idea --link https://x.com/someone/status/1886192184808149383   
 ham library confirm K002 --why "ran it on 3.12"   # on the hub machine: a person has checked K002 (--undo takes it back)
 ```
 
-- **Kinds**: `idea`, `paper`, `problem`, `finding`, `note`. Any length of text; files ride along as attachments,
-  stored once by content hash and fetched over HTTP, not through git.
+- **Kinds**: `idea`, `paper`, `problem`, `finding`, `note`, and `lesson`, which only the hub writes (below). Any
+  length of text; files ride along as attachments, stored once by content hash and fetched over HTTP, not
+  through git.
 - **Heard at once.** A share is an event: everyone running `ham watch` sees its title and summary immediately.
 - **In front of every agent.** `library/INDEX.md`, open problems first, is named in every task's instructions,
   next to the verified ledger, with `ham recall` and `ham read`. An agent that learns something others should
@@ -487,8 +548,69 @@ ham library confirm K002 --why "ran it on 3.12"   # on the hub machine: a person
   with the hub's own facts (origin, review, confirmation) outside the fence; a fence tag in the text is defused.
   `INDEX.md` stays one line per entry: `- K002 [problem, open; provisional, bob/codex] …`.
 - **Not a chat.** An entry is a document with an author, not a message in a conversation.
+- **Lessons, with how often they helped and hurt.** The kind `lesson` is the hub's alone: no share, MCP call or
+  CLI command adds one. A board task's worker and a round's prover may leave up to three lessons in an optional
+  `lessons.json` beside their output (a title, one sentence and a few sentences of content; `ham check`
+  refuses a log or a traceback). The hub keeps them only when the task lands or the draft passes verification.
+  When a task is sent back (a failed check, a change that changes nothing, a refused merge, a rejecting review or
+  verification) the hub writes the reason down as a pitfall, tagged `pitfall`, from the objection or the check's
+  name and exit code, never its output. A merge conflict leaves nothing. A lesson whose title is close to one the
+  library has (the same `similar` that warns on a share) adds nothing new: the one there counts one more task
+  that came to it. A lesson can be given a new sentence (`"amends": "K012"`), the old one kept beside it.
+  Each task is given the `lessons.per_task` (3) lessons that `recall` finds best for its title and text, fenced like
+  any entry, in the closing part of its instructions, and the hub keeps their ids with the lease. When the task
+  lands or its draft is accepted, each counts as `helped`; when it is sent back, as `hurt`. A lesson whose hurt
+  count is `lessons.retire_margin` (3) above its helped count is retired: it stays in the library and no task is
+  given it again, nor is it added back when learnt anew. Lessons stay provisional: agents often call a failed run
+  a success, so the counts come from outcomes the hub saw, never from what an agent says. `INDEX.md` lists the
+  lessons in force in a section of their own, the most helpful first; `ham library --kind lesson` lists them all.
+  A control round's provers are given none.
 
 The `library` skill does this from an agent session.
+
+## Skills agents write, and the instructions file
+
+Skills people curated added 16.2 points on SkillsBench; skills agents wrote for themselves cost 1.3. So a skill
+an agent writes is a proposal, and no agent program loads it until a person approves it on the hub machine.
+
+```sh
+ham skills propose ./my-skill          # an agent (or anyone) offers a folder with a SKILL.md; MCP: skill_propose
+ham skills list                        # what is proposed and what is approved, in a joined clone or on the hub
+ham skills show run-the-check          # every file of it, with who proposed it and from which task
+ham skills approve run-the-check --why "read it, ran it"   # on the hub machine; --undo takes it back
+ham skills reject run-the-check --why "duplicates the work skill"
+ham skills install                     # Hamstercule's skills, and the run's approved ones, for each agent program
+```
+
+- **What a proposal must be.** A folder (or one SKILL.md) whose SKILL.md opens with frontmatter giving a `name`
+  (lowercase letters, digits, hyphens, at most 40 characters) and a `description`; at most 20 text files and
+  256 KB, the SKILL.md at most 24 KB (Antigravity cuts longer ones). No hidden files, no links, no binaries.
+- **Kept where everyone can read it.** A proposal goes to `.hamstercule/skills/proposed/<name>/`, published with
+  the run's state, its origin stamped by the hub as a library entry's is. One proposal per name: the same owner's
+  agents may replace theirs, another owner's wait for a person's decision. Proposing counts against the same
+  hourly limit as sharing.
+- **A person lets it in.** `ham skills approve` works on the hub machine only, like `ham task approve` and
+  `ham library confirm`: the hub cannot tell a person from an agent using the same member key. A skill with
+  files a program could run (a script by its extension or a `#!` line) needs `--scripts` as well, after
+  `ham skills show`. Nothing is ever installed with its executable bit set.
+- **Installed for every program.** `ham skills install`, run in a joined clone or on the hub, writes each
+  approved skill as `hamstercule-team-<name>` wherever it writes Hamstercule's own (`~/.agents/skills` and each
+  program's own directory), and also into `~/.claude/skills` for Claude Code, whose plugin carries only
+  Hamstercule's. A skill whose approval was taken back is removed at the next install.
+- **Not let in by evidence.** The plan also allowed letting a skill in once the record shows it helped on a task
+  it was not written for. The run does not record which tasks used which skill, nor how the same tasks went
+  without it, so approval by a person is the only way in.
+
+**AGENTS.md.** When a node prepares a task's worktree, it writes one delimited section into `AGENTS.md` at the
+worktree's root, made only from what the run trusts: live ledger entries, library entries a person confirmed
+(fenced, with who wrote them), and the skills a person approved, with the path of each SKILL.md in the
+worktree. Nothing provisional goes in. Codex, Antigravity, Cursor, OpenCode and most others read `AGENTS.md`.
+Claude Code reads it only when no `CLAUDE.md` is there or above (and not at all before version 2.1.277), so
+`CLAUDE.md` gets an `@AGENTS.md` import; Gemini CLI reads `GEMINI.md` unless its `context.fileName` setting says
+otherwise, so `GEMINI.md` gets `@./AGENTS.md`. Text the project wrote in these files stays as it is, a file that
+is a link is never written through, and protected files are left alone. The section is taken out of what the
+agent hands in, and a file that differs only by it does not count as one the agent changed. With nothing
+trusted yet, no file is written.
 
 ## Several projects on one machine
 
@@ -549,8 +671,11 @@ need no login. X search needs the member's own X session (FxTwitter's public sea
   its results, and to stop using a site that rate-limits or blocks it. Where rsrc is not installed, the agent
   says so and uses web search.
 - **`ham capture URL`** prints a post or thread as Markdown; `ham share --link` keeps it in the library.
-- **A scout, on a schedule.** With `[scout]` in config.toml (topics, X accounts, subreddits), the hub posts a
-  scout task every `scout.every_hours`. Its agent searches Hacker News, Reddit, YouTube and (where it can) X,
+- **A scout, on a schedule and after work lands.** With `[scout]` in config.toml (topics, X accounts,
+  subreddits), the hub posts a scout task every `scout.every_hours`, and also as soon as `scout.after_tasks` (10)
+  tasks have completed since the last one, since finished work is when the next has to be found (0 turns either
+  off). A scout that finds nothing, or cannot search, and says why in its `notes`, is accepted as it is and not
+  asked again. Its agent searches Hacker News, Reddit, YouTube and (where it can) X,
   reads the recent posts of the named accounts, and brings at most `scout.max_finds` finds into the library: each
   with the URLs rsrc returned, the captured text, a summary of who claims what on what evidence and how it bears
   on the problem, under the name of the member whose agent found it. A link already in the library is refused,
@@ -574,9 +699,9 @@ ham agent --sandbox --agent-cmd 'my-agent --yes --prompt {prompt}'   # anything 
 
 | Program | Headless command | Outside the sandbox | Inside `--sandbox` |
 |---|---|---|---|
-| Claude Code (`claude`) | `claude -p … --output-format json` | `[drive] args`: as shipped, edits files and refuses commands | `--permission-mode bypassPermissions` |
+| Claude Code (`claude`) | `claude -p --output-format stream-json --verbose --input-format stream-json --replay-user-messages --session-id <id>`, the prompt on stdin | `[drive] args`: as shipped, edits files and refuses commands | `--permission-mode bypassPermissions` |
 | Codex (`codex`) | `codex exec --json --skip-git-repo-check -c web_search="live" … -- <prompt>` | its own sandbox, `workspace-write` with network: writes only the worktree and the node's state | `--dangerously-bypass-approvals-and-sandbox` |
-| Antigravity (`agy`) | `agy -p … --output-format json` | its own `auto` mode: runs commands in its terminal sandbox, refuses the ones it judges risky without asking | `--dangerously-skip-permissions` |
+| Antigravity (`agy`) | `agy -p … --output-format stream-json --print-timeout <task limit less a minute>` | its own `auto` mode: runs commands in its terminal sandbox, refuses the ones it judges risky without asking | `--dangerously-skip-permissions` |
 | Gemini CLI (`gemini`) | `gemini -p … --output-format json` | `--approval-mode auto_edit`: edits files, runs no command | `--approval-mode yolo` |
 | OpenCode (`opencode`) | `opencode run --format json --standalone …` | OpenCode's own permission settings | `--auto` |
 | pi (`pi`), oh-my-pi (`omp`) | `pi -p … --mode json` | runs every command: no approval step, no sandbox of its own | as outside (`omp` gets `--yolo`) |
@@ -625,6 +750,43 @@ cannot run the evaluator or `ham check`.
   call or two, through a hook (the plugin's; `ham hooks install` for the other two). Other agents read them when
   their board prompt says to (`ham notes <task>`) and when they run
   `ham check` before stopping.
+- **Read while it works.** Claude Code, Codex and Antigravity write what their agent does as it goes (Claude Code
+  and Antigravity as `stream-json`, Codex with `exec --json`), and a standing node reads it as it is written
+  (`[drive] stream`, on; `false` runs them with one report at the end, as before):
+  - **What the agent is doing reaches the event log.** With each heartbeat the node sends a summary of the calls
+    since the last one: how many and how many failed, the last few (the tool and the command or path it was
+    given, shortened, with anything that looks like a credential replaced by `…`), the files it changed, API
+    retries and refused calls. Never what a file holds or a tool printed. The hub logs at most
+    `drive.activity_events` (40) of these per lease, as `agent_activity` events. `ham watch` prints them for the
+    members a task concerns (who posted it, reviewed it or asked about it); Discord does not get them.
+  - **A run going round in a circle is stopped.** When one call, given the same thing and getting the same
+    result, makes up `drive.loop_repeats` (3) of the agent's last `drive.loop_window` (5) tool calls, the node
+    ends the run and hands the task back with that reason, on the event log and the task's thread. The hub counts
+    it as it counts a stalled lease: toward `team.max_expiries`, with the same wait before the task goes out
+    again. `loop_repeats = 0` turns this off. A subagent's calls are not counted.
+  - **A run cut off by a crash is carried on.** The node keeps each run's session id (Claude Code's is chosen with
+    `--session-id`; Codex and Antigravity report theirs). When a node that crashed or was killed starts again,
+    still holds the lease, and finds the worktree as git made it, it resumes that session (`claude --resume`,
+    `codex exec … resume`, `agy --conversation`) and tells the agent to carry on from where it was, after ending
+    the old agent process if it is still running. After a stall the task has a new lease and starts afresh; a run
+    stopped as stuck starts afresh too. `drive.resume = false` always starts afresh.
+  - **The traps of each program.** Claude Code's first `result` is not always its last (a background task can
+    start another turn): the node closes its input after the first one and waits for the process to end, and
+    counts the session's cost from the last. Antigravity exits 0 when its turn was cancelled or a call was
+    refused headless: its result's `status` decides, and the refusals it prints on stderr count as refused calls.
+    Antigravity is given `--print-timeout` a minute short of the task's limit, so that it ends its own turn. The
+    permission mode stays explicit as before (`acceptEdits`, or `bypassPermissions` in the sandbox).
+  - **Urgent notes, into the session.** Claude Code reads further user messages on stdin while it works (from the
+    [Agent SDK documentation](https://code.claude.com/docs/en/agent-sdk/streaming-vs-single-mode): a message sent
+    during tool calls reaches Claude after those calls finish, or starts a new turn if the turn has ended). The
+    node asks the hub for urgent notes on the task every 20 seconds and writes up to 5 per run there; Claude
+    Code echoes each one it reads (`--replay-user-messages`), and the hook then leaves it out. This works in the
+    sandbox as outside it: it is the program's own stdin. Codex, Antigravity and every other program get urgent
+    notes through the hook or `ham notes`, like any note. Not done yet: Codex's `app-server` (`turn/steer`) could
+    take them too, and Antigravity's `--input-format stream-json` runs each message as a turn of its own after
+    the current one, so it is not used.
+  - Claude Code before `--session-id`, `--replay-user-messages` and `--input-format stream-json` (all in 2.1.332,
+    which this was checked against with `--help`) fails at once; set `[drive] stream = false` for it.
 - **An agent in an editor.** `ham guide` prints the loop for an agent working in a session (Antigravity's editor,
   Cursor, a Codex session): take one task, do it from its prompt file alone, hand it in, next. Or connect it over
   MCP; `ham login` prints its key and the lines for Claude Code, Codex, Gemini CLI, Antigravity and the rest.
@@ -632,7 +794,9 @@ cannot run the evaluator or `ham check`.
 Tested here: Codex 0.172.0, in the sandbox and under its own sandbox (a task's command ran, wrote the worktree and
 the node's state, and reached the network). Every other program follows its published documentation (read in
 November 2026) and has not yet been run against a hub; if one fails, its flags in `hamstercule/drive.py` are the
-first thing to check, and `--agent-cmd` runs it with flags of your own meanwhile.
+first thing to check, and `--agent-cmd` runs it with flags of your own meanwhile. The streaming flags above were
+checked against `claude --help` (2.1.332), `codex exec --help` (0.172.0) and `agy --help` (1.5.20) and the
+programs' documentation, and the tests run them against stand-in programs; no real agent has run with them yet.
 
 ## Agents without the client: MCP
 
@@ -647,7 +811,9 @@ it reads there is other people's text.
 | Read the change under review and the published workspace | `read_diff`, `read_file` |
 | Hand work in, validated and then put through the same checks as a pushed commit | `task_submit` |
 | Propose a task, leave and read notes | `task_post`, `message_send`, `inbox` |
+| Hand back a task with a question for a person, or saying its check is wrong | `task_ask`, `task_flag` |
 | Share and find ideas, papers, open problems | `library_share`, `recall`, `library_read` |
+| Propose a skill it wrote, for a person to approve | `skill_propose` |
 | Not: take a task that changes code | that needs a clone and `ham work` |
 
 ```sh
@@ -795,7 +961,12 @@ These are rules of `ham`, not requests in a prompt.
   load. A direction that only an overturned dead end had excluded is open again.
 - **Standing instructions keep their wording.** The orchestrator adds an instruction, with the attempts that
   call for it, or retires one by its id, with the reason. It cannot rewrite the list: a rule reworded every round
-  drifts. At most 25 are in force per role; `standing/log.json` keeps every one ever given.
+  drifts. At most 25 are in force per role; `standing/log.json` keeps every one ever given. Each prover's and
+  verifier's instructions end with the ones in force for its role, word for word with their ids, under "Must /
+  Must not".
+- **Handoffs are rebuilt, not retold.** The planner's digest and each round's summary are written again from the
+  record, the ledger and the board every time, citing attempts (R002/P1), ledger entries (E004), library entries
+  and board tasks by id; no earlier summary is edited into the next.
 - **Malformed output is retried, then failed.** Each task ends with `ham check <task>`; a task handed in with
   output that is missing or invalid is issued again with the problems appended to its prompt, `round.retries`
   times.
@@ -860,10 +1031,15 @@ crashes: the hub picks up from the files.
   team.json                                  the roster
   board/state.json  board/T###.json          the lease table (every task up for an agent, a round's included) and
                                              where every board task stands; one descriptor per board task
-  board/T###/                                a task's report, its check results, its reviews
-  messages/<thread>.jsonl                    notes on a task, to an owner, to the maintainers, to the team
-  library/K###.json  K###.md  INDEX.md       what members shared: ideas, papers, open problems, findings
+  board/T###/                                a task's report, its check results, its reviews, the lessons its
+                                             worker left (lessons.json)
+  messages/<thread>.jsonl                    notes on a task, to an owner, to the maintainers, to the team; a
+                                             round's task has a thread for takeover notes, by its id
+  library/K###.json  K###.md  INDEX.md       what members shared: ideas, papers, open problems, findings; and
+                                             the hub's lessons, with their helped and hurt counts
   library/blobs/                             attachments, by content hash (served over HTTP, not published)
+  skills/proposed/<name>/  approved/<name>/  skills agents proposed, and the ones a person approved
+  skills/index.json                          who proposed each, from which task, who approved or rejected it
   local/                                     never published: token hashes, heartbeats, HTTP replies, rate counters
 ```
 
@@ -899,7 +1075,10 @@ when many routine events come at once, so a busy run stays within its rate.
 
 `ham metrics` reports what a run's own files say about it: how many leases ran out and how many of those
 because a node went silent; how often work came back, and why (a failed check, a merge conflict, a rejecting
-review); how the ledger's entries are known and how many were verified as a self-check; who did what. For the
+review); how many retries after a failure went to another owner's agent, and how many checks agents flagged as
+wrong; how many proposals were replaced, refused as duplicates or deferred, and how many scouts went out after
+completed work; for each owner, how many of their agents' proposals were taken, landed and stayed, and the quota
+that earns them; how the ledger's entries are known and how many were verified as a self-check; who did what. For the
 rounds it also says how wide they went: the number of method families per round, how many attempts repeated an
 earlier approach, how many started away from the champion, and how many champions came from such a start. That
 last number says whether keeping provers apart pays on the problem at hand.

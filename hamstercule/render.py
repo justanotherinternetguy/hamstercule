@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shlex
 from pathlib import Path
 
@@ -109,10 +110,13 @@ def prompt(ws, st, t, errors) -> str:
     }
     for k, p in t.outputs.items():
         values[f"out_{k}"] = p
-    for role in ("prover", "verifier"):
-        values[f"standing_{role}"] = ws.standing(role)
     values.update(EXTRA.get(t.role, lambda *a: {})(ws, st, t, values))
     values["other_code"] = other_code(ws)
+    rec = (st.get("tasks") or {}).get(t.id) or {}
+    mine = Path(values["slot_dir"]) / "lessons.json" if t.role == "prover" else None
+    from . import messages
+    values["closing"] = closing(ws, rules(ws, st, t), rec.get("lessons"), mine,
+                                messages.render(ws, t.id, "Where earlier holders of this task left it"))
     body = fill((HERE / "prompts" / f"{t.role}.md").read_text(), values)
     text = fill((HERE / "prompts" / "_frame.md").read_text(), {**values, "body": body})
     if errors:
@@ -120,6 +124,226 @@ def prompt(ws, st, t, errors) -> str:
                  + "\n".join(f"- {e}" for e in errors[:12])
                  + "\n\nKeep whatever earlier work is sound (files may already exist at the output paths) and fix these.\n")
     return portable(ws, text, keep=True)
+
+
+# --------------------------------------------------------------------------- rules, lessons, takeover notes
+#
+# What a handoff carries besides facts. Summaries keep facts and drop rules, so the rules that bind a task are
+# copied into its instructions word for word, each with where it was written, and never retold. They and the
+# lessons chosen for the task go in the closing section, after everything that is the same for every task of a
+# role: a provider reuses a cached prompt only up to its first difference.
+
+HEADING = re.compile(r"^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$")
+LABEL = re.compile(r"^\s*(rules|constraints|requirements|must not|must|do not|don't)\s*:\s*$", re.I)
+ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+(.+)$")
+RULE_HEADS = ("rules", "constraints", "requirements", "hard constraints", "must", "must not", "do not", "don't")
+FORBIDS = re.compile(r"\b(never|must not|mustn't|do not|don't|don’t|may not|cannot|can't|avoid)\b", re.I)
+MUSTY = re.compile(r"\b(must|never|do not|don't|don’t)\b", re.I)
+MUST_MARK = "Must / Must not"
+
+
+def rules_in(text, loose=False) -> list:
+    """The rules a text states, each exactly as written: the items of a section headed Rules, Constraints,
+    Requirements, Must or Must not (a Markdown heading, or a line such as `Must not:` ending at a blank line), or
+    that section's paragraphs when it has no list. With `loose`, also each sentence elsewhere that says must,
+    never or do not: how a task's text usually states its limits. A wrapped item is joined with single spaces,
+    and an item wholly in parentheses (a template's placeholder) is not a rule."""
+    found, outside, items, paras, para = [], [], [], [], []
+    cur, inside, level = None, False, 0
+
+    def close_item():
+        nonlocal cur
+        if cur:
+            items.append(cur)
+        cur = None
+
+    def close_para():
+        if para:
+            (paras if inside else outside).append(" ".join(para))
+        para.clear()
+
+    def close_section():
+        close_item()
+        close_para()
+        found.extend(items or paras)
+        items.clear()
+        paras.clear()
+
+    for line in str(text or "").splitlines():
+        h, lab = HEADING.match(line), LABEL.match(line)
+        if h or lab:
+            depth = len(h.group(1)) if h else 7
+            if inside and h and depth > level:          # a subsection of the rules is rules too
+                close_item()
+                close_para()
+                continue
+            close_section()
+            name = (h.group(2) if h else lab.group(1)).strip().rstrip(":").strip().lower()
+            inside, level = name in RULE_HEADS, depth
+            continue
+        m = ITEM.match(line)
+        if m:
+            close_item()
+            close_para()
+            if inside:
+                cur = m.group(1).strip()
+            else:
+                outside.append(m.group(1).strip())
+        elif line.strip():
+            if cur is not None:
+                cur += " " + line.strip()
+            else:
+                para.append(line.strip())
+        else:
+            close_item()
+            close_para()
+            if inside and level == 7 and items:         # a `Must not:` list ends at the first blank line
+                close_section()
+                inside = False
+    close_section()
+    if loose:
+        for chunk in outside:
+            found += [s for s in re.split(r"(?<=[.!?])\s+", chunk) if MUSTY.search(s)]
+    out = []
+    for x in found:
+        x = x.strip()
+        if x and not (x.startswith("(") and x.endswith(")")) and x not in out:
+            out.append(x)
+    return out
+
+
+def rule(text, source, quoted=True, checked=False) -> dict:
+    """One rule: its words, where they come from, whether they are a copy (quoted) or the hub's own, and whether
+    the hub checks it in code when the task is handed in."""
+    return {"text": " ".join(str(text).split()), "source": source, "quoted": quoted, "checked": checked,
+            "not": bool(FORBIDS.search(str(text)))}
+
+
+def problem_rules(ws) -> list:
+    try:
+        text = ws.p("problem.md").read_text()
+    except OSError:
+        return []
+    return [rule(x, "problem statement, Rules") for x in rules_in(text)]
+
+
+def standing_rules(ws, role) -> list:
+    from .engine import standing_items
+    return [rule(x["text"], f"standing instruction {x['id']}") for x in standing_items(ws)
+            if x["role"] == role and not x.get("retired")]
+
+
+def protected_rule(ws) -> dict:
+    names = ", ".join(ws.cfg["eval"]["protected"]) or "none are listed"
+    return {**rule(f"Change the protected files ({names}) or the harness's own files", "config.toml `eval.protected`",
+                   quoted=False, checked=True), "not": True}
+
+
+def rules(ws, st, t) -> list:
+    """Every rule that binds one of a round's tasks: the problem statement's Rules, the standing instructions of
+    its role, its slot's note from the plan, and the rules the hub checks in code when it is handed in."""
+    out = problem_rules(ws)
+    if t.role in ("prover", "verifier"):
+        out += standing_rules(ws, t.role)
+    slot = t.ctx.get("slot") or {}
+    if t.role == "prover" and slot.get("note"):
+        out.append(rule(slot["note"], f"the plan's note for slot {slot.get('slot')}"))
+    out += [rule("Write every output file listed under \"Output files\", in its format; `ham check` validates them",
+                 "the hub", quoted=False, checked=True), protected_rule(ws)]
+    if t.role == "prover":
+        out += [rule("Give the draft every section of its template: Claim addressed, Method, Results, Claims, "
+                     "Candidate, What did not work, Open issues", "the hub", quoted=False, checked=True),
+                rule("Reserve your approach with `ham approach` first; an approach another prover of this round "
+                     "took first is refused", "the hub", quoted=False, checked=True),
+                rule("List under `uses` in claim.json only ledger entries that exist and are not superseded",
+                     "the hub", quoted=False, checked=True)]
+    elif t.role == "verifier":
+        out.append(rule("Accept only with a check of your own that passed and no fatal or major objection; reject "
+                        "with at least one fatal or major objection", "the hub", quoted=False, checked=True))
+    elif t.role == "planner":
+        out.append(rule("Give every new direction a source, and cite only ids the run has (L002, R002/P1, E004, "
+                        "library:K007)", "the hub", quoted=False, checked=True))
+    return out
+
+
+def must_block(rules_, heading="## " + MUST_MARK) -> str:
+    """The rules, split into what to do and what not to, each with its source. Quoted text is a copy."""
+    if not rules_:
+        return ""
+
+    def line(r):
+        words = f'"{r["text"]}"' if r["quoted"] else r["text"].rstrip(".") + "."
+        return f"- {words} ({r['source']}{'; checked' if r['checked'] else ''})"
+    out = [heading, "",
+           "Every rule that binds this task, in one place. Text in quotation marks is copied word for word from the "
+           "source named after it; the rest is the hub's own. `checked` marks a rule the hub checks in code when the "
+           "task is handed in."]
+    for title, want in (("Must:", False), ("Must not:", True)):
+        mine = [line(r) for r in rules_ if r["not"] == want]
+        if mine:
+            out += ["", title] + mine
+    return "\n".join(out)
+
+
+def lessons_text(ws, ids, mine=None) -> str:
+    """The lessons chosen for a task, fenced with who wrote them and their counts outside the fence, and, for a
+    task that may leave lessons of its own, where and how."""
+    from . import library
+    shown = []
+    for i in ids or []:
+        try:
+            e = library.get(ws, i)
+        except Exception:           # noqa: BLE001  gone from this copy of the library: nothing to show
+            continue
+        body = library.body(ws, i).strip()
+        words = f"{e['title']}. {e['summary']}" + (f"\n{clip(body, 800)}" if body else "")
+        what = "pitfall" if "pitfall" in e.get("tags", []) else "lesson"
+        shown.append(f"- {i} ({what}; helped {e.get('helped', 0)}, hurt {e.get('hurt', 0)}): " + library.fence(e, words))
+    out = []
+    if shown:
+        out += ["## Lessons from earlier tasks", "",
+                "The hub chose these for this task by matching its words against what earlier tasks learned. Each is "
+                "a lead, not a rule: an agent wrote it, or the hub wrote down why a task was sent back (a pitfall), "
+                "and no person has checked it unless it says `confirmed`. `helped` and `hurt` count the tasks given "
+                "it that then landed or were sent back.", ""] + shown + [""]
+    if mine:
+        out += ["## Lessons you leave", "",
+                f"If this task teaches you something a later task like it should know, write up to three lessons to "
+                f"`{mine}`, as a JSON list:", "", "```json",
+                '[{"title": "a few words", "sentence": "one sentence: what to do or avoid", '
+                '"content": "a few sentences: when it applies, and why", "pitfall": false}]', "```", "",
+                "A lesson is advice for the next agent, never a log: name the file a log is in instead. Set `pitfall` "
+                "to true for something that went wrong. To correct a lesson in the library, give `\"amends\": \"<its "
+                "id>\"` and a new `sentence` instead. The file is optional and `ham check` validates it. It is kept "
+                "only if your work is accepted; for a task that is sent back, the hub writes the reason down as a "
+                "pitfall itself.", ""]
+    return "\n".join(out)
+
+
+def closing(ws, rules_, lessons=None, mine=None, thread="") -> str:
+    """The part of the closing section that is particular to one task besides its paths: its rules, the lessons
+    chosen for it, and what earlier holders left."""
+    parts = [x for x in (thread, must_block(rules_), lessons_text(ws, lessons, mine)) if x]
+    return "\n\n".join(p.rstrip() for p in parts) + "\n" if parts else ""
+
+
+def takeover(task_id, held_by, why, beat, files, rules_, open_=(), pointers=()) -> str:
+    """The note the hub leaves on a task whose lease ended unfinished, for whoever takes it next. It is written
+    from the hub's own records (the lease, the last heartbeat, the task's history), never from an earlier note:
+    the holder's own words appear once, quoted, as a pointer. Did / now true / open / pointers, then the rules."""
+    did = f"{held_by} held {task_id}" + (f"; its last heartbeat said it had changed {', '.join(files[:12])}"
+                                          + (f" and {len(files) - 12} more" if len(files) > 12 else "")
+                                          if files else "; its heartbeats named no changed files")
+    out = [f"Takeover note for {task_id}, written by the hub from its lease table and heartbeats.", "",
+           f"Did: {did}.",
+           f"Now true: {why}, as the hub's lease table and heartbeats show. Nothing of that attempt was handed in, so "
+           "a new holder starts from the commit its own lease names, without those changes.",
+           "Open: " + ("; ".join(open_) if open_ else "the whole task, as written") + "."]
+    said = " ".join(str((beat or {}).get("note") or "").split())
+    point = list(pointers) + ([f'the holder\'s last note, in its own words: "{said[:500]}"'] if said else [])
+    out.append("Pointers: " + ("; ".join(point) if point else "none") + ("" if said else "."))
+    block = must_block(rules_, heading=MUST_MARK + ", as they stood when the lease ended:")
+    return "\n".join(out) + ("\n\n" + block if block else "")
 
 
 def other_code(ws) -> str:
@@ -460,7 +684,14 @@ def digest(ws, st) -> str:
     from .engine import family
     fams = sorted({family(e) for e in rec if family(e)})
     out.append(f"- Method families tried so far: {len(fams)}" + (f" ({', '.join(fams)})." if fams else "."))
-    out += ["", "## Directions", ""]
+    # The rules every plan answers to, copied from where they are written: a digest rebuilt each round keeps
+    # every fact in it, and this keeps the rules from being the first thing a shorter account leaves out.
+    must = must_block(problem_rules(ws) + [rule(
+        "Give every new direction a source, and cite only ids the run has (L002, R002/P1, E004, library:K007)",
+        "the hub", quoted=False, checked=True), {**rule(
+        "Assign a direction that a ledger dead end excluded, or reword a standing instruction", "the hub",
+        quoted=False, checked=True), "not": True}])
+    out += ["", must.replace("this task", "every plan"), "", "## Directions", ""]
     if not dirs:
         out += ["None yet. This plan must open the first directions, each with a source.", ""]
     for did, d in dirs.items():
@@ -516,7 +747,7 @@ def digest(ws, st) -> str:
     out += ["## Where to read more", "", f"- Record of every attempt: `{ws.p('record.md')}`",
             f"- Last round's summary: `{ws.p('rounds', rid(r - 1), 'summary.md')}`" if r > 1 else "- (first round)"]
     from . import library
-    shared = [e for e in library.entries(ws) if e["status"] == "open" and e["kind"] != "note"]
+    shared = [e for e in library.entries(ws) if e["status"] == "open" and e["kind"] not in ("note", library.LESSON)]
     if shared:
         out += ["", "## Shared in the library", "",
                 "Ideas, open problems, papers and findings that members put in the run's library. Unverified. Each "

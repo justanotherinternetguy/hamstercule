@@ -28,7 +28,7 @@ import time
 import traceback
 import uuid
 
-from . import board, engine, library, messages
+from . import board, engine, library, messages, render
 from .gitio import (CHAMPION, IDENT, NET, STATE, blob_sizes, git, git_rc, read_blobs, rev,  # noqa: F401
                     strip_workspace)  # (re-exported)
 from .ws import WS, HamError, Workspace
@@ -56,7 +56,25 @@ EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 EVERYONE = {"ledger_added", "champion", "halted", "done", "round_closed", "shared"}
 ABOUT_A_TASK = {"task_approved", "task_asked", "task_answered", "task_canceled", "task_reopened", "task_reviewed",
                 "task_completed", "task_sent_back", "task_rereview", "task_failed", "submitted", "task_nearby",
-                "task_clash", "task_overlap", "task_outside_scope"}
+                "task_clash", "task_overlap", "task_outside_scope", "task_flagged", "task_superseded",
+                "task_duplicate", "task_deferred", "task_woke", "lease_released",
+                "agent_activity"}
+
+
+def activity(act) -> dict | None:
+    """A node's summary of what its agent did since its last beat (stream.Activity), as the event log keeps it:
+    only these fields, each of a known type and size. Whatever a node sends, the log stays small."""
+    if not isinstance(act, dict):
+        return None
+    lines = lambda k, n, size: [str(x)[:size] for x in act.get(k) or [] if isinstance(x, str)][:n] \
+        if isinstance(act.get(k), list) else []
+    count = lambda k: max(0, min(act[k], 10 ** 6)) \
+        if isinstance(act.get(k), int) and not isinstance(act.get(k), bool) else 0
+    out = {"calls": count("calls"), "failed": count("failed"), "recent": lines("recent", 6, 120),
+           "files": lines("files", 20, 200), "retries": count("retries"),
+           "retry_error": str(act.get("retry_error") or "")[:40], "denied": lines("denied", 5, 200)}
+    out = {k: v for k, v in out.items() if v}
+    return out or None
 
 
 class Events:
@@ -103,6 +121,12 @@ def log_line(e) -> str | None:
         "task_reviewed": f"{task} reviewed by {who}: {e.get('verdict')}",
         "task_completed": f"{task} completed" + (f", landed as {str(e.get('commit'))[:8]}" if e.get("commit") else ""),
         "task_asked": f"{task} waits for a person: {who} asked a question (`ham task show {task}`)",
+        "task_flagged": f"{task} waits for a person: {who} says its check `{e.get('check')}` is wrong "
+                        f"(`ham task show {task}`)",
+        "task_superseded": f"{task} was replaced by {e.get('replacement')}, proposed by {who}",
+        "task_duplicate": f"{who} proposed {task} again; noted on it, not added",
+        "task_deferred": f"{task} deferred" + (f" until {time.strftime('%Y-%m-%d %H:%M', time.localtime(e['until']))}"
+                                               if e.get("until") else ": woken"),
         "task_rereview": f"{task} goes back to review: {e.get('why', '')}",
         "checked": f"{task} check `{e.get('name')}` " + ("passed" if e.get("ok") else "FAILED") + f" in {e.get('seconds', 0)}s",
         "scored": (f"{e.get('source')} scored {e.get('score')}" if e.get("ok") else
@@ -123,6 +147,10 @@ def log_line(e) -> str | None:
         "shared": f"{who} shared {e.get('what')} {e.get('id')}: {e.get('title')}",
         "library_confirmed": f"{e.get('by')} confirmed library entry {e.get('id')} on the hub machine",
         "library_unconfirmed": f"{e.get('by')} took back the confirmation of library entry {e.get('id')}",
+        "skill_proposed": f"{who} proposed the skill {e.get('name')}, waiting for `ham skills approve` on the hub machine",
+        "skill_approved": f"{e.get('by')} approved the skill {e.get('name')} (`ham skills install` installs it)",
+        "lesson": f"lesson {e.get('id')} kept: {e.get('title')}",
+        "lesson_retired": f"lesson {e.get('id')} retired: it was sent back with tasks more often than it helped them",
         "progress": f"{task} {who}: {str(e.get('text', ''))[:300]}",
         "joined": f"{who} joined, for {e.get('owner')}",
         "invited": f"invited {e.get('who')}",
@@ -594,8 +622,11 @@ class Hub:
                        expired_in_a_row=row, not_before=now + min(10 * 2 ** (row - 1), 300))
             self.ws.event("lease_expired", task=tid, node=rec["last_node"], lapsed=lapsed,
                           **({"stalled": True, "minutes": (now - beat["changed_at"]) // 60} if stalled else {}))
-            if beat and beat.get("note") and "item" in rec:     # where it stood, for the next holder
-                messages.append(self.ws, rec["item"], rec["last_node"] or "hub", "progress", beat["note"], now)
+            self.takeover(turn, tid, rec, beat, now,
+                          f"its lease lapsed: its work had not changed for {(now - beat['changed_at']) // 60} minutes, "
+                          "by the digests its heartbeats carried" if stalled else
+                          f"its lease lapsed: no heartbeat came for {self.cfg('beat_minutes')} minutes" if lapsed else
+                          "its lease ran to its end without a hand-in")
             if tid in live:
                 del live[tid]
                 touched = True
@@ -609,6 +640,24 @@ class Hub:
         if stale and turn.rounds["status"] == "running":    # a round stops for a human; it never fails unseen work
             engine.halt(self.ws, turn.rounds, f"no node has claimed {', '.join(stale[:5])} for "
                         f"{self.cfg('unclaimed_halt_hours')} hours; `ham resume` once nodes are back")
+
+    def takeover(self, turn, tid, rec, beat, now, why):
+        """The note for whoever takes a task whose lease ended unfinished, on the task's thread (a round's task has
+        a thread of its own, by its id). Written from the hub's records each time a lease ends, never by editing an
+        earlier note: what the holder had changed by its last heartbeat, why the lease ended, what is still open,
+        the holder's own last line as a pointer, and the rules that bind the task, copied with their sources."""
+        st, item = turn.state(rec), rec.get("item")
+        try:
+            t = board.task(self.ws, st, tid) if item else engine.task(self.ws, st, tid)
+            rules = ((board.rules if item else render.rules)(self.ws, st, t)) if t else []
+        except Exception:       # noqa: BLE001  the note helps the next holder; the task reopens without it
+            rules = []
+        x = (turn.board["items"].get(item) or {}) if item else {}
+        open_ = [f"the reasons the last attempt was sent back: {'; '.join(map(str, x['why'][:4]))}"] if x.get("why") else []
+        point = [f"`ham task show {item}` and the notes above" if item else "`record.md` and `ledger.md` in the workspace"]
+        text = render.takeover(tid, rec.get("last_node") or "a node", why, beat, (beat or {}).get("files") or [],
+                               rules, open_, point)
+        messages.append(self.ws, item or tid, "hub", "takeover", text, now, cap=16000)
 
     # ---- the event stream --------------------------------------------------
     def stream(self, member, since, kinds=None, everything=False) -> dict:
@@ -734,6 +783,18 @@ class Hub:
                 # around, not only for a moment: without its acceptance the candidate is not promoted.
                 wait = better if now - rec.get("opened", now) < self.cfg("spread_seconds") else \
                     better[-1:] if family(node) in wrote and rec.get("other_family") else []
+                # A change that failed its check or its review is tried next by someone else: first another owner's
+                # agent, or, with none of those around, another agent program. The same agent tends to miss its
+                # own mistake again, and to work round a check it has already failed. For a while, then anyone.
+                failed = [n for n in rec.get("failed_by", []) if n]
+                if failed and now - rec.get("opened", now) < self.ws.cfg["board"]["retry_elsewhere_seconds"]:
+                    whose = {self.owner(turn.team, n) for n in failed}
+                    kind = lambda n: ((members.get(n) or {}).get("agent"), family(n))
+                    kinds = {kind(n) for n in failed}
+                    if mine in whose:
+                        wait = wait + [lambda n: self.owner(turn.team, n) not in whose]
+                        if kind(node) in kinds:
+                            wait.append(lambda n: kind(n) not in kinds)
                 if wait:
                     around = self.seen() if around is None else around
                     if any(any(ok(n) for ok in wait) and rec.get("cap") in x.get("roles", [])
@@ -746,7 +807,8 @@ class Hub:
                 rec.update(state="leased", node=node, lease=secrets.token_hex(4), until=now + self.ttl(rec),
                            base=self.base(turn, rec),
                            self_check=self.owner(turn.team, node) in self.judged(st, turn.team, rec))
-                self.ws.event("leased", task=tid, node=node)
+                self.ws.event("leased", task=tid, node=node, **({"after_failure": True, "another_owner": mine not in {
+                    self.owner(turn.team, n) for n in failed}} if failed else {}))
                 held.append(tid)
                 owned += 1
         leases = [{"task": t, **{k: turn.tasks[t][k] for k in ("lease", "until", "base", "role", "attempt")}}
@@ -760,11 +822,34 @@ class Hub:
                 "qualified": bool(member.get("qualified"))}
 
     def on_release(self, turn, node, body, now):
-        rec = turn.tasks.get(body.get("task"))
-        if rec and rec["state"] == "leased" and rec["node"] == node and rec["lease"] == body.get("lease"):
-            rec.update(state="open", last_node=node, node=None, opened=now)
+        """A node hands a task back. With `why`, it says why, on the event log and on a board task's thread. With
+        `stuck` (its agent was stopped for repeating itself), the release counts as a stalled lease does: toward
+        `max_expiries`, and with the same wait before the task is handed out again."""
+        tid = body.get("task")
+        rec = turn.tasks.get(tid)
+        if not (rec and rec["state"] == "leased" and rec["node"] == node and rec["lease"] == body.get("lease")):
+            return {"ok": False, "error": "no such lease"}
+        rec.update(state="open", last_node=node, node=None, opened=now)
+        why = " ".join(str(body.get("why") or "").split())[:400]
+        if not why:
             return {"ok": True}
-        return {"ok": False, "error": "no such lease"}
+        stuck = body.get("stuck") is True
+        if stuck:
+            row = rec.get("expired_in_a_row", 0) + 1
+            rec.update(expiries=rec.get("expiries", 0) + 1, expired_in_a_row=row,
+                       not_before=now + min(10 * 2 ** (row - 1), 300))
+        self.ws.event("lease_released", task=tid, node=node, why=why, **({"stuck": True} if stuck else {}))
+        if stuck:                           # the next holder starts where this one went round in circles
+            beat = (self.live().get(tid) or {}) if (self.live().get(tid) or {}).get("lease") == rec["lease"] else None
+            self.takeover(turn, tid, rec, beat, now, f"its agent was stopped for repeating itself: {why}")
+        elif "item" in rec:
+            messages.append(self.ws, rec["item"], node, "released", why, now)
+        if stuck and rec["expiries"] > self.cfg("max_expiries"):
+            rec["state"] = "failed"         # as `expire` does: the board's step marks the item
+            if "item" not in rec:
+                turn.rounds["failed"].append(tid)
+            self.ws.event("task_failed", task=tid, problems=["its agents were stopped as stuck too many times"])
+        return {"ok": True}
 
     def on_submit(self, turn, node, body, now):
         tid, sha = body.get("task"), body.get("sha")
@@ -811,7 +896,10 @@ class Hub:
             tid = board.post(self.ws, st, body.get("title", ""), body.get("body", ""), body.get("kind") or "do",
                              body.get("check"), body.get("deps") or [], node, approved or auto, now,
                              body.get("scope") if isinstance(body.get("scope"), list) else (),
-                             body.get("difficulty") or None)
+                             body.get("difficulty") or None, body.get("behaviours") or (),
+                             body.get("supersedes") or None, body.get("duplicates") or None)
+        except board.Duplicate as e:            # not added: the task it duplicates is told
+            return {"ok": True, "id": e.of, "state": "duplicate", "note": str(e)}
         except HamError as e:
             return {"ok": False, "error": str(e)}
         st["items"][tid]["auto"] = auto
@@ -849,6 +937,28 @@ class Hub:
         self.ws.write_json(path, rate)
         return {"ok": True, "id": e["id"], "similar": [x for x in near if x != e["id"]], "trust": e["trust"]}
 
+    def on_skill(self, turn, node, body, now):
+        """A member proposes a skill its agent wrote. It is kept as a proposal, with its origin stamped here as a
+        library entry's is, and nobody's agent loads it until a person approves it on the hub machine. It counts
+        against the same hourly limit as sharing."""
+        from . import skills
+        owner = self.owner(turn.team, node)
+        held = [t for t, r in turn.tasks.items() if r["state"] == "leased" and r.get("node") == node]
+        path = self.ws.p("local", "msg_rate.json")
+        rate = self.ws.read_json(path, {})
+        recent = [t for t in rate.get(owner, []) if t > now - 3600]
+        if len(recent) >= self.cfg("messages_per_hour"):
+            return {"ok": False, "error": f"{owner} has shared or sent {len(recent)} things in the last hour, the "
+                                          "limit of this run"}
+        try:
+            e = skills.propose(self.ws, body.get("files"), node, owner, now,
+                               library.origin(self.ws, turn.team, node, held[0] if len(held) == 1 else None))
+        except (HamError, AttributeError, TypeError) as err:
+            return {"ok": False, "error": str(err)}
+        rate[owner] = recent + [now]
+        self.ws.write_json(path, rate)
+        return {"ok": True, "name": e["name"], "state": "proposed", "scripts": e["scripts"]}
+
     def on_ask(self, turn, node, body, now):
         """The agent doing a board task needs a person's decision: the task waits for an answer."""
         rec = turn.tasks.get(body.get("task"))
@@ -858,6 +968,18 @@ class Hub:
         if not str(body.get("question", "")).strip():
             return {"ok": False, "error": "a question needs text"}
         board.ask(self.ws, turn.board, rec["item"], node, body["question"], now)
+        return {"ok": True}
+
+    def on_flag(self, turn, node, body, now):
+        """The agent doing a board task says its check looks wrong: the task waits for a person, marked as that
+        and not as an ordinary question."""
+        rec = turn.tasks.get(body.get("task"))
+        if not rec or "item" not in rec or rec["state"] != "leased" or rec["node"] != node or rec["lease"] != body.get("lease") \
+                or rec["role"] != "worker":
+            return {"ok": False, "error": "no such lease on a board task"}
+        if not str(body.get("reason", "")).strip():
+            return {"ok": False, "error": "say what is wrong with the check"}
+        board.flag(self.ws, turn.board, rec["item"], node, str(body["reason"])[:messages.MAX_CHARS], now)
         return {"ok": True}
 
     def on_message(self, turn, node, body, now):
@@ -882,15 +1004,18 @@ class Hub:
                                           "this run: say more in fewer, or wait"}
         rate[owner] = recent + [now]
         self.ws.write_json(path, rate)
-        msg = messages.append(self.ws, thread, node, "note", text, now, owner)
-        self.ws.event("message", id=msg["id"], node=node, owner=owner, thread=thread, text=text)
+        urgent = body.get("urgent") is True
+        msg = messages.append(self.ws, thread, node, "note", text, now, owner, urgent=urgent)
+        self.ws.event("message", id=msg["id"], node=node, owner=owner, thread=thread, text=text,
+                      **({"urgent": True} if urgent else {}))
         return {"ok": True, "id": msg["id"], "thread": thread}
 
     def on_beat(self, turn, node, body, now):
         """A holder says it is still at work, optionally with a line on where it is, the files its agent has
         changed so far and a digest of that work (`progress`), whose last change `expire` goes by. A beat without
         a digest, from a node older than that, leaves the lease to the clock alone. Unpublished, so a beat costs
-        no commit, unless it finds two agents changing one file."""
+        no commit, unless it finds two agents changing one file or carries a summary of what the agent did since
+        the last one (`activity`), which goes on the event log, at most `drive.activity_events` times a lease."""
         rec = turn.tasks.get(body.get("task"))
         if not rec or rec["state"] != "leased" or rec["node"] != node or rec["lease"] != body.get("lease"):
             return {"ok": False, "error": "no such lease any more"}
@@ -903,10 +1028,14 @@ class Hub:
         live[body["task"]] = {"lease": rec["lease"], "until": until, "t": now, "node": node,
                               "note": str(body.get("note") or old.get("note") or "")[:500],
                               "files": board.norm_scope([f for f in files if isinstance(f, str)][:200], cap=200),
-                              "told": old.get("told", {})}
+                              "told": old.get("told", {}), "activity": old.get("activity", 0)}
         if digest:
             same = digest == old.get("progress") and old.get("changed_at")
             live[body["task"]].update(progress=digest, changed_at=old["changed_at"] if same else now)
+        act = activity(body.get("activity"))
+        if act and live[body["task"]]["activity"] < self.ws.cfg["drive"]["activity_events"]:
+            live[body["task"]]["activity"] += 1
+            self.ws.event("agent_activity", task=body["task"], node=node, **act)
         if rec.get("role") == "worker" and rec.get("item"):
             self.overlap(turn, body["task"], rec, live, now)
         self.ws.write_json(self.ws.p("local", "live.json"), live)

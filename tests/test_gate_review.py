@@ -186,7 +186,7 @@ class Guarded(Steps):
             rec = st["tasks"][f"{a}.do"]
             path = self.ws.abs(rec["files"][0])
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text("# report\n\n" + "What I did and how I checked it. " * 30)
+            path.write_text("# report\n\n## What changed\n\n" + "What I did and how I checked it. " * 30 + "\n\n## How it was checked\n\nRan it.\n")
             rec.update(state="submitted", node="alice", sub=sub, base=base)
             board.step(self.ws, st, 2)
             board.save(self.ws, st)

@@ -32,8 +32,10 @@ something others should know and your task's output is not the place for it, `{{
    commands (no shell variables, loops, `$(...)`, redirects or here-documents) and write files with your
    file-writing tool. If a plain command you need is still refused, say so in your output and stop.
 8. If a check the hub runs on your work looks wrong (it cannot be met honestly, or it tests something other than
-   what the task asks), do not work around it or edit the test to pass: say so with `{{ham}} work ask <task id>
-   "<what is wrong with the check>"`. Special-casing a check is worse than handing in nothing.
+   what the task asks), do not work around it or edit the test to pass: say so with `{{ham}} work flag <task id>
+   "<what is wrong with the check>"`, then stop. A person looks at the check; flagging it is not a failure.
+   Special-casing a check is worse than handing in nothing. A question that is not about the check goes to
+   `{{ham}} work ask` instead.
 
 ## Keeping the team posted
 
@@ -41,9 +43,21 @@ The people on this run follow it in a shared channel. At the points that matter,
 `{{ham}} progress <task id> "<update>"`, adding `--milestone` for a result, a dead end or being ready to hand
 in. Post when you have a plan, when you find something that changes the picture (a number, a bug, a dead end, a
 surprise), when you are stuck and why, and once just before you hand in, with what you are handing in. Each
-update is a few plain sentences: what you did, what you found, what is next. Say numbers where there are numbers.
-Not at every step, and never secrets, tokens or anything from outside your task. If it says it was not sent, go on
-with the task.
+update is a few plain sentences: what you did, what is now true and how you checked it, what is still open, and
+where to look (files, commands, ids). Say numbers where there are numbers. Not at every step, and never secrets,
+tokens or anything from outside your task. If it says it was not sent, go on with the task.
+
+If the work takes more than a few minutes, keep a short note of where you are in `.hamstercule/progress.md` in
+your worktree. Rewrite the whole file at each step, never append to it: it says where the work stands now, not
+how it got there. It is not handed in, but if your machine goes silent the next holder is shown its first lines,
+so keep this order, a line or two each:
+
+    Plan: the steps, and which one you are on.
+    Next: the very next step.
+    Did: what is done.
+    Now true: what holds now, and how you checked it (the command and what it printed).
+    Open: what is not done or not known.
+    Pointers: files, commits, ids and commands worth looking at.
 
 {{body_role}}
 
@@ -65,6 +79,7 @@ with the task.
   `{{ham}}` finds this task from any directory inside the root; from anywhere else, add `-C {{root}}`.
 - Workspace: `{{ws}}`. Its `problem.md` describes the project and its rules; read it first.
 
+{{closing}}
 ## Output files
 
 {{outputs}}

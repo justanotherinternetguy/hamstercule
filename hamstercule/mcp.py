@@ -63,14 +63,24 @@ TOOLS = [
      need(S(task=STR, note=STR), "task")),
     ("task_ask", "Stop a task you hold and ask the question only a person can answer. The task waits for them.",
      need(S(task=STR, question=STR), "task", "question")),
+    ("task_flag", "Stop a task you hold because the check it must pass looks wrong: it cannot be met honestly, or it "
+                  "tests something other than what the task asks. Say what is wrong in `reason`. The task waits for "
+                  "a person, marked as a doubt about its check. Do this instead of working round the check.",
+     need(S(task=STR, reason=STR), "task", "reason")),
     ("task_post", "Propose a task for the board. It waits for a person to approve it unless your role lets you "
-                  "post directly. `kind` is `do` (a change to the repository) or `research` (a written answer).",
+                  "post directly. `kind` is `do` (a change to the repository) or `research` (a written answer). "
+                  "`behaviours` lists what the result must be seen to do; its reviewer judges it against them. "
+                  "`duplicates` names a live task this repeats (it is then noted there, not added); `supersedes` "
+                  "names one it replaces, if nobody has taken that one and it is not done.",
      need(S(title=STR, body=STR, kind={"type": "string", "enum": list(board.POSTABLE)}, check=STR,
             after={"type": "array", "items": STR}, scope={"type": "array", "items": STR},
-            difficulty={"type": "string", "enum": list(board.DIFFICULTY)}, idempotency_key=KEY), "title")),
+            difficulty={"type": "string", "enum": list(board.DIFFICULTY)},
+            behaviours={"type": "array", "items": STR}, supersedes=STR, duplicates=STR, idempotency_key=KEY),
+          "title")),
     ("message_send", "Leave a note on a board task (`to`: its id), or for an owner, `maintainers` or `team`. "
-                     "A note changes no task's state and is visible to the whole team.",
-     need(S(to=STR, text=STR, idempotency_key=KEY), "to", "text")),
+                     "A note changes no task's state and is visible to the whole team. `urgent`: the agent at work "
+                     "on that task should read it now, not after its next tool call.",
+     need(S(to=STR, text=STR, urgent=BOOL, idempotency_key=KEY), "to", "text")),
     ("inbox", "What others have written, since you last looked, in the threads that concern you.", S(peek=BOOL)),
     ("library_share", "Share an idea, a paper, an open problem or a finding with every agent on the run. `summary` "
                       "is a few lines on what it is and why it matters; `text` is the body, any length. The hub "
@@ -79,6 +89,11 @@ TOOLS = [
             tags={"type": "array", "items": STR}, links={"type": "array", "items": STR},
             task={"type": "string", "description": "the task you hold that this came from, if you hold several"},
             idempotency_key=KEY), "kind", "title")),
+    ("skill_propose", "Propose a skill you wrote for other agents on the run. `files` maps each file's relative path "
+                      "to its text; it needs a SKILL.md whose frontmatter has `name` (lowercase, hyphens) and "
+                      "`description`. It is kept as a proposal that no agent loads until a person approves it on the "
+                      "hub machine; a file a program could run needs that person's explicit approval as well.",
+     need(S(files={"type": "object", "additionalProperties": STR}, idempotency_key=KEY), "files")),
     ("recall", "Search what the run knows: the library (shared, unverified), the ledger (verified) and the board.",
      need(S(query=STR, where={"type": "string", "enum": ["library", "ledger", "board"]}), "query")),
     ("library_read", "A library entry in full, or `chars` characters of its text from `at` (a long paper; "
@@ -92,7 +107,7 @@ TOOLS = [
     ("read_diff", "The change a review task you hold is about, as a patch against the integration branch.",
      need(S(task=STR), "task")),
 ]
-MUTATING = {"task_submit", "task_post", "message_send", "library_share"}
+MUTATING = {"task_submit", "task_post", "message_send", "library_share", "skill_propose"}
 
 
 class ToolError(Exception):
@@ -350,15 +365,24 @@ def tool_task_ask(hub, member, task, question):
     return {"asked": task, "note": "the task now waits for a person and is no longer yours"}
 
 
-def tool_task_post(hub, member, title, body="", kind="do", check=None, after=None, scope=None, difficulty=None):
+def tool_task_flag(hub, member, task, reason):
+    _, rec = _held(hub, member, task)
+    _send(hub, member, "flag", {"task": task, "lease": rec["lease"], "reason": reason})
+    return {"flagged": task, "note": "the task now waits for a person to look at its check and is no longer yours"}
+
+
+def tool_task_post(hub, member, title, body="", kind="do", check=None, after=None, scope=None, difficulty=None,
+                   behaviours=None, supersedes=None, duplicates=None):
     r = _send(hub, member, "post", {"title": title, "body": body, "kind": kind, "check": check, "deps": after or [],
-                                    "scope": scope or [], "difficulty": difficulty})
-    return {"task": r["id"], "state": r["state"], "similar_tasks": r.get("similar", []),
-            "note": "" if r["state"] == "open" else "proposed: a person approves it on the hub machine before anyone is given it"}
+                                    "scope": scope or [], "difficulty": difficulty, "behaviours": behaviours or [],
+                                    "supersedes": supersedes, "duplicates": duplicates})
+    note = {"open": "", "duplicate": r.get("note", "")}.get(
+        r["state"], "proposed: a person approves it on the hub machine before anyone is given it")
+    return {"task": r["id"], "state": r["state"], "similar_tasks": r.get("similar", []), "note": note}
 
 
-def tool_message_send(hub, member, to, text):
-    r = _send(hub, member, "message", {"to": to, "text": text})
+def tool_message_send(hub, member, to, text, urgent=False):
+    r = _send(hub, member, "message", {"to": to, "text": text, **({"urgent": True} if urgent else {})})
     return {"id": r["id"], "thread": r["thread"]}
 
 
@@ -378,6 +402,12 @@ def tool_library_share(hub, member, kind, title, summary="", text="", tags=None,
     r = _send(hub, member, "share", {"kind": kind, "title": title, "summary": summary, "text": text,
                                      "tags": tags or [], "links": links or [], **({"task": task} if task else {})})
     return {"id": r["id"], "similar_entries": r.get("similar", []), "trust": r.get("trust", "provisional")}
+
+
+def tool_skill_propose(hub, member, files):
+    r = _send(hub, member, "skill", {"files": files})
+    return {"name": r["name"], "state": r["state"], "scripts": r["scripts"],
+            "note": "a proposal: no agent loads it until a person runs `ham skills approve` on the hub machine"}
 
 
 TRUST_NOTE = ("an entry's words come fenced in <shared-entry from=… trust=…>: `confirmed` means a person on the hub "

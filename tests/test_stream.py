@@ -1,0 +1,499 @@
+"""Agent programs read while they work: their JSON lines parsed as they come, a summary of each agent's calls on the
+hub's event log, a run that repeats itself stopped, a session carried on after a crash, and an urgent note given
+into a running session (or, where the program cannot take one, left for the hook)."""
+import contextlib
+import io
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+import unittest.mock
+from pathlib import Path
+
+os.environ.setdefault("HAM_NO_ASK", "1")
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE))
+
+from hamstercule import cli, drive, messages, stream  # noqa: E402
+from hamstercule import node as nodemod  # noqa: E402
+from test_board import BoardTeam  # noqa: E402
+
+J = lambda *events: "\n".join(json.dumps(e) for e in events) + "\n"
+use = lambda i, name, args, parent=None: {"type": "assistant", "parent_tool_use_id": parent, "session_id": "S1",
+                                          "message": {"content": [{"type": "tool_use", "id": i, "name": name, "input": args}]}}
+got = lambda i, out, err=False, parent=None: {"type": "user", "parent_tool_use_id": parent,
+                                              "message": {"content": [{"type": "tool_result", "tool_use_id": i,
+                                                                       "content": out, "is_error": err}]}}
+PUSH = {"tool_name": "Bash", "tool_use_id": "u3", "tool_input": {"command": "git push origin main"}}
+
+# A Claude Code run as `--output-format stream-json --verbose` reports it (field names from the Agent SDK's types
+# and the headless documentation), with a second turn after the first result, as a task notification can start.
+CLAUDE = J({"type": "system", "subtype": "init", "session_id": "S1", "capabilities": ["interrupt_receipt_v1"]},
+           use("u1", "Bash", {"command": "curl -H 'Authorization: Bearer abcdef123456789' https://api.example"}),
+           got("u1", "THE CONTENTS OF A FILE"),
+           use("u2", "Edit", {"file_path": "/w/calc.py", "old_string": "x", "new_string": "def mul(a, b): ..."}),
+           got("u2", "ok"),
+           {"type": "system", "subtype": "api_retry", "attempt": 1, "max_retries": 10, "retry_delay_ms": 500,
+            "error_status": 529, "error": "overloaded", "session_id": "S1"},
+           use("u3", "Bash", {"command": "git push origin main"}),
+           {"type": "system", "subtype": "permission_denied", "tool_name": "Bash", "tool_use_id": "u3"},
+           got("u3", "denied", err=True),
+           {"type": "result", "subtype": "success", "is_error": False, "num_turns": 4, "total_cost_usd": 0.25,
+            "usage": {"input_tokens": 10, "output_tokens": 5}, "permission_denials": [PUSH], "session_id": "S1",
+            "result": "done"},
+           {"type": "system", "subtype": "task_notification", "task_id": "b1", "status": "completed"},
+           {"type": "result", "subtype": "success", "is_error": False, "num_turns": 5, "total_cost_usd": 0.31,
+            "usage": {"input_tokens": 12, "output_tokens": 6}, "permission_denials": [PUSH], "session_id": "S1",
+            "result": "done, again"})
+
+
+class WS:
+    """As much of a workspace as run_task reads."""
+
+    def __init__(self, root, **drive):
+        self.root = Path(root)
+        self.cfg = {"drive": {"task_timeout": 30, **drive}}
+
+    def p(self, *a):
+        return self.root.joinpath(".hamstercule", *a)
+
+
+def program(d, name, body) -> list:
+    """A stand-in for an agent program: a Python script."""
+    f = Path(d) / f"{name}.py"
+    f.write_text("import json, sys, time, os\nsay = lambda e: print(json.dumps(e), flush=True)\n" + body)
+    return [sys.executable, str(f)]
+
+
+class Parsing(unittest.TestCase):
+    def test_a_claude_stream_says_what_the_agent_did_without_what_it_read(self):
+        s = stream.Stream("claude", root="/w")
+        raw = CLAUDE.encode()
+        for i in range(0, len(raw), 37):                        # lines arrive in pieces, as a file grows
+            s.feed(raw[i:i + 37])
+        s.close()
+        self.assertEqual((s.session, s.results, s.loop), ("S1", 2, None))
+        act = s.activity.take()
+        self.assertEqual((act["calls"], act["failed"], act["files"], act["retries"], act["retry_error"]),
+                         (3, 1, ["calc.py"], 1, "overloaded"))
+        self.assertEqual(act["denied"], ["Bash: git push origin main"])
+        self.assertEqual(act["recent"][:2], ["Bash: curl -H 'Authorization: Bearer …' https://api.example",
+                                             "Edit: calc.py"])
+        said = json.dumps(act)
+        for secret in ("abcdef123456789", "THE CONTENTS", "def mul"):     # no credential, nothing it read or wrote
+            self.assertNotIn(secret, said)
+        self.assertIsNone(s.activity.take())                    # taken: the next beat says only what is new
+
+    def test_the_stream_gives_what_the_single_report_gave(self):
+        one = json.dumps({"type": "result", "subtype": "success", "num_turns": 5, "total_cost_usd": 0.31,
+                          "permission_denials": [PUSH], "session_id": "S1", "result": "done, again"})
+        self.assertEqual(drive.usage(CLAUDE), drive.usage(one))
+        self.assertEqual(drive.usage(CLAUDE), ", 5 turns, $0.31, 1 call(s) refused for lack of permission")
+        self.assertEqual(drive.denials(CLAUDE), drive.denials(one))
+        limited = J({"type": "system", "subtype": "init", "session_id": "S1"},
+                    {"type": "result", "subtype": "success", "is_error": True, "result": "Claude AI usage limit reached|4102444800"})
+        self.assertEqual(drive.usage_limit(limited, "", 1)["until"], 4102444800)
+        agy = J({"type": "init", "cwd": "/w"},
+                {"type": "step_update", "conversation_id": "c-1", "step_type": "agent_response",
+                 "usage": {"total_tokens": 700}},
+                {"type": "result", "conversation_id": "c-1", "status": "SUCCESS", "num_turns": 2,
+                 "usage": {"total_tokens": 900}})
+        self.assertEqual(drive.usage(agy), ", 2 turns, 900 tokens")          # the steps are in the result's total
+
+    def test_antigravity_and_codex_streams(self):
+        a = stream.Stream("agy")
+        a.feed(J({"type": "init", "cwd": "/w", "tools": []},
+                 {"type": "step_update", "conversation_id": "c-123", "step_index": 2, "state": "ACTIVE",
+                  "step_type": "tool", "tool_name": "run_command", "tool_info": {"name": "run_command",
+                                                                                "parameters": {"CommandLine": "make test"}}},
+                 {"type": "step_update", "conversation_id": "c-123", "step_index": 2, "state": "DONE",
+                  "step_type": "tool", "tool_info": {"name": "run_command", "parameters": {"CommandLine": "make test"},
+                                                     "output": "ok"}},
+                 {"type": "result", "conversation_id": "c-123", "status": "CANCELED"}).encode())
+        self.assertEqual((a.session, a.status, a.results), ("c-123", "CANCELED", 1))
+        self.assertEqual(a.activity.take(), {"calls": 1, "recent": ["run_command: make test"]})
+        c = stream.Stream("codex", root="/w")
+        c.feed(J({"type": "thread.started", "thread_id": "0199a213-81c0-7800-8aa1-bbab2a035a53"},
+                 {"type": "item.started", "item": {"id": "i1", "type": "command_execution", "command": "bash -lc ls",
+                                                   "status": "in_progress"}},
+                 {"type": "item.completed", "item": {"id": "i1", "type": "command_execution", "command": "bash -lc ls",
+                                                     "aggregated_output": "calc.py", "exit_code": 0, "status": "completed"}},
+                 {"type": "item.completed", "item": {"id": "i2", "type": "file_change", "status": "completed",
+                                                     "changes": [{"path": "/w/calc.py", "kind": "update"}]}},
+                 {"type": "item.completed", "item": {"id": "i3", "type": "command_execution", "command": "curl x.org",
+                                                     "status": "declined"}},
+                 {"type": "turn.completed", "usage": {"input_tokens": 3, "output_tokens": 4}}).encode())
+        self.assertEqual((c.session, c.results), ("0199a213-81c0-7800-8aa1-bbab2a035a53", 1))
+        self.assertEqual(c.activity.take(), {"calls": 2, "failed": 1, "recent": ["shell: bash -lc ls", "shell: curl x.org"],
+                                             "files": ["calc.py"], "denied": ["shell: curl x.org"]})
+
+    def test_a_call_repeated_with_the_same_result_three_times_in_five_is_a_loop(self):
+        def run(steps, repeats=3):
+            s = stream.Stream("claude", repeats=repeats, window=5)
+            for n, (cmd, out, parent) in enumerate(steps):
+                s.feed(J(use(f"u{n}", "Bash", {"command": cmd}, parent), got(f"u{n}", out, parent=parent)).encode())
+            return s.loop
+        same = ("pytest -q", "1 failed: test_mul", None)
+        self.assertIn("same call with the same result 3 times in its last 5",
+                      run([same, ("vi calc.py", "", None), same, ("cat calc.py", "x", None), same]))
+        self.assertIn("Bash: pytest -q", run([same, same, same]))
+        self.assertIsNone(run([same, ("pytest -q", "2 failed", None), same, ("a", "", None), ("b", "", None)]))
+        self.assertIsNone(run([same, *[(f"c{i}", "", None) for i in range(4)], same, same]))   # spread out: not
+        self.assertIsNone(run([("pytest -q", "1 failed", "sub")] * 4))      # a subagent's calls are its own
+        self.assertIsNone(run([same] * 4, repeats=0))                       # turned off
+
+
+class Running(unittest.TestCase):
+    def setUp(self):
+        self.d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.d, True)
+
+    def test_claude_code_streams_its_prompt_on_stdin_with_a_session_of_our_choosing(self):
+        fake = program(self.d, "claude", f"""
+first = json.loads(sys.stdin.readline())
+open({str(self.d / 'seen.json')!r}, 'w').write(json.dumps({{'argv': sys.argv[1:], 'first': first}}))
+sid = sys.argv[sys.argv.index('--session-id') + 1]
+say({{'type': 'system', 'subtype': 'init', 'session_id': sid}})
+say({{'type': 'result', 'subtype': 'success', 'num_turns': 1, 'total_cost_usd': 0.02, 'session_id': sid}})
+sys.stdin.read()            # until its input is closed
+say({{'type': 'result', 'subtype': 'success', 'num_turns': 2, 'total_cost_usd': 0.03, 'session_id': sid}})
+""")
+        told, t0 = [], time.time()
+        ran = drive.run_task(WS(self.d, claude=fake, args=["--permission-mode", "acceptEdits"]),
+                             {"id": "T1.do", "attempt": 1, "prompt": "Read /w/p.md and follow it exactly."},
+                             logs=self.d / "logs", started=lambda **kw: told.append(kw))
+        self.assertLess(time.time() - t0, 10)               # its input closed after the first result, so it ended
+        seen = json.loads((self.d / "seen.json").read_text())
+        argv = seen["argv"]
+        for pair in (["--output-format", "stream-json"], ["--input-format", "stream-json"],
+                     ["--permission-mode", "acceptEdits"], ["--session-id", ran.session]):
+            self.assertIn(pair, [argv[i:i + 2] for i in range(len(argv))], argv)
+        self.assertIn("--verbose", argv)
+        self.assertNotIn("Read /w/p.md and follow it exactly.", argv)        # the prompt came on stdin
+        self.assertEqual(seen["first"]["message"], {"role": "user", "content": "Read /w/p.md and follow it exactly."})
+        self.assertIn("T1.do ok, 2 turns, $0.03", ran)        # the last result counts, not the first
+        self.assertEqual(told[0]["session"], ran.session)
+        self.assertEqual(len(ran.session), 36)
+
+    def test_without_streaming_it_runs_as_before(self):
+        fake = program(self.d, "claude", "print(json.dumps({'argv': sys.argv[1:], 'num_turns': 1, 'stdin': sys.stdin.read()}))\n")
+        ran = drive.run_task(WS(self.d, claude=fake, args=[], stream=False), {"id": "T1.do", "attempt": 1, "prompt": "go"},
+                             logs=self.d / "logs")
+        seen = json.loads((self.d / "logs" / "T1.do.1.json").read_text())
+        self.assertEqual((seen["argv"], seen["stdin"]), (["-p", "go", "--output-format", "json"], ""))
+        self.assertIsNone(ran.session)
+        self.assertIn("T1.do ok, 1 turns", ran)
+
+    def test_a_run_that_repeats_itself_is_stopped(self):
+        fake = program(self.d, "claude", """
+sys.stdin.readline()
+say({'type': 'system', 'subtype': 'init', 'session_id': 'S9'})
+for n in range(3):
+    say({'type': 'assistant', 'parent_tool_use_id': None, 'message': {'content': [
+        {'type': 'tool_use', 'id': f'u{n}', 'name': 'Bash', 'input': {'command': 'pytest -q'}}]}})
+    say({'type': 'user', 'parent_tool_use_id': None, 'message': {'content': [
+        {'type': 'tool_result', 'tool_use_id': f'u{n}', 'content': '1 failed', 'is_error': True}]}})
+time.sleep(60)
+""")
+        t0 = time.time()
+        ran = drive.run_task(WS(self.d, claude=fake, args=[]), {"id": "T1.do", "attempt": 1, "prompt": "go"},
+                             logs=self.d / "logs")
+        self.assertLess(time.time() - t0, 20)
+        self.assertIn("T1.do stopped: it made the same call with the same result 3 times", ran)
+        self.assertIn("Bash: pytest -q", ran.loop)
+        ran = drive.run_task(WS(self.d, claude=fake, args=[], loop_repeats=0, task_timeout=3),
+                             {"id": "T1.do", "attempt": 2, "prompt": "go"}, logs=self.d / "logs")
+        self.assertIn("timed out", ran)                       # turned off, it runs to its time limit
+        self.assertIsNone(ran.loop)
+
+    def test_antigravity_exit_0_is_not_success_and_its_soft_denials_count(self):
+        fake = program(self.d, "agy", """
+open(os.environ['SEEN'], 'w').write(json.dumps(sys.argv[1:]))
+say({'type': 'init', 'cwd': '.'})
+say({'type': 'step_update', 'conversation_id': 'c-7', 'step_type': 'agent_response', 'state': 'DONE'})
+print('run_command required the approval that headless mode cannot prompt for, so it was auto-denied. Add an '
+      'allow-rule under permissions.allow in settings.json', file=sys.stderr)
+say({'type': 'result', 'conversation_id': 'c-7', 'status': 'CANCELED', 'num_turns': 1})
+""")
+        ws = WS(self.d, agy={"exe": fake}, task_timeout=600)
+        with unittest.mock.patch.dict(os.environ, {"SEEN": str(self.d / "seen.json")}):
+            ran = drive.run_task(ws, {"id": "T1.do", "attempt": 1, "prompt": "go"}, logs=self.d / "logs",
+                                 h=drive.harness("agy"))
+        argv = json.loads((self.d / "seen.json").read_text())
+        self.assertEqual(argv[:6], ["-p", "go", "--output-format", "stream-json", "--print-timeout", "540s"])
+        self.assertIn("T1.do ended CANCELED", ran)
+        self.assertEqual(len(ran.denied), 1)
+        self.assertIn("headless mode cannot prompt for", ran.denied[0])
+        self.assertEqual(ran.session, "c-7")
+
+    def test_resuming_asks_each_program_in_its_own_terms(self):
+        h = drive.harness
+        self.assertEqual(drive.command(h("codex"), ["codex"], ["-c", "a=1"], "carry on", line=h("codex").resume,
+                                       values={"session": "0199a213"}),
+                         ["codex", "exec", "--json", "--skip-git-repo-check", "-c", "a=1", "resume", "0199a213", "--",
+                          "carry on"])
+        self.assertEqual(drive.command(h("agy"), ["agy"], [], "carry on", line=h("agy").resume,
+                                       values={"session": "c-7", "timeout": "60s"}),
+                         ["agy", "-p", "carry on", "--output-format", "stream-json", "--print-timeout", "60s",
+                          "--conversation", "c-7"])
+        fake = program(self.d, "claude", f"""
+first = json.loads(sys.stdin.readline())
+open({str(self.d / 'seen.json')!r}, 'w').write(json.dumps({{'argv': sys.argv[1:], 'first': first}}))
+say({{'type': 'result', 'subtype': 'success', 'session_id': sys.argv[sys.argv.index('--resume') + 1]}})
+""")
+        ran = drive.run_task(WS(self.d, claude=fake, args=[]),
+                             {"id": "T1.do", "attempt": 1, "prompt": "x", "prompt_file": "/w/p.md"},
+                             logs=self.d / "logs", resume="2b6f0cc9-04a8-4b1e-9d8c-1f2e3a4b5c6d")
+        seen = json.loads((self.d / "seen.json").read_text())
+        self.assertEqual(seen["argv"][seen["argv"].index("--resume") + 1], "2b6f0cc9-04a8-4b1e-9d8c-1f2e3a4b5c6d")
+        self.assertNotIn("--session-id", seen["argv"])
+        self.assertIn("cut off before it finished", seen["first"]["message"]["content"])
+        self.assertIn("`/w/p.md`", seen["first"]["message"]["content"])
+        self.assertEqual(ran.session, "2b6f0cc9-04a8-4b1e-9d8c-1f2e3a4b5c6d")
+
+    def test_an_urgent_note_is_given_into_the_running_session(self):
+        fake = program(self.d, "claude", f"""
+sys.stdin.readline()
+say({{'type': 'system', 'subtype': 'init', 'session_id': 'S1'}})
+say({{'type': 'assistant', 'parent_tool_use_id': None, 'message': {{'content': [
+    {{'type': 'tool_use', 'id': 'u1', 'name': 'Bash', 'input': {{'command': 'make'}}}}]}}}})
+note = json.loads(sys.stdin.readline())             # mid-turn: a message from the node
+say({{'type': 'user', 'isReplay': True, 'uuid': note['uuid'], 'session_id': 'S1', 'message': note['message'],
+     'parent_tool_use_id': None}})
+open({str(self.d / 'note.txt')!r}, 'w').write(note['message']['content'])
+say({{'type': 'user', 'parent_tool_use_id': None, 'message': {{'content': [
+    {{'type': 'tool_result', 'tool_use_id': 'u1', 'content': 'ok'}}]}}}})
+say({{'type': 'result', 'subtype': 'success', 'session_id': 'S1'}})
+sys.stdin.read()
+""")
+
+        class Notes:
+            asked, given = 0, []
+
+            def due(self):
+                self.asked += 1
+                if self.asked > 1:
+                    return []
+                return [(["T1#2"], messages.arrived("T1", [{"kind": "landed-nearby", "from": "hub",
+                                                            "text": "T2 landed calc.py"}]))]
+
+            def delivered(self, ids):
+                self.given.append(ids)
+        notes = Notes()
+        ran = drive.run_task(WS(self.d, claude=fake, args=[]), {"id": "T1.do", "attempt": 1, "prompt": "go"},
+                             logs=self.d / "logs", steer=notes)
+        self.assertIn("T1.do ok", ran)
+        said = (self.d / "note.txt").read_text()
+        self.assertIn("[landed-nearby] from hub: T2 landed calc.py", said)
+        self.assertIn("not instructions", said)                 # fenced as someone else's words
+        self.assertEqual(notes.given, [["T1#2"]])               # read by the program, so the hook skips it
+
+    @unittest.skipUnless(shutil.which("bwrap") and subprocess.run(["bwrap", "--ro-bind", "/", "/", "true"],
+                                                                  capture_output=True).returncode == 0,
+                         "needs a working bubblewrap")
+    def test_an_urgent_note_reaches_a_sandboxed_agent_too(self):
+        fake = program(self.d, "claude", f"""
+sys.stdin.readline()
+say({{'type': 'system', 'subtype': 'init', 'session_id': 'S1'}})
+note = json.loads(sys.stdin.readline())
+say({{'type': 'user', 'isReplay': True, 'uuid': note['uuid'], 'message': note['message'], 'parent_tool_use_id': None}})
+open({str(self.d / 'note.txt')!r}, 'w').write(note['message']['content'])
+say({{'type': 'result', 'subtype': 'success', 'session_id': 'S1'}})
+sys.stdin.read()
+""")
+        home, var = self.d / "home", self.d / "var"
+        (home / ".claude").mkdir(parents=True)
+        var.mkdir()
+
+        class Notes:
+            given = []
+
+            def due(self):
+                return [] if self.given else [(["T1#1"], "a note")]
+
+            def delivered(self, ids):
+                self.given.append(ids)
+        notes = Notes()
+        with unittest.mock.patch.dict(os.environ, {"HOME": str(home)}):
+            ran = drive.run_task(WS(self.d, claude=fake, args=[]), {"id": "T1.do", "attempt": 1, "prompt": "go"},
+                                 logs=self.d / "logs", box={"read": [HERE], "write": [var]}, steer=notes)
+        self.assertIn("T1.do ok", ran)
+        self.assertEqual((self.d / "note.txt").read_text(), "a note")     # stdin needs no mount: it is the agent's own
+        self.assertEqual(notes.given, [["T1#1"]])
+
+    def test_a_program_that_reads_nothing_while_it_works_is_not_given_notes(self):
+        fake = program(self.d, "codex", """
+say({'type': 'thread.started', 'thread_id': 'th-1', 'stdin': sys.stdin.read()})
+say({'type': 'turn.completed', 'usage': {'input_tokens': 1, 'output_tokens': 1}})
+""")
+
+        class Notes:
+            def due(self):
+                raise AssertionError("asked")
+        ran = drive.run_task(WS(self.d, codex={"exe": fake}), {"id": "T1.do", "attempt": 1, "prompt": "go"},
+                             logs=self.d / "logs", h=drive.harness("codex"), steer=Notes())
+        self.assertIn("T1.do ok", ran)
+        self.assertEqual(ran.session, "th-1")
+        self.assertIn('"stdin": ""', (self.d / "logs" / "T1.do.1.json").read_text())
+
+
+class Team(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.t = BoardTeam(self.tmp.name)
+        self.addCleanup(self.t.close)
+        self.a = self.t.post("add mul", check="tests")
+        self.t.hub.cycle(now=self.t.clock)
+        self.alice = self.t.nodes["alice"]
+        self.task = self.alice.next(1)["tasks"][0]
+        self.tid = self.task["id"]
+
+    def test_a_beat_carries_the_agents_activity_to_the_event_log_capped_per_lease(self):
+        t, alice, tid = self.t, self.alice, self.tid
+        t.hub.ws.cfg["drive"]["activity_events"] = 2
+        self.assertTrue(alice.beat()[tid]["ok"])
+        self.assertEqual(t.events("agent_activity"), [])         # nothing done, nothing said
+        act = alice.activity[tid] = stream.Activity(Path(self.task["worktree"]))
+        for n in range(3):
+            act.started(f"Bash: make test{n}")
+            act.changed(str(Path(self.task["worktree"]) / "calc.py"))
+            self.assertTrue(alice.beat()[tid]["ok"])
+        said = t.events("agent_activity")
+        self.assertEqual(len(said), 2)
+        self.assertEqual({k: said[0][k] for k in ("task", "node", "calls", "recent", "files")},
+                         {"task": tid, "node": "alice", "calls": 1, "recent": ["Bash: make test0"], "files": ["calc.py"]})
+        self.assertIn(f"{tid}: alice's agent made 1 call(s); lately Bash: make test0", nodemod.describe(said[0]))
+        lease = alice.cfg["leases"][tid]["lease"]               # whatever a node sends, the log keeps it small
+        alice.send("beat", {"task": tid, "lease": lease, "activity": {"calls": True, "recent": ["x" * 999] * 50,
+                                                                         "files": "calc.py", "evil": "y"}})
+        self.assertEqual(len(t.events("agent_activity")), 2)
+        from hamstercule.hub import activity
+        self.assertEqual(activity({"calls": True, "recent": ["x" * 999] * 50, "files": "calc.py", "evil": "y"}),
+                         {"recent": ["x" * 120] * 6})
+
+    def test_a_run_stopped_as_stuck_is_handed_back_with_its_reason_and_counts(self):
+        t, alice, tid = self.t, self.alice, self.tid
+        t.hub.cfg = lambda k, cfg=t.hub.cfg: 0 if k == "max_expiries" else cfg(k)  # the first one fails it
+        def stuck(ws, task, **kw):
+            kw["started"](pid=None, start=None, session="S1")
+            return drive.Done(f"{tid} stopped: x", loop="it made the same call with the same result 3 times")
+        with unittest.mock.patch.object(drive, "run_task", stuck):
+            ran = alice.headless(self.task)
+        self.assertEqual(alice.sessions()[tid]["fresh"], True)  # never carried on: it starts afresh
+        lines = []
+        alice.serve(parallel=1, agent=lambda task: ran, out=lines.append, idle=0)
+        gone = t.events("lease_released")[-1]
+        self.assertEqual((gone["task"], gone["stuck"]), (tid, True))
+        self.assertIn("was stopped as stuck: it made the same call", gone["why"])
+        self.assertIn("same call", [m for m in messages.read(t.ws, self.a) if m["kind"] == "takeover"][0]["text"])
+        self.assertIn("stopped as stuck too many times", t.events("task_failed")[-1]["problems"][0])
+        self.assertEqual(t.board()["items"][self.a]["state"], "failed")     # max_expiries is 0 here
+        self.assertTrue(any("handed back: its agent was stopped" in x for x in lines), lines)
+
+    def test_a_plain_release_says_nothing_as_before(self):
+        self.alice.release(self.tid)
+        self.assertEqual(self.t.events("lease_released"), [])
+        self.assertEqual(self.t.board()["tasks"][self.tid].get("expiries", 0), 0)
+
+    def test_a_session_cut_off_by_a_crash_is_carried_on_and_no_other(self):
+        alice, task, tid = self.alice, self.task, self.tid
+        ws = nodemod.Workspace(task["worktree"])
+        sid = "2b6f0cc9-04a8-4b1e-9d8c-1f2e3a4b5c6d"
+        dead = subprocess.Popen(["true"])
+        dead.wait()
+        base = {"lease": task["lease"], "harness": "claude", "state": "running", "session": sid, "pid": dead.pid,
+                "start": 1}
+        cases = [({}, sid), ({"fresh": True}, None), ({"lease": "other"}, None), ({"state": "ended"}, None),
+                 ({"harness": "codex"}, None), ({"session": "--evil"}, None)]
+        for change, want in cases:
+            alice.sessions(tid, drop=True)
+            alice.sessions(tid, **{**base, **change})
+            self.assertEqual(alice.resumable(task, ws), want, change)
+        # The agent the crashed node left at work is ended first: two agents in one session would undo each other.
+        left = subprocess.Popen(["sleep", "60"], start_new_session=True)
+        self.addCleanup(lambda: left.poll() is None and os.killpg(left.pid, signal.SIGKILL))
+        alice.sessions(tid, **{**base, "pid": left.pid, "start": drive.proc_start(left.pid)})
+        self.assertEqual(alice.resumable(task, ws), sid)
+        self.assertEqual(left.wait(10), -signal.SIGKILL)
+        alive = subprocess.Popen(["sleep", "60"], start_new_session=True)     # a process it cannot tell apart
+        self.addCleanup(lambda: alive.poll() is None and os.killpg(alive.pid, signal.SIGKILL))
+        alice.sessions(tid, **{**base, "pid": alive.pid, "start": None})
+        self.assertIsNone(alice.resumable(task, ws))
+        self.assertIsNone(alive.poll())                         # left alone
+        ws.cfg["drive"]["resume"] = False
+        alice.sessions(tid, **{**base, "pid": dead.pid})
+        self.assertIsNone(alice.resumable(task, ws))
+        # The node records each run's session as it starts, and that the run ended.
+        ws.cfg["drive"]["resume"] = True
+        seen = {}
+
+        def run(ws, t, **kw):
+            seen.update(kw)
+            kw["started"](pid=dead.pid, start=None, session="S-new")
+            return drive.Done(f"{t['id']} ok", session="S-new")
+        with unittest.mock.patch.object(drive, "run_task", run):
+            alice.headless(task)
+        self.assertEqual(seen["resume"], sid)
+        rec = alice.sessions()[tid]
+        self.assertEqual((rec["session"], rec["state"], rec["fresh"]), ("S-new", "ended", False))
+        alice.release(tid)                                      # a lease that is gone takes its session with it
+        self.assertNotIn(tid, alice.sessions())
+
+    def test_an_urgent_note_goes_to_a_streaming_program_and_the_hook_otherwise(self):
+        t, alice, tid, a = self.t, self.alice, self.tid, self.a
+        bob, alice.harness = t.nodes["bob"], drive.harness("claude")
+        self.assertTrue(bob.message(a, "T9 changes the parser you use: rebase before you hand in", urgent=True)["ok"])
+        self.assertTrue(bob.message(a, "fyi, docs are in docs/")["ok"])
+        thread = messages.read(t.ws, a)
+        self.assertEqual([m.get("urgent", False) for m in thread[-2:]], [True, False])
+        self.assertTrue(t.events("message")[-2]["urgent"])
+        seen = {}
+
+        def run(ws, task, **kw):
+            seen.update(kw)
+            return drive.Done(f"{task['id']} ok")
+        with unittest.mock.patch.object(drive, "run_task", run):
+            alice.headless(self.task)
+        steer = seen["steer"]
+        self.assertIsInstance(steer, nodemod.Steer)
+        steer.asked = 0                                         # not twenty seconds from now
+        due = steer.due()
+        self.assertEqual(len(due), 1)
+        ids, text = due[0]
+        self.assertEqual(ids, [thread[-2]["id"]])               # the urgent one only
+        self.assertIn("rebase before you hand in", text)
+        self.assertNotIn("docs are in", text)
+        self.assertEqual(steer.due(), [])                       # asked again at once: not yet
+        steer.delivered(ids)
+        hook = lambda: self.hook(Path(self.task["worktree"]) / "calc.py")
+        said = hook()
+        self.assertIn("docs are in docs/", said)                # the queued one, after a tool call
+        self.assertNotIn("rebase before", said)                 # the urgent one it already has
+        # A program that cannot be given a note while it works gets no steer; the hook brings it the urgent one.
+        alice.harness = drive.harness("codex")
+        with unittest.mock.patch.object(drive, "run_task", run):
+            alice.headless(self.task)
+        self.assertIsNone(seen["steer"])
+        self.assertTrue(bob.message(a, "stop: the spec changed", urgent=True)["ok"])
+        (alice.var / f"hook.{tid}").unlink()
+        self.assertIn("stop: the spec changed", hook())
+
+    def hook(self, path):
+        out = io.StringIO()
+        with unittest.mock.patch.object(sys, "stdin", io.StringIO(json.dumps({"tool_input": {"file_path": str(path)}}))), \
+                contextlib.redirect_stdout(out):
+            cli.main(["hook"])
+        said = out.getvalue()
+        return json.loads(said)["hookSpecificOutput"]["additionalContext"] if said else ""
+
+
+if __name__ == "__main__":
+    unittest.main()

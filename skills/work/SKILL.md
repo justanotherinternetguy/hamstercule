@@ -68,6 +68,9 @@ When it prints `open for this node`, go to step 1 at once instead of waiting out
    - The agent reports that it ran `ham work ask …`: it needed a decision only a person can make. The task now
      waits for an answer on the hub and is no longer held here. Tell the user the question (`ham task show <task>`
      prints it); do not answer it yourself and do not restart the task.
+   - The agent reports that it ran `ham work flag …`: it found the task's check wrong (it cannot be met honestly,
+     or it tests something other than what the task asks). The task waits for a person, as with `work ask`. Tell
+     the user the reason (`ham task show <task>`); do not make the check pass some other way.
 5. Go to 1. Give the user a one-line update now and then: what was submitted, what the run's phase and champion
    are (`ham status`).
 

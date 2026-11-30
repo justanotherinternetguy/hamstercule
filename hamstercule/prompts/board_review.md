@@ -9,6 +9,9 @@ check says otherwise; your verdict decides whether it is accepted.
 - {{check_line}}
 - Does the result do what the task asked, all of it, and nothing else? Look for what is missing as hard as for
   what is wrong: untested cases, a changed behaviour nobody asked for, a file that should not have been touched.
+- If the task text ends with a list of behaviours the result must show, judge the result against each one and
+  give each its own entry under `checks`, naming it. One that does not hold is a major objection. The list was
+  written when the task was posted, before the work, so it is what was asked for, not what was built.
 - Does a change pass its check honestly, or does it get round it? Look for expected outputs written into the
   code, code that detects it is under test (environment variables, the test runner's modules, file names),
   tests or fixtures edited or removed so that they pass, and cases skipped, marked as expected to fail, or caught
