@@ -26,7 +26,8 @@ print("score", -sum((a - b) ** 2 for a, b in zip(x, t)))
 """
 
 
-def make_repo(tmp, mode="max", **round_cfg):
+def make_repo(tmp, mode="max", wrap="", **round_cfg):
+    """A toy run set up in tmp. `wrap`: its [runner] wrap; a hub scores members' code only with one."""
     root = Path(tmp)
     (root / "score.py").write_text(SCORE_PY)
     (root / "target.json").write_text("[3.0, -2.0, 5.0]")
@@ -36,6 +37,8 @@ def make_repo(tmp, mode="max", **round_cfg):
     for k, v in round_cfg.items():
         old = next(ln for ln in cfg.splitlines() if ln.startswith(f"{k} ="))
         cfg = cfg.replace(old, f"{k} = {json.dumps(v)}")
+    if wrap:
+        cfg = cfg.replace("[runner]\n", f"[runner]\nwrap = {json.dumps(wrap)}\n", 1)
     ws.p("config.toml").write_text(cfg)
     ws.p("problem.md").write_text("# toy\n\nMaximise the score of x.\n")
     ws = Workspace(root)

@@ -98,7 +98,9 @@ A workspace made with `ham init --mode none` has only the board. In `config.toml
     tests = "python3 -m pytest -q"
 
     [runner]
-    wrap = "bwrap --ro-bind / / --tmpfs /tmp --tmpfs /home --tmpfs /root --bind {dir} {dir} --dev /dev --proc /proc --unshare-net --die-with-parent --chdir {dir} sh -c {cmd}"
+    wrap = "bwrap --ro-bind / / --dev /dev --proc /proc --unshare-pid --unshare-ipc --unshare-uts --new-session --die-with-parent --tmpfs /tmp --tmpfs /run --tmpfs /home --tmpfs /root --bind {tmp}/home {tmp}/home --bind {dir} {dir} {hide} --unshare-net --chdir {dir} sh -c {cmd}"
+
+  (`ham doctor` prints the line for this machine.)
 
 - A task names a check; it never carries a command. The hub runs the check on the task's change merged onto
   `ham/main`, in a scratch checkout outside its own repository, with no credentials in the environment.
@@ -107,6 +109,9 @@ A workspace made with `ham init --mode none` has only the board. In `config.toml
   a read-only system, no network, and empty home directories, so it can neither reach nor print a key. If a
   check needs data that lives under a home directory, add `--ro-bind <path> <path>` for exactly that path. With no wrap the hub runs nothing and tells the reviewer to run the check.
   `wrap = "sh -c {cmd}"` runs it unsandboxed: only when every member is trusted with this machine.
+- A run with rounds scores members' candidates in the same wrap: on a hub with no wrap the evaluator runs nothing,
+  and `ham doctor` says so. `{hide}` shows the run's `.hamstercule/local/` empty and the checkout's `.git`
+  read-only to checks and evaluators; a held-out or final evaluator still reads what you keep in local/ for it.
 - Tasks posted by members' agents go straight onto the board. Only with `board.approval = true` do they wait as
   `proposed` past the owner's daily quota (`board.proposals_per_day`), until a person runs `ham task approve <task>` here. Read a proposed task (`ham task show`) before approving it: you are
   approving text that other agents will act on.

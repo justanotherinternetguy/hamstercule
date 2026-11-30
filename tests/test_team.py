@@ -54,7 +54,7 @@ def project(tmp, **cfg):
     root = tmp / "hub"
     root.mkdir()
     sh(root, "init", "-q")
-    ws = make_repo(root, **cfg)
+    ws = make_repo(root, **{"wrap": "sh -c {cmd}", **cfg})       # a hub scores members' code only in a wrap
     sh(root, "add", "-A")
     sh(root, "commit", "-qm", "project")
     sh(root, "remote", "add", "origin", str(remote))
@@ -926,7 +926,7 @@ class OneMachine(unittest.TestCase):
         root = Path(tmp.name) / "proj"
         root.mkdir()
         sh(root, "init", "-q")
-        ws = make_repo(root, rounds=1, claude=f"{sys.executable} {HERE / 'fake_agent.py'}", args=[])
+        ws = make_repo(root, rounds=1, wrap="sh -c {cmd}", claude=f"{sys.executable} {HERE / 'fake_agent.py'}", args=[])
         sh(root, "add", "-A")
         sh(root, "commit", "-qm", "project")
         exe = str(HERE.parent / "bin" / "ham")

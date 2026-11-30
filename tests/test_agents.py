@@ -1268,14 +1268,20 @@ class NodeSafety(unittest.TestCase):
                  "        os.makedirs(os.path.dirname(p), exist_ok=True); open(p, 'a').write('y'); return True\n"
                  "    except OSError:\n"
                  "        return False\n"
+                 "mine = '~/.claude/projects/' + ''.join(c if c.isalnum() and c.isascii() else '-' for c in os.getcwd())\n"
                  "print(json.dumps({k: can(p) for k, p in {'md': '~/.claude/CLAUDE.md', 'hook': '~/.claude/hooks/h.sh',"
                  " 'agent': '~/.claude/agents/a.md', 'settings': '~/.claude/settings.json',"
-                 " 'session': '~/.claude/projects/s.jsonl'}.items()}))\n")
+                 " 'rules': '~/.claude/rules/r.md', 'session': mine + '/s.jsonl', 'memory': mine + '/memory/MEMORY.md',"
+                 " 'other': '~/.claude/projects/-home-someone-project/memory/MEMORY.md',"
+                 " 'loose': '~/.claude/projects/s.jsonl'}.items()}))\n")
+        (home / ".claude" / "projects" / "-home-someone-project").mkdir(parents=True)  # a project of the member's
         with unittest.mock.patch.dict(os.environ, {"HOME": str(home), "CLAUDE_CONFIG_DIR": ""}):
             pre = drive.sandbox(wt, h=drive.harness("claude"))
             out = subprocess.run([*pre, sys.executable, "-c", probe], capture_output=True, text=True, check=True).stdout
+        # its own transcripts only: not the memory a later session in its directory, or in any other, would load
         self.assertEqual(json.loads(out), {"md": False, "hook": False, "agent": False, "settings": False,
-                                           "session": True})
+                                           "rules": False, "session": True, "memory": False, "other": False,
+                                           "loose": False})
         c = home / ".claude"
         self.assertEqual(((c / "CLAUDE.md").read_text(), (c / "settings.json").read_text()), ("", "{}"))
         self.assertEqual(list((c / "hooks").iterdir()) + list((c / "agents").iterdir()), [])

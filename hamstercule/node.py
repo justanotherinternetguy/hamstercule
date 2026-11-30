@@ -771,13 +771,14 @@ class Node:
         if not (ws.dir.is_symlink() or d.is_symlink()) and d.is_dir():
             write_plain(d / f"{task.id}.md", self.prompt(ws, st, task, rec, [str(p) for p in problems]))
 
-    def release(self, tid, why=None, stuck=False):
+    def release(self, tid, why=None, stuck=False, refused=False):
         """Hand a task back. `why` goes on the event log and the task's thread; `stuck` says its agent was stopped
-        for repeating itself, which the hub counts as it counts a stalled lease."""
+        for repeating itself, `refused` that its agent was refused calls it needed: the hub counts either as it
+        counts a stalled lease."""
         lease = self.cfg["leases"].get(tid)
         if lease:
             self.send("release", {"task": tid, "lease": lease["lease"], **({"why": why} if why else {}),
-                                  **({"stuck": True} if stuck else {})})
+                                  **({"stuck": True} if stuck else {}), **({"refused": True} if refused else {})})
         self.drop(tid)
 
     def drop(self, tid):
@@ -940,20 +941,29 @@ class Node:
 
     def refused(self, t, denied, out) -> bool:
         """The agent ended without handing anything in, and its program reported calls it was refused for lack of
-        permission. Run again, the task would hit the same wall, so a board task waits for a person, its thread
-        naming the refused calls. True when the hub took it so; any other task is handed back as usual, with the
-        refusals in this node's log."""
+        permission. Run again here, the task would hit the same wall, so a board task's worker asks on its thread
+        (the orchestrator, or a person, answers). Any other task, or one whose question did not go through, is
+        handed back saying so, and the hub waits longer each time before handing it out again and gives up after
+        `team.max_expiries`: never straight back to a node whose agent is refused the same calls, in a loop that
+        starts an agent every time. True when the task was dealt with here."""
         named = "; ".join(denied[:10]) + (f"; and {len(denied) - 10} more" if len(denied) > 10 else "")
         out(f"{t['id']}: its agent was refused {len(denied)} call(s) for lack of permission: {named}")
-        if t.get("role") != "worker" or t["id"] not in self.cfg["leases"]:
+        if t["id"] not in self.cfg["leases"]:
             return False
-        reply = self.question(t["id"], f"The agent ({self.harness.name}) stopped without handing anything in: "
-                                       f"it was refused these calls for lack of permission: {named}. A person should "
-                                       "allow them on this node, or say how the task can be done without them, "
-                                       "before it is run again.")
-        if reply.get("ok"):
-            out(f"{t['id']} waits for a person: the refused calls are on its thread")
-        return bool(reply.get("ok"))
+        why = (f"its agent ({self.harness.name}) was refused these calls for lack of permission: {named}. This "
+               "node's agent program has to allow them (`ham agent --sandbox` runs it with no permission prompts), "
+               "or the task has to be done without them")
+        if t.get("role") == "worker":
+            reply = self.question(t["id"], f"The agent ({self.harness.name}) stopped without handing anything in: "
+                                           f"it was refused these calls for lack of permission: {named}. They have "
+                                           "to be allowed on this node, or the task done without them, before it "
+                                           "is run again.")
+            if reply.get("ok"):
+                out(f"{t['id']} waits for an answer: the refused calls are on its thread")
+                return True
+        self.release(t["id"], why=why, refused=True)
+        out(f"{t['id']} handed back: the hub waits before handing it out again")
+        return True
 
     def headless(self, t):
         """Run one task's agent here. What it does goes into the next heartbeat (`activity`); an urgent note on

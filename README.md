@@ -362,7 +362,7 @@ What the hub enforces for the board:
 - **A task names a check and never carries a command.** Checks are defined in the frozen `config.toml`. The hub
   runs one on the change merged onto the current `ham/main`, in a scratch checkout outside its own repository,
   with a bare environment, inside `[runner] wrap`. With no wrap it runs nothing, records that, and tells the
-  reviewer to run the check.
+  reviewer to run the check. A hub scores a round's candidates inside the same wrap, and with none scores nothing.
 - **A check first, and a review where no check vouches.** A change that fails its check goes back at once. One
   that passes lands without waiting for a reviewer, which is what keeps building fast. A change with no check, a
   check that could not run, a research answer, or (with `board.review = "always"`) every change goes to a

@@ -29,9 +29,10 @@ CHECK_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,39}")
 def strict(binds="") -> str:
     """The hub's sandbox for checks, as a [runner] wrap line: the agents' sandbox (drive.confine: the system
     read-only, /tmp, /run and the home directories empty, no other process in sight), with `binds`, the check's
-    scratch directory and checkout writable, and no network."""
+    home in its scratch directory and its checkout writable, what `gate.hide` names hidden, and no network. The
+    rest of the scratch directory is the hub's: the check's output is written there, out of the check's reach."""
     return (" ".join(shlex.quote(w) for w in drive.confine()) + " " + binds
-            + "--bind {tmp} {tmp} --bind {dir} {dir} --unshare-net --chdir {dir} sh -c {cmd}")
+            + "--bind {tmp}/home {tmp}/home --bind {dir} {dir} {hide} --unshare-net --chdir {dir} sh -c {cmd}")
 
 
 def _git(root, *a) -> str:

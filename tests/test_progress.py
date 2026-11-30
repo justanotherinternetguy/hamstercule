@@ -136,7 +136,7 @@ class Progress(unittest.TestCase):
 
         def out(line):
             lines.append(line)
-            if "waits for a person" in line or "could not be handed in" in line:
+            if any(w in line for w in ("waits for an answer", "handed back:", "could not be handed in")):
                 stop.set()
         th = threading.Thread(target=node.serve, kwargs={"parallel": 1, "agent": agent, "out": out, "stop": stop},
                               daemon=True)
@@ -179,6 +179,28 @@ class Progress(unittest.TestCase):
         self.assertEqual(ran, [f"{a}.do"] * 2)                          # tried again, as it always was
         self.assertEqual(t.board()["items"][a]["state"], "open")
         self.assertEqual([m for m in messages.read(t.ws, a) if m["kind"] == "question"], [])
+
+    def test_any_other_refused_task_is_handed_back_and_not_handed_out_again_at_once(self):
+        t = self.team()
+        a = t.post("add mul", check="tests")
+        t.hub.cycle(now=t.clock)
+        alice, bob = t.nodes["alice"], t.nodes["bob"]
+        task = alice.next(1)["tasks"][0]
+        lines = []
+        # a role with nobody to ask (a reviewer, a verifier, a planner): before, handed back with no wait, and
+        # handed out again at once into the same refusals, an agent started each time
+        self.assertTrue(alice.refused({**task, "role": "board_reviewer"}, ["Bash: make"], lines.append))
+        rec = t.board()["tasks"][task["id"]]
+        self.assertEqual((rec["state"], rec["expired_in_a_row"], rec["not_before"]), ("open", 1, t.clock + 10))
+        self.assertEqual(alice.cfg["leases"], {})
+        self.assertEqual(bob.next(1)["tasks"], [])
+        t.clock += 10
+        self.assertEqual(bob.next(1)["tasks"][0]["id"], task["id"])
+        said = [m["text"] for m in messages.read(t.ws, a) if m["kind"] == "released"]
+        self.assertTrue(said and "Bash: make" in said[0], said)
+        t.human(lambda ws, st: st["tasks"][task["id"]].update(expiries=99))  # past team.max_expiries: given up on
+        bob.refused({**bob.cfg["leases"][task["id"]], **task, "role": "verifier"}, ["Bash: make"], lines.append)
+        self.assertEqual(t.board()["tasks"][task["id"]]["state"], "failed")
 
     def test_a_task_that_is_not_a_board_change_is_only_logged(self):
         t = self.team()

@@ -29,7 +29,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import library, messages, render
+from . import gate, library, messages, render
 from .engine import Task, check_verdict, next_id, sections
 from .gitio import IDENT, git, git_rc, rev, strip_workspace
 from .ws import WS, HamError, globbed, norm_pattern
@@ -1672,11 +1672,12 @@ def run_check(hub, name, commit) -> dict:
         (tmp / "home").mkdir()
         env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(tmp / "home"), "LANG": "C.UTF-8",
                "TMPDIR": str(tmp / "home")}
-        full = (wrap.replace("{dir}", shlex.quote(str(tree))).replace("{tmp}", shlex.quote(str(tmp)))
-                .replace("{cmd}", shlex.quote(cmd)))        # {tmp}: the scratch directory, the check's home in it
+        full = gate.fill(wrap, dir=shlex.quote(str(tree)), tmp=shlex.quote(str(tmp)), cmd=shlex.quote(cmd),
+                         hide=gate.hide(tree, hub.root))    # {tmp}: the scratch directory, the check's home in it
         # The output goes to a file, not to memory: a check that prints without end costs disk in its scratch
-        # directory, and only the end of it is read back.
-        with open(tmp / "out", "wb") as log:
+        # directory, and only the end of it is read back, from the file as opened here: a wrap that lets the check
+        # write to the scratch directory (one written before {tmp}/home) cannot put a link to a secret in its place.
+        with open(tmp / "out", "x+b") as log:
             p = subprocess.Popen(full, shell=True, cwd=tree, env=env, stdout=log, stderr=subprocess.STDOUT,
                                  stdin=subprocess.DEVNULL, start_new_session=True)  # a timeout kills its whole group
             try:
@@ -1688,7 +1689,7 @@ def run_check(hub, name, commit) -> dict:
                 with contextlib.suppress(subprocess.TimeoutExpired):
                     p.wait(timeout=10)      # what left the group is not waited for
                 res.update(ok=False, exit=None, timed_out=ws.cfg["board"]["check_timeout"])
-        res["tail"] = tail(tmp / "out", 3000)
+            res["tail"] = tail(log, 3000)
     finally:
         git(hub.root, "worktree", "remove", "--force", str(tree), check=False)
         shutil.rmtree(tmp, ignore_errors=True)
@@ -1696,12 +1697,11 @@ def run_check(hub, name, commit) -> dict:
     return {**res, "seconds": round(time.time() - t0, 1), "sandboxed": True}
 
 
-def tail(path, n) -> str:
-    """The last `n` characters of a file, reading no more of it than that needs."""
-    with open(path, "rb") as f:
-        f.seek(0, os.SEEK_END)
-        f.seek(max(0, f.tell() - 4 * n))
-        return f.read().decode(errors="replace")[-n:]
+def tail(f, n) -> str:
+    """The last `n` characters of an open file, reading no more of it than that needs."""
+    f.seek(0, os.SEEK_END)
+    f.seek(max(0, f.tell() - 4 * n))
+    return f.read().decode(errors="replace")[-n:]
 
 
 def linked(root, tree, link) -> bool:

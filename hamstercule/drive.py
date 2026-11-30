@@ -52,6 +52,9 @@ class Harness:
     state: tuple = ()
     read: tuple = ()                # directories under the home directory it reads and must not change
     guarded: tuple = ()
+    # A directory in its state with a folder for each directory it was started in (transcripts, and memory a later
+    # session there loads): read-only but for the folder of the one it runs in, whose memory stays read-only.
+    projects: str = ""
     copies: tuple = ()
     efforts: dict = field(default_factory=dict)     # the task's effort -> the program's word for it; empty: none
     note: str = ""                  # said when its agents may not be able to run commands outside the sandbox
@@ -90,8 +93,8 @@ HARNESSES = {h.name: h for h in (
             runs=("bypassPermissions", "--dangerously-skip-permissions", "--allowedTools", "--allowed-tools"),
             state=("$CLAUDE_CONFIG_DIR|~/.claude",),
             guarded=("settings.json", "settings.local.json", "CLAUDE.md", "hooks", "plugins", "skills", "agents",
-                     "commands", "keybindings.json", "local"),     # local/: the program itself, when installed there
-            copies=("~/.claude.json",), efforts=CLAUDE_EFFORTS),
+                     "commands", "rules", "keybindings.json", "local"),  # local/: the program, when installed there
+            projects="projects", copies=("~/.claude.json",), efforts=CLAUDE_EFFORTS),
     # Codex runs commands in a sandbox of its own, so outside ours it can work unattended as shipped. Inside ours
     # its own cannot nest, and its flag for that case says what it is for: "environments that are externally
     # sandboxed". The mode is set with `-c sandbox_mode=…`, not `--sandbox`: in Codex 0.172 the flag made it ignore
@@ -127,7 +130,8 @@ HARNESSES = {h.name: h for h in (
             state=("~/.gemini",),
             guarded=("config", "AGENTS.md", "GEMINI.md", "skills", "antigravity-cli/settings.json",
                      "antigravity-cli/skills", "antigravity-cli/keybindings.json", "settings.json", "extensions",
-                     "commands"),
+                     "commands", "trustedFolders.json",
+                     "antigravity"),    # the Antigravity editor's own: its MCP servers, rules and memories
             efforts=CLAUDE_EFFORTS,
             note="agy decides for itself which commands it runs headless (its `auto` mode); it refuses the ones it "
                  "judges risky without asking, and a task may then be handed in incomplete. --sandbox removes that"),
@@ -137,7 +141,7 @@ HARNESSES = {h.name: h for h in (
             runs=("yolo", "--approval-mode=yolo", "--yolo", "-y"),
             state=("~/.gemini",),
             guarded=("settings.json", "GEMINI.md", "AGENTS.md", "commands", "extensions", "skills", "config",
-                     "trustedFolders.json", "antigravity-cli/settings.json"),
+                     "trustedFolders.json", "antigravity-cli/settings.json", "antigravity"),
             note="as shipped, Gemini CLI agents may edit files but run no command; use --sandbox"),
     # OpenCode talks to a background service unless told otherwise, and that service would run the agent's
     # commands outside the sandbox: so every agent gets a private one.
@@ -488,6 +492,8 @@ def sandbox(cwd, read=(), write=(), pins=(), config=None, h: Harness | None = No
         if state.is_dir():                      # a script there is something a hook of a later session may run
             for f in scripts_in(state, h.guarded):
                 out += ro(f)
+        if h.projects and state.is_dir():
+            out += own_project(state / h.projects, cwd)
     if config and h.copies:
         top = Path(os.path.expanduser(h.copies[0]))
         # Always a private copy, the program's own file or none: without one, an agent could create the file in
@@ -504,6 +510,27 @@ def sandbox(cwd, read=(), write=(), pins=(), config=None, h: Harness | None = No
     for path in pins:
         out += ro(path)
     return [*out, "--chdir", str(cwd)]
+
+
+def own_project(base, cwd) -> list:
+    """Mounts that leave a program's per-directory folders (`Harness.projects`) read-only but for the one of the
+    directory it runs in, named as Claude Code names it, every character but a letter or digit made `-`; and in
+    that one, its memory/ read-only too. A name too long to be that plain is hashed by the program: then nothing
+    is made read-only but every memory/ there is (the program writes its transcripts where it cannot be told)."""
+    base = Path(base)
+    names = [re.sub(r"[^A-Za-z0-9]", "-", p) for p in dict.fromkeys([str(cwd), os.path.realpath(cwd)])]
+    if any(len(n) > 200 for n in names):
+        mems = [d / "memory" for d in base.iterdir() if d.is_dir() and not d.is_symlink()] if base.is_dir() else []
+        return [w for m in mems if m.is_dir() for w in ("--ro-bind", str(m), str(m))]
+    mine = [base / n for n in names]
+    for d in mine:
+        if d.is_symlink():                      # left by an agent: mounted, it would take the mount elsewhere
+            d.unlink()
+        (d / "memory").mkdir(parents=True, exist_ok=True)
+    out = ["--ro-bind", str(base), str(base)]
+    for d in mine:
+        out += ["--bind", str(d), str(d), "--ro-bind", str(d / "memory"), str(d / "memory")]
+    return out
 
 
 DIRS = {"hooks", "plugins", "skills", "agents", "rules", "prompts", "commands", "extensions", "memories", "cron",
@@ -544,12 +571,22 @@ ENV_NAMES = {"PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LANGUAGE", "TE
              "XDG_STATE_HOME", "XDG_CONFIG_DIRS", "XDG_DATA_DIRS", "NVM_DIR", "NVM_BIN", "NVM_INC", "PYENV_ROOT",
              "PYENV_VERSION", "BUN_INSTALL", "DENO_DIR", "DENO_INSTALL", "CARGO_HOME", "RUSTUP_HOME", "GOPATH",
              "GOROOT", "VOLTA_HOME", "PNPM_HOME", "PLAYWRIGHT_BROWSERS_PATH", "API_TIMEOUT_MS", "MAX_THINKING_TOKENS",
-             "MAX_MCP_OUTPUT_TOKENS", "USE_BUILTIN_RIPGREP", "RUST_LOG", "CLOUD_ML_REGION"}
-ENV_PREFIXES = ("LC_", "HAM_", "ANTHROPIC_", "CLAUDE_", "OPENAI_", "CODEX_", "AZURE_", "GEMINI_", "GOOGLE_",
-                "CLOUDSDK_", "VERTEX_", "AWS_", "OPENROUTER_", "GROQ_", "MISTRAL_", "DEEPSEEK_", "XAI_", "TOGETHER_",
+             "MAX_MCP_OUTPUT_TOKENS", "USE_BUILTIN_RIPGREP", "RUST_LOG", "CLOUD_ML_REGION",
+             # a model provider's key and project, as Gemini CLI, Antigravity and Codex on Azure read them
+             "GOOGLE_API_KEY", "GOOGLE_GENAI_USE_VERTEXAI", "GOOGLE_CLOUD_PROJECT", "GOOGLE_CLOUD_LOCATION"}
+ENV_PREFIXES = ("LC_", "HAM_", "ANTHROPIC_", "CLAUDE_", "OPENAI_", "CODEX_", "AZURE_OPENAI_", "GEMINI_",
+                "OPENROUTER_", "GROQ_", "MISTRAL_", "DEEPSEEK_", "XAI_", "TOGETHER_",
                 "FIREWORKS_", "CEREBRAS_", "OLLAMA_", "LITELLM_", "DASHSCOPE_", "MOONSHOT_", "NOUS_", "OPENCODE_",
                 "PI_", "OMP_", "HERMES_", "CURSOR_", "COPILOT_", "QWEN_", "FACTORY_", "DROID_", "KIMI_", "GOOSE_",
                 "AMP_", "CRUSH_", "DISABLE_", "MCP_", "BASH_DEFAULT_", "BASH_MAX_")
+# A cloud account's credentials reach the agent only when its program is told to reach its model through that
+# cloud (Claude Code on Bedrock or Vertex, Gemini on Vertex): otherwise they are the member's keys to everything
+# else in that account. The switch, the prefixes it lets through.
+CLOUDS = {"CLAUDE_CODE_USE_BEDROCK": ("AWS_",), "CLAUDE_CODE_USE_VERTEX": ("GOOGLE_", "CLOUDSDK_", "VERTEX_"),
+          "GOOGLE_GENAI_USE_VERTEXAI": ("GOOGLE_", "CLOUDSDK_", "VERTEX_")}
+# What lets a person into the run, or acts for one: for `ham join` and `ham login` on the member's own machine,
+# never for an agent (one that is talked into it could join the run as somebody else).
+ENV_SECRETS = {"HAM_PASSWORD", "HAM_INVITE", "HAM_KEY", "HAM_TAILSCALE_API"}
 
 
 def agent_env(h: Harness, root, sandboxed=False) -> dict:
@@ -563,8 +600,10 @@ def agent_env(h: Harness, root, sandboxed=False) -> dict:
         extra = [w for w in re.split(r"[\s,]+", os.environ.get("HAM_AGENT_ENV", "")) if w]
         names = ENV_NAMES | set(h.passes) | {a[1:] for spec in h.state + h.read for a in spec.split("|")
                                             if a.startswith("$")} | {w for w in extra if not w.endswith("*")}
-        prefixes = ENV_PREFIXES + tuple(w[:-1] for w in extra if w.endswith("*") and len(w) > 1)
-        env = {k: v for k, v in env.items() if k in names or k.startswith(prefixes)}
+        clouds = tuple(x for switch, px in CLOUDS.items() if env.get(switch, "").strip().lower() not in ("", "0", "false")
+                       for x in px)
+        prefixes = ENV_PREFIXES + clouds + tuple(w[:-1] for w in extra if w.endswith("*") and len(w) > 1)
+        env = {k: v for k, v in env.items() if k in names or k.startswith(prefixes) and k not in ENV_SECRETS}
         env["TMPDIR"] = "/tmp"          # the sandbox's own; the node's may be a directory it cannot see
     return {**env, **h.env, "HAM_ROOT": str(root)}      # `ham` finds the task from anywhere
 

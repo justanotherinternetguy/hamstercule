@@ -180,6 +180,15 @@ def cmd_doctor(args):
         hint = (" bwrap is installed: see the [runner] example in config.toml" if shutil.which("bwrap") else "")
         say("WARN", "[runner] wrap is not set, so the hub will not run board checks itself; reviewers are told to."
             + hint)
+    from . import adopt
+    wrap = cfg["runner"]["wrap"]
+    if not wrap and ws.team() is not None and cfg["problem"]["mode"] != "none":
+        say("FAIL", "[runner] wrap is not set, so this hub scores no candidate: they are code its members' agents "
+            "wrote. " + (f"A sandbox for it: wrap = {json.dumps(adopt.strict())}" if shutil.which("bwrap") else
+                         "Install bubblewrap for a sandbox") + '; or wrap = "sh -c {cmd}" if every member is trusted')
+    elif wrap.lstrip().startswith("bwrap ") and "{hide}" not in wrap:
+        say("WARN", "[runner] wrap has no {hide}: a check or evaluator in it can read the run's local/ directory "
+            f"when the project is outside /home. The current line: wrap = {json.dumps(adopt.strict())}")
     if cfg["problem"]["mode"] not in ("satisfy", "none") and not st.get("champion"):
         say("WARN", "no baseline: run `ham baseline <artifact>` so improvements are measured from a known score")
     git = subprocess.run(["git", "rev-parse", "--git-dir"], cwd=ws.root, capture_output=True).returncode == 0

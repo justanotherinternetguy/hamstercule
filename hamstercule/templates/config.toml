@@ -187,13 +187,16 @@ verifier_minutes = 20
 # retire_margin = 3            # a lesson whose hurt count is this much above its helped count is no longer given
 
 [runner]
-# How the hub runs a check: a command line with {cmd} (the check) and {dir} (the scratch checkout it runs in).
-# The check executes code written by members' agents, on the machine that holds the hub's push credentials, so
-# give it a sandbox. With no wrap the hub runs nothing and tells the reviewer to run the check instead.
-# The example below gives it a read-only system, no network and empty home directories (its output is published
-# with the board, so it must not be able to read a key). Data it needs from under a home directory: add
-# --ro-bind <path> <path> for exactly that path.
-# wrap = "bwrap --ro-bind / / --tmpfs /tmp --tmpfs /home --tmpfs /root --bind {dir} {dir} --dev /dev --proc /proc --unshare-net --die-with-parent --chdir {dir} sh -c {cmd}"
+# How the hub runs a check, and the evaluator on a candidate: a command line with {cmd} (the command), {dir} (the
+# scratch checkout it runs in; the repository root for the evaluator), {tmp} (a scratch directory: give the command
+# only {tmp}/home, its home, since the hub reads the command's output from the rest) and {hide} (bubblewrap words
+# that show the run's local/ directory empty and the checkout's .git read-only).
+# Both execute code written by members' agents, on the machine that holds the hub's push credentials, so give
+# them a sandbox. With no wrap the hub runs no check (it tells the reviewer to run it instead), and a hub scores no
+# candidate. `ham doctor` prints the current sandbox line; the example below gives a read-only system, no network
+# and empty home directories (the output is published, so the command must not be able to read a key). Data it
+# needs from under a home directory: add --ro-bind <path> <path> for exactly that path.
+# wrap = "bwrap --ro-bind / / --dev /dev --proc /proc --unshare-pid --unshare-ipc --unshare-uts --new-session --die-with-parent --tmpfs /tmp --tmpfs /run --tmpfs /home --tmpfs /root --bind {tmp}/home {tmp}/home --bind {dir} {dir} {hide} --unshare-net --chdir {dir} sh -c {cmd}"
 # wrap = "sh -c {cmd}"         # no sandbox: only when every member is trusted with this machine
 
 [drive]

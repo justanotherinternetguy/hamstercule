@@ -233,6 +233,7 @@ class Hub:
 
     def __init__(self, root):
         self.ws = Workspace(root)
+        self.ws.hosted = True           # its evaluator scores members' code: never without a [runner] wrap
         self.root = self.ws.root
         self.version = 0
         self.changed = threading.Condition()
@@ -944,8 +945,9 @@ class Hub:
 
     def on_release(self, turn, node, body, now):
         """A node hands a task back. With `why`, it says why, on the event log and on a board task's thread. With
-        `stuck` (its agent was stopped for repeating itself), the release counts as a stalled lease does: toward
-        `max_expiries`, and with the same wait before the task is handed out again."""
+        `stuck` (its agent was stopped for repeating itself) or `refused` (its agent was refused calls it needed),
+        the release counts as a stalled lease does: toward `max_expiries`, and with the same wait before the task
+        is handed out again."""
         tid = body.get("task")
         rec = turn.tasks.get(tid)
         if not (rec and rec["state"] == "leased" and rec["node"] == node and rec["lease"] == body.get("lease")):
@@ -956,21 +958,24 @@ class Hub:
         why = " ".join(str(body.get("why") or "").split())[:400]
         if not why:
             return {"ok": True}
-        stuck = body.get("stuck") is True
-        if stuck:
+        stuck, refused = body.get("stuck") is True, body.get("refused") is True
+        if stuck or refused:
             row = rec.get("expired_in_a_row", 0) + 1
             rec.update(expiries=rec.get("expiries", 0) + 1, expired_in_a_row=row,
                        not_before=now + min(10 * 2 ** (row - 1), 300))
-        self.ws.event("lease_released", task=tid, node=node, why=why, **({"stuck": True} if stuck else {}))
+        self.ws.event("lease_released", task=tid, node=node, why=why, **({"stuck": True} if stuck else {}),
+                      **({"refused": True} if refused else {}))
         if stuck:                           # the next holder starts where this one went round in circles
             self.takeover(turn, tid, rec, beat, now, f"its agent was stopped for repeating itself: {why}")
         elif "item" in rec:
             messages.append(self.ws, rec["item"], node, "released", why, now)
-        if stuck and rec["expiries"] > self.cfg("max_expiries"):
+        if (stuck or refused) and rec["expiries"] > self.cfg("max_expiries"):
             rec["state"] = "failed"         # as `expire` does: the board's step marks the item
             if "item" not in rec:
                 turn.rounds["failed"].append(tid)
-            self.ws.event("task_failed", task=tid, problems=["its agents were stopped as stuck too many times"])
+            self.ws.event("task_failed", task=tid, problems=[
+                "its agents were refused calls they needed too many times" if refused and not stuck
+                else "its agents were stopped as stuck too many times"])
         return {"ok": True}
 
     def on_submit(self, turn, node, body, now):
