@@ -1,0 +1,15 @@
+{
+ "id": "T093.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T093/report.md"
+ },
+ "ctx": {
+  "item": "T093",
+  "part": "do",
+  "kind": "do",
+  "title": "ham hub new never replaces a tailscale serve mapping that serves another port",
+  "difficulty": "easy"
+ }
+}

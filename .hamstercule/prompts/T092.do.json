@@ -1,0 +1,15 @@
+{
+ "id": "T092.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T092/report.md"
+ },
+ "ctx": {
+  "item": "T092",
+  "part": "do",
+  "kind": "do",
+  "title": "One executor serves the compute jobs of every run hosted at its hub address",
+  "difficulty": "hard"
+ }
+}

@@ -1783,3 +1783,7 @@
 {"t": 1796153465, "event": "seed_scored", "task": "T084", "files": ["tests/test_node_update.py", "hamstercule/node.py", "hamstercule/board.py", "hamstercule/render.py", "hamstercule/hub.py"], "changed": ["hamstercule/node.py", "tests/test_node_update.py"], "recall5": 1.0, "hit": true, "off": false}
 {"t": 1796153465, "event": "task_posted", "task": "T091", "by": "hub", "approved": true}
 {"t": 1796153465, "event": "task_open", "task": "T091.do", "cap": "research"}
+{"t": 1796153476, "event": "task_posted", "task": "T092", "by": "human", "approved": true}
+{"t": 1796153476, "event": "task_posted", "task": "T093", "by": "human", "approved": true}
+{"t": 1796153477, "event": "task_open", "task": "T092.do", "cap": "build", "arms": {"seed": true, "map": true}}
+{"t": 1796153477, "event": "task_open", "task": "T093.do", "cap": "build", "arms": {"seed": false, "map": true}}
