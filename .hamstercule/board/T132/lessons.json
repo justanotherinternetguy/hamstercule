@@ -1,0 +1,4 @@
+[{"title": "agy's first edit is the first step to end well, counted in start order",
+  "sentence": "When finding agy's first project edit from a saved log, pick the first tool step that ends DONE and edits the project, and take its index in start order; do not take the first edit in log order.",
+  "content": "stream.Stream.on_agy counts a step when it starts and records before_edit when it finishes (Activity.finished), and agy steps can end out of order. hamstercule/census.py _agy_calls does this, and stream.replay('agy') agrees on a log where two edits end in reverse order.",
+  "pitfall": true}]

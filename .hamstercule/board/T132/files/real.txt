@@ -1,0 +1,66 @@
+J5ed6463f0398: queued, next to start
+J5ed6463f0398: placed on pve2-cpu
+Ran 10 tests in 0.107s
+
+OK
+exit 0
+{"differ": [], "n": 3, "same": 3}
+agy n 10 calls {'max': 42, 'median': 20.0, 'min': 5, 'n': 10, 'p25': 12.75, 'p75': 32.0} r+s {'max': 37, 'median': 18.5, 'min': 5, 'n': 10, 'p25': 12.0, 'p75': 32.0} window n 10 window calls {'max': 42, 'median': 20.0, 'min': 5, 'n': 10, 'p25': 12.75, 'p75': 32.0} window r+s {'max': 37, 'median': 18.5, 'min': 5, 'n': 10, 'p25': 12.0, 'p75': 32.0}
+claude n 20 calls {'max': 36, 'median': 13.0, 'min': 2, 'n': 20, 'p25': 6.75, 'p75': 18.5} r+s {'max': 45, 'median': 17.5, 'min': 3, 'n': 20, 'p25': 9.0, 'p75': 25.75} window n 15 window calls {'max': 20, 'median': 10.0, 'min': 2, 'n': 15, 'p25': 6.0, 'p75': 14.5} window r+s {'max': 28, 'median': 14.0, 'min': 3, 'n': 15, 'p25': 8.5, 'p75': 19.5}
+{
+ "agy": {
+  "cut_lines": 15,
+  "pathless_reads": 56,
+  "pre_calls": 229,
+  "runs": 10,
+  "targets_seen": {
+   "(no path in line)": 56,
+   "git": 10.0,
+   "ham": 5.0,
+   "module": 22.0,
+   "other-project": 3.0,
+   "outside": 1.0,
+   "repo-wide": 1.0,
+   "tests": 13.0
+  },
+  "unit_kinds_seen": {
+   "git": 10,
+   "ham": 5,
+   "list": 1,
+   "other": 28,
+   "read": 56,
+   "search": 39
+  },
+  "view": "lower bound",
+  "visible_pre_calls_lower_bound": 123
+ },
+ "claude": {
+  "cut_lines": 157,
+  "pathless_reads": 0,
+  "pre_calls": 296,
+  "runs": 20,
+  "targets_seen": {
+   "board": 28.0,
+   "docs": 2.0,
+   "git": 3.0,
+   "ham": 1.0,
+   "instructions": 2.0,
+   "module": 66.5,
+   "other-project": 35.0,
+   "outside": 8.0,
+   "repo-wide": 6.0,
+   "tests": 40.5
+  },
+  "unit_kinds_seen": {
+   "git": 3,
+   "ham": 1,
+   "list": 17,
+   "other": 79,
+   "read": 111,
+   "search": 60
+  },
+  "view": "lower bound",
+  "visible_pre_calls_lower_bound": 206
+ },
+ "view": "lower bound: agent_activity 'recent' lines, the last 6 calls of each beat the hub kept, cut at about 100 characters; agy's read_file names no path. Not a census."
+}
