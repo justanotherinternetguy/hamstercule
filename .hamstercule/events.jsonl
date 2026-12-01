@@ -2924,3 +2924,4 @@
 {"t": 1796167892, "event": "task_completed", "task": "T137", "by": "claude-laptop-3dcff640", "commit": "58b005ddc639bea1d8f48d1e32258036b173b306"}
 {"t": 1796167892, "event": "seed_scored", "task": "T137", "files": ["hamstercule/metrics.py", "tests/test_metrics.py", "hamstercule/board.py", "hamstercule/stream.py", "tests/run.py"], "changed": ["hamstercule/metrics.py", "tests/test_metrics.py"], "recall5": 1.0, "hit": true, "off": true}
 {"t": 1796167893, "event": "task_open", "task": "T138.do", "cap": "build", "arms": {"seed": true, "map": false}}
+{"t": 1796167893, "event": "leased", "task": "T138.do", "node": "claude-laptop-3dcff640"}
