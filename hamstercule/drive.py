@@ -1112,7 +1112,8 @@ def events(stdout) -> list:
         return stdout
     try:
         d = json.loads(stdout)
-        return [d] if isinstance(d, dict) else [e for e in d if isinstance(e, dict)] if isinstance(d, list) else []
+        return [stream.flat(d)] if isinstance(d, dict) else \
+            [stream.flat(e) for e in d if isinstance(e, dict)] if isinstance(d, list) else []
     except (ValueError, TypeError):
         out = []
         for line in (stdout or "").splitlines():
@@ -1121,7 +1122,7 @@ def events(stdout) -> list:
             except ValueError:
                 continue
             if isinstance(e, dict):
-                out.append(e)
+                out.append(stream.flat(e))
         return out
 
 
@@ -1140,7 +1141,7 @@ def usage(stdout) -> str:
     # Claude Code's `total_cost_usd` is the session's running total, on each turn's result.
     cost = max((_num(e.get("total_cost_usd")) for e in evs), default=0)
     # A streamed report counts usage on each step and again, in total, on its results: only the results count then.
-    totals = [e for e in evs if e.get("type") == "result"
+    totals = [e for e in evs if "result" in (e.get("type"), e.get("event"))
               and (isinstance(e.get("usage"), dict) or "total_cost_usd" in e)]
     evs = totals if len(totals) < len(evs) and totals else evs
     tokens = 0

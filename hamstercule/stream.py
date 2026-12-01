@@ -36,6 +36,14 @@ SECRET = re.compile(r"(?i)((?<![a-z0-9])(?:token|api[_-]?key|apikey|key|secret|p
 BRIEF = 100
 
 
+def flat(e) -> dict:
+    """One event with its fields at the top. Antigravity 1.5 writes `{"event": "step_update", "step_update":
+    {...}}`: the fields under the event's own name, beside the conversation id."""
+    k = e.get("event") or e.get("type")
+    inner = e.get(k) if isinstance(k, str) else None
+    return {**e, **inner} if isinstance(inner, dict) else e
+
+
 def redact(text) -> str:
     """One line with what looks like a credential replaced by `…`, at its full length."""
     return SECRET.sub(lambda m: (m.group(1) or "") + "…", " ".join(str(text).split()))
@@ -165,7 +173,7 @@ class Stream:
             return
         if isinstance(e, dict):
             try:
-                getattr(self, "on_" + self.kind, lambda e: None)(e)
+                getattr(self, "on_" + self.kind, lambda e: None)(flat(e))
             except (TypeError, ValueError, AttributeError, KeyError):
                 pass                    # a field of a kind the program never wrote before: not worth the agent
 

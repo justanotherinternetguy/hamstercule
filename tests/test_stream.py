@@ -119,6 +119,23 @@ class Parsing(unittest.TestCase):
                  {"type": "result", "conversation_id": "c-123", "status": "CANCELED"}).encode())
         self.assertEqual((a.session, a.status, a.results), ("c-123", "CANCELED", 1))
         self.assertEqual(a.activity.take(), {"calls": 1, "recent": ["run_command: make test"]})
+        # as Antigravity 1.5 writes them: each event's fields under its own name
+        nested = J(*({"event": k, "conversation_id": "c-9", k: {kk: v for kk, v in e.items() if kk != "type"}}
+                     for k, e in (("step_update", {"step_index": 3, "state": "ACTIVE", "step_type": "tool",
+                                                   "tool_info": {"name": "run_command",
+                                                                 "parameters": {"CommandLine": "make lint"}}}),
+                                  ("step_update", {"step_index": 3, "state": "DONE", "step_type": "tool",
+                                                   "tool_info": {"name": "run_command", "output": "ok",
+                                                                 "parameters": {"CommandLine": "make lint"}}}),
+                                  ("result", {"status": "SUCCESS", "denied_actions": [{"tool_name": "x"}]}))))
+        a = stream.Stream("agy")
+        a.feed(nested.encode())
+        self.assertEqual((a.session, a.status), ("c-9", "SUCCESS"))
+        self.assertEqual(a.activity.take()["recent"], ["run_command: make lint"])
+        self.assertEqual(drive.denials(nested), ["x"])
+        both = J({"event": "step_update", "step_update": {"usage": {"total_tokens": 7}}},
+                 {"event": "result", "result": {"usage": {"total_tokens": 10}}})
+        self.assertEqual(drive.usage(both), ", 10 tokens")             # the result's total, counted once
         c = stream.Stream("codex", root="/w")
         c.feed(J({"type": "thread.started", "thread_id": "0199a213-81c0-7800-8aa1-bbab2a035a53"},
                  {"type": "item.started", "item": {"id": "i1", "type": "command_execution", "command": "bash -lc ls",
