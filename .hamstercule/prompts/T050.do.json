@@ -1,0 +1,19 @@
+{
+ "id": "T050.do",
+ "role": "brainstormer",
+ "attempt": 1,
+ "outputs": {
+  "brainstorm": ".hamstercule/board/T050/brainstorm.json"
+ },
+ "ctx": {
+  "item": "T050",
+  "part": "do",
+  "kind": "brainstorm",
+  "title": "Loop 1 brainstorm",
+  "loop": {
+   "n": 1,
+   "track": null,
+   "stage": "brainstorm"
+  }
+ }
+}

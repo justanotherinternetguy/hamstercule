@@ -980,3 +980,6 @@
 {"t": 1796144746, "event": "task_completed", "task": "T049", "by": "codex-laptop-7104f128", "commit": "6cad19a5a8b8d698872cace284be976a4db5059c"}
 {"t": 1796144809, "event": "agent_activity", "task": "T048.do", "node": "agy-laptop-d7271a4f", "calls": 12, "recent": ["edit_file", "edit_file", "edit_file", "edit_file", "edit_file", "edit_file"]}
 {"t": 1796144839, "event": "compute_job", "job": "Jb332ed199876", "by": "agy-laptop-d7271a4f", "gpu": false, "heavy": false, "task": "T048.do"}
+{"t": 1796144843, "event": "task_posted", "task": "T050", "by": "hub", "approved": true}
+{"t": 1796144843, "event": "task_open", "task": "T050.do", "cap": "plan"}
+{"t": 1796144843, "event": "leased", "task": "T050.do", "node": "claude-laptop-3dcff640"}
