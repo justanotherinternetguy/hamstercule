@@ -770,6 +770,21 @@ class Shared(unittest.TestCase):
         t.clock += 16
         self.assertEqual(len(dora.next(3)["tasks"]), 3)                 # for a quarter of a minute, no longer
 
+    def test_spare_slots_fill_without_taking_the_idle_nodes_share(self):
+        from test_board import board_project
+        t = self.team(make=board_project)
+        with t.ws.lock():
+            st = board.load(t.ws)
+            for i in range(5):
+                board.post(t.ws, st, f"change {i}", now=t.clock)
+            board.save(t.ws, st)
+        def want(node):
+            return t.hub.handle([{"proto": hubmod.PROTO, "node": node, "seq": 0, "type": "want",
+                                  "body": {"n": 8}}], now=t.clock)[0]["leases"]
+        self.assertEqual(len(want("alice")), 3)
+        self.assertEqual(len(want("bob")), 1)
+        self.assertEqual(len(want("carol")), 1)
+
     def test_one_owner_cannot_corner_the_tasks(self):
         t = self.team(names=("alice", "bob"), rounds=1)
         t.add("alice-2", owner="alice")

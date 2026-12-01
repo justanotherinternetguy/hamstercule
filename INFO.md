@@ -259,6 +259,9 @@ What the hub enforces, on top of the rules above:
 - **Parallel tasks go to different owners.** Two drafts of a round, two drafts to verify: the
   second is left for another owner whose node is around, for `team.spread_seconds`, before the holder of the
   first may take it too.
+- **Spare worker slots take surplus work.** During that same window the hub leaves one suitable task per
+  idle node, and lets busy nodes take additional tasks when enough remain for everyone. Owner lease limits,
+  independent review and conflicting task scopes still apply.
 - **One line of code.** A champion's code is merged onto `ham/main`, where the board's changes land, and every
   new task starts from there. If it conflicts with what the board landed meanwhile, the hub posts a board task
   for a member to merge it by hand, and until that has landed round tasks start from the champion.

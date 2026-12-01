@@ -1039,11 +1039,26 @@ class Hub:
                     better.append(lambda n: bool(hw(n).get("gpus")))
                 if rec.get("compute") == "cpu-heavy":
                     better.append(lambda n, c=hw(node).get("cpus") or 0: (hw(n).get("cpus") or 0) > c)
-                # A node at work already takes a second task only when no idle agent is around for it: with many
-                # people's agents on one board, each gets one before any gets two.
+                # Leave one task per idle node, but use spare slots when there is work enough for everyone.
                 if held:
                     busy = {r["node"] for r in turn.tasks.values() if r["state"] == "leased"}
-                    better.append(lambda n, busy=busy: n != node and n not in busy)
+                    around = self.seen() if around is None else around
+                    idle = [n for n, x in members.items() if n != node and n not in busy
+                            and x.get("qualified") and now - (around.get(n) or 0) <= 120
+                            and self.eligible(st, turn.team, n, tid, rec, now)
+                            and sum(self.owner(turn.team, r["node"]) == self.owner(turn.team, n)
+                                    for r in turn.tasks.values() if r["state"] == "leased") < self.cfg("max_leases")]
+                    # Count only alternatives every waiting node can take. Mixed capabilities must not leave
+                    # a specialist idle while a generalist takes the only task it can do.
+                    spare = 0
+                    for other, r in turn.tasks.items():
+                        if rec.get("role") != "worker" or not idle or spare > len(idle):
+                            break
+                        if r.get("role") == "worker" and r["state"] == "open" and turn.open(r) and not self.clashes(turn, r) and all(
+                                self.eligible(st, turn.team, n, other, r, now) for n in idle):
+                            spare += 1
+                    if spare <= len(idle):
+                        better.append(lambda n, idle=idle: n in idle)
                 # A score that jumped far past every earlier gain waits for another family for as long as one is
                 # around, not only for a moment: without its acceptance the candidate is not promoted.
                 wait = better if now - rec.get("opened", now) < self.cfg("spread_seconds") else \
