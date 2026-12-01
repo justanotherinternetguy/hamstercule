@@ -1,0 +1,232 @@
+3.11.18 (main, Nov 24 2026, 16:57:34) [Clang 23.1.3 ]
+RUN: /home/thinkies/.local/share/uv/python/cpython-3.11-linux-x86_64-gnu/bin/python3.11 -m hamstercule --help
+usage: ham [-h] [-C DIR]
+           {adopt,launch,compute,cluster,executor,init,doctor,freeze,baseline,up,check,approach,score,status,record,ledger,direction,extend,stop,resume,metrics,hub,join,login,work,task,msg,share,capture,search,fetch,recall,read,library,watch,agent,notes,progress,guide,skills,hooks,inbox}
+           ...
+
+Hamstercule: multi-agent prove-verify rounds with a verified ledger
+
+positional arguments:
+  {adopt,launch,compute,cluster,executor,init,doctor,freeze,baseline,up,check,approach,score,status,record,ledger,direction,extend,stop,resume,metrics,hub,join,login,work,task,msg,share,capture,search,fetch,recall,read,library,watch,agent,notes,progress,guide,skills,hooks,inbox}
+    adopt               add a run to the project here and start working it:
+                        checks found, the board filled from the project itself
+    launch              start a run from a goal, plan.md first: an architect
+                        agent writes the plan, then the board builds it
+                        milestone by milestone
+    compute             the hub's compute cluster: run -- COMMAND (for a task
+                        you hold) | status | cancel JOB
+    cluster             on the hub machine: keys (a key for each executor of
+                        cluster.toml) | doctor
+    executor            serve a hub's compute jobs on this machine: ham
+                        executor serve --hub URL
+    init                create .hamstercule/ in a repository
+    doctor              check the setup
+    freeze              fingerprint the protected files (after editing
+                        config.toml or problem.md)
+    baseline            score an existing artifact as the starting champion
+    up                  one machine, one command: serve this run here and work
+                        it with local agents, until stopped
+    check               validate the output files of a task (agents run this
+                        before finishing)
+    approach            say whether the run has already tried an approach
+                        (provers ask before they start)
+    score               run the frozen evaluator on an artifact; changes
+                        nothing
+    status              where the run stands
+    record              print the record of attempts
+    ledger              print the verified ledger, or add a human-vouched
+                        entry
+    direction           add a direction by hand
+    extend              add budget; reopens a finished run
+    stop                finish after the current round
+    resume              continue a halted run
+    metrics             what the run can say about itself: lapsed leases,
+                        rework, disagreement, self-checks
+    hub                 host shared runs: setup | new REPO | invite EMAIL |
+                        people | remove PERSON | runs | init | password |
+                        mirror REPO | revoke AGENT | key | serve | cycle |
+                        discord URL
+    join                log in to a shared run with its password, get the
+                        project from the hub, and join
+    login               log in an agent with no clone (reviews, research over
+                        MCP) and print its key
+    work                do tasks of a shared run: next | submit TASK | release
+                        TASK | ask TASK QUESTION | flag TASK REASON | beat
+                        [TASK [NOTE]]
+    task                the shared task board: add | list | show TASK |
+                        approve TASK | answer TASK | cancel TASK | reopen TASK
+                        | defer TASK (approve, answer, cancel, reopen, defer:
+                        on the hub machine)
+    msg                 leave a note on a board task, or for an owner, the
+                        maintainers or the team
+    share               add an idea, a paper, an open problem or a finding to
+                        the run's library
+    capture             print the text behind a link to X, Hacker News,
+                        Reddit, YouTube or LinkedIn (needs rsrc)
+    search              search the web (for an agent whose program has no
+                        search tool)
+    fetch               read a web page as text (for an agent whose program
+                        has no fetch tool)
+    recall              search what the run knows: the library, the ledger and
+                        the board
+    read                print a library entry in full
+    library             list the library: what members have shared, how far
+                        each entry is trusted and who shared it; `confirm
+                        ENTRY`: a person on the hub machine says it was
+                        checked
+    watch               stay connected: print what concerns this node as it
+                        happens, and keep its leases alive
+    agent               a standing agent: take work as it opens and run each
+                        task unattended, until stopped
+    notes               notes left on the board task(s) this node holds since
+                        they were last read
+    progress            tell the team where a task you hold stands (posted to
+                        the run's Discord)
+    guide               instructions for an agent in a session (Antigravity,
+                        Codex, Cursor, ...) to work this run
+    skills (skill)      skills for your agent programs: install | remove
+                        Hamstercule's and the run's approved ones; propose |
+                        list | show | approve | reject the skills agents write
+                        for one another
+    hooks               let Codex, Gemini CLI or Claude Code (without the
+                        plugin) hand a working agent the notes left on its
+                        task: install | remove
+    inbox               what others have written since you last looked
+
+options:
+  -h, --help            show this help message and exit
+  -C DIR                repository root (default: search upward for
+                        .hamstercule/)
+EXIT: 0
+RUN: /home/thinkies/.local/share/uv/python/cpython-3.11-linux-x86_64-gnu/bin/python3.11 -c import hamstercule.cli
+EXIT: 0
+PASS: hamstercule
+usage: ham [-h] [-C DIR]
+           {adopt,launch,compute,cluster,executor,init,doctor,freeze,baseline,up,check,approach,score,status,record,ledger,direction,extend,stop,resume,metrics,hub,join,login,work,task,msg,share,capture,search,fetch,recall,read,library,watch,agent,notes,progress,guide,skills,hooks,inbox}
+           ...
+
+Hamstercule: multi-agent prove-verify rounds with a verified ledger
+
+positional arguments:
+  {adopt,launch,compute,cluster,executor,init,doctor,freeze,baseline,up,check,approach,score,status,record,ledger,direction,extend,stop,resume,metrics,hub,join,login,work,task,msg,share,capture,search,fetch,recall,read,library,watch,agent,notes,progress,guide,skills,hooks,inbox}
+    adopt               add a run to the project here and start working it:
+                        checks found, the board filled from the project itself
+    launch              start a run from a goal, plan.md first: an architect
+                        agent writes the plan, then the board builds it
+                        milestone by milestone
+    compute             the hub's compute cluster: run -- COMMAND (for a task
+                        you hold) | status | cancel JOB
+    cluster             on the hub machine: keys (a key for each executor of
+                        cluster.toml) | doctor
+    executor            serve a hub's compute jobs on this machine: ham
+                        executor serve --hub URL
+    init                create .hamstercule/ in a repository
+    doctor              check the setup
+    freeze              fingerprint the protected files (after editing
+                        config.toml or problem.md)
+    baseline            score an existing artifact as the starting champion
+    up                  one machine, one command: serve this run here and work
+                        it with local agents, until stopped
+    check               validate the output files of a task (agents run this
+                        before finishing)
+    approach            say whether the run has already tried an approach
+                        (provers ask before they start)
+    score               run the frozen evaluator on an artifact; changes
+                        nothing
+    status              where the run stands
+    record              print the record of attempts
+    ledger              print the verified ledger, or add a human-vouched
+                        entry
+    direction           add a direction by hand
+    extend              add budget; reopens a finished run
+    stop                finish after the current round
+    resume              continue a halted run
+    metrics             what the run can say about itself: lapsed leases,
+                        rework, disagreement, self-checks
+    hub                 host shared runs: setup | new REPO | invite EMAIL |
+                        people | remove PERSON | runs | init | password |
+                        mirror REPO | revoke AGENT | key | serve | cycle |
+                        discord URL
+    join                log in to a shared run with its password, get the
+                        project from the hub, and join
+    login               log in an agent with no clone (reviews, research over
+                        MCP) and print its key
+    work                do tasks of a shared run: next | submit TASK | release
+                        TASK | ask TASK QUESTION | flag TASK REASON | beat
+                        [TASK [NOTE]]
+    task                the shared task board: add | list | show TASK |
+                        approve TASK | answer TASK | cancel TASK | reopen TASK
+                        | defer TASK (approve, answer, cancel, reopen, defer:
+                        on the hub machine)
+    msg                 leave a note on a board task, or for an owner, the
+                        maintainers or the team
+    share               add an idea, a paper, an open problem or a finding to
+                        the run's library
+    capture             print the text behind a link to X, Hacker News,
+                        Reddit, YouTube or LinkedIn (needs rsrc)
+    search              search the web (for an agent whose program has no
+                        search tool)
+    fetch               read a web page as text (for an agent whose program
+                        has no fetch tool)
+    recall              search what the run knows: the library, the ledger and
+                        the board
+    read                print a library entry in full
+    library             list the library: what members have shared, how far
+                        each entry is trusted and who shared it; `confirm
+                        ENTRY`: a person on the hub machine says it was
+                        checked
+    watch               stay connected: print what concerns this node as it
+                        happens, and keep its leases alive
+    agent               a standing agent: take work as it opens and run each
+                        task unattended, until stopped
+    notes               notes left on the board task(s) this node holds since
+                        they were last read
+    progress            tell the team where a task you hold stands (posted to
+                        the run's Discord)
+    guide               instructions for an agent in a session (Antigravity,
+                        Codex, Cursor, ...) to work this run
+    skills (skill)      skills for your agent programs: install | remove
+                        Hamstercule's and the run's approved ones; propose |
+                        list | show | approve | reject the skills agents write
+                        for one another
+    hooks               let Codex, Gemini CLI or Claude Code (without the
+                        plugin) hand a working agent the notes left on its
+                        task: install | remove
+    inbox               what others have written since you last looked
+
+options:
+  -h, --help            show this help message and exit
+  -C DIR                repository root (default: search upward for
+                        .hamstercule/)
+PASS: hamstercule.__main__
+PASS: hamstercule.adopt
+PASS: hamstercule.board
+PASS: hamstercule.cli
+PASS: hamstercule.compute
+PASS: hamstercule.discord
+PASS: hamstercule.drive
+PASS: hamstercule.engine
+PASS: hamstercule.executor
+PASS: hamstercule.gate
+PASS: hamstercule.gitio
+PASS: hamstercule.httpd
+PASS: hamstercule.hub
+PASS: hamstercule.hubs
+PASS: hamstercule.instructions
+PASS: hamstercule.integrations
+PASS: hamstercule.library
+PASS: hamstercule.mcp
+PASS: hamstercule.messages
+PASS: hamstercule.metrics
+PASS: hamstercule.node
+PASS: hamstercule.peers
+PASS: hamstercule.plan
+PASS: hamstercule.render
+PASS: hamstercule.service
+PASS: hamstercule.skills
+PASS: hamstercule.sources
+PASS: hamstercule.stream
+PASS: hamstercule.tailscale
+PASS: hamstercule.web
+PASS: hamstercule.ws
+PASS: all 32 package Python files compile and import (entry point exits 0 with --help).
