@@ -1,4 +1,4 @@
-"""A census of what an agent read and searched before its first project edit, from a saved Claude stream-json log.
+"""A census of what an agent read and searched before its first project edit, from a saved Claude or agy log.
 Offline and stdlib only (ported from T125's research prototype, board/T125/files/census.py).
 
 Every tool call before the first project edit is split into units: a Bash call by shell segment (library K110), any
@@ -7,8 +7,13 @@ evenly over them. The first project edit is found as hamstercule.stream finds it
 included, the first that did not fail and that stream.Activity.project_edit says changes the project), and the index
 is checked against stream.replay's before_edit.calls for the same log: they must agree.
 
-    python3 -m hamstercule.census LOG... [--root DIR] [--repo DIR|BUNDLE] [--state PATH] [--prompts DIR]
-                                         [--events PATH]
+An agy (Antigravity) log is read as stream.Stream.on_agy reads it: a call is a tool step_update, by its step_index,
+taken from its first update that says what it was given (or the one that ends it); its root is --root, else the
+longest task worktree path the log names (stream.worktree), and its first edit is the first call to end well that
+changes the project, as Activity.finished sees it.
+
+    python3 -m hamstercule.census LOG... [--program claude|agy] [--root DIR] [--repo DIR|BUNDLE] [--state PATH]
+                                         [--prompts DIR] [--events PATH]
 
 prints one JSON line per log and a last line with the summary over all of them: units by target class, and how many
 pre-edit calls an `answerable` predicate wholly answers (a call counts only when every unit in it is answered).
@@ -20,6 +25,12 @@ commit and --repo the history holding it. A read is then clamped to its file at 
 bytes; a search, list, ham or git unit costs its call's result bytes shared over the call's units. Module reads are
 checked against the seed and against the code map the task saw, rebuilt at its base with that commit's own
 codemap.py. A field whose input was not given is null or absent, never guessed.
+
+--events also adds, per program and from every node's runs, two sections to the last line: `measures_before_edit`,
+the counts stream.Activity sent at each run's first edit (agent_measure v2), and `heartbeats`, what the
+agent_activity 'recent' lines show of the pre-edit calls. Heartbeats show at most the last 6 calls of each beat, cut
+at about 100 characters, and agy's read_file line names no path: every heartbeat figure is a lower bound on what
+was read, never a census.
 """
 from __future__ import annotations
 
@@ -223,11 +234,11 @@ def _head_tail(prog, a, cwd, root):
     return out
 
 
-def _bash(cmd, root):
+def _bash(cmd, root, cwd=None):
     segs = segments(cmd)
     if segs is None:
         return [Unit("other", (), 0, 0, "unparsed")]
-    out, cwd, env = [], root, {}
+    out, cwd, env = [], cwd or root, {}
     for words, piped in segs:
         if words and words[0] == "export":
             words = words[1:]
@@ -300,9 +311,51 @@ def _bash(cmd, root):
     return out
 
 
+AGY_READ = ("view_file", "read_file")
+AGY_SEARCH = ("grep_search", "codebase_search")
+AGY_LIST = ("list_dir", "find_by_name")
+AGY_PATH = ("AbsolutePath", "path", "file_path", "TargetFile")
+
+
+def _first(args, keys, default=""):
+    """The first of `keys` that `args` gives a non-empty string for, else `default`."""
+    for k in keys:
+        v = args.get(k)
+        if isinstance(v, str) and v:
+            return v
+    return default
+
+
+def _agy(name, args, root):
+    """The units of an agy tool call; None for a tool that is not one of agy's."""
+    if name in AGY_READ:
+        lo, hi = _int(args.get("StartLine"), None), _int(args.get("EndLine"), None)
+        return [Unit("read", (_resolve(_first(args, AGY_PATH), root, root),), lo if lo is not None else 1,
+                     hi if hi is not None else WHOLE, name)]
+    if name in AGY_SEARCH:
+        return [Unit("search", (_resolve(_first(args, ("SearchPath", "path"), "."), root, root),), 0, 0,
+                     f"{name}|{_first(args, ('Query', 'query'))[:80]}")]
+    if name in AGY_LIST:
+        return [Unit("list", (_resolve(_first(args, ("DirectoryPath", "SearchDirectory", "path", "Path"), "."),
+                                       root, root),), 0, 0, name)]
+    if name == "run_command":
+        cwd = args.get("Cwd")
+        return _bash(_first(args, ("CommandLine", "command")), root,
+                     cwd if isinstance(cwd, str) and os.path.isabs(cwd) else None)
+    return None
+
+
 def units(name, args, root) -> list:
-    """The units of one tool call `name` given `args`, its paths relative to `root`."""
+    """The units of one tool call `name` given `args`, its paths relative to `root`: Claude's tools and agy's."""
+    if isinstance(args, str):
+        try:
+            args = json.loads(args)
+        except ValueError:
+            args = {}
     args = args if isinstance(args, dict) else {}
+    agy = _agy(name, args, root)
+    if agy is not None:
+        return agy
     if name in ("Read", "NotebookRead"):
         p = str(args.get("file_path") or args.get("notebook_path") or "")
         off = _int(args.get("offset") or 1, 1)
@@ -401,16 +454,63 @@ def _calls(log):
     return root, calls
 
 
-def _pre_edit(log, root=None):
-    found, calls = _calls(log)
+def _size(x):
+    if x in (None, "", {}, []):
+        return 0
+    return len((x if isinstance(x, str) else json.dumps(x, default=str)).encode())
+
+
+def _agy_calls(log):
+    """(the longest task worktree path the log names or None, calls): every agy tool step as stream.Stream.on_agy
+    counts it, in the order it started. A call is taken from its first step_update that carries parameters, or the
+    one that ends it; it failed unless it ended DONE with no error. 'done' is the order the calls ended in."""
+    data = Path(log).read_bytes()
+    calls, by, ended = [], {}, 0
+    for raw in data.split(b"\n"):
+        try:
+            e = stream.flat(json.loads(raw))
+        except (ValueError, TypeError, AttributeError):
+            continue
+        if not isinstance(e, dict) or (e.get("type") or e.get("event")) != "step_update" \
+                or e.get("step_type") != "tool":
+            continue
+        info = e.get("tool_info") if isinstance(e.get("tool_info"), dict) else {}
+        name, args = str(info.get("name") or e.get("tool_name") or "tool"), info.get("parameters") or {}
+        idx = e.get("step_index")
+        if idx is None or isinstance(idx, (dict, list)):
+            idx = str(info.get("id") or stream.digest(name, args))
+        state = str(e.get("state")).upper()
+        if (info.get("parameters") or state in stream.Stream.AGY_ENDED) and ("s", idx) not in by:
+            by[("s", idx)] = c = {"id": idx, "name": name, "args": args, "child": False, "error": True,
+                                  "out_bytes": 0, "done": None}
+            calls.append(c)
+        if state in stream.Stream.AGY_ENDED and ("d", idx) not in by:
+            by[("d", idx)] = True
+            c = by.get(("s", idx))
+            if c is not None:
+                c["error"] = not (state == "DONE" and not info.get("error"))
+                c["out_bytes"], c["done"], ended = _size(info.get("output")) + _size(info.get("error")), ended, ended + 1
+    return stream.worktree(data), calls
+
+
+PROGRAMS = ("claude", "agy")
+
+
+def _pre_edit(log, root=None, program="claude"):
+    if program not in PROGRAMS:
+        raise ValueError(f"no census of {program} logs: one of {', '.join(PROGRAMS)}")
+    found, calls = (_agy_calls if program == "agy" else _calls)(log)
     root = str(root) if root is not None else found
     if root is None:
         return None, calls, None, None
     act = stream.Activity(root)
-    first = next((k for k, c in enumerate(calls)
-                  if not c["error"] and act.project_edit(stream.classify(c["name"], c["args"]))), None)
+    edits = [k for k, c in enumerate(calls)
+             if not c["error"] and act.project_edit(stream.classify(c["name"], c["args"]))]
+    if program == "agy":        # the first edit to end well: steps may end in another order than they started
+        edits.sort(key=lambda k: calls[k]["done"])
+    first = edits[0] if edits else None
     buf = io.StringIO()
-    stream.replay("claude", [str(log)], out=buf, root=root)
+    stream.replay(program, [str(log)], out=buf, root=root)
     said = json.loads(buf.getvalue().strip().split("\n")[-1])
     before = said.get("before_edit")
     said_calls = before.get("calls") if isinstance(before, dict) else None
@@ -419,11 +519,12 @@ def _pre_edit(log, root=None):
     return root, calls, first, before
 
 
-def pre_edit(log, root=None):
-    """(root, calls, first): the log's root (`root`, else its init event's cwd), every tool call in log order with
-    its result's error and size, and the index of the first project edit (None: none, or no root). Raises
-    CensusError when stream.replay counts another number of calls before the first edit."""
-    return _pre_edit(log, root)[:3]
+def pre_edit(log, root=None, program="claude"):
+    """(root, calls, first): the log's root (`root`, else Claude's init event's cwd, or the longest task worktree
+    path an agy log names), every tool call in log order with its result's error and size, and the index of the
+    first project edit (None: none, or no root). Raises CensusError when stream.replay counts another number of
+    calls before the first edit."""
+    return _pre_edit(log, root, program)[:3]
 
 
 def _clamp(lo, hi, n):
@@ -436,11 +537,11 @@ def _line_bytes(lines, lo, hi):
     return sum(len(x) + 1 for x in lines[max(1, lo) - 1:max(0, hi)])
 
 
-def row(task, log, root=None, src=None) -> dict:
+def row(task, log, root=None, src=None, program="claude") -> dict:
     """One log's census: its pre-edit calls, its first edit and one dict per unit of every pre-edit call. With
     `src` (a Sources) each read gets its clamped 'lines' and every read/search/list/ham/git unit its 'bytes' at the
     task's base, and each module read what the seed and the code map named (`named`)."""
-    root, calls, first, before = _pre_edit(log, root)
+    root, calls, first, before = _pre_edit(log, root, program)
     pre = calls[:first] if first is not None else calls
     ctx = src.task(task) if src is not None else {}
     base = ctx.get("base")
@@ -471,7 +572,7 @@ def row(task, log, root=None, src=None) -> dict:
     if fe is not None:
         paths = [os.path.relpath(os.path.normpath(os.path.join(root, p)), root)
                  for p in stream.classify(fe["name"], fe["args"]).paths if isinstance(p, str)]
-    r = {"task": task, "log": Path(log).name, "root": root, "calls_total": len(calls), "pre_calls": len(pre),
+    r = {"task": task, "log": Path(log).name, "program": program, "root": root, "calls_total": len(calls), "pre_calls": len(pre),
          "first_edit_call": first, "first_edit_tool": fe["name"] if fe else None, "first_edit_paths": paths,
          "first_edit_file_read_before": bool(paths) and any(u["kind"] == "read" and u["paths"]
                                                              and u["paths"][0] in paths for u in out),
@@ -627,6 +728,27 @@ class Repo:
         return self._maps[base]
 
 
+def load_events(path):
+    """(arms, measures, beats) of an events.jsonl: {tid: the task_open's arms}; [every ended agent_measure], in file
+    order; {(task, node): [agent_activity events]}, in file order."""
+    arms, measures, beats = {}, [], collections.defaultdict(list)
+    for raw in Path(path).read_bytes().split(b"\n"):
+        try:
+            e = json.loads(raw)
+        except ValueError:
+            continue
+        if not isinstance(e, dict) or not isinstance(e.get("task"), str):
+            continue
+        ev, t = e.get("event"), e["task"]
+        if ev == "task_open" and isinstance(e.get("arms"), dict):
+            arms[t.split(".")[0]] = e["arms"]
+        elif ev == "agent_measure" and e.get("ended"):
+            measures.append(e)
+        elif ev == "agent_activity":
+            beats[(t, e.get("node"))].append(e)
+    return arms, measures, dict(beats)
+
+
 class Sources:
     """What the census knows of each task beyond its log: base commit (--state, --repo), prompt (--prompts) and
     A/B arms (--events). Each is None where its input was not given."""
@@ -637,17 +759,9 @@ class Sources:
         if state:
             self.items = (json.loads(Path(state).read_text()) or {}).get("items") or {}
         self.prompts = Path(prompts) if prompts else None
-        self.arms = None
+        self.arms = self.measures = self.beats = None
         if events:
-            self.arms = {}
-            for raw in Path(events).read_bytes().split(b"\n"):
-                try:
-                    e = json.loads(raw)
-                except ValueError:
-                    continue
-                if isinstance(e, dict) and e.get("event") == "task_open" and isinstance(e.get("task"), str) \
-                        and isinstance(e.get("arms"), dict):
-                    self.arms[e["task"].split(".")[0]] = e["arms"]
+            self.arms, self.measures, self.beats = load_events(events)
 
     def close(self):
         if self.repo:
@@ -694,6 +808,138 @@ class Sources:
             map_idx = map_index(cmap) if cmap is not None else None
         return {"base": base, "arms": arms, "window": window, "seed_on": seed_on, "seed_idx": seed_idx,
                 "map_on": map_on, "map_idx": map_idx}
+
+
+# ---------------------------------------------------------------- every node's runs, from the events
+def measured(measures) -> list:
+    """The runs the census of the events counts: agent_measure v2 with a before_edit (the run made a project edit),
+    the first in the events for each (task, node)."""
+    out, seen = [], set()
+    for e in measures:
+        k = (e.get("task"), e.get("node"))
+        if e.get("v") != 2 or not isinstance(e.get("before_edit"), dict) or k in seen:
+            continue
+        seen.add(k)
+        out.append(e)
+    return out
+
+
+def measures_before_edit(measures, arms) -> dict:
+    """Per program, the spread of what stream.Activity counted before each run's first edit: calls, and calls that
+    read, searched, either (`contains`, a call counted once in each), over all runs and over window tasks (a task
+    whose task_open has arms)."""
+    by = collections.defaultdict(list)
+    for e in measured(measures):
+        be = e["before_edit"]
+        by[str(e.get("program") or "?")].append({
+            "task": e["task"], "node": str(e.get("node") or "")[:16], "window": e["task"].split(".")[0] in arms,
+            **{k: _int(be.get(k), 0) for k in ("calls", "read", "search", "run")}})
+
+    def spreads(rr):
+        return {"n": len(rr), "calls": spread([x["calls"] for x in rr]), "read": spread([x["read"] for x in rr]),
+                "search": spread([x["search"] for x in rr]),
+                "read_plus_search": spread([x["read"] + x["search"] for x in rr])}
+    return {p: {**spreads(rr), "window": spreads([x for x in rr if x["window"]]), "runs": rr}
+            for p, rr in sorted(by.items())}
+
+
+BRIEF_LINE = re.compile(r"^(\w+): (.*)$", re.S)
+SHELLS = ("Bash", "run_command", "command_execution", "shell")
+WT_CD = re.compile(r"^cd \S+/wt/T\d+\.\w+(?:\.\d+)?\s*(;|&&)\s*")
+WT_PATH = re.compile(r"/\S*/wt/T\d+\.\w+(?:\.\d+)?/?")
+BEAT_ROOT = "/r"
+
+
+def _kind_of(name):
+    """What a tool reads by its name alone: read, search, list, or None."""
+    if name in ("Read", "NotebookRead") or name in AGY_READ:
+        return "read"
+    if name == "Grep" or name in AGY_SEARCH:
+        return "search"
+    if name in ("Glob", "LS") or name in AGY_LIST:
+        return "list"
+    return None
+
+
+def beat_units(line):
+    """(units, cut) of one heartbeat line, stream.brief's `name: what` (the command, path, pattern or address) or
+    the bare name when brief printed none of the call's arguments (agy's read_file, list_dir). An agy search shows its
+query, not where it searched: it has no path. Paths are made relative to a
+    task worktree a line names; `cut` when brief shortened the line (it ends with an ellipsis)."""
+    line = str(line)
+    cut = line.endswith("…")
+    m = BRIEF_LINE.match(line)
+    name, rest = (m.group(1), m.group(2).rstrip("…")) if m else (line.strip().rstrip("…"), "")
+    if name in SHELLS:
+        rest = WT_PATH.sub("", WT_CD.sub("", rest))
+        return _bash(re.sub(r"\S*/bin/ham\b", "ham", rest), BEAT_ROOT), cut
+    kind = _kind_of(name)
+    if kind is None:
+        return [Unit("other", (), 0, 0, name[:40])], cut
+    if name in AGY_SEARCH:          # brief prints agy's Query, never its SearchPath
+        return [Unit("search", (), 0, 0, f"{name}|{rest.strip()[:80]}")], cut
+    path = rest.strip() and (WT_PATH.sub("", rest.strip()).strip() or ".")     # the worktree itself: "."
+    paths = (_resolve(path, BEAT_ROOT, BEAT_ROOT),) if path else ()
+    return [Unit(kind, paths, 1 if kind == "read" and paths else 0, WHOLE if kind == "read" and paths else 0,
+                 name)], cut
+
+
+def beat_census(run, beats) -> dict:
+    """What a measured run's heartbeats show of its calls before its first edit: each beat's 'recent' lines are its
+    last calls, placed by its running 'calls' count. Beats of the run's (task, node) that carry another run's
+    measure are left out. A lower bound: a beat shows at most its last 6 calls, and the hub keeps a few beats."""
+    n_pre = _int((run.get("before_edit") or {}).get("calls"), None)
+    seen, vis = 0, []
+    for bt in beats:
+        m = bt.get("measure") if isinstance(bt.get("measure"), dict) else {}
+        if m.get("run") not in (None, run.get("run")):
+            continue
+        rec = [x for x in bt.get("recent") or [] if isinstance(x, str)]
+        n = _int(bt.get("calls"), 0)
+        start = seen + n - len(rec)
+        vis += [(start + k, x) for k, x in enumerate(rec) if n_pre is None or start + k < n_pre]
+        seen += n
+    us, cut, pathless = [], 0, 0
+    for o, x in vis:
+        got, c = beat_units(x)
+        cut += c
+        for u in got:
+            bare = u.kind in ("read", "search") and not u.paths
+            pathless += bare
+            us.append({"call": o, "kind": u.kind, "detail": u.detail, "targets": targets(u), "pathless": bare})
+    return {"task": run.get("task"), "node": str(run.get("node") or "")[:16], "program": run.get("program"),
+            "pre_calls": n_pre, "visible_calls": len(vis), "cut_lines": cut, "pathless_reads": pathless,
+            "units": us}
+
+
+HEARTBEAT_VIEW = ("lower bound: agent_activity 'recent' lines, the last 6 calls of each beat the hub kept, cut at "
+                  "about 100 characters; agy's read_file names no path. Not a census.")
+
+
+def heartbeats(measures, beats) -> dict:
+    """Per program, over the measured runs: their pre-edit calls, how many the heartbeats show, the lines cut, the
+    reads and searches with no path, the units seen by kind and by target class. Every figure a lower bound."""
+    by = collections.defaultdict(list)
+    for e in measured(measures):
+        by[str(e.get("program") or "?")].append(beat_census(e, beats.get((e["task"], e.get("node")), [])))
+    out = {"view": HEARTBEAT_VIEW}
+    for p, rr in sorted(by.items()):
+        kinds, tc = collections.Counter(), collections.Counter()
+        for r in rr:
+            for u in r["units"]:
+                kinds[u["kind"]] += 1
+                if u["kind"] in RS:
+                    if not u["targets"]:
+                        tc["(no path in line)"] += 1
+                    for k, w in u["targets"].items():
+                        tc[k] += w
+        out[p] = {"view": "lower bound", "runs": len(rr), "pre_calls": sum(r["pre_calls"] or 0 for r in rr),
+                  "visible_pre_calls_lower_bound": sum(r["visible_calls"] for r in rr),
+                  "cut_lines": sum(r["cut_lines"] for r in rr),
+                  "pathless_reads": sum(r["pathless_reads"] for r in rr),
+                  "unit_kinds_seen": dict(sorted(kinds.items())),
+                  "targets_seen": {k: round(v, 2) for k, v in sorted(tc.items())}}
+    return out
 
 
 # ---------------------------------------------------------------- what a hub could answer
@@ -865,12 +1111,16 @@ def _say(obj, out):
 
 def main(argv=None, out=sys.stdout) -> int:
     p = argparse.ArgumentParser(prog="python3 -m hamstercule.census", description=__doc__.split("\n")[0])
-    p.add_argument("logs", nargs="+", metavar="LOG", help="saved Claude stream-json logs (task id: the name's T<n>)")
-    p.add_argument("--root", metavar="DIR", help="the worktree every log ran in (default: each log's init cwd)")
+    p.add_argument("logs", nargs="+", metavar="LOG", help="saved Claude stream-json or agy logs (task id: the "
+                                                         "name's T<n>)")
+    p.add_argument("--program", choices=PROGRAMS, default="claude", help="the program that wrote the logs")
+    p.add_argument("--root", metavar="DIR", help="the worktree every log ran in (default: each log's init cwd, or "
+                                                 "for agy the longest task worktree path it names)")
     p.add_argument("--repo", metavar="DIR", help="a git repository, or a bundle file, holding every task's base")
     p.add_argument("--state", metavar="PATH", help="a board state.json: items[tid]['base'] is the task's base")
     p.add_argument("--prompts", metavar="DIR", help="the tasks' prompts, DIR/<tid>.do.md")
-    p.add_argument("--events", metavar="PATH", help="an events.jsonl: the task_open events' arms")
+    p.add_argument("--events", metavar="PATH", help="an events.jsonl: the task_open events' arms, and per program "
+                                                   "every node's before_edit counts and heartbeats")
     a = p.parse_args(argv)
     with Sources(a.repo, a.state, a.prompts, a.events) as src:
         return _main(a, src, out)
@@ -882,7 +1132,7 @@ def _main(a, src, out) -> int:
         m = re.match(r"T\d+", Path(log).name)
         task = m.group(0) if m else Path(log).name
         try:
-            r = row(task, log, a.root, src)
+            r = row(task, log, a.root, src, getattr(a, "program", "claude"))
         except CensusError as e:
             differ.append({"task": task, "log": Path(log).name, "pre_calls": e.first, "replay_calls": e.replay_calls})
             _say({"task": task, "log": Path(log).name, "error": str(e)}, out)
@@ -891,7 +1141,7 @@ def _main(a, src, out) -> int:
             skipped.append({"task": task, "why": f"unreadable: {e.strerror or e}"})
             continue
         if r["root"] is None:
-            skipped.append({"task": task, "why": "no init cwd"})
+            skipped.append({"task": task, "why": "no init cwd" if r["program"] == "claude" else "no worktree path"})
         elif r["first_edit_call"] is None:
             skipped.append({"task": task, "why": "no project edit"})
         else:
@@ -902,8 +1152,12 @@ def _main(a, src, out) -> int:
     for k in ("seed", "map"):
         splits[f"{k}_on"] = [r for r in rows if r.get(f"{k}_on") is True]
         splits[f"{k}_off"] = [r for r in rows if r.get(f"{k}_on") is False]
-    _say({"summary": summary(rows), "skipped": skipped, "splits": {k: summary(v) for k, v in splits.items()},
-          "replay_agreement": {"same": len(rows), "n": len(rows) + len(differ), "differ": differ}}, out)
+    last = {"summary": summary(rows), "skipped": skipped, "splits": {k: summary(v) for k, v in splits.items()},
+            "replay_agreement": {"same": len(rows), "n": len(rows) + len(differ), "differ": differ}}
+    if getattr(src, "measures", None) is not None:
+        last["measures_before_edit"] = measures_before_edit(src.measures, src.arms)
+        last["heartbeats"] = heartbeats(src.measures, src.beats)
+    _say(last, out)
     if differ:
         print(f"census: first edit differs from stream.replay on {', '.join(d['log'] for d in differ)}",
               file=sys.stderr)

@@ -97,6 +97,116 @@ class Census(unittest.TestCase):
         self.assertIn("T11.do.1.json", buf.getvalue())
 
 
+def agy_step(i, state, name=None, params=None, nested=False, **info):
+    """One agy step_update line of a tool step: tool_info carries the name and, when given, the parameters."""
+    ti = {**({"name": name} if name else {}), **({"parameters": params} if params is not None else {}), **info}
+    body = {"step_index": i, "step_type": "tool", "state": state, "tool_info": ti}
+    return {"event": "step_update", "conversation_id": "c", "step_update": body} if nested \
+        else {"type": "step_update", **body}
+
+
+class Agy(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.wt = Path(os.path.realpath(self.tmp.name)) / ".ham-node" / "wt" / "T40.do"
+        self.wt.mkdir(parents=True)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, name, lines):
+        path = self.wt.parent / name
+        path.write_text("".join(json.dumps(e) + "\n" for e in lines))
+        return path
+
+    def test_agy_log_first_edit_and_units(self):
+        wt = str(self.wt)
+        log = self.write("T40.agy.json", [
+            agy_step(0, "ACTIVE", "view_file", {"AbsolutePath": f"{wt}/tests/test_x.py", "StartLine": 1,
+                                                "EndLine": 40}),
+            agy_step(0, "DONE", "view_file", output="x"),
+            agy_step(1, "ACTIVE", "grep_search", {"SearchPath": f"{wt}/hamstercule", "Query": "def f"},
+                     nested=True),
+            agy_step(1, "DONE", nested=True),
+            agy_step(2, "ACTIVE", "replace_file_content", {"TargetFile": f"{wt}/hamstercule/a.py"}),
+            agy_step(2, "DONE", "replace_file_content"),
+            agy_step(3, "ACTIVE", "view_file", {"AbsolutePath": f"{wt}/hamstercule/a.py"}),
+            agy_step(3, "DONE", "view_file")])
+        root, calls, first = census.pre_edit(log, program="agy")
+        self.assertEqual((root, len(calls), first), (wt, 4, 2))
+        buf = io.StringIO()
+        stream.replay("agy", [str(log)], out=buf, root=root)
+        self.assertEqual(json.loads(buf.getvalue())["before_edit"]["calls"], first)
+        r = census.row("T40", log, program="agy")
+        self.assertEqual([(u["kind"], u["targets"]) for u in r["units"]],
+                         [("read", {"tests": 1.0}), ("search", {"module": 1.0})])
+        self.assertEqual((r["units"][0]["lo"], r["units"][0]["hi"], r["units"][1]["detail"]), (1, 40, "grep_search|def f"))
+        self.assertEqual((r["first_edit_tool"], r["first_edit_paths"]), ("replace_file_content", ["hamstercule/a.py"]))
+        # steps end out of order: the first edit is the first to end well, counted by when it started
+        late = self.write("T41.agy.json", [
+            agy_step(0, "ACTIVE", "write_to_file", {"TargetFile": f"{wt}/hamstercule/a.py"}),
+            agy_step(1, "ACTIVE", "write_to_file", {"TargetFile": f"{wt}/hamstercule/b.py"}),
+            agy_step(1, "DONE"), agy_step(0, "DONE")])
+        self.assertEqual(census.pre_edit(late, program="agy")[2], 1)     # stream.replay agrees, or it raises
+        us = census.units("run_command", {"CommandLine": "sed -n 1,9p a.py", "Cwd": f"{wt}/hamstercule"}, wt)
+        self.assertEqual([(u.kind, u.paths) for u in us], [("read", ("hamstercule/a.py",))])
+
+    def test_events_spreads_and_heartbeats(self):
+        wt = str(self.wt)
+        log = self.write("T51.agy.json", [
+            agy_step(0, "ACTIVE", "view_file", {"AbsolutePath": f"{wt}/tests/test_x.py"}), agy_step(0, "DONE"),
+            agy_step(1, "ACTIVE", "write_to_file", {"TargetFile": f"{wt}/hamstercule/a.py"}), agy_step(1, "DONE")])
+        be = lambda c, r, s: {"calls": c, "read": r, "search": s, "run": 0}
+        ev = [{"event": "task_open", "task": "T51.do", "arms": {"seed": True, "map": False}},
+              {"event": "task_open", "task": "T50.do"},
+              {"event": "agent_activity", "task": "T50.do", "node": "n1", "calls": 3, "measure": {"run": "r1"},
+               "recent": ["Read: hamstercule/a.py", "Bash: sed -n 1,5p tests/test_a.py; grep -n x hamstercule/…",
+                          "Grep: hamstercule"]},
+              {"event": "agent_activity", "task": "T50.do", "node": "n1", "calls": 2,
+               "recent": ["Edit: hamstercule/a.py", "Read: tests/test_a.py"]},
+              {"event": "agent_measure", "task": "T50.do", "node": "n1", "run": "r1", "v": 2, "program": "claude",
+               "ended": True, "before_edit": be(3, 3, 1)},
+              {"event": "agent_activity", "task": "T51.do", "node": "n2", "calls": 3, "measure": {"run": "r2"},
+               "recent": ["read_file", f"view_file: {wt}/tests/test_x.py",
+                          f"run_command: cd {wt} && grep -n f hamstercule/a.py"]},
+              {"event": "agent_activity", "task": "T51.do", "node": "n2", "calls": 3, "measure": {"run": "r2"},
+               "recent": ["run_command: git log -3", "write_to_file: hamstercule/a.py", "view_file: hamstercule/b.py"]},
+              {"event": "agent_activity", "task": "T51.do", "node": "n2", "calls": 2, "measure": {"run": "r3"},
+               "recent": ["read_file", "read_file"]},
+              {"event": "agent_measure", "task": "T51.do", "node": "n2", "run": "r2", "v": 2, "program": "agy",
+               "ended": True, "before_edit": be(4, 2, 1)},
+              {"event": "agent_measure", "task": "T51.do", "node": "n2", "run": "r3", "v": 2, "program": "agy",
+               "ended": True, "before_edit": be(9, 9, 9)},
+              {"event": "agent_measure", "task": "T52.do", "node": "n2", "run": "r4", "v": 1, "program": "agy",
+               "ended": True, "before_edit": be(9, 9, 9)}]
+        events = self.write("events.jsonl", ev)
+        buf = io.StringIO()
+        self.assertEqual(census.main([str(log), "--program", "agy", "--events", str(events)], out=buf), 0)
+        lines = [json.loads(x) for x in buf.getvalue().strip().split("\n")]
+        self.assertEqual((lines[0]["program"], lines[0]["window"]), ("agy", True))
+        last = lines[-1]
+        self.assertEqual(last["replay_agreement"]["same"], 1)
+        m = last["measures_before_edit"]
+        self.assertEqual(sorted(m), ["agy", "claude"])
+        self.assertEqual((m["claude"]["calls"]["median"], m["claude"]["read_plus_search"]["median"],
+                          m["claude"]["window"]["n"]), (3, 4, 0))
+        self.assertEqual((m["agy"]["n"], m["agy"]["calls"]["median"], m["agy"]["read_plus_search"]["median"],
+                          m["agy"]["window"]["read_plus_search"]["median"]), (1, 4, 3, 3))
+        hb = last["heartbeats"]
+        self.assertIn("lower bound", hb["view"])
+        self.assertEqual({k: hb["claude"][k] for k in ("runs", "pre_calls", "visible_pre_calls_lower_bound",
+                                                        "cut_lines", "pathless_reads")},
+                         {"runs": 1, "pre_calls": 3, "visible_pre_calls_lower_bound": 3, "cut_lines": 1,
+                          "pathless_reads": 0})
+        self.assertEqual({k: hb["agy"][k] for k in ("runs", "pre_calls", "visible_pre_calls_lower_bound",
+                                                     "cut_lines", "pathless_reads")},
+                         {"runs": 1, "pre_calls": 4, "visible_pre_calls_lower_bound": 4, "cut_lines": 0,
+                          "pathless_reads": 1})
+        self.assertEqual(hb["agy"]["targets_seen"], {"(no path in line)": 1, "git": 1, "module": 1, "tests": 1})
+        self.assertEqual(census.beat_units("grep_search: def f")[0][0].paths, ())
+        self.assertEqual(census.beat_units("read_file"), ([census.Unit("read", (), 0, 0, "read_file")], False))
+
+
 PROMPT = """# A task
 
 ## Where to start
