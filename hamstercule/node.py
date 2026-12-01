@@ -82,6 +82,10 @@ class Refused(HamError):
     """The hub answered, and the answer was no."""
 
 
+class Unauthorized(Refused):
+    """The hub rejected this node's token (HTTP 401): revoked, expired or unknown."""
+
+
 # var/ is where the `ham` commands an agent runs keep the node's sequence number and outbox, and the node works
 # there too: what an agent leaves at one of the node's names (a link to ~/.bashrc, a pipe, a directory) must never
 # be written through, emptied or waited on. What only the node writes (the processes it started, the lock) is in
@@ -365,6 +369,8 @@ class Node:
             try:
                 got = self.http("GET", f"/v1/published?gen={gen}&wait={min(25, max(1, deadline - time.time())):.0f}",
                                 timeout=60)
+            except Unauthorized:
+                raise
             except HamError:
                 return                          # an older hub, or out of reach: fall back to fetching
             if int(got.get("published") or 0) >= gen:
@@ -409,6 +415,8 @@ class Node:
         for e in list(self.cfg["outbox"]):
             try:
                 r = self.http("POST", "/v1/envelope", e)
+            except Unauthorized:                # this node's token was rejected: stop trying anything else
+                raise
             except Refused:                     # the hub heard it and said no: sending it again changes nothing
                 with self.edit() as cfg:
                     cfg["outbox"] = [x for x in cfg["outbox"] if x["seq"] != e["seq"]]
@@ -434,6 +442,8 @@ class Node:
         except urllib.error.HTTPError as e:
             with e:
                 said = f"hub answered {e.code}: {e.read().decode(errors='replace')[:300]}"
+            if e.code == 401:
+                raise Unauthorized(said)
             if e.code >= 500:       # the proxy in front of a hub that is restarting, not the hub saying no: what
                 raise HamError(f"cannot reach the hub at {self.cfg['hub']}: {said}")    # was sent stays queued
             raise Refused(said)
@@ -448,6 +458,8 @@ class Node:
         hub from before keys were renewed says no, and nothing changes."""
         try:
             got = self.http("POST", "/v1/token", {}, timeout=30)
+        except Unauthorized:
+            raise
         except Refused:
             return False
         key = got.get("key") if isinstance(got, dict) else None
@@ -636,6 +648,8 @@ class Node:
                 now = self.http("GET", f"/v1/tasks?since={now['version']}&wait={min(seconds, 25):.0f}")
             self.listed = set(now.get("open") or [])
             return bool(now.get("open")) or now.get("status") != "running"
+        except Unauthorized:
+            raise
         except HamError:
             time.sleep(min(seconds, 20))    # the hub is restarting or out of reach: try again shortly
             return True
@@ -668,6 +682,8 @@ class Node:
                 continue
             try:
                 out.append(self.prepare(l, held[t], tar))
+            except Unauthorized:
+                raise
             except Exception as e:          # one lease that cannot be set up here must not keep the others back
                 failed.append({"id": t, "error": f"{type(e).__name__}: {e}" if not isinstance(e, HamError) else str(e)})
         return {"tasks": out, "reason": reply.get("reason", ""), "status": reply.get("status"),
@@ -850,10 +866,16 @@ class Node:
         """A standing agent: take work the moment it opens, run each task as its own agent, hand it in, keep
         going. It waits on the hub when there is nothing to do and does not quit, so the board is worked without
         anyone starting a session. With `idle` (seconds) it stops after that long with nothing held."""
-        running, done, guard = {}, [0], self.mu
+        running, done, guard, fatal = {}, [0], self.mu, threading.Event()
         self.working = running
         stop = stop or threading.Event()
         pool = pool or Pool(parallel)
+
+        def unauthorized(err):
+            if not fatal.is_set():
+                fatal.set()
+                out(f"hub rejected this node's token ({err}); stopping. Rejoin the run with `ham join` "
+                    "using a new key or invite, then start the node again.")
 
         def work(t):
             try:
@@ -877,6 +899,9 @@ class Node:
                             out(f"{t['id']} handed back: its agent {why}")
                         else:
                             out(f"{t['id']} is no longer this node's: its agent was stopped")
+                        return
+                    if fatal.is_set():
+                        out(f"{t['id']} stopped: hub rejected this node's token")
                         return
                     if getattr(self, "closing", False):     # ended because this node is stopping: what it did
                         out(f"{t['id']} handed back: this node is stopping")    # is unfinished; the task is free
@@ -902,8 +927,9 @@ class Node:
                         out(f"{t['id']} handed back: {self.harness.name} is not logged in where its agents run "
                             f"({login}). This node takes no more tasks. Log {self.harness.name} in, then start the "
                             "node again.")
-                        self.release(t["id"], why=f"this node is stopping: {self.harness.name} is not logged in")
                         stop.set()
+                        self.release(t["id"],
+                                     why=f"this node is stopping: {self.harness.name} is not logged in ({login})")
                         return
                     denied = list(getattr(ran, "denied", None) or [])
                     res = self.submit(t["id"])      # a refusal's problems go to the end of the prompt file
@@ -917,6 +943,8 @@ class Node:
                     out(f"{t['id']} could not be handed in: {res.get('error')} {res.get('problems', '')}")
                     if t["id"] in self.cfg["leases"]:
                         self.release(t["id"])
+            except Unauthorized as e:
+                unauthorized(e)
             except Exception as e:                  # one task going wrong must not stop the others
                 out(f"{t['id']} failed on this node: {type(e).__name__}: {e}")
                 try:
@@ -934,14 +962,18 @@ class Node:
 
         beat_at, quiet_since, renew_at = 0.0, time.time(), 0.0
         try:
-            while not stop.is_set() and not getattr(self, "closing", False):
+            while not stop.is_set() and not fatal.is_set() and not getattr(self, "closing", False):
                 with guard:
                     busy = set(running)
                 try:
                     if time.time() - renew_at >= self.RENEW_EVERY:
                         renew_at = time.time()
-                        with contextlib.suppress(Exception):    # out of reach now: the work below says so, and
-                            self.renew()                        # the key is asked for again next time round
+                        try:
+                            self.renew()
+                        except Unauthorized:
+                            raise
+                        except Exception:                       # out of reach now: the work below says so, and
+                            pass                                # the key is asked for again next time round
                     if busy and time.time() - beat_at >= self.beat_every:
                         replies = self.beat()
                         for tid, reply in replies.items():
@@ -961,8 +993,12 @@ class Node:
                     got = self.ask(len(busy) + min(parallel - len(busy), pool.room()), skip=busy)
                     for f in got.get("failed", []):     # handed back, not held (and beaten for) with nobody at it
                         out(f"{f['id']} could not be set up here: {f['error']}")
-                        with contextlib.suppress(HamError):
+                        try:
                             self.release(f["id"], why=f"it could not be set up on this node: {f['error']}"[:400])
+                        except Unauthorized:
+                            raise
+                        except HamError:
+                            pass
                     fresh = [t for t in got["tasks"] if t["id"] not in busy]
                     for t in list(fresh):
                         if not pool.take():                 # another project took the last slot meanwhile: hand
@@ -980,6 +1016,9 @@ class Node:
                         break
                     if not fresh:                           # nothing new: wait until the hub says something opened
                         self.idle(20 if idle is None else max(0.0, min(20, idle - (time.time() - quiet_since))))
+                except Unauthorized as e:
+                    unauthorized(e)
+                    break
                 except HamError as e:
                     out(f"hub out of reach ({e}); trying again")
                     stop.wait(self.RETRY)
@@ -1098,6 +1137,8 @@ class Node:
         try:
             self.sync(wait=15)
             self.materialise(self.dir / "state", clean=True)
+        except Unauthorized:
+            raise
         except HamError:                        # the hub out of reach: what this node has
             pass
         self.setup_here()
@@ -1248,6 +1289,10 @@ class Node:
                         out(f"no longer held by this node: {', '.join(gone)}")
                     beat_at = time.time()
                 heard = self.events(wait=0 if passes else min(every or 300, 25))
+            except Unauthorized as e:
+                out(f"hub rejected this node's token ({e}); stopping. Rejoin the run with `ham join` "
+                    "using a new key or invite, then start again.")
+                break
             except HamError as e:
                 out(f"hub out of reach ({e}); trying again")
                 time.sleep(0 if passes else 15)

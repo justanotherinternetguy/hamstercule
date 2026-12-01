@@ -393,13 +393,13 @@ def run_task(ws, task, logs=None, stop=None, h: Harness | None = None, activity=
                 out, err = fo.read().decode(errors="replace"), fe.read().decode(errors="replace")
                 evs = events(out)               # read once: the checks below all look at the same report
                 limited = usage_limit(evs if evs else out, err, p.returncode)
-                login = None if limited else login_needed(out, err, p.returncode)
+                login = None if limited else login_needed(out, err, p.returncode, evs=evs)
                 denied = list(dict.fromkeys(denials(evs) + soft_denials(err)))
                 # Antigravity exits 0 when its turn did not succeed too (cancelled, interrupted, a call refused
                 # headless): its result's status says how the turn ended.
                 status = str(reader.status or "") if reader is not None and h.stream == "agy" else ""
-                ok = p.returncode == 0 and (not status or status.upper() == "SUCCESS")
-                note = ("ok" if ok else f"exit {p.returncode}" if p.returncode else f"ended {status}") + usage(evs)
+                ok = p.returncode == 0 and not limited and not login and (not status or status.upper() == "SUCCESS")
+                note = ("ok" if ok else f"exit {p.returncode}" if p.returncode else f"ended {status or 'error'}") + usage(evs)
                 if denied:
                     note += "; refused: " + "; ".join(denied[:5]) + (" …" if len(denied) > 5 else "")
     except OSError as e:
@@ -606,19 +606,113 @@ LIMIT = re.compile(r"usage limit|hit your (usage )?limit|out of (usage|credits)|
                    r"RESOURCE_EXHAUSTED|rate[- ]limit(ed)? (reached|exceeded)|exceeded your current quota", re.I)
 
 
-LOGIN = re.compile(r"authentication required|please visit the url to log ?in|not logged in|please (run|use) "
-                   r"/?login|login required|not authenticated|please log ?in|invalid api key|no credentials found|"
-                   r"waiting for authentication", re.I)
+LOGIN = re.compile(
+    r"authentication required|please visit the url to log ?in|not logged in|please (run|use) /?login|"
+    r"login required|not authenticated|please log ?in|invalid[_ ]api[_ ]key|invalid x-api-key|"
+    r"no credentials found|waiting for authentication|failed to authenticate|authentication[_ ](failed|error)|"
+    r"oauth (session|token) (has )?expired|(access|refresh|auth|session) token (has )?expired|"
+    r"session expired|credentials (have )?expired|invalid( authentication)? credentials|"
+    r"re-?authenticate|could not authenticate|unable to authenticate|unauthenticated",
+    re.I,
+)
+
+AUTH_ERRORS = {"authentication_failed", "authentication_error", "unauthenticated", "invalid_api_key"}
 
 
-def login_needed(out, err, code) -> str | None:
-    """Did the agent program stop because it is not logged in where it ran (it asked for a login nobody is there
-    to give)? Only a failed run is asked, and only its stderr and the end of what it printed: the line it said."""
-    if code == 0:
+def _has_auth_error(e) -> bool:
+    err = e.get("error")
+    if isinstance(err, str) and err.lower() in AUTH_ERRORS:
+        return True
+    if isinstance(err, dict) and str(err.get("type") or err.get("code") or "").lower() in AUTH_ERRORS:
+        return True
+    return False
+
+
+def _is_api_error(e) -> bool:
+    return bool(e.get("is_api_error_message") or e.get("isApiErrorMessage"))
+
+
+def _failed(evs, code) -> bool:
+    if code != 0:
+        return True
+    for e in evs[-1:]:                  # the last report of the run says how it ended
+        if (e.get("is_error") or str(e.get("status", "")).lower() in ("error", "failed")
+                or str(e.get("subtype", "")).lower().startswith("error")
+                or e.get("stopReason") == "error" or e.get("type") in ("turn.failed", "error")
+                or _is_api_error(e) or _has_auth_error(e)
+                or isinstance(e.get("metadata"), dict) and e["metadata"].get("status") == "error"):
+            return True
+    assistants = [e for e in evs if e.get("type") == "assistant"]
+    if assistants and (_has_auth_error(assistants[-1]) or _is_api_error(assistants[-1])):
+        return True
+    return False
+
+
+def _event_texts(e) -> list[str]:
+    """Human-readable text from a harness's error or result event, without JSON syntax around it."""
+    out = []
+    for k in ("result", "message", "error", "errorMessage", "error_message", "detail"):
+        v = e.get(k)
+        if isinstance(v, str) and v.strip():
+            out.append(v.strip())
+        elif isinstance(v, dict):
+            content = v.get("content")
+            if isinstance(content, list):
+                for b in content:
+                    if isinstance(b, dict) and b.get("type") == "text" and isinstance(b.get("text"), str) and b["text"].strip():
+                        out.append(b["text"].strip())
+            elif isinstance(content, str) and content.strip():
+                out.append(content.strip())
+            for sub in ("message", "error", "detail", "type", "code"):
+                sv = v.get(sub)
+                if isinstance(sv, str) and sv.strip():
+                    out.append(sv.strip())
+    if isinstance(e.get("errors"), list):
+        for item in e["errors"]:
+            if isinstance(item, str) and item.strip():
+                out.append(item.strip())
+            elif isinstance(item, dict):
+                for sub in ("message", "error", "detail"):
+                    sv = item.get(sub)
+                    if isinstance(sv, str) and sv.strip():
+                        out.append(sv.strip())
+    return out
+
+
+def login_needed(out, err, code, evs=None) -> str | None:
+    """Did the agent program stop because it is not logged in where it ran (expired OAuth, invalid key, or a
+    login prompt nobody is there to answer)? Only a failed run is asked, and only its stderr, its error/result
+    events (including structured auth errors such as Claude Code's `authentication_failed` / `is_api_error_message`),
+    and any non-JSON tail of stdout: never tool output or a successful run's transcript."""
+    evs = events(out) if evs is None else evs
+    if not _failed(evs, code):
         return None
-    for line in [*(err or "").splitlines(), *(out[-2000:] if isinstance(out, str) else "").splitlines()]:
+    for line in (err or "").splitlines():
         if LOGIN.search(line):
             return stream.redact(line.strip())[:160]
+    said = [e for e in evs if e.get("type") not in ("tool_result", "tool_execution_end", "user")
+            and e.get("role") != "tool"
+            and (e.get("type") in ("result", "error", "turn.failed") or e.get("is_error")
+                 or _is_api_error(e) or _has_auth_error(e) or bool(e.get("error"))
+                 or str(e.get("status", "")).lower() in ("error", "failed")
+                 or e.get("stopReason") == "error"
+                 or isinstance(e.get("metadata"), dict) and e["metadata"].get("status") == "error")]
+    for e in said[-5:]:
+        texts = _event_texts(e)
+        if _has_auth_error(e):
+            picked = next((t for t in texts if LOGIN.search(t)), None) or (texts[0] if texts else "authentication_failed")
+            return stream.redact(picked)[:160]
+        api_err = _is_api_error(e)
+        for text in texts:
+            if LOGIN.search(text) or (api_err and re.search(r"\b401\b", text)):
+                return stream.redact(text)[:160]
+    if isinstance(out, str):
+        for line in out[-2000:].splitlines():
+            s = line.strip()
+            if evs and s[:1] in ("{", "["):
+                continue
+            if LOGIN.search(s):
+                return stream.redact(s)[:160]
     return None
 
 

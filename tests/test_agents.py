@@ -279,6 +279,149 @@ class Programs(unittest.TestCase):
         self.assertEqual((released, len(asked)), (["T001.do"], 1))
         self.assertIn("not logged in", " ".join(lines))
 
+    def test_harness_auth_failures_release_with_reason_and_stop_the_node(self):
+        from test_board import BoardTeam
+        # Claude stream-json with authentication_failed + is_api_error_message, even with a large result or exit 0
+        claude_stream = "\n".join(json.dumps(e) for e in (
+            {"type": "system", "subtype": "init", "session_id": "s1"},
+            {"type": "assistant", "error": "authentication_failed", "is_api_error_message": True,
+             "message": {"role": "assistant", "content": [
+                 {"type": "text", "text": "Failed to authenticate: OAuth session expired"}]}},
+            {"type": "result", "subtype": "success", "is_error": True,
+             "result": "Failed to authenticate: OAuth session expired", "pad": "x" * 2500},
+        ))
+        self.assertIn("OAuth session expired", drive.login_needed(claude_stream, "", 1))
+        self.assertIn("OAuth session expired", drive.login_needed(claude_stream, "", 0))
+        # camelCase isApiErrorMessage with HTTP 401, and bare authentication_failed without message text
+        api_401 = json.dumps({"type": "assistant", "isApiErrorMessage": True,
+                              "message": {"role": "assistant", "content": [{"type": "text", "text": "API Error: 401 Unauthorized"}]}})
+        self.assertIn("401", drive.login_needed(api_401, "", 0))
+        bare_auth = json.dumps({"type": "assistant", "error": "authentication_failed", "is_api_error_message": True})
+        self.assertEqual(drive.login_needed(bare_auth, "", 0), "authentication_failed")
+        # Codex exits 0 with turn.failed
+        codex_auth = "\n".join(json.dumps(e) for e in (
+            {"type": "thread.started", "thread_id": "t1"},
+            {"type": "turn.failed", "error": {"message": "401 Unauthorized: OAuth token has expired"}},
+        ))
+        self.assertIn("OAuth token has expired", drive.login_needed(codex_auth, "", 0))
+        # Non-auth API error (529 overloaded), successful run, and tool output must NOT trigger login_needed
+        overloaded = "\n".join(json.dumps(e) for e in (
+            {"type": "assistant", "error": "server_error", "is_api_error_message": True,
+             "message": {"role": "assistant", "content": [{"type": "text", "text": "API Error: 529 Overloaded"}]}},
+            {"type": "result", "subtype": "success", "is_error": True, "result": "API Error: 529 Overloaded"},
+        ))
+        self.assertIsNone(drive.login_needed(overloaded, "", 1))
+        ok_run = json.dumps({"type": "result", "subtype": "success", "is_error": False,
+                             "result": "Handled authentication_failed and OAuth session expired"})
+        self.assertIsNone(drive.login_needed(ok_run, "", 0))
+        tool_out = "\n".join(json.dumps(e) for e in (
+            {"type": "tool_result", "is_error": True, "content": "Failed to authenticate: OAuth session expired"},
+            {"type": "turn.failed", "error": {"message": "stream disconnected"}},
+        ))
+        self.assertIsNone(drive.login_needed(tool_out, "", 0))
+
+        # End-to-end on a real hub: fake claude emits authentication_failed / is_api_error_message; the node
+        # releases the task with that reason and stops instead of re-taking it.
+        with tempfile.TemporaryDirectory() as tmp:
+            t = BoardTeam(tmp, names=("alice",))
+            self.addCleanup(t.close)
+            fake = Path(tmp) / "fake_claude.py"
+            fake.write_text(
+                "import json, sys\n"
+                "sys.stdin.readline()\n"
+                "print(json.dumps({'type': 'assistant', 'error': 'authentication_failed', 'is_api_error_message': True,\n"
+                "                  'message': {'role': 'assistant', 'content': [{'type': 'text', 'text': 'Failed to authenticate: OAuth session expired'}]}}), flush=True)\n"
+                "print(json.dumps({'type': 'result', 'subtype': 'success', 'is_error': True,\n"
+                "                  'result': 'Failed to authenticate: OAuth session expired'}), flush=True)\n"
+                "sys.exit(1)\n"
+            )
+            import shlex
+            cfg_text = t.ws.p("config.toml").read_text()
+            self.assertIn('claude = "claude"', cfg_text)
+            t.ws.p("config.toml").write_text(
+                cfg_text.replace('claude = "claude"', f"claude = {json.dumps(shlex.join([sys.executable, str(fake)]))}", 1)
+            )
+            t.ws.freeze()
+            tid = t.post("fix widget", body="do the fix")
+            t.hub.cycle(now=t.clock)
+            alice = t.nodes["alice"]
+            alice.harness = drive.harness("claude")
+            lines, stop = [], threading.Event()
+            self.addCleanup(stop.set)
+            th = threading.Thread(target=alice.serve, kwargs={"parallel": 1, "out": lines.append, "stop": stop},
+                                  daemon=True)
+            th.start()
+            th.join(30)
+            self.assertFalse(th.is_alive(), "\n".join(lines))
+            said = "\n".join(lines)
+            self.assertIn("not logged in", said)
+            self.assertIn("OAuth session expired", said)
+            leased = [e for e in t.events("leased") if e.get("task") == f"{tid}.do"]
+            released = [e for e in t.events("lease_released") if e.get("task") == f"{tid}.do"]
+            self.assertEqual(len(leased), 1)
+            self.assertEqual(len(released), 1)
+            self.assertIn("OAuth session expired", released[0].get("why", ""))
+            self.assertEqual(t.board()["tasks"][f"{tid}.do"]["state"], "open")
+
+    def test_hub_401_is_fatal_and_stops_the_node_with_rejoin_message(self):
+        from hamstercule import node as nodemod
+        from test_board import BoardTeam
+        with tempfile.TemporaryDirectory() as tmp:
+            t = BoardTeam(tmp, names=("alice",))
+            self.addCleanup(t.close)
+            alice = t.nodes["alice"]
+            t.hub.revoke("alice")
+            with self.assertRaises(nodemod.Unauthorized):
+                alice.http("GET", "/v1/status")
+            with self.assertRaises(nodemod.Unauthorized):
+                alice.idle(5)
+            # serve() treats 401 as fatal: stops promptly and says to rejoin, never "out of reach"
+            lines, stop = [], threading.Event()
+            self.addCleanup(stop.set)
+            th = threading.Thread(target=alice.serve, kwargs={"parallel": 1, "out": lines.append, "stop": stop},
+                                  daemon=True)
+            th.start()
+            th.join(15)
+            self.assertFalse(th.is_alive(), "\n".join(lines))
+            said = "\n".join(lines)
+            self.assertIn("401", said)
+            self.assertIn("ham join", said)
+            self.assertNotIn("out of reach", said)
+            self.assertNotIn("trying again", said)
+            # watch() also treats 401 as fatal instead of retrying indefinitely
+            wlines = []
+            passes = alice.watch(passes=5, out=wlines.append)
+            self.assertEqual(passes, 1)
+            wsaid = "\n".join(wlines)
+            self.assertIn("401", wsaid)
+            self.assertIn("ham join", wsaid)
+            self.assertNotIn("out of reach", wsaid)
+            self.assertNotIn("trying again", wsaid)
+        # 401 arriving during work (e.g. on submit) also stops serve() cleanly without "out of reach"
+        n = nodemod.Node.__new__(nodemod.Node)
+        n.paused, n.beat_every, n.cfg, n.stops = 0, 999, {"leases": {}}, {}
+        n.harness = drive.harness("claude")
+        asked, lines = [0], []
+
+        def ask(k, skip=()):
+            asked[0] += 1
+            if asked[0] == 1:
+                n.cfg["leases"]["T001.do"] = {"lease": "L1"}
+                return {"tasks": [{"id": "T001.do", "role": "worker", "worktree": "/w", "lease": "L1"}]}
+            return {"tasks": []}
+        n.ask, n.idle, n.beat = ask, lambda s: time.sleep(0.05), lambda *a, **k: {}
+        n.submit = lambda tid: (_ for _ in ()).throw(nodemod.Unauthorized("hub answered 401: revoked"))
+        n.release = lambda *a, **k: self.fail("should not release after hub returned 401")
+        th = threading.Thread(target=n.serve, kwargs={"parallel": 1, "agent": lambda t: drive.Done("T001.do ok"),
+                                                      "out": lines.append}, daemon=True)
+        th.start()
+        th.join(10)
+        self.assertFalse(th.is_alive())
+        said = "\n".join(lines)
+        self.assertIn("401", said)
+        self.assertIn("ham join", said)
+        self.assertNotIn("out of reach", said)
+
 class Capture(unittest.TestCase):
     ENV = {"ok": True, "channel": "hn", "action": "read", "backend": "algolia", "error": None,
            "meta": {"notes": ["2 of 2 comments"]},
