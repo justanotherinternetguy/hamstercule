@@ -2888,3 +2888,4 @@
 {"t": 1796167706, "event": "compute_job", "job": "J5ed6463f0398", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T132.do"}
 {"t": 1796167710, "event": "compute_done", "job": "J5ed6463f0398", "executor": "pve2-cpu", "exit": 0}
 {"t": 1796167735, "event": "progress", "node": "Pommedeterre08314-dc730941", "owner": "wintersnowman140@gmail.com", "task": "T141.do", "role": "worker", "title": "Loop 4 pack-select: test", "text": "simtask fails on E at 4500 B: 40/198 vs base 44/198 (net -4, w/o largest gain -5, w/o T119 -4); test valid (baseline reproduced, h1==h2). Track null, keep T113 order.", "milestone": true}
+{"t": 1796167737, "event": "agent_activity", "task": "T141.do", "node": "Pommedeterre08314-dc730941", "calls": 1, "recent": ["Bash: cd \"/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T141.do/.hamstercule/board/T141\"; …"]}
