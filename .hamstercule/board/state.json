@@ -364,11 +364,17 @@
    "done": 1796138235
   },
   "T026": {
-   "state": "open",
+   "state": "checking",
    "attempt": 1,
    "why": [],
    "reviews": [],
-   "approved": "20f6dc10d3257546"
+   "approved": "20f6dc10d3257546",
+   "briefed": [
+    "K010"
+   ],
+   "sub": "254e3afee090f5e5fcaf6e60df7f2f6a8f214b9d",
+   "base": "845da660a4b3219a5ea3030643733f4ce774ec04",
+   "by": "agy-laptop-d7271a4f"
   },
   "T027": {
    "state": "checking",
@@ -493,17 +499,17 @@
    "not_before": 1796131378
   },
   "T026.do": {
-   "state": "leased",
+   "state": "done",
    "attempt": 1,
    "try": 1,
    "for": 1,
    "item": "T026",
    "node": "agy-laptop-d7271a4f",
    "lease": "75467351",
-   "until": 1796143594,
+   "until": 0,
    "expiries": 0,
    "base": "845da660a4b3219a5ea3030643733f4ce774ec04",
-   "sub": null,
+   "sub": "254e3afee090f5e5fcaf6e60df7f2f6a8f214b9d",
    "opened": 1796138194,
    "errors": [],
    "last_node": null,
@@ -522,7 +528,8 @@
    "lessons": [
     "K010"
    ],
-   "self_check": false
+   "self_check": false,
+   "expired_in_a_row": 0
   },
   "T027.do": {
    "state": "done",
