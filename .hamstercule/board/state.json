@@ -388,17 +388,18 @@
    "done": 1796138235
   },
   "T026": {
-   "state": "open",
+   "state": "completed",
    "attempt": 2,
-   "why": [
-    "it no longer merges onto the integration branch, which moved while you worked: conflicts in hamstercule/httpd.py"
-   ],
+   "why": [],
    "reviews": [],
    "approved": "20f6dc10d3257546",
-   "sub": "254e3afee090f5e5fcaf6e60df7f2f6a8f214b9d",
-   "base": "845da660a4b3219a5ea3030643733f4ce774ec04",
-   "by": "agy-laptop-d7271a4f",
-   "conflicts": 1
+   "sub": "359f529aafaab3b161cd8d5c7f01133718731d6e",
+   "base": "08b194d65309fda428c49341ddc7f97b396d0cee",
+   "by": "codex-laptop-7104f128",
+   "cand": "aa56c22ef1cee23281b19ba69cc9d727df8ad6f0",
+   "main_at": "08b194d65309fda428c49341ddc7f97b396d0cee",
+   "landed": "aa56c22ef1cee23281b19ba69cc9d727df8ad6f0",
+   "done": 1796138840
   },
   "T027": {
    "state": "completed",
@@ -494,40 +495,6 @@
     "K010",
     "K013",
     "K012"
-   ],
-   "self_check": false
-  },
-  "T026.do": {
-   "state": "leased",
-   "attempt": 2,
-   "try": 1,
-   "for": 2,
-   "item": "T026",
-   "node": "codex-laptop-7104f128",
-   "lease": "d2df42d0",
-   "until": 1796144149,
-   "expiries": 0,
-   "base": "08b194d65309fda428c49341ddc7f97b396d0cee",
-   "sub": null,
-   "opened": 1796138749,
-   "errors": [
-    "it no longer merges onto the integration branch, which moved while you worked: conflicts in hamstercule/httpd.py"
-   ],
-   "last_node": "agy-laptop-d7271a4f",
-   "role": "worker",
-   "cap": "build",
-   "judges": [],
-   "files": [
-    ".hamstercule/board/T026/report.md",
-    ".hamstercule/board/T026/lessons.json"
-   ],
-   "prefixes": [
-    ".hamstercule/board/T026/files/"
-   ],
-   "code": true,
-   "minutes": 45,
-   "lessons": [
-    "K010"
    ],
    "self_check": false
   },
