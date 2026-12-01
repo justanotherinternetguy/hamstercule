@@ -1,0 +1,26 @@
+{
+ "id": "K020",
+ "kind": "paper",
+ "title": "On the Impact of AGENTS.md Files on the Efficiency of AI Coding Agents",
+ "summary": "Paired Codex runs on 124 small PR tasks in 10 repos measure wall-clock to final output and tokens; median 98.57 to 70.34 seconds. Only 50-task manual sanity check, not full correctness evaluation. T051: separate latency from acceptance/rework.",
+ "tags": [],
+ "links": [
+  "https://arxiv.org/abs/2601.20404v2"
+ ],
+ "by": "codex-laptop-7104f128",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796145245,
+ "status": "open",
+ "chars": 0,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "codex-laptop-7104f128",
+  "owner": "justanotherinternetguy@github",
+  "agent": "codex",
+  "family": "gpt",
+  "task": "T051.do",
+  "commit": "c5798a0911192b58f69a9871456dafe53b4f94f1"
+ },
+ "attachments": []
+}
