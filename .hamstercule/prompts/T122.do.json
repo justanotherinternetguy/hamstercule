@@ -1,0 +1,19 @@
+{
+ "id": "T122.do",
+ "role": "analyst",
+ "attempt": 1,
+ "outputs": {
+  "feedback": ".hamstercule/board/T122/feedback.json"
+ },
+ "ctx": {
+  "item": "T122",
+  "part": "do",
+  "kind": "feedback",
+  "title": "Loop 3 feedback",
+  "loop": {
+   "n": 3,
+   "track": null,
+   "stage": "feedback"
+  }
+ }
+}

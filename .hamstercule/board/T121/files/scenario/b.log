@@ -1,0 +1,41 @@
+1796163604.43 b-c48e9b96 (b): standing by for work from http://127.0.0.1:57499, each task done by claude
+1796163604.43 up to 1 task(s) at once (code 170cad73b7; follows the hub)
+1796163605.96 T002.do (worker) started in /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/b/.ham-node/wt/T002.do
+1796163626.55   T002.do ok (21s)
+1796163626.62 T002.do handed in
+1796163628.00 the hub runs b99d6436e1: taking no new task, and restarting onto it once the tasks at work end
+1796163628.54 moving to b99d6436e1, the hub's code, and restarting
+1796163628.63 running b99d6436e1 (moved forward from 170cad73b7), starting
+1796163628.67 b-c48e9b96 (b): standing by for work from http://127.0.0.1:57499, each task done by claude
+1796163628.67 up to 1 task(s) at once (code b99d6436e1; follows the hub)
+1796163629.67 T003.do (worker) started in /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/b/.ham-node/wt/T003.do
+1796163749.78   T003.do ok (120s)
+1796163749.85 T003.do handed in
+1796163758.73 T006.do (worker) started in /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/b/.ham-node/wt/T006.do
+1796163779.27   T006.do ok (21s)
+1796163779.35 T006.do handed in
+1796163780.10 stopped after 2 task(s)
+1796163823.43 b-c48e9b96 (b): standing by for work from http://127.0.0.1:57499, each task done by claude
+1796163823.43 up to 1 task(s) at once (code b99d6436e1; follows the hub)
+1796163829.92 hub out of reach (cannot reach the hub at http://127.0.0.1:57499: <urlopen error [Errno 111] Connection refused>); trying again
+1796163844.95 the hub runs 86eb40dcfb: taking no new task, and restarting onto it once the tasks at work end
+1796163844.95 waiting for another ham process in /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/nodecode to finish its task before updating to 86eb40dcfb
+1796163847.97 waiting for a sibling process in /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/nodecode to finish starting 86eb40dcfb
+1796163851.98 not moving to 86eb40dcfb: another ham process on /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/nodecode found 86eb40dcfb broken: RuntimeError: T121 C3': canary fails after 5s in first serve cycle
+1796163851.98 not moving to the hub's code 86eb40dcfb: back to work
+1796163854.07 T010.do (worker) started in /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/b/.ham-node/wt/T010.do
+1796163874.62   T010.do ok (21s)
+1796163874.69 T010.do handed in
+1796163881.07 hub out of reach (cannot reach the hub at http://127.0.0.1:57499: <urlopen error [Errno 111] Connection refused>); trying again
+1796163896.09 the hub runs 3ada9c4db2: taking no new task, and restarting onto it once the tasks at work end
+1796163896.56 moving to 3ada9c4db2, the hub's code, and restarting
+1796163896.64 running 3ada9c4db2 (moved forward from b99d6436e1), starting
+1796163896.69 b-c48e9b96 (b): standing by for work from http://127.0.0.1:57499, each task done by claude
+1796163896.69 up to 1 task(s) at once (code 3ada9c4db2; follows the hub)
+1796163896.70 3ada9c4db2 failed while starting: RuntimeError: T121 C3: this commit fails its first serve cycle. Back on b99d6436e1
+1796163896.80 b-c48e9b96 (b): standing by for work from http://127.0.0.1:57499, each task done by claude
+1796163896.81 up to 1 task(s) at once (code b99d6436e1; follows the hub)
+1796163901.17 T011.do (worker) started in /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/b/.ham-node/wt/T011.do
+1796163921.75   T011.do ok (21s)
+1796163921.82 T011.do handed in
+1796163922.28 stopped after 1 task(s)

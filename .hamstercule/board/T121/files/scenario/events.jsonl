@@ -1,0 +1,90 @@
+{"t": 1796163602, "event": "init", "name": "scratch", "mode": "none"}
+{"t": 1796163602, "event": "team_init", "remote": "ham-code", "base": "170cad73b7dd593089479db81870780a0d30a99d"}
+{"t": 1796163603, "event": "joined", "node": "a-70cab7bc", "owner": "owner-a", "uuid": "70cab7bc-b04d-4e2e-8323-be384a646deb", "verified": false}
+{"t": 1796163603, "event": "joined", "node": "b-c48e9b96", "owner": "owner-b", "uuid": "c48e9b96-c15d-4a3f-b284-444488d528bb", "verified": false}
+{"t": 1796163604, "event": "task_posted", "task": "T001", "by": "human", "approved": true}
+{"t": 1796163604, "event": "task_open", "task": "T001.do", "cap": "research"}
+{"t": 1796163604, "event": "leased", "task": "T001.do", "node": "a-70cab7bc"}
+{"t": 1796163604, "event": "task_posted", "task": "T002", "by": "human", "approved": true}
+{"t": 1796163605, "event": "task_open", "task": "T002.do", "cap": "research"}
+{"t": 1796163605, "event": "leased", "task": "T002.do", "node": "b-c48e9b96"}
+{"t": 1796163605, "event": "task_posted", "task": "T003", "by": "human", "approved": true}
+{"t": 1796163605, "event": "task_posted", "task": "T004", "by": "human", "approved": true}
+{"t": 1796163605, "event": "task_open", "task": "T003.do", "cap": "research"}
+{"t": 1796163605, "event": "task_open", "task": "T004.do", "cap": "research"}
+{"t": 1796163612, "event": "node_stale", "node": "a-70cab7bc", "commit": "170cad73b7dd593089479db81870780a0d30a99d", "offer": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09", "why": "running 170cad73b7, hub runs b99d6436e1"}
+{"t": 1796163612, "event": "node_stale", "node": "b-c48e9b96", "commit": "170cad73b7dd593089479db81870780a0d30a99d", "offer": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09", "why": "running 170cad73b7, hub runs b99d6436e1"}
+{"t": 1796163626, "event": "submitted", "task": "T001.do", "node": "a-70cab7bc", "sha": "193173824bff8a9536c15601fe820c55fdce11a6"}
+{"t": 1796163626, "event": "submitted", "task": "T002.do", "node": "b-c48e9b96", "sha": "a4d922e6a670419a65761875f706107315fca81f"}
+{"t": 1796163626, "event": "shared", "id": "K001", "what": "finding", "title": "C2 phase task 1: hash tables", "summary": "Answer to T001. This is filler text standing in for what a real agent would write after doing the work. This is filler text standing in for what a real agent would write after doing the work. This is filler text standing in for what a real agent would write after doing the work. This is filler text ", "node": "a-70cab7bc"}
+{"t": 1796163626, "event": "task_completed", "task": "T001", "by": "a-70cab7bc"}
+{"t": 1796163626, "event": "shared", "id": "K002", "what": "finding", "title": "C2 phase task 2: red-black trees", "summary": "Answer to T002. This is filler text standing in for what a real agent would write after doing the work. This is filler text standing in for what a real agent would write after doing the work. This is filler text standing in for what a real agent would write after doing the work. This is filler text ", "node": "b-c48e9b96"}
+{"t": 1796163626, "event": "task_completed", "task": "T002", "by": "b-c48e9b96"}
+{"t": 1796163628, "event": "leased", "task": "T003.do", "node": "b-c48e9b96"}
+{"t": 1796163631, "event": "leased", "task": "T004.do", "node": "a-70cab7bc"}
+{"t": 1796163652, "event": "submitted", "task": "T004.do", "node": "a-70cab7bc", "sha": "3a4ece4dcb426928ef87460056e33564a0d8cff5"}
+{"t": 1796163652, "event": "shared", "id": "K003", "what": "finding", "title": "C2 phase task 4: skip lists", "summary": "Answer to T004. This is filler text standing in for what a real agent would write after doing the work. This is filler text standing in for what a real agent would write after doing the work. This is filler text standing in for what a real agent would write after doing the work. This is filler text ", "node": "a-70cab7bc"}
+{"t": 1796163652, "event": "task_completed", "task": "T004", "by": "a-70cab7bc"}
+{"t": 1796163749, "event": "submitted", "task": "T003.do", "node": "b-c48e9b96", "sha": "b41f48ff2274d06354bfd7f261409a755a4e34ae"}
+{"t": 1796163749, "event": "shared", "id": "K004", "what": "finding", "title": "C2 phase task 3: bloom filters", "summary": "Answer to T003. This is filler text standing in for what a real agent would write after doing the work. This is filler text standing in for what a real agent would write after doing the work. This is filler text standing in for what a real agent would write after doing the work. This is filler text ", "node": "b-c48e9b96"}
+{"t": 1796163749, "event": "task_completed", "task": "T003", "by": "b-c48e9b96"}
+{"t": 1796163750, "event": "joined", "node": "legacy-59923b6f", "owner": "owner-c", "uuid": "59923b6f-905d-4c9f-8985-30a6fc13ebed", "verified": false}
+{"t": 1796163750, "event": "node_stale", "node": "legacy-59923b6f", "commit": null, "offer": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09", "why": "no code commit reported (pre-update node)"}
+{"t": 1796163750, "event": "joined", "node": "dirty-18b2d183", "owner": "owner-d", "uuid": "18b2d183-25d5-4e68-bc06-2a10ee022450", "verified": false}
+{"t": 1796163751, "event": "node_stale", "node": "dirty-18b2d183", "commit": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09", "offer": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09", "why": "uncommitted changes on b99d6436e1"}
+{"t": 1796163757, "event": "task_posted", "task": "T005", "by": "human", "approved": true}
+{"t": 1796163757, "event": "task_posted", "task": "T006", "by": "human", "approved": true}
+{"t": 1796163757, "event": "task_open", "task": "T005.do", "cap": "research"}
+{"t": 1796163757, "event": "task_open", "task": "T006.do", "cap": "research"}
+{"t": 1796163757, "event": "leased", "task": "T005.do", "node": "a-70cab7bc"}
+{"t": 1796163757, "event": "leased", "task": "T006.do", "node": "b-c48e9b96"}
+{"t": 1796163779, "event": "submitted", "task": "T005.do", "node": "a-70cab7bc", "sha": "2345cda6bc0b8534352c6a9e893814f8075be027"}
+{"t": 1796163779, "event": "submitted", "task": "T006.do", "node": "b-c48e9b96", "sha": "7608e5fdf6d2affd23b9f622e8b827442d03d07b"}
+{"t": 1796163779, "event": "shared", "id": "K005", "what": "finding", "title": "all four online 1: tries", "summary": "Answer to T005. This is filler text standing in for what a real agent would write after doing the work. This is filler text standing in for what a real agent would write after doing the work. This is filler text standing in for what a real agent would write after doing the work. This is filler text ", "node": "a-70cab7bc"}
+{"t": 1796163779, "event": "task_completed", "task": "T005", "by": "a-70cab7bc"}
+{"t": 1796163779, "event": "shared", "id": "K006", "what": "finding", "title": "all four online 2: B-trees", "summary": "Answer to T006. This is filler text standing in for what a real agent would write after doing the work. This is filler text standing in for what a real agent would write after doing the work. This is filler text standing in for what a real agent would write after doing the work. This is filler text ", "node": "b-c48e9b96"}
+{"t": 1796163779, "event": "task_completed", "task": "T006", "by": "b-c48e9b96"}
+{"t": 1796163780, "event": "task_posted", "task": "T007", "by": "human", "approved": true}
+{"t": 1796163780, "event": "task_posted", "task": "T008", "by": "human", "approved": true}
+{"t": 1796163780, "event": "task_open", "task": "T007.do", "cap": "research"}
+{"t": 1796163780, "event": "task_open", "task": "T008.do", "cap": "research"}
+{"t": 1796163800, "event": "leased", "task": "T007.do", "node": "legacy-59923b6f"}
+{"t": 1796163800, "event": "leased", "task": "T008.do", "node": "dirty-18b2d183"}
+{"t": 1796163821, "event": "submitted", "task": "T007.do", "node": "legacy-59923b6f", "sha": "3b4059c8b34170fce895398588d776e3091cdbe0"}
+{"t": 1796163821, "event": "shared", "id": "K007", "what": "finding", "title": "lagging nodes alone 1: heaps", "summary": "Answer to T007. This is filler text standing in for what a real agent would write after doing the work. This is filler text standing in for what a real agent would write after doing the work. This is filler text standing in for what a real agent would write after doing the work. This is filler text ", "node": "legacy-59923b6f"}
+{"t": 1796163821, "event": "task_completed", "task": "T007", "by": "legacy-59923b6f"}
+{"t": 1796163822, "event": "submitted", "task": "T008.do", "node": "dirty-18b2d183", "sha": "824a0c5fb254c1659e4883a7e5bc44b66185d323"}
+{"t": 1796163822, "event": "shared", "id": "K008", "what": "finding", "title": "lagging nodes alone 2: union-find", "summary": "Answer to T008. This is filler text standing in for what a real agent would write after doing the work. This is filler text standing in for what a real agent would write after doing the work. This is filler text standing in for what a real agent would write after doing the work. This is filler text ", "node": "dirty-18b2d183"}
+{"t": 1796163822, "event": "task_completed", "task": "T008", "by": "dirty-18b2d183"}
+{"t": 1796163830, "event": "node_stale", "node": "a-70cab7bc", "commit": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09", "offer": "86eb40dcfb6dcb1ec98e84abd57a36f27944813a", "why": "running b99d6436e1, hub runs 86eb40dcfb"}
+{"t": 1796163830, "event": "node_stale", "node": "b-c48e9b96", "commit": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09", "offer": "86eb40dcfb6dcb1ec98e84abd57a36f27944813a", "why": "running b99d6436e1, hub runs 86eb40dcfb"}
+{"t": 1796163830, "event": "node_stale", "node": "legacy-59923b6f", "commit": null, "offer": "86eb40dcfb6dcb1ec98e84abd57a36f27944813a", "why": "no code commit reported (pre-update node)"}
+{"t": 1796163830, "event": "node_stale", "node": "dirty-18b2d183", "commit": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09", "offer": "86eb40dcfb6dcb1ec98e84abd57a36f27944813a", "why": "running b99d6436e1, hub runs 86eb40dcfb"}
+{"t": 1796163852, "event": "task_posted", "task": "T009", "by": "human", "approved": true}
+{"t": 1796163852, "event": "task_posted", "task": "T010", "by": "human", "approved": true}
+{"t": 1796163853, "event": "task_open", "task": "T009.do", "cap": "research"}
+{"t": 1796163853, "event": "task_open", "task": "T010.do", "cap": "research"}
+{"t": 1796163853, "event": "leased", "task": "T009.do", "node": "a-70cab7bc"}
+{"t": 1796163853, "event": "leased", "task": "T010.do", "node": "b-c48e9b96"}
+{"t": 1796163874, "event": "submitted", "task": "T009.do", "node": "a-70cab7bc", "sha": "b576a0efece33694475035b0fe53ceaf965c7374"}
+{"t": 1796163874, "event": "shared", "id": "K009", "what": "finding", "title": "after C3 canary 1: ropes", "summary": "Answer to T009. This is filler text standing in for what a real agent would write after doing the work. This is filler text standing in for what a real agent would write after doing the work. This is filler text standing in for what a real agent would write after doing the work. This is filler text ", "node": "a-70cab7bc"}
+{"t": 1796163874, "event": "task_completed", "task": "T009", "by": "a-70cab7bc"}
+{"t": 1796163874, "event": "submitted", "task": "T010.do", "node": "b-c48e9b96", "sha": "bd7738f89cf862306cc667cb65e3782df67cc89e"}
+{"t": 1796163874, "event": "shared", "id": "K010", "what": "finding", "title": "after C3 canary 2: quadtrees", "summary": "Answer to T010. This is filler text standing in for what a real agent would write after doing the work. This is filler text standing in for what a real agent would write after doing the work. This is filler text standing in for what a real agent would write after doing the work. This is filler text ", "node": "b-c48e9b96"}
+{"t": 1796163874, "event": "task_completed", "task": "T010", "by": "b-c48e9b96"}
+{"t": 1796163881, "event": "node_stale", "node": "a-70cab7bc", "commit": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09", "offer": "3ada9c4db2dc18f24e58ef14125b50bb6b14a748", "why": "running b99d6436e1, hub runs 3ada9c4db2"}
+{"t": 1796163881, "event": "node_stale", "node": "b-c48e9b96", "commit": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09", "offer": "3ada9c4db2dc18f24e58ef14125b50bb6b14a748", "why": "running b99d6436e1, hub runs 3ada9c4db2"}
+{"t": 1796163881, "event": "node_stale", "node": "legacy-59923b6f", "commit": null, "offer": "3ada9c4db2dc18f24e58ef14125b50bb6b14a748", "why": "no code commit reported (pre-update node)"}
+{"t": 1796163881, "event": "node_stale", "node": "dirty-18b2d183", "commit": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09", "offer": "3ada9c4db2dc18f24e58ef14125b50bb6b14a748", "why": "running b99d6436e1, hub runs 3ada9c4db2"}
+{"t": 1796163899, "event": "task_posted", "task": "T011", "by": "human", "approved": true}
+{"t": 1796163899, "event": "task_posted", "task": "T012", "by": "human", "approved": true}
+{"t": 1796163900, "event": "task_open", "task": "T011.do", "cap": "research"}
+{"t": 1796163900, "event": "task_open", "task": "T012.do", "cap": "research"}
+{"t": 1796163900, "event": "leased", "task": "T011.do", "node": "b-c48e9b96"}
+{"t": 1796163900, "event": "leased", "task": "T012.do", "node": "a-70cab7bc"}
+{"t": 1796163921, "event": "submitted", "task": "T011.do", "node": "b-c48e9b96", "sha": "c0dbe5069ce8aa3a83923225bc034b40f0b315e2"}
+{"t": 1796163921, "event": "submitted", "task": "T012.do", "node": "a-70cab7bc", "sha": "fbc0cffdaf304711abcd231569f5b9dcdf865175"}
+{"t": 1796163921, "event": "shared", "id": "K011", "what": "finding", "title": "after C3 1: suffix arrays", "summary": "Answer to T011. This is filler text standing in for what a real agent would write after doing the work. This is filler text standing in for what a real agent would write after doing the work. This is filler text standing in for what a real agent would write after doing the work. This is filler text ", "node": "b-c48e9b96"}
+{"t": 1796163921, "event": "task_completed", "task": "T011", "by": "b-c48e9b96"}
+{"t": 1796163921, "event": "shared", "id": "K012", "what": "finding", "title": "after C3 2: Fenwick trees", "summary": "Answer to T012. This is filler text standing in for what a real agent would write after doing the work. This is filler text standing in for what a real agent would write after doing the work. This is filler text standing in for what a real agent would write after doing the work. This is filler text ", "node": "a-70cab7bc"}
+{"t": 1796163921, "event": "task_completed", "task": "T012", "by": "a-70cab7bc"}

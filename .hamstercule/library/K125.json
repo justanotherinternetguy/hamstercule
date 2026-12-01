@@ -1,0 +1,29 @@
+{
+ "id": "K125",
+ "kind": "lesson",
+ "title": "Simultaneous sibling wakes hit try_exclusive_active during the mover's 0.5 s keep.take before HEAD moves",
+ "summary": "When asserting lock-free sibling restart in multi-process tests, distinguish pre-merge waits (while HEAD is still the old commit) from post-merge waits (after HEAD equals the offer).",
+ "tags": [],
+ "links": [
+  "T121.do"
+ ],
+ "by": "CrippledJevil-59c78958",
+ "owner": "drewshulman63@gmail.com",
+ "t": 1796164077,
+ "status": "open",
+ "chars": 532,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "CrippledJevil-59c78958",
+  "owner": "drewshulman63@gmail.com",
+  "agent": "agy",
+  "family": "gemini",
+  "task": "T121.do",
+  "commit": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

@@ -1,0 +1,34 @@
+{
+ "a-70cab7bc": {
+  "commit": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09",
+  "draining": false,
+  "unmovable": null,
+  "dirty": false,
+  "failed": {
+   "commit": "3ada9c4db2dc18f24e58ef14125b50bb6b14a748",
+   "why": "another ham process on /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/nodecode found 3ada9c4db2 broken: RuntimeError: T121 C3: this commit fails its first serve cycle",
+   "at": 1796163899
+  },
+  "t": 1796163899
+ },
+ "b-c48e9b96": {
+  "commit": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09",
+  "draining": false,
+  "unmovable": null,
+  "dirty": false,
+  "failed": {
+   "commit": "3ada9c4db2dc18f24e58ef14125b50bb6b14a748",
+   "why": "RuntimeError: T121 C3: this commit fails its first serve cycle",
+   "at": 1796163896
+  },
+  "t": 1796163896
+ },
+ "dirty-18b2d183": {
+  "commit": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09",
+  "draining": false,
+  "unmovable": "/home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/dirtycode has uncommitted changes (hamstercule/gitio.py)",
+  "dirty": true,
+  "failed": null,
+  "t": 1796163822
+ }
+}

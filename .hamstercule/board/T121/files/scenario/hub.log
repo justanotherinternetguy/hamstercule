@@ -1,0 +1,97 @@
+1796163602.90 note: the hub does not read callers' Tailscale logins, so it takes each agent's word for its owner. Behind `tailscale serve`, listening on 127.0.0.1, start it with `ham hub serve --trust-tailscale-headers` (or set trust_tailscale_headers = true under [team] in config.toml) and owners are the callers' Tailscale logins.
+1796163602.92 hub for scratch: http://127.0.0.1:57499/ (clock tick every 1s)
+1796163602.92 running Hamstercule 170cad73b7 from /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/hubcode; it follows ham/main
+1796163603.92 22:20:03 a-70cab7bc joined, for owner-a
+1796163603.92 22:20:03 b-c48e9b96 joined, for owner-b
+1796163604.92 22:20:04 T001 posted by human
+1796163605.92 22:20:04 T001.do taken by a-70cab7bc
+1796163605.92 22:20:04 T002 posted by human
+1796163605.92 22:20:05 T002.do taken by b-c48e9b96
+1796163605.92 22:20:05 T003 posted by human
+1796163605.92 22:20:05 T004 posted by human
+1796163612.33 ham/main is at b99d6436e1: it imports, and the hub restarts onto it once no check is running
+1796163612.45 restarting onto b99d6436e1, which landed on ham/main
+1796163612.51 running b99d6436e1 (moved forward from 170cad73b7), starting
+1796163612.52 note: the hub does not read callers' Tailscale logins, so it takes each agent's word for its owner. Behind `tailscale serve`, listening on 127.0.0.1, start it with `ham hub serve --trust-tailscale-headers` (or set trust_tailscale_headers = true under [team] in config.toml) and owners are the callers' Tailscale logins.
+1796163612.53 hub for scratch: http://127.0.0.1:57499/ (clock tick every 1s)
+1796163612.53 running Hamstercule b99d6436e1 from /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/hubcode; it follows ham/main
+1796163613.53 22:20:12 a-70cab7bc runs stale code: running 170cad73b7, hub runs b99d6436e1
+1796163613.53 22:20:12 b-c48e9b96 runs stale code: running 170cad73b7, hub runs b99d6436e1
+1796163627.53 22:20:26 T001.do handed in by a-70cab7bc
+1796163627.53 22:20:26 T002.do handed in by b-c48e9b96
+1796163627.53 22:20:26 a-70cab7bc shared finding K001: C2 phase task 1: hash tables
+1796163627.53 22:20:26 T001 completed
+1796163627.53 22:20:26 b-c48e9b96 shared finding K002: C2 phase task 2: red-black trees
+1796163627.53 22:20:26 T002 completed
+1796163629.53 22:20:28 T003.do taken by b-c48e9b96
+1796163631.53 22:20:31 T004.do taken by a-70cab7bc
+1796163653.54 22:20:52 T004.do handed in by a-70cab7bc
+1796163653.54 22:20:52 a-70cab7bc shared finding K003: C2 phase task 4: skip lists
+1796163653.54 22:20:52 T004 completed
+1796163750.57 22:22:29 T003.do handed in by b-c48e9b96
+1796163750.57 22:22:29 b-c48e9b96 shared finding K004: C2 phase task 3: bloom filters
+1796163750.57 22:22:29 T003 completed
+1796163750.57 22:22:30 legacy-59923b6f joined, for owner-c
+1796163751.57 22:22:30 legacy-59923b6f runs stale code: no code commit reported (pre-update node)
+1796163751.57 22:22:30 dirty-18b2d183 joined, for owner-d
+1796163752.57 22:22:31 dirty-18b2d183 runs stale code: uncommitted changes on b99d6436e1
+1796163757.57 22:22:37 T005 posted by human
+1796163757.57 22:22:37 T006 posted by human
+1796163758.57 22:22:37 T005.do taken by a-70cab7bc
+1796163758.57 22:22:37 T006.do taken by b-c48e9b96
+1796163779.58 22:22:59 T005.do handed in by a-70cab7bc
+1796163779.58 22:22:59 T006.do handed in by b-c48e9b96
+1796163779.58 22:22:59 a-70cab7bc shared finding K005: all four online 1: tries
+1796163779.58 22:22:59 T005 completed
+1796163779.58 22:22:59 b-c48e9b96 shared finding K006: all four online 2: B-trees
+1796163779.58 22:22:59 T006 completed
+1796163780.58 22:23:00 T007 posted by human
+1796163780.58 22:23:00 T008 posted by human
+1796163800.59 22:23:20 T007.do taken by legacy-59923b6f
+1796163800.59 22:23:20 T008.do taken by dirty-18b2d183
+1796163822.59 22:23:41 T007.do handed in by legacy-59923b6f
+1796163822.59 22:23:41 legacy-59923b6f shared finding K007: lagging nodes alone 1: heaps
+1796163822.59 22:23:41 T007 completed
+1796163822.59 22:23:42 T008.do handed in by dirty-18b2d183
+1796163822.59 22:23:42 dirty-18b2d183 shared finding K008: lagging nodes alone 2: union-find
+1796163822.59 22:23:42 T008 completed
+1796163829.49 ham/main is at 86eb40dcfb: it imports, and the hub restarts onto it once no check is running
+1796163829.94 restarting onto 86eb40dcfb, which landed on ham/main
+1796163830.02 running 86eb40dcfb (moved forward from b99d6436e1), starting
+1796163830.02 note: the hub does not read callers' Tailscale logins, so it takes each agent's word for its owner. Behind `tailscale serve`, listening on 127.0.0.1, start it with `ham hub serve --trust-tailscale-headers` (or set trust_tailscale_headers = true under [team] in config.toml) and owners are the callers' Tailscale logins.
+1796163830.03 hub for scratch: http://127.0.0.1:57499/ (clock tick every 1s)
+1796163830.03 running Hamstercule 86eb40dcfb from /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/hubcode; it follows ham/main
+1796163831.03 22:23:50 a-70cab7bc runs stale code: running b99d6436e1, hub runs 86eb40dcfb
+1796163831.03 22:23:50 b-c48e9b96 runs stale code: running b99d6436e1, hub runs 86eb40dcfb
+1796163831.03 22:23:50 legacy-59923b6f runs stale code: no code commit reported (pre-update node)
+1796163831.03 22:23:50 dirty-18b2d183 runs stale code: running b99d6436e1, hub runs 86eb40dcfb
+1796163853.04 22:24:12 T009 posted by human
+1796163853.04 22:24:12 T010 posted by human
+1796163854.04 22:24:13 T009.do taken by a-70cab7bc
+1796163854.04 22:24:13 T010.do taken by b-c48e9b96
+1796163875.04 22:24:34 T009.do handed in by a-70cab7bc
+1796163875.04 22:24:34 a-70cab7bc shared finding K009: after C3 canary 1: ropes
+1796163875.04 22:24:34 T009 completed
+1796163875.04 22:24:34 T010.do handed in by b-c48e9b96
+1796163875.04 22:24:34 b-c48e9b96 shared finding K010: after C3 canary 2: quadtrees
+1796163875.04 22:24:34 T010 completed
+1796163880.92 ham/main is at 3ada9c4db2: it imports, and the hub restarts onto it once no check is running
+1796163881.09 restarting onto 3ada9c4db2, which landed on ham/main
+1796163881.15 running 3ada9c4db2 (moved forward from 86eb40dcfb), starting
+1796163881.15 note: the hub does not read callers' Tailscale logins, so it takes each agent's word for its owner. Behind `tailscale serve`, listening on 127.0.0.1, start it with `ham hub serve --trust-tailscale-headers` (or set trust_tailscale_headers = true under [team] in config.toml) and owners are the callers' Tailscale logins.
+1796163881.16 hub for scratch: http://127.0.0.1:57499/ (clock tick every 1s)
+1796163881.16 running Hamstercule 3ada9c4db2 from /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/hubcode; it follows ham/main
+1796163882.16 22:24:41 a-70cab7bc runs stale code: running b99d6436e1, hub runs 3ada9c4db2
+1796163882.16 22:24:41 b-c48e9b96 runs stale code: running b99d6436e1, hub runs 3ada9c4db2
+1796163882.16 22:24:41 legacy-59923b6f runs stale code: no code commit reported (pre-update node)
+1796163882.16 22:24:41 dirty-18b2d183 runs stale code: running b99d6436e1, hub runs 3ada9c4db2
+1796163900.17 22:24:59 T011 posted by human
+1796163900.17 22:24:59 T012 posted by human
+1796163901.17 22:25:00 T011.do taken by b-c48e9b96
+1796163901.17 22:25:00 T012.do taken by a-70cab7bc
+1796163922.17 22:25:21 T011.do handed in by b-c48e9b96
+1796163922.17 22:25:21 T012.do handed in by a-70cab7bc
+1796163922.17 22:25:21 b-c48e9b96 shared finding K011: after C3 1: suffix arrays
+1796163922.17 22:25:21 T011 completed
+1796163922.17 22:25:21 a-70cab7bc shared finding K012: after C3 2: Fenwick trees
+1796163922.17 22:25:21 T012 completed

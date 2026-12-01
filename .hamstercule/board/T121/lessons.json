@@ -1,0 +1,8 @@
+[
+  {
+    "title": "Simultaneous sibling wakes hit try_exclusive_active during the mover's 0.5 s keep.take before HEAD moves",
+    "sentence": "When asserting lock-free sibling restart in multi-process tests, distinguish pre-merge waits (while HEAD is still the old commit) from post-merge waits (after HEAD equals the offer).",
+    "content": "In T121, nodes a and b handed in their 20 s C1 tasks at the same 0.01 s and both entered Node.move() while HEAD was still C1. Node b took try_exclusive_active and held it 0.54 s for git fetch + trial + merge; node a checked move() 0.01 s later, saw head != C2, logged one 'waiting for another ham process ... to finish its task' line and slept 3 s, then woke to HEAD=C2 (state='ok') while b was running a 120 s task and joined lock-free immediately. The same 0.01 s pre-merge wait happened on simultaneous idle wakes for C3' and C3.",
+    "pitfall": false
+  }
+]

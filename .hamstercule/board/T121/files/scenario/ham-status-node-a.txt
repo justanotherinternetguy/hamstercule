@@ -1,0 +1,10 @@
+scratch: task board only, no rounds
+Board: 4 task(s)
+  T001 [completed] C2 phase task 1: hash tables (done by a-70cab7bc)
+  T002 [completed] C2 phase task 2: red-black trees (done by b-c48e9b96)
+  T003 [completed] C2 phase task 3: bloom filters (done by b-c48e9b96)
+  T004 [completed] C2 phase task 4: skip lists (done by a-70cab7bc)
+  member a-70cab7bc: build, plan, prove, research, review, verify, owner owner-a, code b99d6436e1
+  member b-c48e9b96: build, plan, prove, research, review, verify, owner owner-b, code b99d6436e1
+  member legacy-59923b6f: build, plan, prove, research, review, verify, owner owner-c (stale: no code commit reported (pre-update node))
+  member dirty-18b2d183: build, plan, prove, research, review, verify, owner owner-d, code b99d6436e1 (stale: uncommitted changes on b99d6436e1) (dirty)

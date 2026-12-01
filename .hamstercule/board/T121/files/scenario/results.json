@@ -1,0 +1,761 @@
+{
+ "t_start": 1796163602.1989343,
+ "machine": "pve2-cpu",
+ "C0": "f7a56b81febc50f1a5f9fca6327a47509b40227d",
+ "C1": "170cad73b7dd593089479db81870780a0d30a99d",
+ "ham_main_at_init": "170cad73b7dd593089479db81870780a0d30a99d",
+ "C2": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09",
+ "part2a": {
+  "t_land": 1796163611.2039015,
+  "running_at_landing": 2,
+  "remaining_s": 14.8,
+  "t_offer": 1796163612.94,
+  "offer_after_s": 1.7,
+  "t_head_c2_after_s": 17.41,
+  "t_ok_c2_after_s": 18.92,
+  "a_reports_C2_after_s": 20.44,
+  "b_reports_C2_after_s": 17.91,
+  "mover": "b",
+  "follower": "a",
+  "follower_reports_after_idle_s": 5.02,
+  "follower_reports_after_heard_c2_s": 3.64,
+  "follower_reports_after_head_c2_s": 3.03,
+  "follower_reports_after_ok_s": 1.52,
+  "t003_id": "T003",
+  "t003_start_after_land_s": 18.48,
+  "t003_end_after_land_s": 138.49,
+  "t003_duration_s": 120.01,
+  "follower_restarted_during_t003": true,
+  "wait_active_lines": {
+   "a": [
+    [
+     16.81,
+     "waiting for another ham process in /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/nodecode to finish its task before updating to b99d6436e1"
+    ]
+   ],
+   "b": []
+  },
+  "wait_trying_lines": {
+   "a": [],
+   "b": []
+  },
+  "both_C2": true,
+  "leases": [
+   {
+    "task": "T001.do",
+    "node": "a-70cab7bc",
+    "t": 1796163604,
+    "node_code": "170cad73b7"
+   },
+   {
+    "task": "T002.do",
+    "node": "b-c48e9b96",
+    "t": 1796163605,
+    "node_code": "170cad73b7"
+   },
+   {
+    "task": "T003.do",
+    "node": "b-c48e9b96",
+    "t": 1796163628,
+    "node_code": "b99d6436e1"
+   },
+   {
+    "task": "T004.do",
+    "node": "a-70cab7bc",
+    "t": 1796163631,
+    "node_code": "b99d6436e1"
+   }
+  ],
+  "leases_after_offer": [
+   {
+    "task": "T003.do",
+    "node": "b-c48e9b96",
+    "t": 1796163628,
+    "node_code": "b99d6436e1"
+   },
+   {
+    "task": "T004.do",
+    "node": "a-70cab7bc",
+    "t": 1796163631,
+    "node_code": "b99d6436e1"
+   }
+  ],
+  "leases_to_C1_after_offer": [],
+  "tasks": {
+   "T001": "completed",
+   "T002": "completed",
+   "T003": "completed",
+   "T004": "completed"
+  },
+  "trouble": {
+   "events": [],
+   "node_lines": {},
+   "agents_started_not_ended": []
+  },
+  "markers": {
+   "a": {
+    "phase": "starting",
+    "to": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09",
+    "from": "170cad73b7dd593089479db81870780a0d30a99d",
+    "moved_head": false,
+    "at": 1796163631
+   },
+   "b": {
+    "phase": "ok",
+    "to": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09",
+    "at": 1796163628,
+    "from": "170cad73b7dd593089479db81870780a0d30a99d",
+    "moved_head": true,
+    "running": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09"
+   }
+  },
+  "moved_head_true": 1,
+  "commits": {
+   "b99d6436e1fac294e554f7d71e0ef5ee4d125c09": {
+    "state": "ok",
+    "why": "",
+    "at": 1796163629,
+    "pid": 1154195
+   }
+  },
+  "here_head": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09",
+  "here_is_C2": true,
+  "hubcode_head": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09",
+  "node_lines": {
+   "a": [
+    [
+     15.41,
+     "T001.do handed in"
+    ],
+    [
+     16.8,
+     "the hub runs b99d6436e1: taking no new task, and restarting onto it once the tasks at work end"
+    ],
+    [
+     16.81,
+     "waiting for another ham process in /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/nodecode to finish its task before updating to b99d6436e1"
+    ],
+    [
+     19.88,
+     "running b99d6436e1 (moved forward from 170cad73b7), starting"
+    ],
+    [
+     19.93,
+     "up to 1 task(s) at once (code b99d6436e1; follows the hub)"
+    ],
+    [
+     20.93,
+     "T004.do (worker) started in /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/a/.ham-node/wt/T004.do"
+    ],
+    [
+     41.54,
+     "T004.do handed in"
+    ]
+   ],
+   "b": [
+    [
+     15.41,
+     "T002.do handed in"
+    ],
+    [
+     16.8,
+     "the hub runs b99d6436e1: taking no new task, and restarting onto it once the tasks at work end"
+    ],
+    [
+     17.34,
+     "moving to b99d6436e1, the hub's code, and restarting"
+    ],
+    [
+     17.42,
+     "running b99d6436e1 (moved forward from 170cad73b7), starting"
+    ],
+    [
+     17.47,
+     "up to 1 task(s) at once (code b99d6436e1; follows the hub)"
+    ],
+    [
+     18.47,
+     "T003.do (worker) started in /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/b/.ham-node/wt/T003.do"
+    ],
+    [
+     138.65,
+     "T003.do handed in"
+    ]
+   ]
+  }
+ },
+ "part3": {
+  "legacy_code": "f7a56b81febc50f1a5f9fca6327a47509b40227d",
+  "dirty_code": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09",
+  "dirty_status": "M hamstercule/gitio.py",
+  "status_members": {
+   "a": {
+    "commit": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09",
+    "short": "b99d6436e1",
+    "draining": false,
+    "unmovable": null,
+    "failed": null,
+    "dirty": false,
+    "stale": false,
+    "stale_why": ""
+   },
+   "b": {
+    "commit": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09",
+    "short": "b99d6436e1",
+    "draining": false,
+    "unmovable": null,
+    "failed": null,
+    "dirty": false,
+    "stale": false,
+    "stale_why": ""
+   },
+   "legacy": {
+    "commit": null,
+    "short": null,
+    "draining": false,
+    "unmovable": null,
+    "failed": null,
+    "dirty": false,
+    "stale": true,
+    "stale_why": "no code commit reported (pre-update node)"
+   },
+   "dirty": {
+    "commit": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09",
+    "short": "b99d6436e1",
+    "draining": false,
+    "unmovable": "/home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/dirtycode has uncommitted changes (hamstercule/gitio.py)",
+    "failed": null,
+    "dirty": true,
+    "stale": true,
+    "stale_why": "uncommitted changes on b99d6436e1"
+   }
+  },
+  "stale_events_before_cli": 4,
+  "stale_events_after_cli": 4,
+  "stale_events_added_by_cli": 0,
+  "cli_rcs": {
+   "status_1": 0,
+   "status_2": 0,
+   "status_json": 0
+  },
+  "ham_status_hub_lines": {
+   "a": [
+    "  T001 [completed] C2 phase task 1: hash tables (done by a-70cab7bc)",
+    "  T004 [completed] C2 phase task 4: skip lists (done by a-70cab7bc)",
+    "  member a-70cab7bc: build, plan, prove, research, review, verify, owner owner-a, code b99d6436e1"
+   ],
+   "b": [
+    "  T002 [completed] C2 phase task 2: red-black trees (done by b-c48e9b96)",
+    "  T003 [completed] C2 phase task 3: bloom filters (done by b-c48e9b96)",
+    "  member b-c48e9b96: build, plan, prove, research, review, verify, owner owner-b, code b99d6436e1"
+   ],
+   "legacy": [
+    "  member legacy-59923b6f: build, plan, prove, research, review, verify, owner owner-c (stale: no code commit reported (pre-update node))"
+   ],
+   "dirty": [
+    "  member dirty-18b2d183: build, plan, prove, research, review, verify, owner owner-d, code b99d6436e1 (stale: uncommitted changes on b99d6436e1) (dirty)"
+   ]
+  },
+  "ham_status_hub_2_same": true,
+  "ham_status_node_lines": {
+   "a": [
+    "  T001 [completed] C2 phase task 1: hash tables (done by a-70cab7bc)",
+    "  T004 [completed] C2 phase task 4: skip lists (done by a-70cab7bc)",
+    "  member a-70cab7bc: build, plan, prove, research, review, verify, owner owner-a, code b99d6436e1"
+   ],
+   "b": [
+    "  T002 [completed] C2 phase task 2: red-black trees (done by b-c48e9b96)",
+    "  T003 [completed] C2 phase task 3: bloom filters (done by b-c48e9b96)",
+    "  member b-c48e9b96: build, plan, prove, research, review, verify, owner owner-b, code b99d6436e1"
+   ],
+   "legacy": [
+    "  member legacy-59923b6f: build, plan, prove, research, review, verify, owner owner-c (stale: no code commit reported (pre-update node))"
+   ],
+   "dirty": [
+    "  member dirty-18b2d183: build, plan, prove, research, review, verify, owner owner-d, code b99d6436e1 (stale: uncommitted changes on b99d6436e1) (dirty)"
+   ]
+  },
+  "ham_status_hub_json_members": {
+   "a": {
+    "commit": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09",
+    "short": "b99d6436e1",
+    "draining": false,
+    "unmovable": null,
+    "failed": null,
+    "dirty": false,
+    "stale": false,
+    "stale_why": ""
+   },
+   "b": {
+    "commit": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09",
+    "short": "b99d6436e1",
+    "draining": false,
+    "unmovable": null,
+    "failed": null,
+    "dirty": false,
+    "stale": false,
+    "stale_why": ""
+   },
+   "legacy": {
+    "commit": null,
+    "short": null,
+    "draining": false,
+    "unmovable": null,
+    "failed": null,
+    "dirty": false,
+    "stale": true,
+    "stale_why": "no code commit reported (pre-update node)"
+   },
+   "dirty": {
+    "commit": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09",
+    "short": "b99d6436e1",
+    "draining": false,
+    "unmovable": "/home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/dirtycode has uncommitted changes (hamstercule/gitio.py)",
+    "failed": null,
+    "dirty": true,
+    "stale": true,
+    "stale_why": "uncommitted changes on b99d6436e1"
+   }
+  },
+  "hub_status_has_legacy_mark": true,
+  "hub_status_has_dirty_mark": true,
+  "with_a_b_idle": {
+   "tasks": [
+    "T005",
+    "T006"
+   ],
+   "leases": [
+    [
+     "T005.do",
+     "a-70cab7bc",
+     -0.4
+    ],
+    [
+     "T006.do",
+     "b-c48e9b96",
+     -0.4
+    ]
+   ],
+   "dirty_leases": 0,
+   "legacy_leases": 0,
+   "ab_leases": 2
+  },
+  "stop_a": 0,
+  "stop_b": 0,
+  "alone": {
+   "tasks": [
+    "T007",
+    "T008"
+   ],
+   "states": {
+    "T007": "completed",
+    "T008": "completed"
+   },
+   "leases": [
+    [
+     "T007.do",
+     "legacy-59923b6f",
+     19.9
+    ],
+    [
+     "T008.do",
+     "dirty-18b2d183",
+     19.9
+    ]
+   ],
+   "dirty_lease_after_s": [
+    19.9
+   ],
+   "legacy_lease_after_s": [
+    19.9
+   ]
+  },
+  "stop_legacy": 0,
+  "stop_dirty": 0,
+  "node_stale_per_key": {
+   "[\"a-70cab7bc\", \"170cad73b7dd593089479db81870780a0d30a99d\", \"b99d6436e1fac294e554f7d71e0ef5ee4d125c09\"]": 1,
+   "[\"b-c48e9b96\", \"170cad73b7dd593089479db81870780a0d30a99d\", \"b99d6436e1fac294e554f7d71e0ef5ee4d125c09\"]": 1,
+   "[\"legacy-59923b6f\", null, \"b99d6436e1fac294e554f7d71e0ef5ee4d125c09\"]": 1,
+   "[\"dirty-18b2d183\", \"b99d6436e1fac294e554f7d71e0ef5ee4d125c09\", \"b99d6436e1fac294e554f7d71e0ef5ee4d125c09\"]": 1
+  },
+  "node_stale_dirty_c2_c2": 1
+ },
+ "C3_canary": "86eb40dcfb6dcb1ec98e84abd57a36f27944813a",
+ "part_canary": {
+  "C3_canary": "86eb40dcfb6dcb1ec98e84abd57a36f27944813a",
+  "offer_after_s": 1.57,
+  "back_on_C2_failed_C3p": true,
+  "both_back_after_s": 23.52,
+  "first_back_after_s": {
+   "a": 21.82,
+   "b": 23.33
+  },
+  "mover": "a",
+  "non_mover": "b",
+  "moving_lines": {
+   "a": [
+    [
+     16.52,
+     "moving to 86eb40dcfb, the hub's code, and restarting"
+    ]
+   ],
+   "b": [
+    [
+     23.13,
+     "not moving to 86eb40dcfb: another ham process on /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/nodecode found 86eb40dcfb broken: RuntimeError: T121 C3': canary fails after 5s in first serve cycle"
+    ]
+   ]
+  },
+  "running_lines": {
+   "a": [
+    [
+     16.62,
+     "running 86eb40dcfb (moved forward from b99d6436e1), starting"
+    ]
+   ],
+   "b": []
+  },
+  "non_mover_ran_c3p": false,
+  "trying_wait_lines": {
+   "a": [],
+   "b": [
+    [
+     19.11,
+     "waiting for a sibling process in /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/nodecode to finish starting 86eb40dcfb"
+    ]
+   ]
+  },
+  "not_moving_lines": {
+   "a": [],
+   "b": [
+    [
+     23.13,
+     "not moving to 86eb40dcfb: another ham process on /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/nodecode found 86eb40dcfb broken: RuntimeError: T121 C3': canary fails after 5s in first serve cycle"
+    ]
+   ]
+  },
+  "exit_codes_after": {
+   "a": null,
+   "b": null
+  },
+  "exit_codes_after_tasks": {
+   "a": null,
+   "b": null
+  },
+  "markers": {
+   "a": {
+    "phase": "ok",
+    "to": "86eb40dcfb6dcb1ec98e84abd57a36f27944813a",
+    "from": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09",
+    "moved_head": true,
+    "at": 1796163845,
+    "running": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09",
+    "failed": {
+     "commit": "86eb40dcfb6dcb1ec98e84abd57a36f27944813a",
+     "why": "RuntimeError: T121 C3': canary fails after 5s in first serve cycle",
+     "at": 1796163850
+    }
+   },
+   "b": {
+    "phase": "ok",
+    "to": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09",
+    "at": 1796163628,
+    "from": "170cad73b7dd593089479db81870780a0d30a99d",
+    "moved_head": true,
+    "running": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09",
+    "failed": {
+     "commit": "86eb40dcfb6dcb1ec98e84abd57a36f27944813a",
+     "why": "another ham process on /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/nodecode found 86eb40dcfb broken: RuntimeError: T121 C3': canary fails after 5s in first serve cycle",
+     "at": 1796163851
+    }
+   }
+  },
+  "commits_entry": {
+   "state": "failed",
+   "why": "RuntimeError: T121 C3': canary fails after 5s in first serve cycle",
+   "at": 1796163850,
+   "pid": 1158716
+  },
+  "here_head": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09",
+  "here_is_C2": true,
+  "next_tasks": {
+   "T009": "completed",
+   "T010": "completed"
+  },
+  "next_leases": [
+   [
+    "T009.do",
+    "a-70cab7bc"
+   ],
+   [
+    "T010.do",
+    "b-c48e9b96"
+   ]
+  ],
+  "completed_by": {
+   "a": [
+    "T009.do"
+   ],
+   "b": [
+    "T010.do"
+   ]
+  },
+  "node_lines": {
+   "a": [
+    [
+     16.09,
+     "the hub runs 86eb40dcfb: taking no new task, and restarting onto it once the tasks at work end"
+    ],
+    [
+     16.52,
+     "moving to 86eb40dcfb, the hub's code, and restarting"
+    ],
+    [
+     16.62,
+     "running 86eb40dcfb (moved forward from b99d6436e1), starting"
+    ],
+    [
+     16.66,
+     "up to 1 task(s) at once (code 86eb40dcfb; follows the hub)"
+    ],
+    [
+     21.67,
+     "86eb40dcfb failed while starting: RuntimeError: T121 C3': canary fails after 5s in first serve cycle. Back on b99d6436e1"
+    ],
+    [
+     21.78,
+     "up to 1 task(s) at once (code b99d6436e1; follows the hub)"
+    ]
+   ],
+   "b": [
+    [
+     16.09,
+     "the hub runs 86eb40dcfb: taking no new task, and restarting onto it once the tasks at work end"
+    ],
+    [
+     16.1,
+     "waiting for another ham process in /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/nodecode to finish its task before updating to 86eb40dcfb"
+    ],
+    [
+     19.11,
+     "waiting for a sibling process in /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/nodecode to finish starting 86eb40dcfb"
+    ],
+    [
+     23.13,
+     "not moving to 86eb40dcfb: another ham process on /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/nodecode found 86eb40dcfb broken: RuntimeError: T121 C3': canary fails after 5s in first serve cycle"
+    ],
+    [
+     23.13,
+     "not moving to the hub's code 86eb40dcfb: back to work"
+    ]
+   ]
+  }
+ },
+ "C3": "3ada9c4db2dc18f24e58ef14125b50bb6b14a748",
+ "part2b": {
+  "t_land": 1796163880.0713933,
+  "offer_after_s": 1.5,
+  "back_on_C2_failed_C3": true,
+  "both_back_after_s": 19.51,
+  "first_back_after_s": {
+   "a": 19.25,
+   "b": 17.22
+  },
+  "moving_lines": {
+   "a": [
+    [
+     19.03,
+     "not moving to 3ada9c4db2: another ham process on /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/nodecode found 3ada9c4db2 broken: RuntimeError: T121 C3: this commit fails its first serve cycle"
+    ]
+   ],
+   "b": [
+    [
+     16.49,
+     "moving to 3ada9c4db2, the hub's code, and restarting"
+    ]
+   ]
+  },
+  "total_moving_to_c3": 2,
+  "running_lines": {
+   "a": [],
+   "b": [
+    [
+     16.57,
+     "running 3ada9c4db2 (moved forward from b99d6436e1), starting"
+    ]
+   ]
+  },
+  "not_moving_lines": {
+   "a": [
+    [
+     19.03,
+     "not moving to 3ada9c4db2: another ham process on /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/nodecode found 3ada9c4db2 broken: RuntimeError: T121 C3: this commit fails its first serve cycle"
+    ]
+   ],
+   "b": []
+  },
+  "exit_codes_after": {
+   "a": null,
+   "b": null
+  },
+  "final_exit_codes": {
+   "a": null,
+   "b": null
+  },
+  "markers": {
+   "a": {
+    "phase": "ok",
+    "to": "86eb40dcfb6dcb1ec98e84abd57a36f27944813a",
+    "from": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09",
+    "moved_head": true,
+    "at": 1796163845,
+    "running": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09",
+    "failed": {
+     "commit": "3ada9c4db2dc18f24e58ef14125b50bb6b14a748",
+     "why": "another ham process on /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/nodecode found 3ada9c4db2 broken: RuntimeError: T121 C3: this commit fails its first serve cycle",
+     "at": 1796163899
+    }
+   },
+   "b": {
+    "phase": "ok",
+    "to": "3ada9c4db2dc18f24e58ef14125b50bb6b14a748",
+    "at": 1796163896,
+    "from": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09",
+    "moved_head": true,
+    "running": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09",
+    "failed": {
+     "commit": "3ada9c4db2dc18f24e58ef14125b50bb6b14a748",
+     "why": "RuntimeError: T121 C3: this commit fails its first serve cycle",
+     "at": 1796163896
+    }
+   }
+  },
+  "commits_entry": {
+   "state": "failed",
+   "why": "RuntimeError: T121 C3: this commit fails its first serve cycle",
+   "at": 1796163896,
+   "pid": 1158764
+  },
+  "all_commits": {
+   "b99d6436e1fac294e554f7d71e0ef5ee4d125c09": {
+    "state": "ok",
+    "why": "",
+    "at": 1796163632,
+    "pid": 1154133
+   },
+   "86eb40dcfb6dcb1ec98e84abd57a36f27944813a": {
+    "state": "failed",
+    "why": "RuntimeError: T121 C3': canary fails after 5s in first serve cycle",
+    "at": 1796163850,
+    "pid": 1158716
+   },
+   "3ada9c4db2dc18f24e58ef14125b50bb6b14a748": {
+    "state": "failed",
+    "why": "RuntimeError: T121 C3: this commit fails its first serve cycle",
+    "at": 1796163896,
+    "pid": 1158764
+   }
+  },
+  "here_head": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09",
+  "here_is_C2": true,
+  "member_codes": {
+   "a": {
+    "commit": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09",
+    "failed": "3ada9c4db2dc18f24e58ef14125b50bb6b14a748",
+    "draining": false,
+    "stale": true,
+    "stale_why": "running b99d6436e1, hub runs 3ada9c4db2",
+    "dirty": false,
+    "unmovable": null,
+    "seen_min": 0
+   },
+   "b": {
+    "commit": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09",
+    "failed": "3ada9c4db2dc18f24e58ef14125b50bb6b14a748",
+    "draining": false,
+    "stale": true,
+    "stale_why": "running b99d6436e1, hub runs 3ada9c4db2",
+    "dirty": false,
+    "unmovable": null,
+    "seen_min": 0
+   }
+  },
+  "next_tasks": {
+   "T011": "completed",
+   "T012": "completed"
+  },
+  "next_leases": [
+   [
+    "T011.do",
+    "b-c48e9b96"
+   ],
+   [
+    "T012.do",
+    "a-70cab7bc"
+   ]
+  ],
+  "completed_by": {
+   "a": [
+    "T012.do"
+   ],
+   "b": [
+    "T011.do"
+   ]
+  },
+  "node_lines": {
+   "a": [
+    [
+     16.02,
+     "the hub runs 3ada9c4db2: taking no new task, and restarting onto it once the tasks at work end"
+    ],
+    [
+     16.03,
+     "waiting for another ham process in /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/nodecode to finish its task before updating to 3ada9c4db2"
+    ],
+    [
+     19.03,
+     "not moving to 3ada9c4db2: another ham process on /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/nodecode found 3ada9c4db2 broken: RuntimeError: T121 C3: this commit fails its first serve cycle"
+    ],
+    [
+     19.03,
+     "not moving to the hub's code 3ada9c4db2: back to work"
+    ]
+   ],
+   "b": [
+    [
+     16.02,
+     "the hub runs 3ada9c4db2: taking no new task, and restarting onto it once the tasks at work end"
+    ],
+    [
+     16.49,
+     "moving to 3ada9c4db2, the hub's code, and restarting"
+    ],
+    [
+     16.57,
+     "running 3ada9c4db2 (moved forward from b99d6436e1), starting"
+    ],
+    [
+     16.62,
+     "up to 1 task(s) at once (code 3ada9c4db2; follows the hub)"
+    ],
+    [
+     16.63,
+     "3ada9c4db2 failed while starting: RuntimeError: T121 C3: this commit fails its first serve cycle. Back on b99d6436e1"
+    ],
+    [
+     16.74,
+     "up to 1 task(s) at once (code b99d6436e1; follows the hub)"
+    ]
+   ]
+  }
+ },
+ "git_log_P": "3ada9c4 T121 C3: immediate RuntimeError in Node.serve first cycle\n86eb40d T121 C3': canary sleeps 5s then raises in Node.serve\nb99d643 T121 C2: a comment-only change\n170cad7 C1: the tree of HEAD (T108, loop 3 node-fixes)\nf7a56b8 C0: the tree of 9e96d04 (T045), from before nodes reported their code",
+ "exit_codes": {
+  "hub": 0,
+  "a": 0,
+  "b": 0,
+  "legacy": 0,
+  "dirty": 0
+ },
+ "t_total": 320.5
+}

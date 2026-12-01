@@ -1,0 +1,20 @@
+{
+ "b99d6436e1fac294e554f7d71e0ef5ee4d125c09": {
+  "state": "ok",
+  "why": "",
+  "at": 1796163632,
+  "pid": 1154133
+ },
+ "86eb40dcfb6dcb1ec98e84abd57a36f27944813a": {
+  "state": "failed",
+  "why": "RuntimeError: T121 C3': canary fails after 5s in first serve cycle",
+  "at": 1796163850,
+  "pid": 1158716
+ },
+ "3ada9c4db2dc18f24e58ef14125b50bb6b14a748": {
+  "state": "failed",
+  "why": "RuntimeError: T121 C3: this commit fails its first serve cycle",
+  "at": 1796163896,
+  "pid": 1158764
+ }
+}

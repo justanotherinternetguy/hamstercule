@@ -1,0 +1,40 @@
+1796163603.92 a-70cab7bc (a): standing by for work from http://127.0.0.1:57499, each task done by claude
+1796163603.93 up to 1 task(s) at once (code 170cad73b7; follows the hub)
+1796163605.96 T001.do (worker) started in /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/a/.ham-node/wt/T001.do
+1796163626.54   T001.do ok (21s)
+1796163626.62 T001.do handed in
+1796163628.00 the hub runs b99d6436e1: taking no new task, and restarting onto it once the tasks at work end
+1796163628.01 waiting for another ham process in /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/nodecode to finish its task before updating to b99d6436e1
+1796163631.09 running b99d6436e1 (moved forward from 170cad73b7), starting
+1796163631.13 a-70cab7bc (a): standing by for work from http://127.0.0.1:57499, each task done by claude
+1796163631.14 up to 1 task(s) at once (code b99d6436e1; follows the hub)
+1796163632.13 T004.do (worker) started in /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/a/.ham-node/wt/T004.do
+1796163652.67   T004.do ok (21s)
+1796163652.75 T004.do handed in
+1796163758.70 T005.do (worker) started in /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/a/.ham-node/wt/T005.do
+1796163779.24   T005.do ok (21s)
+1796163779.31 T005.do handed in
+1796163780.09 stopped after 2 task(s)
+1796163822.92 a-70cab7bc (a): standing by for work from http://127.0.0.1:57499, each task done by claude
+1796163822.93 up to 1 task(s) at once (code b99d6436e1; follows the hub)
+1796163829.92 hub out of reach (cannot reach the hub at http://127.0.0.1:57499: <urlopen error [Errno 111] Connection refused>); trying again
+1796163844.95 the hub runs 86eb40dcfb: taking no new task, and restarting onto it once the tasks at work end
+1796163845.38 moving to 86eb40dcfb, the hub's code, and restarting
+1796163845.47 running 86eb40dcfb (moved forward from b99d6436e1), starting
+1796163845.51 a-70cab7bc (a): standing by for work from http://127.0.0.1:57499, each task done by claude
+1796163845.52 up to 1 task(s) at once (code 86eb40dcfb; follows the hub)
+1796163850.53 86eb40dcfb failed while starting: RuntimeError: T121 C3': canary fails after 5s in first serve cycle. Back on b99d6436e1
+1796163850.62 a-70cab7bc (a): standing by for work from http://127.0.0.1:57499, each task done by claude
+1796163850.63 up to 1 task(s) at once (code b99d6436e1; follows the hub)
+1796163854.04 T009.do (worker) started in /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/a/.ham-node/wt/T009.do
+1796163874.58   T009.do ok (21s)
+1796163874.66 T009.do handed in
+1796163881.07 hub out of reach (cannot reach the hub at http://127.0.0.1:57499: <urlopen error [Errno 111] Connection refused>); trying again
+1796163896.09 the hub runs 3ada9c4db2: taking no new task, and restarting onto it once the tasks at work end
+1796163896.10 waiting for another ham process in /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/nodecode to finish its task before updating to 3ada9c4db2
+1796163899.10 not moving to 3ada9c4db2: another ham process on /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/nodecode found 3ada9c4db2 broken: RuntimeError: T121 C3: this commit fails its first serve cycle
+1796163899.10 not moving to the hub's code 3ada9c4db2: back to work
+1796163901.18 T012.do (worker) started in /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/a/.ham-node/wt/T012.do
+1796163921.76   T012.do ok (21s)
+1796163921.83 T012.do handed in
+1796163922.27 stopped after 2 task(s)

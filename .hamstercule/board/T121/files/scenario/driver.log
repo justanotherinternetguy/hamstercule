@@ -1,0 +1,44 @@
+     0.2s C0 f7a56b81fe C1 170cad73b7 HERE_COMMON /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/nodecode/.git
+     0.3s created /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/proj/.hamstercule for a task board (no rounds)
+next: 1. write /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/proj/.hamstercule/problem.md: what the project is and its rules
+      2. in /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/proj/.hamstercule/config.toml: eval.protected, [board.checks], [runner] wrap
+      3. ham doctor && ham freeze
+      4. ham hub init, ham hub password --url <address>, ham hub serve
+      5. ham task add --title ... --check ...
+     0.3s froze 2 protected file(s)
+     0.6s shared run created; the hub serves its code to members itself.
+next: ham hub password --url <address members reach>   then   ham hub serve
+     0.7s ham/main after hub init 170cad73b7
+     1.2s hub up at http://127.0.0.1:57499 [(1796163602.921276, 'running Hamstercule 170cad73b7 from /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/hubcode; it follows ham/main')]
+     1.4s joined a as a-70cab7bc
+     1.6s joined b as b-c48e9b96
+     2.6s a: [(1796163603.9275382, 'up to 1 task(s) at once (code 170cad73b7; follows the hub)')] b: [(1796163604.430871, 'up to 1 task(s) at once (code 170cad73b7; follows the hub)')]
+     2.7s task add: T001 is on the board
+     2.8s task add: T002 is on the board
+     2.9s task add: T003 is on the board
+     2.9s task add: T004 is on the board
+     2.9s posted ['T001', 'T002', 'T003', 'T004']
+     9.0s landed b99d6436e1 on ham/main over 170cad73b7 : T121 C2: a comment-only change
+     9.0s running at landing: 2 remaining s: 14.8
+   148.1s part 2a: {"t_land": 1796163611.2039015, "running_at_landing": 2, "remaining_s": 14.8, "t_offer": 1796163612.94, "offer_after_s": 1.7, "t_head_c2_after_s": 17.41, "t_ok_c2_after_s": 18.92, "a_reports_C2_after_s": 20.44, "b_reports_C2_after_s": 17.91, "mover": "b", "follower": "a", "follower_reports_after_idle_s": 5.02, "follower_reports_after_heard_c2_s": 3.64, "follower_reports_after_head_c2_s": 3.03, "follower_reports_after_ok_s": 1.52, "t003_id": "T003", "t003_start_after_land_s": 18.48, "t003_end_after_land_s": 138.49, "t003_duration_s": 120.01, "follower_restarted_during_t003": true, "wait_active_lines": {"a": [[16.81, "waiting for another ham process in /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/nodecode to finish its task before updating to b99d6436e1"]], "b": []}, "wait_trying_lines": {"a": [], "b": []}, "both_C2": true, "leases_after_offer": [{"task": "T003.do", "node": "b-c48e9b96", "t": 1796163628, "node_code": "b99d6436e1"}, {"task": "T004.do", "node": "a-70cab7bc", "t": 1796163631, "node_code": "b99d6436e1"}], "leases_to_C1_after_offer": [], "tasks": {"T001": "completed", "T002": "completed", "T003": "completed", "T004": "completed"}, "trouble": {"events": [], "node_lines": {}, "agents_started_not_ended": []}, "moved_head_true": 1, "here_head": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09", "here_is_C2": true, "hubcode_head": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09"}
+   148.6s joined legacy as legacy-59923b6f
+   148.9s joined dirty as dirty-18b2d183
+   155.3s task add: T005 is on the board
+   155.4s task add: T006 is on the board
+note: similar task(s) already there: T005
+   155.4s posted ['T005', 'T006']
+   178.0s task add: T007 is on the board
+   178.1s task add: T008 is on the board
+   178.1s posted ['T007', 'T008']
+   220.6s part 3: {"stale_events_before_cli": 4, "stale_events_after_cli": 4, "stale_events_added_by_cli": 0, "hub_status_has_legacy_mark": true, "hub_status_has_dirty_mark": true, "node_stale_dirty_c2_c2": 1, "with_a_b_idle": {"tasks": ["T005", "T006"], "leases": [["T005.do", "a-70cab7bc", -0.4], ["T006.do", "b-c48e9b96", -0.4]], "dirty_leases": 0, "legacy_leases": 0, "ab_leases": 2}, "alone": {"tasks": ["T007", "T008"], "states": {"T007": "completed", "T008": "completed"}, "leases": [["T007.do", "legacy-59923b6f", 19.9], ["T008.do", "dirty-18b2d183", 19.9]], "dirty_lease_after_s": [19.9], "legacy_lease_after_s": [19.9]}}
+   226.7s landed 86eb40dcfb on ham/main over b99d6436e1 : T121 C3': canary sleeps 5s then raises in Node.serve
+   250.3s task add: T009 is on the board
+   250.3s task add: T010 is on the board
+note: similar task(s) already there: T009
+   250.3s posted ['T009', 'T010']
+   272.8s part canary: {"C3_canary": "86eb40dcfb6dcb1ec98e84abd57a36f27944813a", "offer_after_s": 1.57, "back_on_C2_failed_C3p": true, "both_back_after_s": 23.52, "first_back_after_s": {"a": 21.82, "b": 23.33}, "mover": "a", "non_mover": "b", "moving_lines": {"a": [[16.52, "moving to 86eb40dcfb, the hub's code, and restarting"]], "b": [[23.13, "not moving to 86eb40dcfb: another ham process on /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/nodecode found 86eb40dcfb broken: RuntimeError: T121 C3': canary fails after 5s in first serve cycle"]]}, "running_lines": {"a": [[16.62, "running 86eb40dcfb (moved forward from b99d6436e1), starting"]], "b": []}, "non_mover_ran_c3p": false, "trying_wait_lines": {"a": [], "b": [[19.11, "waiting for a sibling process in /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/nodecode to finish starting 86eb40dcfb"]]}, "not_moving_lines": {"a": [], "b": [[23.13, "not moving to 86eb40dcfb: another ham process on /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/nodecode found 86eb40dcfb broken: RuntimeError: T121 C3': canary fails after 5s in first serve cycle"]]}, "exit_codes_after": {"a": null, "b": null}, "exit_codes_after_tasks": {"a": null, "b": null}, "commits_entry": {"state": "failed", "why": "RuntimeError: T121 C3': canary fails after 5s in first serve cycle", "at": 1796163850, "pid": 1158716}, "here_head": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09", "here_is_C2": true, "next_tasks": {"T009": "completed", "T010": "completed"}, "next_leases": [["T009.do", "a-70cab7bc"], ["T010.do", "b-c48e9b96"]], "completed_by": {"a": ["T009.do"], "b": ["T010.do"]}}
+   277.9s landed 3ada9c4db2 on ham/main over 86eb40dcfb : T121 C3: immediate RuntimeError in Node.serve first cycle
+   297.5s task add: T011 is on the board
+   297.6s task add: T012 is on the board
+   297.6s posted ['T011', 'T012']
+   320.1s part 2b: {"t_land": 1796163880.0713933, "offer_after_s": 1.5, "back_on_C2_failed_C3": true, "both_back_after_s": 19.51, "first_back_after_s": {"a": 19.25, "b": 17.22}, "moving_lines": {"a": [[19.03, "not moving to 3ada9c4db2: another ham process on /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/nodecode found 3ada9c4db2 broken: RuntimeError: T121 C3: this commit fails its first serve cycle"]], "b": [[16.49, "moving to 3ada9c4db2, the hub's code, and restarting"]]}, "total_moving_to_c3": 2, "running_lines": {"a": [], "b": [[16.57, "running 3ada9c4db2 (moved forward from b99d6436e1), starting"]]}, "not_moving_lines": {"a": [[19.03, "not moving to 3ada9c4db2: another ham process on /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/nodecode found 3ada9c4db2 broken: RuntimeError: T121 C3: this commit fails its first serve cycle"]], "b": []}, "exit_codes_after": {"a": null, "b": null}, "final_exit_codes": {"a": null, "b": null}, "commits_entry": {"state": "failed", "why": "RuntimeError: T121 C3: this commit fails its first serve cycle", "at": 1796163896, "pid": 1158764}, "here_head": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09", "here_is_C2": true, "member_codes": {"a": {"commit": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09", "failed": "3ada9c4db2dc18f24e58ef14125b50bb6b14a748", "draining": false, "stale": true, "stale_why": "running b99d6436e1, hub runs 3ada9c4db2", "dirty": false, "unmovable": null, "seen_min": 0}, "b": {"commit": "b99d6436e1fac294e554f7d71e0ef5ee4d125c09", "failed": "3ada9c4db2dc18f24e58ef14125b50bb6b14a748", "draining": false, "stale": true, "stale_why": "running b99d6436e1, hub runs 3ada9c4db2", "dirty": false, "unmovable": null, "seen_min": 0}}, "next_tasks": {"T011": "completed", "T012": "completed"}, "next_leases": [["T011.do", "b-c48e9b96"], ["T012.do", "a-70cab7bc"]], "completed_by": {"a": ["T012.do"], "b": ["T011.do"]}}

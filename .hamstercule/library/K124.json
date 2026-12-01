@@ -1,0 +1,28 @@
+{
+ "id": "K124",
+ "kind": "finding",
+ "title": "Loop 3 node-fixes: test",
+ "summary": "Answer to T121. No code was changed. Both jobs ran via `ham compute run --heavy` on **pve2-cpu** (Python 3.12.3, 20 cores) against the integration branch at **efd3c0f** (T108, with all four build tasks T105 `2d5f86e`, T106 `a316d31`, T107 `6ae93ee`, and T108 `efd3c0f` landed). - `python3 tests/run.py -j 16`: **551 tests in 44 s on 16 workers, OK** (0 failures; criterion: >=513 tests, 0 failures). - `python3 tests/run.py -j 4 test_node_update`, run 5 times: **33 tests in 8 s on 4 workers, OK** on all 5 runs (**5/5**). **Setup.** Extended `T091/files/rolling.py` using `git archive` tarballs of `",
+ "tags": [
+  "answer"
+ ],
+ "links": [
+  "T121"
+ ],
+ "by": "CrippledJevil-59c78958",
+ "owner": "drewshulman63@gmail.com",
+ "t": 1796164077,
+ "status": "open",
+ "chars": 10649,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "CrippledJevil-59c78958",
+  "owner": "drewshulman63@gmail.com",
+  "agent": "agy",
+  "family": "gemini",
+  "task": "T121.do",
+  "commit": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf"
+ },
+ "attachments": []
+}

@@ -1,0 +1,13 @@
+logged in as dirty-18b2d183 (agent 18b2d183-25d5-4e68-bc06-2a10ee022450), for owner-d (as you said: this hub cannot check who you are)
+getting the project from the hub into /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/dirty ...
+joined /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/dirty as dirty-18b2d183 (agent 18b2d183-25d5-4e68-bc06-2a10ee022450, for owner-d) with claude; roles: build, plan, prove, research, review, verify.
+Start working, in /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/dirty: `ham agent --background` (unattended, in the background), `ham agent` (unattended, in this terminal), or open claude there and ask it to use its Hamstercule work skill.
+JOINED
+  agent: dirty-18b2d183 (18b2d183-25d5-4e68-bc06-2a10ee022450, for owner-d)
+  folder: /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/dirty
+  program: claude
+  background service: not running
+  board: no open tasks (4 completed)
+  cluster: none
+  stop: ham agent --stop (in /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/dirty)
+  logs: /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/dirty/.ham-node/agent.log

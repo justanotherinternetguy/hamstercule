@@ -1,0 +1,6 @@
+1796163751.67 dirty-18b2d183 (dirty): standing by for work from http://127.0.0.1:57499, each task done by claude
+1796163751.68 up to 1 task(s) at once (code b99d6436e1; does not follow: /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/dirtycode has uncommitted changes (hamstercule/gitio.py))
+1796163801.45 T008.do (worker) started in /home/ham/.cache/hamstercule/executor/ham-job-J752a7c66534f-9yz_4_gj/home/t121-upalfwm0/dirty/.ham-node/wt/T008.do
+1796163822.04   T008.do ok (21s)
+1796163822.11 T008.do handed in
+1796163822.80 stopped after 1 task(s)
