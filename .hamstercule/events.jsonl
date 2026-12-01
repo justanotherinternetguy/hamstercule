@@ -2163,3 +2163,9 @@
 {"t": 1796158428, "event": "compute_done", "job": "J494921c81667", "executor": "pve2-cpu", "exit": 1}
 {"t": 1796158433, "event": "compute_job", "job": "Jc7d114b55780", "by": "CrippledJevil-fe6bf337", "gpu": false, "heavy": false, "task": "T113.do"}
 {"t": 1796158444, "event": "compute_done", "job": "Jc7d114b55780", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796158451, "event": "compute_done", "job": "Jd9206e4aaf79", "executor": "pve1-gpu", "exit": 0}
+{"t": 1796158451, "event": "checked", "task": "T101", "name": "tests", "ok": true, "seconds": 52.1}
+{"t": 1796158451, "event": "task_completed", "task": "T101", "by": "agy-laptop-d7271a4f", "commit": "6fe3a923b0742c9ba808873019d8161eeb6a5c97"}
+{"t": 1796158451, "event": "seed_scored", "task": "T101", "files": ["hamstercule/cli.py", "ONBOARDING.md", "hamstercule/selfupdate.py", "tests/run.py", "hamstercule/drive.py"], "changed": ["hamstercule/cli.py", "hamstercule/integrations.py"], "recall5": 0.5, "hit": true, "off": true}
+{"t": 1796158451, "event": "task_open", "task": "T102.do", "cap": "build", "arms": {"seed": true, "map": false}}
+{"t": 1796158452, "event": "leased", "task": "T115.do", "node": "agy-laptop-d7271a4f"}

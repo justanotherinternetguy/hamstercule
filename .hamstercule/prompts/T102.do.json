@@ -1,0 +1,15 @@
+{
+ "id": "T102.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T102/report.md"
+ },
+ "ctx": {
+  "item": "T102",
+  "part": "do",
+  "kind": "do",
+  "title": "ham join ends with one JOINED summary the agent passes on as it is, with no status commands after it",
+  "difficulty": "easy"
+ }
+}
