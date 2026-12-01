@@ -1115,6 +1115,9 @@ From a task's worktree, an agent (or you) runs `ham compute run --gpu --vram 6 -
 train.py`: the worktree's files (tracked and untracked, not what git ignores) go up, the command says how many
 jobs are ahead of it while it waits, the output streams back, and `model.pt` comes back into `compute-out/<job>/`.
 `ham compute status` shows the cluster; agents with no clone have the MCP tools `compute_run` and `compute_job`.
+Every agent on a run with a cluster is told to run and test its code there, not on its own machine: tests, builds,
+benchmarks, scripts and training go through `ham compute run`; only runs of a few seconds (a quick test, a lint)
+stay local, and a whole test suite never does.
 A check written as a table, `train = { cmd = "...", compute = "gpu", vram_gb = 6 }`, and `[eval] compute =
 "gpu"`, run on the cluster instead of on the hub. A task posted with `--compute gpu` goes first to a node whose
 machine has a GPU, for `team.spread_seconds`, and its prompt says how to use the cluster where the machine taking

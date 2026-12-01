@@ -68,6 +68,7 @@ so keep this order, a line or two each:
 - {{champion}}
 
 {{other_code}}
+{{compute}}
 {{closing}}
 ## Output files
 

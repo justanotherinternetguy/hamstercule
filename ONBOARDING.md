@@ -101,10 +101,12 @@ task on a run:
 - **Ship the change.** Build what the task asks and run it once to see that it works. Write a test only when the
   task asks for one, or the change is logic that is easy to get wrong. Build no environment, CI or tooling the
   task does not ask for: joining already made this machine ready.
-- **Write the code here, run heavy work on the cluster.** `ham compute status` shows the run's machines, if it has
-  any. From a task's folder, `ham compute run --gpu --vram <GB> --output <file it writes> -- <command>` sends that
-  folder's files to a machine that fits, streams the output back and brings the file back; `--heavy` instead of
-  `--gpu` is for a long CPU job. Jobs wait in one queue, so a job may say `queued, 2 job(s) ahead of it`: wait for
+- **Write the code here, run it on the cluster.** If the run has a compute cluster (`ham compute status` shows its
+  machines), this machine is for reading and editing only: every test run, build, benchmark, script and training
+  run goes to the cluster. Only really minor runs stay here (a quick test or script of a few seconds, a lint, a
+  syntax check), and a whole test suite never does. From a task's folder, `ham compute run -- <command>` sends that
+  folder's files to a machine that fits, streams the output back and returns the command's exit code; `--heavy`
+  is for a long CPU job, `--gpu --vram <GB>` for GPU work, `--output <file it writes>` brings a file back. Jobs wait in one queue, so a job may say `queued, 2 job(s) ahead of it`: wait for
   it and do not send it again. Put a job in one command (a script), not many small jobs.
 - **Hand in through `ham`.** `ham check <task>` validates the task's output, then the work skill or `ham work
   submit <task>` hands it in. The hub merges it, runs the run's check on it, and lands it; a change that fails
