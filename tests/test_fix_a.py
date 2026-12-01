@@ -174,6 +174,17 @@ class Served(unittest.TestCase):
         self.assertEqual((status, headers.get("Allow")), (405, "GET, POST"))
         status, headers, _ = self.call("GET", "/v1/status", token=False)
         self.assertEqual((status, headers.get("Connection")), (401, "close"))
+        # `tailscale serve` sends many agents' requests down one kept-alive connection: a body read whole (a key
+        # renewal's `{}`) leaves the next request intact
+        c = http.client.HTTPConnection("127.0.0.1", self.t.server.server_address[1], timeout=10)
+        for path in ("/v1/token", "/v1/envelope"):
+            c.request("POST", path, body=json.dumps({} if path == "/v1/token" else
+                                                    {"proto": 2, "seq": 0, "type": "want", "body": {}}).encode(),
+                      headers={"Authorization": f"Bearer {self.token}"})
+            r = c.getresponse()
+            self.assertEqual(r.status, 200, (path, r.read()))
+            r.read()
+        c.close()
 
     def test_a_failure_inside_the_hub_is_not_shown_to_the_caller(self):
         with unittest.mock.patch.object(httpd, "status_json", side_effect=RuntimeError("/secret/path broke")), \

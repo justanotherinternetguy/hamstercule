@@ -193,8 +193,10 @@ def make_handler(hub):
             data = body if isinstance(body, bytes) else body.encode() if isinstance(body, str) else \
                 json.dumps(body).encode()
             self.send_response(code)
-            if code >= 400:                 # a refused request may have left body unread: never parse it as the
-                self.close_connection = True    # next request on this connection
+            unread = self.command == "POST" and not getattr(self, "_read", False) and (
+                self.chunked() or self.headers.get("Content-Length", "0").strip() not in ("", "0"))
+            if code >= 400 or unread:       # a body left unread is never parsed as the next request on this
+                self.close_connection = True    # connection: `tailscale serve` sends other agents' requests on it
                 self.send_header("Connection", "close")
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(data)))
@@ -262,7 +264,7 @@ def make_handler(hub):
             return not refused
 
         def handle_one_request(self):
-            self._held = None
+            self._held, self._read = None, False
             try:
                 super().handle_one_request()
             finally:
@@ -326,7 +328,7 @@ def make_handler(hub):
         def body_file(self, limit, what="a push"):
             """The request body in a temporary file: by length, or in chunks, as git sends a large push."""
             out = tempfile.TemporaryFile()
-            n = 0
+            n, self._read = 0, True                 # read whole, or the connection is closed below
             try:
                 if self.chunked():
                     while True:
@@ -372,6 +374,7 @@ def make_handler(hub):
         def body(self, limit) -> bytes:
             """A request body of at most `limit` bytes, sent by length or in chunks. An over-long one by length is
             read a little way, so the sender sees the answer, not a reset; beyond that the connection is dropped."""
+            self._read = True
             if self.chunked():
                 f, _ = self.body_file(limit, "a request")
                 with f:
@@ -605,6 +608,7 @@ def make_handler(hub):
                     return self.git(node)
                 if api == "/v1/token":                  # a standing node renews its key before it runs out
                     auth = self.headers.get("Authorization", "")
+                    self.body(4096)                     # its `{}`, read so the connection can carry the next one
                     try:
                         return self.reply(200, hub.renew(auth[7:] if auth.startswith("Bearer ") else ""))
                     except HamError as e:
