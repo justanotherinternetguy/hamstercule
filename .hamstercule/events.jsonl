@@ -1756,3 +1756,6 @@
 {"t": 1796153028, "event": "task_completed", "task": "T085", "by": "claude-laptop-3dcff640", "commit": "9b8daff09d24278995745fae742aa5c2e61bc364"}
 {"t": 1796153028, "event": "seed_scored", "task": "T085", "files": ["hamstercule/hub.py", "hamstercule/cli.py", "tests/test_node_update.py", "hamstercule/selfupdate.py", "INFO.md"], "changed": ["hamstercule/cli.py", "hamstercule/httpd.py", "hamstercule/hub.py", "tests/test_node_update.py"], "recall5": 0.75, "hit": true, "off": false}
 {"t": 1796153028, "event": "leased", "task": "T084.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796153047, "event": "node_stale", "node": "claude-laptop-3dcff640", "commit": "b52df53eb6df7846110d95bef954225ba98cf206", "offer": "9b8daff09d24278995745fae742aa5c2e61bc364", "why": "running b52df53eb6, hub runs 9b8daff09d"}
+{"t": 1796153047, "event": "node_stale", "node": "codex-laptop-7104f128", "commit": "b52df53eb6df7846110d95bef954225ba98cf206", "offer": "9b8daff09d24278995745fae742aa5c2e61bc364", "why": "running b52df53eb6, hub runs 9b8daff09d"}
+{"t": 1796153047, "event": "node_stale", "node": "agy-laptop-d7271a4f", "commit": "b52df53eb6df7846110d95bef954225ba98cf206", "offer": "9b8daff09d24278995745fae742aa5c2e61bc364", "why": "running b52df53eb6, hub runs 9b8daff09d"}
