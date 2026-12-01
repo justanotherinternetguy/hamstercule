@@ -281,32 +281,43 @@
    "approved": "294940b4f000dc47"
   },
   "T021": {
-   "state": "checking",
-   "attempt": 1,
-   "why": [],
+   "state": "open",
+   "attempt": 2,
+   "why": [
+    "the check `tests` failed on your change merged onto the integration branch (exit 1): while this hub was pushing' not found in \"git push -q --atomic failed: e info)\\nerror: failed to push some refs to '/home/ham/.cache/hamstercule/executor/ham-job-J2536e067825b-n0ztj9ec/home/tmpdgveifuh/remote.git'\\nhint: Updates were rejected because a pushed branch tip is behind its remote\\nhint: counterpart. If you want to integrate the remote changes, use 'git pull'\\nhint: before pushing again.\\nhint: See the 'Note about fast-forwards' in 'git push --help' for details.\" ---------------------------------------------------------------------- Ran 1 test in 1.512s FAILED (failures=1) FAILED (1)"
+   ],
    "reviews": [],
    "approved": "43296992db3b43b9",
-   "briefed": [
-    "K010",
-    "K011"
-   ],
    "sub": "f4db1b38ce93c35a00b21ccb6840d0c440916976",
    "base": "30cdff60e107d3206aaa74f6c5103db8911e569f",
-   "by": "agy-laptop-d7271a4f"
+   "by": "agy-laptop-d7271a4f",
+   "check": {
+    "ok": false,
+    "name": "tests",
+    "unchecked": null,
+    "exit": 1
+   },
+   "bounces": 1
   },
   "T022": {
-   "state": "checking",
+   "state": "completed",
    "attempt": 1,
    "why": [],
    "reviews": [],
    "approved": "bd762a6197cddeb2",
-   "briefed": [
-    "K010",
-    "K011"
-   ],
    "sub": "02ddde290d5bef5487c1ffeab94b12fb00fa06ae",
    "base": "30cdff60e107d3206aaa74f6c5103db8911e569f",
-   "by": "codex-laptop-7104f128"
+   "by": "codex-laptop-7104f128",
+   "cand": "845da660a4b3219a5ea3030643733f4ce774ec04",
+   "main_at": "30cdff60e107d3206aaa74f6c5103db8911e569f",
+   "landed": "845da660a4b3219a5ea3030643733f4ce774ec04",
+   "check": {
+    "ok": true,
+    "name": "tests",
+    "unchecked": null,
+    "exit": 0
+   },
+   "done": 1796130398
   }
  },
  "blocked": "",
@@ -412,20 +423,22 @@
    "self_check": false
   },
   "T021.do": {
-   "state": "done",
-   "attempt": 1,
+   "state": "open",
+   "attempt": 2,
    "try": 1,
-   "for": 1,
+   "for": 2,
    "item": "T021",
-   "node": "agy-laptop-d7271a4f",
-   "lease": "c6cb5f7e",
+   "node": null,
+   "lease": null,
    "until": 0,
    "expiries": 0,
-   "base": "30cdff60e107d3206aaa74f6c5103db8911e569f",
-   "sub": "f4db1b38ce93c35a00b21ccb6840d0c440916976",
-   "opened": 1796129784,
-   "errors": [],
-   "last_node": null,
+   "base": null,
+   "sub": null,
+   "opened": 1796130538,
+   "errors": [
+    "the check `tests` failed on your change merged onto the integration branch (exit 1): while this hub was pushing' not found in \"git push -q --atomic failed: e info)\\nerror: failed to push some refs to '/home/ham/.cache/hamstercule/executor/ham-job-J2536e067825b-n0ztj9ec/home/tmpdgveifuh/remote.git'\\nhint: Updates were rejected because a pushed branch tip is behind its remote\\nhint: counterpart. If you want to integrate the remote changes, use 'git pull'\\nhint: before pushing again.\\nhint: See the 'Note about fast-forwards' in 'git push --help' for details.\" ---------------------------------------------------------------------- Ran 1 test in 1.512s FAILED (failures=1) FAILED (1)"
+   ],
+   "last_node": "agy-laptop-d7271a4f",
    "role": "worker",
    "cap": "build",
    "judges": [],
@@ -440,44 +453,9 @@
    "minutes": 45,
    "lessons": [
     "K010",
+    "K012",
     "K011"
-   ],
-   "self_check": false,
-   "expired_in_a_row": 0
-  },
-  "T022.do": {
-   "state": "done",
-   "attempt": 1,
-   "try": 1,
-   "for": 1,
-   "item": "T022",
-   "node": "codex-laptop-7104f128",
-   "lease": "87a2dbf7",
-   "until": 0,
-   "expiries": 0,
-   "base": "30cdff60e107d3206aaa74f6c5103db8911e569f",
-   "sub": "02ddde290d5bef5487c1ffeab94b12fb00fa06ae",
-   "opened": 1796129784,
-   "errors": [],
-   "last_node": null,
-   "role": "worker",
-   "cap": "build",
-   "judges": [],
-   "files": [
-    ".hamstercule/board/T022/report.md",
-    ".hamstercule/board/T022/lessons.json"
-   ],
-   "prefixes": [
-    ".hamstercule/board/T022/files/"
-   ],
-   "code": true,
-   "minutes": 45,
-   "lessons": [
-    "K010",
-    "K011"
-   ],
-   "self_check": false,
-   "expired_in_a_row": 0
+   ]
   }
  },
  "intaken": 1796127687

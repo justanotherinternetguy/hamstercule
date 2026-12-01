@@ -369,3 +369,11 @@
 {"t": 1796130464, "event": "compute_done", "job": "J44d3bd2a42ea", "executor": "pve1-gpu", "exit": 0}
 {"t": 1796130491, "event": "compute_done", "job": "J2536e067825b", "executor": "pve2-cpu", "exit": 1}
 {"t": 1796130491, "event": "compute_job", "job": "J1633a0581428", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796130538, "event": "compute_done", "job": "J1633a0581428", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796130538, "event": "checked", "task": "T021", "name": "tests", "ok": false, "seconds": 49.0}
+{"t": 1796130538, "event": "task_sent_back", "task": "T021", "why": ["the check `tests` failed on your change merged onto the integration branch (exit 1): while this hub was pushing' not found in \"git push -q --atomic failed: e info)\\nerror: failed to push some refs to '/home/ham/.cache/hamstercule/executor/ham-job-J2536e067825b-n0ztj9ec/home/tmpdgveifuh/remote.git'\\nhint: Updates were rejected because a pushed branch tip is behind its remote\\nhint: counterpart. If you want to integrate the remote changes, use 'git pull'\\nhint: before pushing again.\\nhint: See the 'Note about fast-forwards' in 'git push --help' for details.\" ---------------------------------------------------------------------- Ran 1 test in 1.512s FAILED (failures=1) FAILED (1)"]}
+{"t": 1796130538, "event": "lesson", "id": "K012", "what": "lesson", "title": "Steer decisions run on a fast model by default: failed its check `tests`", "summary": "The check `tests` failed (exit 1) on the change merged onto the integration branch.", "node": "hub"}
+{"t": 1796130538, "event": "checked", "task": "T022", "name": "tests", "ok": true, "seconds": 47.0, "batch": ["T022"]}
+{"t": 1796130538, "event": "task_completed", "task": "T022", "by": "codex-laptop-7104f128", "commit": "845da660a4b3219a5ea3030643733f4ce774ec04"}
+{"t": 1796130538, "event": "task_nearby", "task": "T017", "landed": "T022", "commit": "845da660a4b3219a5ea3030643733f4ce774ec04", "files": ["hamstercule/node.py"]}
+{"t": 1796130538, "event": "task_open", "task": "T021.do", "cap": "build"}

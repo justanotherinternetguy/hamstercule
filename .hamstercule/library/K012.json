@@ -1,0 +1,30 @@
+{
+ "id": "K012",
+ "kind": "lesson",
+ "title": "Steer decisions run on a fast model by default: failed its check `tests`",
+ "summary": "The check `tests` failed (exit 1) on the change merged onto the integration branch.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T021.do"
+ ],
+ "by": "hub",
+ "owner": "hub",
+ "t": 1796130398,
+ "status": "open",
+ "chars": 130,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "hub",
+  "owner": "hub",
+  "hub": true,
+  "task": "T021.do",
+  "commit": "845da660a4b3219a5ea3030643733f4ce774ec04"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}
