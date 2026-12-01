@@ -30,7 +30,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import gate, library, messages, render
+from . import gate, library, messages, render, seed
 from .engine import Task, next_id, sections
 from .gitio import IDENT, git, git_rc, rev, strip_workspace
 from .ws import WS, HamError, globbed, norm_pattern
@@ -1194,6 +1194,14 @@ def issue(ws, st, item_id, part, now, errors=()):
         # Chosen once, here, and kept with the lease: the prompt a node writes shows the same ones, and the hub knows
         # which to credit or blame for how this attempt ends.
         rec["lessons"] = library.pick(ws, f"{d['title']}\n{d['body']}", int(ws.cfg["lessons"]["per_task"]))
+        if d["kind"] == "do":       # where to start, chosen the same way and kept with the lease (seed.py)
+            try:
+                rec["seed"] = seed.choose(ws, st, d["title"], d["body"], int(cfg.get("seed_files", 5)),
+                                          int(cfg.get("seed_symbols", 3)))
+                if cfg.get("seed_ab", False) and int(re.sub(r"\D", "", item_id) or 0) % 2:
+                    rec["seed_off"] = True      # the A/B split: chosen and scored, but not shown
+            except Exception:       # a seed never stops a task from being issued
+                rec["seed"] = {}
     st["tasks"][tid] = rec
     ws.event("task_open", task=tid, cap=rec["cap"])
     t = task(ws, st, tid)
@@ -1373,6 +1381,11 @@ def advance(ws, st, item_id, now, retries):
         else:
             rec["state"] = "done"
             item["briefed"] = list(rec.get("lessons") or [])        # credited or blamed when this attempt ends
+            if rec.get("seed"):                                     # scored against what it changes if it lands
+                item["seeded"] = {"files": [f["path"] for f in rec["seed"].get("files") or []],
+                                  "off": bool(rec.get("seed_off"))}
+            else:
+                item.pop("seeded", None)
             item.update(sub=rec["sub"], base=rec["base"], by=rec["node"], why=[],
                         state="checking")
             if d["kind"] == "do":
@@ -1568,7 +1581,8 @@ def prompt(ws, st, t, errors) -> str:
     v["decider"] = "The run's orchestrator agent" if ws.cfg["board"]["orchestrate"] else "A person on the hub machine"
     worker = part == "do" and d["kind"] in POSTABLE
     cl = render.closing(ws, rules(ws, st, t), rec.get("lessons") if worker else None,
-                        report.with_name("lessons.json") if worker else None)
+                        report.with_name("lessons.json") if worker else None,
+                        seed=rec.get("seed") if worker and not rec.get("seed_off") else None)
     v["closing"] = cl.rstrip() + "\n\n" if cl else ""
 
     def framed(body):       # errors on a first issue are the reasons an earlier attempt was sent back, not a retry's
@@ -1669,7 +1683,10 @@ def inline_prompt(ws, st, t) -> str:
               f"Call `task_submit` with task `{t.id}` and `output` set to the answer in Markdown."]
     if item["why"]:
         lines += ["", sent_back(item, "", 8)]
-    more = render.closing(ws, rules(ws, st, t), (st["tasks"].get(t.id) or {}).get("lessons") if part == "do" else None)
+    rec = st["tasks"].get(t.id) or {}
+    worker = part == "do" and d["kind"] in POSTABLE
+    more = render.closing(ws, rules(ws, st, t), rec.get("lessons") if part == "do" else None,
+                          seed=rec.get("seed") if worker and not rec.get("seed_off") else None)
     return "\n".join(lines) + ("\n\n" + more if more else "")
 
 
@@ -1970,10 +1987,31 @@ def record(hub, ws, st, item_id, item, snap, res, now) -> bool:
         ws.event("task_completed", task=item_id, by=item.get("by"), commit=res["landed"])
         if not res.get("already"):
             nearby(hub, ws, st, item_id, res["landed"], now)
+            seed_scored(hub, ws, item_id, item.pop("seeded", None), res["landed"])
             learned(ws, item_id, item, descriptor(ws, item_id) or {"title": item_id}, now, True)
         else:               # another change did the work: nothing this attempt was told helped or hurt
             item.pop("briefed", None)
+            item.pop("seeded", None)
     return True
+
+
+def seed_scored(hub, ws, item_id, seeded, commit):
+    """How well the seed a landed task was given predicted the files it changed: the files that existed before it
+    and that it changed, outside the workspace and job outputs. Logged only; a failure here never stops a landing."""
+    if not seeded:
+        return
+    try:
+        out = git(hub.root, "diff", "-z", "--name-status", "--no-renames", f"{commit}^1", commit, check=False)
+        bits = [x for x in out.split("\0") if x]
+        changed_ = [p for s, p in zip(bits[::2], bits[1::2])
+                    if s != "A" and not p.startswith((WS + "/", "compute-out/"))]
+        files = list(seeded.get("files") or [])
+        hits = [p for p in changed_ if p in files]
+        ws.event("seed_scored", task=item_id, files=files, changed=changed_[:20],
+                 recall5=round(len(hits) / len(changed_), 3) if changed_ else None, hit=bool(hits),
+                 off=bool(seeded.get("off")))
+    except Exception:
+        pass
 
 
 def nearby(hub, ws, st, item_id, commit, now):

@@ -390,10 +390,12 @@ def lessons_text(ws, ids, mine=None) -> str:
     return "\n".join(out)
 
 
-def closing(ws, rules_, lessons=None, mine=None, thread="") -> str:
-    """The part of the closing section that is particular to one task besides its paths: its rules, the lessons
-    chosen for it, and what earlier holders left."""
-    parts = [x for x in (thread, must_block(rules_), lessons_text(ws, lessons, mine)) if x]
+def closing(ws, rules_, lessons=None, mine=None, thread="", seed=None) -> str:
+    """The part of the closing section that is particular to one task besides its paths: its rules, where to start
+    (the seed the hub chose at issue), the lessons chosen for it, and what earlier holders left."""
+    from . import seed as seed_
+    parts = [x for x in (thread, must_block(rules_), seed_.text(seed) if seed else "", lessons_text(ws, lessons, mine))
+             if x]
     return "\n\n".join(p.rstrip() for p in parts) + "\n" if parts else ""
 
 

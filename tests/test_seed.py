@@ -10,9 +10,12 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE))
 
-from hamstercule import seed  # noqa: E402
+import fake_agent  # noqa: E402
+from hamstercule import board, seed  # noqa: E402
 from hamstercule.gitio import IDENT  # noqa: E402
+from test_board import MUL, BoardTeam  # noqa: E402
 
 A = '"""Alpha: reading the settings."""\n\n\ndef load_settings(path):\n    """Read the settings file."""\n' \
     '    return open(path).read()\n\n\nclass Store:\n    def keep(self, item):\n        return item\n'
@@ -117,6 +120,58 @@ class Seed(unittest.TestCase):
         self.assertEqual(["T001", "T002"], [r["id"] for r in res["tasks"]])
         self.assertEqual(["c.py"], res["tasks"][0]["gold"])
         self.assertEqual(2, res["n"])
+
+
+class BoardSeed(unittest.TestCase):
+    """The seed the hub chooses at issue, shown in a do task's prompt and scored when the task lands."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def team(self, **cfg):
+        t = BoardTeam(self.tmp.name)
+        self.addCleanup(t.close)
+        for ws in {id(t.ws): t.ws, id(t.hub.ws): t.hub.ws}.values():
+            ws.cfg["board"].update(cfg)
+        return t
+
+    def prompt(self, t):
+        t.hub.cycle(now=t.clock)
+        task = t.nodes["alice"].next(1)["tasks"][0]
+        return task, Path(task["prompt_file"]).read_text()
+
+    def test_a_do_task_starts_where_the_seed_points_and_is_scored_when_it_lands(self):
+        t = self.team()
+        a = t.post("add mul", body="Add mul(a, b) to calc.py.", check="tests")
+        task, text = self.prompt(t)
+        start = text.index("## Where to start")
+        self.assertLess(text.index("## Must / Must not"), start)
+        self.assertLess(start, text.index("## Lessons you leave"))
+        self.assertIn("`calc.py`", text[start:text.index("## Lessons you leave")])
+        fake_agent.act(task["prompt_file"][:-3] + ".json", {"worker": {a: {"append": {"calc.py": MUL}}}})
+        self.assertTrue(t.nodes["alice"].submit(task["id"]).get("ok"))
+        st = t.go()
+        self.assertEqual(st["items"][a]["state"], "completed")
+        ev = [e for e in t.ws.read_jsonl(t.ws.p("events.jsonl")) if e["event"] == "seed_scored"]
+        self.assertEqual([e["task"] for e in ev], [a])
+        self.assertIn("calc.py", ev[0]["files"])
+        self.assertEqual((ev[0]["changed"], ev[0]["recall5"], ev[0]["hit"], ev[0]["off"]), (["calc.py"], 1.0, True, False))
+
+    def test_no_seed_when_seed_files_is_zero(self):
+        t = self.team(seed_files=0)
+        t.post("add mul", body="Add mul(a, b) to calc.py.", check="tests")
+        self.assertNotIn("## Where to start", self.prompt(t)[1])
+
+    def test_the_odd_half_has_a_seed_but_is_not_shown_it(self):
+        t = self.team(seed_ab=True)
+        a = t.post("add mul", body="Add mul(a, b) to calc.py.", check="tests")
+        self.assertTrue(int(a[1:]) % 2)
+        task, text = self.prompt(t)
+        self.assertNotIn("## Where to start", text)
+        rec = board.load(t.ws)["tasks"][task["id"]]
+        self.assertTrue(rec["seed_off"])
+        self.assertIn("calc.py", [f["path"] for f in rec["seed"]["files"]])
 
 
 if __name__ == "__main__":
