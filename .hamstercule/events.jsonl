@@ -1480,3 +1480,7 @@
 {"t": 1796150145, "event": "compute_job", "job": "J1f6dfc132719", "by": "Pommedeterre08314-dc730941", "gpu": false, "heavy": false, "task": "T075.do"}
 {"t": 1796150147, "event": "agent_activity", "task": "T072.do", "node": "agy-laptop-d7271a4f", "calls": 1, "recent": ["run_command: ls -la *.md echo \"=== Tnnn commits on HEAD ===\" git log --reverse --format=\"%h %P %s\" …"]}
 {"t": 1796150153, "event": "compute_done", "job": "J1f6dfc132719", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796150168, "event": "compute_done", "job": "Jfe226d955a91", "executor": "pve1-gpu", "exit": 0}
+{"t": 1796150168, "event": "checked", "task": "T078", "name": "tests", "ok": true, "seconds": 38.1}
+{"t": 1796150168, "event": "task_completed", "task": "T078", "by": "claude-laptop-3dcff640", "commit": "50757897f5c6b010fd3c609454ee933b6e670f35"}
+{"t": 1796150168, "event": "seed_scored", "task": "T078", "files": ["hamstercule/metrics.py", "tests/test_metrics.py", "hamstercule/stream.py", "tests/test_stream.py", "hamstercule/hub.py"], "changed": ["hamstercule/metrics.py", "tests/test_metrics.py"], "recall5": 1.0, "hit": true, "off": false}
