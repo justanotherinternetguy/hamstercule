@@ -81,7 +81,7 @@
     "cpus": 16,
     "gpus": []
    },
-   "load": 0.65
+   "load": 0.6
   },
   "Pommedeterre08314-bfbf1c9f": {
    "roles": [
@@ -186,7 +186,7 @@
     "cpus": 16,
     "gpus": []
    },
-   "load": 1.51
+   "load": 1.27
   },
   "CrippledJevil-59c78958": {
    "roles": [
