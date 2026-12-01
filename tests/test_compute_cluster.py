@@ -415,6 +415,24 @@ class SelfUpdate(unittest.TestCase):
                 keep.take(third, follow.bundle)
         self.assertEqual(head(ex), third)
 
+    def test_unmovable_names_every_uncommitted_path_whole(self):
+        from hamstercule import selfupdate
+        d = tmpdir(self)
+        (d / "hamstercule").mkdir()
+        for f in ("gitio.py", "hub.py"):
+            (d / "hamstercule" / f).write_text("X = 1\n")
+        sh(d, "init", "-q")
+        sh(d, "add", "-A")
+        sh(d, "commit", "-qm", "one")
+        self.assertEqual(selfupdate.unmovable(d), "")
+        (d / "hamstercule" / "gitio.py").write_text("X = 2\n")       # unstaged: the line starts " M"
+        self.assertEqual(selfupdate.unmovable(d), f"{d} has uncommitted changes (hamstercule/gitio.py)")
+        sh(d, "add", "hamstercule/gitio.py")                          # staged, then staged and changed again
+        (d / "hamstercule" / "gitio.py").write_text("X = 3\n")
+        (d / "hamstercule" / "hub.py").write_text("X = 2\n")
+        self.assertEqual(selfupdate.unmovable(d),
+                         f"{d} has uncommitted changes (hamstercule/gitio.py, hamstercule/hub.py)")
+
 
 if __name__ == "__main__":
     unittest.main()

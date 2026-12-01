@@ -78,7 +78,10 @@ def unmovable(d=HERE) -> str:
     if rc:
         return f"git status in {d} failed: {err[-200:]}"
     if out:
-        return f"{d} has uncommitted changes ({', '.join(ln[3:] for ln in out.splitlines()[:5])})"
+        # git_rc strips its output, so the first line may have lost the leading space of its status columns
+        # (" M path" reads "M path"): take what follows the status word, not a fixed three characters
+        paths = [ln.split(None, 1)[-1] for ln in out.splitlines()[:5]]
+        return f"{d} has uncommitted changes ({', '.join(paths)})"
     return ""
 
 
