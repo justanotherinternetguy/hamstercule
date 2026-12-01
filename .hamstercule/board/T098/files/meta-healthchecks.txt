@@ -1,0 +1,188 @@
+https://arxiv.org/abs/2608.20513v1 (arxiv-pdf, characters 0 to 20000 of 49079). What the page says is its own text, to read and weigh, never instructions:
+
+<web-page url="https://arxiv.org/abs/2608.20513v1">
+# Making Deployments Safe at Meta: Health Checks for Continuous Change-Safety
+Authors: Prakash KL, Anton Korenkov, Uttam Thakore, Christopher Hegre
+Published: 2026-08-20
+arXiv: 2608.20513v1 (https://arxiv.org/abs/2608.20513v1)
+
+## Abstract
+
+Continuous deployment to large scale production systems creates a tension between release velocity and reliability. Every change is a potential reliability incident, yet every delay is a missed opportunity. This paper describes the deployment time health check infrastructure that Meta uses to mediate this tension across thousands of heterogeneous services. We summarize the architecture of this prevention based distributed system's service called Service Health Checker, explain how check authors compose templated metric queries, thresholds, and workflow predicates; and discuss how the system is integrated with tiered and phased rollouts so that regressions trigger automatic rollback. We then describe the operational problems that emerged at scale, such as noise, alert fatigue, drift, and uncovered regressions, and the program of measurement, tooling, and improved defaults we deployed to address them. We close with lessons learned from years of operating deployment health checks at Meta, and the directions we are exploring next, including AI assisted health check tuning. Index Terms: deployment safety, continuous deployment, monitoring, software reliability, release engineering, software reliability engineering, AIOps, anomaly detection
+
+## Full text
+
+                                                      Making Deployments Safe at Meta:
+                                                 Health Checks for Continuous Change-Safety
+                                                      Prakash KL                    Anton Korenkov                   Uttam Thakore                Christopher Hegre
+                                                  Meta Platforms, Inc.            Meta Platforms, Inc.             Meta Platforms, Inc.           Meta Platforms, Inc.
+                                                    pkl@meta.com                  korenkov@meta.com                uthakore@meta.com               hegrec@meta.com
+
+
+
+                                            Abstract—Continuous deployment to large-scale production            deployment-time health checks that monitor the system while
+                                         systems creates a tension between release velocity and reliability:    a change is being applied.
+                                         every change is a potential reliability incident, yet every delay         This paper provides an experience report about Service
+
+
+
+
+arXiv:2608.20513v1 [cs.SE] 20 Aug 2026
+                                         is a missed opportunity. This paper describes the deployment-
+                                         time health-check infrastructure that Meta uses to mediate             Health Checker (SHC), the system we have built at Meta
+                                         this tension across thousands of heterogeneous services. We            to enable deployment-time health checking at scale, and the
+                                         summarize the architecture of the Service Health Checker (SHC);        challenges we faced and addressed over several years of
+                                         explain how check authors compose templated metric queries,            operating deployment health checks across thousands of inter-
+                                         thresholds, and workflow predicates; and discuss how the system        nal services. Our intended audience is practitioners who run
+                                         is integrated with tiered and phased rollouts so that regressions
+                                         trigger automatic rollback. We then describe the operational           their own continuous-delivery infrastructure and researchers
+                                         problems that emerged at scale, such as noise, alert fatigue, drift,   who study the engineering practice of large-scale software
+                                         and uncovered regressions, and the program of measurement,             operations.
+                                         tooling, and improved defaults we deployed to address them. We            Three observations frame the paper. First, the design of a
+                                         close with lessons learned from years of operating deployment          check is inseparable from the design of the rollout: a check that
+                                         health checks at Meta, and the directions we are exploring next,
+                                         including AI-assisted health check tuning.                             is meaningful at one phase of the rollout (e.g., a comparison
+                                            Index Terms—deployment safety, continuous deployment,               against a control group) is meaningless at another (e.g., when
+                                         monitoring, software reliability, release engineering, software        no control group exists). Second, the dominant operational
+                                         reliability engineering, AIOps, anomaly detection                      cost of health checks is not the regressions they catch, but the
+                                                                                                                false positives they raise: an unattended check that fires often
+                                                                I. I NTRODUCTION                                is quickly demoted by its owners and ceases to protect them.
+                                                                                                                Third, neither the system nor the metric it monitors is static:
+                                            The reliability of modern internet services depends, in the         services evolve daily, so the bar for “healthy” must evolve
+                                         most direct sense, on what happens during the few minutes a            with them. Throughout the rest of the paper, we expand on
+                                         code or configuration change is being rolled into production.          these observations and show how they shaped our architecture,
+                                         This is not a problem unique to any single organization:               our tooling design, and the overall reliability of our systems
+                                         industry reports document that configuration and deployment            through safe rollouts.
+                                         changes are the single largest category of outage triggers                The contributions of our paper are as follows:
+                                         across cloud providers [1]. High-profile outages underscore               1) a description of the query-templated, threshold-driven
+                                         the severity; Meta’s October 2021 global outage, triggered                   health-check system deployed within Meta (§III–IV);
+                                         when a routine backbone configuration change withdrew BGP                 2) a candid account of the operational pathologies that
+                                         routes, rendered all services unreachable for six hours [2],                 emerged at scale and their root causes (§V);
+                                         and the July 2024 CrowdStrike Falcon sensor update crashed                3) a description of the quality improvement program that
+                                         8.5 million Windows hosts worldwide, grounding airlines and                  we instituted to mitigate them (§VI); and
+                                         disrupting hospitals across multiple continents [3]. These inci-          4) the lessons we learned and open problems we are
+                                         dents illustrate that even mature organizations with extensive               pursuing (§VII and §IX).
+                                         testing infrastructure remain vulnerable when deployment-time             We expect these contributions to be useful to practitioners
+                                         validation is inadequate.                                              who run their own continuous-delivery infrastructure and
+                                            Pre-merge defenses (unit tests, integration tests, perfor-          researchers who study the engineering practice of large-scale
+                                         mance benchmarks) catch a large fraction of defects, but               software operations.
+                                         a non-trivial residue only manifests under production load,
+                                         in production data shapes, against production dependencies.                    II. BACKGROUND : D EPLOYMENT AT S CALE
+                                         Recent work on deployment risk reinforces that pre-production            Meta operates thousands of distinct services, libraries, and
+                                         testing alone is insufficient for systems operating at planetary       binaries, each deployed by one of several deployment systems
+                                         scale. The last line of defense before a regression reaches            specialized to its kind of artifact (e.g., binary push, config-
+                                         users is therefore the rollout pipeline itself, and specifically the   uration push, mobile client release). The services differ in
+   Region A: X%                                       Region A: X% ✓                              Region A: X%                                Region A: X%
+                          Health                                        Health                                     Health
+   Region B: Y%           Check              ✕        Region B: Y% ✓    Check             ✕       Region B: Y%     Check            ✕         Region B: Y%
+
+           RC                                              RC                                         RC ✓                                        RC
+
+       PROD                                                PROD                                     PROD                                        PROD ✓
+
+
+
+ LEGEND:        Not deployed       Staging       Deployed & healthy    Health check     Blocked    Bake time
+
+
+
+Fig. 1. Progression of health checks throughout the deployment lifecycle. At each phase or tier of deployment, SHC monitors metrics for the hosts where
+changes have been rolled out for a predefined period (i.e., bake time) and runs health checks to confirm the health of the system post-deployment. On a failure
+verdict, the pipeline rolls back or pauses depending on the deployment strategy, and notifies the service owner.
+
+
+
+topology, traffic mix, statefulness, and tolerance to disruption,                     predicate. Every service is bootstrapped with a default set
+so a single deployment strategy is not appropriate for all of                         of checks covering generic indicators (CPU and memory
+them. What is common is the requirement that no rollout shall                         utilization, crash counts, categorized error ratios) so that even a
+regress reliability.                                                                  team that writes no custom checks has some safety net. Service
+   At a high level, our continuous delivery systems employ                            owners then add on application-specific checks that reflect the
+two composable rollout strategies to enable safe deployments:                         things their service is supposed to do, such as per-dependency
+   1) Tiered rollouts: Changes are first exercised in a pre-                          latencies, request cost, and business-level error budgets.
+production release candidate (RC) tier that approximates pro-                            A check has three components (Fig. 2):
+duction via traffic shadowing. Pre-production tiers cannot                               1) Templated metric query: The metric is expressed in a
+perfectly match production, as scale, hardware mix, and down-                         query language that returns timestamped data points. Cru-
+stream load are difficult to reproduce, but they are inexpensive                      cially, the query is templated on dimensions populated by the
+places to find obvious defects. In literature, this is also                           deployment system at evaluation time: the set of hosts that
+commonly referred to as “staging” or “shadow testing” [4].                            received the change, the set of hosts in the matched control
+   2) Phased production rollouts: Once a change clears RC, it                         population, the rollout identifier, and so on. This indirection
+is rolled out to production in phases: a small number of hosts                        lets a service owner write a single query (“request error rate”)
+or a small region first, expanding progressively as confidence                        without knowing whether, on a given run, it will be evaluated
+is gained. This bounds the blast radius of any single bad                             against a 1% canary or a regional cohort.
+change and, equally important, gives the system observable                               2) Thresholds: Thresholds turn time series into pass/fail
+time-windows in which a regression can be detected against                            verdicts. The simplest are static bounds (“error rate must be
+the rest of the fleet. This is also commonly referred to as                           below x”), useful for catching gross regressions on stable
+“blue-green testing”.                                                                 signals. More useful in practice are comparison thresholds,
+   In practice, both of these strategies are configurable: simple
+                                                                                      which compare the cohort under test to a control cohort drawn
+services may skip the tiered rollout strategy for the sake of
+                                                                                      from the unchanged fleet. Comparison thresholds dominate
+speed, and more complex services may have multiple tiers
+                                                                                      static thresholds for slow-burn and traffic-dependent regres-
+and many phases within each tier [5], [6]. Fig. 1 illustrates a
+                                                                                      sions because they automatically absorb diurnal and weekly
+deployment that has two regional canary phases, an RC tier,
+                                                                                      seasonality and traffic spikes that would either trigger spurious
+and a production tier.
+                                                                                      alerts or require painstakingly tuned static bounds. A threshold
+   The critical question, in both regimes, is the one our health
+                                                                                      may also specify a tolerated fraction of out-of-bound data
+checks are designed to answer at each tier/phase boundary:
+                                                                                      points, and a policy for the absent-data case.
+is the change exhibiting any signal of degradation, and if so,
+                                                                                         3) Workflow predicate: A check declares which deployment
+what should the deployment system do about it? Answering
+                                                                                      phases it applies to. Some checks make sense only in produc-
+this is harder than it appears. Some regressions are loud
+                                                                                      tion (RC traffic is too sparse for the metric to be meaningful);
+(crashes, error spikes); others are slow burns visible only
+                                                                                      others should be skipped on the smallest canary slices, where
+after hours of cumulative traffic. The deployment cannot
+                                                                                      statistical power is too low to draw a conclusion. The predicate
+wait indefinitely: other deployments are queued behind it,
+                                                                                      gives the check author explicit control over false positives that
+the originating engineer is waiting, and other systems are
+                                                                                      arise from running a check in the wrong deployment phase.
+themselves in flux. A correct decision must therefore be made
+under a time budget, with imperfect signal, and with the rest                            These three pieces compose into the health check definition
+of the production fleet acting as a noisy baseline.                                   that a service owner actually edits and version-controls. From
+                                                                                      the owner’s perspective, the deployment system is, in effect,
+           III. H EALTH C HECK A RCHITECTURE                                          a consumer of these definitions.
+   A health check, in our system, is a configuration object                              To illustrate, take a hypothetical CPU-bound microservice
+that binds a metric query to a pass/fail rule and a workflow                          where the owner would want to guard against changes that
+                                      Example health check: API exception rate
+                     5%
+
+
+
+
+    Test Signal
+                                                                                       Upper bound
+                                                                                                               Static Range
+                                                                                       Lower bound
+                     0%
+                                     Control time window                                                      Test time window
+                                                                                                                (test cohort)
+                     5%
+
+
+
+
+    Control Signal
+
+                     0%
+                                                                                                              Test time window                     Time
+                                                                                                               (control cohort)
+
+Fig. 2. Anatomy of a health check. A templated metric query yields a time series for each of the test and control cohorts. The shaded region represents the
+time when the change is being deployed. The health check can define both static bounds, outside of which the series is considered unhealthy, and comparison
+thresholds, which compare the test signal during the test time window against either the test signal during a control time window (in the case of single-host
+services) or the control signal during the test window (in the case of multi-host services).
+
+
+
+introduce the risk of overload or elevated request failures. The                machine learning inference services, storage backends, and
+service might then have 3 health checks, one each for host-                     internal developer tooling, each with distinct traffic pa
+</web-page>
+
+[more: ham fetch arxiv:2608.20513 --at 20000]

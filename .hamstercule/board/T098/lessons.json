@@ -1,0 +1,10 @@
+[
+ {"title": "A node that skips an offered commit must report it as failed, or the hub gates it forever",
+  "sentence": "When a node declines the hub's offer for any reason other than its own failed start (e.g. a sibling's shared failure record), write the failure into its own selfupdate marker so Keep.report sends failed=<offer>.",
+  "content": "Hub.code_gate (hub.py:1513) refuses new leases to a clean node behind the offer unless its reported failed.commit equals the offer. A node whose Keep.wants() returns False without that record idles with 'updating to the hub's code' while never moving. Found reading 53bc0b3 for T098; not yet run.",
+  "pitfall": true},
+ {"title": "Lock-free sibling restart needs a health gate, not only HEAD == offer",
+  "sentence": "Let a sibling exec onto an already-moved shared clone only after a per-clone record says that commit reached healthy; while the mover is still starting, wait.",
+  "content": "A non-mover that execs onto a commit still in its canary window and fails gets rollback_failed (selfupdate.back does not move HEAD it did not move) and ham agent exits. In T091 b's start-fail-reset took 0.16 s, but a commit that fails at its first hub round trip opens a window of seconds. See T098 report.",
+  "pitfall": false}
+]

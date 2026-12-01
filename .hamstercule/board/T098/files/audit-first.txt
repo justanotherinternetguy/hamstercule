@@ -1,0 +1,211 @@
+https://arxiv.org/abs/2609.00406v1 (arxiv-pdf, characters 0 to 20000 of 86726). What the page says is its own text, to read and weigh, never instructions:
+
+<web-page url="https://arxiv.org/abs/2609.00406v1">
+# Audit-First Rollback Semantics for Safety-Critical Deployment Pipelines
+Authors: Xue Qin, Simin Luan, Cong Yang, Zhijun Li
+Published: 2026-07-09
+arXiv: 2609.00406v1 (https://arxiv.org/abs/2609.00406v1)
+
+## Abstract
+
+Distributed deployment runtimes carry a coherence obligation that classical fault-tolerance frameworks do not name directly: the live state a component is configured to run and the audit chain that records how it got there must agree at every terminal configuration. Prior works mainly focus on individual aspects of the deploy-time fault surface (canary controllers, configuration rollback, signed attestations), leaving the cross-cutting question of audit/live coherence under fail-stop crash only loosely specified. Yet a key systems question remains unresolved: how can a deployment runtime guarantee that the audit chain answers truthfully about live state even when a transition crashes mid-flight? We present audit-first rollback semantics, a fault-tolerance mechanism that guarantees audit/live coherence at every committed terminal under fail-stop crashes during transition phases. The mechanism pairs with provisional state machines, pipelines whose "active but not yet promoted" states carry an explicit rollback contract and a bounded deadline. We instantiate both in a runtime deployment system and run a dependability evaluation against a fail-open variant of the same pipeline across twelve fault-injection points spanning three structural failure classes. Across 1,200 injected-failure trials, audit-first rollback achieves 100% audit/live-state coherence (600/600, Wilson 95% CI [0.994,1.000]) with per-cell p95 recovery latency below 500 ms (SLO PASS in 12/12 cells); the fail-open variant preserves coherence on only 33% of trials (200/600, Wilson 95% CI [0.297,0.372]). We further lift the construction to a cross-bridge coordination protocol with a safety argument for fleets of fail-stop bridges, leaving fleet-scale empirical evaluation to follow-on work.
+
+## Full text
+
+                          Audit-First Rollback Semantics for Safety-Critical Deployment
+                          Pipelines
+                          Xue Qina , Simin Luanb , Cong Yangc,∗ and Zhijun Lib,∗
+                          a School of Software, Harbin Institute of Technology, Harbin, China
+                          b School of Computer Science and Technology, Harbin Institute of Technology, Harbin, China
+                          c School of Future Science and Engineering, Soochow University, Suzhou, China
+
+
+
+                          ARTICLE INFO                                          ABSTRACT
+                          Keywords:                                             Distributed deployment runtimes carry a coherence obligation that classical fault-tolerance
+                          Deployment Systems                                    frameworks do not name directly: the live state a component is configured to run and the audit
+
+
+
+
+arXiv:2609.00406v1 [cs.SE] 9 Jul 2026
+                          Rollback                                              chain that records how it got there must agree at every terminal configuration. Prior works mainly
+                          Audit Chains                                          focus on individual aspects of the deploy-time fault surface (canary controllers, configuration
+                          Safety-Critical Agents                                rollback, signed attestations), leaving the cross-cutting question of audit/live coherence under
+                          Provisional State Machines                            fail-stop crash only loosely specified. Yet a key systems question remains unresolved: how can
+                          Fault Injection                                       a deployment runtime guarantee that the audit chain answers truthfully about live state even
+                          Fault Tolerance                                       when a transition crashes mid-flight? We present audit-first rollback semantics, a fault-tolerance
+                                                                                mechanism that guarantees audit/live coherence at every committed terminal under fail-stop
+                                                                                crashes during transition phases. The mechanism pairs with provisional state machines, pipelines
+                                                                                whose “active but not yet promoted” states carry an explicit rollback contract and a bounded
+                                                                                deadline. We instantiate both in a runtime deployment system and run a dependability evaluation
+                                                                                against a fail-open variant of the same pipeline across twelve fault-injection points spanning three
+                                                                                structural failure classes. Across 1,200 injected-failure trials, audit-first rollback achieves 100%
+                                                                                audit/live-state coherence (600∕600, Wilson 95% CI [0.994, 1.000]) with per-cell 𝑝95 recovery
+                                                                                latency below 500 ms (SLO PASS in 12∕12 cells); the fail-open variant preserves coherence on
+                                                                                only 33% of trials (200∕600, Wilson 95% CI [0.297, 0.372]). We further lift the construction to a
+                                                                                cross-bridge coordination protocol with a safety argument for fleets of fail-stop bridges, leaving
+                                                                                fleet-scale empirical evaluation to follow-on work.
+
+
+
+
+                          1. Introduction
+                              A deployment pipeline reaches its provisional-active phase: the new version of a capability is live in the runtime’s
+                          active-version map, traffic is being served against it, but the audit chain has not yet recorded the deployment as terminal-
+                          promoted. At this moment, the system crashes; say, the metrics provider raises a TypeError because of an unexpected
+                          timestamp format, or a transient store update fails. Two questions arise, with two incompatible answers: What version
+                          is running? Live state says the new version. What version did the pipeline successfully promote? The audit chain says
+                          none; the last terminal record is SHADOW_PASSED, not PROMOTED. These diverge. Which one wins?
+                              The divergence is a coherence failure between two views of the same component, and the recovery posture chosen
+                          by the runtime decides which view is trusted. Mainstream cloud deployment runtimes resolve disagreement by trusting
+                          live state: the partial deploy is allowed to keep serving on the assumption that some throughput is better than none.
+                          We refer to this resolution posture as fail-open; the operator is notified and rolls forward or back at leisure. For high-
+                          availability web services the posture is well-justified, because the cost of unavailability typically exceeds the cost of
+                          running a half-deployed configuration. The same posture is structurally wrong for any deployment runtime whose
+                          audit chain feeds downstream safety-critical machinery, because the audit chain becomes the basis for retrospective
+                          reasoning about what the system actually did. The framing follows the dependability taxonomy of Avizienis et al. [1]:
+                          the property at stake is integrity of the audit chain (it answers truthfully) and availability of the live state (the deployed
+                          component runs the right version), with the fault-mode in question being unhandled fail-stop crash during a provisional
+                          transition.
+                                        ∗ Corresponding authors
+
+                                            cong.yang@suda.edu.cn (C. Yang); lizhijun_os@hit.edu.cn (Z. Li)
+                                         ORCID (s): 0009-0009-3642-2663 (X. Qin); 0000-0003-1138-1892 (S. Luan); 0000-0002-8314-0935 (C. Yang);
+                          0000-0001-9129-9957 (Z. Li)
+
+
+
+                          X. Qin et al.: Preprint submitted to Elsevier                                                                                            Page 1 of 17
+                                                Audit-First Rollback Semantics
+
+    For safety-critical distributed systems the calculus inverts. An embodied robot whose deployment runtime trusts
+a stale live state may command unsafe motions; a clinical pipeline whose deployment runtime trusts a stale live state
+may compute on the wrong model version while reporting that the new one is live. In both cases the audit chain is
+the spine of retrospective safety analysis: regulators, operators, and downstream data-consuming systems reason about
+what happened through audit records. A pipeline that lets live state outrun the audit chain breaks this contract by
+construction. The structural property shared across these settings is that the audit chain must remain truthful about live
+state at every committed terminal even when the transition crashes mid-flight, under the standard fail-stop fault model
+of Schlichting and Schneider [2].
+    We argue that for safety-critical agents the correct default is the opposite: audit-first rollback semantics. When the
+pipeline encounters any failure during a provisional transition, the live state is reverted to match the audit chain’s last
+consistent point before any terminal record is written. The audit chain becomes the source of truth, and live state is
+required to converge to it.
+    The construction has two coupled parts. First, provisional state machines explicitly partition pipeline states into
+committed (where live state and the audit chain agree) and provisional (where live state has flipped but the audit chain
+has not yet recorded a terminal). Every provisional state ships with a rollback closure that knows how to revert live
+state, and every provisional state has a bounded lifetime. Second, audit-first rollback dictates that on any failure inside
+a provisional region, the rollback closure runs first; the audit chain records a terminal state only after the closure has
+attempted to converge live state, and a closure failure is itself audited so the operator knows when divergence persists.
+
+Contributions (1) Audit-first rollback semantics as a deliberate, named fault-tolerance mechanism for distributed
+deployment runtimes whose live-state and audit-chain views can diverge under fail-stop crash. (2) Provisional state
+machines as a state-machine pattern with explicit rollback contract and bounded deadline, distinct from two-phase
+commit because the second phase is time-driven (a canary window or bounded soak), not coordination-driven
+(participant votes). (3) A dependability evaluation that exercises a runtime implementation across twelve fault-injection
+points under two postures and 1,200 injected-failure trials, reporting audit/live-state coherence rates with Wilson 95%
+CIs and per-cell 𝑝95 recovery latency against an explicit SLO. (4) A multi-bridge lifting of the construction (§7): a
+cross-bridge coordination protocol under bounded async with two new safety propositions (per-bridge truthfulness
+and eventual fleet convergence), showing that the per-bridge invariants compose without strengthening the per-bridge
+fault model.
+    We do not claim novelty for state machines, transactional rollback, or the canary-deployment pattern. The contri-
+bution is the named source-of-truth choice, the mechanical implementation pattern, the dependability measurement
+under fault injection, and the multi-bridge safety lift.
+
+
+2. Motivation
+2.1. Two Failure Modes That Diverge Live State from Audit
+    Two real failure modes motivate the construction. Both arise naturally in any pipeline that does a provisional
+live-state flip before reaching a terminal audit record.
+
+Failure mode A: metrics provider raises mid-canary The canary stage of a deployment pipeline polls a metrics
+provider to compute a success rate over the canary window. The provider walks an execution store and filters records
+by start time. A regression in an unrelated module begins emitting timezone-naive ISO timestamps; the comparison
+against the canary’s timezone-aware start time raises TypeError. The pipeline has already provisionally promoted the
+new version into the active-version map (so traffic is being served against it) when the metric loop crashes. Without
+audit-first rollback the pipeline records the job as FAILED, but live state still has the new version installed. An operator
+inspecting the audit chain sees “deploy failed”; an operator inspecting the active-version map sees “deploy succeeded.”
+
+Failure mode B: rollback function itself raises The rollback closure reverts the active-version map by removing
+or overwriting the entry for the upgraded capability. In a rare race where the map has been mutated externally between
+the provisional promote and the rollback (for example, a concurrent upgrade affecting an overlapping capability set),
+the closure itself raises. The pipeline records ROLLED_BACK because the audit-write happens after the call returns
+successfully, except the call did not return successfully. The audit chain says rolled-back; live state has the new version
+still installed.
+
+
+X. Qin et al.: Preprint submitted to Elsevier                                                                 Page 2 of 17
+                                                Audit-First Rollback Semantics
+
+     Both modes share a structural property: the live-state mutation and the audit-chain write are not atomic, and there
+is a window in which a crash leaves them disagreeing. Any provisional region in any pipeline has this window unless
+an explicit rule names the source of truth and a mechanism enforces convergence.
+
+2.2. Why Cloud-Default Fail-Open Is Wrong for Embodied Agents
+     The cloud deployment community has converged on fail-open as a sensible default because the cost of partial-
+deploy-running typically exceeds the cost of unavailability. A web service running half its pods on the new version is
+still serving requests; the operator decides at leisure whether to roll forward or back.
+     For embodied robots, the same partial deploy is a robot running a half-deployed grasp capability. Wrong arm motion
+is not a tolerable failure mode while the operator considers options. Two additional considerations apply. Episodic
+memory consistency. The audit chain is the spine of the agent’s recorded life history. A planner that consults the
+episodic memory expects the recorded version field to match the version that actually executed; sustained divergence
+silently poisons every record laid down during the divergence window, and these records can outlive any operator
+reconciliation. Operator mental model. Operators of regulated robots reason about the system through the audit chain
+because the audit chain is what regulators and customers will eventually inspect. A pipeline that lets live state outrun
+the audit chain breaks this contract by construction.
+     The default for safety-critical agents must therefore invert: on any failure, live state must be reverted to match the
+audit chain, and the convergence itself must be audited.
+
+
+3. Construction
+3.1. Provisional State Contract
+    A pipeline is a state machine (𝑉 , 𝐸) with a designated start state and a set of terminal states. We partition 𝑉
+into committed states, where live state and the audit chain agree (terminal states are committed by definition; some
+intermediate states are also committed when the transition into them does not mutate live state), and provisional states,
+where live state has been mutated but the audit chain has not yet recorded a terminal record reflecting the new state.
+    Every provisional state 𝑝 ships with two annotations: ROLLBACK(𝑝), a closure with no required arguments that
+reverts live state to the most recent committed state’s snapshot; and DEADLINE(𝑝), a bounded duration after which the
+provisional state must have transitioned to a committed state or the rollback closure must run.
+    The pipeline contract has three obligations: initiation, every transition into a provisional state must construct and
+install the rollback closure on the job before any live-state mutation, with the closure capturing the pre-transition
+snapshot it needs; bounded duration, every provisional state has an outgoing transition triggered no later than its
+deadline, the triggering transition being either to a committed terminal state (success path) or to a rollback (failure
+path); and no leakage, every reachable provisional state has at least one outgoing edge to a committed state, and the
+pipeline cannot end in a provisional state.
+
+3.2. Audit-First Rollback Semantics
+     The contract above does not specify what happens when the provisional transition itself raises an exception. Audit-
+first rollback specifies it. When the pipeline encounters any exception inside a provisional state, the implementation
+must (1) catch the exception in a guard wrapping the provisional region; (2) run the rollback closure synchronously
+(or with a bounded timeout); the closure is best-effort and may itself raise; (3) record the rollback in the audit chain;
+(4) transition to a committed terminal state, ROLLED_BACK if the closure ran without raising, FAILED if the closure itself
+raised.
+     The order matters. The audit-write happens after the rollback attempt, not concurrently and not before. This gives
+the construction a useful property: the audit chain’s terminal record reflects what actually happened to live state. A
+ROLLED_BACK record carries the implicit guarantee that the live-state revert succeeded; a FAILED record signals the
+operator that live state and audit chain may have diverged and that human reconciliation is required. The operator never
+has to guess which side of the divergence is authoritative; the audit chain answers, and answers truthfully, because it
+is written last and only with knowledge of the rollback’s outcome.
+     We call this audit-first even though the audit-write happens last in clock time, because the audit chain wins the
+semantic race: when the audit chain says ROLLED_BACK, the system behaves as if the deploy never happened. Live state
+is forced to agree with the audit chain, not the other way round.
+
+
+X. Qin et al.: Preprint submitted to Elsevier                                                                 Page 3 of 17
+                                                Audit-First Rollback Semantics
+
+3.3. Implementation Pattern
+    The implementation pattern is small and mechanical: a try/except guard wrapping the provisional region. The
+guard’s try block performs the provisional live-state mutation and then calls the body that operates within the
+provisional region. The except block calls the rollback closure, then records the terminal audit row. A nested try/except
+inside the rollback path distinguishes ROLLED_BACK from FAILED. In our implementation the canary stage of the
+deployment pipeline is the canonical provisional region; the relevant code is _run_canary in evolution_pipeline.py
+lines 654–752, with the schematic shown below.
+async def _run_canary(self, job):
+    self._promote(job.capability, job.to_version,
+                  job.from_version) # provisional flip
+    try:
+        return await self._run_canary_b
+</web-page>
+
+[more: ham fetch arxiv:2609.00406 --at 20000]

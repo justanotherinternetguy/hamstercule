@@ -1,0 +1,31 @@
+{
+ "id": "K094",
+ "kind": "lesson",
+ "title": "A node that skips an offered commit must report it as failed, or the hub gates it forever",
+ "summary": "When a node declines the hub's offer for any reason other than its own failed start (e.g. a sibling's shared failure record), write the failure into its own selfupdate marker so Keep.report sends failed=<offer>.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T098.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796155679,
+ "status": "open",
+ "chars": 296,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T098.do",
+  "commit": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

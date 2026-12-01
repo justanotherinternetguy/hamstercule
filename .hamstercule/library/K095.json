@@ -1,0 +1,29 @@
+{
+ "id": "K095",
+ "kind": "lesson",
+ "title": "Lock-free sibling restart needs a health gate, not only HEAD == offer",
+ "summary": "Let a sibling exec onto an already-moved shared clone only after a per-clone record says that commit reached healthy; while the mover is still starting, wait.",
+ "tags": [],
+ "links": [
+  "T098.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796155679,
+ "status": "open",
+ "chars": 306,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T098.do",
+  "commit": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

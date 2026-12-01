@@ -1,0 +1,19 @@
+{
+ "id": "T100.do",
+ "role": "architect",
+ "attempt": 1,
+ "outputs": {
+  "blueprint": ".hamstercule/board/T100/blueprint.json"
+ },
+ "ctx": {
+  "item": "T100",
+  "part": "do",
+  "kind": "blueprint",
+  "title": "Loop 3 node-fixes: blueprint",
+  "loop": {
+   "n": 3,
+   "track": "node-fixes",
+   "stage": "blueprint"
+  }
+ }
+}
