@@ -222,3 +222,5 @@
 {"t": 1796128989, "event": "agent_activity", "task": "T007.do", "node": "agy-laptop-d7271a4f", "calls": 1, "recent": ["run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T007.do && \\ WT=\"$PWD\" &&…"]}
 {"t": 1796128989, "event": "agent_activity", "task": "T015.do", "node": "agy-laptop-d7271a4f", "calls": 4, "recent": ["edit_file", "run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T015.do && /home/thinkies…", "run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T015.do && grep -n \"^clas…", "run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T015.do && /home/thinkies…"]}
 {"t": 1796128998, "event": "compute_done", "job": "J04aed02837f6", "executor": "pve1-cpu", "exit": 0}
+{"t": 1796129033, "event": "submitted", "task": "T007.do", "node": "agy-laptop-d7271a4f", "sha": "e13979d55a30cfd8d0c130d915e7d3c797fc5207"}
+{"t": 1796129033, "event": "task_completed", "task": "T007", "by": "agy-laptop-d7271a4f", "commit": "71cf9494b65caa37ac9f3dba9025e732d86751f2"}
