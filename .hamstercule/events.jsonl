@@ -2516,3 +2516,9 @@
 {"t": 1796162705, "event": "submitted", "task": "T119.do", "node": "CrippledJevil-fe6bf337", "sha": "f85437c52a3d6c4978b13a6778e1e828c0a1417d"}
 {"t": 1796162705, "event": "task_outside_scope", "task": "T119", "files": ["tests/test_team.py"]}
 {"t": 1796162705, "event": "compute_job", "job": "J26366b26575c", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796162753, "event": "compute_done", "job": "J26366b26575c", "executor": "pve2-cpu", "exit": 1}
+{"t": 1796162754, "event": "checked", "task": "T119", "name": "tests", "ok": false, "seconds": 49.1}
+{"t": 1796162754, "event": "task_sent_back", "task": "T119", "why": ["the check `tests` failed on your change merged onto the integration branch (exit 1): le \"/home/ham/.cache/hamstercule/executor/ham-job-J26366b26575c-s4ffafdb/files/tests/test_fix_a.py\", line 54, in call c.endheaders(raw) File \"/usr/lib/python3.12/http/client.py\", line 1360, in endheaders self._send_output(message_body, encode_chunked=encode_chunked) File \"/usr/lib/python3.12/http/client.py\", line 1159, in _send_output self.send(chunk) File \"/usr/lib/python3.12/http/client.py\", line 1084, in send self.sock.sendall(data) BrokenPipeError: [Errno 32] Broken pipe ---------------------------------------------------------------------- Ran 1 test in 0.724s FAILED (errors=1) FAILED (1)"]}
+{"t": 1796162754, "event": "lesson", "id": "K123", "what": "lesson", "title": "Sandbox headless agents by default and bypass permission checks inside the sandbox: failed its check `tests`", "summary": "The check `tests` failed (exit 1) on the change merged onto the integration branch.", "node": "hub"}
+{"t": 1796162754, "event": "task_open", "task": "T119.do", "cap": "build", "arms": {"seed": false, "map": false}}
+{"t": 1796162754, "event": "leased", "task": "T119.do", "node": "CrippledJevil-59c78958"}

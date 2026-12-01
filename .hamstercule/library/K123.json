@@ -1,0 +1,30 @@
+{
+ "id": "K123",
+ "kind": "lesson",
+ "title": "Sandbox headless agents by default and bypass permission checks inside the sandbox: failed its check `tests`",
+ "summary": "The check `tests` failed (exit 1) on the change merged onto the integration branch.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T119.do"
+ ],
+ "by": "hub",
+ "owner": "hub",
+ "t": 1796162705,
+ "status": "open",
+ "chars": 130,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "hub",
+  "owner": "hub",
+  "hub": true,
+  "task": "T119.do",
+  "commit": "efd3c0f478807803a20e50eb210b400e0facaf5a"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}
