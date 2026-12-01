@@ -244,7 +244,8 @@ class Arms(unittest.TestCase):
         b = a["ab"]["claude"]["v2"]
         self.assertEqual(b["units"], ["T92", "T102", "T103"])
         self.assertEqual(b["excluded"], {"never started": 1, "arms unknown": 1, "attempt > 1": 1,
-                                         "not handed in": 1, "pending": 1, "duplicate": 1, "after window": 0})
+                                         "not handed in": 1, "pending": 1, "duplicate": 1, "after window": 0,
+                                         "after final": 0})
         kept_no_arms, excl_no_arms = metrics.units(a["runs"], "claude", 2, need_arms=False)
         self.assertEqual([r["item"] for r in kept_no_arms], ["T92", "T102", "T103", "T105"])
         self.assertEqual(excl_no_arms["arms unknown"], 0)
@@ -307,10 +308,17 @@ class Arms(unittest.TestCase):
         self.assertIsInstance(metrics.amend_commit(), str)
         self.assertTrue(len(metrics.amend_commit()) > 0)
 
+    def test_amend2_digest_is_pinned(self):
+        # AMEND2_DIGEST pins the second declared amendment (T146); PREREG and AMEND keep their pinned digests.
+        self.assertEqual(metrics.AMEND2_DIGEST, "6fad69d5f6f6")
+        self.assertEqual(metrics.AMEND2["amends"], metrics.AMEND_DIGEST)
+        self.assertEqual((metrics.PREREG_DIGEST, metrics.AMEND_DIGEST), ("fa555fc75447", "74bdf4b7a253"))
+
     def test_landing_commits_are_stamped(self):
-        # T139: a copy without .git (a compute job) names the PREREG and AMEND landings from the stamps.
+        # T139: a copy without .git (a compute job) names the PREREG and AMEND landings from the stamps;
+        # AMEND-2: every stamp is the 7-character short sha.
         for sha in (metrics.PREREG_COMMIT, metrics.AMEND_COMMIT):
-            self.assertRegex(sha, r"^[0-9a-f]{7,12}$")
+            self.assertRegex(sha, r"^[0-9a-f]{7}$")
         here = Path(metrics.__file__).resolve()
         if not any((d / ".git").exists() for d in here.parents):
             self.skipTest("no .git: cannot compare the stamps with git")
@@ -321,16 +329,17 @@ class Arms(unittest.TestCase):
         for f in (metrics.prereg_commit, metrics.amend_commit):
             f.cache_clear()
         try:
-            self.assertEqual(metrics.prereg_commit()[:7], metrics.PREREG_COMMIT[:7])
-            self.assertEqual(metrics.amend_commit()[:7], metrics.AMEND_COMMIT[:7])
+            self.assertEqual(metrics.prereg_commit(), metrics.PREREG_COMMIT)
+            self.assertEqual(metrics.amend_commit(), metrics.AMEND_COMMIT)
         finally:
             for f in (metrics.prereg_commit, metrics.amend_commit):
                 f.cache_clear()
 
     def test_landing_commits_without_git(self):
         a = dict(metrics.agents(self.ws, []), ab={"claude": {}})
+        commits = (metrics.prereg_commit, metrics.amend_commit, metrics.amend2_commit)
         for fail in (mock.Mock(side_effect=OSError("no git")), mock.Mock(return_value=(128, "", "not a git repo"))):
-            for f in (metrics.prereg_commit, metrics.amend_commit):
+            for f in commits:
                 f.cache_clear()
             try:
                 with mock.patch.object(metrics.gitio, "git_rc", fail):
@@ -338,11 +347,17 @@ class Arms(unittest.TestCase):
                     self.assertEqual(metrics.amend_commit(), metrics.AMEND_COMMIT)
                     out = "\n".join(metrics.agent_lines(a))
                 self.assertIn(f"A/B pre-registered: PREREG {metrics.PREREG_DIGEST} (landed in 1f07d9d)", out)
-                self.assertIn(f"A/B amended: AMEND {metrics.AMEND_DIGEST} (landed in {metrics.AMEND_COMMIT})", out)
+                self.assertIn(f"A/B amended: AMEND {metrics.AMEND_DIGEST} (landed in b7640a6)", out)
+                self.assertIn(f"A/B amended: AMEND-2 {metrics.AMEND2_DIGEST} (landed in "
+                              f"{metrics.AMEND2_COMMIT or metrics.UNSTAMPED})", out)
                 self.assertNotIn("unknown", out.split("Without measures")[0])
             finally:
-                for f in (metrics.prereg_commit, metrics.amend_commit):
+                for f in commits:
                     f.cache_clear()
+        # With git, the sha is cut to 7 characters whatever git's own abbreviation (b7640a62 on a large repo).
+        full = mock.Mock(return_value=(0, "b7640a622ca4d239696928ca26ec44cd70c1e299\n", ""))
+        with mock.patch.object(metrics.gitio, "git_rc", full):
+            self.assertEqual(metrics.landed_in("AMEND = {", metrics.AMEND_COMMIT), "b7640a6")
 
     def test_frozen_fixture_estimator_and_final_blocks_unmasked(self):
         # T124 computed these through ab_block at 1667ea0 (board/T124/files/out/fixture.json, analysis.txt §6).
@@ -365,7 +380,12 @@ class Arms(unittest.TestCase):
         self.assertEqual((mp["ratio"], mp["ci"], mp["p"]), (1.1, [0.9188, 1.3169], 0.3818))
         self.assertEqual(b["verdict"], {"seed": "success", "map": "not shown"})
         a = {"ab": {"claude": {"v2": {**b, "units": [r["item"] for r in fx], "excluded": {}, "prereg": True}}},
-             "ab_pooled": {}}
+             "ab_pooled": {}, "ab_window_ended": True}
+        # AMEND-2: a final block stays masked while the A/B window is open, whatever the count rule says.
+        open_ = metrics.mask({**a, "ab_window_ended": False})["ab"]["claude"]["v2"]
+        self.assertTrue(open_["masked"])
+        self.assertEqual(open_["verdict"], {"seed": metrics.MASKED2, "map": metrics.MASKED2})
+        self.assertFalse(metrics.mask({**a, "ab_window_ended": False}, window=False)["ab"]["claude"]["v2"]["masked"])
         m = metrics.mask(a)
         mb = m["ab"]["claude"]["v2"]
         self.assertFalse(mb["masked"])
@@ -393,22 +413,24 @@ class Arms(unittest.TestCase):
         a = metrics.agents(self.ws, ev)
         b = a["ab"]["claude"]["v2"]
         self.assertEqual(b["status"], "final")
+        # AMEND-2: the count rule first holds at the 16th unit (4 per cell); the last 4 are after final.
+        self.assertEqual((b["summary"]["n"], b["excluded"]["after final"], b["frozen_at"]["n"]), (16, 4, 16))
         sens = b["sensitivity"]
         self.assertEqual(sens["label"], "sensitivity (AMEND)")
-        self.assertEqual(sens["periods"], {"before": 10, "after": 10, "unknown": 0})
+        self.assertEqual(sens["periods"], {"before": 10, "after": 6, "unknown": 0})
         e = sens["effects"]["seed"]["first_edit_ms"]
         self.assertIn("ratio", e)
-        self.assertEqual((e["n_on"], e["n_off"], e["dropped"]), (10, 10, []))
+        self.assertEqual((e["n_on"], e["n_off"], e["dropped"]), (8, 8, []))
         self.assertNotIn("sensitivity", a["ab_pooled"]["v2"])
         # (d) The block's own effects and verdict are ab_block's, and the split is ab_block with period x difficulty.
-        us, _ = metrics.units(a["runs"], "claude", 2)
+        us, _ = metrics.freeze(metrics.units(a["runs"], "claude", 2)[0])
         own = metrics.ab_block(us, opened=b["srm"]["opened"], not_settled=b["srm"]["not_settled"])
         self.assertEqual((b["effects"], b["verdict"]), (own["effects"], own["verdict"]))
         split = metrics.ab_block(us, strata_of=lambda r: f"{metrics.period(r)}/{r['difficulty']}")
         self.assertEqual((sens["effects"], sens["verdict"]), (split["effects"], split["verdict"]))
-        out = "\n".join(metrics.agent_lines(metrics.mask(a)))
+        out = "\n".join(metrics.agent_lines(metrics.mask(a, window=False)))
         self.assertIn(f"    sensitivity (AMEND {metrics.AMEND_DIGEST}), strata period x difficulty "
-                      "(before n=10, after n=10, unknown n=0):", out)
+                      "(before n=10, after n=6, unknown n=0):", out)
         self.assertIn("      seed first_edit_ms: ratio ", out)
         self.assertIn(f"      seed verdict (first edit): {sens['verdict']['seed']}", out)
         self.assertIn(f"      map verdict (first edit): {sens['verdict']['map']}", out)
@@ -592,6 +614,58 @@ class Arms(unittest.TestCase):
         # A unit's item opened before the window ended keeps it even if a later reissue opens again after.
         reopened = ev + [{"event": "task_open", "task": "T001.do", "arms": {"seed": True, "map": True}}]
         self.assertIn("T001", metrics.agents(self.ws, reopened)["ab"]["claude"]["v2"]["units"])
+
+    def test_amend2_freezes_the_count_rule_and_masks_until_the_window_ends(self):
+        # 20 units cycling through the 4 cells; the count rule first holds when the 16th settles (event 79).
+        cells = [{"seed": c.startswith("seed_on"), "map": "map_on" in c} for c in metrics.CELLS]
+        ev = []
+        for k in range(20):
+            ev += self.run_(k + 1, f"T{500 + k}", arms=cells[k % 4], fe=(30000 if k % 4 < 2 else 60000) + 500 * k)
+        a = metrics.agents(self.ws, ev)
+        b = a["ab"]["claude"]["v2"]
+        self.assertEqual((b["status"], b["final_by"], b["summary"]["n"]), ("final", "count", 16))
+        self.assertEqual(b["units"], [f"T{500 + k}" for k in range(16)])
+        self.assertEqual(b["excluded"]["after final"], 4)
+        self.assertEqual(b["frozen_at"], {"event": 79, "name": "task_completed", "task": "T515", "n": 16})
+        self.assertEqual(a["ab_pooled"]["v2"]["summary"]["n"], 16)
+        # A prefix that ends where the rule first held gives the same block (T143's strict freeze).
+        pre = metrics.agents(self.ws, ev[:80])["ab"]["claude"]["v2"]
+        self.assertEqual((pre["units"], pre["effects"], pre["verdict"]), (b["units"], b["effects"], b["verdict"]))
+        # A unit opened before the freeze that settles after it is after final too.
+        late = self.run_(30, "T530", arms=cells[0], land=None)
+        a2 = metrics.agents(self.ws, late + ev + [{"event": "submitted", "task": "T530.do", "node": "n1"},
+                                                  {"event": "task_completed", "task": "T530"}])
+        self.assertEqual((a2["ab"]["claude"]["v2"]["summary"]["n"],
+                          a2["ab"]["claude"]["v2"]["excluded"]["after final"]), (16, 5))
+        # Window open: final by count, but no effect, ratio, interval, p or verdict in text or --json.
+        self.ws.p("events.jsonl").write_text("".join(json.dumps({"t": 1, **x}) + "\n" for x in ev))
+        m = metrics.compute(self.ws)
+        out = metrics.text(m)
+        mb = m["agents"]["ab"]["claude"]["v2"]
+        self.assertTrue(mb["masked"])
+        self.assertEqual(mb["verdict"], {"seed": metrics.MASKED2, "map": metrics.MASKED2})
+        self.assertIn(f"    seed first_edit_ms: {metrics.MASKED2} (on n=8, off n=8)", out)
+        self.assertNotIn(": ratio ", out)
+        self.assertIn("    status: final by count (n=16; AMEND", out)
+        self.assertIn(f"    frozen (AMEND-2 {metrics.AMEND2_DIGEST}): units fixed at n=16, where the count rule first "
+                      "held (event 79, T515 task_completed); 4 later unit(s) after final", out)
+        self.assertIn("duplicate 0, after window 0, after final 4", out)
+        self.assertIn("p=n/a; opened and not settled are run-wide (every program's window items), units are this "
+                      "block's", out)
+        self.assertEqual(mb["srm"]["scope"], {"opened": "run-wide", "units": "block", "not_settled": "run-wide"})
+        self.assertIn(f"  A/B amended: AMEND-2 {metrics.AMEND2_DIGEST} (landed in ", out)
+        self.assertNotIn('"ratio"', json.dumps(m["agents"]["ab"]))
+        # Window ended: the frozen block (n=16) is shown.
+        self.ws.write_json(self.ws.p("board", "T600.json"), {"id": "T600", "kind": "research", "title": "test",
+                                                             "loop": metrics.AB_FINAL_TEST})
+        ev += [{"event": "task_open", "task": "T600.do"}]
+        self.ws.p("events.jsonl").write_text("".join(json.dumps({"t": 1, **x}) + "\n" for x in ev))
+        m = metrics.compute(self.ws)
+        mb = m["agents"]["ab"]["claude"]["v2"]
+        self.assertFalse(mb["masked"])
+        self.assertEqual((mb["summary"]["n"], mb["final_by"]), (16, "count"))
+        self.assertIn("ratio", mb["effects"]["seed"]["first_edit_ms"])
+        self.assertNotIn(metrics.MASKED2, metrics.text(m))
 
 
 class ABTrust(unittest.TestCase):

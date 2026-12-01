@@ -116,16 +116,16 @@ def agents(ws, ev) -> dict:
         r["kind"], r["seq"] = task_kind(ws, r["task"]), best[run][1]["seq"]
         if r["kind"] == "do":
             r["arms"] = arms_of(opened, scored, r["task"], first[run])
-        r["outcome"] = "not_handed_in"
+        r["outcome"], r["settled_at"] = "not_handed_in", None
         j = after(handed.get((r["task"], r["node"])), last[run])
         if j is not None and ev[j]["event"] == "submitted":
             k = after(sorted(set(verdicts.get(item, [])) | set(verdicts.get(r["task"], []))), j)
             if k is None:
                 r["outcome"] = "pending"
             elif ev[k]["event"] == "task_completed":
-                r["outcome"] = "landed"
+                r["outcome"], r["settled_at"] = "landed", k
             else:
-                r["outcome"], r["reason"] = "sent_back", sent_back_why(ev[k])
+                r["outcome"], r["reason"], r["settled_at"] = "sent_back", sent_back_why(ev[k]), k
         runs.append(r)
 
     def totals(group):
@@ -200,12 +200,17 @@ def agents(ws, ev) -> dict:
         all_u, all_excl = [], Counter({k: 0 for k in EXCLUDE_REASONS})
         for prog in sorted({r["program"] for r in mine}):
             us, excl = by_vp[(v, prog)]
+            us, at = freeze(us)
+            excl = excl + Counter({"after final": len(by_vp[(v, prog)][0]) - len(us)})
+            excl = Counter({k: excl.get(k, 0) for k in EXCLUDE_REASONS})
             ab.setdefault(prog, {})[f"v{v}"] = {
                 **ab_block(us, opened=opened_counts, not_settled=not_settled_counts,
                            prereg=(v == stream.CLASSIFIER), window_ended=wend is not None),
                 "sensitivity": sensitivity(us, prereg=(v == stream.CLASSIFIER), window_ended=wend is not None),
                 "units": [r["item"] for r in us],
                 "excluded": dict(excl),
+                "frozen_at": None if at is None else {"event": at, "name": ev[at]["event"],
+                                                      "task": str(ev[at].get("task")), "n": len(us)},
                 "prereg": v == stream.CLASSIFIER,
             }
             all_u.extend(us)
@@ -232,7 +237,7 @@ CELLS = tuple(f"seed_{s}/map_{m}" for s in ("on", "off") for m in ("on", "off"))
 MIN_SIDE = 5            # units on each side of a factor before its main effect is given
 DIFFICULTIES = ("easy", "medium", "hard")
 EXCLUDE_REASONS = ("never started", "arms unknown", "attempt > 1", "not handed in", "pending", "duplicate",
-                   "after window")
+                   "after window", "after final")
 METRICS = ("first_edit_ms", "elapsed_ms", "calls", "before_read", "before_search")
 EXACT_CAP = 20000
 SAMPLE_DRAWS = 10000
@@ -293,6 +298,32 @@ MASKED = f"masked until final (AMEND {AMEND_DIGEST})"
 AMEND_SPLIT_T = 1796163266      # AMEND sensitivity: T119 (commit 1667ea0, sandboxed agents) landed at this t
 PERIODS = ("before", "after", "unknown")
 AB_FINAL_TEST = {"n": 4, "track": "ab-final", "stage": "test"}     # loop.tag()'s `loop` on the task that ends it
+# The second declared amendment (T146, from T143's deviations 8 and 9 and its 'What to change' 1-4). It fixes the
+# instrument only: PREREG and AMEND stay as pinned, and so do the verdict rule and the estimator. Its digest is
+# pinned: never edit it.
+AMEND2 = {
+    "amends": "74bdf4b7a253",
+    "type": "instrument: stopping rule, blinding and reporting",
+    "reason": ("T143 found that ab_block kept adding units after the count rule first held, so 'one look' allowed "
+               "looks at n=17 and n=20; that interim blocks were unmasked once the count rule held, so a new "
+               "pre-registration was not blind from its first commit; that the AMEND_COMMIT stamp had 8 characters "
+               "where git prints 7; and that the SRM opened and not-settled counts are run-wide, not per program"),
+    "timing": ("after the frozen seed x code-map A/B closed (T143 opened) and its verdicts were read; T143 reports "
+               "the same primary verdicts (Claude seed and map not shown) at n=17 and n=20; at n=17 the AMEND "
+               "sensitivity split reads harm for Claude's map, where n=20 read not shown (T146)"),
+    "final_at": ("count: a per-program block's units are fixed at the event where its count rule first holds (the "
+                 "settling event at which n >= 16 settled units with >= 3 in every cell first hold); units that "
+                 "settle later are excluded as after final"),
+    "masked": ("ham metrics (text and --json) masks every per-program and pooled block until the A/B window ends, "
+               "whatever the count rule says"),
+    "commit": "AMEND and AMEND-2 name their landing commits by the first 7 characters of the sha, with or without git",
+    "srm": ("opened and not settled count every program's window items and are labelled run-wide; units are the "
+            "block's own"),
+    "unchanged": ("PREREG, AMEND, CLASSIFIER 2, RULES_DIGEST, the task-number bit rule, MIN_SIDE, the estimator, the "
+                  "verdict rule, the window end and the sensitivity split"),
+}
+AMEND2_DIGEST = hashlib.sha256(json.dumps(AMEND2, sort_keys=True).encode()).hexdigest()[:12]
+MASKED2 = f"masked until the A/B window ends (AMEND-2 {AMEND2_DIGEST})"
 
 
 def window_end(ws, ev) -> int | None:
@@ -311,21 +342,27 @@ def window_end(ws, ev) -> int | None:
 
 
 # The commits that added PREREG and AMEND, stamped so that a copy without .git (a compute job) still names them.
-# A commit cannot hold its own hash, so each stamp lands after its marker (T139).
+# A commit cannot hold its own hash, so each stamp lands after its marker (T139). Every stamp and every sha from git
+# is SHORT characters long (AMEND-2), so output is the same with and without .git, whatever git's own abbreviation.
+SHORT = 7
 PREREG_COMMIT = "1f07d9d"
-AMEND_COMMIT = "b7640a62"
+AMEND_COMMIT = "b7640a6"
+AMEND2_COMMIT = None            # not stamped yet: a later commit stamps it, as T139 did for AMEND
+UNSTAMPED = "a commit not stamped yet"
 
 
-def landed_in(marker: str, fallback: str) -> str:
-    """Short sha of the oldest commit whose diff adds or removes `marker` in hamstercule/metrics.py, as git gives
-    it; `fallback` when git fails or finds nothing (no .git in a compute job's copy)."""
+def landed_in(marker: str, fallback: str | None) -> str:
+    """The first SHORT characters of the sha of the oldest commit whose diff adds or removes `marker` in
+    hamstercule/metrics.py; `fallback` when git fails or finds nothing (no .git in a compute job's copy), and
+    UNSTAMPED when that is None too."""
+    fallback = fallback[:SHORT] if fallback else UNSTAMPED
     here = Path(__file__).resolve()
     try:
-        rc, out, _ = gitio.git_rc(here.parent, "log", "--format=%h", f"-S{marker}", "--", here.name)
+        rc, out, _ = gitio.git_rc(here.parent, "log", "--format=%H", f"-S{marker}", "--", here.name)
     except OSError:
         return fallback
     lines = [line.strip() for line in out.splitlines() if line.strip()]
-    return lines[-1] if rc == 0 and lines else fallback
+    return lines[-1][:SHORT] if rc == 0 and lines else fallback
 
 
 @functools.lru_cache(maxsize=1)
@@ -340,17 +377,28 @@ def amend_commit() -> str:
     return landed_in("AMEND = {", AMEND_COMMIT)
 
 
-def mask(a: dict) -> dict:
+@functools.lru_cache(maxsize=1)
+def amend2_commit() -> str:
+    """Short sha of the commit that added `AMEND2 = {`, computed once per process; AMEND2_COMMIT (or UNSTAMPED)
+    without git."""
+    return landed_in("AMEND2 = {", AMEND2_COMMIT)
+
+
+def mask(a: dict, window: bool = True) -> dict:
     """A deep copy of `agents()` with every interim per-program A/B block and every pooled (exploratory) block
     masked under AMEND: each effect with a ratio becomes a `why` with its n_on and n_off, and every verdict reads
     MASKED. Cells, counts, SRM, balance, the unit summary and the guardrail stay as they are. The pooled blocks are
-    unmasked once the A/B window has ended (`ab_window_ended`). A block's `sensitivity` is masked with it."""
+    unmasked once the A/B window has ended (`ab_window_ended`). A block's `sensitivity` is masked with it.
+    By default (`window`, AMEND-2) a per-program block final by count is masked too (MASKED2) until the window
+    ends, so that no block shows an estimate before then; `window=False` gives AMEND's mask alone."""
     out = copy.deepcopy(a)
-    blocks = [(b, b.get("status") != "final") for vs in (out.get("ab") or {}).values() for b in vs.values()]
-    blocks += [(b, not out.get("ab_window_ended")) for b in (out.get("ab_pooled") or {}).values()]
-    for b, masked in blocks:
-        b["masked"] = masked
-        if not masked:
+    ended = bool(out.get("ab_window_ended"))
+    blocks = [(b, MASKED if b.get("status") != "final" else MASKED2 if window and not ended else None)
+              for vs in (out.get("ab") or {}).values() for b in vs.values()]
+    blocks += [(b, None if ended else MASKED) for b in (out.get("ab_pooled") or {}).values()]
+    for b, why in blocks:
+        b["masked"] = why is not None
+        if why is None:
             continue
         # A block's AMEND sensitivity split is masked exactly when the block is.
         for x in (b, b.get("sensitivity")):
@@ -359,9 +407,29 @@ def mask(a: dict) -> dict:
             for f, ms in x.get("effects", {}).items():
                 for m, e in ms.items():
                     if "ratio" in e:
-                        ms[m] = {"why": MASKED, "n_on": e.get("n_on"), "n_off": e.get("n_off")}
-            x["verdict"] = {f: MASKED for f in x.get("verdict", {})}
+                        ms[m] = {"why": why, "n_on": e.get("n_on"), "n_off": e.get("n_off")}
+            x["verdict"] = {f: why for f in x.get("verdict", {})}
     return out
+
+
+def by_count(us) -> bool:
+    """AMEND final_at, by count: n >= 16 units with >= 3 in every cell."""
+    c = Counter(_cell_of(r) for r in us)
+    return sum(c[cell] for cell in CELLS) >= 16 and all(c[cell] >= 3 for cell in CELLS)
+
+
+def freeze(us) -> tuple[list, int | None]:
+    """AMEND-2 final_at: a block's units as they stood at the event where its count rule first held, and that
+    event's index (`settled_at`, the verdict that settled a unit); all of `us` and None when it never held. Units
+    are added in the order they settled; the ones that settle later are 'after final'."""
+    order = sorted((r for r in us if isinstance(r.get("settled_at"), int)), key=lambda r: r["settled_at"])
+    for i, r in enumerate(order):
+        if i + 1 < len(order) and order[i + 1]["settled_at"] == r["settled_at"]:
+            continue            # one event settles them together
+        if by_count(order[:i + 1]):
+            at = r["settled_at"]
+            return [x for x in us if not isinstance(x.get("settled_at"), int) or x["settled_at"] <= at], at
+    return list(us), None
 
 
 def period(r) -> str:
@@ -681,6 +749,7 @@ def ab_block(us, strata_of=None, opened=None, not_settled=None, prereg=True, win
         "units": units_c, "units_p": units_p,
         "not_settled": not_settled_c, "not_settled_p": not_settled_p,
         "flag": srm_flag,
+        "scope": {"opened": "run-wide", "units": "block", "not_settled": "run-wide"},    # AMEND-2
     }
     balance = {
         d: {c: sum(1 for r in us if r.get("difficulty", "unlabelled") == d and _cell_of(r) == c) for c in CELLS}
@@ -712,8 +781,7 @@ def ab_block(us, strata_of=None, opened=None, not_settled=None, prereg=True, win
             "off": {"sent_back": sb_off, "n": len(off_u), "rate": rate(sb_off, len(off_u))},
             "ok": (sb_on - sb_off <= 1) and (sb_on * 4 <= len(on_u)),
         }
-    by_count = sum(units_c.values()) >= 16 and all(units_c[c] >= 3 for c in CELLS)
-    final_by = "count" if by_count else "window end" if window_ended else None
+    final_by = "count" if by_count(us) else "window end" if window_ended else None
     status = "final" if final_by else "interim"
     verdict = {f: _verdict(effects[f]["first_edit_ms"], guardrail[f]["ok"], srm_flag, prereg) for f in ARMS}
     return {
@@ -1163,6 +1231,11 @@ def agent_lines(a) -> list:
             by = f" by {b['final_by']}" if b["status"] == "final" and b.get("final_by") else ""
             out.append(f"    status: {b['status']}{by} (n={s['n']}; AMEND {AMEND_DIGEST}: final at n>=16 with >=3 in "
                        "every cell, or when the loop-4 ab-final test task opens; one look)")
+            fz = b.get("frozen_at")
+            if fz:
+                out.append(f"    frozen (AMEND-2 {AMEND2_DIGEST}): units fixed at n={fz['n']}, where the count rule "
+                           f"first held (event {fz['event']}, {fz['task']} {fz['name']}); "
+                           f"{(b.get('excluded') or {}).get('after final', 0)} later unit(s) after final")
         out.append(f"    units: first edit median {sec_s(s['first_edit_ms']['median'])}, "
                    f"elapsed median {sec_s(s['elapsed_ms']['median'])}, calls median {num(s['calls']['median'])}, "
                    f"before first edit {num(be['read'])} reads {num(be['search'])} searches; "
@@ -1172,7 +1245,9 @@ def agent_lines(a) -> list:
         out.append(f"    sample ratio ({', '.join(CELLS)}): "
                    f"opened {slash(srm['opened'])} p={p2(srm['opened_p'])}, "
                    f"units {slash(srm['units'])} p={p2(srm['units_p'])}, "
-                   f"not settled {slash(srm['not_settled'])} p={p2(srm['not_settled_p'])}{flag}")
+                   f"not settled {slash(srm['not_settled'])} p={p2(srm['not_settled_p'])}; "
+                   f"opened and not settled are run-wide (every program's window items), units are this block's"
+                   f"{flag}")
         bal = b["balance"]
         out.append("    by difficulty: " + ", ".join(f"{d} {slash(bal[d])}" for d in DIFFICULTIES + ("unlabelled",)))
         for f in ARMS:
@@ -1202,6 +1277,8 @@ def agent_lines(a) -> list:
         lines.append(f"  A/B pre-registered: PREREG {PREREG_DIGEST} (landed in {prereg_commit()}); "
                      f"primary: {PREREG['primary']}")
         lines.append(f"  A/B amended: AMEND {AMEND_DIGEST} (landed in {amend_commit()}); final_at: {AMEND['final_at']}")
+        lines.append(f"  A/B amended: AMEND-2 {AMEND2_DIGEST} (landed in {amend2_commit()}); final_at: "
+                     f"{AMEND2['final_at']}; masked: {AMEND2['masked']}")
     for prog, vs in a.get("ab", {}).items():
         if not any(b.get("units") for b in vs.values()):
             has_window = any(sum(b["srm"]["opened"].values()) > 0 for b in vs.values())
