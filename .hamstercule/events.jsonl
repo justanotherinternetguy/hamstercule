@@ -756,3 +756,4 @@
 {"t": 1796140956, "event": "submitted", "task": "T036.do", "node": "claude-laptop-3dcff640", "sha": "c00efbf7bb427114ce1fcb0499c13199a9ff5e4c"}
 {"t": 1796140956, "event": "task_outside_scope", "task": "T036", "files": ["tests/test_board_more.py"]}
 {"t": 1796140957, "event": "compute_job", "job": "J0c1841cf7149", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796140965, "event": "compute_done", "job": "Jc84c9deaa3c9", "executor": "pve2-cpu", "exit": 1}
