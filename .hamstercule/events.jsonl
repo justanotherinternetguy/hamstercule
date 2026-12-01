@@ -827,3 +827,4 @@
 {"t": 1796142133, "event": "compute_done", "job": "J2ed6b2bd5320", "executor": "pve2-cpu", "exit": 0}
 {"t": 1796142149, "event": "compute_job", "job": "J284e7cf04144", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": true, "task": "T046.do"}
 {"t": 1796142169, "event": "agent_activity", "task": "T046.do", "node": "claude-laptop-3dcff640", "calls": 2, "recent": ["Bash: mkdir -p /tmp/t046 && tar xzf compute-out/J2ed6b2bd5320/out.tgz -C /tmp/t046 && ls -R /tmp/t0…", "Bash: sed -i 's|^python3 $F/render_sample.py . samples.*|mkdir -p samples; python3 $F/render_sample…"]}
+{"t": 1796142193, "event": "compute_done", "job": "J284e7cf04144", "executor": "pve2-cpu", "exit": 0}
