@@ -1,0 +1,871 @@
+COMMIT T049: remove Pommedeterre08314-bfbf1c9f from dashboard
+hamstercule/httpd.py
+
+COMMIT T046: make the dashboard look alot better
+hamstercule/httpd.py
+hamstercule/hubs.py
+
+COMMIT T045: make the task board prune old tasks
+hamstercule/board.py
+hamstercule/httpd.py
+
+COMMIT T038: R&D loops: INFO.md and README describe the loop instead of plan.md-first
+INFO.md
+README.md
+
+COMMIT T037: R&D loops: ham launch and ham adopt start a loop, ham loop, plan.md-first removed
+hamstercule/adopt.py
+hamstercule/board.py
+hamstercule/cli.py
+hamstercule/discord.py
+hamstercule/httpd.py
+hamstercule/hub.py
+hamstercule/hubs.py
+hamstercule/loop.py
+hamstercule/plan.py
+hamstercule/prompts/board_intake.md
+hamstercule/prompts/plan_architect.md
+hamstercule/prompts/plan_final.md
+hamstercule/prompts/plan_ingest.md
+hamstercule/prompts/plan_sync.md
+hamstercule/templates/config.toml
+tests/fake_agent.py
+tests/test_board.py
+tests/test_team.py
+
+COMMIT T044: make sure all worker agents are always busy as possible
+INFO.md
+hamstercule/hub.py
+tests/test_team.py
+
+COMMIT T036: R&D loops: the five stage prompts and what each stage is handed
+hamstercule/board.py
+hamstercule/loop.py
+hamstercule/prompts/loop_blueprint.md
+hamstercule/prompts/loop_brainstorm.md
+hamstercule/prompts/loop_feedback.md
+hamstercule/prompts/loop_research.md
+hamstercule/prompts/loop_test.md
+tests/test_board_more.py
+
+COMMIT T042: ham task show works for the hub's own tasks (triage, scout, intake, steer)
+hamstercule/cli.py
+
+COMMIT T034: R&D loops: the loop state machine, its three task kinds and one test
+hamstercule/board.py
+hamstercule/hub.py
+hamstercule/loop.py
+hamstercule/templates/config.toml
+hamstercule/ws.py
+tests/test_board_more.py
+
+COMMIT T035: Search arXiv and read papers: ham search --arxiv and ham fetch arxiv:ID
+hamstercule/cli.py
+hamstercule/prompts/_sources.md
+hamstercule/web.py
+
+COMMIT T041: The self-update banner names every uncommitted path whole
+hamstercule/selfupdate.py
+tests/test_compute_cluster.py
+
+COMMIT T020: A board task's prompt carries only what applies to that task
+hamstercule/board.py
+hamstercule/prompts/board_do.md
+hamstercule/prompts/board_frame.md
+hamstercule/prompts/board_intake.md
+hamstercule/prompts/board_research.md
+hamstercule/render.py
+tests/test_handoffs.py
+tests/test_prompts.py
+
+COMMIT T013: Jobs run in the project's container, built on the cluster, for reproducible runs
+deploy/README.md
+deploy/proxmox-cluster-setup.sh
+hamstercule/cli.py
+hamstercule/compute.py
+hamstercule/executor.py
+hamstercule/ws.py
+tests/test_compute_cluster.py
+
+COMMIT T028: Taking .hamstercule out of a commit's tree never fails on the hub's own workspace files
+compute-out/J0aa738d7a21d/probe.log
+hamstercule/gitio.py
+hamstercule/hub.py
+
+COMMIT T026: remove off, round 1 of 6, phase survey, 0 of 150 agent calls. Champion: from ; baseline . Ledger: 0 verified entries. from dashboard
+hamstercule/httpd.py
+
+COMMIT T027: clean up the remote github repo, there are so many branches. allow for the merging +deletion of task branches once the tasks are completely done
+INFO.md
+README.md
+hamstercule/hub.py
+tests/test_team.py
+
+COMMIT T017: Landed work reaches the running hub and executors
+bin/ham
+bin/ham-hook
+deploy/README.md
+hamstercule/cli.py
+hamstercule/compute.py
+hamstercule/executor.py
+hamstercule/httpd.py
+hamstercule/hub.py
+hamstercule/selfupdate.py
+hamstercule/templates/config.toml
+hamstercule/ws.py
+tests/test_compute_cluster.py
+
+COMMIT T025: A worker agent can start copies of itself to work parts of its task at once
+INFO.md
+hamstercule/cli.py
+hamstercule/drive.py
+hamstercule/prompts/board_do.md
+hamstercule/templates/config.toml
+hamstercule/ws.py
+tests/test_agents.py
+
+COMMIT T021: Steer decisions run on a fast model by default
+hamstercule/templates/config.toml
+hamstercule/ws.py
+tests/test_board.py
+
+COMMIT T022: A question or flag from an agent ends its task as handed back, not as a node failure
+hamstercule/node.py
+tests/test_board.py
+
+COMMIT T018: clean up github repo at https://github.com/rodentresearch/hamstercule
+.github/workflows/land-tasks.yml
+INFO.md
+README.md
+hamstercule/hub.py
+tests/test_team.py
+
+COMMIT T019: test_two_light_jobs_overlap_and_status_shows_slots passes again
+tests/test_compute_cluster.py
+
+COMMIT T015: make a dark mode toggle for the dashboard website
+hamstercule/httpd.py
+hamstercule/hubs.py
+tests/test_http.py
+
+COMMIT T007: Tests run inside an agent's task never act on that task's own run
+hamstercule/ws.py
+tests/test_handoffs.py
+tests/test_prompts.py
+tests/test_rounds.py
+
+COMMIT T012: ham compute run works outside a task, through the same queue
+compute-out/Jf63de1400ddb/probe.log
+hamstercule/cli.py
+hamstercule/hub.py
+hamstercule/node.py
+
+COMMIT T010: On a run with a cluster, an agent runs nothing on its own machine
+ONBOARDING.md
+hamstercule/prompts/board_do.md
+hamstercule/prompts/prover.md
+hamstercule/render.py
+tests/test_compute_cluster.py
+
+COMMIT T004: Executors run several light jobs at once
+hamstercule/cli.py
+hamstercule/compute.py
+tests/test_compute_cluster.py
+
+COMMIT T009: INFO.md and `ham task add --help` describe checks and reviews as the code does them
+INFO.md
+hamstercule/cli.py
+
+COMMIT T002: Make the whole test suite pass so it can become the run's check
+tests/run.py
+tests/test_board.py
+tests/test_fix_e.py
+tests/test_provenance.py
+tests/test_team.py
+
+COMMIT T008: plan.md matches the project after the sandbox was removed
+plan.md
+
+COMMIT main brought onto the integration branch
+COMMIT Every agent on a run with a cluster runs and tests its code there
+INFO.md
+ONBOARDING.md
+hamstercule/prompts/_frame.md
+hamstercule/prompts/board_do.md
+hamstercule/render.py
+tests/test_compute_cluster.py
+
+COMMIT T006: `ham` starts and runs on Python 3.11, the minimum the installer accepts
+hamstercule/cli.py
+
+COMMIT Update README.md
+README.md
+
+COMMIT Update README.md
+README.md
+
+COMMIT A short README; the full reference is INFO.md
+INFO.md
+README.md
+deploy/README.md
+deploy/proxmox-cluster-setup.sh
+hamstercule/compute.py
+skills/share/SKILL.md
+
+COMMIT The onboarding file says how a run works now
+INFO.md
+ONBOARDING.md
+
+COMMIT Workers ship and write few tests, each task has its own branch, and the cluster outlives a run
+README.md
+deploy/README.md
+deploy/ham-executor.service
+deploy/proxmox-cluster-setup.sh
+hamstercule/board.py
+hamstercule/cli.py
+hamstercule/compute.py
+hamstercule/executor.py
+hamstercule/hub.py
+hamstercule/node.py
+hamstercule/plan.py
+hamstercule/prompts/board_do.md
+hamstercule/prompts/board_frame.md
+hamstercule/prompts/board_intake.md
+hamstercule/prompts/board_steer.md
+hamstercule/prompts/board_triage.md
+hamstercule/prompts/plan_architect.md
+hamstercule/render.py
+skills/share/SKILL.md
+tests/test_compute_cluster.py
+tests/test_prompts.py
+tests/test_team.py
+
+COMMIT A compute job carries its task's own files folder
+hamstercule/node.py
+tests/test_compute_cluster.py
+
+COMMIT Every idle agent gets a task before a busy one gets a second
+hamstercule/hub.py
+tests/test_board.py
+tests/test_compute_cluster.py
+
+COMMIT Agents write only the essential tests, and run only the ones their change touches
+hamstercule/board.py
+hamstercule/prompts/board_do.md
+hamstercule/prompts/plan_architect.md
+
+COMMIT An invite carries a prompt to paste into one's coding agent
+ONBOARDING.md
+hamstercule/cli.py
+
+COMMIT Joining leaves an installed Claude Code plugin alone instead of failing on it
+hamstercule/cli.py
+
+COMMIT Antigravity's ordinary edits are no longer taken for a loop
+hamstercule/stream.py
+tests/test_stream.py
+
+COMMIT A member's machine sets itself up for the run, from the plan, with no question
+hamstercule/board.py
+hamstercule/cli.py
+hamstercule/hub.py
+hamstercule/node.py
+hamstercule/plan.py
+hamstercule/templates/config.toml
+skills/share/SKILL.md
+tests/test_board.py
+tests/test_prompts.py
+
+COMMIT An --output folder comes back whole, and an output that did not come back is said
+hamstercule/executor.py
+hamstercule/node.py
+tests/test_compute_cluster.py
+
+COMMIT A check stopped with the hub is no verdict: the change is checked again
+hamstercule/board.py
+tests/test_board.py
+
+COMMIT Merge branch 'worktree-agent-ab118da41c139526d'
+COMMIT Hamstercule has no sandbox: every agent is trusted and runs with no permission prompts
+ONBOARDING.md
+README.md
+deploy/README.md
+deploy/ham-agent@.service
+deploy/ham-executor.service
+deploy/ham-hub@.service
+deploy/ham-node@.service
+deploy/ham-up@.service
+deploy/proxmox-cluster-setup.sh
+examples/binpack/README.md
+hamstercule/adopt.py
+hamstercule/board.py
+hamstercule/cli.py
+hamstercule/compute.py
+hamstercule/drive.py
+hamstercule/executor.py
+hamstercule/gate.py
+hamstercule/hub.py
+hamstercule/hubs.py
+hamstercule/node.py
+hamstercule/prompts/guide.md
+hamstercule/service.py
+hamstercule/templates/config.toml
+hamstercule/ws.py
+install.sh
+skills/adopt/SKILL.md
+skills/join/SKILL.md
+skills/run/SKILL.md
+skills/share/SKILL.md
+skills/work/SKILL.md
+tests/test_agents.py
+tests/test_board.py
+tests/test_compute_cluster.py
+tests/test_fix_a.py
+tests/test_fix_c.py
+tests/test_fix_d.py
+tests/test_fix_f.py
+tests/test_prompts.py
+tests/test_rounds.py
+tests/test_security.py
+tests/test_stream.py
+tests/test_team.py
+
+COMMIT Every agent is told the run's machines, and plans are made for many agents at once
+hamstercule/board.py
+hamstercule/compute.py
+hamstercule/hub.py
+hamstercule/prompts/board_frame.md
+hamstercule/prompts/plan_architect.md
+hamstercule/render.py
+tests/test_board.py
+tests/test_prompts.py
+
+COMMIT The status page says what each agent is doing, and what just happened
+hamstercule/httpd.py
+hamstercule/hub.py
+hamstercule/node.py
+hamstercule/templates/config.toml
+hamstercule/ws.py
+
+COMMIT A node writes its own prompt in a new worktree, and reads the run's settings when it starts
+hamstercule/node.py
+
+COMMIT The project lives at rodentresearch/hamstercule
+.claude-plugin/plugin.json
+ONBOARDING.md
+README.md
+deploy/README.md
+deploy/proxmox-cluster-setup.sh
+hamstercule/cli.py
+hamstercule/httpd.py
+install.sh
+skills/share/SKILL.md
+
+COMMIT Say how to let bubblewrap run on Ubuntu 24.04, and drop stale reviewer text
+deploy/README.md
+hamstercule/adopt.py
+hamstercule/cli.py
+hamstercule/drive.py
+
+COMMIT A body the hub answers without reading no longer starts the next request
+hamstercule/httpd.py
+tests/test_fix_a.py
+
+COMMIT The board has no reviews: a change lands on its merge and its check
+README.md
+hamstercule/board.py
+hamstercule/cli.py
+hamstercule/engine.py
+hamstercule/hub.py
+hamstercule/mcp.py
+hamstercule/metrics.py
+hamstercule/node.py
+hamstercule/prompts/board_do.md
+hamstercule/prompts/board_intake.md
+hamstercule/prompts/board_research.md
+hamstercule/prompts/board_review.md
+hamstercule/prompts/board_triage.md
+hamstercule/templates/config.toml
+hamstercule/ws.py
+skills/adopt/SKILL.md
+skills/post/SKILL.md
+skills/work/SKILL.md
+tests/test_board.py
+tests/test_board_more.py
+tests/test_fix_e.py
+tests/test_gate_review.py
+tests/test_handoffs.py
+tests/test_mcp.py
+tests/test_meet.py
+tests/test_progress.py
+tests/test_provenance.py
+tests/test_rounds.py
+tests/test_team.py
+
+COMMIT A change lands on its merge and its check, with no review, by default
+README.md
+hamstercule/board.py
+hamstercule/hub.py
+hamstercule/prompts/plan_sync.md
+hamstercule/templates/config.toml
+hamstercule/ws.py
+skills/post/SKILL.md
+tests/test_board.py
+tests/test_rounds.py
+
+COMMIT A link an agent leaves in its task's own folders stays out of the hand-in
+hamstercule/node.py
+tests/test_security.py
+tests/test_team.py
+
+COMMIT Antigravity 1.5's stream read as it is: each event's fields under its own name
+hamstercule/drive.py
+hamstercule/stream.py
+tests/test_stream.py
+
+COMMIT A node whose agent program is not logged in stops, instead of failing every task
+hamstercule/drive.py
+hamstercule/node.py
+tests/test_agents.py
+
+COMMIT Linked data kept outside the clone reaches a task, and its sandbox
+hamstercule/board.py
+hamstercule/node.py
+tests/test_fix_c.py
+
+COMMIT adopt --link: fill in the template's own link line instead of adding a second one
+hamstercule/adopt.py
+tests/test_agents.py
+
+COMMIT plan.md: M5 commit named
+plan.md
+
+COMMIT Deployment and visibility: executor service, cluster setup, status panels, milestone notices
+deploy/README.md
+deploy/ham-executor.service
+deploy/proxmox-cluster-setup.sh
+hamstercule/board.py
+hamstercule/cli.py
+hamstercule/compute.py
+hamstercule/discord.py
+hamstercule/executor.py
+hamstercule/httpd.py
+hamstercule/hub.py
+hamstercule/hubs.py
+hamstercule/plan.py
+hamstercule/templates/config.toml
+plan.md
+tests/test_board.py
+tests/test_compute_cluster.py
+tests/test_fix_f.py
+
+COMMIT plan.md: M4 commit named
+plan.md
+
+COMMIT Compute cluster: a broker in the hub, `ham executor serve`, `ham compute run`
+README.md
+hamstercule/board.py
+hamstercule/cli.py
+hamstercule/compute.py
+hamstercule/executor.py
+hamstercule/gate.py
+hamstercule/httpd.py
+hamstercule/hub.py
+hamstercule/library.py
+hamstercule/mcp.py
+hamstercule/node.py
+hamstercule/render.py
+hamstercule/templates/config.toml
+hamstercule/ws.py
+plan.md
+tests/test_compute_cluster.py
+
+COMMIT plan.md: M3 commit named
+plan.md
+
+COMMIT plan.md first: `ham launch`, an architect agent, milestones, sync and a final audit
+README.md
+hamstercule/adopt.py
+hamstercule/board.py
+hamstercule/cli.py
+hamstercule/hub.py
+hamstercule/plan.py
+hamstercule/prompts/plan_architect.md
+hamstercule/prompts/plan_final.md
+hamstercule/prompts/plan_ingest.md
+hamstercule/prompts/plan_sync.md
+plan.md
+tests/test_board.py
+
+COMMIT plan.md: M2 commit named
+plan.md
+
+COMMIT No person in the loop: [autonomy] mode = "full" by default
+README.md
+hamstercule/board.py
+hamstercule/cli.py
+hamstercule/engine.py
+hamstercule/httpd.py
+hamstercule/hub.py
+hamstercule/instructions.py
+hamstercule/library.py
+hamstercule/mcp.py
+hamstercule/node.py
+hamstercule/prompts/_frame.md
+hamstercule/prompts/board_frame.md
+hamstercule/prompts/board_steer.md
+hamstercule/render.py
+hamstercule/templates/config.toml
+hamstercule/ws.py
+plan.md
+skills/run/SKILL.md
+skills/work/SKILL.md
+tests/test_board.py
+tests/test_fix_e.py
+tests/test_gate_review.py
+tests/test_prompts.py
+tests/test_provenance.py
+tests/test_rounds.py
+tests/test_team.py
+
+COMMIT Tests: two duplicates removed, eleven pairs that build the same fixture merged
+tests/test_agents.py
+tests/test_fix_a.py
+tests/test_fix_b.py
+tests/test_fix_d.py
+tests/test_fix_e.py
+
+COMMIT Tests: the security tests merged one per behaviour; plan.md: M1 ticked off but for M1.10
+plan.md
+tests/test_security.py
+
+COMMIT Hardening: hub request limits and fenced text from others
+hamstercule/board.py
+hamstercule/cli.py
+hamstercule/gate.py
+hamstercule/httpd.py
+hamstercule/hub.py
+hamstercule/library.py
+hamstercule/mcp.py
+hamstercule/render.py
+hamstercule/templates/config.toml
+hamstercule/ws.py
+tests/test_fix_b.py
+tests/test_fix_e.py
+tests/test_handoffs.py
+tests/test_security.py
+
+COMMIT Agent programs' flags checked against their current source; refusals read; loopback trust
+deploy/README.md
+hamstercule/cli.py
+hamstercule/drive.py
+hamstercule/httpd.py
+hamstercule/hubs.py
+hamstercule/peers.py
+hamstercule/stream.py
+tests/test_agents.py
+tests/test_fix_a.py
+tests/test_security.py
+
+COMMIT Hardening: sandbox levels, GPU devices, per-task caches, keys that renew, single-use invites
+README.md
+hamstercule/adopt.py
+hamstercule/board.py
+hamstercule/cli.py
+hamstercule/drive.py
+hamstercule/gate.py
+hamstercule/httpd.py
+hamstercule/hub.py
+hamstercule/hubs.py
+hamstercule/mcp.py
+hamstercule/node.py
+hamstercule/service.py
+tests/test_fix_b.py
+tests/test_rounds.py
+tests/test_security.py
+
+COMMIT plan.md: the plan for autonomous runs, a plan.md-first loop, hardening and cluster compute
+plan.md
+
+COMMIT Security: checks, the evaluator and sandboxed agents reach less of the hub and the member
+README.md
+hamstercule/adopt.py
+hamstercule/board.py
+hamstercule/cli.py
+hamstercule/drive.py
+hamstercule/gate.py
+hamstercule/hub.py
+hamstercule/node.py
+hamstercule/templates/config.toml
+skills/share/SKILL.md
+tests/test_agents.py
+tests/test_progress.py
+tests/test_rounds.py
+tests/test_security.py
+tests/test_team.py
+
+COMMIT Board: agents' proposals go straight on; approval and quota are opt-in
+README.md
+hamstercule/board.py
+hamstercule/hub.py
+hamstercule/templates/config.toml
+hamstercule/ws.py
+skills/post/SKILL.md
+skills/share/SKILL.md
+tests/test_board.py
+tests/test_fix_e.py
+
+COMMIT Board: an orchestrator agent decides what would wait for a person
+README.md
+hamstercule/board.py
+hamstercule/hub.py
+hamstercule/prompts/board_do.md
+hamstercule/prompts/board_frame.md
+hamstercule/prompts/board_intake.md
+hamstercule/prompts/board_research.md
+hamstercule/prompts/board_steer.md
+hamstercule/prompts/guide.md
+hamstercule/render.py
+hamstercule/templates/config.toml
+hamstercule/ws.py
+skills/inbox/SKILL.md
+skills/post/SKILL.md
+skills/share/SKILL.md
+skills/work/SKILL.md
+tests/fake_agent.py
+tests/test_board.py
+tests/test_fix_e.py
+
+COMMIT Merge pull request #5 from justanotherinternetguy/remove-reports
+COMMIT Remove the research reports and rehearsal records
+reports/Divergent multi agent orchestration.md
+reports/Frontier agent orchestration 2026.md
+reports/Hamstercule orchestration architecture.html
+reports/Hamstercule orchestration architecture.pdf
+reports/Multi agent collaboration layers.md
+reports/Multi agent onboarding and auth.md
+reports/comparison-2026-11-28-controls/README.md
+reports/comparison-2026-11-28-controls/analyze.py
+reports/comparison-2026-11-28-controls/problem.md
+reports/comparison-2026-11-28-controls/setup.sh
+reports/comparison-2026-11-28-controls/tsp1000-stopped-at-half.txt
+reports/comparison-2026-11-28-controls/tsp200-pilot.txt
+reports/rehearsal-2026-11-27-one-table/raw-after-fixes/agent-alice.log
+reports/rehearsal-2026-11-27-one-table/raw-after-fixes/agent-bob.log
+reports/rehearsal-2026-11-27-one-table/raw-after-fixes/agent-carol.log
+reports/rehearsal-2026-11-27-one-table/raw-after-fixes/audit.v1.json
+reports/rehearsal-2026-11-27-one-table/raw-after-fixes/hub.log
+reports/rehearsal-2026-11-27-one-table/raw-after-fixes/panel.json
+reports/rehearsal-2026-11-27-one-table/raw-after-fixes/report.md
+reports/rehearsal-2026-11-27-one-table/raw/T001-answer.md
+reports/rehearsal-2026-11-27-one-table/raw/advisor.json
+reports/rehearsal-2026-11-27-one-table/raw/agent-alice.log
+reports/rehearsal-2026-11-27-one-table/raw/agent-bob.log
+reports/rehearsal-2026-11-27-one-table/raw/agent-carol.log
+reports/rehearsal-2026-11-27-one-table/raw/analyze.py
+reports/rehearsal-2026-11-27-one-table/raw/comparison.json
+reports/rehearsal-2026-11-27-one-table/raw/config.toml
+reports/rehearsal-2026-11-27-one-table/raw/events.txt
+reports/rehearsal-2026-11-27-one-table/raw/final-report.md
+reports/rehearsal-2026-11-27-one-table/raw/hub.log
+reports/rehearsal-2026-11-27-one-table/raw/panel.json
+reports/rehearsal-2026-11-27-one-table/raw/tasks.txt
+reports/rehearsal-2026-11-27-one-table/raw/timeline.log
+reports/rehearsal-2026-11-27-one-table/run-log.md
+reports/rehearsal-2026-11-27-two-rounds/raw/T001-review-of-planted-answer.json
+reports/rehearsal-2026-11-27-two-rounds/raw/T002-review-of-planted-change.json
+reports/rehearsal-2026-11-27-two-rounds/raw/T005-last-answer.md
+reports/rehearsal-2026-11-27-two-rounds/raw/T005-review.1.json
+reports/rehearsal-2026-11-27-two-rounds/raw/T005-review.2.json
+reports/rehearsal-2026-11-27-two-rounds/raw/T005-review.3.json
+reports/rehearsal-2026-11-27-two-rounds/raw/T005-review.4.json
+reports/rehearsal-2026-11-27-two-rounds/raw/T005-review.5.json
+reports/rehearsal-2026-11-27-two-rounds/raw/agent-alice.log
+reports/rehearsal-2026-11-27-two-rounds/raw/agent-bob.log
+reports/rehearsal-2026-11-27-two-rounds/raw/agent-carol.log
+reports/rehearsal-2026-11-27-two-rounds/raw/final-report.md
+reports/rehearsal-2026-11-27-two-rounds/raw/hub.log
+reports/rehearsal-2026-11-27-two-rounds/raw/notes.log
+reports/rehearsal-2026-11-27-two-rounds/raw/one-machine-ham-up.log
+reports/rehearsal-2026-11-27-two-rounds/run-log.md
+reports/rehearsal-2026-11-28-divergence/raw/agent-logs/F.audit.1.json
+reports/rehearsal-2026-11-28-divergence/raw/agent-logs/F.compare.1.json
+reports/rehearsal-2026-11-28-divergence/raw/agent-logs/F.write.1.json
+reports/rehearsal-2026-11-28-divergence/raw/agent-logs/R001.advise.1.json
+reports/rehearsal-2026-11-28-divergence/raw/agent-logs/R001.audit.1.json
+reports/rehearsal-2026-11-28-divergence/raw/agent-logs/R001.brief.P1.1.json
+reports/rehearsal-2026-11-28-divergence/raw/agent-logs/R001.brief.P2.1.json
+reports/rehearsal-2026-11-28-divergence/raw/agent-logs/R001.lverify.A1.1.json
+reports/rehearsal-2026-11-28-divergence/raw/agent-logs/R001.lverify.A2.1.json
+reports/rehearsal-2026-11-28-divergence/raw/agent-logs/R001.panel.1.json
+reports/rehearsal-2026-11-28-divergence/raw/agent-logs/R001.plan.1.json
+reports/rehearsal-2026-11-28-divergence/raw/agent-logs/R001.prove.P1.1.json
+reports/rehearsal-2026-11-28-divergence/raw/agent-logs/R001.prove.P2.1.json
+reports/rehearsal-2026-11-28-divergence/raw/agent-logs/R001.survey.L001.1.json
+reports/rehearsal-2026-11-28-divergence/raw/agent-logs/R001.verify.P1.1.json
+reports/rehearsal-2026-11-28-divergence/raw/agent-logs/R001.verify.P2.1.json
+reports/rehearsal-2026-11-28-divergence/raw/agent-logs/R002.advise.1.json
+reports/rehearsal-2026-11-28-divergence/raw/agent-logs/R002.audit.1.json
+reports/rehearsal-2026-11-28-divergence/raw/agent-logs/R002.brief.P1.1.json
+reports/rehearsal-2026-11-28-divergence/raw/agent-logs/R002.brief.P2.1.json
+reports/rehearsal-2026-11-28-divergence/raw/agent-logs/R002.lverify.A1.1.json
+reports/rehearsal-2026-11-28-divergence/raw/agent-logs/R002.lverify.A2.1.json
+reports/rehearsal-2026-11-28-divergence/raw/agent-logs/R002.panel.1.json
+reports/rehearsal-2026-11-28-divergence/raw/agent-logs/R002.plan.1.json
+reports/rehearsal-2026-11-28-divergence/raw/agent-logs/R002.prove.P1.1.json
+reports/rehearsal-2026-11-28-divergence/raw/agent-logs/R002.prove.P2.1.json
+reports/rehearsal-2026-11-28-divergence/raw/agent-logs/R002.verify.P1.1.json
+reports/rehearsal-2026-11-28-divergence/raw/agent-logs/R002.verify.P2.1.json
+reports/rehearsal-2026-11-28-divergence/raw/config.toml
+reports/rehearsal-2026-11-28-divergence/raw/events.jsonl
+reports/rehearsal-2026-11-28-divergence/raw/final/comparison.json
+reports/rehearsal-2026-11-28-divergence/raw/final/report.md
+reports/rehearsal-2026-11-28-divergence/raw/final/rescore.R001-P1.json
+reports/rehearsal-2026-11-28-divergence/raw/final/rescore.R001-P2.json
+reports/rehearsal-2026-11-28-divergence/raw/ham-up.log
+reports/rehearsal-2026-11-28-divergence/raw/ledger.jsonl
+reports/rehearsal-2026-11-28-divergence/raw/metrics.txt
+reports/rehearsal-2026-11-28-divergence/raw/prompts/F.compare.md
+reports/rehearsal-2026-11-28-divergence/raw/prompts/R002.brief.P2.md
+reports/rehearsal-2026-11-28-divergence/raw/prompts/R002.plan.md
+reports/rehearsal-2026-11-28-divergence/raw/prompts/R002.prove.P1.md
+reports/rehearsal-2026-11-28-divergence/raw/prompts/R002.prove.P2.md
+reports/rehearsal-2026-11-28-divergence/raw/record.jsonl
+reports/rehearsal-2026-11-28-divergence/raw/rounds/R001/P1/briefing.md
+reports/rehearsal-2026-11-28-divergence/raw/rounds/R001/P1/claim.json
+reports/rehearsal-2026-11-28-divergence/raw/rounds/R001/P1/draft.md
+reports/rehearsal-2026-11-28-divergence/raw/rounds/R001/P1/verdict.solo.json
+reports/rehearsal-2026-11-28-divergence/raw/rounds/R001/P2/briefing.md
+reports/rehearsal-2026-11-28-divergence/raw/rounds/R001/P2/claim.json
+reports/rehearsal-2026-11-28-divergence/raw/rounds/R001/P2/draft.md
+reports/rehearsal-2026-11-28-divergence/raw/rounds/R001/P2/verdict.solo.json
+reports/rehearsal-2026-11-28-divergence/raw/rounds/R001/advisor.json
+reports/rehearsal-2026-11-28-divergence/raw/rounds/R001/digest.md
+reports/rehearsal-2026-11-28-divergence/raw/rounds/R001/panel.json
+reports/rehearsal-2026-11-28-divergence/raw/rounds/R001/plan.json
+reports/rehearsal-2026-11-28-divergence/raw/rounds/R001/slots.json
+reports/rehearsal-2026-11-28-divergence/raw/rounds/R002/P1/briefing.md
+reports/rehearsal-2026-11-28-divergence/raw/rounds/R002/P1/claim.json
+reports/rehearsal-2026-11-28-divergence/raw/rounds/R002/P1/draft.md
+reports/rehearsal-2026-11-28-divergence/raw/rounds/R002/P1/verdict.solo.json
+reports/rehearsal-2026-11-28-divergence/raw/rounds/R002/P2/briefing.md
+reports/rehearsal-2026-11-28-divergence/raw/rounds/R002/P2/claim.json
+reports/rehearsal-2026-11-28-divergence/raw/rounds/R002/P2/draft.md
+reports/rehearsal-2026-11-28-divergence/raw/rounds/R002/P2/verdict.solo.json
+reports/rehearsal-2026-11-28-divergence/raw/rounds/R002/advisor.json
+reports/rehearsal-2026-11-28-divergence/raw/rounds/R002/digest.md
+reports/rehearsal-2026-11-28-divergence/raw/rounds/R002/panel.json
+reports/rehearsal-2026-11-28-divergence/raw/rounds/R002/plan.json
+reports/rehearsal-2026-11-28-divergence/raw/rounds/R002/slots.json
+reports/rehearsal-2026-11-28-divergence/raw/standing/log.json
+reports/rehearsal-2026-11-28-divergence/raw/standing/prover.md
+reports/rehearsal-2026-11-28-divergence/raw/standing/summarizer.md
+reports/rehearsal-2026-11-28-divergence/raw/standing/verifier.md
+reports/rehearsal-2026-11-28-divergence/run-log.md
+research_notes/Divergent multi agent orchestration/ai_research_systems.md
+research_notes/Divergent multi agent orchestration/evolutionary_quality_diversity.md
+research_notes/Divergent multi agent orchestration/llm_group_creativity.md
+research_notes/Divergent multi agent orchestration/long_horizon_orchestration.md
+research_notes/Frontier agent orchestration 2026/adaptive_orchestration.md
+research_notes/Frontier agent orchestration 2026/communication_and_context.md
+research_notes/Frontier agent orchestration 2026/memory_and_experience.md
+research_notes/Frontier agent orchestration 2026/products_and_conflict_avoidance.md
+research_notes/Frontier agent orchestration 2026/verification_and_rnd_loops.md
+research_notes/Multi agent collaboration layers/coding_agent_fleets_and_products.md
+research_notes/Multi agent collaboration layers/evidence_and_failure_modes.md
+research_notes/Multi agent collaboration layers/frameworks_and_durable_execution.md
+research_notes/Multi agent collaboration layers/protocols_and_trust.md
+research_notes/Multi agent collaboration layers/shared_state_and_memory.md
+research_notes/Multi agent onboarding and auth/agent_platforms.md
+research_notes/Multi agent onboarding and auth/agent_protocols.md
+research_notes/Multi agent onboarding and auth/delegated_identity.md
+research_notes/Multi agent onboarding and auth/runner_node_enrollment.md
+research_notes/Multi agent onboarding and auth/self_review_identity.md
+
+COMMIT Merge pull request #4 from justanotherinternetguy/review-fixes
+COMMIT The hub keeps one Project overview: an intake's own entry of that name points to the hub's
+hamstercule/board.py
+tests/test_fix_e.py
+
+COMMIT Intake prompt: the overview is already its own library entry, so the agent does not add another
+hamstercule/prompts/board_intake.md
+
+COMMIT Any agent doing a board task may flag its check, not only a worker; a task id given to ham read says where tasks are
+hamstercule/hub.py
+hamstercule/library.py
+tests/test_board_more.py
+
+COMMIT ham task list and add work inside the sandbox: read the board copy the node unpacked instead of fetching
+hamstercule/cli.py
+tests/test_fix_f.py
+
+COMMIT An intake may put no tasks on the board while open tasks already cover the project
+hamstercule/board.py
+hamstercule/prompts/board_intake.md
+tests/test_fix_e.py
+
+COMMIT ham up no longer prints the Tailscale header note: its hub is for this machine only
+hamstercule/cli.py
+hamstercule/httpd.py
+
+COMMIT Docs name HAM_PASSWORD rather than --password
+deploy/README.md
+hamstercule/prompts/guide.md
+skills/join/SKILL.md
+
+COMMIT One round.link helper for nodes and the board; cli passes run_setup and trust_headers directly
+hamstercule/board.py
+hamstercule/cli.py
+hamstercule/node.py
+
+COMMIT Merge branch 'worktree-agent-a935fadb1a6f09270' into review-fixes
+COMMIT Notes from members are fenced; attachments stream to disk; metrics uses board.quota; team skills renamed only in front matter
+hamstercule/board.py
+hamstercule/httpd.py
+hamstercule/integrations.py
+hamstercule/messages.py
+hamstercule/metrics.py
+
+COMMIT Merge branch 'fix-e' into review-fixes
+COMMIT Regression tests for the board, prompts, library, messages and skills fixes
+tests/test_fix_e.py
+
+COMMIT Prompts and skills say what the code does: findings, build checks, verdict shapes, review defaults, flags
+hamstercule/prompts/board_do.md
+hamstercule/prompts/board_review.md
+hamstercule/prompts/board_scout.md
+hamstercule/prompts/board_triage.md
+hamstercule/prompts/guide.md
+hamstercule/prompts/planner.md
+hamstercule/prompts/prover.md
+hamstercule/prompts/verifier.md
+skills/inbox/SKILL.md
+skills/join/SKILL.md
+skills/post/SKILL.md
+skills/share/SKILL.md
+skills/work/SKILL.md
+
+COMMIT Library, messages, skills: provenance kept, owners of any name, atomic writes
+hamstercule/library.py
+hamstercule/messages.py
+hamstercule/skills.py
+
+COMMIT Board: merge queue checks every accepted change's check, proposals are type-checked, one bad item never stops the step
+hamstercule/board.py
+tests/test_board.py
+tests/test_board_more.py
+
+COMMIT Prompts keep a rule's polarity and their fences: Must not stays a prohibition, fill substitutes once
+hamstercule/render.py
+
+COMMIT Sandbox, node and driver hardening: hidden /run and homes, own pid namespace, host-only node state, safe sends
+hamstercule/adopt.py
+hamstercule/drive.py
+hamstercule/node.py
+hamstercule/stream.py
+tests/test_agents.py
+tests/test_fix_c.py
+tests/test_stream.py
+
+COMMIT Config template: max_expiries says what the code does
+hamstercule/templates/config.toml

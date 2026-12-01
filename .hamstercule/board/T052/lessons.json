@@ -1,0 +1,14 @@
+[
+  {
+    "title": "Compute executor sandboxes have no .git directory",
+    "sentence": "Make scripts run via `ham compute run` fall back to filesystem walking when `git` exits 128.",
+    "content": "Executors unpack a tarball of tracked files rather than a full git clone, so `git ls-files` and `git log` fail with status 128 inside `ham compute run` jobs.",
+    "pitfall": true
+  },
+  {
+    "title": "Pure AST PageRank misses entry-point modules like cli.py and httpd.py",
+    "sentence": "Blend AST reference PageRank with recent git churn (and file size) when ranking modules for navigation.",
+    "content": "Measured on hamstercule, entry points (`cli.py`, `httpd.py`) have high out-degree and near-zero in-degree so pure PageRank omits them from the top 15 despite being the #1 and #3 most-edited modules across board tasks.",
+    "pitfall": false
+  }
+]

@@ -808,12 +808,18 @@
    "auto": true
   },
   "T052": {
-   "state": "open",
+   "state": "completed",
    "attempt": 1,
    "why": [],
    "reviews": [],
    "approved": "d6370c1ce3e00475",
-   "auto": true
+   "auto": true,
+   "sub": "45fe5e1380871544be542a904d374d7815f42835",
+   "base": "6cad19a5a8b8d698872cace284be976a4db5059c",
+   "by": "agy-laptop-d7271a4f",
+   "done": 1796145670,
+   "finding": "K035",
+   "absorbed": true
   },
   "T053": {
    "state": "open",
@@ -821,6 +827,14 @@
    "why": [],
    "reviews": [],
    "approved": "53978d8fc9022b4b",
+   "auto": true
+  },
+  "T054": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "03558074de72c77a",
    "auto": true
   }
  },
@@ -850,40 +864,6 @@
    ],
    "prefixes": [
     ".hamstercule/board/T051/files/"
-   ],
-   "code": false,
-   "minutes": 30,
-   "lessons": [
-    "K010",
-    "K018",
-    "K013"
-   ],
-   "self_check": false
-  },
-  "T052.do": {
-   "state": "leased",
-   "attempt": 1,
-   "try": 1,
-   "for": 1,
-   "item": "T052",
-   "node": "agy-laptop-d7271a4f",
-   "lease": "8f8eb56f",
-   "until": 1796148570,
-   "expiries": 0,
-   "base": "6cad19a5a8b8d698872cace284be976a4db5059c",
-   "sub": null,
-   "opened": 1796144970,
-   "errors": [],
-   "last_node": null,
-   "role": "worker",
-   "cap": "research",
-   "judges": [],
-   "files": [
-    ".hamstercule/board/T052/report.md",
-    ".hamstercule/board/T052/lessons.json"
-   ],
-   "prefixes": [
-    ".hamstercule/board/T052/files/"
    ],
    "code": false,
    "minutes": 30,
@@ -926,6 +906,32 @@
     "K018",
     "K013"
    ],
+   "self_check": false
+  },
+  "T054.do": {
+   "state": "leased",
+   "attempt": 1,
+   "try": 1,
+   "for": 1,
+   "item": "T054",
+   "node": "agy-laptop-d7271a4f",
+   "lease": "24504e45",
+   "until": 1796149270,
+   "expiries": 0,
+   "base": "c5798a0911192b58f69a9871456dafe53b4f94f1",
+   "sub": null,
+   "opened": 1796145670,
+   "errors": [],
+   "last_node": null,
+   "role": "architect",
+   "cap": "plan",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T054/blueprint.json"
+   ],
+   "prefixes": [],
+   "code": false,
+   "minutes": 30,
    "self_check": false
   }
  },
@@ -992,9 +998,9 @@
       "tests/test_codemap.py"
      ]
     },
-    "stage": "research",
+    "stage": "blueprint",
     "research": "T052",
-    "blueprint": null,
+    "blueprint": "T054",
     "builds": [],
     "test": null,
     "verdict": null

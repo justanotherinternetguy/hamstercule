@@ -1,0 +1,28 @@
+{
+ "id": "K035",
+ "kind": "finding",
+ "title": "Loop 1 codemap: research",
+ "summary": "Answer to T052. Build a **factual, zero-instruction, tiered compact code map** (`hamstercule/codemap.py`, stdlib only) generated **per task from the checked-out worktree** inside `instructions.write(wt, ws)`, capped at **6,000 characters** (~70–80 lines) within `instructions.BUDGET = 12_000` so trusted ledger, library, and skill entries always have headroom. Each non-test Python module gets one line with its path, line count, and sanitized first-sentence docstring, ordered by a blend of **AST import/reference PageRank, recent git churn, and file size**; remaining budget is filled round-robin a",
+ "tags": [
+  "answer"
+ ],
+ "links": [
+  "T052"
+ ],
+ "by": "agy-laptop-d7271a4f",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796145670,
+ "status": "open",
+ "chars": 34976,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "agy-laptop-d7271a4f",
+  "owner": "justanotherinternetguy@github",
+  "agent": "agy",
+  "family": "gemini",
+  "task": "T052.do",
+  "commit": "c5798a0911192b58f69a9871456dafe53b4f94f1"
+ },
+ "attachments": []
+}

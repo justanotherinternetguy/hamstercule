@@ -1,0 +1,29 @@
+{
+ "id": "K037",
+ "kind": "lesson",
+ "title": "Pure AST PageRank misses entry-point modules like cli.py and httpd.py",
+ "summary": "Blend AST reference PageRank with recent git churn (and file size) when ranking modules for navigation.",
+ "tags": [],
+ "links": [
+  "T052.do"
+ ],
+ "by": "agy-laptop-d7271a4f",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796145670,
+ "status": "open",
+ "chars": 217,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "agy-laptop-d7271a4f",
+  "owner": "justanotherinternetguy@github",
+  "agent": "agy",
+  "family": "gemini",
+  "task": "T052.do",
+  "commit": "c5798a0911192b58f69a9871456dafe53b4f94f1"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

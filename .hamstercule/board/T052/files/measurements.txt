@@ -1,0 +1,111 @@
+Jc73e5fac2657: placed on pve2-cpu
+=== 1. REPOSITORY PROFILE ===
+Tracked files total: 115
+Python files total: 61 (35 non-test, 26 test)
+Python lines total: 32780 (21187 non-test, 11593 test), 1839991 chars
+Non-test modules with docstrings: 34/35
+Non-test top-level defs/classes: 756 total (636 public)
+INFO.md: 107350 bytes, 1305 lines, 20 H1/H2 headings
+
+=== 2. TIMING (pure stdlib) ===
+AST parse all 61 .py files: 313.5 ms
+Graph build + 30-iter PageRank: 4.7 ms
+git log -n100 churn: 1.2 ms
+INFO.md heading scan: 0.6 ms
+Total (without git log): 318.8 ms
+Total (with git log): 320.0 ms
+
+=== 3. TOP 15 MODULES: PAGERANK vs GIT CHURN (last 100 commits) ===
+Rank PageRank top                        PR | Churn top                      Commits
+1    hamstercule/ws.py               0.1554 | hamstercule/cli.py                  29
+2    hamstercule/library.py          0.0822 | hamstercule/board.py                28
+3    hamstercule/board.py            0.0677 | hamstercule/hub.py                  26
+4    hamstercule/hub.py              0.0674 | hamstercule/node.py                 19
+5    hamstercule/compute.py          0.0654 | hamstercule/httpd.py                18
+6    hamstercule/discord.py          0.0646 | hamstercule/ws.py                   15
+7    hamstercule/messages.py         0.0562 | hamstercule/render.py               10
+8    hamstercule/node.py             0.0520 | hamstercule/compute.py               9
+9    hamstercule/render.py           0.0300 | hamstercule/drive.py                 9
+10   hamstercule/loop.py             0.0278 | hamstercule/adopt.py                 8
+11   hamstercule/engine.py           0.0277 | hamstercule/executor.py              7
+12   hamstercule/drive.py            0.0273 | hamstercule/hubs.py                  7
+13   hamstercule/selfupdate.py       0.0244 | hamstercule/gate.py                  5
+14   hamstercule/instructions.py     0.0236 | hamstercule/library.py               5
+15   hamstercule/stream.py           0.0221 | hamstercule/mcp.py                   5
+
+=== 4. FORMAT SIZE & COVERAGE COMPARISON ===
+Format C (all 35 non-test modules + 1-sentence docstring, no symbols): 4313 chars
+INFO.md H2 TOC line alone: 524 chars (19 sections)
+
+Budget  3000 chars | Format A (all 35 mods + top-0 syms/mod + tests + INFO TOC):  4992 chars, 100.0% prod-file cov | Format B (Aider skeleton):  2952 chars, 25/35 mods,  81 syms,  93.2% hist-task cov
+Budget  4000 chars | Format A (all 35 mods + top-0 syms/mod + tests + INFO TOC):  4992 chars, 100.0% prod-file cov | Format B (Aider skeleton):  3989 chars, 27/35 mods, 113 syms,  93.2% hist-task cov
+Budget  5000 chars | Format A (all 35 mods + top-0 syms/mod + tests + INFO TOC):  4992 chars, 100.0% prod-file cov | Format B (Aider skeleton):  4994 chars, 27/35 mods, 144 syms,  93.2% hist-task cov
+Budget  6000 chars | Format A (all 35 mods + top-0 syms/mod + tests + INFO TOC):  5652 chars, 100.0% prod-file cov | Format B (Aider skeleton):  5974 chars, 27/35 mods, 174 syms,  93.2% hist-task cov
+Budget  8000 chars | Format A (all 35 mods + top-5 syms/mod + tests + INFO TOC):  7883 chars, 100.0% prod-file cov | Format B (Aider skeleton):  7991 chars, 29/35 mods, 237 syms,  94.9% hist-task cov
+Budget 12000 chars | Format A (all 35 mods + top-17 syms/mod + tests + INFO TOC): 11897 chars, 100.0% prod-file cov | Format B (Aider skeleton): 11995 chars, 31/35 mods, 351 syms,  98.3% hist-task cov
+
+=== 5. SAMPLE FORMAT A AT 6,000-CHAR BUDGET (hybrid rank) ===
+(length=5652 chars, lines=44, max_syms_per_mod=0)
+## Code map (generated from this commit)
+
+### Python modules (path, lines, summary; top symbols with line numbers)
+- `hamstercule/ws.py` (518L) — Workspace: the on-disk state every agent shares (.hamstercule/ in the target repository).
+- `hamstercule/board.py` (2287L) — The task board: work anyone can post, any qualified node can take, and nothing lands unchecked.
+- `hamstercule/hub.py` (2353L) — The hub: the single authority of a shared run.
+- `hamstercule/node.py` (1615L) — A node: one person's agent taking part in a shared run.
+- `hamstercule/cli.py` (2432L) — ham: command-line surface of the Hamstercule harness.
+- `hamstercule/library.py` (721L) — The library: what the run knows that is not yet verified, and where long material lives.
+- `hamstercule/compute.py` (597L) — The compute broker: jobs that need hardware the machine running a task does not have (a GPU, a fast CPU) go t…
+- `hamstercule/httpd.py` (1173L) — The hub's HTTP front door: envelopes from nodes, MCP for agents without a clone, and a status page.
+- `hamstercule/discord.py` (322L) — Posting what happens in a run to a Discord channel, through a webhook only the hub knows.
+- `hamstercule/render.py` (919L) — Everything the harness writes for agents and humans to read: prompts, digests, record and ledger views.
+- `hamstercule/messages.py` (165L) — Notes attached to a thread: one append-only JSONL file per thread under messages/.
+- `hamstercule/drive.py` (812L) — Headless agents: one task, one agent process (Claude Code, Codex, Antigravity, Gemini CLI, OpenCode or a comm…
+- `hamstercule/executor.py` (443L) — `ham executor serve`: a machine that runs the compute jobs a hub places on it (compute.py).
+- `hamstercule/loop.py` (462L) — Repeating R&D tracks, advanced by the board without running work on the hub.
+- `hamstercule/stream.py` (326L) — What a running agent is doing, read from its program's JSON lines while it works.
+- `hamstercule/engine.py` (1686L) — The round state machine.
+- `hamstercule/adopt.py` (268L) — Adding a run to a project that already exists, so that it starts working at once.
+- `hamstercule/hubs.py` (494L) — Several runs on one machine: each project its own hub, its own port and its own path under one `tailscale ser…
+- `hamstercule/selfupdate.py` (406L) — Landed work reaches the running hub and its executors, on a run whose project is Hamstercule itself.
+- `hamstercule/instructions.py` (220L) — AGENTS.md: the one instructions file the harness writes, into each task's worktree, for every agent program.
+- `hamstercule/gate.py` (247L) — The gate: the harness, not an agent, runs the frozen evaluator and decides what a candidate scores.
+- `hamstercule/skills.py` (308L) — Skills that agents on a run write for one another, and the person who lets them in.
+- `hamstercule/metrics.py` (202L) — What a run can say about itself: how often leases lapse, work comes back, reviewers disagree, and checks of o…
+- `hamstercule/mcp.py` (592L) — The hub as an MCP server: any agent that speaks the Model Context Protocol can take part with a URL and a tok…
+- `hamstercule/service.py` (261L) — A joined clone's standing agent in the background, kept running by what this machine has: a systemd user serv…
+- `hamstercule/web.py` (465L) — Searching the web and reading pages, for agents whose own program has no tool for it.
+- `hamstercule/gitio.py` (124L) — Git plumbing shared by the hub, the nodes and the workflows.
+- `hamstercule/tailscale.py` (229L) — Sharing the hub's machine on Tailscale from `ham`, through Tailscale's API: `ham hub invite` shares it with t…
+- `hamstercule/integrations.py` (247L) — Putting Hamstercule's skills and its notes hook where each agent program looks for them.
+- `hamstercule/sources.py` (149L) — Reading what web search reads poorly: posts on X, threads on Hacker News and Reddit, YouTube transcripts and…
+- `hamstercule/peers.py` (99L) — Who is at the other end of a connection to this machine's loopback: whether a request a hub got really came t…
+- `examples/noisy-metric/cv_score.py` (24L) — Evaluator for out-of-fold class scores: python3 tools/cv_score.py <scores.npy> <scores.npy> is an (n_rows, n_…
+- `examples/binpack/tools/score.py` (17L) — Evaluator: python3 tools/score.py <packing.json>.
+- `hamstercule/__main__.py` (3L)
+- `hamstercule/__init__.py` (1L) — Hamstercule: a collaboration layer for agents of different owners, with prove-verify rounds after Cogentic (C…
+
+### Tests
+- `fake_agent.py` (244L), `load.py` (251L), `run.py` (81L), `test_agents.py` (1351L), `test_board.py` (1252L), `test_board_more.py` (447L), `test_compute_cluster.py` (438L), `test_fix_a.py` (468L), `test_fix_b.py` (358L), `test_fix_c.py` (308L), `test_fix_d.py` (332L), `test_fix_e.py` (564L), `test_fix_f.py` (472L), `test_gate_review.py` (234L), `test_handoffs.py` (318L), `test_http.py` (125L), `test_mcp.py` (194L), `test_meet.py` (240L), `test_progress.py` (263L), `test_prompts.py` (99L), `test_provenance.py` (184L), `test_rounds.py` (898L), `test_security.py` (292L), `test_skills.py` (288L), `test_stream.py` (518L), `test_team.py` (1374L)
+
+### INFO.md sections (line numbers)
+- Install (:37); Use (:83); Shared runs (:139); R&D loops (:312); The task board (:371); The library: shared memory (:591); Skills agents write, and the instructions file (:666); Several projects on one machine (:710); Following a run on Discord (:731); Outside sources: arXiv, X, Hacker News, Reddit, YouTube (:754); Any coding agent (:786); Agents without the client: MCP (:893); Rounds (:923); State on disk (:1097); A compute cluster (:1137); How many agents (:1194); Measuring a run (:1219); Limits (:1240); Tests (:1284)
+
+=== 6. HISTORICAL TASK COVERAGE STATS (T001..T049) ===
+Tasks found in git log (Tnnn: ...): 31
+Top 15 most-edited files across Tnnn tasks:
+  10 tasks: hamstercule/cli.py
+   8 tasks: hamstercule/hub.py
+   7 tasks: hamstercule/httpd.py
+   6 tasks: INFO.md
+   6 tasks: hamstercule/ws.py
+   6 tasks: tests/test_compute_cluster.py
+   5 tasks: hamstercule/board.py
+   5 tasks: hamstercule/templates/config.toml
+   5 tasks: tests/test_team.py
+   4 tasks: tests/test_board.py
+   3 tasks: hamstercule/hubs.py
+   3 tasks: README.md
+   3 tasks: hamstercule/loop.py
+   3 tasks: hamstercule/prompts/board_do.md
+   3 tasks: hamstercule/compute.py
