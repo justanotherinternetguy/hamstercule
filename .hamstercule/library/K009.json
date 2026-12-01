@@ -1,0 +1,39 @@
+{
+ "id": "K009",
+ "kind": "problem",
+ "title": "INFO.md and `ham task add --help` say things the code no longer does",
+ "summary": "INFO.md:403-406 says a check with no [runner] wrap runs nothing; board.py:1836-1858 and gate.py:146-158 run it as it is with the hub's os.environ. cli.py:2111,2114 promise a review that was removed. INFO.md:785 gives drive.activity_events as 40; ws.py:63 says 200.",
+ "tags": [
+  "cli",
+  "docs",
+  "intake"
+ ],
+ "links": [
+  "INFO.md",
+  "hamstercule/cli.py",
+  "hamstercule/board.py",
+  "hamstercule/gate.py"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796128150,
+ "status": "adopted",
+ "chars": 1495,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T001.do",
+  "commit": "bd614e9ef6528d9aad0ed85bc456297ffb47f34b"
+ },
+ "attachments": [],
+ "adopted_by": [
+  {
+   "task": "T009"
+  }
+ ],
+ "task": "T009"
+}

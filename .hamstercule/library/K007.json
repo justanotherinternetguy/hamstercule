@@ -1,0 +1,31 @@
+{
+ "id": "K007",
+ "kind": "note",
+ "title": "What plan.md leaves to a person, and the plan's non-goals",
+ "summary": "M5.4 (live cluster smoke test) is for a person on the hub machine; M1.10 (macOS sandbox) is moot after 56bd294; non-goals: splitting cli.py/board.py/hub.py, chat between agents, new dependencies.",
+ "tags": [
+  "intake",
+  "plan",
+  "scope"
+ ],
+ "links": [
+  "plan.md",
+  "deploy/README.md"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796128150,
+ "status": "open",
+ "chars": 322,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T001.do",
+  "commit": "bd614e9ef6528d9aad0ed85bc456297ffb47f34b"
+ },
+ "attachments": []
+}

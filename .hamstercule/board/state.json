@@ -2,12 +2,20 @@
  "version": 1,
  "items": {
   "T001": {
-   "state": "open",
+   "state": "completed",
    "attempt": 1,
    "why": [],
    "reviews": [],
    "approved": "d90b76372265dba8",
-   "auto": true
+   "auto": true,
+   "done": 1796128150,
+   "by": "claude-laptop-3dcff640",
+   "made": [
+    "T006",
+    "T007",
+    "T008",
+    "T009"
+   ]
   },
   "T002": {
    "state": "open",
@@ -43,36 +51,38 @@
    "done": 1796128096,
    "by": "codex-laptop-7104f128",
    "made": []
+  },
+  "T006": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "34bdf48e23aa30f5"
+  },
+  "T007": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "1e9ef69ded49b717"
+  },
+  "T008": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "21c3b821d57a08cc"
+  },
+  "T009": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "e36a55ed86b0387e"
   }
  },
  "blocked": "",
  "tasks": {
-  "T001.do": {
-   "state": "leased",
-   "attempt": 1,
-   "try": 1,
-   "for": 1,
-   "item": "T001",
-   "node": "claude-laptop-3dcff640",
-   "lease": "b3da81c6",
-   "until": 1796133186,
-   "expiries": 0,
-   "base": "4abc1d49a2864e18758226bcf15e4d3e4de9ff09",
-   "sub": null,
-   "opened": 1796127687,
-   "errors": [],
-   "last_node": null,
-   "role": "intake",
-   "cap": "plan",
-   "judges": [],
-   "files": [
-    ".hamstercule/board/T001/intake.json"
-   ],
-   "prefixes": [],
-   "code": false,
-   "minutes": 45,
-   "self_check": false
-  },
   "T002.do": {
    "state": "leased",
    "attempt": 1,
@@ -162,6 +172,123 @@
    "minutes": 45,
    "lessons": [],
    "self_check": false
+  },
+  "T006.do": {
+   "state": "leased",
+   "attempt": 1,
+   "try": 1,
+   "for": 1,
+   "item": "T006",
+   "node": "codex-laptop-7104f128",
+   "lease": "17df904a",
+   "until": 1796133551,
+   "expiries": 0,
+   "base": "bd614e9ef6528d9aad0ed85bc456297ffb47f34b",
+   "sub": null,
+   "opened": 1796128150,
+   "errors": [],
+   "last_node": null,
+   "role": "worker",
+   "cap": "build",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T006/report.md",
+    ".hamstercule/board/T006/lessons.json"
+   ],
+   "prefixes": [
+    ".hamstercule/board/T006/files/"
+   ],
+   "code": true,
+   "minutes": 45,
+   "lessons": [],
+   "self_check": false
+  },
+  "T007.do": {
+   "state": "open",
+   "attempt": 1,
+   "try": 1,
+   "for": 1,
+   "item": "T007",
+   "node": null,
+   "lease": null,
+   "until": 0,
+   "expiries": 0,
+   "base": null,
+   "sub": null,
+   "opened": 1796128150,
+   "errors": [],
+   "last_node": null,
+   "role": "worker",
+   "cap": "build",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T007/report.md",
+    ".hamstercule/board/T007/lessons.json"
+   ],
+   "prefixes": [
+    ".hamstercule/board/T007/files/"
+   ],
+   "code": true,
+   "minutes": 45,
+   "lessons": []
+  },
+  "T008.do": {
+   "state": "open",
+   "attempt": 1,
+   "try": 1,
+   "for": 1,
+   "item": "T008",
+   "node": null,
+   "lease": null,
+   "until": 0,
+   "expiries": 0,
+   "base": null,
+   "sub": null,
+   "opened": 1796128150,
+   "errors": [],
+   "last_node": null,
+   "role": "worker",
+   "cap": "build",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T008/report.md",
+    ".hamstercule/board/T008/lessons.json"
+   ],
+   "prefixes": [
+    ".hamstercule/board/T008/files/"
+   ],
+   "code": true,
+   "minutes": 45,
+   "lessons": []
+  },
+  "T009.do": {
+   "state": "open",
+   "attempt": 1,
+   "try": 1,
+   "for": 1,
+   "item": "T009",
+   "node": null,
+   "lease": null,
+   "until": 0,
+   "expiries": 0,
+   "base": null,
+   "sub": null,
+   "opened": 1796128150,
+   "errors": [],
+   "last_node": null,
+   "role": "worker",
+   "cap": "build",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T009/report.md",
+    ".hamstercule/board/T009/lessons.json"
+   ],
+   "prefixes": [
+    ".hamstercule/board/T009/files/"
+   ],
+   "code": true,
+   "minutes": 45,
+   "lessons": []
   }
  },
  "intaken": 1796127687

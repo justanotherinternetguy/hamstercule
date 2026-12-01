@@ -1,0 +1,15 @@
+{
+ "id": "T007.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T007/report.md"
+ },
+ "ctx": {
+  "item": "T007",
+  "part": "do",
+  "kind": "do",
+  "title": "Tests run inside an agent's task never act on that task's own run",
+  "difficulty": "medium"
+ }
+}

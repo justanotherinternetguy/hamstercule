@@ -1,0 +1,40 @@
+{
+ "id": "K003",
+ "kind": "problem",
+ "title": "Tests run inside an agent's task act on that task's own run (HAM_ROOT leak)",
+ "summary": "ws.find_root (hamstercule/ws.py:119-129) prefers HAM_ROOT over the current directory; the node sets HAM_ROOT for every agent (drive.py:202), so tests that shell out to `ham` without -C act on the agent's task workspace.",
+ "tags": [
+  "env",
+  "intake",
+  "safety",
+  "tests"
+ ],
+ "links": [
+  "hamstercule/ws.py",
+  "hamstercule/drive.py",
+  "tests/test_team.py",
+  "tests/test_rounds.py"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796128150,
+ "status": "adopted",
+ "chars": 1308,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T001.do",
+  "commit": "bd614e9ef6528d9aad0ed85bc456297ffb47f34b"
+ },
+ "attachments": [],
+ "adopted_by": [
+  {
+   "task": "T007"
+  }
+ ],
+ "task": "T007"
+}

@@ -1,0 +1,187 @@
+{
+ "overview": "**Hamstercule** (`ham`) is a collaboration layer for coding agents that belong to different people: a hub hands out tasks from a shared board to members' agents (Claude Code, Codex, Antigravity, Gemini CLI and others, or any agent over MCP), each task is done in its own git worktree on the member's machine, and the hub merges the result onto the integration branch `ham/main` and runs a named check on it. A second workflow, *rounds*, hill-climbs a score or proves a claim with provers, a frozen evaluator and verifiers (after the Cogentic paper). It also has a shared library, a ledger of verified results, a compute cluster broker (`ham compute run` sends GPU/heavy-CPU jobs to executor machines), a GitHub mirror and Discord notices. The owner describes it as \"internal tooling mainly for personal projects + hackathons with friends\". This run is the project working on itself: the hub (`pve1-cpu`) runs the very code the agents change, from a separate install (agents call `.../claude/bin/ham`, not the worktree's `bin/ham`).\n\n**Layout** (checked by reading the files). Python 3.11+ standard library only, no dependencies, no packaging manifest (no pyproject, no CI config, no `.github/`). `bin/ham` is a POSIX sh wrapper that puts the repo root on PYTHONPATH and runs `python3 -m hamstercule`. Package `hamstercule/` (~20k lines): `cli.py` (2.2k, argparse surface of every `ham` command), `hub.py` (2.3k, the single authority: leases, submissions, merges, publication of `ham/state`), `board.py` (2.4k, task board: posting, leasing, checks, intake/triage/steer/plan tasks and their output checks, e.g. `check_intake`), `node.py` (1.6k, a member's clone and its standing agent), `engine.py` (rounds state machine), `drive.py` (headless agent programs, their bypass flags in `HARNESSES`), `httpd.py` (HTTP front door, MCP, status page), `compute.py`/`executor.py` (cluster), `library.py`, `messages.py`, `render.py` (all prompt text assembly), `ws.py` (on-disk workspace `.hamstercule/`, config defaults, `find_root`), `plan.py` (plan.md/plan.json), `hubs.py` (several runs on one machine), `gate.py` (evaluator), `mcp.py`, `stream.py`, `adopt.py` (`ham adopt`/`ham launch`), smaller helpers. `hamstercule/prompts/*.md` are the role prompts (board_do, board_intake, board_triage, board_steer, plan_*, prover, verifier...); `hamstercule/templates/config.toml` is the commented default config. `skills/*/SKILL.md` are the agent skills (also a Claude Code plugin via `.claude-plugin/`), `hooks/` the notes hook, `deploy/` systemd units, the Proxmox cluster setup script and the hosting guide, `examples/binpack` and `examples/noisy-metric` toy problems, `install.sh` the curl installer. Docs: `README.md` (short), `INFO.md` (the full reference, ~1.2k lines: read the section you need), `ONBOARDING.md` (for an agent joining a run), `deploy/README.md`, and `plan.md` (the owner's milestone plan, M1 to M5).\n\n**Build, run, test.** Nothing to build. Run from the worktree with `python3 -m hamstercule <cmd>` or `bin/ham <cmd>`; `ham <cmd> --help` lists options. Tests are `unittest` with scripted fake agents (`tests/fake_agent.py`), each test builds hubs and repositories in a temp dir: `python3 tests/run.py <module|Class|test id> ...` runs the named tests, one process each, in parallel (`-j N`). **Do not run the whole suite on a member's laptop**: the owner asked for that on T002 (\"it overloads the laptop... The hub runs the full suite once the check is on\"); run only the tests your change touches, or send a full run to the cluster with `ham compute run --heavy`. **Unset `HAM_ROOT` when you run tests** (`env -u HAM_ROOT python3 tests/run.py ...`): every agent the node starts has `HAM_ROOT` set to its task worktree, and tests that shell out to `ham` without `-C` then act on your task's own `.hamstercule/` instead of their temp run (see the library entry on it). The run has **no check yet** (`[board.checks]` is empty), so a change lands as soon as it merges: nothing on `ham/main` is tested by the hub until T002 lands and the owner turns `tests` on.\n\n**Where it stands (2026-12-01).** Very active: 165 commits since 2026-11-27, 22 today, mostly by the owner with Claude agents; `board.py`, `hub.py`, `cli.py`, `node.py` change in nearly every commit. plan.md milestones M1 to M5 have landed but for M1.10 (macOS sandbox) and M5.4 (a live cluster test a person runs). Commit `56bd294` (today) removed the bwrap sandbox entirely (\"every agent is trusted\"), but plan.md was not updated and still describes the sandbox as a key decision and a done criterion. Test suite, measured by this intake on the owner's laptop (Python 3.14, 16 workers): 422 tests in 89 s; inside an agent's environment 11 fail, in a clean environment (no HAM_ROOT/PYTHONPATH, a copy outside the run) only the 3 that T002 already names fail: `test_team.Shared.test_one_owner_cannot_corner_the_tasks`, `test_team.Shared.test_a_round_and_the_board_share_one_table_and_one_way_of_working`, `test_provenance.Provenance.test_shared_words_reach_agents_fenced_with_who_wrote_them_and_their_trust`. The two hub-only failures in T002 (no git identity on pve1-cpu) were not reproduced here. `ham` does not start at all on Python 3.11, the minimum README and install.sh promise: `hamstercule/cli.py:307` has an f-string whose `{}` spans a line break, valid only from 3.12 (introduced in 56bd294); with that line fixed every module imports on 3.11.18 (checked on a patched copy). No open GitHub issues; 6 PRs, all merged. No TODO/FIXME/XXX in the code (the `TODO` strings in `hubs.py` are user-facing output).\n\n**Conventions.** Standard library only, no new dependencies (plan.md non-goal). Do not split `cli.py`, `board.py` or `hub.py` into modules (decided against 2026-11-30). Prose everywhere (docstrings, comments, docs, prompts, commit subjects) is plain declarative English in short sentences that say what is now true, e.g. \"A compute job carries its task's own files folder\"; commit bodies explain the why, end with a `Co-Authored-By:` line. Code lines run to about 120 columns. Comments explain why, not what. Tests are named as sentences (`test_a_change_that_fails_the_check_goes_back_and_never_lands`), and the owner now wants few tests: one per behaviour a task promises, existing files first (commits e084088, f9903d5). A change to prompts must keep every task of a role opening with the same words (prompt caching; `tests/test_prompts.py`). Docs, the config template and skills are kept in step with code in the same commit. `.hamstercule/` workspace files are the harness's: never edit them by hand.\n\n**Open questions.** Whether the two `test_team` failures are the test or the code is open (T002 decides; likely from c160054, \"every idle agent gets a task before a busy one gets a second\"). Whether `HAM_ROOT` should win over a run found from the current directory (`ws.find_root`) is a design choice, not settled. Whether M1.10 (macOS sandbox) is dropped now that there is no sandbox at all is implied by 56bd294 but not written anywhere.",
+ "library": [
+  {
+   "kind": "problem",
+   "title": "`ham` does not start on Python 3.11, the documented minimum",
+   "summary": "hamstercule/cli.py:307-308 is an f-string whose {} expression spans a line break, a SyntaxError before Python 3.12; README and install.sh:46-48 accept 3.11.",
+   "text": "Introduced by 56bd294 (2026-12-01). `python3.11 -m hamstercule --help` fails at import with `SyntaxError: unterminated string literal (detected at line 307)`. Every other module and test file parses on 3.11.18; on a copy with that one line joined, every module of the package imports on 3.11. Nothing in the run catches this: tests and the agents' machines run 3.14, and there is no CI. A grep for 3.12+ library APIs (itertools.batched, datetime.UTC, Path.walk, typing.override) found none.",
+   "tags": [
+    "python",
+    "compat",
+    "cli"
+   ],
+   "links": [
+    "hamstercule/cli.py",
+    "install.sh",
+    "README.md"
+   ]
+  },
+  {
+   "kind": "problem",
+   "title": "Tests run inside an agent's task act on that task's own run (HAM_ROOT leak)",
+   "summary": "ws.find_root (hamstercule/ws.py:119-129) prefers HAM_ROOT over the current directory; the node sets HAM_ROOT for every agent (drive.py:202), so tests that shell out to `ham` without -C act on the agent's task workspace.",
+   "text": "Seen by this intake on 2026-12-01: running the suite from the T001 worktree made 11 tests fail; 8 of them pass in a clean environment (HAM_ROOT and PYTHONPATH unset, a copy outside the run): test_team.CommandLine.test_from_the_password_to_a_finished_run, test_team.ServedCode.test_joining_with_an_address_and_a_password_and_working_through_the_hub_alone, test_board.Board.test_the_board_from_the_command_line, test_handoffs.BoardHandoffs.test_a_task_ends_with_its_rules_and_the_opening_stays_the_same, test_prompts.Openings.test_two_board_tasks_are_told_the_same_first, test_provenance (two confirm tests), test_rounds.Flow.test_cli (its `ham status` printed this run's live board). Side effects on the task's `.hamstercule/`: invite events for test people alice and dave, `local/people.json` created, `team.json` url replaced by `https://box.example.ts.net:9443/run`, `cluster.json` deleted, `frozen.json` mtimes changed, and a `ham hub serve` that tried `git push --prune` to a remote `ham-code` (failed: no such remote here, so nothing reached the hub). The intake restored those files from `ham/state`. Only HAM_ROOT and PYTHONPATH were unset together; HAM_ROOT is the likely cause since bin/ham prepends its own root to PYTHONPATH. Workaround until fixed: `env -u HAM_ROOT python3 tests/run.py <tests>`.",
+   "tags": [
+    "tests",
+    "env",
+    "safety"
+   ],
+   "links": [
+    "hamstercule/ws.py",
+    "hamstercule/drive.py",
+    "tests/test_team.py",
+    "tests/test_rounds.py"
+   ]
+  },
+  {
+   "kind": "problem",
+   "title": "plan.md still describes the bwrap sandbox that 56bd294 removed",
+   "summary": "plan.md's Key decisions, M1.1-M1.12, open task M1.10 (macOS sandbox), Compute & Verification Strategy and Done criteria 2-3 describe a sandbox; commit 56bd294 deleted it and the --sandbox/--bind/--no-sandbox/--trust-checks flags.",
+   "text": "plan.md is what plan_ingest/plan_sync agents and people read as the task list (its own header says so). Left as it is, M1.10 reads as open work to build a macOS sandbox for a project that has decided it has none, and two done criteria can never be met. The other docs (README, INFO.md, ONBOARDING, deploy/README, skills, prompts, config template) were updated by 56bd294; a grep for bwrap/sandbox finds only plan.md and the agent programs' own bypass flags in drive.py. plan.md still validates with hamstercule/plan.py (validate() returns []), so a change must keep it valid.",
+   "tags": [
+    "plan",
+    "docs",
+    "sandbox"
+   ],
+   "links": [
+    "plan.md",
+    "hamstercule/plan.py"
+   ]
+  },
+  {
+   "kind": "note",
+   "title": "State of the test suite on 2026-12-01, and how to run it",
+   "summary": "422 tests (tests/run.py); in a clean environment only the 3 failures T002 names fail on the owner's laptop; the owner asked that the full suite not be run on laptops.",
+   "text": "Measured by the intake (Python 3.14.10, `python3 tests/run.py -j 16`, 89 s wall). Clean-environment failures: test_team.Shared.test_one_owner_cannot_corner_the_tasks (held() 1, expected 4), test_team.Shared.test_a_round_and_the_board_share_one_table_and_one_way_of_working (gets only R001.survey.L001), test_provenance.Provenance.test_shared_words_reach_agents_fenced_with_who_wrote_them_and_their_trust (`ham read K001` exits 2). Those are T002's. The owner, on T002: 'do NOT run the whole suite (tests/run.py with no test names) on this machine: it overloads the laptop... The hub runs the full suite once the check is on.' Run named tests only, with HAM_ROOT unset, or a full run on the cluster with `ham compute run --heavy`. Slowest tests: whole runs with real hubs (test_team.CommandLine, ServedCode, OneMachine, ~25-45 s each).",
+   "tags": [
+    "tests"
+   ],
+   "links": [
+    "tests/run.py",
+    "INFO.md#tests"
+   ]
+  },
+  {
+   "kind": "note",
+   "title": "The run has no check: changes land on merge alone until the owner turns `tests` on",
+   "summary": ".hamstercule/config.toml has an empty [board.checks] and problem.md says tests/run.py was not made a check because it fails; config.toml and problem.md are protected (only the owner edits them, then `ham freeze`).",
+   "text": "Consequence: until T002 lands and the owner adds `tests = \"python3 tests/run.py\"` (or similar) to [board.checks], every do task lands as soon as it merges, so an agent's own targeted test run is the only check its change gets. Agents should name `tests` as a task's check only once it exists. The hub machine (pve1-cpu) has no global git identity and 24 cores (T002's notes), which matters for the check's runtime and for tests that commit.",
+   "tags": [
+    "check",
+    "board"
+   ],
+   "links": [
+    ".hamstercule/config.toml",
+    ".hamstercule/problem.md"
+   ]
+  },
+  {
+   "kind": "note",
+   "title": "What plan.md leaves to a person, and the plan's non-goals",
+   "summary": "M5.4 (live cluster smoke test) is for a person on the hub machine; M1.10 (macOS sandbox) is moot after 56bd294; non-goals: splitting cli.py/board.py/hub.py, chat between agents, new dependencies.",
+   "text": "M5.4 steps are in deploy/README.md, 'A first live test'; M4 and M5 are tested only against a mocked cluster (tests/test_compute_cluster.py). Done criteria in plan.md are all unticked, including 'python3 tests/run.py passes on main'. Also open by decision: M2.4, a headless join skips team.setup_cmd and says how to run it.",
+   "tags": [
+    "plan",
+    "scope"
+   ],
+   "links": [
+    "plan.md",
+    "deploy/README.md"
+   ]
+  },
+  {
+   "kind": "note",
+   "title": "Fragile, central code: board.py, hub.py, cli.py, node.py",
+   "summary": "The four largest modules (2.4k, 2.3k, 2.2k, 1.6k lines) change in almost every commit; every board action passes through hub.py and board.py, so tasks that touch them conflict easily.",
+   "text": "Over the last three days board.py, hub.py and cli.py were each touched by ~30 commits, node.py by 25, config.toml template by 21. The run's [board] hot list is empty, so changes to them may be batched with others. Keep changes there small and named precisely in scope. The owner develops on main in parallel with this run (an upstream README commit landed during intake), so rebasing onto ham/main before handing in matters.",
+   "tags": [
+    "fragile",
+    "conflicts"
+   ],
+   "links": [
+    "hamstercule/board.py",
+    "hamstercule/hub.py",
+    "hamstercule/cli.py",
+    "hamstercule/node.py"
+   ]
+  },
+  {
+   "kind": "problem",
+   "title": "INFO.md and `ham task add --help` say things the code no longer does",
+   "summary": "INFO.md:403-406 says a check with no [runner] wrap runs nothing; board.py:1836-1858 and gate.py:146-158 run it as it is with the hub's os.environ. cli.py:2111,2114 promise a review that was removed. INFO.md:785 gives drive.activity_events as 40; ws.py:63 says 200.",
+   "text": "Found by a docs-against-code read during intake and confirmed by reading the lines. (1) INFO.md:403-406, sandbox-era text that survived 56bd294: 'inside [runner] wrap. With no wrap it runs nothing, records that, and the change lands on its merge. A hub scores a round's candidates inside the same wrap, and with none scores nothing.' The code runs checks and the evaluator unwrapped when no wrap is set; skills/share/SKILL.md:102-106, deploy/README.md:33 and templates/config.toml:201-205 already say so. A host reading INFO.md believes members' checks never run on the hub unwrapped, which is the opposite of what happens. (2) cli.py:2111 `--difficulty` help: 'a hard task ... is always reviewed'; cli.py:2114 `--behaviour` help: 'the reviewer judges the result against each'; board reviews were dropped (666e81c, board.py:1468). (3) INFO.md:18 'Only what passes is shown to a reviewer, and the reviewer belongs to a different owner' and INFO.md:258 'until that is reviewed and landed' contradict INFO.md:317, 407, 1182 for the board (rounds still have verifiers). (4) INFO.md:785 activity_events (40) vs default 200. Minor, undocumented: `ham work beat`, `ham hub index`, `ham executor serve` appear only in unit files; cli.py:2027 hub help omits `index`; team.remote is in ws.DEFAULTS but never read; eval.target is read (engine.py:1234) but not in DEFAULTS. Commands, flags and other config keys in the docs all match argparse and ws.DEFAULTS; no code references the helpers 56bd294 deleted.",
+   "tags": [
+    "docs",
+    "cli"
+   ],
+   "links": [
+    "INFO.md",
+    "hamstercule/cli.py",
+    "hamstercule/board.py",
+    "hamstercule/gate.py"
+   ]
+  }
+ ],
+ "tasks": [
+  {
+   "title": "`ham` starts and runs on Python 3.11, the minimum the installer accepts",
+   "body": "hamstercule/cli.py:307-308 uses an f-string whose `{}` expression spans a line break, which is a SyntaxError before Python 3.12, so on 3.11 every `ham` command fails at import (since 56bd294). README and install.sh:46-48 promise 3.11. Fix that line and any other 3.12-only construct you find. Done when `python3.11 -m hamstercule --help` prints the usage and every module of the package imports under 3.11 (a 3.11 is at `uv python find 3.11` on the owner's laptop, or `uv python install 3.11`). No new test is asked for.",
+   "kind": "do",
+   "source": 0,
+   "scope": [
+    "hamstercule/cli.py"
+   ],
+   "difficulty": "easy",
+   "behaviours": [
+    "`python3.11 -m hamstercule --help` prints the usage line listing every command",
+    "`python3.11 -c 'import hamstercule.cli'` exits 0"
+   ]
+  },
+  {
+   "title": "Tests run inside an agent's task never act on that task's own run",
+   "body": "The node sets HAM_ROOT for every agent (hamstercule/drive.py:202) and ws.find_root (hamstercule/ws.py:119-129) prefers it over the current directory, so tests that shell out to `ham` without -C act on the agent's task workspace: run from a task worktree, 8 tests fail that pass with HAM_ROOT unset, and they write invites, team.json and cluster.json into the task's `.hamstercule/` and try `git push --prune` (library entry has the list and the evidence). Make the suite give the same result whether or not HAM_ROOT is set, and never touch a workspace outside its temp dirs. Whether the fix belongs in the tests (their subprocess environment) or in find_root (for example, a run found from the current directory winning over HAM_ROOT) is your call: say which and why in the hand-in; a change to find_root reaches every command, so keep agents' `ham` working from any directory inside their task. Run only the 8 named tests, from a task worktree with HAM_ROOT set, never the whole suite on a laptop. Done when those 8 pass with HAM_ROOT pointing at another run, and that run's `.hamstercule/` is unchanged afterwards.",
+   "kind": "do",
+   "source": 1,
+   "scope": [
+    "hamstercule/ws.py",
+    "tests/"
+   ],
+   "difficulty": "medium",
+   "behaviours": [
+    "With HAM_ROOT set to a task worktree, `python3 tests/run.py test_rounds.Flow.test_cli` passes and prints nothing about the live board",
+    "After the 8 tests, `git status` and the mtimes in that task's .hamstercule/ are unchanged"
+   ]
+  },
+  {
+   "title": "plan.md matches the project after the sandbox was removed",
+   "body": "Commit 56bd294 removed the bwrap sandbox (\"every agent is trusted\"), but plan.md still has it as a key decision, in M1's tasks, in the Compute & Verification Strategy, as open task M1.10 (a macOS sandbox) and in Done criteria 2 and 3. Update plan.md so it says what is true now, the way it already records other changes (\"as built: ...\" notes, struck or retired items with the commit that decided it), without rewriting history that is still true and without inventing new milestones. M1.10 is retired by 56bd294's decision; do not delete the record that M1 landed. Done when no open task or done criterion in plan.md asks for a sandbox, the status line names 56bd294, and `hamstercule.plan.validate(open('plan.md').read())` still returns [].",
+   "kind": "do",
+   "source": 2,
+   "scope": [
+    "plan.md"
+   ],
+   "difficulty": "easy",
+   "behaviours": [
+    "`grep -n -i 'bwrap\\|sandbox' plan.md` shows only lines that record its removal or its past",
+    "`python3 -c \"from hamstercule import plan; print(plan.validate(open('plan.md').read()))\"` prints []"
+   ]
+  },
+  {
+   "title": "INFO.md and `ham task add --help` describe checks and reviews as the code does them",
+   "body": "Four statements are wrong (library entry has file:line for each): INFO.md:403-406 says a check with no [runner] wrap runs nothing and an unwrapped hub scores nothing, but board.py (run_check, ~1836-1858) and gate.py (~146-158) run them as they are with the hub's environment, as skills/share/SKILL.md, deploy/README.md and the config template already say; `ham task add --help` (cli.py:2111, 2114) promises a review for hard tasks and a reviewer judging behaviours, though board reviews were dropped; INFO.md:18 and :258 speak of board reviews that no longer exist; INFO.md:785 gives drive.activity_events as 40 where the default is 200. Make the text say what the code does, in the docs' own plain style; change no behaviour. Keep what is still true of rounds (verifiers). Done when each of those places agrees with the code and with INFO.md's own lines 317, 407 and 1182.",
+   "kind": "do",
+   "source": 7,
+   "scope": [
+    "INFO.md",
+    "hamstercule/cli.py"
+   ],
+   "difficulty": "easy",
+   "behaviours": [
+    "`ham task add --help` no longer mentions a reviewer or a review",
+    "INFO.md's task board section says a check with no wrap runs as it is, in the hub's environment"
+   ]
+  }
+ ],
+ "notes": "Left out: (1) the failing tests and the hub machine's missing git identity: T002 already covers them, and this intake's measurement is in the library for it. (2) A task to turn the `tests` check on: config.toml is protected, so that is the owner's step after T002. (3) M5.4, the live cluster smoke test, and M1.10's macOS sandbox: the first is for a person, the second is retired by 56bd294 (the plan.md task records it). (4) Minor findings (undocumented `ham work beat` / `ham hub index` / `ham executor serve`, unread `team.remote` default, `eval.target` missing from ws.DEFAULTS) stay in the docs library entry: too small for tasks of their own. (5) No CI exists and none was asked for, so none is proposed. Not checked: the examples (they need agents and rounds), anything on the real cluster, behaviour on macOS, and Python 3.12/3.13 beyond `ham --help` starting on 3.12. Incident: running the full suite from this task's worktree (before the owner's note on T002 against full runs on the laptop was seen) let tests write into this task's own .hamstercule/ through HAM_ROOT; the touched files were restored from ham/state and the test-created local/ removed; nothing reached the hub (the attempted push had no such remote). T002's agent was told at once."
+}

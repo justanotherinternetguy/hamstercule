@@ -1,0 +1,15 @@
+{
+ "id": "T009.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T009/report.md"
+ },
+ "ctx": {
+  "item": "T009",
+  "part": "do",
+  "kind": "do",
+  "title": "INFO.md and `ham task add --help` describe checks and reviews as the code does them",
+  "difficulty": "easy"
+ }
+}

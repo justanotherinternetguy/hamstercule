@@ -1,0 +1,20 @@
+{
+ "id": "T007",
+ "title": "Tests run inside an agent's task never act on that task's own run",
+ "body": "The node sets HAM_ROOT for every agent (hamstercule/drive.py:202) and ws.find_root (hamstercule/ws.py:119-129) prefers it over the current directory, so tests that shell out to `ham` without -C act on the agent's task workspace: run from a task worktree, 8 tests fail that pass with HAM_ROOT unset, and they write invites, team.json and cluster.json into the task's `.hamstercule/` and try `git push --prune` (library entry has the list and the evidence). Make the suite give the same result whether or not HAM_ROOT is set, and never touch a workspace outside its temp dirs. Whether the fix belongs in the tests (their subprocess environment) or in find_root (for example, a run found from the current directory winning over HAM_ROOT) is your call: say which and why in the hand-in; a change to find_root reaches every command, so keep agents' `ham` working from any directory inside their task. Run only the 8 named tests, from a task worktree with HAM_ROOT set, never the whole suite on a laptop. Done when those 8 pass with HAM_ROOT pointing at another run, and that run's `.hamstercule/` is unchanged afterwards.",
+ "kind": "do",
+ "check": null,
+ "deps": [],
+ "posted_by": "claude-laptop-3dcff640",
+ "posted": 1796128150,
+ "owner": "justanotherinternetguy@github",
+ "scope": [
+  "hamstercule/ws.py",
+  "tests"
+ ],
+ "difficulty": "medium",
+ "behaviours": [
+  "With HAM_ROOT set to a task worktree, `python3 tests/run.py test_rounds.Flow.test_cli` passes and prints nothing about the live board",
+  "After the 8 tests, `git status` and the mtimes in that task's .hamstercule/ are unchanged"
+ ]
+}
