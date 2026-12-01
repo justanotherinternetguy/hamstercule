@@ -186,7 +186,7 @@
     "cpus": 16,
     "gpus": []
    },
-   "load": 0.99
+   "load": 2.05
   },
   "CrippledJevil-59c78958": {
    "roles": [
@@ -213,7 +213,7 @@
     "cpus": 16,
     "gpus": []
    },
-   "load": 0.99
+   "load": 2.05
   }
  },
  "serves_code": true,
