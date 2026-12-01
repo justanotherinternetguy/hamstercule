@@ -2028,3 +2028,4 @@
 {"t": 1796157739, "event": "leased", "task": "T105.do", "node": "agy-laptop-d7271a4f"}
 {"t": 1796157739, "event": "leased", "task": "T109.do", "node": "CrippledJevil-59c78958"}
 {"t": 1796157739, "event": "leased", "task": "T113.do", "node": "CrippledJevil-fe6bf337"}
+{"t": 1796157742, "event": "compute_done", "job": "Jf871a564e6d1", "executor": "pve2-cpu", "exit": 0}
