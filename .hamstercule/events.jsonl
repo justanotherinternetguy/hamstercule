@@ -1679,3 +1679,4 @@
 {"t": 1796151625, "event": "task_completed", "task": "T087", "by": "claude-laptop-3dcff640", "commit": "d6da3dc79941ed822b6c58810489a5e749aaec9a"}
 {"t": 1796151625, "event": "seed_scored", "task": "T087", "files": ["hamstercule/codemap.py", "tests/test_codemap.py", "INFO.md", "hamstercule/hub.py", "hamstercule/instructions.py"], "changed": ["hamstercule/codemap.py", "tests/test_codemap.py"], "recall5": 1.0, "hit": true, "off": false}
 {"t": 1796151625, "event": "lesson", "id": "K082", "what": "lesson", "title": "Codemap symbol order inside a module line is by line number, not rank", "summary": "Assert codemap ranking on codemap._symbols(...)[file] order, not on position in the rendered map line.", "node": "claude-laptop-3dcff640"}
+{"t": 1796151625, "event": "compute_job", "job": "J3d1f334230df", "by": "hub", "gpu": false, "heavy": true, "task": null}
