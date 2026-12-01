@@ -1,0 +1,4 @@
+[{"title": "Node.register now carries code, so Team fixture nodes are never pre-update nodes",
+  "sentence": "To test a pre-update (legacy) node against the hub, invite a fresh member and send it a register envelope without `code`; do not use a Team fixture node.",
+  "content": "Since T083, Node.register/want/beat always send `code` (head(HERE), None when HERE is not a git clone, as in ham compute run jobs). A Team fixture node joined via nodemod.join therefore already has a node_code.json record, and its stale reason differs between a git clone and a copied tree.",
+  "pitfall": true}]

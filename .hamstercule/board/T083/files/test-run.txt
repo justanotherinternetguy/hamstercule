@@ -1,0 +1,10 @@
+ham compute run J3af6bcf0ba4c (pve1-gpu), from tests/:
+  python3 -m unittest test_node_update test_agents test_team test_http test_progress test_stream \
+      test_fix_a test_fix_b test_fix_c test_board test_metrics
+  Ran 280 tests in 419.366s  OK
+  (the ValueError traceback for '/srv/secret' in its output is an existing test of a bad `want` body)
+Then, in a fresh `git init` copy of the tree (so selfupdate.HERE is a git clone, as on the hub):
+  python3 -m unittest test_node_update  ->  Ran 15 tests in 14.280s  OK
+Earlier run J67ffaa51febc (pve2-cpu): section 3's six tests passed; section 2's
+test_a_legacy_want_is_accepted_and_the_member_shows_stale failed (bob's join-time register now carries code),
+fixed as described in report.md.
