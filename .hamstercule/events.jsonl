@@ -445,3 +445,4 @@
 {"t": 1796138185, "event": "task_overlap", "task": "T017", "other": "T025", "files": ["hamstercule/templates/config.toml", "hamstercule/ws.py"]}
 {"t": 1796138186, "event": "agent_activity", "task": "T020.do", "node": "claude-laptop-3dcff640", "calls": 3, "recent": ["Bash: cat > hamstercule/prompts/board_frame.md <<'EOF' # A Hamstercule task You do one task from a …", "Bash: grep -n \"^def render\" -A30 hamstercule/messages.py | grep -n \"return\" ; sed -i 's/^handed in.…", "Bash: python3 - <<'EOF' p='hamstercule/prompts/board_frame.md' s=open(p).read() assert \"{{thread}}{…"]}
 {"t": 1796138189, "event": "compute_job", "job": "J7e78edfe02e2", "by": "codex-laptop-7104f128", "gpu": false, "heavy": true, "task": "T025.do"}
+{"t": 1796138193, "event": "compute_done", "job": "Jc5ef08c42273", "executor": "pve2-cpu", "exit": 0}
