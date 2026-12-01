@@ -779,3 +779,4 @@
 {"t": 1796141398, "event": "compute_done", "job": "Jb3406696e71f", "executor": "pve2-cpu", "exit": 0}
 {"t": 1796141412, "event": "compute_job", "job": "Jb1f9d9fe691d", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": true, "task": "T037.do"}
 {"t": 1796141452, "event": "agent_activity", "task": "T037.do", "node": "claude-laptop-3dcff640", "calls": 2, "recent": ["Bash: git show 83ab5f6 -- hamstercule/hub.py | head -50; git log --oneline HEAD..ham/main 2>/dev/nu…", "Bash: git show 83ab5f6 --format= > /tmp/t044.patch && mkdir -p /tmp/t037job && cp /tmp/t044.patch .…"]}
+{"t": 1796141462, "event": "compute_done", "job": "Jb1f9d9fe691d", "executor": "pve2-cpu", "exit": 0}
