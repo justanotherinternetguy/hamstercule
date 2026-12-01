@@ -1082,36 +1082,49 @@
    "absorbed": true
   },
   "T068": {
-   "state": "open",
+   "state": "completed",
    "attempt": 1,
    "why": [],
    "reviews": [],
    "approved": "517a46b301184687",
+   "auto": true,
+   "finding": "K053",
+   "feedback": ".hamstercule/loops/L001/feedback.md",
+   "done": 1796148348,
+   "by": "claude-laptop-3dcff640",
+   "absorbed": true
+  },
+  "T069": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "034aefadd0be8704",
    "auto": true
   }
  },
  "blocked": "",
  "tasks": {
-  "T068.do": {
+  "T069.do": {
    "state": "leased",
    "attempt": 1,
    "try": 1,
    "for": 1,
-   "item": "T068",
-   "node": "claude-laptop-3dcff640",
-   "lease": "65cf2eb1",
-   "until": 1796151877,
+   "item": "T069",
+   "node": "agy-laptop-d7271a4f",
+   "lease": "bfca3919",
+   "until": 1796151948,
    "expiries": 0,
    "base": "a92090f69f86f54233f91559bb54aa3c0df06d3f",
    "sub": null,
-   "opened": 1796148277,
+   "opened": 1796148348,
    "errors": [],
    "last_node": null,
-   "role": "analyst",
+   "role": "brainstormer",
    "cap": "plan",
    "judges": [],
    "files": [
-    ".hamstercule/board/T068/feedback.json"
+    ".hamstercule/board/T069/brainstorm.json"
    ],
    "prefixes": [],
    "code": false,
@@ -1123,121 +1136,19 @@
  "triaged": 1796139980,
  "triage_every": 30,
  "loop": {
-  "n": 1,
-  "phase": "feedback",
-  "history": [],
-  "tracks": {
-   "measure": {
-    "idea": {
-     "key": "measure",
-     "title": "Measure how a task's agent gets started: time to first edit, total time, calls, reads, searches and edits, for each agent program",
-     "question": "How can Hamstercule record, without a model and for Claude, Codex and agy alike, each task's time to first edit, total time, number of tool calls, and how those calls split into reads, searches, edits and runs (shell commands such as cat/sed/grep/rg counted by what they do)? How does `ham metrics` (or a new report) show these per task and per program, next to sent-back tasks? And what are the baseline numbers for the tasks this run has already done, taken from the node stream logs and the hub's agent_activity events?",
-     "why": "The goal counts a change only if these numbers improve without more tasks sent back, but today the hub gets only heartbeat summaries (stream.Activity: calls, last 6 calls, files) and Codex/agy calls are not classified. Without this, the feedback stage cannot compare the other tracks on evidence. stream.py already parses Claude, agy and Codex events (on_claude/on_agy/on_codex), so the classification belongs there, and hub.py:1302 already passes the activity fields through to events.jsonl.",
-     "builds_on": [
-      "problem.md R&D focus (T017 and T046 measurements)",
-      "hamstercule/metrics.py",
-      "hamstercule/stream.py Activity"
-     ],
-     "search_hints": [
-      "SWE-agent trajectory analysis: localization vs editing steps",
-      "OpenHands / Claude Code stream-json tool_use event formats",
-      "Codex exec --json event types",
-      "arXiv 2601.20404 (how they measured runtime and tokens)",
-      "time-to-first-edit coding agent metric"
-     ],
-     "scope": [
-      "hamstercule/stream.py",
-      "hamstercule/metrics.py",
-      "tests/test_stream.py",
-      "tests/test_metrics.py"
-     ]
-    },
-    "stage": "done",
-    "research": "T051",
-    "blueprint": "T056",
-    "builds": [
-     "T063",
-     "T064",
-     "T065"
-    ],
-    "test": "T067",
-    "verdict": "**partly**\n\n- **(A) passes.** Kinds add up exactly on all 61 logs, calls match the census with a 0.0% gap on logs with identical hashes, unknown-only is 18.2% / 2.3% / 3.6% (all ≤ 20%), and audit agreement with the codebook is 100% for each program. Two caveats: the audit was not blind, and Claude's agreement on what calls really did is only 70%, all of it from calls left as `unknown`.\n- **(B) fails as the replay command ships.** It is off by +35.6 s and +113.3 s, and the earlier calls it misses are real project edits (`Write: hamstercule/selfupdate.py`, `Edit: hamstercule/httpd.py`). They are skipped only because `replay` passes no root. With the root that the live node passes, both are within 0.5 s. So the timing logic is right, and the replay CLI is wrong for Claude.\n- **(C) fails.** No run after landing has a measure at the hub (0% against the ≥ 90% needed), and `ham metrics` shows no per-program row. This is because the worker nodes still run T045 code. I found no fault in the landed code here, but nothing measured end to end.\n\nA separate problem with the track's goal: Claude's time to first edit is null when its only edits are inline Python scripts. On the archived logs this hits 7 Claude do logs, including T037, which landed code.",
-    "checks_tried": true
-   },
-   "codemap": {
-    "idea": {
-     "key": "codemap",
-     "title": "A short project map built without a model, kept current on ham/main and given to every task's agent through AGENTS.md",
-     "question": "Which compact map, built only with the standard library (ast for modules, docstrings, top-level functions and classes with line numbers, ranked by references or git churn; plus a section index of INFO.md), lowers the reads before a first edit across Claude, Codex and agy, without the wider exploration and lower success the ETH AGENTS.md study reports? How short must it be (the AGENTS.md section has a 12,000-character budget), when is it rebuilt (on each landing, or per task from the worktree), and does a provisional-free, code-derived map fit instructions.py's rule that only trusted content goes in?",
-     "why": "Every task today gets no map: the AGENTS.md section is empty until something is trusted, and K001's overview is only reachable by `ham recall`. A repo map is the most widely used fix (Aider, RepoMapper) and reaches every program, because Codex, agy and Claude all read AGENTS.md. The two AGENTS.md studies disagree, so this track tests the idea directly on this run instead of assuming it works.",
-     "builds_on": [
-      "K001 (project overview)",
-      "hamstercule/instructions.py AGENTS.md section"
-     ],
-     "search_hints": [
-      "aider repo map tree-sitter PageRank",
-      "arXiv 2601.20404 On the Impact of AGENTS.md Files on the Efficiency of AI Coding Agents",
-      "arXiv 2602.11988 Evaluating AGENTS.md",
-      "arXiv 2607.24882 Agent Retrieval Bench (RepoMap budgeted yield)",
-      "RepoGraph / CodexGraph repository-level code graph"
-     ],
-     "scope": [
-      "hamstercule/codemap.py",
-      "hamstercule/instructions.py",
-      "tests/test_codemap.py"
-     ]
-    },
-    "stage": "done",
-    "research": "T052",
-    "blueprint": "T054",
-    "builds": [
-     "T061"
-    ],
-    "test": "T062",
-    "verdict": "partly — 15 of 16 automated checks and all 39 unit tests pass cleanly with 100.0% AST symbol-line accuracy (78/78), 100.0% `INFO.md` H2 accuracy (19/19, 0 fenced), 100.0% package and `T001`–`T049` historical coverage, strong entry-point ranking (`cli.py` #4, `httpd.py` #6), 0.0% stop-set noise, fast latency (293 ms median / 323 ms P95 on `pve2-cpu`), and spotless `AGENTS.md`/`CLAUDE.md`/`GEMINI.md` commit isolation. However, the build failed one explicit blueprint criterion: at `b=6000` it emitted **78 symbols** (just below the `>= 80` target), caused by new modules (`seed.py`, `codemap.py`), a 161-char `### plan.md sections` block, and unshrunk 75-char docstrings consuming ~4,750 of the 6,000-char budget. That same all-or-nothing docstring policy also creates a severe symbol-starvation cliff at `b=5000` (only 53 lines, keeping all docstrings and starving symbols). Finally, `live_post_codemap_tasks == 0` (and worker nodes did not yet pick up the landed `instructions.py`), so live multi-agent read reduction across `claude`, `codex`, and `agy` remains unmeasured until loop 2.",
-    "checks_tried": true
-   },
-   "task-seed": {
-    "idea": {
-     "key": "task-seed",
-     "title": "Give each task's prompt a short seed: the files and functions it most likely needs, and what earlier tasks on those files left behind",
-     "question": "Without a model, how can the hub or node choose, for one task, the few files and functions (with line numbers) its agent most likely needs, and the notes earlier tasks left on them? Inputs could be lexical (BM25) retrieval of the task text over code symbols and docstrings, the files changed by similar earlier tasks (board records, landed commits 'Tnnn: ...'), and those tasks' report sections such as 'Worth knowing'. How well does such a seed predict the files a task actually changed, measured on this run's completed tasks, and how much of the reading before the first edit does it save?",
-     "why": "This is a different idea from a single map: context chosen for each task, plus memory of earlier tasks passed on as hand-off notes, which the hub's records already hold (T001 to T049, their reports and landed diffs). Agent Retrieval Bench reports that a seed found by retrieval cuts exploration after the seed. Subtask-level memory papers report gains from reusing earlier trajectories. Matched lessons (render.lessons_text) already show that this run can match records to a task. Today they cover only pitfalls, not where the code lives.",
-     "builds_on": [
-      "render.lessons_text and lesson matching (K010-K018 helped/hurt counts)",
-      "board records and report.md files of T001-T049"
-     ],
-     "search_hints": [
-      "arXiv 2607.24882 Agent Retrieval Bench seed intervention",
-      "arXiv 2502.07067 repository-level code search over commit history",
-      "Agentless localization",
-      "arXiv 2602.21611 subtask-level memory for SWE agents",
-      "SWE-ContextBench arXiv 2602.08316",
-      "MemDev-Bench arXiv 2610.27524"
-     ],
-     "scope": [
-      "hamstercule/seed.py",
-      "hamstercule/render.py",
-      "hamstercule/board.py",
-      "hamstercule/prompts/board_frame.md",
-      "hamstercule/prompts/board_do.md",
-      "tests/test_seed.py"
-     ]
-    },
-    "stage": "done",
-    "research": "T053",
-    "blueprint": "T055",
-    "builds": [
-     "T059",
-     "T060"
-    ],
-    "test": "T066",
-    "verdict": "**partly.** Measured against the blueprint's success criteria:\n\n1. Met, narrowly. n = 35 ≥ 31, fused R@5 0.609 ≥ 0.60, hit@5 0.914 ≥ 0.90, and the gain over the baseline is +0.172 ≥ 0.10.\n   The R@5 margin is only 0.009. It was 0.030 at 32 tasks and fell as tasks landed, so a few more tasks like T061 would\n   drop it below the bar.\n2. Met for the replay: the largest section is 1460 bytes ≤ 1500. The live half could not be tested, because no `do` task has been\n   issued since the wiring landed.\n3. Met: test_seed passes, 7/7.\n4. No verdict: there are 0 `seed_scored` events, fewer than the 5 the criterion needs.\n\nThe offline instrument works and reproduces T059. The wiring itself, meaning the seed in real do prompts and the\n`seed_scored` logging on landing, has evidence only from its unit tests, not from the live run. That is why this is not `works`.\n`files/results.json` says `\"passed\": false` for the same reason.",
-    "checks_tried": true
+  "n": 2,
+  "phase": "brainstorm",
+  "history": [
+   {
+    "n": 1,
+    "feedback": "T068",
+    "feedback_entry": "K053",
+    "continue": true
    }
-  },
-  "brainstorm": "T050",
-  "feedback": "T068",
+  ],
+  "tracks": {},
+  "brainstorm": "T069",
+  "feedback": null,
   "pending_checks": {}
  }
 }

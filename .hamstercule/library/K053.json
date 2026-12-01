@@ -1,0 +1,29 @@
+{
+ "id": "K053",
+ "kind": "finding",
+ "title": "Loop 1 feedback",
+ "summary": "Loop 1 built all three tracks. All 6 planned builds landed on ham/main: T063 5a5c680, T064 a92090f and T065 c6163bd for measure; T061 49a0e4e for codemap; T059 a0e6879 and T060 d5c80e3 for task-seed. Every test verdict was 'partly', for one shared reason: the live half could not be measured. The worker nodes still run the T045 checkout (9e96d04) and do not update themselves (T067 C, T062 point 4, K047). So no heartbeat carries a `measure`: the event log has 0 agent_measure events. No task's AGENTS.md has had a code map, and this T068 prompt's AGENTS.md has none either. The seed is added by the",
+ "tags": [
+  "feedback",
+  "loop"
+ ],
+ "links": [
+  "T068"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796148348,
+ "status": "open",
+ "chars": 9939,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T068.do",
+  "commit": "a92090f69f86f54233f91559bb54aa3c0df06d3f"
+ },
+ "attachments": []
+}
