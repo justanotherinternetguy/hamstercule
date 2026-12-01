@@ -1253,3 +1253,4 @@
 {"t": 1796146679, "event": "compute_job", "job": "Jf1e70e1a5095", "by": "Pommedeterre08314-dc730941", "gpu": false, "heavy": false, "task": "T066.do"}
 {"t": 1796146693, "event": "compute_done", "job": "J54b956485aca", "executor": "pve1-gpu", "exit": 1}
 {"t": 1796146696, "event": "compute_done", "job": "Jf1e70e1a5095", "executor": "pve1-cpu", "exit": 0}
+{"t": 1796146716, "event": "agent_activity", "task": "T063.do", "node": "claude-laptop-3dcff640", "calls": 1, "recent": ["Bash: python3 - <<'EOF' import shlex print(sorted(shlex.shlex(\"x\", posix=True, punctuation_chars=Tr…"]}
