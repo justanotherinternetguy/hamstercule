@@ -3054,3 +3054,4 @@
 {"t": 1796169116, "event": "task_open", "task": "T146.do", "cap": "build", "arms": {"seed": true, "map": true}}
 {"t": 1796169116, "event": "task_open", "task": "T147.do", "cap": "build", "arms": {"seed": true, "map": true}}
 {"t": 1796169116, "event": "leased", "task": "T146.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796169116, "event": "leased", "task": "T147.do", "node": "CrippledJevil-fe6bf337"}
