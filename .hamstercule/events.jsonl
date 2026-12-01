@@ -763,3 +763,4 @@
 {"t": 1796141001, "event": "checked", "task": "T036", "name": "tests", "ok": true, "seconds": 44.0}
 {"t": 1796141001, "event": "task_completed", "task": "T036", "by": "claude-laptop-3dcff640", "commit": "b230074114d5260364b185b7a19453db35691b4f"}
 {"t": 1796141001, "event": "leased", "task": "T037.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796141042, "event": "compute_done", "job": "Jae69079544b2", "executor": "pve2-cpu", "exit": 0}
