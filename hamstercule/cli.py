@@ -120,7 +120,8 @@ def cmd_compute(args):
                              f"{g.get('temp_c', '?')}C" for g in seen.get("gpus") or []) or \
                 "; ".join(f"{g['name']} {g['vram_gb']:g} GB" for g in e["gpus"]) or "no GPU"
             print(f"{name} ({e['host']}): {'online' if e['online'] else 'not heard from'}, load {seen.get('load', '?')}, "
-                  f"{seen.get('free_ram_gb', '?')} GB RAM free, {gpus}; jobs: {', '.join(e['jobs']) or 'none'}")
+                  f"{seen.get('free_ram_gb', '?')} GB RAM free, {gpus}; "
+                  f"slots: {e.get('slots_used', '?')}/{e.get('slots', '?')} used; jobs: {', '.join(e['jobs']) or 'none'}")
         print(f"queued: {', '.join(st['queued']) or 'none'}")
         return 0
     if args.action == "cancel":

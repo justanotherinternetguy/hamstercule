@@ -13,15 +13,15 @@ the ones to stop. A job's input is a tar of the files it runs on, stored as a bl
 Placement (`place`): a GPU job needs a GPU with the VRAM it asks for free, the CUDA architecture it names, below
 its temperature limit, and a free slot. A small one (at most SMALL_VRAM GB, not heavy) goes to the smallest GPU
 that fits, which keeps the large card free for the jobs only it can take; a heavy or large one to the largest.
-A heavy CPU job goes to the fastest CPU, never to the hub's own guest, and a CPU job goes to a machine with a GPU
-only when the ones without are taken. Across one physical host the jobs never reserve more RAM than the host has
-(less what it keeps), and with `mutual_exclude_heavy` a heavy CPU job shares its host with no GPU job and no other
-heavy CPU job: the guests of one host share its cores. The queue goes by priority: checks and evaluations, then verification, then
-training, then anything speculative; within one, the oldest first.
+A heavy CPU job goes to the fastest CPU, never to the hub's own guest. Light CPU jobs prefer non-hub CPU
+guests, then GPU guests, and use the hub guest last. Across one physical host the jobs never reserve more RAM than the host has
+(less what it keeps), and a heavy CPU job shares its host with no other job: the guests share its cores.
+GPU jobs reserve one card each, regardless of executor slots. The queue goes by priority: checks and evaluations,
+then verification, training, and anything speculative; within one, the oldest first.
 
 On the executor's machine a job runs through task-spooler (`tsp`) where it is installed: the machine's own queue,
-with as many jobs at once as cluster.toml gives the executor `slots` (one, unless told). So the hub decides which
-machine a job goes to and when, and the machine never runs more at once than it should, whatever else was put in
+with as many jobs at once as cluster.toml gives the executor `slots` (cores/4, at least one, unless told).
+So the hub decides which machine a job goes to and when, and the machine never runs more at once than it should, whatever else was put in
 its queue by hand.
 """
 from __future__ import annotations
@@ -79,7 +79,7 @@ def inventory(ws) -> dict:
         exes[n] = {"host": host, "agent": str(e.get("agent") or n), "key_sha256": str(e.get("key_sha256") or ""),
                    "cpus": int(e.get("cpus", 1)),
                    "ram_gb": float(e.get("ram_gb", 0) or 0), "cpu_speed": float(e.get("cpu_speed", 1.0)),
-                   "slots": int(e.get("slots", 1)), "hub": bool(e.get("hub", False)),
+                   "slots": max(1, int(e.get("slots", max(1, int(e.get("cpus", 1)) // 4)))), "hub": bool(e.get("hub", False)),
                    "data": str(e.get("data", "")), "note": str(e.get("note", ""))[:300],
                    "gpus": [{"name": str(g.get("name", "gpu")), "vram_gb": float(g.get("vram_gb", 0)),
                              "arch": str(g.get("arch", "")), "temp_limit_c": float(g.get("temp_limit_c", 85))}
@@ -254,12 +254,13 @@ def place(jobs, inv, live, now) -> list:
                 continue
             if ex["ram_gb"] and sum(j["ram_gb"] for j in held[n]) + job["ram_gb"] > ex["ram_gb"]:
                 continue                                # the guest's own memory, as well as its host's
-            if host["mutual_exclude_heavy"] and (job["gpu"] and "heavy" in kinds[ex["host"]] or job["heavy"]
-                                                 and not job["gpu"] and kinds[ex["host"]] & {"gpu", "heavy"}):
+            if "heavy" in kinds[ex["host"]] or (job["heavy"] and not job["gpu"] and kinds[ex["host"]]):
                 continue
             if job["gpu"]:
                 seen = {g.get("index"): g for g in beat.get("gpus") or [] if isinstance(g, dict)}
                 for i, g in enumerate(ex["gpus"]):
+                    if (n, i) in vram:             # one job per card, independently of CPU slots
+                        continue
                     now_free = seen.get(i, {}).get("free_vram_gb")
                     free = min(g["vram_gb"] - vram.get((n, i), 0),
                                now_free if isinstance(now_free, (int, float)) else g["vram_gb"])
@@ -276,8 +277,8 @@ def place(jobs, inv, live, now) -> list:
                     continue
                 load = beat.get("load")
                 busy = (load / max(1, ex["cpus"])) if isinstance(load, (int, float)) else len(held[n]) / ex["slots"]
-                key = (bool(ex["gpus"]), *((-ex["cpu_speed"] * ex["cpus"], busy) if job["heavy"] else
-                                           (ex["hub"] is False, busy)))      # a GPU's guest last: it keeps its slot
+                key = ((bool(ex["gpus"]), -ex["cpu_speed"] * ex["cpus"], busy) if job["heavy"] else
+                       (ex["hub"], bool(ex["gpus"]), len(held[n]) / ex["slots"], busy))
                 if best is None or key < best[0]:
                     best = (key, n, None)
         if best is None:
@@ -425,7 +426,9 @@ class Broker:
 
     def status(self) -> dict:
         st, inv, now = self.load(), inventory(self.ws), self.clock()
-        return {"executors": {n: {**{k: e[k] for k in ("host", "cpus", "gpus", "hub")},
+        return {"executors": {n: {**{k: e[k] for k in ("host", "cpus", "gpus", "hub", "slots")},
+                                  "slots_used": sum(j.get("executor") == n and j["state"] in ("placed", "running")
+                                                    for j in st["jobs"].values()),
                                   "seen": st["executors"].get(n, {}), "online": now - st["executors"].get(n, {}).get("t", 0) <= STALE,
                                   "jobs": [j["id"] for j in st["jobs"].values() if j.get("executor") == n and j["state"] in LIVE]}
                               for n, e in inv["executors"].items()},

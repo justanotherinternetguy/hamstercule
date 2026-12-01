@@ -1,11 +1,16 @@
 """The compute cluster: where the broker places jobs on a mocked inventory of four guests on two physical hosts,
 and a job run end to end, from a task's worktree through the hub to an executor and back."""
+import contextlib
+import io
 import json
 import os
 import shutil
 import sys
 import tempfile
 import threading
+import time
+from types import SimpleNamespace
+from unittest.mock import patch
 import unittest
 from pathlib import Path
 
@@ -99,8 +104,8 @@ class Placement(unittest.TestCase):
         self.assertEqual(where([running, heavy])[heavy["id"]][0], "pve1-gpu")   # pve2 has a GPU job; pve1-cpu is
         self.assertEqual(where([running, {**heavy, "ram_gb": 13}]), {})          # the hub's; past pve1-gpu's RAM
         got = where([heavy, self.job(12, heavy=True), self.job(13)])    # two heavy CPU jobs: never one host, and
-        self.assertEqual(sorted(n for n, _ in got.values()), ["pve1-cpu", "pve1-gpu", "pve2-cpu"])   # a light one
-        self.assertEqual(got[self.job(13)["id"]][0], "pve1-cpu")        # goes to a machine with no GPU
+        self.assertEqual(sorted(n for n, _ in got.values()), ["pve1-gpu", "pve2-cpu"])
+        self.assertNotIn(self.job(13)["id"], got)                       # both hosts are exclusive
         # the guests on one host reserve no more RAM than it has, less what it keeps
         hog = {**self.job(7, ram_gb=24), "state": "running", "executor": "pve1-cpu"}
         self.assertEqual(where([hog, small])[small["id"]][0], "pve2-gpu")
@@ -118,20 +123,96 @@ class Placement(unittest.TestCase):
         self.assertIn("no GPU of the cluster has 16 GB", compute.fits({**self.job(11, gpu=True, vram_gb=16)}, inv))
 
 
+    def test_light_slots_host_exclusion_and_one_job_per_card(self):
+        inv, now = self.inv(), 1000
+        self.assertEqual(inv["executors"]["pve1-gpu"]["slots"], 1)  # six cores, no override
+        self.assertEqual(inv["executors"]["pve2-cpu"]["slots"], 2)  # explicit override
+        for ex in inv["executors"].values():
+            ex["slots"] = 2
+        for host in inv["hosts"].values():
+            host["mutual_exclude_heavy"] = False  # exclusivity is independent of slots and legacy flag
+        live = {n: {"t": now} for n in NAMES.values()}
+        def where(jobs):
+            return compute.place({j["id"]: j for j in jobs}, inv, live, now)
+        lights = [self.job(n, ram_gb=1) for n in range(1, 10)]
+        got = where(lights)
+        self.assertEqual([n for _, n, _ in got], ["pve2-cpu"] * 2 +
+                         ["pve1-gpu", "pve2-gpu"] * 2 + ["pve1-cpu"] * 2)
+        held = {**lights[0], "state": "placed", "executor": "pve2-gpu"}
+        heavy = self.job(20, heavy=True)
+        self.assertEqual(where([held, heavy])[0][1], "pve1-gpu")
+        held = {**heavy, "state": "running", "executor": "pve2-cpu"}
+        self.assertTrue(all(inv["executors"][n]["host"] != "pve2" for _, n, _ in where([held, *lights])))
+        gpu_jobs = [self.job(n, gpu=True, vram_gb=0) for n in range(30, 34)]
+        self.assertEqual(len(where(gpu_jobs)), 2)  # even zero VRAM jobs reserve their card
+        inv["executors"]["pve1-gpu"]["gpus"] *= 2
+        self.assertEqual({(n, i) for _, n, i in where(gpu_jobs)},
+                         {("pve1-gpu", 0), ("pve1-gpu", 1), ("pve2-gpu", 0)})
+
+
 class Cluster(unittest.TestCase):
-    def cluster(self, names=("alice",)):
+    def cluster(self, names=("alice",), concurrent=False):
         """A hub with the four guests in its cluster.toml, and pve1-gpu's executor serving it."""
         t = BoardTeam(tmpdir(self), names=names)
         self.addCleanup(t.close)
         keys = {k: t.hub.issue("lab", name=n) for k, n in NAMES.items()}
         t.hub.ws.p("local", "cluster.toml").write_text(CLUSTER.format(**{k: v["agent"] for k, v in keys.items()}))
+        if concurrent:
+            path = t.hub.ws.p("local", "cluster.toml")
+            path.write_text(path.read_text().replace('cpus = 6', 'cpus = 8'))
         t.hub.ws.write_json(t.hub.ws.p("cluster.json"), compute.published(t.hub.ws))    # as a hub does on start
         stop = threading.Event()
         self.addCleanup(stop.set)
         lines = []
         ex = executor.Executor(t.url, keys["gpu1"]["key"], tmpdir(self), wrap="sh -c {cmd}", out=lines.append)
-        threading.Thread(target=ex.serve, kwargs={"stop": stop, "every": 0.2}, daemon=True).start()
+        if concurrent:
+            ex.wrap = None
+            ex.tsp = shutil.which("tsp")
+            ex.env["TS_SOCKET"] = str(ex.dir / "tsp.sock")
+            print(f"Overlap executor uses: {ex.tsp or 'direct subprocesses'}", flush=True)
+            if ex.tsp:
+                import subprocess
+                self.addCleanup(lambda: subprocess.run([ex.tsp, "-K"], env=ex.env, capture_output=True))
+        worker = threading.Thread(target=ex.serve, kwargs={"stop": stop, "every": 0.2}, daemon=True)
+        worker.start()
+        self.addCleanup(worker.join, 5)
+        self.addCleanup(stop.set)
         return t, lines
+
+    def test_two_light_jobs_overlap_and_status_shows_slots(self):
+        from hamstercule import cli
+        t, lines = self.cluster(concurrent=True)
+        broker = t.hub.compute
+        source = tmpdir(self)
+        # The first job cannot finish until the second starts: a serial executor fails this check.
+        rendezvous = tmpdir(self)
+        (source / "overlap.py").write_text(
+            "import os, pathlib, time\n"
+            f"root = pathlib.Path({str(rendezvous)!r})\n"
+            "(root / os.environ['HAM_JOB']).touch()\n"
+            "end = time.monotonic() + 10\n"
+            "while len(list(root.iterdir())) < 2 and time.monotonic() < end: time.sleep(.05)\n"
+            "assert len(list(root.iterdir())) == 2, 'jobs did not overlap'\n"
+            "print('overlap confirmed', flush=True)\n"
+            "time.sleep(1)\n")
+        blob = t.nodes["alice"].put_blob(compute.tar_files(source, ["overlap.py"]))
+        jobs = [broker.submit("alice", {"cmd": "python3 overlap.py", "tar": blob, "ram_gb": 1}) for _ in range(2)]
+        deadline = time.monotonic() + 15
+        while len(list(rendezvous.iterdir())) < 2 and time.monotonic() < deadline:
+            time.sleep(.05)
+        self.assertEqual(len(list(rendezvous.iterdir())), 2, lines)
+        status = broker.status()
+        self.assertEqual((status["executors"]["pve1-gpu"]["slots"],
+                          status["executors"]["pve1-gpu"]["slots_used"]), (2, 2))
+        said = io.StringIO()
+        with patch("hamstercule.node.find_node"), patch("hamstercule.node.Node") as node, contextlib.redirect_stdout(said):
+            node.return_value.http.return_value = status
+            self.assertEqual(cli.cmd_compute(SimpleNamespace(C=None, action="status")), 0)
+        self.assertIn("slots: 2/2 used", said.getvalue())
+        for job in jobs:
+            self.assertEqual(broker.wait(job["id"], 20)["exit"], 0, lines)
+            self.assertIn(b"overlap confirmed", broker.log(job["id"]))
+        self.assertEqual(broker.status()["executors"]["pve1-gpu"]["slots_used"], 0)
 
     def test_a_job_runs_on_an_executor_for_a_task_its_node_holds_and_its_files_come_back(self):
         t, lines = self.cluster()
