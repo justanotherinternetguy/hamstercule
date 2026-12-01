@@ -157,3 +157,7 @@
 {"t": 1796128559, "event": "task_posted", "task": "T014", "by": "hub", "approved": true}
 {"t": 1796128559, "event": "task_steered", "task": "T011", "by": "T014"}
 {"t": 1796128559, "event": "task_open", "task": "T014.do", "cap": "plan"}
+{"t": 1796128567, "event": "submitted", "task": "T010.do", "node": "claude-laptop-3dcff640", "sha": "6f4cac2531282210835dfac98c408ed8367cbefb"}
+{"t": 1796128567, "event": "task_outside_scope", "task": "T010", "files": ["tests/test_compute_cluster.py"]}
+{"t": 1796128567, "event": "task_completed", "task": "T010", "by": "claude-laptop-3dcff640", "commit": "e37dc677a564b22a2e4e4460cdf732a8cc1c3e94"}
+{"t": 1796128567, "event": "task_nearby", "task": "T007", "landed": "T010", "commit": "e37dc677a564b22a2e4e4460cdf732a8cc1c3e94", "files": ["tests/test_compute_cluster.py"]}
