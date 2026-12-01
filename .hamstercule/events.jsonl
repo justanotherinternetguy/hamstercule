@@ -2115,3 +2115,6 @@
 {"t": 1796158232, "event": "compute_done", "job": "J6f565d26a389", "executor": "pve2-gpu", "exit": 1}
 {"t": 1796158234, "event": "compute_done", "job": "J179dce354cd4", "executor": "pve2-cpu", "exit": 0}
 {"t": 1796158265, "event": "compute_job", "job": "Jea066bb9277c", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T114.do"}
+{"t": 1796158274, "event": "agent_activity", "task": "T101.do", "node": "agy-laptop-d7271a4f", "calls": 5, "recent": ["edit_file", "edit_file", "edit_file", "edit_file", "edit_file"], "measure": {"v": 2, "run": "b40c4fd96dd5", "seq": 8, "program": "agy", "elapsed_ms": 499080, "ended": false, "status": "", "calls": 47, "child": 0, "failed": 0, "kinds": {"read": 20, "search": 7, "edit": 5, "run": 0, "other": 9, "unknown": 3, "mixed": 3}, "contains": {"read": 23, "search": 10, "edit": 5, "run": 0}, "first_edit_attempt_ms": 448635, "first_edit_ms": 449636, "before_edit": {"calls": 42, "read": 23, "search": 10, "run": 0}}}
+{"t": 1796158274, "event": "compute_job", "job": "J1b6ace99895c", "by": "CrippledJevil-fe6bf337", "gpu": false, "heavy": false, "task": "T113.do"}
+{"t": 1796158274, "event": "compute_done", "job": "Jea066bb9277c", "executor": "pve2-cpu", "exit": 0}
