@@ -361,6 +361,154 @@ class Arms(unittest.TestCase):
         json.dumps(m)
 
 
+class ABTrust(unittest.TestCase):
+    """Exact SRM, attrition, difficulty balance, unit summary, guardrail, status, verdict and missing programs."""
+
+    run_ = Arms.run_
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.ws, _ = board_project(Path(tmp.name), board={"triage": False})
+
+    def test_srm_p_exact_multinomial(self):
+        self.assertIsNone(metrics.srm_p([0, 0, 0, 0]))
+        self.assertEqual(metrics.srm_p([3, 3, 3, 3]), 1.0)
+        self.assertLess(metrics.srm_p([12, 0, 0, 0]), 0.001)
+        self.assertEqual(metrics.srm_p([2, 1, 0, 0]), 0.625)
+
+    def test_srm_flag_zero_cell_at_eight_and_never_started_item(self):
+        cells = ({"seed": True, "map": True}, {"seed": True, "map": False}, {"seed": False, "map": True})
+        ev, n = [], 0
+        # 8 settled units across 3 cells (3, 3, 2, 0): zero in seed_off/map_off sets the SRM flag at n >= 8.
+        for count, arms in zip((3, 3, 2), cells):
+            for _ in range(count):
+                n += 1
+                ev += self.run_(n, f"T{100 + n}", arms=arms, difficulty="medium")
+        # T201: never started once, then re-leased and settled -> 1 opened, 1 unit, 0 not settled (not counted twice).
+        ev += self.run_(90, "T201", arms=cells[0], calls=0)
+        ev += [{"event": "lease_expired", "task": "T201.do", "node": "n1"}]
+        ev += self.run_(91, "T201", arms=cells[0], calls=20)
+        # T202: opened in seed_off/map_off with only a never-started run -> 1 opened, 0 units, 1 not settled.
+        ev += self.run_(92, "T202", arms={"seed": False, "map": False}, calls=0)
+        # T080: first task_open has no arms, second has arms -> pre-window, not counted in opened.
+        ev += [{"event": "task_open", "task": "T080.do"},
+               {"event": "task_open", "task": "T080.do", "arms": {"seed": False, "map": False}}]
+        a = metrics.agents(self.ws, ev)
+        b = a["ab"]["claude"]["v2"]
+        srm = b["srm"]
+        self.assertEqual(srm["opened"], {"seed_on/map_on": 4, "seed_on/map_off": 3,
+                                         "seed_off/map_on": 2, "seed_off/map_off": 1})
+        self.assertEqual(srm["units"], {"seed_on/map_on": 4, "seed_on/map_off": 3,
+                                        "seed_off/map_on": 2, "seed_off/map_off": 0})
+        self.assertEqual(srm["not_settled"], {"seed_on/map_on": 0, "seed_on/map_off": 0,
+                                              "seed_off/map_on": 0, "seed_off/map_off": 1})
+        self.assertTrue(srm["flag"])
+        self.assertIn("(untrusted: sample ratio mismatch)", b["verdict"]["seed"])
+        out = "\n".join(metrics.agent_lines(a))
+        self.assertIn(" SRM: do not read the effects", out)
+        json.dumps(a)
+
+    def test_balance_guardrail_and_no_live_units(self):
+        specs = [
+            (True, True, "easy", False),    # sent back (seed_on)
+            (True, True, "medium", True),
+            (True, True, "hard", True),
+            (True, False, "medium", True),
+            (True, False, "hard", True),
+            (False, True, "easy", True),
+            (False, True, "medium", True),
+            (False, False, "medium", True),
+            (False, False, "hard", True),
+        ]
+        ev = []
+        for i, (seed, mp, diff, land) in enumerate(specs, 1):
+            ev += self.run_(i, f"T{100 + i}", arms={"seed": seed, "map": mp},
+                            fe=120000, el=410000, calls=38, read=9, land=land, difficulty=diff)
+        # codex only has a never-started run: 0 units, must print 'no live units'.
+        ev += self.run_(50, "T250", arms={"seed": True, "map": True}, program="codex", calls=0)
+        a = metrics.agents(self.ws, ev)
+        b = a["ab"]["claude"]["v2"]
+        self.assertEqual(b["balance"], {
+            "easy": {"seed_on/map_on": 1, "seed_on/map_off": 0, "seed_off/map_on": 1, "seed_off/map_off": 0},
+            "medium": {"seed_on/map_on": 1, "seed_on/map_off": 1, "seed_off/map_on": 1, "seed_off/map_off": 1},
+            "hard": {"seed_on/map_on": 1, "seed_on/map_off": 1, "seed_off/map_on": 0, "seed_off/map_off": 1},
+            "unlabelled": {"seed_on/map_on": 0, "seed_on/map_off": 0, "seed_off/map_on": 0, "seed_off/map_off": 0},
+        })
+        self.assertTrue(b["guardrail"]["seed"]["ok"])
+        self.assertEqual(b["guardrail"]["seed"]["on"], {"sent_back": 1, "n": 5, "rate": 0.2})
+        self.assertEqual(b["guardrail"]["seed"]["off"], {"sent_back": 0, "n": 4, "rate": 0.0})
+        self.assertIn("codex", a["ab_no_units"])
+        out = "\n".join(metrics.agent_lines(a))
+        self.assertIn("  codex: no live units in the A/B window", out)
+        self.assertIn("    by difficulty: easy 1/0/1/0, medium 1/1/1/1, hard 1/1/0/1, unlabelled 0/0/0/0", out)
+        self.assertIn("    seed guardrail: sent back on 1 of 5 (20%), off 0 of 4 (0%): ok", out)
+        # Sending back a second seed-on task fails the guardrail (diff 2 > 1 and rate 40% > 25%).
+        specs_bad = [(seed, mp, diff, False if i in (1, 2) else land) for i, (seed, mp, diff, land) in enumerate(specs, 1)]
+        ev_bad = []
+        for i, (seed, mp, diff, land) in enumerate(specs_bad, 1):
+            ev_bad += self.run_(i, f"T{300 + i}", arms={"seed": seed, "map": mp}, land=land, difficulty=diff)
+        a_bad = metrics.agents(self.ws, ev_bad)
+        self.assertFalse(a_bad["ab"]["claude"]["v2"]["guardrail"]["seed"]["ok"])
+        self.assertIn("    seed guardrail: sent back on 2 of 5 (40%), off 0 of 4 (0%): failed",
+                      "\n".join(metrics.agent_lines(a_bad)))
+
+    def test_status_verdict_and_all_new_lines(self):
+        cell_arms = [
+            {"seed": True, "map": True},
+            {"seed": True, "map": False},
+            {"seed": False, "map": True},
+            {"seed": False, "map": False},
+        ]
+        diffs = ("easy", "medium", "medium", "hard")
+
+        def make_ev(count, seed_on_fe=30000, seed_off_fe=60000, sb_on=0, v=2, start_id=100):
+            ev, on_seen = [], 0
+            for i in range(count):
+                arms = cell_arms[i % 4]
+                diff = diffs[i // 4]
+                base = {"easy": 1.0, "medium": 1.5, "hard": 2.0}[diff]
+                fe = int((seed_on_fe if arms["seed"] else seed_off_fe) * base) + 200 * (i % 4)
+                land = True
+                if arms["seed"]:
+                    on_seen += 1
+                    if on_seen <= sb_on:
+                        land = False
+                ev += self.run_(start_id + i, f"T{start_id + i}", arms=arms, v=v,
+                                fe=fe, el=200000, calls=30, read=8, land=land, difficulty=diff)
+            return ev
+
+        # 15 units -> interim; 16 units with 4 per cell -> final + seed verdict 'success'.
+        a15 = metrics.agents(self.ws, make_ev(15, start_id=100))
+        self.assertEqual(a15["ab"]["claude"]["v2"]["status"], "interim")
+        a16 = metrics.agents(self.ws, make_ev(16, start_id=200))
+        b16 = a16["ab"]["claude"]["v2"]
+        self.assertEqual(b16["status"], "final")
+        self.assertFalse(b16["srm"]["flag"])
+        self.assertEqual(b16["verdict"]["seed"], "success")
+        self.assertEqual(b16["verdict"]["map"], "not shown")
+        out = "\n".join(metrics.agent_lines(a16))
+        self.assertIn("    status: final (n=16; final at n>=16 with >=3 in every cell, "
+                      "or at the loop-3 test stage; one look)", out)
+        self.assertIn("    units: first edit median ", out)
+        self.assertIn("before first edit 8 reads 1 searches; sent back 0 of 16 (0%)", out)
+        self.assertIn("    sample ratio (seed_on/map_on, seed_on/map_off, seed_off/map_on, seed_off/map_off): "
+                      "opened 4/4/4/4 p=1.00, units 4/4/4/4 p=1.00, not settled 0/0/0/0 p=n/a", out)
+        self.assertIn("    by difficulty: easy 1/1/1/1, medium 2/2/2/2, hard 1/1/1/1, unlabelled 0/0/0/0", out)
+        self.assertIn("    seed guardrail: sent back on 0 of 8 (0%), off 0 of 8 (0%): ok", out)
+        self.assertIn("    seed verdict (first edit): success", out)
+        self.assertIn("    map guardrail: sent back on 0 of 8 (0%), off 0 of 8 (0%): ok", out)
+        self.assertIn("    map verdict (first edit): not shown", out)
+        # Failed guardrail on a success, harm when seed-on is 2x slower, and not pre-registered on v1.
+        a_gf = metrics.agents(self.ws, make_ev(16, sb_on=2, start_id=300))
+        self.assertEqual(a_gf["ab"]["claude"]["v2"]["verdict"]["seed"], "success (guardrail failed)")
+        a_harm = metrics.agents(self.ws, make_ev(16, seed_on_fe=120000, seed_off_fe=60000, start_id=400))
+        self.assertEqual(a_harm["ab"]["claude"]["v2"]["verdict"]["seed"], "harm")
+        a_v1 = metrics.agents(self.ws, make_ev(16, v=1, start_id=500))
+        self.assertEqual(a_v1["ab"]["claude"]["v1"]["verdict"]["seed"], "not pre-registered")
+        json.dumps(a16)
+
+
 def replayed(n, classifier=2, calls=40, unknown=4, fe=50000, read=6, digest="d1g3st", root_source="init"):
     """A line of `python3 -m hamstercule.stream replay` output."""
     return {"log": f"T{n:03d}.log", "program": "claude", "classifier": classifier, "rules_digest": digest,

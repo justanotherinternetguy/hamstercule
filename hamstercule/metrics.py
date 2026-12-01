@@ -153,15 +153,41 @@ def agents(ws, ev) -> dict:
                                    for k in ("calls", "read", "search")}, "n": len(before)},
                 "kinds": kinds, "calls_total": calls, "unknown_share": rate(kinds["unknown"], calls)}
 
+    # Opened `do` items per cell, run-wide: items whose FIRST `task_open` carries a dict `arms` with bool values.
+    seen_open, opened_items = set(), {}
+    for e in ev:
+        if e["event"] != "task_open" or not e.get("task") or task_kind(ws, e["task"]) != "do":
+            continue
+        item = str(e["task"]).split(".")[0]
+        if item in seen_open:
+            continue
+        seen_open.add(item)
+        arms = e.get("arms")
+        if isinstance(arms, dict) and all(isinstance(arms.get(a), bool) for a in ARMS):
+            opened_items[item] = f"seed_{'on' if arms['seed'] else 'off'}/map_{'on' if arms['map'] else 'off'}"
+    opened_counts = {c: sum(1 for cell in opened_items.values() if cell == c) for c in CELLS}
+
     ab, pooled = {}, {}
     do_runs = [r for r in runs if r["kind"] == "do"]
-    for v in sorted({r["v"] for r in do_runs}):
+    versions = sorted({r["v"] for r in do_runs})
+    by_vp, settled_items = {}, set()
+    for v in versions:
+        mine = [r for r in do_runs if r["v"] == v]
+        for prog in sorted({r["program"] for r in mine}):
+            us, excl = units(runs, prog, v)
+            by_vp[(v, prog)] = (us, excl)
+            settled_items.update(r["item"] for r in us)
+    not_settled_counts = {c: sum(1 for item, cell in opened_items.items()
+                                 if cell == c and item not in settled_items)
+                          for c in CELLS}
+    for v in versions:
         mine = [r for r in do_runs if r["v"] == v]
         all_u, all_excl = [], Counter({k: 0 for k in EXCLUDE_REASONS})
         for prog in sorted({r["program"] for r in mine}):
-            us, excl = units(runs, prog, v)
+            us, excl = by_vp[(v, prog)]
             ab.setdefault(prog, {})[f"v{v}"] = {
-                **ab_block(us),
+                **ab_block(us, opened=opened_counts, not_settled=not_settled_counts,
+                           prereg=(v == stream.CLASSIFIER)),
                 "units": [r["item"] for r in us],
                 "excluded": dict(excl),
                 "prereg": v == stream.CLASSIFIER,
@@ -170,14 +196,18 @@ def agents(ws, ev) -> dict:
             all_excl.update(excl)
         pooled[f"v{v}"] = {
             "label": "exploratory",
-            **ab_block(all_u, strata_of=lambda r: f"{r['program']}/{r['difficulty']}"),
+            **ab_block(all_u, strata_of=lambda r: f"{r['program']}/{r['difficulty']}",
+                       opened=opened_counts, not_settled=not_settled_counts,
+                       prereg=(v == stream.CLASSIFIER)),
             "units": [r["item"] for r in all_u],
             "excluded": dict(all_excl),
             "prereg": v == stream.CLASSIFIER,
         }
+    ab = {prog: ab[prog] for prog in sorted(ab)}
+    ab_no_units = [prog for prog, vs in ab.items() if not any(b["units"] for b in vs.values())]
     return {"runs": runs, "by_program": totals([r for r in runs if r["kind"] == "do"]),
             "by_program_other_kinds": totals([r for r in runs if r["kind"] != "do"]),
-            "ab": ab, "ab_pooled": pooled,
+            "ab": ab, "ab_pooled": pooled, "ab_no_units": ab_no_units,
             "legacy": {"tasks": len(legacy), "calls": sum(legacy.values())}}
 
 
@@ -412,14 +442,75 @@ def effect(y, on, strata, alpha=0.10) -> dict:
     }
 
 
-def ab_block(us, strata_of=None) -> dict:
-    """The seed x code-map 2x2 over first settled attempts: the four cells (and unknown), and each factor's
-    stratified main effect across METRICS when each side has at least MIN_SIDE units in two-sided strata."""
+def srm_p(counts) -> float | None:
+    """Exact multinomial test of `counts` against equal shares by enumeration; None when the total is 0."""
+    cs = [int(c) for c in counts]
+    k, n = len(cs), sum(cs)
+    if k == 0 or n <= 0 or any(c < 0 for c in cs):
+        return None
+    if k == 1:
+        return 1.0
+    fact = [math.factorial(i) for i in range(max(n, k) + 1)]
+    w_obs = fact[n] // math.prod(fact[c] for c in cs)
+    limit = w_obs * (10**9 + 1)
+    k_fact = fact[k]
+    total = 0
+
+    def walk(rem_n: int, rem_k: int, cap: int, w: int, prev: int, run: int, mult_denom: int):
+        nonlocal total
+        if rem_k == 1:
+            if rem_n <= cap and w * 10**9 <= limit:
+                md = mult_denom * (fact[run + 1] if rem_n == prev else fact[run])
+                total += w * (k_fact // md)
+            return
+        lo = (rem_n + rem_k - 1) // rem_k
+        hi = min(rem_n, cap)
+        for x in range(hi, lo - 1, -1):
+            nw = w * math.comb(rem_n, x)
+            if x == prev:
+                walk(rem_n - x, rem_k - 1, x, nw, x, run + 1, mult_denom)
+            else:
+                walk(rem_n - x, rem_k - 1, x, nw, x, 1, mult_denom * fact[run])
+
+    walk(n, k, n, 1, -1, 0, 1)
+    return total / (k ** n)
+
+
+def _cell_of(r) -> str:
+    arms = r.get("arms") or {}
+    return ("unknown" if any(arms.get(a) not in ("on", "off") for a in ARMS)
+            else f"seed_{arms['seed']}/map_{arms['map']}")
+
+
+def _verdict(e, guardrail_ok: bool, srm_flag: bool, prereg: bool) -> str:
+    if not prereg:
+        base = "not pre-registered"
+    elif e.get("ratio") is None:
+        base = "n too small"
+    else:
+        ci = e.get("ci")
+        if ci and e["ratio"] <= 0.80 and ci[1] < 1.00:
+            base = "success"
+        elif ci and ci[0] > 1.00:
+            base = "harm"
+        else:
+            base = "not shown"
+    out = base
+    if srm_flag:
+        out += " (untrusted: sample ratio mismatch)"
+    if base == "success" and not guardrail_ok:
+        out += " (guardrail failed)"
+    return out
+
+
+def ab_block(us, strata_of=None, opened=None, not_settled=None, prereg=True) -> dict:
+    """The seed x code-map 2x2 over first settled attempts: the four cells (and unknown), each factor's
+    stratified main effect across METRICS when each side has at least MIN_SIDE units in two-sided strata,
+    and trust checks (SRM, difficulty balance, unit summary, sent-back guardrail, status and verdict)."""
     strata_of = strata_of or (lambda r: r.get("difficulty", "unlabelled"))
     cells = {}
     for key in CELLS + ("unknown",):
-        mine = [r for r in us if key == ("unknown" if "unknown" in r["arms"].values()
-                                         else f"seed_{r['arms']['seed']}/map_{r['arms']['map']}")]
+        mine = [r for r in us if key == _cell_of(r)]
         landed = sum(r["outcome"] == "landed" for r in mine)
         back = sum(r["outcome"] == "sent_back" for r in mine)
         before = [r["before_edit"]["read"] for r in mine if r["before_edit"]]
@@ -442,7 +533,59 @@ def ab_block(us, strata_of=None) -> dict:
                 effects[f][m] = effect(ys, ons, ss)
             else:
                 effects[f][m] = {"why": "n too small", "n_on": n_on, "n_off": n_off}
-    return {"cells": cells, "effects": effects}
+
+    opened_c = {c: int((opened or {}).get(c, 0)) for c in CELLS}
+    units_c = {c: cells[c]["n"] for c in CELLS}
+    not_settled_c = {c: int((not_settled or {}).get(c, 0)) for c in CELLS}
+    opened_p = srm_p([opened_c[c] for c in CELLS])
+    units_p = srm_p([units_c[c] for c in CELLS])
+    not_settled_p = srm_p([not_settled_c[c] for c in CELLS])
+    srm_flag = bool(
+        any(p is not None and p < 0.05 for p in (opened_p, units_p, not_settled_p))
+        or (sum(units_c.values()) >= 8 and any(units_c[c] == 0 for c in CELLS))
+    )
+    srm = {
+        "opened": opened_c, "opened_p": opened_p,
+        "units": units_c, "units_p": units_p,
+        "not_settled": not_settled_c, "not_settled_p": not_settled_p,
+        "flag": srm_flag,
+    }
+    balance = {
+        d: {c: sum(1 for r in us if r.get("difficulty", "unlabelled") == d and _cell_of(r) == c) for c in CELLS}
+        for d in DIFFICULTIES + ("unlabelled",)
+    }
+    before = [r["before_edit"] for r in us if isinstance(r.get("before_edit"), dict)]
+    back = sum(r["outcome"] == "sent_back" for r in us)
+    summary = {
+        "n": len(us),
+        "first_edit_ms": spread(r["first_edit_ms"] for r in us if r.get("first_edit_ms") is not None),
+        "elapsed_ms": spread(r["elapsed_ms"] for r in us if r.get("elapsed_ms") is not None),
+        "calls": spread(r["calls"] for r in us if r.get("calls") is not None),
+        "before_edit": {
+            "read": spread(b["read"] for b in before if b.get("read") is not None)["median"],
+            "search": spread(b["search"] for b in before if b.get("search") is not None)["median"],
+            "n": len(before),
+        },
+        "sent_back": back,
+        "rework_rate": rate(back, len(us)),
+    }
+    guardrail = {}
+    for f in ARMS:
+        on_u = [r for r in us if (r.get("arms") or {}).get(f) == "on"]
+        off_u = [r for r in us if (r.get("arms") or {}).get(f) == "off"]
+        sb_on = sum(r["outcome"] == "sent_back" for r in on_u)
+        sb_off = sum(r["outcome"] == "sent_back" for r in off_u)
+        guardrail[f] = {
+            "on": {"sent_back": sb_on, "n": len(on_u), "rate": rate(sb_on, len(on_u))},
+            "off": {"sent_back": sb_off, "n": len(off_u), "rate": rate(sb_off, len(off_u))},
+            "ok": (sb_on - sb_off <= 1) and (sb_on * 4 <= len(on_u)),
+        }
+    status = "final" if sum(units_c.values()) >= 16 and all(units_c[c] >= 3 for c in CELLS) else "interim"
+    verdict = {f: _verdict(effects[f]["first_edit_ms"], guardrail[f]["ok"], srm_flag, prereg) for f in ARMS}
+    return {
+        "cells": cells, "effects": effects, "srm": srm, "balance": balance,
+        "summary": summary, "guardrail": guardrail, "status": status, "verdict": verdict,
+    }
 
 
 BASELINE_REWORK = (0.14, 0.16)  # share of settled board tasks sent back in loop 1, before any intervention
@@ -753,13 +896,41 @@ def agent_lines(a) -> list:
         return (f"    {factor} {metric}: ratio {e['ratio']:.2f} (90% CI {ci}), p={e['p']:.3f} "
                 f"(model-based: the arms follow task-number bits), on n={e['n_on']} / off n={e['n_off']}{dropped}")
 
+    sec_s = lambda ms: "n/a" if ms is None else f"{ms / 1000:.0f}s"
+    slash = lambda d: "/".join(str(d.get(c, 0)) for c in CELLS)
+    p2 = lambda p: "n/a" if p is None else f"{p:.2f}"
+
     def block(name, b):
         tag = "" if b.get("prereg", True) else " (not pre-registered)"
         out = [f"  {name}{tag} A/B cells (first settled attempts): "
                + ", ".join(f"{k} {c['n']}" for k, c in b["cells"].items())]
         excl = b.get("excluded") or {}
         out.append("    excluded: " + ", ".join(f"{k} {excl.get(k, 0)}" for k in EXCLUDE_REASONS))
-        return out + [effect_line(f, m, b["effects"][f][m]) for f in ARMS for m in METRICS]
+        out += [effect_line(f, m, b["effects"][f][m]) for f in ARMS for m in METRICS]
+        s = b["summary"]
+        be = s["before_edit"]
+        out.append(f"    status: {b['status']} (n={s['n']}; final at n>=16 with >=3 in every cell, "
+                   "or at the loop-3 test stage; one look)")
+        out.append(f"    units: first edit median {sec_s(s['first_edit_ms']['median'])}, "
+                   f"elapsed median {sec_s(s['elapsed_ms']['median'])}, calls median {num(s['calls']['median'])}, "
+                   f"before first edit {num(be['read'])} reads {num(be['search'])} searches; "
+                   f"sent back {s['sent_back']} of {s['n']} ({pct(s['rework_rate'])})")
+        srm = b["srm"]
+        flag = " SRM: do not read the effects" if srm["flag"] else ""
+        out.append(f"    sample ratio ({', '.join(CELLS)}): "
+                   f"opened {slash(srm['opened'])} p={p2(srm['opened_p'])}, "
+                   f"units {slash(srm['units'])} p={p2(srm['units_p'])}, "
+                   f"not settled {slash(srm['not_settled'])} p={p2(srm['not_settled_p'])}{flag}")
+        bal = b["balance"]
+        out.append("    by difficulty: " + ", ".join(f"{d} {slash(bal[d])}" for d in DIFFICULTIES + ("unlabelled",)))
+        for f in ARMS:
+            g = b["guardrail"][f]
+            on_g, off_g = g["on"], g["off"]
+            out.append(f"    {f} guardrail: sent back on {on_g['sent_back']} of {on_g['n']} ({pct(on_g['rate'])}), "
+                       f"off {off_g['sent_back']} of {off_g['n']} ({pct(off_g['rate'])}): "
+                       f"{'ok' if g['ok'] else 'failed'}")
+            out.append(f"    {f} verdict (first edit): {b['verdict'][f]}")
+        return out
 
     lines = ["Agents (per run, measured on the node):"]
     if not a["runs"]:
@@ -772,6 +943,11 @@ def agent_lines(a) -> list:
         lines.append(f"  A/B pre-registered: PREREG {PREREG_DIGEST} (landed in {prereg_commit()}); "
                      f"primary: {PREREG['primary']}")
     for prog, vs in a.get("ab", {}).items():
+        if not any(b.get("units") for b in vs.values()):
+            has_window = any(sum(b["srm"]["opened"].values()) > 0 for b in vs.values())
+            has_unstarted = any((b.get("excluded") or {}).get("never started", 0) > 0 for b in vs.values())
+            if has_window or has_unstarted:
+                lines.append(f"  {prog}: no live units in the A/B window")
         for v, b in vs.items():
             lines += block(f"{prog} {v}", b)
     for v, b in a.get("ab_pooled", {}).items():
