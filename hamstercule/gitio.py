@@ -115,7 +115,7 @@ def strip_workspace(cwd, sha, parent, message, index) -> str:
     Path(index).unlink(missing_ok=True)
     try:
         git(cwd, "read-tree", sha, env=env)
-        git(cwd, "rm", "-r", "-q", "--cached", "--ignore-unmatch", "--", WS, env=env)
+        git(cwd, "rm", "-r", "-q", "-f", "--cached", "--ignore-unmatch", "--", WS, env=env)
         tree = git(cwd, "write-tree", env=env)
     finally:
         Path(index).unlink(missing_ok=True)

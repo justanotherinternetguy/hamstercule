@@ -1855,7 +1855,7 @@ class Hub:
                     idx = self.ws.p("local", "index.upstream")
                     env = {"GIT_INDEX_FILE": str(idx), **IDENT}
                     git(self.root, "read-tree", tree, env=env)
-                    git(self.root, "rm", "-r", "-q", "--cached", "--ignore-unmatch", "--", WS, env=env)
+                    git(self.root, "rm", "-r", "-q", "-f", "--cached", "--ignore-unmatch", "--", WS, env=env)
                     tree = git(self.root, "write-tree", env=env)
                     idx.unlink(missing_ok=True)
                 new = git(self.root, "commit-tree", tree, "-p", main, "-p", theirs, "-m",
