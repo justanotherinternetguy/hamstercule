@@ -81,7 +81,7 @@
     "cpus": 16,
     "gpus": []
    },
-   "load": 1.79
+   "load": 1.94
   },
   "Pommedeterre08314-bfbf1c9f": {
    "roles": [
@@ -159,7 +159,7 @@
     "cpus": 8,
     "gpus": []
    },
-   "load": 18.31
+   "load": 14.36
   }
  },
  "serves_code": true,
