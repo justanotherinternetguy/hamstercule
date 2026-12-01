@@ -758,6 +758,17 @@ def cmd_hub(args):
             raise HamError("usage: ham hub mirror <owner/repo | git URL | remote name> [--create]   (or: ham hub mirror off)")
         hubmod.set_mirror(root, args.name, args.create, out=lambda line: print(line, flush=True))
         return 0
+    if args.action == "require-code":   # on the hub's machine: the oldest code a node may run and take new work
+        ws = Workspace(root)
+        if args.name:
+            floor = hubmod.set_code_floor(ws, args.name)
+        else:
+            floor = hubmod.code_policy(ws).get("min_code_commit")
+        print("no code floor: a node on any code takes new work (a clean node behind the hub updates first)"
+              if not floor else
+              "nodes must run the hub's own code or later to take new work" if floor == "hub" else
+              f"nodes must run {floor} or later to take new work")
+        return 0
     if args.action == "serve":          # restarted onto new code that never served: back to the old (selfupdate.py)
         from . import selfupdate
         mark = ws_dir(root) / "local" / selfupdate.MARK
@@ -2324,9 +2335,9 @@ def main(argv=None) -> int:
         ).add_argument("--json", action="store_true")
 
     p = add("hub", cmd_hub, "host shared runs: setup | new REPO | invite EMAIL | people | remove PERSON | runs | init | "
-            "password | mirror REPO | revoke AGENT | key | serve | cycle | discord URL")
+            "password | mirror REPO | revoke AGENT | key | serve | cycle | discord URL | require-code [SHA|hub|off]")
     p.add_argument("action", choices=("init", "password", "key", "revoke", "cycle", "serve", "discord", "new", "runs",
-                                      "index", "invite", "people", "remove", "setup", "mirror"))
+                                      "index", "invite", "people", "remove", "setup", "mirror", "require-code"))
     p.add_argument("name", nargs="?")
     p.add_argument("--remote", help="init: publish to this git remote instead of serving the code from the hub "
                                     "(then every member needs access to it)")

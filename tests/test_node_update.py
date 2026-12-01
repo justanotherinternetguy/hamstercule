@@ -551,6 +551,118 @@ class NodeFollowsTheHub(unittest.TestCase):
 # ==== 5. stale-node gating ====
 
 
+class StaleNodeGating(unittest.TestCase):
+    """A clean node behind the hub's code updates before it takes new work; dirty, failed-update and legacy nodes
+    still get work, after up-to-date idle nodes had the spread window; `ham hub require-code` sets a floor."""
+
+    OFFER, OLD = "a" * 40, "b" * 40
+    CLEAN = {"commit": "b" * 40, "failed": None, "unmovable": None}
+    DIRTY = {"commit": "b" * 40, "failed": None, "unmovable": "hamstercule/hub.py has changes"}
+    UP = {"commit": "a" * 40, "failed": None, "unmovable": None}
+
+    def setUp(self):
+        import json
+        from test_board import BoardTeam
+        self.json = json
+        self.t = BoardTeam(tmpdir(self))
+        self.addCleanup(self.t.close)
+        self.t.hub.follow = SimpleNamespace(offer=self.OFFER, status=lambda: {
+            "commit": self.OFFER, "dir": "/hub", "follows": True, "off": "", "ready": None, "failed": None})
+
+    def call(self, path, who="alice", body=None):
+        import http.client
+        c = http.client.HTTPConnection("127.0.0.1", self.t.server.server_address[1], timeout=30)
+        c.request("POST" if body is not None else "GET", path, body=None if body is None else self.json.dumps(body),
+                  headers={"Authorization": f"Bearer {self.t.tokens[who]}"})
+        r = c.getresponse()
+        out = (r.status, r.read())
+        c.close()
+        return out
+
+    def send(self, kind, body, who):
+        status, data = self.call("/v1/envelope", who, {"proto": 2, "seq": 0, "type": kind, "body": body})
+        self.assertEqual(status, 200)
+        return self.json.loads(data)
+
+    def want(self, who, code=None):
+        reply = self.send("want", {"n": 1, **({"code": code, "draining": False} if code else {})}, who)
+        self.assertTrue(reply["ok"], reply)
+        return reply
+
+    def open_task(self, title):
+        self.t.post(title, body=f"{title} in calc.py.", check="tests")
+        self.t.hub.cycle(now=self.t.clock)
+
+    def require(self, *arg):
+        import contextlib
+        import io
+        from hamstercule import cli
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = cli.main(["-C", str(self.t.ws.root), "hub", "require-code", *arg])
+        return rc, out.getvalue() + err.getvalue()
+
+    def test_a_clean_node_behind_updates_first_and_a_dirty_or_failed_one_works(self):
+        self.open_task("add mul")
+        self.open_task("add div")
+        r = self.want("alice", self.CLEAN)
+        self.assertEqual((r["leases"], r["code"]), ([], {"commit": self.OFFER}))
+        self.assertEqual(r["reason"], f"updating to the hub's code {self.OFFER[:10]}")
+        self.assertIn("hub_paths", r)
+        self.assertEqual(len(self.want("alice", self.DIRTY)["leases"]), 1)
+        failed = {**self.CLEAN, "failed": {"commit": self.OFFER, "why": "it does not import"}}
+        self.assertEqual(len(self.want("bob", failed)["leases"]), 1)
+        held = self.want("alice", self.CLEAN)           # behind again: what it holds stays held, nothing new
+        self.assertEqual((len(held["leases"]), held["reason"][:12]), (1, "updating to "))
+
+    def test_b_a_legacy_node_works_unless_a_floor_is_required(self):
+        from hamstercule import hub as hubmod
+        from hamstercule.ws import WS
+        self.t.tokens["dave"] = self.t.hub.invite("dave", list(hubmod.WORK_ROLES.split(",")))
+        self.t.hub.handle([], now=self.t.clock)
+        frozen = self.t.ws.read_json(self.t.ws.p("frozen.json"), {})
+        hashes = {p: f.get("sha") for p, f in frozen.items() if not p.startswith(WS + "/")}
+        self.assertTrue(self.send("register", {"hashes": hashes, "agent": "claude"}, "dave")["qualified"])
+        self.open_task("add mul")
+        self.assertEqual(self.require("hub"), (0, "nodes must run the hub's own code or later to take new work\n"))
+        r = self.want("dave")
+        self.assertEqual(r["leases"], [])
+        self.assertEqual(r["reason"], f"this node runs code older than the run requires ({self.OFFER[:10]}): pull "
+                                      f"{self.OFFER[:10]} into its Hamstercule clone and restart ham agent")
+        status = self.json.loads(self.call("/v1/status")[1])
+        self.assertEqual(status["code"]["floor"], {"set": "hub", "commit": self.OFFER})
+        self.assertIn("Code floor <b class=id>" + self.OFFER[:10], self.call("/")[1].decode())
+        self.assertEqual(self.require("off")[0], 0)
+        self.assertIsNone(self.t.ws.read_json(self.t.ws.p("local", "policy.json"))["min_code_commit"])
+        self.assertEqual(len(self.want("dave")["leases"]), 1)
+        self.assertIsNone(self.json.loads(self.call("/v1/status")[1])["code"]["floor"])
+
+    def test_c_up_to_date_idle_nodes_go_first_and_a_dirty_node_alone_still_works(self):
+        self.t.add("carol")
+        self.send("ping", {"code": self.UP}, "alice")
+        self.t.clock += 200                             # alice, up to date, is no longer online
+        self.open_task("add mul")
+        self.assertEqual(len(self.want("bob", self.DIRTY)["leases"]), 1)
+        self.send("ping", {"code": self.UP}, "alice")   # online, idle and up to date: the next task waits for it
+        self.open_task("add div")
+        r = self.want("carol", self.DIRTY)
+        self.assertEqual(r["leases"], [])
+        self.assertEqual(len(self.want("alice", self.UP)["leases"]), 1)
+
+    def test_d_require_code_resolves_a_short_sha_and_refuses_an_unknown_one(self):
+        full = sh(self.t.ws.root, "rev-parse", "HEAD")
+        self.assertEqual(self.require(), (0, "no code floor: a node on any code takes new work (a clean node behind "
+                                             "the hub updates first)\n"))
+        rc, out = self.require(full[:8])
+        self.assertEqual((rc, out), (0, f"nodes must run {full} or later to take new work\n"))
+        self.assertEqual(self.t.ws.read_json(self.t.ws.p("local", "policy.json")), {"min_code_commit": full})
+        self.assertEqual(self.require()[1], f"nodes must run {full} or later to take new work\n")
+        rc, out = self.require("0123456789abc")
+        self.assertEqual(rc, 2)
+        self.assertIn("no commit '0123456789abc'", out)
+        self.assertEqual(self.t.ws.read_json(self.t.ws.p("local", "policy.json")), {"min_code_commit": full})
+
+
 # (section end)
 
 

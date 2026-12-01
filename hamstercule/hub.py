@@ -1085,8 +1085,11 @@ class Hub:
         twins = {self.twin(t, r) for t, r in leased if self.owner(turn.team, r["node"]) == mine} - {None}
         around, members = None, turn.team["members"]
         family = lambda n: (members.get(n) or {}).get("family")
+        gate = self.code_gate(node, body, now)          # old code: it keeps what it holds, and takes nothing new
+        stale = lambda n: self.node_stale(n, around, now)[0]
+        lagging = not gate and stale(node)
         for _, tid in sorted((r.get("opened", 0), t) for t, r in turn.tasks.items() if r["state"] == "open"):
-            if len(held) >= want or owned >= self.cfg("max_leases"):
+            if len(held) >= want or owned >= self.cfg("max_leases") or gate:
                 break
             rec, st = turn.tasks[tid], turn.rounds
             if turn.open(rec) and self.eligible(st, turn.team, node, tid, rec, now, inline) and not self.clashes(turn, rec):
@@ -1098,6 +1101,13 @@ class Hub:
                 wrote = ({family(turn.tasks[j].get("node")) for j in rec.get("judges", []) if j in turn.tasks}
                          | {rec.get("avoid_family")}) - {None}
                 better = [lambda n: self.owner(turn.team, n) != mine] if group in twins else []
+                # A node on stale code (dirty, failed to update, or from before code reports) leaves a task, for a
+                # moment, to an idle node on the hub's code that could take it. With none around it takes it.
+                if lagging:
+                    around = self.seen() if around is None else around
+                    busy = {r["node"] for r in turn.tasks.values() if r["state"] == "leased"}
+                    better.append(lambda n, busy=busy: n not in busy and not stale(n)
+                                  and self.eligible(st, turn.team, n, tid, rec, now))
                 if family(node) in wrote:
                     better.append(lambda n: family(n) and family(n) not in wrote)
                 # A task that needs a GPU goes first to a node that has one, a heavy CPU task to one with more cores:
@@ -1149,7 +1159,9 @@ class Hub:
         leases = [{"task": t, **{k: turn.tasks[t][k] for k in ("lease", "until", "base", "role", "attempt")}}
                   for t in held]
         member, status, reason = turn.team["members"][node], turn.status(), ""
-        if not leases:
+        if gate:
+            reason = gate
+        elif not leases:
             reason = ("this node is not qualified: run `ham join` again" if not (member.get("qualified") or inline) else
                       f"the run is {status}" if status != "running" else
                       "no open task matches this node's roles right now")
@@ -1479,6 +1491,34 @@ class Hub:
         offer = self.code_offer()
         return {"code": {"commit": offer}} if offer else {}
 
+    def code_floor(self) -> str | None:
+        """The oldest commit a node may run and still take new work (`ham hub require-code`): None when off,
+        the hub's own offer for "hub"."""
+        got = code_policy(self.ws).get("min_code_commit")
+        return self.code_offer() if got == "hub" else got if isinstance(got, str) and CODE_SHA.fullmatch(got) else None
+
+    def code_floor_view(self) -> dict | None:
+        """The floor for the status page: what was set, and the commit it stands for now."""
+        got = code_policy(self.ws).get("min_code_commit")
+        return {"set": got, "commit": self.code_floor()} if got else None
+
+    def code_gate(self, node, body, now) -> str:
+        """Why a node asking for work gets no new lease for the code it runs, or ''. A clean node behind the hub's
+        offer that can move is told to update first; with a floor set, a node below it (or that does not say what
+        it runs) is refused until it runs the floor or later. Leases it holds are not touched."""
+        offer, rec, code = self.code_offer(), self.node_codes().get(node) or {}, body.get("code")
+        failed = rec.get("failed") or {}
+        # Only a node that follows the hub's code (selfupdate.Keep.report says whether it can move: `unmovable`)
+        # is told to update; one that never moves (`ham work`, `ham agent` with self-update off) would wait forever.
+        if (offer and isinstance(code, dict) and "unmovable" in code and rec.get("commit") and not rec.get("unmovable")
+                and failed.get("commit") != offer and self.node_stale(node, now=now)[0]):
+            return f"updating to the hub's code {offer[:10]}"
+        floor = self.code_floor()
+        if floor and not (rec.get("commit") and self.ahead_of(floor, rec["commit"])):
+            return (f"this node runs code older than the run requires ({floor[:10]}): pull {floor[:10]} into its "
+                    "Hamstercule clone and restart ham agent")
+        return ""
+
     def heard_code(self, node, body, now):
         """A register, want, beat or ping: keep what its `code` says, and note a node that runs stale code."""
         if isinstance(body.get("code"), dict):
@@ -1527,16 +1567,16 @@ class Hub:
         """Is `commit` the offer or after it, as far as this hub's own clone knows (a developer ahead of the hub)."""
         if commit == offer:
             return True
-        if (offer, commit) not in self._ahead:
-            here = selfupdate.HERE
-            self._ahead[(offer, commit)] = (git_rc(here, "cat-file", "-e", f"{commit}^{{commit}}")[0] == 0
-                                            and selfupdate.follows(here, offer, commit))
+        if (offer, commit) not in self._ahead:          # the hub's own clone, then the run's (a floor set there)
+            self._ahead[(offer, commit)] = any(git_rc(d, "cat-file", "-e", f"{commit}^{{commit}}")[0] == 0
+                                               and selfupdate.follows(d, offer, commit)
+                                               for d in dict.fromkeys(map(str, (selfupdate.HERE, self.root))))
         return self._ahead[(offer, commit)]
 
     def node_stale(self, node, seen=None, now=None) -> tuple:
         """(stale, why) for the code a node runs against the hub's offer (or `code_floor`, when one is set). The
         first time an online node is found stale with a commit, against an offer, it goes on the event log."""
-        want = self.code_offer() or getattr(self, "code_floor", None)
+        want = self.code_offer() or self.code_floor()
         if not want:
             return False, ""
         commit = (self.node_codes().get(node) or {}).get("commit")
@@ -2449,6 +2489,31 @@ def mirror_free(root, mirror):
             f"delete its branches first (`git push {mirror} --delete ham/state ham/champion ham/main`, and its "
             "ham/tasks/, ham/draft/ and ham/try/ branches if nobody needs them), then run this again. Or share "
             "this run without mirroring it there: `ham hub init --no-mirror`.")
+
+
+def code_policy(ws) -> dict:
+    """The run's unpublished policy (local/policy.json): `min_code_commit`, the code floor of `ham hub require-code`."""
+    got = ws.read_json(ws.p("local", "policy.json"), {})
+    return got if isinstance(got, dict) else {}
+
+
+def set_code_floor(ws, value) -> str | None:
+    """`ham hub require-code <sha|hub|off>`: keep the floor in local/policy.json and give it. A sha (or any name
+    of a commit) is resolved in the run's clone to the full commit; one that is not there is refused."""
+    value = (value or "").strip()
+    if value == "off":
+        floor = None
+    elif value == "hub":
+        floor = "hub"
+    else:
+        rc, out, _ = git_rc(ws.root, "rev-parse", "--verify", "--quiet", f"{value}^{{commit}}")
+        floor = out.strip().lower() if rc == 0 else ""
+        if not CODE_SHA.fullmatch(floor):
+            raise HamError(f"no commit {value!r} in the run's clone ({ws.root}): fetch it there first, or give "
+                           "`hub` (the hub's own code) or `off`")
+    ws.write_json(ws.p("local", "policy.json"), {**code_policy(ws), "min_code_commit": floor})    # the hub reads
+                                                                                                    # it per want
+    return floor
 
 
 def set_mirror(root, target, create=False, out=print) -> str | None:

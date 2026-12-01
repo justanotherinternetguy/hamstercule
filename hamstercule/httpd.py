@@ -200,7 +200,7 @@ def status_json(hub) -> dict:
                          for e in ws.record()[-30:]],
             "loop": loop_line(ws),
             "cluster": hub.compute.panel() if compute.inventory_path(ws) else [],
-            "code": selfupdate.status(hub),
+            "code": {**selfupdate.status(hub), "floor": hub.code_floor_view()},
             **agents_now(hub, team, seen, now)}
 
 
@@ -488,7 +488,13 @@ def code_line(c) -> str:
     if failed:
         out.append(f". <span class=bad>Could not take {esc(failed['commit'][:10])}, so it keeps running "
                    f"{esc((c.get('commit') or '')[:10])}: {esc(failed.get('why'))}</span>")
-    return "".join(out) + "</p>"
+    out.append("</p>")
+    floor = c.get("floor")
+    if floor:
+        out.append(f"<p class=sub>Code floor <b class=id>{esc((floor.get('commit') or 'unknown')[:10])}</b>"
+                   + (" (the hub's code)" if floor.get("set") == "hub" else "")
+                   + ": nodes on older code take no new task (<span class=id>ham hub require-code off</span> lifts it)</p>")
+    return "".join(out)
 
 
 def code_warnings(c) -> list:
