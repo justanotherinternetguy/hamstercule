@@ -1,0 +1,6 @@
+Job Jb902df26e91f (pve2-cpu) ran files/job.sh from the worktree with files/in/ holding:
+- in/census_old.py: git show e4ef1ce0:hamstercule/census.py (the census before this change)
+- in/logs/: 18 of this node's saved Claude logs (.ham-node/logs/<tid>.do.1.json) whose Bash commands set NAME=value
+  and use $NAME/ later (grep), less the three largest (T097 T124 T046) to fit the job size limit:
+  T037.do.1.json T045.do.1.json T053.do.1.json T059.do.1.json T063.do.1.json T067.do.1.json T080.do.1.json T088.do.1.json T090.do.1.json T091.do.1.json T125.do.1.json T126.do.1.json T130.do.1.json T131.do.1.json T132.do.1.json T133.do.1.json T134.do.1.json T143.do.1.json 
+They were deleted afterwards to keep the hand-in small. job.log is the job's output.

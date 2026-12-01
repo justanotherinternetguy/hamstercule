@@ -1,0 +1,282 @@
+Jb902df26e91f: queued, next to start
+Jb902df26e91f: placed on pve2-cpu
+Python 3.12.3
+== test_census
+..........
+10 tests in 0s on 8 workers; slowest: test_cli_is_repeatable_and_fails_on_disagreement 0s, test_a_call_is_answered_only_whole 0s, test_bash_segments_by_class 0s, test_events_spreads_and_heartbeats 0s, test_outside_read_and_board_write 0s
+OK
+== provisional check: old census on the task's commands
+'H=.hamstercule; grep x $H/events.jsonl' old [('search', {'other-project': 1.0})] new [('search', {'board': 1.0})]
+'H=.hamstercule; cat $H/prompts/T066.do.md' old [('read', {'other-project': 1.0})] new [('read', {'instructions': 1.0})]
+'F=.hamstercule/board/T066/files; du $F/_in' old [('list', {'other-project': 1.0})] new [('list', {'board': 1.0})]
+'X=$(pwd); cat $X/a.py' old [('read', {'other-project': 1.0})] new [('read', {'other-project': 1.0})]
+'H=/p/bin/ham; $H notes T1' old [('ham', {'ham': 1.0})] new [('ham', {'ham': 1.0})]
+== new census twice, old census once
+rc=0
+rc=0
+new: byte-identical
+rc=0
+== summary lines differ?
+25c25
+<                     "board": 99.33,
+---
+>                     "board": 119.33,
+32c32
+<                 "calls_wholly": 47,
+---
+>                 "calls_wholly": 56,
+35c35
+<                 "units": 183.33
+---
+>                 "units": 203.33
+120,121c120,121
+<                 "(mixed targets)": 77,
+<                 "board": 26,
+---
+>                 "(mixed targets)": 78,
+>                 "board": 30,
+125,126c125
+<                 "other-project": 6,
+<                 "outside": 34,
+---
+>                 "outside": 35,
+231,232c230,231
+<                     "board": 12.0,
+<                     "calls_wholly": 8,
+---
+>                     "board": 13.0,
+>                     "calls_wholly": 9,
+238c237
+<                     "other-project": 5.0,
+---
+>                     "other-project": 4.0,
+269,270c268,269
+<                     "board": 8.0,
+<                     "calls_wholly": 5,
+---
+>                     "board": 11.0,
+>                     "calls_wholly": 6,
+275c274
+<                     "other-project": 4.0,
+---
+>                     "other-project": 1.0,
+282,283c281,282
+<                     "board": 6.0,
+<                     "calls_wholly": 1,
+---
+>                     "board": 18.0,
+>                     "calls_wholly": 5,
+288,289c287,288
+<                     "other-project": 17.0,
+<                     "outside": 1.0,
+---
+>                     "other-project": 2.0,
+>                     "outside": 4.0,
+307,308c306,307
+<                     "board": 12.0,
+<                     "calls_wholly": 7,
+---
+>                     "board": 15.0,
+>                     "calls_wholly": 9,
+314d312
+<                     "other-project": 3.0,
+321,322c319,320
+<                     "board": 22.0,
+<                     "calls_wholly": 16,
+---
+>                     "board": 23.0,
+>                     "calls_wholly": 17,
+327d324
+<                     "other-project": 1.0,
+394c391
+<                 "board": 0.187,
+---
+>                 "board": 0.225,
+400,401c397,398
+<                 "other-project": 0.06,
+<                 "outside": 0.179,
+---
+>                 "other-project": 0.017,
+>                 "outside": 0.185,
+406c403
+<                 "board": 99.33,
+---
+>                 "board": 119.33,
+412,413c409,410
+<                 "other-project": 31.83,
+<                 "outside": 95.0,
+---
+>                 "other-project": 8.83,
+>                 "outside": 98.0,
+431c428
+<                 "board": 0.19,
+---
+>                 "board": 0.26,
+437,438c434,435
+<                 "other-project": 0.02,
+<                 "outside": 0.02,
+---
+>                 "other-project": 0.0,
+>                 "outside": 0.03,
+1924c1921
+<                 "board": 99.33,
+---
+>                 "board": 119.33,
+1931c1928
+<             "calls_wholly": 47,
+---
+>             "calls_wholly": 56,
+1934c1931
+<             "units": 183.33
+---
+>             "units": 203.33
+2019,2020c2016,2017
+<             "(mixed targets)": 77,
+<             "board": 26,
+---
+>             "(mixed targets)": 78,
+>             "board": 30,
+2024,2025c2021
+<             "other-project": 6,
+<             "outside": 34,
+---
+>             "outside": 35,
+2130,2131c2126,2127
+<                 "board": 12.0,
+<                 "calls_wholly": 8,
+---
+>                 "board": 13.0,
+>                 "calls_wholly": 9,
+2137c2133
+<                 "other-project": 5.0,
+---
+>                 "other-project": 4.0,
+2168,2169c2164,2165
+<                 "board": 8.0,
+<                 "calls_wholly": 5,
+---
+>                 "board": 11.0,
+>                 "calls_wholly": 6,
+2174c2170
+<                 "other-project": 4.0,
+---
+>                 "other-project": 1.0,
+2181,2182c2177,2178
+<                 "board": 6.0,
+<                 "calls_wholly": 1,
+---
+>                 "board": 18.0,
+>                 "calls_wholly": 5,
+2187,2188c2183,2184
+<                 "other-project": 17.0,
+<                 "outside": 1.0,
+---
+>                 "other-project": 2.0,
+>                 "outside": 4.0,
+2206,2207c2202,2203
+<                 "board": 12.0,
+<                 "calls_wholly": 7,
+---
+>                 "board": 15.0,
+>                 "calls_wholly": 9,
+2213d2208
+<                 "other-project": 3.0,
+2220,2221c2215,2216
+<                 "board": 22.0,
+<                 "calls_wholly": 16,
+---
+>                 "board": 23.0,
+>                 "calls_wholly": 17,
+2226d2220
+<                 "other-project": 1.0,
+2293c2287
+<             "board": 0.187,
+---
+>             "board": 0.225,
+2299,2300c2293,2294
+<             "other-project": 0.06,
+<             "outside": 0.179,
+---
+>             "other-project": 0.017,
+>             "outside": 0.185,
+2305c2299
+<             "board": 99.33,
+---
+>             "board": 119.33,
+2311,2312c2305,2306
+<             "other-project": 31.83,
+<             "outside": 95.0,
+---
+>             "other-project": 8.83,
+>             "outside": 98.0,
+2330c2324
+<             "board": 0.19,
+---
+>             "board": 0.26,
+2336,2337c2330,2331
+<             "other-project": 0.02,
+<             "outside": 0.02,
+---
+>             "other-project": 0.0,
+>             "outside": 0.03,
+== per-unit compare
+18 logs, 430 pre-edit calls, 1283 units; calls whose units moved: 19
+    31  other-project -> board
+     3  other-project -> outside
+- T053.do.1.json 47 'cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T053.do && IN=.hamstercule/board/T053/files/_in && mkdir -p $IN/logs && git bundle create $IN/re'
+    old [('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('list', ['$IN'], {'other-project': 1.0}), ('git', [], {'git': 1.0})]
+    new [('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('list', ['.hamstercule/board/T053/files/_in'], {'board': 1.0}), ('git', [], {'git': 1.0})]
+- T067.do.1.json 13 'F=.hamstercule/board/T067/files && cp .hamstercule/board/T051/files/baseline.json $F/t051_baseline.json && mkdir -p $F/ws/.hamstercule && cp .hamstercule/{event'
+    old [('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('list', ['$F', '$F/ws/.hamstercule'], {'other-project': 1.0}), ('other', [], {})]
+    new [('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('list', ['.hamstercule/board/T067/files', '.hamstercule/board/T067/files/ws/.hamstercule'], {'board': 1.0}), ('other', [], {})]
+- T067.do.1.json 18 'F=.hamstercule/board/T067/files && O=compute-out/Jad7e07d5c856/$F && cp $O/* $F/ && ls -la $F; head -3 $F/job.log 2>/dev/null; ls $O'
+    old [('other', [], {}), ('list', ['$F'], {'other-project': 1.0}), ('read', ['$F/job.log'], {'other-project': 1.0}), ('list', ['$O'], {'other-project': 1.0})]
+    new [('other', [], {}), ('list', ['.hamstercule/board/T067/files'], {'board': 1.0}), ('read', ['.hamstercule/board/T067/files/job.log'], {'board': 1.0}), ('list', ['compute-out/Jad7e07d5c856/.hamstercule/board/T067/files'], {'other-project': 1.0})]
+- T080.do.1.json 2 'cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T080.do; F=.hamstercule/board/T067/files; cat $F/test.sh; echo ====; cat $F/analyze.py; echo ==='
+    old [('read', ['$F/test.sh'], {'other-project': 1.0}), ('other', [], {}), ('read', ['$F/analyze.py'], {'other-project': 1.0}), ('other', [], {}), ('read', ['$F/manifest.json'], {'other-project': 1.0}), ('other', [], {}), ('git', [], {'git': 1.0}), ('git', [], {'git': 1.0})]
+    new [('read', ['.hamstercule/board/T067/files/test.sh'], {'board': 1.0}), ('other', [], {}), ('read', ['.hamstercule/board/T067/files/analyze.py'], {'board': 1.0}), ('other', [], {}), ('read', ['.hamstercule/board/T067/files/manifest.json'], {'board': 1.0}), ('other', [], {}), ('git', [], {'git': 1.0}), ('git', [], {'git': 1.0})]
+- T080.do.1.json 3 'cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T080.do; F=.hamstercule/board/T067/files; cat $F/audit.py | head -80; head -c 1500 $F/audit_labe'
+    old [('read', ['$F/audit.py'], {'other-project': 1.0}), ('read', ['$F/audit_labels.json'], {'other-project': 1.0}), ('other', [], {}), ('list', ['$F/ws', '$F/ws/*'], {'other-project': 1.0}), ('other', [], {})]
+    new [('read', ['.hamstercule/board/T067/files/audit.py'], {'board': 1.0}), ('read', ['.hamstercule/board/T067/files/audit_labels.json'], {'board': 1.0}), ('other', [], {}), ('list', ['.hamstercule/board/T067/files/ws', '.hamstercule/board/T067/files/ws/*'], {'board': 1.0}), ('other', [], {})]
+- T080.do.1.json 4 'cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T080.do; F=.hamstercule/board/T067/files; ls -la $F/ws; find $F/ws | head; cat $F/metrics_landed'
+    old [('list', ['$F/ws'], {'other-project': 1.0}), ('list', ['$F/ws'], {'other-project': 1.0}), ('read', ['$F/metrics_landed.err'], {'other-project': 1.0}), ('read', ['$F/metrics_landed.txt'], {'other-project': 1.0}), ('list', ['.hamstercule/board/T051/files'], {'board': 1.0}), ('git', [], {'git': 1.0})]
+    new [('list', ['.hamstercule/board/T067/files/ws'], {'board': 1.0}), ('list', ['.hamstercule/board/T067/files/ws'], {'board': 1.0}), ('read', ['.hamstercule/board/T067/files/metrics_landed.err'], {'board': 1.0}), ('read', ['.hamstercule/board/T067/files/metrics_landed.txt'], {'board': 1.0}), ('list', ['.hamstercule/board/T051/files'], {'board': 1.0}), ('git', [], {'git': 1.0})]
+- T080.do.1.json 8 'cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T080.do; sed -n 1,40p hamstercule/stream.py | grep -n "import"; H=/home/thinkies/NewGit/hamsterc'
+    old [('read', ['hamstercule/stream.py'], {'module': 1.0}), ('search', ['$H/hamstercule/*.py'], {'other-project': 1.0}), ('search', ['.hamstercule/board/T067/*.md'], {'board': 1.0})]
+    new [('read', ['hamstercule/stream.py'], {'module': 1.0}), ('search', ['../../../../../hamstercule/hamstercule/*.py'], {'outside': 1.0}), ('search', ['.hamstercule/board/T067/*.md'], {'board': 1.0})]
+- T080.do.1.json 9 'cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T080.do; sed -n 1,30p .hamstercule/board/T067/report.md; H=/home/thinkies/NewGit/hamstercule; gr'
+    old [('read', ['.hamstercule/board/T067/report.md'], {'board': 1.0}), ('search', ['$H/hamstercule/*.py'], {'other-project': 1.0})]
+    new [('read', ['.hamstercule/board/T067/report.md'], {'board': 1.0}), ('search', ['../../../../../hamstercule/hamstercule/*.py'], {'outside': 1.0})]
+- T080.do.1.json 10 'H=/home/thinkies/NewGit/hamstercule; sed -n 395,430p $H/hamstercule/executor.py'
+    old [('read', ['$H/hamstercule/executor.py'], {'other-project': 1.0})]
+    new [('read', ['../../../../../hamstercule/hamstercule/executor.py'], {'outside': 1.0})]
+- T080.do.1.json 13 'cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T080.do; F=.hamstercule/board/T080/files; mkdir -p $F/raw/claude $F/raw/codex $F/raw/agy\npython3'
+    old [('other', [], {}), ('other', [], {}), ('git', [], {'git': 1.0}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('list', ['$F/raw'], {'other-project': 1.0}), ('list', ['$F/raw/*'], {'other-project': 1.0}), ('other', [], {})]
+    new [('other', [], {}), ('other', [], {}), ('git', [], {'git': 1.0}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('list', ['.hamstercule/board/T080/files/raw'], {'board': 1.0}), ('list', ['.hamstercule/board/T080/files/raw/*'], {'board': 1.0}), ('other', [], {})]
+- T090.do.1.json 11 'cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T090.do; F=.hamstercule/board/T090/files; mkdir -p $F/_in/board; git bundle create $F/_in/repo.b'
+    old [('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('list', ['$F/_in'], {'other-project': 1.0}), ('list', ['$F/_in/board'], {'other-project': 1.0}), ('git', [], {'git': 1.0})]
+    new [('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('list', ['.hamstercule/board/T090/files/_in'], {'board': 1.0}), ('list', ['.hamstercule/board/T090/files/_in/board'], {'board': 1.0}), ('git', [], {'git': 1.0})]
+- T090.do.1.json 16 'cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T090.do; F=.hamstercule/board/T090/files; O=$F/out; /home/thinkies/NewGit/hamstercule/bin/ham co'
+    old [('other', [], {}), ('other', [], {}), ('read', ['$F/job.log'], {'other-project': 1.0})]
+    new [('other', [], {}), ('other', [], {}), ('read', ['.hamstercule/board/T090/files/job.log'], {'board': 1.0})]
+- T091.do.1.json 43 'cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T091.do; F=.hamstercule/board/T091/files; mkdir -p $F/in; git archive --format=tar.gz -o $F/in/c'
+    old [('other', [], {}), ('other', [], {}), ('other', [], {}), ('list', ['$F/in'], {'other-project': 1.0}), ('search', ['hamstercule/cli.py'], {'module': 1.0}), ('search', ['hamstercule/httpd.py'], {'module': 1.0})]
+    new [('other', [], {}), ('other', [], {}), ('other', [], {}), ('list', ['.hamstercule/board/T091/files/in'], {'board': 1.0}), ('search', ['hamstercule/cli.py'], {'module': 1.0}), ('search', ['hamstercule/httpd.py'], {'module': 1.0})]
+- T125.do.1.json 30 'cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T125.do; F=.hamstercule/board/T125/files; mkdir -p $F/in/streams $F/in/prompts; cp /home/thinkie'
+    old [('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('list', ['$F/in'], {'other-project': 1.0}), ('list', ['$F/in/streams'], {'other-project': 1.0}), ('other', [], {}), ('list', ['$F/in/streams'], {'other-project': 1.0})]
+    new [('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('list', ['.hamstercule/board/T125/files/in'], {'board': 1.0}), ('list', ['.hamstercule/board/T125/files/in/streams'], {'board': 1.0}), ('other', [], {}), ('list', ['.hamstercule/board/T125/files/in/streams'], {'board': 1.0})]
+- T125.do.1.json 31 'cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T125.do; F=.hamstercule/board/T125/files; rm -f $F/in/streams/T126*; ls -la $F/in/repo.bundle; g'
+    old [('other', [], {}), ('list', ['$F/in/repo.bundle'], {'other-project': 1.0}), ('other', [], {}), ('git', [], {'git': 1.0}), ('other', [], {})]
+    new [('other', [], {}), ('list', ['.hamstercule/board/T125/files/in/repo.bundle'], {'board': 1.0}), ('other', [], {}), ('git', [], {'git': 1.0}), ('other', [], {})]
+- T125.do.1.json 50 'cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T125.do; F=.hamstercule/board/T125/files; rm $F/in/repo.bundle; git bundle create $F/in/repo.bun'
+    old [('other', [], {}), ('other', [], {}), ('list', ['$F/in/repo.bundle'], {'other-project': 1.0}), ('other', [], {})]
+    new [('other', [], {}), ('other', [], {}), ('list', ['.hamstercule/board/T125/files/in/repo.bundle'], {'board': 1.0}), ('other', [], {})]
+- T126.do.1.json 30 'cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T126.do; F=.hamstercule/board/T126/files; mkdir -p $F/_in/board; git bundle create $F/_in/repo.b'
+    old [('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('list', ['$F/_in'], {'other-project': 1.0}), ('other', [], {}), ('other', [], {})]
+    new [('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('list', ['.hamstercule/board/T126/files/_in'], {'board': 1.0}), ('other', [], {}), ('other', [], {})]
+- T143.do.1.json 13 'cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T143.do; F=.hamstercule/board/T143/files; mkdir -p $F/ws/.hamstercule/board $F/ws/.hamstercule/m'
+    old [('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('list', ['$F/*'], {'other-project': 1.0}), ('other', [], {}), ('list', ['$F/ws/.hamstercule/board'], {'other-project': 1.0}), ('read', ['.hamstercule/board/T124/files/ws/.hamstercule/measure/baseline.jsonl'], {'board': 1.0}), ('other', [], {})]
+    new [('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('other', [], {}), ('list', ['.hamstercule/board/T143/files/*'], {'board': 1.0}), ('other', [], {}), ('list', ['.hamstercule/board/T143/files/ws/.hamstercule/board'], {'board': 1.0}), ('read', ['.hamstercule/board/T124/files/ws/.hamstercule/measure/baseline.jsonl'], {'board': 1.0}), ('other', [], {})]
+- T143.do.1.json 25 'cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T143.do; F=.hamstercule/board/T143/files/out; grep -nE "A/B cells|excluded:|status:|sample ratio'
+    old [('search', ['$F/ab_section.txt'], {'other-project': 1.0}), ('other', [], {}), ('read', ['$F/metrics.0.err'], {'other-project': 1.0}), ('list', ['$F'], {'other-project': 1.0})]
+    new [('search', ['.hamstercule/board/T143/files/out/ab_section.txt'], {'board': 1.0}), ('other', [], {}), ('read', ['.hamstercule/board/T143/files/out/metrics.0.err'], {'board': 1.0}), ('list', ['.hamstercule/board/T143/files/out'], {'board': 1.0})]
