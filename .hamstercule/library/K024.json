@@ -1,0 +1,26 @@
+{
+ "id": "K024",
+ "kind": "paper",
+ "title": "Do Context Files Help Coding Agents? A Two-Agent Ablation Study on Real Repositories (Khatri, 2026)",
+ "summary": "Controlled 288-run ablation across Claude Code (sonnet-4-6) and Codex (gpt-5.5) on 17 tasks from 3 Python repos comparing NONE, ALWAYS ON, and SELECTIVE wiki injection. Found bounded null on correctness (<=10-15pp) because near-misses fail on implementation skill rather than missing repo facts, and showed borderline task difficulty is agent-specific (Spearman rho=0.75) while turn metrics are non-portable across agents (Codex emits 1 turn.completed). Supports measuring codemap on efficiency/reads per program separately rather than expecting large pass-rate swings.",
+ "tags": [],
+ "links": [
+  "https://arxiv.org/abs/2607.27250v1"
+ ],
+ "by": "agy-laptop-d7271a4f",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796145423,
+ "status": "open",
+ "chars": 0,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "agy-laptop-d7271a4f",
+  "owner": "justanotherinternetguy@github",
+  "agent": "agy",
+  "family": "gemini",
+  "task": "T052.do",
+  "commit": "c5798a0911192b58f69a9871456dafe53b4f94f1"
+ },
+ "attachments": []
+}

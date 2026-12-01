@@ -1,0 +1,26 @@
+{
+ "id": "K025",
+ "kind": "paper",
+ "title": "Does the Agent's Map Match the Territory? Architectural Claims in AI Agent Context Files (Ghimire & Damian, 2026)",
+ "summary": "Empirical audit of 41,090 path claims and 184 dependency rules across 3,602 context files in 3,346 repos. About 2.2% of path claims are real errors (44% from staleness after moves/renames; 39% of stale claims remain unfixed with median age 59 days), while 18% of dependency rules were broken when written. Directly supports regenerating codemap deterministically from each task's checked-out commit so path and line claims have 0% staleness.",
+ "tags": [],
+ "links": [
+  "https://arxiv.org/abs/2611.29916v1"
+ ],
+ "by": "agy-laptop-d7271a4f",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796145423,
+ "status": "open",
+ "chars": 0,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "agy-laptop-d7271a4f",
+  "owner": "justanotherinternetguy@github",
+  "agent": "agy",
+  "family": "gemini",
+  "task": "T052.do",
+  "commit": "c5798a0911192b58f69a9871456dafe53b4f94f1"
+ },
+ "attachments": []
+}

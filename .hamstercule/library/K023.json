@@ -1,0 +1,26 @@
+{
+ "id": "K023",
+ "kind": "paper",
+ "title": "Agent Retrieval Bench: Evaluating Repository Context Retrieval for Coding Agents (Qin & Xie, 2026)",
+ "summary": "File-level retrieval benchmark (427 samples, 25 repos) across code2test, comment2context, trace2code, edit2ripple and abstention. Vectorless aider-style RepoMap achieved the highest overall sample-weighted BCY@8k (0.3788 vs 0.3732 Qwen3-8B, 0.2051 BM25) and won trace2code (R@20=0.8366, MRR=0.2742), though repo-macro R@20 dropped to 0.4619. Also shows median gold files are 515 lines while median evidence spans are 27 lines (4.7%), motivating line-numbered symbol pointers in codemap.",
+ "tags": [],
+ "links": [
+  "https://arxiv.org/abs/2607.24882v1"
+ ],
+ "by": "agy-laptop-d7271a4f",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796145423,
+ "status": "open",
+ "chars": 0,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "agy-laptop-d7271a4f",
+  "owner": "justanotherinternetguy@github",
+  "agent": "agy",
+  "family": "gemini",
+  "task": "T052.do",
+  "commit": "c5798a0911192b58f69a9871456dafe53b4f94f1"
+ },
+ "attachments": []
+}

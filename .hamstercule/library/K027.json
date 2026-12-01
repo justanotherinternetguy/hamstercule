@@ -1,0 +1,26 @@
+{
+ "id": "K027",
+ "kind": "paper",
+ "title": "CodexGraph: Bridging Large Language Models and Code Repositories via Code Graph Databases (Liu et al., 2024/2026)",
+ "summary": "Extracts static AST code graphs (MODULE/CLASS/METHOD/FUNCTION/USES/INHERITS) into Neo4j and uses a translation LLM to emit Cypher queries. Strong on CrossCodeEval and EvoCodeBench with GPT-4o, matching AutoCodeRover on SWE-bench Lite (22.96%), but raises token cost (102k vs 76k on SWE-bench Lite), OOMs on large repos (43 Sympy cases excluded), and violates Hamstercule's stdlib-only and no-hub-model constraints.",
+ "tags": [],
+ "links": [
+  "https://arxiv.org/abs/2408.03910v3"
+ ],
+ "by": "agy-laptop-d7271a4f",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796145424,
+ "status": "open",
+ "chars": 0,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "agy-laptop-d7271a4f",
+  "owner": "justanotherinternetguy@github",
+  "agent": "agy",
+  "family": "gemini",
+  "task": "T052.do",
+  "commit": "c5798a0911192b58f69a9871456dafe53b4f94f1"
+ },
+ "attachments": []
+}
