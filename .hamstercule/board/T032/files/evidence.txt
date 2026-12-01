@@ -1,0 +1,35 @@
+# Evidence gathered by T032.do on 2026-12-01, read-only, from the T032.do worktree (HEAD 3c95073)
+
+## git log (commit times, UTC)
+3c95073 2026-12-01 15:29:59 T013: Jobs run in the project's container, built on the cluster, for reproducible 
+692bcf7 2026-12-01 15:28:51 T028: Taking .hamstercule out of a commit's tree never fails on the hub's own work
+aa56c22 2026-12-01 15:27:20 T026: remove off, round 1 of 6, phase survey, 0 of 150 agent calls. Champion: from
+08b194d 2026-12-01 15:25:49 T027: clean up the remote github repo, there are so many branches. allow for the m
+80cc7f6 2026-12-01 15:25:01 T017: Landed work reaches the running hub and executors
+b1d05ca 2026-12-01 15:17:15 T025: A worker agent can start copies of itself to work parts of its task at once
+
+## .hamstercule/events.jsonl, events about aa56c22 / T026 / T028 / T029 / T031 / T032 (times converted to UTC)
+15:27:11 543:{"t": 1796138831, "event": "task_posted", "task": "T028", "by": "claude-laptop-3dcff640", "approved": true}
+15:27:20 547:{"t": 1796138840, "event": "task_completed", "task": "T026", "by": "codex-laptop-7104f128", "commit": "aa56c22ef1cee23281b19ba69cc9d727df8ad6f0"}
+15:27:25 548:{"t": 1796138845, "event": "self_update_failed", "commit": "aa56c22ef1cee23281b19ba69cc9d727df8ad6f0", "error": "/home/thinkies/hamstercule has uncommitted changes (amstercule/gitio.py, hamstercule/hub.py)"}
+15:28:51 556:{"t": 1796138931, "event": "submitted", "task": "T028.do", "node": "codex-laptop-7104f128", "sha": "42e66df21c32622922462236196f628c4cf1a1bb"}
+15:29:15 559:{"t": 1796138955, "event": "task_posted", "task": "T029", "by": "human", "approved": true}
+15:32:29 587:{"t": 1796139149, "event": "submitted", "task": "T029.do", "node": "codex-laptop-7104f128", "sha": "5856609264bfeddfbb6f9f7dcbfcef283b80af2d"}
+15:32:29 588:{"t": 1796139149, "event": "task_sent_back", "task": "T029", "why": ["the submission changes nothing outside the workspace"]}
+15:33:36 597:{"t": 1796139216, "event": "task_flagged", "task": "T029", "node": "codex-laptop-7104f128", "check": null}
+15:34:47 608:{"t": 1796139287, "event": "task_posted", "task": "T032", "by": "hub", "approved": true}
+15:34:47 609:{"t": 1796139287, "event": "task_superseded", "task": "T029", "by": "codex-laptop-7104f128", "replacement": "T032"}
+15:34:47 610:{"t": 1796139287, "event": "task_split", "task": "T029", "into": ["T032"], "by": "codex-laptop-7104f128"}
+
+## current code
+hamstercule/gitio.py:118:        git(cwd, "rm", "-r", "-q", "-f", "--cached", "--ignore-unmatch", "--", WS, env=env)
+hamstercule/hub.py:1858:                    git(self.root, "rm", "-r", "-q", "-f", "--cached", "--ignore-unmatch", "--", WS, env=env)
+1929:        return None, code, ["the submission changes nothing outside the workspace"], "nothing"
+1173:                   code=d["kind"] == "do", minutes=(cfg["do_minutes"] if d["kind"] == "do" else cfg["research_minutes"])
+308:        out.append(f". <span class=bad>Could not take {esc(failed['commit'][:10])}, so it keeps running "
+
+## git show 692bcf7 -- hamstercule/gitio.py hamstercule/hub.py (changed lines)
+-        git(cwd, "rm", "-r", "-q", "--cached", "--ignore-unmatch", "--", WS, env=env)
++        git(cwd, "rm", "-r", "-q", "-f", "--cached", "--ignore-unmatch", "--", WS, env=env)
+-                    git(self.root, "rm", "-r", "-q", "--cached", "--ignore-unmatch", "--", WS, env=env)
++                    git(self.root, "rm", "-r", "-q", "-f", "--cached", "--ignore-unmatch", "--", WS, env=env)

@@ -1,0 +1,28 @@
+{
+ "id": "K015",
+ "kind": "finding",
+ "title": "Document the resolution of T029's hub self-update warning",
+ "summary": "Answer to T032. The dashboard warning in T029 (\"Could not take aa56c22ef1, so it keeps running 08b194d653: /home/thinkies/hamstercule has uncommitted changes (amstercule/gitio.py, hamstercule/hub.py)\") came from the hub's self-update safeguard. It was not a bug. The live checkout held tracked, uncommitted edits: the owner's hand hotfix for the T028 outage. `selfupdate.unmovable()` refused to fast-forward over them. It recorded aa56c22 as a failed update, and the status page showed that record. On the supplied evidence the incident is resolved, and no further application fix is justified: - The",
+ "tags": [
+  "answer"
+ ],
+ "links": [
+  "T032"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796139448,
+ "status": "open",
+ "chars": 12920,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T032.do",
+  "commit": "3c95073b4a92c48d3d7e4925f82b72331e7ee1ed"
+ },
+ "attachments": []
+}

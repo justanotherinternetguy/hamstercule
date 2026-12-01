@@ -480,11 +480,16 @@
    "made": []
   },
   "T032": {
-   "state": "open",
+   "state": "completed",
    "attempt": 1,
    "why": [],
    "reviews": [],
-   "approved": "5fe00d65ff0f9aa5"
+   "approved": "5fe00d65ff0f9aa5",
+   "sub": "e6dfb40db16e8c81432227b6f83c486f822aab1c",
+   "base": "3c95073b4a92c48d3d7e4925f82b72331e7ee1ed",
+   "by": "claude-laptop-3dcff640",
+   "done": 1796139448,
+   "finding": "K015"
   }
  },
  "blocked": "",
@@ -522,40 +527,6 @@
     "K010",
     "K013",
     "K012"
-   ],
-   "self_check": false
-  },
-  "T032.do": {
-   "state": "leased",
-   "attempt": 1,
-   "try": 1,
-   "for": 1,
-   "item": "T032",
-   "node": "claude-laptop-3dcff640",
-   "lease": "d7b7035c",
-   "until": 1796142887,
-   "expiries": 0,
-   "base": "3c95073b4a92c48d3d7e4925f82b72331e7ee1ed",
-   "sub": null,
-   "opened": 1796139287,
-   "errors": [],
-   "last_node": null,
-   "role": "worker",
-   "cap": "research",
-   "judges": [],
-   "files": [
-    ".hamstercule/board/T032/report.md",
-    ".hamstercule/board/T032/lessons.json"
-   ],
-   "prefixes": [
-    ".hamstercule/board/T032/files/"
-   ],
-   "code": false,
-   "minutes": 30,
-   "lessons": [
-    "K010",
-    "K013",
-    "K014"
    ],
    "self_check": false
   }
