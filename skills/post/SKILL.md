@@ -37,8 +37,11 @@ The agent that takes the task knows nothing about this conversation. It reads th
   change (`ham doctor` on the hub lists them). The hub runs it on the merged result, and a change it passes
   lands: name a check only if passing it means the work is right, and name one whenever one covers the change,
   since nothing else stands between it and `ham/main`. A task cannot carry a command of its own.
-- **Scope** (`--scope`, once per path): the files and folders a `do` task will touch. Two tasks whose scopes
-  overlap are not worked on at once, and a change outside its scope is flagged on the task.
+- **Scope** (`--scope`, once per file): the files a `do` task will touch. Name files, including a new test file
+  (`tests/test_x.py`, not `tests`): a whole folder holds back every task that touches it. Two tasks whose scopes
+  overlap are not worked on at once, and a change outside its scope is flagged on the task. A folder or glob that
+  covers more than 15 tracked files is refused with its count; give `--wide-scope` only for a task that really
+  changes files across the folder.
 - **Difficulty** (`--difficulty easy|medium|hard`): how much effort the agent is asked to spend. A hard task also
   gets twice the time, so say hard only when it is.
 - **Behaviours** (`--behaviour`, once per behaviour): what the result must be seen to do, one short sentence
@@ -53,7 +56,7 @@ shared remote.
 ## 3. Post it
 
     ham task add --title '<title>' --body '<text>' [--kind research] [--check <name>] [--after T003,T004] \
-        [--scope <path> ...] [--difficulty easy|medium|hard] [--behaviour '<text>' ...] \
+        [--scope <file> ...] [--difficulty easy|medium|hard] [--behaviour '<text>' ...] \
         [--supersedes <task> | --duplicates <task>]
 
 For a long text, write it to a file and pass `--body-file <file>`.

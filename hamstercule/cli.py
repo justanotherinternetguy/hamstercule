@@ -1512,12 +1512,23 @@ def cmd_task(args):
     if a == "add":
         if not args.title:
             raise HamError("usage: ham task add --title TEXT [--body TEXT | --body-file FILE] [--kind do|research] "
-                           "[--check NAME] [--after T001,T002] [--scope PATH] [--difficulty easy|medium|hard] [--compute gpu] "
+                           "[--check NAME] [--after T001,T002] [--scope PATH ...] [--wide-scope] [--difficulty easy|medium|hard] [--compute gpu] "
                            "[--behaviour TEXT ...] [--supersedes TASK | --duplicates TASK]")
         body = _read(args.body_file) if args.body_file else args.body or ""
         deps = [d for d in (args.after or "").split(",") if d]
         links = (args.behaviour or [], args.supersedes, args.duplicates)
-        if where == "node":
+        if where == "node" and args.wide_scope:     # said to the hub, which refuses a wide scope without it
+            reply = x.send("post", {**({"compute": args.compute} if args.compute else {}), "title": args.title,
+                                    "body": body, "kind": args.kind, "check": args.check, "deps": deps,
+                                    "scope": list(args.scope or []), "wide_scope": True,
+                                    **({"difficulty": args.difficulty} if args.difficulty else {}),
+                                    **({"behaviours": list(links[0])} if links[0] else {}),
+                                    **({"supersedes": links[1]} if links[1] else {}),
+                                    **({"duplicates": links[2]} if links[2] else {})})
+            if not reply.get("ok"):
+                raise HamError(reply.get("error", "the hub refused the task"))
+            tid, state, near = reply["id"], reply["state"], reply.get("similar", [])
+        elif where == "node":
             reply = x.post(args.title, body, args.kind, args.check, deps, args.scope or [], args.difficulty, *links,
                            compute=args.compute)
             if not reply.get("ok"):
@@ -1529,7 +1540,8 @@ def cmd_task(args):
                 near = board.similar(ws, st, args.title)
                 try:
                     tid = board.post(ws, st, args.title, body, args.kind, args.check, deps, "human", True, x.clock(),
-                                     args.scope or [], args.difficulty, *links, compute=args.compute)
+                                     args.scope or [], args.difficulty, *links, compute=args.compute,
+                                     wide_scope=bool(args.wide_scope))
                     state = st["items"][tid]["state"]
                 except board.Duplicate as e:
                     tid, state = e.of, "duplicate"
@@ -2503,8 +2515,12 @@ def main(argv=None) -> int:
                    help="do: a change to the repository.  research: a written answer")
     p.add_argument("--check", help="add: a check from [board.checks] the hub runs on the change")
     p.add_argument("--after", help="add: tasks that must be completed first, comma-separated")
-    p.add_argument("--scope", action="append", metavar="PATH", help="add, scope: a file or folder the change will touch; "
-                   "two tasks whose scopes overlap are not worked on at once")
+    p.add_argument("--scope", action="append", metavar="PATH", help="add, scope: a file the change will touch, once "
+                   "per file; two tasks whose scopes overlap are not worked on at once. Name files: a whole folder "
+                   f"holds back every task that touches it, and one covering more than {board.WIDE_FILES} tracked "
+                   "files is refused without --wide-scope")
+    p.add_argument("--wide-scope", action="store_true", help="add: keep a folder or glob scope that covers more than "
+                   f"{board.WIDE_FILES} tracked files, for a task that really changes files across it")
     p.add_argument("--difficulty", choices=board.DIFFICULTY, help="add: how hard it is. It sets the agent's effort "
                    "([board] effort); a hard task also gets twice the time")
     p.add_argument("--compute", choices=board.COMPUTE, help="add: what the work runs on")

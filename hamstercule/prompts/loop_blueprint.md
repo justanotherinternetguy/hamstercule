@@ -16,8 +16,9 @@ Read the research report in full, and the code in the track's scope. Then plan:
   from the research; the agent will not read your plan.
 - **Order by `after`.** `after` lists the zero-based indexes of earlier tasks in your list that a task cannot
   start without. Prefer tasks that can start side by side against an interface you fix in their bodies.
-- **Within the track's scope.** Each task's `scope` lists the files and folders it touches, inside the track's
-  scope: the other tracks build at the same time.
+- **Within the track's scope.** Each task's `scope` lists the files it will change, inside the track's scope: the
+  other tracks build at the same time. Name files, not folders: a whole folder holds back every task that touches
+  it. A new file is named too, and a new test file by its own path (`tests/test_solver.py`), never `tests/`.
 - `kind` is `do` for a change, `research` for a written answer. `difficulty` is `easy`, `medium` or `hard`.
   `compute` (`cpu-light`, `cpu-heavy` or `gpu`) when the task needs the run's machines. `behaviours` lists, in at
   most three short sentences, what one sees when it works. `check` names one of this run's checks, for a `do`
@@ -37,7 +38,7 @@ Write `{{out_blueprint}}`:
   "approach": "one paragraph: the approach, as the research recommends it, and what this plan builds of it",
   "tasks": [
     {"title": "what will be true", "body": "what is wanted, where, how one would tell", "kind": "do",
-     "check": "tests", "scope": ["src/solver/"], "difficulty": "medium", "compute": "cpu-light",
+     "check": "tests", "scope": ["src/solver/search.py", "tests/test_search.py"], "difficulty": "medium", "compute": "cpu-light",
      "behaviours": ["python -m solver --demo prints a solution"], "after": []}
   ],
   "test": {"what": "what is measured", "how": "the commands, the data, the machine",

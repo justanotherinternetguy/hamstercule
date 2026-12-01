@@ -131,6 +131,45 @@ def norm_scope(scope, cap=40) -> list:
     return out
 
 
+WIDE_FILES = 15         # a scope entry covering more tracked files than this holds back too much (see `too_wide`)
+
+
+def tracked_files(ws) -> set:
+    """The files the repository tracks: in the checkout and on ham/main, whichever has them."""
+    files = set()
+    for args in (("ls-files",), ("ls-tree", "-r", "--name-only", MAIN)):
+        rc, out, _ = git_rc(ws.root, *args, timeout=60)
+        if rc == 0:
+            files.update(f for f in out.splitlines() if f)
+    return files
+
+
+def too_wide(ws, scope) -> list:
+    """(entry, n) for each folder or glob of a scope that covers n > WIDE_FILES tracked files. Such a scope holds
+    back every task that touches any of them, while the work in it usually changes a few."""
+    entries = norm_scope(scope)
+    if not entries:
+        return []
+    files, out = None, []
+    for p in entries:
+        if not any(c in p for c in "*?[") and not wide(ws, p):
+            continue                            # a file covers one file
+        files = tracked_files(ws) if files is None else files
+        n = sum(f.startswith(p + "/") for f in files) if not any(c in p for c in "*?[") \
+            else sum(covers(p, f) for f in files)
+        if n > WIDE_FILES:
+            out.append((p, n))
+    return out
+
+
+def wide_text(many) -> str:
+    """Why a post with too wide a scope is refused, and what to do instead."""
+    return ("; ".join(f"scope entry {p!r} covers {n} tracked files" for p, n in many)
+            + f" (more than {WIDE_FILES}): name the files the change will touch instead (--scope once per file), "
+            "since a whole folder holds back every task that touches it. Give --wide-scope only for a task that "
+            "really changes files across it")
+
+
 def covers(pat, path) -> bool:
     """Does one scope or hot path (a folder, a file or a glob, as config.toml and task posts write them: `./src/`,
     `**/parse.py`) cover this repository path? One way only: the path is never read as a pattern, so a file named
@@ -351,8 +390,10 @@ def replace(ws, st, old, new, by, now):
 
 def post(ws, st, title, body="", kind="do", check=None, deps=(), by="human", approved=True, now=0, scope=(),
          difficulty=None, behaviours=(), supersedes=None, duplicates=None, target=None, compute=None,
-         last=False, avoid_family=None) -> str:
-    """Put a task on the board. A proposal may name a live task it `duplicates`: then it is not added, the task it
+         last=False, avoid_family=None, wide_scope=None) -> str:
+    """Put a task on the board. With `wide_scope` False (a person's or a member's post that did not say
+    --wide-scope), a scope entry covering more than WIDE_FILES tracked files is refused; otherwise it is kept, and
+    logged once as a `wide_scope` event. A proposal may name a live task it `duplicates`: then it is not added, the task it
     names is told, and `Duplicate` says which task stands for it. A proposal that `supersedes` a task replaces it
     once it is on the board, if nobody has taken that task and it is not done. A proposal that duplicates a task
     already completed is not added either: the work is done."""
@@ -401,6 +442,9 @@ def post(ws, st, title, body="", kind="do", check=None, deps=(), by="human", app
     if not approved and proposals_full(ws, st):     # a person reads every one
         raise HamError(f"{proposals_full(ws, st)} proposed tasks already wait for a person to approve them "
                        "(board.max_proposed); this one is not added. Post it again once some are approved or canceled")
+    many = too_wide(ws, scope)
+    if many and wide_scope is False:
+        raise HamError(wide_text(many))
     item_id = next_id("T", list(st["items"]))
     owner = owner_of_poster(ws, by)
     d = {"id": item_id, "title": title, "body": body, "kind": kind, "check": check or None, "deps": deps,
@@ -414,6 +458,8 @@ def post(ws, st, title, body="", kind="do", check=None, deps=(), by="human", app
     st["items"][item_id] = {"state": "open" if approved else "proposed", "attempt": 0, "why": [], "reviews": [],
                             "approved": digest(d) if approved else None}
     ws.event("task_posted", task=item_id, by=by, approved=approved)
+    if many:
+        ws.event("wide_scope", task=item_id, by=by, entries=[{"path": p, "files": n} for p, n in many])
     if supersedes and approved:     # a proposal waiting for a person replaces nothing until it is approved
         replace(ws, st, supersedes, item_id, by, now)
     return item_id

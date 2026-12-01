@@ -1088,6 +1088,12 @@ def make_handler(hub):
                 if not isinstance(env, dict):
                     return self.reply(400, {"error": "an envelope is a JSON object"})
                 env["node"] = node               # the token, not the body, says who is speaking
+                body = env.get("body")
+                if env.get("type") == "post" and isinstance(body, dict) and not body.get("wide_scope") \
+                        and isinstance(body.get("scope"), list) and all(isinstance(p, str) for p in body["scope"]):
+                    many = board.too_wide(hub.ws, body["scope"])     # a member names files, unless it says --wide-scope
+                    if many:
+                        return self.reply(200, {"ok": False, "error": board.wide_text(many)})
                 self.reply(200, hub.handle([env])[0])
             except TooBig as e:
                 self.reply(413, {"error": str(e)})
