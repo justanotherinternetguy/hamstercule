@@ -12,17 +12,19 @@ what a tool printed."""
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import inspect
 import json
 import os
+import posixpath
 import re
 import shlex
 import sys
 import threading
 import time
 import uuid
-from collections import deque, namedtuple
+from collections import Counter, deque, namedtuple
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -95,9 +97,11 @@ def digest(*parts) -> str:
 # ---- What kind of work a call is -------------------------------------------------------------------------------
 # Every tool call of Claude Code, Antigravity and Codex sorted, by rules written down here and nothing else, into
 # reading, searching, editing, running and the rest, from all it was given (before `brief()` shortens it). A shell
-# command is read as words and never executed: what it cannot tell for sure (an inline script, a substituted
-# command, a loop, a program it does not know) is `unknown`, not a guess. Bump CLASSIFIER when a rule changes.
-CLASSIFIER = 1
+# command is read as words and never executed: what it cannot tell for sure (a substituted command, a loop, a
+# program it does not know) is `unknown`, not a guess. Bump CLASSIFIER when a rule changes.
+# 2: a Python script given inline (`-c CODE`, or a here-document or here-string fed to `python3 -`) is parsed with
+#    ast, never run, and the files it writes by literal paths make it an edit (1: every inline script was unknown).
+CLASSIFIER = 2
 KINDS = ("read", "search", "edit", "run", "other")
 LABELS = KINDS + ("unknown", "mixed")
 CONTAINS = ("read", "search", "edit", "run")
@@ -120,7 +124,8 @@ TOOLS = {
 SHELL_TOOLS = {"Bash": ("command",), "run_command": ("CommandLine", "command"), "command_execution": ("command",),
                "shell": ("command", "cmd")}
 PATH_KEYS = ("file_path", "notebook_path", "TargetFile", "AbsolutePath", "path", "Path")
-SHELL_MAX = 8 << 10
+SHELL_MAX = 8 << 10            # the shell text, here-document bodies taken out
+HEREDOC_MAX = 64 << 10         # each here-document body
 
 
 def label(kind) -> str:
@@ -240,9 +245,11 @@ for _a, _b in (("egrep", "grep"), ("fgrep", "grep"), ("gawk", "awk"), ("mawk", "
 
 
 def _scan(cmd):
-    """The command as shlex should see it: comments, line continuations and here-document bodies taken out, every
-    operator character inside quotes or after a backslash hidden as text. None when it substitutes a command."""
-    out, i, n, q, heredocs, word_start = [], 0, len(cmd), None, [], True
+    """(text, bodies): the command as shlex should see it, comments, line continuations and here-document bodies
+    taken out and every operator character inside quotes or after a backslash hidden as text; and the bodies, one
+    for each `<<` operator in the order they open (None where no body was read). None when it substitutes a
+    command."""
+    out, i, n, q, heredocs, word_start, bodies = [], 0, len(cmd), None, [], True, []
     while i < n:
         c = cmd[i]
         if q == "'":
@@ -270,28 +277,36 @@ def _scan(cmd):
             j = cmd.find("\n", i)
             i = n if j < 0 else j
             continue
-        elif cmd.startswith("<<", i) and not cmd.startswith("<<<", i):
+        elif cmd.startswith("<<<", i):                      # a here-string: its word is its body, a token of its own
+            out.append("<<<")
+            i, word_start = i + 3, True
+            continue
+        elif cmd.startswith("<<", i):
             m = _HEREDOC.match(cmd, i)
+            bodies.append(None)
             if m:
-                heredocs.append(m.group(2))
+                heredocs.append((len(bodies) - 1, m.group(2), cmd.startswith("<<-", i)))
                 out.append(f"<< {m.group(2)} ")
                 i, word_start = m.end(), False
                 continue
         elif c == "\n" and heredocs:                        # the bodies of the here-documents opened on this line
             i += 1
-            for delim in heredocs:
+            for slot, delim, tabs in heredocs:
+                lines = []
                 while i < n:
                     j = cmd.find("\n", i)
                     line, i = cmd[i:n if j < 0 else j], n if j < 0 else j + 1
                     if line.strip() == delim:
                         break
+                    lines.append(line.lstrip("\t") if tabs else line)
+                bodies[slot] = "".join(x + "\n" for x in lines)
             heredocs, word_start = [], True
             out.append("\n")
             continue
         out.append(c)
         i += 1
         word_start = c in " \t\r\n;&|()<>"
-    return "".join(out)
+    return "".join(out), bodies
 
 
 def _tokens(text):
@@ -310,9 +325,10 @@ def _tokens(text):
     return out
 
 
-def _commands(toks):
-    """The command as pipelines of stages, each stage (words, [(redirection, its target)])."""
-    pipes, stages, words, redirs, i = [], [], [], [], 0
+def _commands(toks, bodies=()):
+    """The command as pipelines of stages, each stage (words, [(redirection, its target)]). The target of a `<<`
+    is its body, the next of `bodies` (None when it has none), and of a `<<<` its word as a line."""
+    pipes, stages, words, redirs, i, bodies = [], [], [], [], 0, iter(bodies)
     while i < len(toks):
         tok, op = toks[i]
         i += 1
@@ -331,6 +347,10 @@ def _commands(toks):
             target, i = toks[i][0], i + 1
         if words and words[-1].isdigit():                   # 2>err: the number is the stream, not a word
             words.pop()
+        if tok == "<<":
+            target = next(bodies, None)
+        elif tok == "<<<" and target is not None:
+            target += "\n"
         redirs.append((tok, target))
     stages.append((words, redirs))
     pipes.append(stages)
@@ -371,8 +391,9 @@ def _strip_options(args, valued=()):
     return args[i:]
 
 
-def _program(words, depth, first=True, stdin=False):
-    """One simple command, its redirections taken out: (kinds or None when unknown, rule, edited paths)."""
+def _program(words, depth, first=True, stdin=False, body=None):
+    """One simple command, its redirections taken out: (kinds or None when unknown, rule, edited paths). `body`
+    the here-document or here-string on its stdin, None when it has none."""
     if depth > 3:
         return _unknown("shell.too-deep")
     while words and (_ASSIGN.match(words[0]) or words[0] == "!"):
@@ -404,15 +425,15 @@ def _program(words, depth, first=True, stdin=False):
         rest = args
         while rest and (rest[0].startswith("-") or _ASSIGN.match(rest[0])):
             rest = rest[2:] if rest[0] in ("-u", "-C", "--unset", "--chdir") else rest[1:]
-        return _program(rest, depth + 1, first, stdin) if rest else _part({"other"}, "shell.env")
+        return _program(rest, depth + 1, first, stdin, body) if rest else _part({"other"}, "shell.env")
     if base == "timeout":
         rest = _strip_options(args, {"-s", "-k", "--signal", "--kill-after"})
-        return _program(rest[1:], depth + 1, first, stdin) if len(rest) > 1 else _unknown("shell.timeout")
+        return _program(rest[1:], depth + 1, first, stdin, body) if len(rest) > 1 else _unknown("shell.timeout")
     if base in ("nice", "command", "nohup", "exec", "time", "stdbuf"):
         if base == "command" and any(a in ("-v", "-V") for a in args):
             return _part({"other"}, "shell.command-v")
         rest = _strip_options(args, {"-n", "--adjustment"} if base == "nice" else ())
-        return _program(rest, depth + 1, first, stdin) if rest else _part({"other"}, rule)
+        return _program(rest, depth + 1, first, stdin, body) if rest else _part({"other"}, rule)
     if base == "xargs":                                     # the command it runs gets its files on stdin
         rest = _strip_options(args, _VALUED["xargs"])
         return _program(rest or ["echo"], depth + 1, first, True)
@@ -512,9 +533,13 @@ def _program(words, depth, first=True, stdin=False):
     if _INTERPRETERS.fullmatch(base):
         if args in (["-V"], ["-v"], ["--version"]):
             return _part({"other"}, rule)
-        i = 0
+        python, i = base.startswith(("python", "pypy")), 0
         while i < len(args):
             a = args[i]
+            if python and a == "-c" and i + 1 < len(args):  # Python given inline: what its syntax tree says
+                return _python_effects(args[i + 1])
+            if python and a == "-" and body is not None:
+                return _python_effects(body)
             if a in ("-c", "-e", "-p", "--eval", "--print", "-"):
                 return _unknown("shell.inline-script")
             if a in ("-m",):
@@ -522,7 +547,7 @@ def _program(words, depth, first=True, stdin=False):
             if not a.startswith("-"):
                 return _part({"run"}, rule)
             i += 2 if a in ("-X", "-W", "--require", "-r") else 1
-        return _unknown("shell.inline-script")
+        return _python_effects(body) if python and body is not None else _unknown("shell.inline-script")
     if base in _RUNNERS:
         return _part({"run"}, rule)
     if base in _OTHERS:
@@ -530,6 +555,164 @@ def _program(words, depth, first=True, stdin=False):
     if "/" in name:                                         # ./script, tests/run.py
         return _part({"run"}, "shell.path-exec")
     return _unknown(f"shell.unrecognised:{base[:24]}" if re.fullmatch(r"[\w.+-]+", base) else "shell.unrecognised")
+
+
+# -- Python given inline --
+_PY_OPEN = {"open", "io.open", "codecs.open"}
+_PY_PATHS = {"Path", "pathlib.Path", "pathlib.PurePath", "pathlib.PosixPath", "pathlib.PurePosixPath"}
+# the functions that change a file, and which of their arguments (0, or 1: the destination) is the one changed
+_PY_FS = {**dict.fromkeys(("os.remove", "os.unlink", "os.makedirs", "os.mkdir", "os.rmdir", "os.removedirs",
+                           "shutil.rmtree"), 0),
+          **dict.fromkeys(("os.rename", "os.renames", "os.replace", "shutil.copy", "shutil.copy2", "shutil.copyfile",
+                           "shutil.copytree", "shutil.copymode", "shutil.copystat", "shutil.move"), 1)}
+_PY_PATH_WRITE = {"write_text", "write_bytes", "unlink", "touch", "mkdir"}      # a write whatever they are called on
+_PY_PATH_MOVE = {"rename", "replace"}                                           # a write only on a Path (str.replace)
+_PY_PATH_READ = {"read_text", "read_bytes"}
+_PY_PATHISH = {"parent", "with_name", "with_suffix", "with_stem", "resolve", "absolute", "expanduser"}
+_PY_OPAQUE = {"os.system", "os.popen", "exec", "eval", "__import__"}            # runs what it cannot read
+_PY_OPAQUE_PREFIX = ("subprocess.", "os.exec", "os.spawn", "os.posix_spawn")
+
+
+def _python_effects(src):
+    """What a Python program given inline does to files, read from its syntax tree and never run: (kinds or None
+    when unknown, rule, the literal paths it writes). A name is a constant path only when it is bound once, by a
+    module-level assignment of a string, Path(...), os.path.join(...) or a / b of constants; anything else it
+    writes to is a write of no known path. A module-level os.chdir(constant) moves the relative paths after it."""
+    try:
+        tree = ast.parse(src)
+    except (SyntaxError, ValueError, RecursionError):      # truncated, or not Python
+        return _unknown("shell.inline-script")
+    alias, bound, env = {}, Counter(), {}
+    for node in ast.walk(tree):                             # every binding of a name, wherever it is
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            for a in node.names:
+                if isinstance(node, ast.ImportFrom) or a.asname:
+                    full = f"{node.module}.{a.name}" if isinstance(node, ast.ImportFrom) and node.module else a.name
+                    alias[a.asname or a.name] = full
+                    bound[a.asname or a.name] += 1
+        elif isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Load):
+            bound[node.id] += 1
+        elif isinstance(node, ast.arg):
+            bound[node.arg] += 1
+        elif isinstance(node, (ast.Global, ast.Nonlocal)):
+            bound.update(dict.fromkeys(node.names, 2))
+        elif not isinstance(node, ast.alias):              # def, class, except ... as e, match captures
+            for attr in ("name", "rest"):
+                if isinstance(getattr(node, attr, None), str):
+                    bound[getattr(node, attr)] += 1
+
+    def name_of(f):
+        parts = []
+        while isinstance(f, ast.Attribute):
+            parts.append(f.attr)
+            f = f.value
+        if not isinstance(f, ast.Name):
+            return None
+        return ".".join([alias.get(f.id, f.id), *reversed(parts)])
+
+    def const(node):
+        """(the path, whether it is a Path) when `node` is a constant path, else None."""
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            return node.value, False
+        if isinstance(node, ast.Name):
+            return env.get(node.id)
+        if isinstance(node, ast.Call) and not node.keywords:
+            f = name_of(node.func)
+            if f in _PY_PATHS or (f == "os.path.join" and node.args):
+                parts = [const(a) for a in node.args]
+                if all(parts):
+                    return (posixpath.join(*(p for p, _ in parts)) if parts else "."), f != "os.path.join"
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+            a, b = const(node.left), const(node.right)
+            if a and b and (a[1] or b[1]):
+                return posixpath.join(a[0], b[0]), True
+        return None
+
+    def pathish(node):
+        v = const(node)
+        if v:
+            return v[1]
+        if isinstance(node, ast.Call):
+            f = node.func
+            return name_of(f) in _PY_PATHS or (isinstance(f, ast.Attribute) and f.attr in _PY_PATHISH
+                                               and pathish(f.value))
+        if isinstance(node, ast.Attribute):
+            return node.attr in _PY_PATHISH and pathish(node.value)
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+            return pathish(node.left) or pathish(node.right)
+        return False
+
+    for stmt in tree.body:                                  # straight-line module-level constants, in order
+        if isinstance(stmt, ast.Assign) and all(isinstance(t, ast.Name) and bound[t.id] == 1 for t in stmt.targets):
+            v = const(stmt.value)
+            if v:
+                env.update(dict.fromkeys((t.id for t in stmt.targets), v))
+
+    is_chdir = lambda n: isinstance(n, ast.Call) and name_of(n.func) == "os.chdir"
+    moved = any(map(is_chdir, ast.walk(tree)))
+    writes, seen = [], {"write": False, "read": False, "opaque": False}
+    cwd = ""                                                # where relative paths are: "" the root, None not known
+
+    def wrote(node, deferred):
+        seen["write"] = True
+        v = const(node) if node is not None else None
+        p = v[0] if v else ""
+        if p and not posixpath.isabs(p):
+            if cwd is None or (deferred and moved):         # a function's body runs after a chdir, or before
+                p = ""
+            elif cwd:
+                p = posixpath.join(cwd, p)
+        if p:
+            writes.append(p)
+
+    def visit(node, deferred):
+        if isinstance(node, ast.Call):
+            f, func = name_of(node.func), node.func
+            attr, recv = (func.attr, func.value) if isinstance(func, ast.Attribute) else (None, None)
+            arg = lambda k, *names: node.args[k] if len(node.args) > k else next(
+                (kw.value for kw in node.keywords if kw.arg in names), None)
+            if f in _PY_OPEN or (attr == "open" and pathish(recv)):
+                if f in _PY_OPEN:
+                    target, mode = arg(0, "file", "filename"), arg(1, "mode")
+                else:                                       # Path(p).open(mode)
+                    target, mode = recv, arg(0, "mode")
+                m = "r" if mode is None else mode.value if isinstance(mode, ast.Constant) and isinstance(
+                    mode.value, str) else "w"                   # a mode not known may write
+                if set(m) & set("wax+"):
+                    wrote(target, deferred)
+                else:
+                    seen["read"] = True
+            elif f in _PY_FS:
+                wrote(arg(1, "dst") if _PY_FS[f] else arg(0, "path", "name"), deferred)
+            elif f in _PY_OPAQUE or (f or "").startswith(_PY_OPAQUE_PREFIX):
+                seen["opaque"] = True
+            elif attr in _PY_PATH_WRITE or (attr in _PY_PATH_MOVE and pathish(recv)):
+                wrote(recv, deferred)
+            elif attr in _PY_PATH_READ:
+                seen["read"] = True
+        deferred = deferred or isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda))
+        for child in ast.iter_child_nodes(node):
+            visit(child, deferred)
+
+    try:
+        for stmt in tree.body:
+            top = isinstance(stmt, ast.Expr) and is_chdir(stmt.value)
+            if not top and any(map(is_chdir, ast.walk(stmt))):     # a chdir in a branch, a loop or a function
+                cwd = None
+            visit(stmt, False)
+            if top:
+                v = const(stmt.value.args[0]) if stmt.value.args else None
+                known = v and (posixpath.isabs(v[0]) or cwd is not None)
+                cwd = posixpath.join(cwd or "", v[0]) if known else None
+    except RecursionError:
+        return _unknown("shell.inline-script")
+    if seen["write"]:
+        return _part({"edit"}, "shell.python-inline-edit", list(dict.fromkeys(writes))[:4])
+    if seen["opaque"]:
+        return _unknown("shell.inline-script")
+    if seen["read"]:
+        return _part({"read"}, "shell.python-inline-read")
+    return _part({"run"}, "shell.python-inline-run")
 
 
 def _merge(parts):
@@ -548,14 +731,16 @@ def _merge(parts):
 
 def _stage(words, redirs, depth, first):
     """One stage of a pipeline: its program and where its output goes."""
-    edits, stdin = [], False
+    edits, stdin, body = [], False, None
     for op, target in redirs:
         if op in (">", ">>", ">|", "&>", "&>>") or (op == ">&" and target and not target.isdigit() and target != "-"):
             if target and target not in _NOWHERE:
                 edits.append(target)
         elif op in ("<", "<&") and target:
-            stdin = op == "<"
-    prog = _program(words, depth, first, stdin)
+            stdin, body = op == "<", None
+        elif op in ("<<", "<<<"):                           # the last redirection of stdin is the one it reads
+            body = target
+    prog = _program(words, depth, first, stdin, body)
     if prog[0] is None:
         return prog
     if edits:
@@ -575,27 +760,38 @@ def shell_kinds(command, depth=0) -> Kind:
             return Kind(UNKNOWN, "shell.too-long", ())
         pipes = [[(words, [])]] if words else []
     elif isinstance(command, str):
-        if len(command) > SHELL_MAX:
+        if len(command) > SHELL_MAX + 4 * HEREDOC_MAX:     # not worth scanning to find out
             return Kind(UNKNOWN, "shell.too-long", ())
-        text = _scan(command)
-        if text is None:
+        scanned = _scan(command)
+        if scanned is None:
             return Kind(UNKNOWN, "shell.substitution", ())
+        text, bodies = scanned
+        if len(text) > SHELL_MAX or any(b is not None and len(b) > HEREDOC_MAX for b in bodies):
+            return Kind(UNKNOWN, "shell.too-long", ())
         try:
-            pipes = _commands(_tokens(text))
+            pipes = _commands(_tokens(text), bodies)
         except ValueError:                                  # a quote never closed
             return Kind(UNKNOWN, "shell.parse-error", ())
     else:
         return Kind(UNKNOWN, "shell.no-command", ())
     if not pipes:
         return Kind(UNKNOWN, "shell.empty", ())
-    parts, env = [], {}
+    parts, env, cwd = [], {}, ""                            # cwd: "" where it started, None not known
     for stages in pipes:
         for n, (w, r) in enumerate(stages):
             if w and all(_ASSIGN.match(x) for x in w):      # H=/x/bin/ham; $H read K1: the program it names
                 env.update(x.split("=", 1) for x in w if " " not in x)
             else:
                 w = [env.get(x.strip("${}"), x) if x.startswith("$") else x for x in w]
-            parts.append(_stage(w, r, depth, n == 0))
+            part = _stage(w, r, depth, n == 0)
+            if cwd != "" and part[0] and "edit" in part[0]:    # a relative path after `cd DIR` is DIR's
+                part = _part(part[0], part[1], [p if p[:1] in "/~$" else posixpath.join(cwd, p) for p in part[2]
+                                                if cwd is not None or p[:1] in "/~$"])
+            parts.append(part)
+            if w and w[0] == "cd":
+                to = next((x for x in w[1:] if not x.startswith("-")), "~")
+                fixed = "$" not in to and "-" not in w[1:] and (cwd is not None or to[:1] in "/~")
+                cwd = posixpath.join(cwd or "", to) if fixed else None
     kinds, rule, paths = _merge(parts)
     if kinds is None:
         return Kind(UNKNOWN, rule, ())
@@ -607,6 +803,9 @@ def _rules_digest() -> str:
     change to a rule changes it. Pinned per CLASSIFIER in the tests."""
     tables = [TOOLS, SHELL_TOOLS, PATH_KEYS, SHELL_MAX, sorted(_READERS), _GREPS, _AWKS, _SEARCHERS, _EDITORS,
               _RUNNERS, _OTHERS, _STRUCTURAL, _CONTROL, _SHELLS, _GIT, _HAM, _VALUED]
+    if "_python_effects" in globals():
+        tables += [HEREDOC_MAX, _PY_OPEN, _PY_PATHS, _PY_FS, _PY_PATH_WRITE, _PY_PATH_MOVE, _PY_PATH_READ,
+                   _PY_PATHISH, _PY_OPAQUE, _PY_OPAQUE_PREFIX]
     names = ["_classify", "_scan", "_commands", "_program", "_stage", "_merge", "shell_kinds"]
     if "_python_effects" in globals():
         names.append("_python_effects")

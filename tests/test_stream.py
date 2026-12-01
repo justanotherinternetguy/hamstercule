@@ -226,14 +226,14 @@ class Classify(unittest.TestCase):
         ('/bin/zsh -lc "cd /w && python3 -m pytest"', "run", {"run"}, ()),
         ("echo 'a;b' > out.txt", "edit", {"edit"}, ("out.txt",)),
         ("make test 2>&1 | tail", "run", {"run"}, ()),
-        ("python3 - <<EOF\nimport os; print('it''s')\nEOF", "unknown", {"unknown"}, ()),
+        ("python3 - <<EOF\nimport os; print('it''s')\nEOF", "run", {"run"}, ()),       # v1: unknown
         ("ls $(pwd)", "unknown", {"unknown"}, ()),
         ("git diff", "read", {"read"}, ()),
         ("git commit -m x", "other", {"other"}, ()),
         ("cat > f.py <<'EOF'\nx = 'a; b' > 2\nEOF", "edit", {"edit"}, ("f.py",)),
         ("sed -i 's/a/b/' x.py y.py", "edit", {"edit"}, ("x.py", "y.py")),
         ("pytest -q > /dev/null 2>&1", "run", {"run"}, ()),
-        ("python3 -c 'print(1)'", "unknown", {"unknown"}, ()),
+        ("python3 -c 'print(1)'", "run", {"run"}, ()),                                 # v1: unknown
         ("node -e 1", "unknown", {"unknown"}, ()),
         ("for f in *; do cat $f; done", "unknown", {"unknown"}, ()),
         ("echo `ls`", "unknown", {"unknown"}, ()),
@@ -274,6 +274,83 @@ class Classify(unittest.TestCase):
         for weird in (None, 3, {"command": ["x", None]}, "{not json", [["nested"]]):
             self.assertEqual(stream.label(stream.classify("Bash", weird)), "unknown")
         self.assertEqual(stream.label(stream.classify(None, object())), "unknown")
+
+    # Every shell command of these tests with the label CLASSIFIER=1 gave it, recorded by running v1 before v2.
+    V1 = [
+        ("rg x . | head", "search"), ("cat a; rg x b; pytest", "mixed"), ("bash -lc 'sed -n 1,20p f.py'", "read"),
+        ('/bin/zsh -lc "cd /w && python3 -m pytest"', "run"), ("echo 'a;b' > out.txt", "edit"),
+        ("make test 2>&1 | tail", "run"), ("python3 - <<EOF\nimport os; print('it''s')\nEOF", "unknown"),
+        ("ls $(pwd)", "unknown"), ("git diff", "read"), ("git commit -m x", "other"),
+        ("cat > f.py <<'EOF'\nx = 'a; b' > 2\nEOF", "edit"), ("sed -i 's/a/b/' x.py y.py", "edit"),
+        ("pytest -q > /dev/null 2>&1", "run"), ("python3 -c 'print(1)'", "unknown"), ("node -e 1", "unknown"),
+        ("for f in *; do cat $f; done", "unknown"), ("echo `ls`", "unknown"), ("echo '$(not run)'", "other"),
+        ("frobnicate --all", "unknown"), ("git -C /w log --oneline | head -5", "read"),
+        ("git ls-files | grep stream", "search"), ("find . -name '*.py' | xargs grep -n foo", "search"),
+        ("ham compute run --heavy -- python3 tests/run.py -j 16", "run"),
+        ("/x/bin/ham recall stream && /x/bin/ham read K009", "mixed"), ("ham progress T1 'done; really'", "other"),
+        ("env FOO=1 timeout 60 nice -n 5 pytest", "run"), ("source ~/.zshrc; cd /w; export X=1", "other"),
+        ("wc -l < f.py", "read"), ("tests/run.py test_stream", "run"), ("# look\ncat a.py\nrg -l x src", "mixed"),
+        ("x" * (9 << 10), "unknown"), ("echo 'unclosed", "unknown"), ("echo ---; cat a.py; ham check T1", "read"),
+        ("H=/x/bin/ham; timeout 9 $H notes T1", "read"), ("tar tzf a.tgz", "read"),
+        ("tar xzf a.tgz -C /tmp/x", "edit"), ("find . -name '*.pyc' -exec rm {} \\;", "mixed"),
+        ("cd x && rg foo src | head", "search"), ("make test", "run"),
+        ("/bin/zsh -lc 'cat AGENTS.md; cat a.py'", "read"),
+        ("curl -H 'Authorization: Bearer abcdef123456789' https://api.example", "other"),
+        ("git push origin main", "other"), ("bash -lc ls", "search"), ("curl x.org", "other"), ("ls", "search"),
+        ("cat a.py; rg x", "mixed"), ("cat a.py", "read"), ("rm b.py", "edit"), ("rg -n x src", "search"),
+        ("pytest -q", "run"), ("vi calc.py", "unknown"), ("cat calc.py", "read"),
+    ]
+
+    def test_what_v1_could_tell_v2_tells_the_same(self):
+        self.assertGreaterEqual(len([c for c, lab in self.V1 if lab != "unknown"]), 40)
+        for cmd, v1 in self.V1:
+            if v1 != "unknown":
+                with self.subTest(cmd=cmd[:60]):
+                    self.assertEqual(stream.label(stream.classify("Bash", {"command": cmd})), v1)
+
+    def test_python_given_inline_is_read_from_its_syntax_tree_never_run(self):
+        sh = lambda cmd: stream.classify("Bash", {"command": cmd})
+        py = lambda src: sh("python3 - <<'EOF'\n" + src + "\nEOF")
+        under = lambda root, k: stream.Activity(root=root).project_edit(k)
+        t037 = sh("python3 - <<'EOF'\np='hamstercule/x.py'\nopen(p,'w').write('y')\nEOF")
+        self.assertEqual((stream.label(t037), t037.rule, t037.paths),
+                         ("edit", "shell.python-inline-edit", ("hamstercule/x.py",)))
+        self.assertTrue(under("/r", t037))
+        cases = [  # source, label, paths
+            ("from pathlib import Path\nPath('a/b.py').write_text(s)", "edit", ("a/b.py",)),
+            ("open('f', mode='a')", "edit", ("f",)),
+            ("p='a.py'\np='b.py'\nopen(p,'w').write('')", "edit", ()),          # bound twice: not one value
+            ("for f in fs: open(f,'w')", "edit", ()),
+            ("if x:\n    p='a.py'\nopen(p,'w')", "edit", ()),                    # bound in a branch
+            ("import shutil, os\nd = os.path.join('a', 'b')\nshutil.copy('x', d)", "edit", ("a/b",)),
+            ("from pathlib import Path\nP = Path('src') / 'm.py'\nP.replace(Path('n.py'))", "edit", ("src/m.py",)),
+            ("s = 'abc'.replace('a', 'b')\nprint(s)", "run", ()),               # str.replace is no file
+            ("import subprocess\nsubprocess.run(['git', 'status'])", "unknown", ()),
+            ("import subprocess\nsubprocess.run(['x'])\nopen('o.txt', 'w')", "edit", ("o.txt",)),
+            ("def f(:\n", "unknown", ()),
+            ("import json\nprint(json.load(open('.hamstercule/state.json'))['round'])", "read", ()),
+        ]
+        for src, lab, paths in cases:
+            with self.subTest(src=src):
+                k = py(src)
+                self.assertEqual((stream.label(k), k.paths), (lab, paths))
+        for unresolved in ("for f in fs: open(f,'w')", "p='a.py'\np='b.py'\nopen(p,'w')"):
+            self.assertFalse(under("/r", py(unresolved)))                   # so never a first edit
+        self.assertEqual(stream.label(sh("""python3 -c "print(open('x').read())" """)), "read")
+        self.assertEqual(stream.label(sh('python3 -c "print(1)"')), "run")
+        self.assertEqual(stream.label(sh("python3 <<< \"open('h.py', 'w')\"")), "edit")      # a here-string
+        self.assertEqual(sh("cd /w && python3 -u - <<EOF\nopen('a.py','w')\nEOF\ncat a.py").paths, ("/w/a.py",))
+        harness = sh("cd .hamstercule/board/T1/files && python3 - <<'EOF'\nopen('p.py', 'w')\nEOF")
+        self.assertEqual((stream.label(harness), under("/r", harness)), ("edit", False))   # a shell cd counts too
+        self.assertEqual(sh("cd $D; echo x > f").paths, ())
+        self.assertEqual(stream.label(sh("node - <<EOF\nrequire('fs').writeFileSync('x', 1)\nEOF")), "unknown")
+        moved = sh("python3 - <<EOF\nimport os; os.chdir('/tmp'); open('x','w')\nEOF")
+        self.assertEqual((stream.label(moved), moved.paths), ("edit", ("/tmp/x",)))
+        self.assertFalse(under("/r", moved))
+        self.assertEqual(py("import os, sys\nos.chdir(sys.argv[1])\nopen('x', 'w')").paths, ())
+        # SHELL_MAX caps the shell text, HEREDOC_MAX each body
+        self.assertEqual(sh("python3 - <<'EOF'\n" + "x = 1\n" * (8 << 10) + "EOF").rule, "shell.python-inline-run")
+        self.assertEqual(sh("python3 - <<'EOF'\n" + "#" * (65 << 10) + "\nEOF").rule, "shell.too-long")
 
     def assertBalanced(self, act):
         c = act.counts()
@@ -328,7 +405,7 @@ class Classify(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stderr)
         first, second = map(json.loads, out.stdout.splitlines())
         self.assertEqual({k: first[k] for k in ("log", "program", "classifier", "calls", "child")},
-                         {"log": "T1.do.1.json", "program": "claude", "classifier": 1, "calls": 3, "child": 0})
+                         {"log": "T1.do.1.json", "program": "claude", "classifier": 2, "calls": 3, "child": 0})
         self.assertEqual(first["kinds"]["edit"], 1)
         self.assertEqual(first["trace"], [["Bash: curl -H 'Authorization: Bearer …' https://api.example", "other",
                                            "shell.curl"], ["Edit: /w/calc.py", "edit", "claude.Edit"],
@@ -513,7 +590,8 @@ class Measure(unittest.TestCase):
         self.assertTrue(all(x["rules_digest"] == stream.RULES_DIGEST for x in (found, path, none, given)))
 
     def test_the_classifiers_rules_are_pinned(self):
-        PINNED = {1: "09e030b15ddeb55b"}
+        PINNED = {1: "09e030b15ddeb55b",                       # v1, kept as history
+                  2: "6ecb82e6ce68a85a"}                       # v2: inline Python read with ast
         self.assertEqual(stream.RULES_DIGEST, PINNED[stream.CLASSIFIER],
                          "a classifier rule changed: bump stream.CLASSIFIER and add a pin for it here")
 
