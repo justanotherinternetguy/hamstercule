@@ -1790,3 +1790,5 @@
 {"t": 1796153496, "event": "node_stale", "node": "claude-laptop-3dcff640", "commit": "9b8daff09d24278995745fae742aa5c2e61bc364", "offer": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064", "why": "running 9b8daff09d, hub runs 53bc0b3c6c"}
 {"t": 1796153496, "event": "node_stale", "node": "codex-laptop-7104f128", "commit": "9b8daff09d24278995745fae742aa5c2e61bc364", "offer": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064", "why": "running 9b8daff09d, hub runs 53bc0b3c6c"}
 {"t": 1796153496, "event": "node_stale", "node": "agy-laptop-d7271a4f", "commit": "9b8daff09d24278995745fae742aa5c2e61bc364", "offer": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064", "why": "running 9b8daff09d, hub runs 53bc0b3c6c"}
+{"t": 1796153530, "event": "leased", "task": "T091.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796153530, "event": "leased", "task": "T092.do", "node": "claude-laptop-3dcff640"}
