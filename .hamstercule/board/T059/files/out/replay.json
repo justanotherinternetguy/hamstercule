@@ -1,0 +1,1038 @@
+{
+ "n": 32,
+ "fused": {
+  "R@5": 0.63,
+  "hit@5": 0.938,
+  "P@5": 0.388,
+  "MRR": 0.712
+ },
+ "named": {
+  "R@5": 0.41,
+  "hit@5": 0.656,
+  "P@5": 0.244,
+  "MRR": 0.555
+ },
+ "max_text_bytes": 1459,
+ "tasks": [
+  {
+   "id": "T006",
+   "gold": [
+    "hamstercule/cli.py"
+   ],
+   "top5": [
+    "hamstercule/cli.py",
+    "install.sh",
+    "tests/load.py",
+    "tests/test_fix_d.py",
+    "tests/test_team.py"
+   ],
+   "named": [
+    "hamstercule/cli.py",
+    "install.sh"
+   ],
+   "fused": {
+    "R@5": 1.0,
+    "hit@5": 1.0,
+    "P@5": 0.2,
+    "MRR": 1.0
+   },
+   "baseline": {
+    "R@5": 1.0,
+    "hit@5": 1.0,
+    "P@5": 0.2,
+    "MRR": 1.0
+   }
+  },
+  {
+   "id": "T008",
+   "gold": [
+    "plan.md"
+   ],
+   "top5": [
+    "plan.md",
+    "hamstercule/plan.py",
+    "hamstercule/discord.py",
+    "hamstercule/cli.py",
+    "INFO.md"
+   ],
+   "named": [
+    "plan.md"
+   ],
+   "fused": {
+    "R@5": 1.0,
+    "hit@5": 1.0,
+    "P@5": 0.2,
+    "MRR": 1.0
+   },
+   "baseline": {
+    "R@5": 1.0,
+    "hit@5": 1.0,
+    "P@5": 0.2,
+    "MRR": 1.0
+   }
+  },
+  {
+   "id": "T002",
+   "gold": [
+    "tests/run.py",
+    "tests/test_board.py",
+    "tests/test_fix_e.py",
+    "tests/test_provenance.py",
+    "tests/test_team.py"
+   ],
+   "top5": [
+    "tests/test_team.py",
+    "tests/test_board.py",
+    "tests/run.py",
+    "tests/test_fix_e.py",
+    "tests/test_provenance.py"
+   ],
+   "named": [
+    "tests/run.py"
+   ],
+   "fused": {
+    "R@5": 1.0,
+    "hit@5": 1.0,
+    "P@5": 1.0,
+    "MRR": 1.0
+   },
+   "baseline": {
+    "R@5": 0.2,
+    "hit@5": 1.0,
+    "P@5": 0.2,
+    "MRR": 1.0
+   }
+  },
+  {
+   "id": "T009",
+   "gold": [
+    "INFO.md",
+    "hamstercule/cli.py"
+   ],
+   "top5": [
+    "INFO.md",
+    "hamstercule/cli.py",
+    "hamstercule/board.py",
+    "hamstercule/gate.py",
+    "skills/share/SKILL.md"
+   ],
+   "named": [
+    "INFO.md",
+    "hamstercule/board.py",
+    "hamstercule/gate.py",
+    "skills/share/SKILL.md",
+    "deploy/README.md",
+    "hamstercule/cli.py"
+   ],
+   "fused": {
+    "R@5": 1.0,
+    "hit@5": 1.0,
+    "P@5": 0.4,
+    "MRR": 1.0
+   },
+   "baseline": {
+    "R@5": 0.5,
+    "hit@5": 1.0,
+    "P@5": 0.2,
+    "MRR": 1.0
+   }
+  },
+  {
+   "id": "T004",
+   "gold": [
+    "hamstercule/cli.py",
+    "hamstercule/compute.py",
+    "tests/test_compute_cluster.py"
+   ],
+   "top5": [
+    "plan.md",
+    "INFO.md",
+    "hamstercule/cli.py",
+    "tests/run.py",
+    "tests/test_board.py"
+   ],
+   "named": [],
+   "fused": {
+    "R@5": 0.3333333333333333,
+    "hit@5": 1.0,
+    "P@5": 0.2,
+    "MRR": 0.3333333333333333
+   },
+   "baseline": {
+    "R@5": 0.0,
+    "hit@5": 0.0,
+    "P@5": 0.0,
+    "MRR": 0.0
+   }
+  },
+  {
+   "id": "T010",
+   "gold": [
+    "ONBOARDING.md",
+    "hamstercule/prompts/board_do.md",
+    "hamstercule/prompts/prover.md",
+    "hamstercule/render.py",
+    "tests/test_compute_cluster.py"
+   ],
+   "top5": [
+    "INFO.md",
+    "ONBOARDING.md",
+    "hamstercule/render.py",
+    "hamstercule/prompts/board_do.md",
+    "hamstercule/prompts/prover.md"
+   ],
+   "named": [
+    "ONBOARDING.md",
+    "hamstercule/prompts/board_do.md",
+    "hamstercule/prompts/prover.md"
+   ],
+   "fused": {
+    "R@5": 0.8,
+    "hit@5": 1.0,
+    "P@5": 0.8,
+    "MRR": 0.5
+   },
+   "baseline": {
+    "R@5": 0.6,
+    "hit@5": 1.0,
+    "P@5": 0.6,
+    "MRR": 1.0
+   }
+  },
+  {
+   "id": "T012",
+   "gold": [
+    "hamstercule/cli.py",
+    "hamstercule/hub.py",
+    "hamstercule/node.py"
+   ],
+   "top5": [
+    "tests/test_compute_cluster.py",
+    "hamstercule/compute.py",
+    "hamstercule/cli.py",
+    "plan.md",
+    "ONBOARDING.md"
+   ],
+   "named": [],
+   "fused": {
+    "R@5": 0.3333333333333333,
+    "hit@5": 1.0,
+    "P@5": 0.2,
+    "MRR": 0.3333333333333333
+   },
+   "baseline": {
+    "R@5": 0.0,
+    "hit@5": 0.0,
+    "P@5": 0.0,
+    "MRR": 0.0
+   }
+  },
+  {
+   "id": "T007",
+   "gold": [
+    "hamstercule/ws.py",
+    "tests/test_handoffs.py",
+    "tests/test_prompts.py",
+    "tests/test_rounds.py"
+   ],
+   "top5": [
+    "INFO.md",
+    "hamstercule/drive.py",
+    "hamstercule/ws.py",
+    "hamstercule/cli.py",
+    "hamstercule/node.py"
+   ],
+   "named": [
+    "hamstercule/drive.py",
+    "hamstercule/ws.py"
+   ],
+   "fused": {
+    "R@5": 0.25,
+    "hit@5": 1.0,
+    "P@5": 0.2,
+    "MRR": 0.3333333333333333
+   },
+   "baseline": {
+    "R@5": 0.25,
+    "hit@5": 1.0,
+    "P@5": 0.2,
+    "MRR": 0.5
+   }
+  },
+  {
+   "id": "T015",
+   "gold": [
+    "hamstercule/httpd.py",
+    "hamstercule/hubs.py",
+    "tests/test_http.py"
+   ],
+   "top5": [
+    "tests/test_fix_f.py",
+    "hamstercule/ws.py",
+    "hamstercule/gate.py",
+    "hamstercule/engine.py",
+    "hamstercule/instructions.py"
+   ],
+   "named": [],
+   "fused": {
+    "R@5": 0.0,
+    "hit@5": 0.0,
+    "P@5": 0.0,
+    "MRR": 0.0
+   },
+   "baseline": {
+    "R@5": 0.0,
+    "hit@5": 0.0,
+    "P@5": 0.0,
+    "MRR": 0.0
+   }
+  },
+  {
+   "id": "T019",
+   "gold": [
+    "tests/test_compute_cluster.py"
+   ],
+   "top5": [
+    "hamstercule/cli.py",
+    "tests/test_compute_cluster.py",
+    "hamstercule/node.py",
+    "hamstercule/hub.py",
+    "tests/run.py"
+   ],
+   "named": [
+    "hamstercule/cli.py",
+    "tests/test_compute_cluster.py",
+    "tests/run.py"
+   ],
+   "fused": {
+    "R@5": 1.0,
+    "hit@5": 1.0,
+    "P@5": 0.2,
+    "MRR": 0.5
+   },
+   "baseline": {
+    "R@5": 1.0,
+    "hit@5": 1.0,
+    "P@5": 0.2,
+    "MRR": 0.5
+   }
+  },
+  {
+   "id": "T018",
+   "gold": [
+    "INFO.md",
+    "README.md",
+    "hamstercule/hub.py",
+    "tests/test_team.py"
+   ],
+   "top5": [
+    "hamstercule/hub.py",
+    "hamstercule/cli.py",
+    "tests/test_board.py",
+    "tests/test_compute_cluster.py",
+    "tests/test_handoffs.py"
+   ],
+   "named": [],
+   "fused": {
+    "R@5": 0.25,
+    "hit@5": 1.0,
+    "P@5": 0.2,
+    "MRR": 1.0
+   },
+   "baseline": {
+    "R@5": 0.0,
+    "hit@5": 0.0,
+    "P@5": 0.0,
+    "MRR": 0.0
+   }
+  },
+  {
+   "id": "T022",
+   "gold": [
+    "hamstercule/node.py",
+    "tests/test_board.py"
+   ],
+   "top5": [
+    "hamstercule/node.py",
+    "hamstercule/hub.py",
+    "tests/run.py",
+    "tests/test_fix_e.py",
+    "hamstercule/board.py"
+   ],
+   "named": [
+    "hamstercule/node.py",
+    "tests/run.py"
+   ],
+   "fused": {
+    "R@5": 0.5,
+    "hit@5": 1.0,
+    "P@5": 0.2,
+    "MRR": 1.0
+   },
+   "baseline": {
+    "R@5": 0.5,
+    "hit@5": 1.0,
+    "P@5": 0.2,
+    "MRR": 1.0
+   }
+  },
+  {
+   "id": "T021",
+   "gold": [
+    "hamstercule/templates/config.toml",
+    "hamstercule/ws.py",
+    "tests/test_board.py"
+   ],
+   "top5": [
+    "hamstercule/node.py",
+    "hamstercule/drive.py",
+    "hamstercule/ws.py",
+    "hamstercule/templates/config.toml",
+    "hamstercule/prompts/board_steer.md"
+   ],
+   "named": [
+    "hamstercule/prompts/board_steer.md",
+    "hamstercule/drive.py",
+    "hamstercule/node.py",
+    "hamstercule/templates/config.toml",
+    "hamstercule/ws.py",
+    "tests/run.py"
+   ],
+   "fused": {
+    "R@5": 0.6666666666666666,
+    "hit@5": 1.0,
+    "P@5": 0.4,
+    "MRR": 0.3333333333333333
+   },
+   "baseline": {
+    "R@5": 0.6666666666666666,
+    "hit@5": 1.0,
+    "P@5": 0.4,
+    "MRR": 0.25
+   }
+  },
+  {
+   "id": "T025",
+   "gold": [
+    "INFO.md",
+    "hamstercule/cli.py",
+    "hamstercule/drive.py",
+    "hamstercule/prompts/board_do.md",
+    "hamstercule/templates/config.toml",
+    "hamstercule/ws.py",
+    "tests/test_agents.py"
+   ],
+   "top5": [
+    "hamstercule/cli.py",
+    "hamstercule/templates/config.toml",
+    "INFO.md",
+    "hamstercule/ws.py",
+    "hamstercule/drive.py"
+   ],
+   "named": [
+    "hamstercule/drive.py",
+    "hamstercule/prompts/board_do.md",
+    "hamstercule/cli.py",
+    "hamstercule/ws.py",
+    "hamstercule/templates/config.toml",
+    "INFO.md",
+    "tests/test_agents.py",
+    "tests/test_prompts.py"
+   ],
+   "fused": {
+    "R@5": 0.7142857142857143,
+    "hit@5": 1.0,
+    "P@5": 1.0,
+    "MRR": 1.0
+   },
+   "baseline": {
+    "R@5": 0.7142857142857143,
+    "hit@5": 1.0,
+    "P@5": 1.0,
+    "MRR": 1.0
+   }
+  },
+  {
+   "id": "T017",
+   "gold": [
+    "deploy/README.md",
+    "hamstercule/cli.py",
+    "hamstercule/compute.py",
+    "hamstercule/executor.py",
+    "hamstercule/httpd.py",
+    "hamstercule/hub.py",
+    "hamstercule/templates/config.toml",
+    "hamstercule/ws.py",
+    "tests/test_compute_cluster.py"
+   ],
+   "top5": [
+    "tests/test_compute_cluster.py",
+    "ONBOARDING.md",
+    "hamstercule/cli.py",
+    "hamstercule/render.py",
+    "hamstercule/hubs.py"
+   ],
+   "named": [],
+   "fused": {
+    "R@5": 0.2222222222222222,
+    "hit@5": 1.0,
+    "P@5": 0.4,
+    "MRR": 1.0
+   },
+   "baseline": {
+    "R@5": 0.0,
+    "hit@5": 0.0,
+    "P@5": 0.0,
+    "MRR": 0.0
+   }
+  },
+  {
+   "id": "T027",
+   "gold": [
+    "INFO.md",
+    "README.md",
+    "hamstercule/hub.py",
+    "tests/test_team.py"
+   ],
+   "top5": [
+    "INFO.md",
+    "hamstercule/hub.py",
+    "tests/test_team.py",
+    "README.md",
+    ".github/workflows/land-tasks.yml"
+   ],
+   "named": [],
+   "fused": {
+    "R@5": 1.0,
+    "hit@5": 1.0,
+    "P@5": 0.8,
+    "MRR": 1.0
+   },
+   "baseline": {
+    "R@5": 0.0,
+    "hit@5": 0.0,
+    "P@5": 0.0,
+    "MRR": 0.0
+   }
+  },
+  {
+   "id": "T026",
+   "gold": [
+    "hamstercule/httpd.py"
+   ],
+   "top5": [
+    "hamstercule/httpd.py",
+    "hamstercule/render.py",
+    "tests/test_team.py",
+    "tests/test_board.py",
+    "hamstercule/templates/config.toml"
+   ],
+   "named": [],
+   "fused": {
+    "R@5": 1.0,
+    "hit@5": 1.0,
+    "P@5": 0.2,
+    "MRR": 1.0
+   },
+   "baseline": {
+    "R@5": 0.0,
+    "hit@5": 0.0,
+    "P@5": 0.0,
+    "MRR": 0.0
+   }
+  },
+  {
+   "id": "T028",
+   "gold": [
+    "hamstercule/gitio.py",
+    "hamstercule/hub.py"
+   ],
+   "top5": [
+    "hamstercule/hub.py",
+    "hamstercule/gitio.py",
+    "tests/test_team.py",
+    "tests/test_fix_d.py",
+    "tests/load.py"
+   ],
+   "named": [
+    "hamstercule/gitio.py",
+    "hamstercule/hub.py"
+   ],
+   "fused": {
+    "R@5": 1.0,
+    "hit@5": 1.0,
+    "P@5": 0.4,
+    "MRR": 1.0
+   },
+   "baseline": {
+    "R@5": 1.0,
+    "hit@5": 1.0,
+    "P@5": 0.4,
+    "MRR": 1.0
+   }
+  },
+  {
+   "id": "T013",
+   "gold": [
+    "deploy/README.md",
+    "deploy/proxmox-cluster-setup.sh",
+    "hamstercule/cli.py",
+    "hamstercule/compute.py",
+    "hamstercule/executor.py",
+    "hamstercule/ws.py",
+    "tests/test_compute_cluster.py"
+   ],
+   "top5": [
+    "hamstercule/templates/config.toml",
+    "deploy/proxmox-cluster-setup.sh",
+    "tests/load.py",
+    "tests/test_fix_d.py",
+    "tests/test_team.py"
+   ],
+   "named": [
+    "hamstercule/templates/config.toml",
+    "deploy/proxmox-cluster-setup.sh"
+   ],
+   "fused": {
+    "R@5": 0.14285714285714285,
+    "hit@5": 1.0,
+    "P@5": 0.2,
+    "MRR": 0.5
+   },
+   "baseline": {
+    "R@5": 0.14285714285714285,
+    "hit@5": 1.0,
+    "P@5": 0.2,
+    "MRR": 0.5
+   }
+  },
+  {
+   "id": "T020",
+   "gold": [
+    "hamstercule/board.py",
+    "hamstercule/prompts/board_do.md",
+    "hamstercule/prompts/board_frame.md",
+    "hamstercule/prompts/board_intake.md",
+    "hamstercule/prompts/board_research.md",
+    "hamstercule/render.py",
+    "tests/test_handoffs.py",
+    "tests/test_prompts.py"
+   ],
+   "top5": [
+    "hamstercule/board.py",
+    "hamstercule/prompts/board_do.md",
+    "hamstercule/render.py",
+    "hamstercule/prompts/board_frame.md",
+    "tests/run.py"
+   ],
+   "named": [
+    "hamstercule/board.py",
+    "hamstercule/prompts/board_frame.md",
+    "hamstercule/prompts/board_do.md",
+    "hamstercule/prompts/board_research.md",
+    "hamstercule/prompts/_frame.md",
+    "hamstercule/render.py",
+    "tests/run.py"
+   ],
+   "fused": {
+    "R@5": 0.5,
+    "hit@5": 1.0,
+    "P@5": 0.8,
+    "MRR": 1.0
+   },
+   "baseline": {
+    "R@5": 0.5,
+    "hit@5": 1.0,
+    "P@5": 0.8,
+    "MRR": 1.0
+   }
+  },
+  {
+   "id": "T041",
+   "gold": [
+    "hamstercule/selfupdate.py",
+    "tests/test_compute_cluster.py"
+   ],
+   "top5": [
+    "hamstercule/hub.py",
+    "hamstercule/selfupdate.py",
+    "tests/test_compute_cluster.py",
+    "hamstercule/gitio.py",
+    "hamstercule/board.py"
+   ],
+   "named": [
+    "hamstercule/selfupdate.py",
+    "hamstercule/gitio.py",
+    "hamstercule/hub.py",
+    "tests/test_compute_cluster.py"
+   ],
+   "fused": {
+    "R@5": 1.0,
+    "hit@5": 1.0,
+    "P@5": 0.4,
+    "MRR": 0.5
+   },
+   "baseline": {
+    "R@5": 1.0,
+    "hit@5": 1.0,
+    "P@5": 0.4,
+    "MRR": 1.0
+   }
+  },
+  {
+   "id": "T035",
+   "gold": [
+    "hamstercule/cli.py",
+    "hamstercule/prompts/_sources.md",
+    "hamstercule/web.py"
+   ],
+   "top5": [
+    "hamstercule/web.py",
+    "hamstercule/prompts/_sources.md",
+    "hamstercule/board.py",
+    "INFO.md",
+    "tests/test_agents.py"
+   ],
+   "named": [
+    "hamstercule/prompts/_sources.md",
+    "hamstercule/web.py"
+   ],
+   "fused": {
+    "R@5": 0.6666666666666666,
+    "hit@5": 1.0,
+    "P@5": 0.4,
+    "MRR": 1.0
+   },
+   "baseline": {
+    "R@5": 0.6666666666666666,
+    "hit@5": 1.0,
+    "P@5": 0.4,
+    "MRR": 1.0
+   }
+  },
+  {
+   "id": "T034",
+   "gold": [
+    "hamstercule/board.py",
+    "hamstercule/hub.py",
+    "hamstercule/templates/config.toml",
+    "hamstercule/ws.py",
+    "tests/test_board_more.py"
+   ],
+   "top5": [
+    "hamstercule/templates/config.toml",
+    "hamstercule/board.py",
+    "hamstercule/ws.py",
+    "plan.md",
+    "INFO.md"
+   ],
+   "named": [
+    "plan.md",
+    "hamstercule/templates/config.toml",
+    "hamstercule/ws.py",
+    "tests/test_board_more.py",
+    "tests/fake_agent.py",
+    "tests/run.py"
+   ],
+   "fused": {
+    "R@5": 0.6,
+    "hit@5": 1.0,
+    "P@5": 0.6,
+    "MRR": 1.0
+   },
+   "baseline": {
+    "R@5": 0.6,
+    "hit@5": 1.0,
+    "P@5": 0.6,
+    "MRR": 0.5
+   }
+  },
+  {
+   "id": "T042",
+   "gold": [
+    "hamstercule/cli.py"
+   ],
+   "top5": [
+    "hamstercule/board.py",
+    "hamstercule/cli.py",
+    "hamstercule/engine.py",
+    "hamstercule/plan.py",
+    "tests/test_board_more.py"
+   ],
+   "named": [
+    "hamstercule/cli.py"
+   ],
+   "fused": {
+    "R@5": 1.0,
+    "hit@5": 1.0,
+    "P@5": 0.2,
+    "MRR": 0.5
+   },
+   "baseline": {
+    "R@5": 1.0,
+    "hit@5": 1.0,
+    "P@5": 0.2,
+    "MRR": 1.0
+   }
+  },
+  {
+   "id": "T036",
+   "gold": [
+    "hamstercule/board.py",
+    "hamstercule/loop.py",
+    "tests/test_board_more.py"
+   ],
+   "top5": [
+    "hamstercule/loop.py",
+    "hamstercule/board.py",
+    "hamstercule/prompts/board_frame.md",
+    "hamstercule/prompts/board_research.md",
+    "hamstercule/prompts/board_scout.md"
+   ],
+   "named": [
+    "hamstercule/loop.py",
+    "hamstercule/prompts/board_frame.md",
+    "hamstercule/prompts/board_research.md",
+    "hamstercule/prompts/board_scout.md",
+    "hamstercule/prompts/plan_architect.md"
+   ],
+   "fused": {
+    "R@5": 0.6666666666666666,
+    "hit@5": 1.0,
+    "P@5": 0.4,
+    "MRR": 1.0
+   },
+   "baseline": {
+    "R@5": 0.3333333333333333,
+    "hit@5": 1.0,
+    "P@5": 0.2,
+    "MRR": 1.0
+   }
+  },
+  {
+   "id": "T044",
+   "gold": [
+    "INFO.md",
+    "hamstercule/hub.py",
+    "tests/test_team.py"
+   ],
+   "top5": [
+    "hamstercule/templates/config.toml",
+    "tests/test_agents.py",
+    "hamstercule/cli.py",
+    "hamstercule/ws.py",
+    "INFO.md"
+   ],
+   "named": [],
+   "fused": {
+    "R@5": 0.3333333333333333,
+    "hit@5": 1.0,
+    "P@5": 0.2,
+    "MRR": 0.2
+   },
+   "baseline": {
+    "R@5": 0.0,
+    "hit@5": 0.0,
+    "P@5": 0.0,
+    "MRR": 0.0
+   }
+  },
+  {
+   "id": "T037",
+   "gold": [
+    "hamstercule/adopt.py",
+    "hamstercule/board.py",
+    "hamstercule/cli.py",
+    "hamstercule/discord.py",
+    "hamstercule/httpd.py",
+    "hamstercule/hub.py",
+    "hamstercule/hubs.py",
+    "hamstercule/loop.py",
+    "hamstercule/plan.py",
+    "hamstercule/prompts/board_intake.md",
+    "hamstercule/prompts/plan_architect.md",
+    "hamstercule/prompts/plan_final.md",
+    "hamstercule/prompts/plan_ingest.md",
+    "hamstercule/prompts/plan_sync.md",
+    "hamstercule/templates/config.toml",
+    "tests/fake_agent.py",
+    "tests/test_board.py",
+    "tests/test_team.py"
+   ],
+   "top5": [
+    "hamstercule/loop.py",
+    "hamstercule/board.py",
+    "plan.md",
+    "hamstercule/hub.py",
+    "examples/binpack/problem.md"
+   ],
+   "named": [
+    "plan.md",
+    "hamstercule/loop.py",
+    "examples/binpack/problem.md",
+    "hamstercule/templates/problem.md",
+    "hamstercule/hub.py",
+    "hamstercule/web.py",
+    "hamstercule/plan.py"
+   ],
+   "fused": {
+    "R@5": 0.16666666666666666,
+    "hit@5": 1.0,
+    "P@5": 0.6,
+    "MRR": 1.0
+   },
+   "baseline": {
+    "R@5": 0.1111111111111111,
+    "hit@5": 1.0,
+    "P@5": 0.4,
+    "MRR": 0.5
+   }
+  },
+  {
+   "id": "T038",
+   "gold": [
+    "INFO.md",
+    "README.md"
+   ],
+   "top5": [
+    "INFO.md",
+    "plan.md",
+    "README.md",
+    "ONBOARDING.md",
+    "hamstercule/loop.py"
+   ],
+   "named": [
+    "INFO.md",
+    "plan.md",
+    "README.md",
+    "ONBOARDING.md"
+   ],
+   "fused": {
+    "R@5": 1.0,
+    "hit@5": 1.0,
+    "P@5": 0.4,
+    "MRR": 1.0
+   },
+   "baseline": {
+    "R@5": 1.0,
+    "hit@5": 1.0,
+    "P@5": 0.4,
+    "MRR": 1.0
+   }
+  },
+  {
+   "id": "T045",
+   "gold": [
+    "hamstercule/board.py",
+    "hamstercule/httpd.py"
+   ],
+   "top5": [
+    "hamstercule/hub.py",
+    "hamstercule/templates/config.toml",
+    "hamstercule/board.py",
+    "deploy/README.md",
+    "hamstercule/httpd.py"
+   ],
+   "named": [],
+   "fused": {
+    "R@5": 1.0,
+    "hit@5": 1.0,
+    "P@5": 0.4,
+    "MRR": 0.3333333333333333
+   },
+   "baseline": {
+    "R@5": 0.0,
+    "hit@5": 0.0,
+    "P@5": 0.0,
+    "MRR": 0.0
+   }
+  },
+  {
+   "id": "T046",
+   "gold": [
+    "hamstercule/httpd.py",
+    "hamstercule/hubs.py"
+   ],
+   "top5": [
+    "hamstercule/templates/config.toml",
+    "hamstercule/hub.py",
+    "hamstercule/board.py",
+    "hamstercule/httpd.py",
+    "hamstercule/prompts/verifier.md"
+   ],
+   "named": [],
+   "fused": {
+    "R@5": 0.5,
+    "hit@5": 1.0,
+    "P@5": 0.2,
+    "MRR": 0.25
+   },
+   "baseline": {
+    "R@5": 0.0,
+    "hit@5": 0.0,
+    "P@5": 0.0,
+    "MRR": 0.0
+   }
+  },
+  {
+   "id": "T049",
+   "gold": [
+    "hamstercule/httpd.py"
+   ],
+   "top5": [
+    "deploy/README.md",
+    "hamstercule/cli.py",
+    "hamstercule/board.py",
+    "hamstercule/hub.py",
+    "hamstercule/tailscale.py"
+   ],
+   "named": [],
+   "fused": {
+    "R@5": 0.0,
+    "hit@5": 0.0,
+    "P@5": 0.0,
+    "MRR": 0.16666666666666666
+   },
+   "baseline": {
+    "R@5": 0.0,
+    "hit@5": 0.0,
+    "P@5": 0.0,
+    "MRR": 0.0
+   }
+  },
+  {
+   "id": "T048",
+   "gold": [
+    "hamstercule/cli.py",
+    "hamstercule/hub.py",
+    "hamstercule/node.py",
+    "tests/test_agents.py",
+    "tests/test_progress.py",
+    "tests/test_stream.py"
+   ],
+   "top5": [
+    "hamstercule/node.py",
+    "hamstercule/hub.py",
+    "INFO.md",
+    "tests/test_board.py",
+    "hamstercule/cli.py"
+   ],
+   "named": [
+    "hamstercule/hub.py",
+    "hamstercule/node.py"
+   ],
+   "fused": {
+    "R@5": 0.5,
+    "hit@5": 1.0,
+    "P@5": 0.6,
+    "MRR": 1.0
+   },
+   "baseline": {
+    "R@5": 0.3333333333333333,
+    "hit@5": 1.0,
+    "P@5": 0.4,
+    "MRR": 1.0
+   }
+  }
+ ]
+}

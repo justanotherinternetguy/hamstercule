@@ -1,0 +1,6 @@
+Job J85cfea2a7562 (pve2-cpu): python3 -m unittest tests.test_seed -v -> 3 ok, 1 FAIL (cache-file assertion: blobs memoized by
+the previous test in the same process; fixed by clearing the memo at the start of that test).
+Job Jf2a401d25cd2 (pve2-cpu): python3 tests/run.py test_seed
+....
+4 tests in 0s on 8 workers; slowest: test_choose_ranks_named_first_and_brings_history 0s, test_replay 0s, test_index_lines_and_broken_files 0s, test_nothing_to_give 0s
+OK
