@@ -96,3 +96,5 @@
 {"t": 1796128233, "event": "leased", "task": "T009.do", "node": "agy-laptop-d7271a4f"}
 {"t": 1796128235, "event": "compute_done", "job": "J0f24b21affbd", "executor": "pve1-cpu", "exit": 1}
 {"t": 1796128253, "event": "compute_done", "job": "J0d2981de7806", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796128262, "event": "compute_job", "job": "J626f48fa117f", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T002.do"}
+{"t": 1796128263, "event": "agent_activity", "task": "T004.do", "node": "codex-laptop-7104f128", "calls": 4, "failed": 2, "recent": ["shell: /bedrock/cross/bin/zsh -lc \"python3 - <<'PY' from pathlib import Path p=Path('tests/test_com…", "shell: /bedrock/cross/bin/zsh -lc \"/home/thinkies/NewGit/hamstercule-agents/codex/bin/ham compute r…", "shell: /bedrock/cross/bin/zsh -lc \"git diff --stat; git diff -- hamstercule/compute.py hamstercule/…", "shell: /bedrock/cross/bin/zsh -lc \"rg -n 'blob|upload' hamstercule/node.py | head -35; rg -n 'blob'…"]}
