@@ -55,6 +55,7 @@ MAIN = "refs/heads/ham/main"
 MARKERS = ("hamstercule/hub.py", "bin/ham")         # a project with these is Hamstercule
 LOCK = "ham-selfupdate.lock"                        # in the clone's git common dir: one git command on it at once
 ACTIVE = "ham-selfupdate-active.lock"               # shared while a process runs tasks on the clone's code
+COMMITS = "ham-selfupdate-commits.json"             # shared per-clone commit states (trying, ok, failed)
 
 # Run in a copy of the new commit: every module imports, and the command line answers. Its own folder is first on
 # sys.path (cwd, and PYTHONPATH), and it checks that the package came from there and not from the running clone.
@@ -266,6 +267,57 @@ def fail(path, commit, why):
     write(path, m)
 
 
+def commit_state(d, sha) -> dict | None:
+    """What processes on the clone `d` know of `sha` (`trying`, `ok` or `failed`), read without locking from
+    `<git_common(d)>/ham-selfupdate-commits.json` (writers replace it atomically); None when unknown."""
+    if not sha:
+        return None
+    common = git_common(d)
+    if common is None:
+        return None
+    try:
+        got = json.loads((common / COMMITS).read_text())
+    except (OSError, ValueError):
+        return None
+    if not isinstance(got, dict):
+        return None
+    st = got.get(sha)
+    return st if isinstance(st, dict) else None
+
+
+def _put_commit(d, sha, state, why=""):
+    """Record `state` (`trying`, `ok` or `failed`) for `sha` in `<git_common(d)>/ham-selfupdate-commits.json`,
+    keeping at most the 20 newest entries by `at` (always keeping `sha`). Callers must already hold
+    `clone_lock(d)` (`clone_lock` is not reentrant; never nest it)."""
+    if not sha:
+        return
+    common = git_common(d)
+    if common is None:
+        return
+    path = common / COMMITS
+    try:
+        got = json.loads(path.read_text())
+        data = got if isinstance(got, dict) else {}
+    except (OSError, ValueError):
+        data = {}
+    data.pop(sha, None)
+    data[sha] = {"state": state, "why": str(why)[:600], "at": int(time.time()), "pid": os.getpid()}
+    if len(data) > 20:
+        at = lambda v: v.get("at", 0) if isinstance(v, dict) and isinstance(v.get("at", 0), (int, float)) else 0
+        others = [k for k in data if k != sha]
+        others.reverse()
+        others.sort(key=lambda k: at(data[k]), reverse=True)
+        keep = set(others[:19]) | {sha}
+        data = {k: v for k, v in data.items() if k in keep}
+    tmp = common / f"{COMMITS}.{os.getpid()}.tmp"
+    try:
+        tmp.write_text(json.dumps(data, indent=1))
+        os.replace(tmp, path)
+    except OSError:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
 def argv() -> list:
     """This process's own command line, to run again: the interpreter, its options, the script or -c/-m."""
     got = getattr(sys, "orig_argv", None) or [sys.executable, "-m", "hamstercule", *sys.argv[1:]]
@@ -289,18 +341,24 @@ def switch(path, new, d=HERE, running=None) -> str:
     merged and the marker says `moved_head` false, with `from` the commit this process runs (`running`)."""
     why = ""
     with clone_lock(d):
-        cur = head(d)
-        if cur and cur == new:
-            mark = {"from": running or cur, "moved_head": False}
+        st = commit_state(d, new) or {}
+        if st.get("state") == "failed":
+            why = f"another ham process on {d} found {new[:10]} broken: {st.get('why', '')}"
         else:
-            why = unmovable(d)
-            if not why and not follows(d, cur, new):
-                why = f"{new[:10]} does not follow {str(cur)[:10]}, the commit {d} has: it is not moved"
-            if not why:
-                rc, _, err = git_rc(d, "merge", "-q", "--ff-only", new)
-                if rc:
-                    why = f"git merge --ff-only {new[:10]} in {d} failed: {err[-300:]}"
-            mark = {"from": cur, "moved_head": True}
+            cur = head(d)
+            if cur and cur == new:
+                mark = {"from": running or cur, "moved_head": False}
+            else:
+                why = unmovable(d)
+                if not why and not follows(d, cur, new):
+                    why = f"{new[:10]} does not follow {str(cur)[:10]}, the commit {d} has: it is not moved"
+                if not why:
+                    rc, _, err = git_rc(d, "merge", "-q", "--ff-only", new)
+                    if rc:
+                        why = f"git merge --ff-only {new[:10]} in {d} failed: {err[-300:]}"
+                    else:
+                        _put_commit(d, new, "trying")
+                mark = {"from": cur, "moved_head": True}
         if not why:
             m = read(path)
             m.update({"phase": "switching", "to": new, "at": int(time.time()), **mark})
@@ -322,6 +380,8 @@ def back(path, why, d=HERE, out=print, restart=True):
     moved = m.get("moved_head", True)       # markers from before moved_head: the hub and executors moved it
     err = ""
     with clone_lock(d):
+        if new:
+            _put_commit(d, new, "failed", why)
         at = head(d)
         if not moved:
             err = f"this process did not move {d} to {str(new)[:10]} (another one did), so it does not move it back"
@@ -376,7 +436,11 @@ def healthy(path, d=HERE):
     """The new code has served: it stays, and a commit before it that could not be taken is history."""
     m = read(path)
     if m.get("phase") == "starting":
-        m.update(phase="ok", running=head(d))
+        cur = head(d)
+        if cur and (not m.get("to") or cur == m.get("to")):
+            with clone_lock(d):
+                _put_commit(d, cur, "ok")
+        m.update(phase="ok", running=cur)
         m.pop("failed", None)
         write(path, m)
 
@@ -552,6 +616,12 @@ class Keep:
             return False
         if (read(self.path).get("failed") or {}).get("commit") == want:
             return False
+        st = commit_state(self.d, want) or {}
+        if st.get("state") == "failed":
+            why = f"another ham process on {self.d} found {want[:10]} broken: {st.get('why', '')}"
+            fail(self.path, want, why)
+            self.out(f"not moving to {want[:10]}: {why}")
+            return False
         why = self.why_unmovable()
         if why and why != self.said:
             self.out(f"the hub runs {want[:10]}, and this executor's code cannot follow: {why}")
@@ -580,7 +650,12 @@ class Keep:
         # no job while it waits to move); the next commit that lands is tried afresh.
         why = f"could not fetch the hub's code: {err[-300:]}" if rc else "" if follows(self.d, self.commit, want) \
             else f"{want[:10]} does not follow {self.commit[:10]}, the commit {self.d} has: it is not moved"
-        why = why or trial(self.d, want)
+        if not why:
+            trial_why = trial(self.d, want)
+            if trial_why:
+                with clone_lock(self.d):
+                    _put_commit(self.d, want, "failed", trial_why)
+                why = trial_why
         if why:
             fail(self.path, want, why)
             self.out(f"not moving to {want[:10]}: {why}")

@@ -154,6 +154,73 @@ class SharedClone(unittest.TestCase):
         self.assertEqual(self.head(), self.c1)
         self.assertNotIn("rollback_failed", selfupdate.read(first.path)["failed"])
 
+    def test_shared_commit_state_stops_siblings_from_retrying_a_broken_commit(self):
+        c2 = self.land("X = 2\n")
+        lines = []
+        first = selfupdate.Keep(self.d / "w1", self.code, out=QUIET)
+        second = selfupdate.Keep(self.d / "w2", self.code, out=lines.append)
+        with patch.object(selfupdate, "exec_again", side_effect=SystemExit("exec")):
+            with self.assertRaises(SystemExit):
+                first.take(c2, self.fetch)
+            self.assertEqual(selfupdate.commit_state(self.code, c2)["state"], "trying")
+            with self.assertRaises(SystemExit):
+                selfupdate.back(first.path, "boom", self.code, out=QUIET)
+        self.assertEqual(self.head(), self.c1)
+        st = selfupdate.commit_state(self.code, c2)
+        self.assertEqual((st["state"], st["why"]), ("failed", "boom"))
+        self.assertFalse(second.wants(c2))
+        self.assertEqual(second.report()["failed"]["commit"], c2)
+        self.assertEqual(len(lines), 1)
+        self.assertFalse(second.wants(c2))
+        self.assertEqual(len(lines), 1)
+        why = selfupdate.switch(second.path, c2, self.code, running=self.c1)
+        self.assertIn("broken", why)
+        self.assertIn("boom", why)
+        self.assertEqual(self.head(), self.c1)
+        self.assertEqual(selfupdate.read(second.path)["phase"], "ok")
+
+    def test_healthy_marks_commit_ok_in_shared_state(self):
+        c2 = self.land("X = 2\n")
+        first = selfupdate.Keep(self.d / "w1", self.code, out=QUIET)
+        second = selfupdate.Keep(self.d / "w2", self.code, out=QUIET)
+        with patch.object(selfupdate, "exec_again", side_effect=SystemExit("exec")):
+            with self.assertRaises(SystemExit):
+                first.take(c2, self.fetch)
+            selfupdate.boot(first.path, self.code, out=QUIET)
+            selfupdate.healthy(first.path, self.code)
+            self.assertEqual(selfupdate.commit_state(self.code, c2)["state"], "ok")
+            with self.assertRaises(SystemExit):
+                second.take(c2, self.fetch)
+            self.assertEqual(selfupdate.commit_state(self.code, c2)["state"], "ok")
+
+    def test_trial_failure_shares_failed_state_but_fetch_error_does_not(self):
+        from hamstercule.ws import HamError
+        c2 = self.land("X = 2\n")
+        keep = selfupdate.Keep(self.d / "w1", self.code, out=QUIET)
+        why = keep.take(c2, lambda: (_ for _ in ()).throw(HamError("offline")))
+        self.assertIn("offline", why)
+        self.assertIsNone(selfupdate.commit_state(self.code, c2))
+        keep2 = selfupdate.Keep(self.d / "w2", self.code, out=QUIET)
+        with patch.object(selfupdate, "trial", return_value="it does not import"):
+            why = keep2.take(c2, self.fetch)
+        self.assertEqual(why, "it does not import")
+        st = selfupdate.commit_state(self.code, c2)
+        self.assertEqual((st["state"], st["why"]), ("failed", "it does not import"))
+
+    def test_put_commit_keeps_at_most_20_newest_commits(self):
+        import json
+        t = [1000]
+        with patch.object(selfupdate.time, "time", side_effect=lambda: (t.__setitem__(0, t[0] + 1), t[0])[1]):
+            with selfupdate.clone_lock(self.code):
+                for i in range(25):
+                    selfupdate._put_commit(self.code, f"{i:040x}", "ok", f"c{i}")
+        raw = json.loads((selfupdate.git_common(self.code) / selfupdate.COMMITS).read_text())
+        self.assertEqual(len(raw), 20)
+        for i in range(5):
+            self.assertIsNone(selfupdate.commit_state(self.code, f"{i:040x}"))
+        for i in range(5, 25):
+            self.assertEqual(selfupdate.commit_state(self.code, f"{i:040x}")["state"], "ok")
+
     def test_the_hub_bundle_is_a_file_and_a_failed_rollback_shows_on_its_status(self):
         hub = SimpleNamespace(root=self.proj, cfg=lambda k: True, ws=SimpleNamespace(
             p=lambda *a: self.d.joinpath("ws", *a), event=lambda *a, **kw: None))
