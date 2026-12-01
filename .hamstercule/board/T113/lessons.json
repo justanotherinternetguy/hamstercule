@@ -1,0 +1,4 @@
+[{"title": "A compute job's script in files/ imports the executor's own hamstercule, not the worktree's",
+  "sentence": "Run board-folder scripts that import hamstercule with PYTHONPATH=$PWD (or python3 -m from the job root).",
+  "content": "In T113, `python3 .hamstercule/board/T113/files/example.py` on pve2-cpu put the script's folder first on sys.path and imported /home/ham/hamstercule (the executor's install), which has no seed module at that version: ImportError (job J494921c81667). With PYTHONPATH=$PWD it imported the job's copy of the worktree (Jc7d114b55780). Print seed.__file__ in such a job to be sure which code ran.",
+  "pitfall": true}]

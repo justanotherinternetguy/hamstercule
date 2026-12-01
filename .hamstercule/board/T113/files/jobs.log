@@ -1,0 +1,31 @@
+T113 compute jobs (all on the cluster, nothing run locally). Inputs staged in files/_in/ for the jobs and deleted
+afterwards: T099's files/_in/repo.bundle (head 53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064, the same commit as this
+worktree's HEAD) and the workspace's board records (.hamstercule/board/T*.json + T*/report.md, 182 entries).
+
+== J1b6ace99895c (pve2-cpu, Python 3.12.3): sh files/job.sh
+python3 tests/test_seed.py -v  ->  Ran 19 tests in 4.721s, OK
+  (Seed x6, BoardSeed x3, ABSplit x3 unchanged and passing; EvidencePack x7 new and passing)
+python3 -m hamstercule.seed replay --repo _in/repo.bundle --board _in/board --pack 6000 --out out/replay_pack6000.json
+ "n": 52, fused R@5 0.761 hit@5 0.981 P@5 0.423 MRR 0.823; named R@5 0.587; "max_text_bytes": 1485
+ "pack": budget 6000
+   all:      n 52, hunks 841, covered 159, pooled_hunk_coverage 0.189, mean_pack_bytes 5973.2, max 6000,
+             func_hit_at_1 25 (0.481), func_hit_at_3 36 (0.692)
+   held_out: n 13, hunks 255, covered 84, pooled_hunk_coverage 0.329, mean_pack_bytes 5978.7, max 6000,
+             func_hit_at_1 8 (0.615), func_hit_at_3 12 (0.923)
+   post_t089: n 0 (no task after T089 is in 53bc0b3's history), counts 0, rates null
+(full JSON: out/replay_pack6000.json; the same replay without --pack: out/replay_plain.json)
+
+== J3d3461772732 (pve2-cpu): sh files/job2.sh  (same_text.py run with the old seed.py from the bundle, then the new)
+old .../tmp.XTrwCVc6Zx/old/hamstercule/seed.py
+new .../files/hamstercule/seed.py
+tasks 53 53
+texts identical: True            # seed.text(rank(...)) of every landed task, and the rank() dict minus "order"
+plain replay identical: True     # seed.replay(repo, board) without a pack, old code vs new
+
+== Jc7d114b55780 (pve2-cpu): sh files/job3.sh  (example.py: today's section + the 6000-byte pack)
+T088 where 1394 pack 5931 ['body', 'body', 'body', 'body', 'body', 'signature', 'signature', 'signature', 'test', 'test', 'test']
+T084 where 1428 pack 5995 ['body', 'signature', 'signature', 'body', 'body', 'signature', 'signature', 'signature', 'signature', 'signature', 'test', 'test', 'test']
+(rendered: out/example_T084.md, out/example_T088.md)
+
+Two earlier attempts failed on the job scripts themselves, not on the change: J3e1f536aa40f (out/ did not exist yet
+for same_text.py) and J494921c81667 (example.py imported the node's installed hamstercule; fixed with PYTHONPATH).
