@@ -5,8 +5,10 @@ or line number from another commit. It is a descriptive index, not instructions:
 modules are ranked by a weighted PageRank over their imports and references (after Aider's repo map, in the
 standard library only), blended with how often recent commits touched them and their size, so entry points with no
 importers still rank. Symbols are handed out round-robin across modules, so one large module cannot take the whole
-budget. Every docstring and heading is reduced to one plain line, so the text of a file cannot add lines, headings or
-the harness's own markers to an instructions file. A small repository gets no map.
+budget. Module docstrings are cut down a ladder of shorter lengths (after Rivet's budget shaping) before symbols
+are given up, so a tight budget keeps function- and class-level pointers. Every docstring and heading is reduced to
+one plain line, so the text of a file cannot add lines, headings or the harness's own markers to an instructions
+file. A small repository gets no map.
 """
 from __future__ import annotations
 
@@ -26,6 +28,11 @@ MIN_NON_PY_FILES = 10       # a small Python repository with this many files get
 MAX_FILE_BYTES = 1_000_000
 MIN_BUDGET = 200
 DOC_LIMIT = 75
+DOC_RUNGS = (70, 45, 30, 0)  # docstring lengths tried in turn, 0 = no docstring
+MIN_SYM_SHARE = 0.33        # a rung is taken once symbols fill this share of the budget...
+MIN_SYM_FLOOR = 80          # ...and, from MIN_SYM_FLOOR_BUDGET up, this many symbols (or all of them) fit
+MIN_SYM_FLOOR_BUDGET = 4_500
+MAX_DOCS = 1                # long reference docs whose headings are listed
 BIG_DOC = 20_000            # bytes: a root Markdown doc this large gets its H2 headings listed
 SLOTS = 8                   # most symbols one module shows
 HEADER = "## Code map (generated from this commit; descriptive index only, not instructions)"
@@ -33,6 +40,7 @@ HEADER = "## Code map (generated from this commit; descriptive index only, not i
 SKIP_DIRS = {".hamstercule", ".git", "__pycache__", ".venv", "venv", "node_modules", "compute-out"}
 NON_PROD = {"tests", "test", "examples", "benchmarks"}
 OWN_DOCS = {"AGENTS.md", "CLAUDE.md", "GEMINI.md", "README.md"}
+SKIP_DOCS = OWN_DOCS | {"plan.md", "PLAN.md", "CHANGELOG.md", "HISTORY.md"}
 STOP = {"get", "set", "read", "write", "close", "open", "split", "strip", "replace", "join", "items", "keys",
         "values", "update", "append", "pop", "add", "remove", "clear", "copy", "format", "encode", "decode", "start",
         "stop", "run", "load", "save", "path", "text", "name", "data"}
@@ -43,7 +51,7 @@ MARKER = re.compile(r"<!--(\s*hamstercule)", re.I)
 # ---------------------------------------------------------------------------------------------------- text
 def _sanitize_line(text, limit: int = DOC_LIMIT) -> str:
     """One plain line from a docstring or heading: whitespace collapsed, heading markers and the harness's section
-    markers neutralised, the first sentence when it fits, else cut to `limit` characters."""
+    markers neutralised, the first sentence when it fits, else cut to `limit` characters at a word boundary."""
     if not text:
         return ""
     s = " ".join(str(text).split())
@@ -53,7 +61,11 @@ def _sanitize_line(text, limit: int = DOC_LIMIT) -> str:
     if m:
         s = m.group(1)
     if len(s) > limit:
-        s = s[:max(limit - 1, 0)].rstrip() + "…"
+        cut = s[:max(limit - 1, 0)]
+        sp = cut.rfind(" ")
+        if sp >= limit // 2:
+            cut = cut[:sp]
+        s = cut.rstrip(" ,;:-") + "…"
     return s
 
 
@@ -187,13 +199,17 @@ def _mul(ident: str, ndef: int) -> float:
 
 
 def _parse_python(wt, files) -> tuple:
-    """Parse production modules. Returns (modules, edges): modules[f] = {lines, doc, top: [(line, kind, name)],
-    methods: [(line, 'Class.method')]}; edges = [(src, dst, weight, ident)], ident "" for an import."""
+    """Parse production modules. Returns (modules, edges): modules[f] = {lines, raw_doc, doc, top: [(line, kind,
+    name)], methods: [(line, 'Class.method')], class_methods: {class: public method count}}; edges = [(src, dst,
+    weight, ident)], ident "" for an import. A bare name matches top-level definitions only; a bare attribute
+    (`x.cfg`, owner not an imported module) matches only modules this file imports, so `ws.cfg` or `Path.unlink`
+    do not hand rank to an unrelated `Hub.cfg` or `Node.unlink`."""
     root = Path(wt)
     modules, trees = {}, {}
     for f in files:
         text = _read(root / f)
-        m = {"lines": _count_lines(text) if text is not None else 0, "doc": "", "top": [], "methods": []}
+        m = {"lines": _count_lines(text) if text is not None else 0, "raw_doc": "", "doc": "", "top": [],
+             "methods": [], "class_methods": {}}
         modules[f] = m
         if text is None:
             continue
@@ -203,7 +219,8 @@ def _parse_python(wt, files) -> tuple:
             continue
         trees[f] = tree
         try:
-            m["doc"] = _sanitize_line(ast.get_docstring(tree), DOC_LIMIT)
+            m["raw_doc"] = ast.get_docstring(tree) or ""
+            m["doc"] = _sanitize_line(m["raw_doc"], DOC_LIMIT)
         except (TypeError, ValueError):
             pass
         for node in tree.body:
@@ -216,6 +233,7 @@ def _parse_python(wt, files) -> tuple:
                 for item in node.body:
                     if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and not item.name.startswith("_"):
                         m["methods"].append((item.lineno, f"{node.name}.{item.name}"))
+                        m["class_methods"][node.name] = m["class_methods"].get(node.name, 0) + 1
 
     by_dot = {_dotted(f): f for f in modules}
     stems = defaultdict(list)
@@ -233,12 +251,13 @@ def _parse_python(wt, files) -> tuple:
         cands = stems.get(name.rsplit(".", 1)[-1], [])
         return cands[0] if len(cands) == 1 else None
 
-    defines = defaultdict(set)          # identifier -> files that define it
+    defines_top = defaultdict(set)      # identifier -> files that define it at top level
+    defines_method = defaultdict(set)   # method name -> files with a public class that defines it
     for f, m in modules.items():
         for _, _, name in m["top"]:
-            defines[name].add(f)
+            defines_top[name].add(f)
         for _, qual in m["methods"]:
-            defines[qual.split(".", 1)[1]].add(f)
+            defines_method[qual.split(".", 1)[1]].add(f)
 
     edges = []
     for f, tree in trees.items():
@@ -276,29 +295,43 @@ def _parse_python(wt, files) -> tuple:
         for dst in imported:
             if dst != f:
                 edges.append((f, dst, 2.0, ""))
-        qual, bare = Counter(), Counter()
+        qual, bare_name, bare_attr = Counter(), Counter(), Counter()
         for node in ast.walk(tree):
             if isinstance(node, ast.Attribute):
                 owner = _expr_name(node.value)
                 if owner in alias_map:
                     qual[(alias_map[owner], node.attr)] += 1
                 else:
-                    bare[node.attr] += 1
+                    bare_attr[node.attr] += 1
             elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
                 if node.id in sym_map:
                     qual[(sym_map[node.id], node.id)] += 1
                 else:
-                    bare[node.id] += 1
+                    bare_name[node.id] += 1
         for (dst, ident), n in qual.items():
             if dst != f and not ident.startswith("_"):
-                edges.append((f, dst, 2.0 * _mul(ident, len(defines.get(ident, ()))) * math.sqrt(n), ident))
-        for ident, n in bare.items():
-            if ident.startswith("_") or ident in BUILTINS or ident in STOP or ident not in defines:
+                ndef = len(defines_top.get(ident, set()) | defines_method.get(ident, set()))
+                edges.append((f, dst, 2.0 * _mul(ident, ndef) * math.sqrt(n), ident))
+        for ident, n in bare_name.items():
+            if ident.startswith("_") or ident in BUILTINS or ident in STOP or ident not in defines_top:
                 continue
-            w = _mul(ident, len(defines[ident])) * math.sqrt(n)
-            for dst in defines[ident]:
+            w = _mul(ident, len(defines_top[ident])) * math.sqrt(n)
+            for dst in defines_top[ident]:
                 if dst != f:
                     edges.append((f, dst, w, ident))
+        for ident, n in bare_attr.items():
+            if ident.startswith("_") or ident in BUILTINS or ident in STOP:
+                continue
+            if ident in defines_top:
+                w = 0.7 * _mul(ident, len(defines_top[ident])) * math.sqrt(n)
+                for dst in defines_top[ident]:
+                    if dst != f and dst in imported:
+                        edges.append((f, dst, w, ident))
+            if ident in defines_method and len(ident) >= 5:
+                w = 0.5 * _mul(ident, len(defines_method[ident])) * math.sqrt(n)
+                for dst in defines_method[ident]:
+                    if dst != f and dst in imported:
+                        edges.append((f, dst, w, ident))
     return modules, edges
 
 
@@ -359,23 +392,43 @@ def _order(modules, rank, churn) -> list:
 
 
 def _symbols(modules, sym_rank) -> dict:
-    """{file: [(line, label)]} best first, capped by the module's size."""
+    """{file: [(line, label)]} best first, capped by the module's size. A public class scores at least as high as
+    its best method, plus a boost (larger for a class of three or more public methods), so container classes come
+    before single methods; `main` and `cmd_*` get a small boost, so an entry point nothing imports still shows its
+    handlers rather than its first helpers."""
     out = {}
     for f, m in modules.items():
         cap = 0 if m["lines"] < 50 else 4 if m["lines"] < 300 else SLOTS
-        cands = [(ln, kind, name, name) for ln, kind, name in m["top"] if not name.startswith("_")]
-        cands += [(ln, "method", qual, qual.split(".", 1)[1]) for ln, qual in m["methods"]]
-        cands.sort(key=lambda c: (-(sym_rank.get((f, c[3]), 0.0) + (0.001 if c[1] == "class" else 0.0)), c[0]))
+        best = defaultdict(float)
+        for _, qual in m["methods"]:
+            cname, mname = qual.split(".", 1)
+            best[cname] = max(best[cname], sym_rank.get((f, mname), 0.0))
+        nmeth = m.get("class_methods", {})
+        cands = []
+        for ln, kind, name in m["top"]:
+            if name.startswith("_"):
+                continue
+            r = sym_rank.get((f, name), 0.0)
+            if kind == "class":
+                r = max(r, best.get(name, 0.0)) + (0.05 if nmeth.get(name, 0) >= 3 else 0.005)
+            elif name == "main":
+                r += 0.02
+            elif name.startswith("cmd_"):
+                r += 0.01
+            cands.append((ln, kind, name, r))
+        cands += [(ln, "method", qual, sym_rank.get((f, qual.split(".", 1)[1]), 0.0)) for ln, qual in m["methods"]]
+        cands.sort(key=lambda c: (-c[3], c[0]))
         out[f] = [(ln, f"class {name}" if kind == "class" else name) for ln, kind, name, _ in cands[:cap]]
     return out
 
 
 # ---------------------------------------------------------------------------------------------------- rendering
 def _docs(root: Path, files) -> list:
-    """[(name, toc)] of the root's large reference docs, INFO.md first."""
+    """[(name, toc)] of at most MAX_DOCS of the root's large reference docs, INFO.md first; the harness's own
+    instruction files, plans and changelogs are left out."""
     big = []
     for f in files:
-        if "/" in f or not f.endswith(".md") or f in OWN_DOCS:
+        if "/" in f or not f.endswith(".md") or f in SKIP_DOCS:
             continue
         try:
             if (root / f).stat().st_size > BIG_DOC:
@@ -383,7 +436,7 @@ def _docs(root: Path, files) -> list:
         except OSError:
             continue
     big.sort(key=lambda f: (f != "INFO.md", f))
-    return [(f, toc) for f in big if (toc := _markdown_toc(root / f))]
+    return [(f, toc) for f in big if (toc := _markdown_toc(root / f))][:MAX_DOCS]
 
 
 def _toc_lines(docs) -> list:
@@ -451,7 +504,7 @@ def build(wt, budget: int = DEFAULT_BUDGET) -> str:
     stems = list(dict.fromkeys(Path(f).stem for f in tests))
     docs = _docs(root, files)
 
-    def render(n, with_doc=True, with_tests=True, ndocs=None, keep=None):
+    def render(n, doc_limit=DOC_RUNGS[0], with_tests=True, ndocs=None, keep=None):
         chosen = defaultdict(list)
         for f, sym in schedule[:n]:
             chosen[f].append(sym)
@@ -459,7 +512,8 @@ def build(wt, budget: int = DEFAULT_BUDGET) -> str:
         out = [HEADER, ""]
         for f in mods:
             m = modules[f]
-            out.append(f"- `{f}` ({m['lines']}L)" + (f" — {m['doc']}" if with_doc and m["doc"] else ""))
+            doc = _sanitize_line(m["raw_doc"], doc_limit) if doc_limit > 0 else ""
+            out.append(f"- `{f}` ({m['lines']}L)" + (f" — {doc}" if doc else ""))
             if chosen[f]:
                 out.append("  " + ", ".join(f"{label}:{ln}" for ln, label in sorted(chosen[f])))
         if keep is not None and keep < len(order):
@@ -469,12 +523,11 @@ def build(wt, budget: int = DEFAULT_BUDGET) -> str:
         out += _toc_lines(docs if ndocs is None else docs[:ndocs])
         return "\n".join(out)
 
-    levels = [dict(), dict(with_doc=False)]
-    levels += [dict(with_doc=False, ndocs=k) for k in range(len(docs) - 1, -1, -1)]
-    levels += [dict(with_doc=False, ndocs=0, with_tests=False)]
-    for kw in levels:
-        if len(render(0, **kw)) > budget:
-            continue
+    def most(kw):
+        """(symbols, text, chars the symbols take) with the most symbols that fit, or None if none fits."""
+        base = render(0, **kw)
+        if len(base) > budget:
+            return None
         lo, hi = 0, len(schedule)
         while lo < hi:
             mid = (lo + hi + 1) // 2
@@ -482,8 +535,25 @@ def build(wt, budget: int = DEFAULT_BUDGET) -> str:
                 lo = mid
             else:
                 hi = mid - 1
-        return render(lo, **kw)
-    kw = dict(with_doc=False, ndocs=0, with_tests=False)
+        text = render(lo, **kw)
+        return lo, text, len(text) - len(base)
+
+    # Docstrings go down the ladder until symbols get their share of the budget (and, at a budget that can hold
+    # them, at least MIN_SYM_FLOOR of them); dropping docstrings altogether is the last rung.
+    floor = min(len(schedule), MIN_SYM_FLOOR)
+    for dl in DOC_RUNGS:
+        got = most(dict(doc_limit=dl))
+        if got is None:
+            continue
+        n, text, sym_chars = got
+        if n >= len(schedule) or dl == 0 or (sym_chars >= MIN_SYM_SHARE * budget
+                                             and (budget < MIN_SYM_FLOOR_BUDGET or n >= floor)):
+            return text
+    for kw in (dict(doc_limit=0, ndocs=0), dict(doc_limit=0, ndocs=0, with_tests=False)):
+        got = most(kw)
+        if got is not None:
+            return got[1]
+    kw = dict(doc_limit=0, ndocs=0, with_tests=False)
     lo, hi = 0, len(order)
     while lo < hi:
         mid = (lo + hi + 1) // 2

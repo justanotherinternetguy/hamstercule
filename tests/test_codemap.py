@@ -1,5 +1,6 @@
 """The code map the harness writes into AGENTS.md: derived from the worktree's commit, ranked, within its budget."""
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -172,3 +173,63 @@ class CodeMap(unittest.TestCase):
             self.assertNotIn(codemap.HEADER, body)                              # no room left: no map
             tiny = make(self.root / "tiny", {"a.py": "x = 1\n"})
             self.assertEqual(instructions.write(tiny, WS()), [])
+
+    def test_docstring_ladder_keeps_eighty_symbols_at_5000_and_6000_and_lists_info_md_only(self):
+        doc = ("Module {i} coordinates the careful hand-over of several moving parts across the whole system "
+               "and keeps going for many more words")
+        files = {"pkg/__init__.py": '"""The package."""\n', "tests/test_pkg.py": "import unittest\n"}
+        for i in range(30):
+            body = "".join(f"\n\ndef compute_value_{i}_{j}(x):\n    return x\n" for j in range(4))
+            files[f"pkg/mod{i}.py"] = f'"""{doc.format(i=i)}"""\n' + body + filler(80)
+        files["INFO.md"] = "".join(f"## Topic {k}\n\n" + "info filler\n" * 200 for k in range(12))
+        files["plan.md"] = "".join(f"## Step {k}\n\n" + "plan filler\n" * 200 for k in range(12))
+        wt = make(self.root / "ladder", files)
+        for budget in (5000, 6000):
+            with self.subTest(budget=budget):
+                out = codemap.build(wt, budget)
+                self.assertLessEqual(len(out), budget)
+                syms = re.findall(r"[\w.]+:\d+", "\n".join(x for x in out.splitlines() if x.startswith("  ")))
+                self.assertGreaterEqual(len(syms), 80)
+                self.assertNotIn("plan.md", out)
+                self.assertIn("### `INFO.md` sections\nTopic 0 (:1); Topic 1 (:", out)
+                cut = [x.split(" — ", 1)[1] for x in out.splitlines() if x.startswith("- `pkg/mod")]
+                self.assertEqual(len(cut), 30)
+                for text in cut:                       # each docstring ends on a whole word, then "…"
+                    full = doc.format(i=text.split()[1])
+                    self.assertTrue(text.endswith("…"), text)
+                    self.assertTrue(full.startswith(text[:-1]) and full[len(text) - 1] == " ", text)
+        self.assertEqual(codemap._sanitize_line("alpha beta gamma delta", 15), "alpha beta…")
+        self.assertEqual(codemap._sanitize_line("alpha, beta gamma delta", 12), "alpha…")      # no space past 6
+        self.assertEqual(codemap._sanitize_line("ab cdefghijklmnop", 10), "ab cdefgh…")    # hard cut
+
+    def test_container_class_beats_colliding_bare_attribute_methods(self):
+        files = package()
+        files["pkg/hub.py"] = ('"""The hub."""\n\n\nclass Hub:\n    def cfg(self):\n        return 1\n\n'
+                               "    def serve(self):\n        return 2\n\n    def stop_all(self):\n        return 3\n"
+                               + filler(60))
+        for i in range(4):                             # read `.cfg` on objects of their own, never import hub
+            files[f"pkg/user{i}.py"] = f'"""User {i}."""\n\ndef use_{i}(ws, cfg):\n    return ws.cfg, cfg.cfg\n'
+        wt = make(self.root / "hub", files)
+        prod, _ = codemap._split(codemap._tracked_files(wt))
+        mods, edges = codemap._parse_python(wt, prod)
+        _, sym = codemap._rank(mods, edges)
+        self.assertEqual(sym.get(("pkg/hub.py", "cfg"), 0.0), 0.0)
+        labels = [label for _, label in codemap._symbols(mods, sym)["pkg/hub.py"]]
+        self.assertLess(labels.index("class Hub"), labels.index("Hub.cfg"))
+        self.assertIn("class Hub:4", codemap.build(wt))
+
+    def test_entry_point_main_and_cmd_handlers_beat_earlier_helpers(self):
+        files = package()
+        helpers = "".join(f"def early_{k}():\n    return {k}\n\n\n" for k in range(5))
+        handlers = "".join(f"def cmd_{k}(args):\n    return early_{k}()\n\n\n" for k in ("run", "list", "show"))
+        main = "def main():\n    return 0\n"
+        files["pkg/cli.py"] = '"""Command line."""\n\n\n' + helpers + handlers + main + filler(50)
+        wt = make(self.root / "cli", files)
+        prod, _ = codemap._split(codemap._tracked_files(wt))
+        mods, edges = codemap._parse_python(wt, prod)
+        _, sym = codemap._rank(mods, edges)
+        labels = [label for _, label in codemap._symbols(mods, sym)["pkg/cli.py"]]
+        self.assertEqual(labels, ["main", "cmd_run", "cmd_list", "cmd_show"])
+        line = [x for x in codemap.build(wt).splitlines() if x.startswith("  ") and "cmd_run:" in x][0]
+        self.assertIn("main:", line)
+        self.assertNotIn("early_0", line)
