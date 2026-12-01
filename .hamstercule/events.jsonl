@@ -594,3 +594,8 @@
 {"t": 1796139178, "event": "compute_done", "job": "J69d52aca8ddd", "executor": "pve2-cpu", "exit": 1}
 {"t": 1796139199, "event": "compute_job", "job": "Ja897e902910c", "by": "agy-laptop-d7271a4f", "gpu": false, "heavy": false, "task": "T020.do"}
 {"t": 1796139208, "event": "compute_done", "job": "Ja897e902910c", "executor": "pve2-cpu", "exit": 1}
+{"t": 1796139216, "event": "task_flagged", "task": "T029", "node": "codex-laptop-7104f128", "check": null}
+{"t": 1796139216, "event": "task_posted", "task": "T031", "by": "hub", "approved": true}
+{"t": 1796139216, "event": "task_steered", "task": "T029", "by": "T031"}
+{"t": 1796139216, "event": "task_open", "task": "T031.do", "cap": "plan"}
+{"t": 1796139216, "event": "leased", "task": "T031.do", "node": "codex-laptop-7104f128"}

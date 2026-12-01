@@ -441,7 +441,7 @@
    "done": 1796138931
   },
   "T029": {
-   "state": "open",
+   "state": "input-required",
    "attempt": 3,
    "why": [
     "the submission changes nothing outside the workspace"
@@ -449,11 +449,12 @@
    "reviews": [],
    "approved": "88f047e3894ab30d",
    "asked_by": "codex-laptop-7104f128",
-   "steered": 1,
+   "steered": 2,
    "bounces": 1,
    "sub": "5856609264bfeddfbb6f9f7dcbfcef283b80af2d",
    "base": "3c95073b4a92c48d3d7e4925f82b72331e7ee1ed",
-   "by": "codex-laptop-7104f128"
+   "by": "codex-laptop-7104f128",
+   "flagged": "The submission check rejects report-only work as changes nothing outside the workspace, but the supplied orchestrator answer says the live hub recovered and explicitly directs no code or live-file changes. This checkout already includes T028 in both affected files. ham check T029.do prints OK. Pleas"
   },
   "T030": {
    "state": "completed",
@@ -465,6 +466,14 @@
    "done": 1796139108,
    "by": "claude-laptop-3dcff640",
    "made": []
+  },
+  "T031": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "7ef27d817229cff6",
+   "auto": true
   }
  },
  "blocked": "",
@@ -505,40 +514,30 @@
    ],
    "self_check": false
   },
-  "T029.do": {
+  "T031.do": {
    "state": "leased",
-   "attempt": 2,
+   "attempt": 1,
    "try": 1,
-   "for": 3,
-   "item": "T029",
+   "for": 1,
+   "item": "T031",
    "node": "codex-laptop-7104f128",
-   "lease": "97f26aff",
-   "until": 1796144549,
+   "lease": "050114fb",
+   "until": 1796142816,
    "expiries": 0,
    "base": "3c95073b4a92c48d3d7e4925f82b72331e7ee1ed",
    "sub": null,
-   "opened": 1796139149,
-   "errors": [
-    "the submission changes nothing outside the workspace"
-   ],
-   "last_node": "codex-laptop-7104f128",
-   "role": "worker",
-   "cap": "build",
+   "opened": 1796139216,
+   "errors": [],
+   "last_node": null,
+   "role": "orchestrator",
+   "cap": "plan",
    "judges": [],
    "files": [
-    ".hamstercule/board/T029/report.md",
-    ".hamstercule/board/T029/lessons.json"
+    ".hamstercule/board/T031/decision.json"
    ],
-   "prefixes": [
-    ".hamstercule/board/T029/files/"
-   ],
-   "code": true,
-   "minutes": 45,
-   "lessons": [
-    "K010",
-    "K014",
-    "K011"
-   ],
+   "prefixes": [],
+   "code": false,
+   "minutes": 30,
    "self_check": false
   }
  },
