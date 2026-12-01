@@ -2542,3 +2542,4 @@
 {"t": 1796163214, "event": "submitted", "task": "T119.do", "node": "CrippledJevil-59c78958", "sha": "bd01f28908e2f148efb67cf31df35a0028358204"}
 {"t": 1796163214, "event": "task_outside_scope", "task": "T119", "files": ["tests/test_team.py"]}
 {"t": 1796163214, "event": "compute_job", "job": "J1a400ad806ca", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796163220, "event": "lease_expired", "task": "T121.do", "node": "agy-laptop-d7271a4f", "lapsed": true}
