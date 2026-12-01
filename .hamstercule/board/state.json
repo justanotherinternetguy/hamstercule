@@ -725,11 +725,18 @@
    "done": 1796141672
   },
   "T046": {
-   "state": "open",
+   "state": "completed",
    "attempt": 2,
    "why": [],
    "reviews": [],
-   "approved": "4a17c3b2326a1b35"
+   "approved": "4a17c3b2326a1b35",
+   "sub": "8503b8e5c5112237cbbd6c3d43815781c92959ab",
+   "base": "9e96d04a44e37cfe10667d02e34d1de7d280f2fc",
+   "by": "claude-laptop-3dcff640",
+   "cand": "691dbef8955cefa727ed773b8c12a9c262e8f994",
+   "main_at": "9e96d04a44e37cfe10667d02e34d1de7d280f2fc",
+   "landed": "691dbef8955cefa727ed773b8c12a9c262e8f994",
+   "done": 1796144347
   },
   "T047": {
    "state": "canceled",
@@ -751,40 +758,6 @@
  },
  "blocked": "",
  "tasks": {
-  "T046.do": {
-   "state": "leased",
-   "attempt": 1,
-   "try": 1,
-   "for": 2,
-   "item": "T046",
-   "node": "claude-laptop-3dcff640",
-   "lease": "ada88425",
-   "until": 1796149315,
-   "expiries": 0,
-   "base": "9e96d04a44e37cfe10667d02e34d1de7d280f2fc",
-   "sub": null,
-   "opened": 1796143795,
-   "errors": [],
-   "last_node": null,
-   "role": "worker",
-   "cap": "build",
-   "judges": [],
-   "files": [
-    ".hamstercule/board/T046/report.md",
-    ".hamstercule/board/T046/lessons.json"
-   ],
-   "prefixes": [
-    ".hamstercule/board/T046/files/"
-   ],
-   "code": true,
-   "minutes": 45,
-   "lessons": [
-    "K017",
-    "K011",
-    "K010"
-   ],
-   "self_check": false
-  },
   "T048.do": {
    "state": "leased",
    "attempt": 1,
