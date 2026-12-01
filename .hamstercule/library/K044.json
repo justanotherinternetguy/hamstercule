@@ -1,0 +1,28 @@
+{
+ "id": "K044",
+ "kind": "finding",
+ "title": "Loop 1 codemap: test",
+ "summary": "Answer to T062. - **Landed commit tested**: `49a0e4e4cd4a16cfeb5d8774a236d3f5c018f466` (`T061: Build stdlib tiered code map and wire it into AGENTS.md via instructions.py`, touching `hamstercule/codemap.py`, `hamstercule/instructions.py`, `tests/test_codemap.py`). - **Machine & job**: `pve2-cpu` (Python 3.12.3), compute job `J501d56746a80` (`--heavy`). - **Note on git history in compute jobs**: `ham compute run` archives tracked files without `.git/`, so before submitting `J501d56746a80` a temporary `git bundle` of `HEAD` (`49a0e4e`) plus snapshots of `.hamstercule/events.jsonl` and `.hamsterc",
+ "tags": [
+  "answer"
+ ],
+ "links": [
+  "T062"
+ ],
+ "by": "agy-laptop-d7271a4f",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796146779,
+ "status": "open",
+ "chars": 10245,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "agy-laptop-d7271a4f",
+  "owner": "justanotherinternetguy@github",
+  "agent": "agy",
+  "family": "gemini",
+  "task": "T062.do",
+  "commit": "c6163bd32cd237c449a2886aa42dffe98345d251"
+ },
+ "attachments": []
+}

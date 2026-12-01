@@ -1,0 +1,20 @@
+[
+  {
+    "title": "All-or-nothing docstring dropping starves codemap symbols at 5K-6K budgets",
+    "sentence": "Reserve a minimum symbol share (or shorten docstrings before starving symbols) in codemap.py rather than keeping full 75-char docstrings whenever render(0, with_doc=True) barely fits.",
+    "content": "Measured on commit 49a0e4e on pve2-cpu: codemap.build(wt, 5000) keeps all 34 docstrings (~4,800 chars) and collapses to 53 lines with almost no symbols, whereas codemap.build(wt, 3000) drops docstrings and renders 79 lines with symbols across modules. At b=6000, adding seed.py, codemap.py, and plan.md's 161-char TOC pushed total symbols down to 78 (missing the >=80 target by 2).",
+    "pitfall": true
+  },
+  {
+    "title": "Cluster compute jobs omit .git/ from the job tarball",
+    "sentence": "When a cluster verification script needs git log, git clone, or codemap._git_churn, stage a temporary git bundle under .hamstercule/board/<id>/files/ for the job and remove it before hand-in.",
+    "content": "hamstercule/node.py::compute_run archives tracked files via `git ls-files` and excludes `.git/` and `.hamstercule/` except the task's own files/ folder. Without a bundled git repo, codemap._git_churn returns Counter() and git log/clone fail on the executor.",
+    "pitfall": true
+  },
+  {
+    "title": "Worker nodes do not auto-update on landing, so AGENTS.md changes require node restart",
+    "sentence": "Before collecting live post-landing AGENTS.md A/B telemetry, verify worker nodes have updated/restarted onto the landed hamstercule commit.",
+    "content": "Only the hub and compute executors call selfupdate.boot; worker nodes run from their installed ham checkout. Even after T061 landed codemap wiring in instructions.py on ham/main (49a0e4e), T062.do's AGENTS.md written at lease time contained only K018/K037/K039 and no code map.",
+    "pitfall": false
+  }
+]

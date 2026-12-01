@@ -1,0 +1,31 @@
+{
+ "id": "K045",
+ "kind": "lesson",
+ "title": "All-or-nothing docstring dropping starves codemap symbols at 5K-6K budgets",
+ "summary": "Reserve a minimum symbol share (or shorten docstrings before starving symbols) in codemap.py rather than keeping full 75-char docstrings whenever render(0, with_doc=True) barely fits.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T062.do"
+ ],
+ "by": "agy-laptop-d7271a4f",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796146779,
+ "status": "open",
+ "chars": 381,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "agy-laptop-d7271a4f",
+  "owner": "justanotherinternetguy@github",
+  "agent": "agy",
+  "family": "gemini",
+  "task": "T062.do",
+  "commit": "c6163bd32cd237c449a2886aa42dffe98345d251"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

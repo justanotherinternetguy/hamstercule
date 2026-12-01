@@ -1,0 +1,274 @@
+{
+  "metrics": {
+    "chars_3000": 2990,
+    "lines_3000": 79,
+    "chars_5000": 4999,
+    "lines_5000": 53,
+    "chars_6000": 5998,
+    "lines_6000": 79,
+    "chars_8000": 7970,
+    "lines_8000": 79,
+    "pkg_modules_total": 35,
+    "pkg_modules_covered": 35,
+    "pkg_coverage_pct": 100.0,
+    "total_symbols_6000": 78,
+    "distinct_modules_with_symbols_6000": 33,
+    "symbol_line_accuracy_pct": 100.0,
+    "info_md_headings_emitted": 19,
+    "info_md_accuracy_pct": 100.0,
+    "info_md_fenced_headings": 0,
+    "stop_set_symbols": 0,
+    "stop_set_share_pct": 0.0,
+    "cli_rank": 4,
+    "httpd_rank": 6,
+    "t001_t049_prod_py_coverage_pct": 100.0,
+    "all_tnnn_prod_py_coverage_pct": 100.0,
+    "latency_median_ms": 293.15,
+    "latency_p95_ms": 323.35,
+    "latency_max_ms": 333.46,
+    "empty_trust_section_chars": 5998,
+    "heavy_ledger_section_chars": 12000,
+    "full_ledger_section_chars": 11725,
+    "live_post_codemap_tasks": 0
+  },
+  "passed": false,
+  "environment": {
+    "host": "pve2-cpu",
+    "python": "3.12.3",
+    "commit": "49a0e4e4cd4a16cfeb5d8774a236d3f5c018f466",
+    "used_git_bundle": true
+  },
+  "criteria": {
+    "budgets_all_within_limit": true,
+    "b6000_chars_le_6000": true,
+    "b6000_lines_le_90": true,
+    "pkg_coverage_100pct": true,
+    "symbols_ge_80": false,
+    "distinct_modules_with_symbols_ge_25": true,
+    "symbol_line_accuracy_100pct": true,
+    "info_md_accuracy_100pct_zero_fenced": true,
+    "historical_t001_t049_coverage_100pct": true,
+    "cli_in_top_10": true,
+    "httpd_in_top_10": true,
+    "stop_set_share_le_5pct": true,
+    "latency_median_le_500ms": true,
+    "latency_p95_le_750ms": true,
+    "isolation_all_passed": true,
+    "zero_marker_leaks": true
+  },
+  "details": {
+    "budget_sweep": {
+      "3000": {
+        "chars": 2990,
+        "lines": 79,
+        "within_budget": true
+      },
+      "5000": {
+        "chars": 4999,
+        "lines": 53,
+        "within_budget": true
+      },
+      "6000": {
+        "chars": 5998,
+        "lines": 79,
+        "within_budget": true
+      },
+      "8000": {
+        "chars": 7970,
+        "lines": 79,
+        "within_budget": true
+      }
+    },
+    "ast_check": {
+      "total_symbols": 78,
+      "exact_symbols": 78,
+      "accuracy_pct": 100.0,
+      "mismatches": [],
+      "line_count_mismatches": []
+    },
+    "info_check": {
+      "emitted_headings": 19,
+      "actual_non_fenced_h2": 19,
+      "exact_headings": 19,
+      "accuracy_pct": 100.0,
+      "fenced_code_headings": 0,
+      "mismatches": []
+    },
+    "top_15_modules": [
+      "hamstercule/ws.py",
+      "hamstercule/hub.py",
+      "hamstercule/board.py",
+      "hamstercule/cli.py",
+      "hamstercule/node.py",
+      "hamstercule/httpd.py",
+      "hamstercule/render.py",
+      "hamstercule/compute.py",
+      "hamstercule/library.py",
+      "hamstercule/engine.py",
+      "hamstercule/drive.py",
+      "hamstercule/executor.py",
+      "hamstercule/loop.py",
+      "hamstercule/hubs.py",
+      "hamstercule/adopt.py"
+    ],
+    "pkg_missing": [],
+    "stop_hits": [],
+    "historical_coverage": {
+      "t001_t049_commits": 32,
+      "t001_t049_prod_py_total": 18,
+      "t001_t049_prod_py_existing": 17,
+      "t001_t049_prod_py_deleted": [
+        "hamstercule/plan.py"
+      ],
+      "t001_t049_covered": 17,
+      "t001_t049_missing": [],
+      "t001_t049_coverage_pct": 100.0,
+      "all_tnnn_commits": 35,
+      "all_tnnn_prod_py_existing": 20,
+      "all_tnnn_covered": 20,
+      "all_tnnn_missing": [],
+      "all_tnnn_coverage_pct": 100.0,
+      "top_edited_t001_t049": [
+        [
+          "hamstercule/cli.py",
+          11
+        ],
+        [
+          "hamstercule/hub.py",
+          9
+        ],
+        [
+          "hamstercule/httpd.py",
+          7
+        ],
+        [
+          "hamstercule/ws.py",
+          6
+        ],
+        [
+          "hamstercule/board.py",
+          5
+        ],
+        [
+          "hamstercule/node.py",
+          3
+        ],
+        [
+          "hamstercule/hubs.py",
+          3
+        ],
+        [
+          "hamstercule/loop.py",
+          3
+        ],
+        [
+          "hamstercule/compute.py",
+          3
+        ],
+        [
+          "hamstercule/selfupdate.py",
+          2
+        ],
+        [
+          "hamstercule/render.py",
+          2
+        ],
+        [
+          "hamstercule/executor.py",
+          2
+        ],
+        [
+          "hamstercule/adopt.py",
+          1
+        ],
+        [
+          "hamstercule/discord.py",
+          1
+        ],
+        [
+          "hamstercule/plan.py",
+          1
+        ]
+      ]
+    },
+    "latency_runs_ms": [
+      310.99,
+      290.01,
+      293.54,
+      303.81,
+      293.94,
+      291.5,
+      291.85,
+      333.46,
+      288.68,
+      292.76
+    ],
+    "isolation": {
+      "one_arg_empty_returns_empty": true,
+      "empty_trust_section_len": 5998,
+      "empty_trust_within_12k": true,
+      "empty_trust_has_codemap": true,
+      "written_files": [
+        "AGENTS.md",
+        "CLAUDE.md",
+        "GEMINI.md"
+      ],
+      "wrote_all_three": true,
+      "agents_has_header": true,
+      "claude_has_import": true,
+      "gemini_has_import": true,
+      "unchanged_matches_all_three": true,
+      "staged_before_had_files": true,
+      "keep_out_stripped_all_three": true,
+      "heavy_ledger_partial_len": 12000,
+      "heavy_ledger_partial_within_12k": true,
+      "heavy_ledger_preserves_trusted_before_map": true,
+      "full_ledger_len": 11725,
+      "full_ledger_within_12k": true,
+      "full_ledger_drops_codemap_keeps_trusted": true,
+      "tiny_repo_map_empty": true,
+      "tiny_repo_writes_nothing": true,
+      "all_passed": true
+    },
+    "telemetry": {
+      "events_found": true,
+      "total_events": 1194,
+      "codemap_landed_t": 1796146290,
+      "live_post_codemap_tasks": 0,
+      "post_codemap_completed": [],
+      "pre_codemap_completed_total": 42,
+      "pre_codemap_baseline_by_agent": {
+        "claude": {
+          "completed": 18,
+          "sent_back": 0,
+          "rework_rate": 0.0,
+          "leases_with_observed_edit": 10,
+          "median_ttfe_sec": 212.0,
+          "median_observed_reads_before_edit": 10.5
+        },
+        "codex": {
+          "completed": 15,
+          "sent_back": 0,
+          "rework_rate": 0.0,
+          "leases_with_observed_edit": 14,
+          "median_ttfe_sec": 73.0,
+          "median_observed_reads_before_edit": 0.0
+        },
+        "agy": {
+          "completed": 9,
+          "sent_back": 0,
+          "rework_rate": 0.0,
+          "leases_with_observed_edit": 13,
+          "median_ttfe_sec": 344,
+          "median_observed_reads_before_edit": 18
+        }
+      }
+    },
+    "no_git_fallback": {
+      "chars": 5996,
+      "lines": 79,
+      "cli_rank": 6,
+      "httpd_rank": 10
+    }
+  }
+}

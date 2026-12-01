@@ -967,12 +967,18 @@
    "absorbed": true
   },
   "T062": {
-   "state": "open",
+   "state": "completed",
    "attempt": 1,
    "why": [],
    "reviews": [],
    "approved": "aaf503ebffa0a5f7",
-   "auto": true
+   "auto": true,
+   "sub": "e32a3bf2da3b190d062d8dbf13c8883359aaefd5",
+   "base": "49a0e4e4cd4a16cfeb5d8774a236d3f5c018f466",
+   "by": "agy-laptop-d7271a4f",
+   "done": 1796146779,
+   "finding": "K044",
+   "absorbed": true
   },
   "T063": {
    "state": "open",
@@ -1061,44 +1067,6 @@
     "K036"
    ],
    "self_check": false
-  },
-  "T062.do": {
-   "state": "leased",
-   "attempt": 1,
-   "try": 1,
-   "for": 1,
-   "item": "T062",
-   "node": "agy-laptop-d7271a4f",
-   "lease": "5e1d5d3c",
-   "until": 1796149947,
-   "expiries": 0,
-   "base": "49a0e4e4cd4a16cfeb5d8774a236d3f5c018f466",
-   "sub": null,
-   "opened": 1796146318,
-   "errors": [],
-   "last_node": "codex-laptop-7104f128",
-   "compute": "cpu-heavy",
-   "role": "worker",
-   "cap": "research",
-   "judges": [],
-   "files": [
-    ".hamstercule/board/T062/report.md",
-    ".hamstercule/board/T062/lessons.json"
-   ],
-   "prefixes": [
-    ".hamstercule/board/T062/files/"
-   ],
-   "code": false,
-   "minutes": 30,
-   "lessons": [
-    "K037",
-    "K010",
-    "K039"
-   ],
-   "self_check": false,
-   "given_back": {
-    "codex-laptop-7104f128": 1
-   }
   },
   "T063.do": {
    "state": "leased",
@@ -1203,14 +1171,14 @@
       "tests/test_codemap.py"
      ]
     },
-    "stage": "test",
+    "stage": "done",
     "research": "T052",
     "blueprint": "T054",
     "builds": [
      "T061"
     ],
     "test": "T062",
-    "verdict": null,
+    "verdict": "partly — 15 of 16 automated checks and all 39 unit tests pass cleanly with 100.0% AST symbol-line accuracy (78/78), 100.0% `INFO.md` H2 accuracy (19/19, 0 fenced), 100.0% package and `T001`–`T049` historical coverage, strong entry-point ranking (`cli.py` #4, `httpd.py` #6), 0.0% stop-set noise, fast latency (293 ms median / 323 ms P95 on `pve2-cpu`), and spotless `AGENTS.md`/`CLAUDE.md`/`GEMINI.md` commit isolation. However, the build failed one explicit blueprint criterion: at `b=6000` it emitted **78 symbols** (just below the `>= 80` target), caused by new modules (`seed.py`, `codemap.py`), a 161-char `### plan.md sections` block, and unshrunk 75-char docstrings consuming ~4,750 of the 6,000-char budget. That same all-or-nothing docstring policy also creates a severe symbol-starvation cliff at `b=5000` (only 53 lines, keeping all docstrings and starving symbols). Finally, `live_post_codemap_tasks == 0` (and worker nodes did not yet pick up the landed `instructions.py`), so live multi-agent read reduction across `claude`, `codex`, and `agy` remains unmeasured until loop 2.",
     "checks_tried": true
    },
    "task-seed": {

@@ -1,0 +1,78 @@
+.......................................
+39 tests in 11s on 8 workers; slowest: test_a_timed_out_evaluator_whose_child_holds_its_o 11s, test_human_controls_take_the_workspace_lock 2s, test_two_provers_on_two_machines_are_told_the_same 1s, test_the_projects_own_instructions_stay_and_an_age 1s, test_every_program_reads_the_trusted_section_and_n 1s
+OK
+=== verify_codemap.py on pve2-cpu (Python 3.12.3, commit 49a0e4e4cd4a, bundle=True) ===
+
+[1] Budget sweep:
+  b=3000: 2990 chars, 79 lines, within=True
+  b=5000: 4999 chars, 53 lines, within=True
+  b=6000: 5998 chars, 79 lines, within=True
+  b=8000: 7970 chars, 79 lines, within=True
+
+[2] Factual accuracy (b=6000):
+  Symbols: 78/78 exact (100.0%), line_count_mismatches=0, mismatches=0
+  INFO.md H2 TOC: 19/19 exact (100.0%, actual_non_fenced=19), fenced_headings=0
+
+[3] Coverage, density, stop-set, top-10 ranking (b=6000):
+  hamstercule/*.py coverage: 35/35 (100.0%) missing=[]
+  Symbols: 78 across 33 modules
+  Stop-set symbols: 0/78 (0.0%): []
+  Ranks: cli.py=#4, httpd.py=#6
+  Top 15 modules: ['hamstercule/ws.py', 'hamstercule/hub.py', 'hamstercule/board.py', 'hamstercule/cli.py', 'hamstercule/node.py', 'hamstercule/httpd.py', 'hamstercule/render.py', 'hamstercule/compute.py', 'hamstercule/library.py', 'hamstercule/engine.py', 'hamstercule/drive.py', 'hamstercule/executor.py', 'hamstercule/loop.py', 'hamstercule/hubs.py', 'hamstercule/adopt.py']
+  (No-.git fallback on cluster root: chars=5996, lines=79, cli=#6, httpd=#10)
+
+[4] Historical task coverage:
+  T001-T049 (32 commits): 17/17 existing prod .py files covered (100.0%), missing=[], deleted=['hamstercule/plan.py']
+  All Tnnn (35 commits): 20/20 (100.0%), missing=[]
+
+[5] Latency (10 calls, b=6000):
+  median=293.15 ms, P95=323.35 ms, max=333.46 ms; runs=[310.99, 290.01, 293.54, 303.81, 293.94, 291.5, 291.85, 333.46, 288.68, 292.76]
+
+[6] Worktree/commit isolation & instructions.py:
+  one_arg_empty_returns_empty: True
+  empty_trust_section_len: 5998
+  empty_trust_within_12k: True
+  empty_trust_has_codemap: True
+  written_files: ['AGENTS.md', 'CLAUDE.md', 'GEMINI.md']
+  wrote_all_three: True
+  agents_has_header: True
+  claude_has_import: True
+  gemini_has_import: True
+  unchanged_matches_all_three: True
+  staged_before_had_files: True
+  keep_out_stripped_all_three: True
+  heavy_ledger_partial_len: 12000
+  heavy_ledger_partial_within_12k: True
+  heavy_ledger_preserves_trusted_before_map: True
+  full_ledger_len: 11725
+  full_ledger_within_12k: True
+  full_ledger_drops_codemap_keeps_trusted: True
+  tiny_repo_map_empty: True
+  tiny_repo_writes_nothing: True
+  all_passed: True
+
+[7] Telemetry (events.jsonl):
+  live_post_codemap_tasks=0, pre_codemap_completed=42
+  baseline claude: {'completed': 18, 'sent_back': 0, 'rework_rate': 0.0, 'leases_with_observed_edit': 10, 'median_ttfe_sec': 212.0, 'median_observed_reads_before_edit': 10.5}
+  baseline codex: {'completed': 15, 'sent_back': 0, 'rework_rate': 0.0, 'leases_with_observed_edit': 14, 'median_ttfe_sec': 73.0, 'median_observed_reads_before_edit': 0.0}
+  baseline agy: {'completed': 9, 'sent_back': 0, 'rework_rate': 0.0, 'leases_with_observed_edit': 13, 'median_ttfe_sec': 344, 'median_observed_reads_before_edit': 18}
+
+=== Criteria ===
+  PASS budgets_all_within_limit
+  PASS b6000_chars_le_6000
+  PASS b6000_lines_le_90
+  PASS pkg_coverage_100pct
+  FAIL symbols_ge_80
+  PASS distinct_modules_with_symbols_ge_25
+  PASS symbol_line_accuracy_100pct
+  PASS info_md_accuracy_100pct_zero_fenced
+  PASS historical_t001_t049_coverage_100pct
+  PASS cli_in_top_10
+  PASS httpd_in_top_10
+  PASS stop_set_share_le_5pct
+  PASS latency_median_le_500ms
+  PASS latency_p95_le_750ms
+  PASS isolation_all_passed
+  PASS zero_marker_leaks
+
+OVERALL verify_codemap passed=False
