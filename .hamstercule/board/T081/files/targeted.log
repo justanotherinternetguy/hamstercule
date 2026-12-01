@@ -1,0 +1,7 @@
+J654f8d468837: queued, next to start
+J654f8d468837: placed on pve2-cpu
+......
+........
+14 tests in 5s on 8 workers; slowest: test_checks_evaluations_gpu_tasks_and_mcp_agents_u 5s, test_two_light_jobs_overlap_and_status_shows_slots 3s, test_a_job_runs_on_an_executor_for_a_task_its_node 2s, test_landed_work_reaches_the_hub_and_an_executor_a 0s, test_a_sibling_finds_the_clone_moved_and_a_rollbac 0s
+OK
+/usr/bin/python3: No module named pyflakes
