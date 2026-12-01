@@ -433,6 +433,13 @@
    "outside": [
     "compute-out/J0aa738d7a21d/probe.log"
    ]
+  },
+  "T029": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "88f047e3894ab30d"
   }
  },
  "blocked": "",
@@ -543,6 +550,40 @@
    ],
    "self_check": false,
    "expired_in_a_row": 0
+  },
+  "T029.do": {
+   "state": "leased",
+   "attempt": 1,
+   "try": 1,
+   "for": 1,
+   "item": "T029",
+   "node": "codex-laptop-7104f128",
+   "lease": "b0d48413",
+   "until": 1796144356,
+   "expiries": 0,
+   "base": "aa56c22ef1cee23281b19ba69cc9d727df8ad6f0",
+   "sub": null,
+   "opened": 1796138956,
+   "errors": [],
+   "last_node": null,
+   "role": "worker",
+   "cap": "build",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T029/report.md",
+    ".hamstercule/board/T029/lessons.json"
+   ],
+   "prefixes": [
+    ".hamstercule/board/T029/files/"
+   ],
+   "code": true,
+   "minutes": 45,
+   "lessons": [
+    "K010",
+    "K011",
+    "K012"
+   ],
+   "self_check": false
   }
  },
  "intaken": 1796127687
