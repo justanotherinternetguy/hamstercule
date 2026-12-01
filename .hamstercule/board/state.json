@@ -1066,14 +1066,14 @@
    }
   },
   "T062.do": {
-   "state": "open",
+   "state": "leased",
    "attempt": 1,
    "try": 1,
    "for": 1,
    "item": "T062",
-   "node": null,
-   "lease": null,
-   "until": 1796149910,
+   "node": "agy-laptop-d7271a4f",
+   "lease": "5e1d5d3c",
+   "until": 1796149947,
    "expiries": 0,
    "base": "49a0e4e4cd4a16cfeb5d8774a236d3f5c018f466",
    "sub": null,
