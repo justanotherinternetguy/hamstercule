@@ -188,22 +188,22 @@ Critical and high findings first; these landed in `3441900`, with tests in `test
 
 - [x] **M3.1** `hamstercule/plan.py`: read and validate a plan.md with these five sections and its task lines;
   write and read `.hamstercule/plan.json` · do · `plan.py` (new) · tests (`tests/test_plan_loop.py`) · this file
-  validates (as built: the plan tasks write plan.md only, and the hub derives plan.json from its task lines, so the two never disagree; the test went into `tests/test_board.py`) · (this commit)
+  validates (as built: the plan tasks write plan.md only, and the hub derives plan.json from its task lines, so the two never disagree; the test went into `tests/test_board.py`) · `a2ffb82`
 - [x] **M3.2** Prompts `plan_architect.md` (from a prompt, grounded in the repository; no application code),
   `plan_ingest.md` (from an existing plan.md) and `plan_sync.md` (tick off what landed, record changes of
-  design, expand the next milestone) · do · `prompts/` · deps M3.1 · tests (as built: also `plan_final.md`, the final audit) · (this commit)
+  design, expand the next milestone) · do · `prompts/` · deps M3.1 · tests (as built: also `plan_final.md`, the final audit) · `a2ffb82`
 - [x] **M3.3** `ham launch [PATH] --prompt "..."`: an empty directory gets `git init` and a first commit; a
   repository with no plan.md gets a `plan_architect` task; one with plan.md gets `plan_ingest` · do · `cli.py`,
-  `adopt.py`, `hubs.py` · deps M3.2 · tests (as built: in `cli.py` and `adopt.py`; `hubs.py` needed no change) · (this commit)
+  `adopt.py`, `hubs.py` · deps M3.2 · tests (as built: in `cli.py` and `adopt.py`; `hubs.py` needed no change) · `a2ffb82`
 - [x] **M3.4** Board phases `planning → active → verifying → completed`: while planning, only plan tasks are
-  handed out; no `do` task starts before plan.md is on `ham/main` · do · `board.py`, `hub.py` · deps M3.1 · tests · (this commit)
+  handed out; no `do` task starts before plan.md is on `ham/main` · do · `board.py`, `hub.py` · deps M3.1 · tests · `a2ffb82`
 - [x] **M3.5** Bootstrap: a new project's first milestone sets up its skeleton and tests; once that lands, the hub
   tries the new check in its sandbox and registers it in `[board.checks]` · do · `adopt.py`, `board.py` · deps
-  M3.4 · tests (as built: the checks are the `- check: name = command` lines of the plan's Compute & Verification Strategy, tried in the hub's slow work after the first milestone) · (this commit)
+  M3.4 · tests (as built: the checks are the `- check: name = command` lines of the plan's Compute & Verification Strategy, tried in the hub's slow work after the first milestone) · `a2ffb82`
 - [x] **M3.6** `plan_sync` runs when a milestone's tasks are all done, when ready tasks fall below
   `board.min_ready`, or when a round closes; when every milestone and done criterion is ticked, a
   `final_verify` task audits the run against plan.md and the board moves to `completed` · do · `board.py`,
-  `hub.py` · deps M3.2, M3.4 · tests (as built: a sync runs when the milestone's tasks are all settled; a milestone a sync leaves open is closed so the plan moves on. The `board.min_ready` and round-close triggers were left out: neither says a milestone is over) · (this commit)
+  `hub.py` · deps M3.2, M3.4 · tests (as built: a sync runs when the milestone's tasks are all settled; a milestone a sync leaves open is closed so the plan moves on. The `board.min_ready` and round-close triggers were left out: neither says a milestone is over) · `a2ffb82`
 
 ### M4: Cluster compute
 
