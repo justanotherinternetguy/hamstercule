@@ -1127,3 +1127,4 @@
 {"t": 1796145893, "event": "task_posted", "task": "T060", "by": "hub", "approved": true}
 {"t": 1796145893, "event": "task_open", "task": "T059.do", "cap": "build"}
 {"t": 1796145894, "event": "leased", "task": "T059.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796145901, "event": "agent_activity", "task": "T057.do", "node": "Pommedeterre08314-dc730941", "calls": 4, "recent": ["Bash: cd '/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T057.do'; sed -i '' 's/^import shu…", "Bash: cd '/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T057.do'; mkdir -p .hamstercule/bo…", "Bash: cd '/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T057.do'; git show HEAD:hamstercul…", "Bash: cd '/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T057.do'; cat > .hamstercule/board…"]}
