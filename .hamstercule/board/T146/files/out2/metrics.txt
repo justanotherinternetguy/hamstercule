@@ -1,0 +1,203 @@
+Leases: 271 granted, 7 ran out (3%), 7 of those because the node went silent, 0 because the agent's work stopped changing.
+Board: 143 posted, 124 completed, 0 waiting for a person. Rework rate 7%: the hub sent back 9 (conflict 3, check 5, other 1). Duplicate work: 0.
+Agents told: of a change landed on their files 10, of another agent changing their files 7, of two waiting changes that conflict 0, changes outside their declared scope 14.
+1 check(s) flagged as wrong by the agent doing the task.
+Proposals: 4 replaced by a later one, 0 not added as duplicates; 0 deferral(s). Scouts: 0 after completed work, 0 on the timer.
+Rounds: 0 attempts, 0 accepted, 0 became champion. Verifiers disagreed on 0 of 0 drafts (n/a).
+Spread: 0 method families in all; 0 attempt(s) repeated an earlier approach (n/a). 0 attempt(s) started away from the champion; 0 of 0 champions came that way (n/a).
+Ledger: 0 entries (none), 0 superseded, 0 verified as a self-check (n/a).
+By difficulty:
+  easy: 25 task(s), 23 completed, 0 hot; attempts per completed task 1.043
+  hard: 18 task(s), 16 completed, 0 hot; attempts per completed task 1.312
+  medium: 39 task(s), 35 completed, 0 hot; attempts per completed task 1.086
+  unlabelled: 34 task(s), 31 completed, 0 hot; attempts per completed task 1.065
+  drewshulman63@gmail.com: tasks landed 15, tasks handed in 16
+  justanotherinternetguy@github: tasks landed 106, messages 8, tasks handed in 114
+  wintersnowman140@gmail.com: tasks landed 11, tasks handed in 11
+Proposals by owner (accepted: taken, landed and not reverted; the quota scales with the share accepted once enough are settled):
+  drewshulman63@gmail.com: 2 proposed, 2 settled, 1 taken, 1 landed, 0 reverted, 1 accepted (50%); quota 6 a day, 8 open at once
+  justanotherinternetguy@github: 26 proposed, 26 settled, 21 taken, 21 landed, 0 reverted, 21 accepted (81%); quota 10 a day, 13 open at once
+  wintersnowman140@gmail.com: 2 proposed, 2 settled, 2 taken, 2 landed, 0 reverted, 2 accepted (100%); quota 6 a day, 8 open at once
+Agents (per run, measured on the node):
+  agy v2: 11 runs (10 ended), first edit median 216s p90 424s (n=10), elapsed median 419s p90 617s, calls median 36; before first edit median 13.5 reads, 5 searches (n=10); unknown 2%; sent back 0 of 10 settled (0%)
+  claude v2: 22 runs (21 ended), first edit median 64s p90 167s (n=21), elapsed median 263s p90 770s, calls median 23; before first edit median 7 reads, 5 searches (n=21); unknown 1%; sent back 1 of 21 settled (5%)
+  codex v2: 3 runs (3 ended), first edit median n/a p90 n/a (n=0), elapsed median 4s p90 4s, calls median 0; before first edit median n/a reads, n/a searches (n=0); unknown n/a; sent back 0 of 0 settled (n/a)
+  Other kinds of task (research, review, ...):
+    agy v2: 7 runs (6 ended), first edit median n/a p90 n/a (n=0), elapsed median 388s p90 832s, calls median 34; before first edit median n/a reads, n/a searches (n=0); unknown 2%; sent back 0 of 4 settled (0%)
+    claude v2: 17 runs (16 ended), first edit median 356s p90 504s (n=4), elapsed median 389s p90 1290s, calls median 26.5; before first edit median 16.5 reads, 16 searches (n=4); unknown 4%; sent back 0 of 16 settled (0%)
+    codex v2: 2 runs (2 ended), first edit median n/a p90 n/a (n=0), elapsed median 4s p90 4s, calls median 0; before first edit median n/a reads, n/a searches (n=0); unknown n/a; sent back 0 of 0 settled (n/a)
+  A/B pre-registered: PREREG fa555fc75447 (landed in 1f07d9d); primary: seed main effect on log first_edit_ms, difficulty-stratified, two-sided, alpha 0.10
+  A/B amended: AMEND 74bdf4b7a253 (landed in b7640a6); final_at: per program: n >= 16 settled units with >= 3 in every cell, or the first task_open of the loop-4 ab-final test task, whichever is first; one look
+  A/B amended: AMEND-2 6fad69d5f6f6 (landed in a commit not stamped yet); final_at: count: a per-program block's units are fixed at the event where its count rule first holds (the settling event at which n >= 16 settled units with >= 3 in every cell first hold); units that settle later are excluded as after final; masked: ham metrics (text and --json) masks every per-program and pooled block until the A/B window ends, whatever the count rule says
+  agy v2 A/B cells (first settled attempts): seed_on/map_on 1, seed_on/map_off 2, seed_off/map_on 4, seed_off/map_off 2, unknown 0
+    excluded: never started 0, arms unknown 0, attempt > 1 1, not handed in 1, pending 0, duplicate 0, after window 0, after final 0
+    seed first_edit_ms: n too small (on n=3, off n=5)
+    seed elapsed_ms: n too small (on n=3, off n=5)
+    seed calls: n too small (on n=3, off n=5)
+    seed before_read: n too small (on n=3, off n=5)
+    seed before_search: n too small (on n=3, off n=5)
+    map first_edit_ms: n too small (on n=4, off n=4)
+    map elapsed_ms: n too small (on n=4, off n=4)
+    map calls: n too small (on n=4, off n=4)
+    map before_read: n too small (on n=4, off n=4)
+    map before_search: n too small (on n=4, off n=4)
+    status: final by window end (n=9; AMEND 74bdf4b7a253: final at n>=16 with >=3 in every cell, or when the loop-4 ab-final test task opens; one look)
+    units: first edit median 200s, elapsed median 410s, calls median 33, before first edit 13 reads 4 searches; sent back 0 of 9 (0%)
+    sample ratio (seed_on/map_on, seed_on/map_off, seed_off/map_on, seed_off/map_off): opened 6/7/7/9 p=0.91, units 1/2/4/2 p=0.65, not settled 0/0/0/0 p=n/a; opened and not settled are run-wide (every program's window items), units are this block's
+    by difficulty: easy 1/1/1/2, medium 0/1/2/0, hard 0/0/1/0, unlabelled 0/0/0/0
+    seed guardrail: sent back on 0 of 3 (0%), off 0 of 6 (0%): ok
+    seed verdict (first edit): n too small
+    map guardrail: sent back on 0 of 5 (0%), off 0 of 4 (0%): ok
+    map verdict (first edit): n too small
+    sensitivity (AMEND 74bdf4b7a253), strata period x difficulty (before n=9, after n=0, unknown n=0):
+      seed first_edit_ms: n too small (on n=3, off n=5)
+      seed elapsed_ms: n too small (on n=3, off n=5)
+      seed calls: n too small (on n=3, off n=5)
+      seed before_read: n too small (on n=3, off n=5)
+      seed before_search: n too small (on n=3, off n=5)
+      map first_edit_ms: n too small (on n=4, off n=4)
+      map elapsed_ms: n too small (on n=4, off n=4)
+      map calls: n too small (on n=4, off n=4)
+      map before_read: n too small (on n=4, off n=4)
+      map before_search: n too small (on n=4, off n=4)
+      seed verdict (first edit): n too small
+      map verdict (first edit): n too small
+  claude v2 A/B cells (first settled attempts): seed_on/map_on 4, seed_on/map_off 4, seed_off/map_on 3, seed_off/map_off 6, unknown 0
+    excluded: never started 0, arms unknown 1, attempt > 1 0, not handed in 1, pending 0, duplicate 0, after window 0, after final 3
+    seed first_edit_ms: ratio 1.39 (90% CI 0.75-2.49), p=0.377 (model-based: the arms follow task-number bits), on n=8 / off n=9
+    seed elapsed_ms: ratio 1.20 (90% CI 0.63-2.27), p=0.678 (model-based: the arms follow task-number bits), on n=8 / off n=9
+    seed calls: ratio 1.02 (90% CI 0.68-1.51), p=0.952 (model-based: the arms follow task-number bits), on n=8 / off n=9
+    seed before_read: ratio 1.23 (90% CI 0.78-1.91), p=0.503 (model-based: the arms follow task-number bits), on n=8 / off n=9
+    seed before_search: ratio 1.30 (90% CI 0.77-2.14), p=0.427 (model-based: the arms follow task-number bits), on n=8 / off n=9
+    map first_edit_ms: ratio 1.53 (90% CI 0.83-2.85), p=0.252 (model-based: the arms follow task-number bits), on n=7 / off n=10
+    map elapsed_ms: ratio 1.92 (90% CI 1.01-3.72), p=0.094 (model-based: the arms follow task-number bits), on n=7 / off n=10
+    map calls: ratio 1.08 (90% CI 0.71-1.65), p=0.746 (model-based: the arms follow task-number bits), on n=7 / off n=10
+    map before_read: ratio 0.97 (90% CI 0.60-1.58), p=0.935 (model-based: the arms follow task-number bits), on n=7 / off n=10
+    map before_search: ratio 1.15 (90% CI 0.67-1.97), p=0.678 (model-based: the arms follow task-number bits), on n=7 / off n=10
+    status: final by count (n=17; AMEND 74bdf4b7a253: final at n>=16 with >=3 in every cell, or when the loop-4 ab-final test task opens; one look)
+    frozen (AMEND-2 6fad69d5f6f6): units fixed at n=17, where the count rule first held (event 2923, T137 task_completed); 3 later unit(s) after final
+    units: first edit median 90s, elapsed median 281s, calls median 23, before first edit 9 reads 5 searches; sent back 1 of 17 (6%)
+    sample ratio (seed_on/map_on, seed_on/map_off, seed_off/map_on, seed_off/map_off): opened 6/7/7/9 p=0.91, units 4/4/3/6 p=0.83, not settled 0/0/0/0 p=n/a; opened and not settled are run-wide (every program's window items), units are this block's
+    by difficulty: easy 1/0/1/1, medium 2/3/2/3, hard 1/1/0/2, unlabelled 0/0/0/0
+    seed guardrail: sent back on 0 of 8 (0%), off 1 of 9 (11%): ok
+    seed verdict (first edit): not shown
+    map guardrail: sent back on 0 of 7 (0%), off 1 of 10 (10%): ok
+    map verdict (first edit): not shown
+    sensitivity (AMEND 74bdf4b7a253), strata period x difficulty (before n=9, after n=8, unknown n=0):
+      seed first_edit_ms: ratio 1.23 (90% CI 0.60-2.28), p=0.601 (model-based: the arms follow task-number bits), on n=7 / off n=8, dropped strata: after/easy, after/hard
+      seed elapsed_ms: ratio 1.39 (90% CI 0.73-2.74), p=0.446 (model-based: the arms follow task-number bits), on n=7 / off n=8, dropped strata: after/easy, after/hard
+      seed calls: ratio 1.02 (90% CI 0.72-1.40), p=0.933 (model-based: the arms follow task-number bits), on n=7 / off n=8, dropped strata: after/easy, after/hard
+      seed before_read: ratio 1.12 (90% CI 0.68-1.77), p=0.746 (model-based: the arms follow task-number bits), on n=7 / off n=8, dropped strata: after/easy, after/hard
+      seed before_search: ratio 1.27 (90% CI 0.70-2.18), p=0.533 (model-based: the arms follow task-number bits), on n=7 / off n=8, dropped strata: after/easy, after/hard
+      map first_edit_ms: ratio 2.03 (90% CI 1.14-3.28), p=0.058 (model-based: the arms follow task-number bits), on n=6 / off n=9, dropped strata: after/easy, after/hard
+      map elapsed_ms: ratio 2.11 (90% CI 1.23-3.70), p=0.037 (model-based: the arms follow task-number bits), on n=6 / off n=9, dropped strata: after/easy, after/hard
+      map calls: ratio 1.21 (90% CI 0.86-1.67), p=0.321 (model-based: the arms follow task-number bits), on n=6 / off n=9, dropped strata: after/easy, after/hard
+      map before_read: ratio 1.12 (90% CI 0.66-1.81), p=0.698 (model-based: the arms follow task-number bits), on n=6 / off n=9, dropped strata: after/easy, after/hard
+      map before_search: ratio 1.29 (90% CI 0.70-2.18), p=0.467 (model-based: the arms follow task-number bits), on n=6 / off n=9, dropped strata: after/easy, after/hard
+      seed verdict (first edit): not shown
+      map verdict (first edit): harm
+  codex: no live units in the A/B window
+  codex v2 A/B cells (first settled attempts): seed_on/map_on 0, seed_on/map_off 0, seed_off/map_on 0, seed_off/map_off 0, unknown 0
+    excluded: never started 3, arms unknown 0, attempt > 1 0, not handed in 0, pending 0, duplicate 0, after window 0, after final 0
+    seed first_edit_ms: n too small (on n=0, off n=0)
+    seed elapsed_ms: n too small (on n=0, off n=0)
+    seed calls: n too small (on n=0, off n=0)
+    seed before_read: n too small (on n=0, off n=0)
+    seed before_search: n too small (on n=0, off n=0)
+    map first_edit_ms: n too small (on n=0, off n=0)
+    map elapsed_ms: n too small (on n=0, off n=0)
+    map calls: n too small (on n=0, off n=0)
+    map before_read: n too small (on n=0, off n=0)
+    map before_search: n too small (on n=0, off n=0)
+    status: final by window end (n=0; AMEND 74bdf4b7a253: final at n>=16 with >=3 in every cell, or when the loop-4 ab-final test task opens; one look)
+    units: first edit median n/a, elapsed median n/a, calls median n/a, before first edit n/a reads n/a searches; sent back 0 of 0 (n/a)
+    sample ratio (seed_on/map_on, seed_on/map_off, seed_off/map_on, seed_off/map_off): opened 6/7/7/9 p=0.91, units 0/0/0/0 p=n/a, not settled 0/0/0/0 p=n/a; opened and not settled are run-wide (every program's window items), units are this block's
+    by difficulty: easy 0/0/0/0, medium 0/0/0/0, hard 0/0/0/0, unlabelled 0/0/0/0
+    seed guardrail: sent back on 0 of 0 (n/a), off 0 of 0 (n/a): ok
+    seed verdict (first edit): n too small
+    map guardrail: sent back on 0 of 0 (n/a), off 0 of 0 (n/a): ok
+    map verdict (first edit): n too small
+    sensitivity (AMEND 74bdf4b7a253), strata period x difficulty (before n=0, after n=0, unknown n=0):
+      seed first_edit_ms: n too small (on n=0, off n=0)
+      seed elapsed_ms: n too small (on n=0, off n=0)
+      seed calls: n too small (on n=0, off n=0)
+      seed before_read: n too small (on n=0, off n=0)
+      seed before_search: n too small (on n=0, off n=0)
+      map first_edit_ms: n too small (on n=0, off n=0)
+      map elapsed_ms: n too small (on n=0, off n=0)
+      map calls: n too small (on n=0, off n=0)
+      map before_read: n too small (on n=0, off n=0)
+      map before_search: n too small (on n=0, off n=0)
+      seed verdict (first edit): n too small
+      map verdict (first edit): n too small
+  all programs v2 (exploratory) A/B cells (first settled attempts): seed_on/map_on 5, seed_on/map_off 6, seed_off/map_on 7, seed_off/map_off 8, unknown 0
+    excluded: never started 3, arms unknown 1, attempt > 1 1, not handed in 2, pending 0, duplicate 0, after window 0, after final 3
+    seed first_edit_ms: ratio 1.38 (90% CI 0.87-2.15), p=0.240 (model-based: the arms follow task-number bits), on n=11 / off n=14, dropped strata: agy/hard
+    seed elapsed_ms: ratio 1.22 (90% CI 0.79-1.93), p=0.500 (model-based: the arms follow task-number bits), on n=11 / off n=14, dropped strata: agy/hard
+    seed calls: ratio 1.00 (90% CI 0.71-1.38), p=0.984 (model-based: the arms follow task-number bits), on n=11 / off n=14, dropped strata: agy/hard
+    seed before_read: ratio 1.18 (90% CI 0.81-1.73), p=0.477 (model-based: the arms follow task-number bits), on n=11 / off n=14, dropped strata: agy/hard
+    seed before_search: ratio 1.20 (90% CI 0.73-1.93), p=0.550 (model-based: the arms follow task-number bits), on n=11 / off n=14, dropped strata: agy/hard
+    map first_edit_ms: ratio 1.15 (90% CI 0.71-1.83), p=0.612 (model-based: the arms follow task-number bits), on n=11 / off n=14, dropped strata: agy/hard
+    map elapsed_ms: ratio 1.38 (90% CI 0.85-2.23), p=0.295 (model-based: the arms follow task-number bits), on n=11 / off n=14, dropped strata: agy/hard
+    map calls: ratio 0.96 (90% CI 0.68-1.34), p=0.837 (model-based: the arms follow task-number bits), on n=11 / off n=14, dropped strata: agy/hard
+    map before_read: ratio 0.89 (90% CI 0.61-1.31), p=0.645 (model-based: the arms follow task-number bits), on n=11 / off n=14, dropped strata: agy/hard
+    map before_search: ratio 0.87 (90% CI 0.52-1.44), p=0.655 (model-based: the arms follow task-number bits), on n=11 / off n=14, dropped strata: agy/hard
+    status: exploratory (n=26; unmasked when the A/B window ends)
+    units: first edit median 112s, elapsed median 286s, calls median 27, before first edit 9 reads 4.5 searches; sent back 1 of 26 (4%)
+    sample ratio (seed_on/map_on, seed_on/map_off, seed_off/map_on, seed_off/map_off): opened 6/7/7/9 p=0.91, units 5/6/7/8 p=0.91, not settled 0/0/0/0 p=n/a; opened and not settled are run-wide (every program's window items), units are this block's
+    by difficulty: easy 2/1/2/3, medium 2/4/4/3, hard 1/1/1/2, unlabelled 0/0/0/0
+    seed guardrail: sent back on 0 of 11 (0%), off 1 of 15 (7%): ok
+    seed verdict (first edit): not shown
+    map guardrail: sent back on 0 of 12 (0%), off 1 of 14 (7%): ok
+    map verdict (first edit): not shown
+  task | program | first edit s | elapsed s | calls | R/S/E/X/O/U/M | outcome
+  T140.do | claude | 41 | 248 | 14 | 4/1/0/0/0/0/9 | landed
+  T139.do | claude | 23 | 119 | 11 | 1/1/1/1/0/0/7 | landed
+  T138.do | claude | 15 | 89 | 8 | 1/1/0/0/0/0/6 | landed
+  T137.do | claude | 10 | 81 | 7 | 1/1/1/1/0/0/3 | landed
+  T132.do | claude | 94 | 299 | 27 | 6/4/6/2/0/0/9 | landed
+  T132.do | codex | n/a | 3 | 0 | 0/0/0/0/0/0/0 | not_handed_in
+  T131.do | claude | 167 | 385 | 27 | 3/6/2/1/0/1/14 | landed
+  T136.do | claude | 53 | 218 | 15 | 4/3/0/0/0/0/8 | landed
+  T134.do | claude | 36 | 290 | 20 | 2/1/3/2/1/2/9 | landed
+  T135.do | claude | 41 | 168 | 23 | 8/3/4/1/0/0/7 | landed
+  T130.do | claude | 160 | 281 | 23 | 4/1/5/1/0/1/11 | landed
+  T133.do | claude | 64 | 239 | 19 | 2/4/4/0/0/1/8 | landed
+  T128.do | claude | n/a | 288 | 16 | 5/1/2/0/0/0/8 | landed
+  T129.do | claude | n/a | 147 | 11 | 5/0/1/0/0/0/5 | landed
+  T127.do | claude | n/a | 165 | 16 | 4/3/1/0/0/0/8 | landed
+  T126.do | claude | 448 | 813 | 48 | 13/9/3/2/5/3/13 | landed
+  T124.do | claude | 264 | 825 | 85 | 15/17/4/0/32/2/15 | landed
+  T125.do | claude | n/a | 783 | 91 | 7/11/16/0/23/4/30 | landed
+  T126.do | codex | n/a | 4 | 0 | 0/0/0/0/0/0/0 | not_handed_in
+  T123.do | claude | n/a | 169 | 18 | 7/5/1/0/3/0/2 | landed
+  Without measures (older nodes, not put down to a program): 83 task(s), 2973 call(s).
+  Baseline (.hamstercule/measure/baseline.jsonl: 52 do logs, 9 other kinds skipped: steer 6, intake 1, research 1, triage 1; 0 bad line(s) skipped), after - before:
+    agy v2 (12 logs before, 9 settled units after): first edit median n/a (200s vs n/a), reads before edit -12 (13 vs 25), calls -7.5 (33 vs 40.5), unknown share +0.6 points (2% vs 1%); sent back 0% (loop 1 board 14% to 16%)
+      historical, confounded with time, control cell (n=2 vs baseline n=12): first_edit_ms: no baseline values, elapsed_ms: no baseline values, calls ratio 1.48 (90% CI 0.60-4.12) p=0.32, before_read ratio 0.96 (90% CI 0.29-3.13) p=0.80, before_search ratio 1.54 (90% CI 0.41-5.34) p=0.40
+      historical, confounded with time, all units (n=9 vs baseline n=12): first_edit_ms: no baseline values, elapsed_ms: no baseline values, calls ratio 0.73 (90% CI 0.48-1.14) p=0.22, before_read ratio 0.49 (90% CI 0.31-0.80) p=0.03, before_search ratio 0.47 (90% CI 0.24-0.97) p=0.09
+    agy A/A (no treatment ran): no baseline first edits
+    claude v2 (16 logs before, 21 settled units after): first edit median -52s (64s vs 116s), reads before edit -3 (7 vs 10), calls -18.5 (23 vs 41.5), unknown share -1 points (1% vs 2%); sent back 5% (loop 1 board 14% to 16%)
+      historical, confounded with time, control cell (n=7 vs baseline n=13): first_edit_ms ratio 0.49 (90% CI 0.30-0.81) p=0.03, elapsed_ms ratio 0.93 (90% CI 0.56-1.53) p=0.79, calls ratio 0.76 (90% CI 0.51-1.11) p=0.23, before_read ratio 0.68 (90% CI 0.50-0.91) p=0.05, before_search ratio 0.58 (90% CI 0.42-0.79) p=0.01
+      historical, confounded with time, all units (n=21 vs baseline n=13): first_edit_ms ratio 0.53 (90% CI 0.35-0.80) p=0.02, elapsed_ms ratio 0.91 (90% CI 0.60-1.36) p=0.71, calls ratio 0.64 (90% CI 0.47-0.86) p=0.02, before_read ratio 0.61 (90% CI 0.46-0.81) p=0.01, before_search ratio 0.58 (90% CI 0.43-0.78) p=0.01
+    claude A/A (no treatment ran) seed: ratio 0.82 (90% CI 0.24-2.37): includes 1
+    claude A/A (no treatment ran) map: ratio 1.26 (90% CI 0.31-6.02): includes 1
+    codex: no live runs: not compared
+    codex A/A (no treatment ran): no baseline first edits
+  Drift checks:
+    agy runs by version: v2 11
+    agy v2 unknown share 2% vs baseline v2 1%: gap +0.2 points
+    agy rules digest: baseline 1ae79961fc0320d9, running 1ae79961fc0320d9 (same)
+    agy roots guessed from paths or none: 12 of 12 baseline logs (path 12)
+    claude runs by version: v2 22
+    claude v2 unknown share 1% vs baseline v2 2%: gap -1 points
+    claude rules digest: baseline 1ae79961fc0320d9, running 1ae79961fc0320d9 (same)
+    claude roots guessed from paths or none: 0 of 16 baseline logs
+    codex runs by version: v2 3
+    codex v2 unknown share: n/a
+    codex rules digest: baseline 1ae79961fc0320d9, running 1ae79961fc0320d9 (same)
+    codex roots guessed from paths or none: 24 of 24 baseline logs (none 5, path 19)
+Not measured here:
+  - catch rate on planted errors: plant a known-wrong change or entry and see whether review rejects it
+  - the same work by one agent on the same budget: the baseline every multi-agent number should be read against
+  - what the rounds add over plain sampling: run the same problem with round.control = "independent" (provers share nothing) and "random" (each sees three earlier accepted results drawn at random), and compare the champions at the same number of agent calls

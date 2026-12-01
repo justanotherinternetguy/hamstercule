@@ -1,0 +1,14 @@
+J77219b09ac32: queued, next to start
+J77219b09ac32: placed on pve2-cpu
+AMEND2_DIGEST 6fad69d5f6f6
+test_metrics exit: 0
+...................................
+35 tests in 2s on 8 workers; slowest: test_amend2_freezes_the_count_rule_and_masks_until 1s, test_an_ended_run_is_logged_once_past_the_activity 1s, test_frozen_fixture_estimator_and_final_blocks_unm 0s, test_sensitivity_split_by_period_beside_each_block 0s, test_agents_json_is_deterministic_across_hash_seed 0s
+OK
+metrics exit: 0
+  A/B amended: AMEND 74bdf4b7a253 (landed in b7640a6); final_at: per program: n >= 16 settled units with >= 3 in every cell, or the first task_open of the loop-
+  A/B amended: AMEND-2 6fad69d5f6f6 (landed in a commit not stamped yet); final_at: count: a per-program block's units are fixed at the event where its count ru
+    frozen (AMEND-2 6fad69d5f6f6): units fixed at n=17, where the count rule first held (event 2923, T137 task_completed); 3 later unit(s) after final
+J77219b09ac32: .hamstercule/board/T146/files/out2/digest.txt -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T146.do/.hamstercule/board/T146/files/out2/digest.txt
+J77219b09ac32: .hamstercule/board/T146/files/out2/metrics.txt -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T146.do/.hamstercule/board/T146/files/out2/metrics.txt
+J77219b09ac32: .hamstercule/board/T146/files/out2/tests.txt -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T146.do/.hamstercule/board/T146/files/out2/tests.txt

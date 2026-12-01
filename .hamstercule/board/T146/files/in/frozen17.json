@@ -1,0 +1,178 @@
+{
+ "cut": 2923,
+ "effects": {
+  "map": {
+   "before_read": {
+    "ci": [
+     0.6033,
+     1.5757
+    ],
+    "dropped": [],
+    "est": -0.0253,
+    "exact": true,
+    "n_off": 10,
+    "n_on": 7,
+    "p": 0.9349,
+    "ratio": 0.975,
+    "relabellings": 2520
+   },
+   "before_search": {
+    "ci": [
+     0.6692,
+     1.9705
+    ],
+    "dropped": [],
+    "est": 0.1383,
+    "exact": true,
+    "n_off": 10,
+    "n_on": 7,
+    "p": 0.6778,
+    "ratio": 1.1483,
+    "relabellings": 2520
+   },
+   "calls": {
+    "ci": [
+     0.7113,
+     1.6475
+    ],
+    "dropped": [],
+    "est": 0.0793,
+    "exact": true,
+    "n_off": 10,
+    "n_on": 7,
+    "p": 0.7456,
+    "ratio": 1.0825,
+    "relabellings": 2520
+   },
+   "elapsed_ms": {
+    "ci": [
+     1.0147,
+     3.7234
+    ],
+    "dropped": [],
+    "est": 0.6546,
+    "exact": true,
+    "n_off": 10,
+    "n_on": 7,
+    "p": 0.0937,
+    "ratio": 1.9244,
+    "relabellings": 2520
+   },
+   "first_edit_ms": {
+    "ci": [
+     0.8256,
+     2.8529
+    ],
+    "dropped": [],
+    "est": 0.4283,
+    "exact": true,
+    "n_off": 10,
+    "n_on": 7,
+    "p": 0.2516,
+    "ratio": 1.5347,
+    "relabellings": 2520
+   }
+  },
+  "seed": {
+   "before_read": {
+    "ci": [
+     0.7754,
+     1.9071
+    ],
+    "dropped": [],
+    "est": 0.2056,
+    "exact": true,
+    "n_off": 9,
+    "n_on": 8,
+    "p": 0.5033,
+    "ratio": 1.2282,
+    "relabellings": 4536
+   },
+   "before_search": {
+    "ci": [
+     0.7733,
+     2.1446
+    ],
+    "dropped": [],
+    "est": 0.263,
+    "exact": true,
+    "n_off": 9,
+    "n_on": 8,
+    "p": 0.4266,
+    "ratio": 1.3008,
+    "relabellings": 4536
+   },
+   "calls": {
+    "ci": [
+     0.6805,
+     1.5144
+    ],
+    "dropped": [],
+    "est": 0.015,
+    "exact": true,
+    "n_off": 9,
+    "n_on": 8,
+    "p": 0.9522,
+    "ratio": 1.0151,
+    "relabellings": 4536
+   },
+   "elapsed_ms": {
+    "ci": [
+     0.6313,
+     2.2707
+    ],
+    "dropped": [],
+    "est": 0.1801,
+    "exact": true,
+    "n_off": 9,
+    "n_on": 8,
+    "p": 0.6779,
+    "ratio": 1.1973,
+    "relabellings": 4536
+   },
+   "first_edit_ms": {
+    "ci": [
+     0.7499,
+     2.4898
+    ],
+    "dropped": [],
+    "est": 0.3322,
+    "exact": true,
+    "n_off": 9,
+    "n_on": 8,
+    "p": 0.3768,
+    "ratio": 1.394,
+    "relabellings": 4536
+   }
+  }
+ },
+ "guardrail_ok": {
+  "map": true,
+  "seed": true
+ },
+ "n": 17,
+ "srm_flag": false,
+ "units": [
+  "T092",
+  "T095",
+  "T106",
+  "T107",
+  "T111",
+  "T113",
+  "T114",
+  "T116",
+  "T119",
+  "T130",
+  "T131",
+  "T132",
+  "T133",
+  "T134",
+  "T135",
+  "T136",
+  "T137"
+ ],
+ "verdict": {
+  "map": "not shown",
+  "seed": "not shown"
+ }
+}

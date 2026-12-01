@@ -1,0 +1,24 @@
+......F............................
+35 tests in 2s on 8 workers; slowest: test_amend2_freezes_the_count_rule_and_masks_until 2s, test_an_ended_run_is_logged_once_past_the_activity 1s, test_frozen_fixture_estimator_and_final_blocks_unm 1s, test_sensitivity_split_by_period_beside_each_block 0s, test_agents_json_is_deterministic_across_hash_seed 0s
+
+==== FAILED test_metrics.Arms.test_amend2_digest_is_pinned
+---- its errors
+F
+======================================================================
+FAIL: test_amend2_digest_is_pinned (test_metrics.Arms.test_amend2_digest_is_pinned)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/ham/.cache/hamstercule/executor/ham-job-J596f3c273440-ehrlu7g5/home/t146.Oxfbz9/repo/tests/test_metrics.py", line 313, in test_amend2_digest_is_pinned
+    self.assertEqual(metrics.AMEND2_DIGEST, "@@AMEND2@@")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: '57256f756ee5' != '@@AMEND2@@'
+- 57256f756ee5
++ @@AMEND2@@
+
+
+----------------------------------------------------------------------
+Ran 1 test in 0.045s
+
+FAILED (failures=1)
+
+FAILED (1)

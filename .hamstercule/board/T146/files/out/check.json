@@ -1,0 +1,153 @@
+{
+ "AMEND2_DIGEST": "57256f756ee5",
+ "agy v2": {
+  "cells": {
+   "seed_off/map_off": 2,
+   "seed_off/map_on": 4,
+   "seed_on/map_off": 2,
+   "seed_on/map_on": 1
+  },
+  "excluded": {
+   "after final": 0,
+   "after window": 0,
+   "arms unknown": 0,
+   "attempt > 1": 1,
+   "duplicate": 0,
+   "never started": 0,
+   "not handed in": 1,
+   "pending": 0
+  },
+  "final_by": "window end",
+  "frozen_at": null,
+  "n": 9,
+  "sensitivity_verdict": {
+   "map": "n too small",
+   "seed": "n too small"
+  },
+  "status": "final",
+  "units": [
+   "T093",
+   "T101",
+   "T102",
+   "T103",
+   "T105",
+   "T108",
+   "T109",
+   "T110",
+   "T115"
+  ],
+  "verdict": {
+   "map": "n too small",
+   "seed": "n too small"
+  }
+ },
+ "claude v2": {
+  "cells": {
+   "seed_off/map_off": 6,
+   "seed_off/map_on": 3,
+   "seed_on/map_off": 4,
+   "seed_on/map_on": 4
+  },
+  "excluded": {
+   "after final": 3,
+   "after window": 0,
+   "arms unknown": 1,
+   "attempt > 1": 0,
+   "duplicate": 0,
+   "never started": 0,
+   "not handed in": 1,
+   "pending": 0
+  },
+  "final_by": "count",
+  "frozen_at": {
+   "event": 2923,
+   "n": 17,
+   "name": "task_completed",
+   "task": "T137"
+  },
+  "n": 17,
+  "sensitivity_verdict": {
+   "map": "harm",
+   "seed": "not shown"
+  },
+  "status": "final",
+  "units": [
+   "T092",
+   "T095",
+   "T106",
+   "T107",
+   "T111",
+   "T113",
+   "T114",
+   "T116",
+   "T119",
+   "T130",
+   "T131",
+   "T132",
+   "T133",
+   "T134",
+   "T135",
+   "T136",
+   "T137"
+  ],
+  "verdict": {
+   "map": "not shown",
+   "seed": "not shown"
+  }
+ },
+ "codex v2": {
+  "cells": {
+   "seed_off/map_off": 0,
+   "seed_off/map_on": 0,
+   "seed_on/map_off": 0,
+   "seed_on/map_on": 0
+  },
+  "excluded": {
+   "after final": 0,
+   "after window": 0,
+   "arms unknown": 0,
+   "attempt > 1": 0,
+   "duplicate": 0,
+   "never started": 3,
+   "not handed in": 0,
+   "pending": 0
+  },
+  "final_by": "window end",
+  "frozen_at": null,
+  "n": 0,
+  "sensitivity_verdict": {
+   "map": "n too small",
+   "seed": "n too small"
+  },
+  "status": "final",
+  "units": [],
+  "verdict": {
+   "map": "n too small",
+   "seed": "n too small"
+  }
+ },
+ "compare": {
+  "after_final_equals_T143_later_units": true,
+  "effects_match_T143_prefix": true,
+  "freeze_index_matches_T143": true,
+  "units_match_T143_prefix": true,
+  "verdict_matches_T143_prefix": true
+ },
+ "events": 3001,
+ "open_window": {
+  "claude": [
+   "final",
+   "count",
+   17,
+   true,
+   {
+    "map": "masked until the A/B window ends (AMEND-2 57256f756ee5)",
+    "seed": "masked until the A/B window ends (AMEND-2 57256f756ee5)"
+   }
+  ],
+  "json_ratio_keys": 0,
+  "pooled_masked": true,
+  "ratio_lines": 0
+ },
+ "window_end": 2999
+}

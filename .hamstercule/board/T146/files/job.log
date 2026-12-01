@@ -1,0 +1,159 @@
+J596f3c273440: queued, next to start
+J596f3c273440: placed on pve1-gpu
+=== host ===
+pve1-gpu
+Python 3.13.5
+Tue Dec  1 23:57:12 UTC 2026
+hint: Using 'master' as the name for the initial branch. This default branch name
+hint: is subject to change. To configure the initial branch name to use in all
+hint: of your new repositories, which will suppress this warning, call:
+hint:
+hint: 	git config --global init.defaultBranch <name>
+hint:
+hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+hint: 'development'. The just-created branch can be renamed via this command:
+hint:
+hint: 	git branch -m <name>
+Note: switching to 'e4ef1ce0a82f1c576e896fa7bec6fd1ca084bb55'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+
+clone HEAD e4ef1ce T140: Each A/B block reports the pre-specified sensitivity split at 1667ea0, masked like its block
+=== digests ===
+fa555fc75447 74bdf4b7a253 57256f756ee5
+=== test_metrics without .git (this copy) ===
+J596f3c273440: running on pve1-gpu
+......F............................
+35 tests in 2s on 8 workers; slowest: test_amend2_freezes_the_count_rule_and_masks_until 1s, test_an_ended_run_is_logged_once_past_the_activity 1s, test_frozen_fixture_estimator_and_final_blocks_unm 1s, test_sensitivity_split_by_period_beside_each_block 0s, test_agents_json_is_deterministic_across_hash_seed 0s
+
+==== FAILED test_metrics.Arms.test_amend2_digest_is_pinned
+---- its errors
+F
+======================================================================
+FAIL: test_amend2_digest_is_pinned (test_metrics.Arms.test_amend2_digest_is_pinned)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/ham/.cache/hamstercule/executor/ham-job-J596f3c273440-ehrlu7g5/files/tests/test_metrics.py", line 313, in test_amend2_digest_is_pinned
+    self.assertEqual(metrics.AMEND2_DIGEST, "@@AMEND2@@")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: '57256f756ee5' != '@@AMEND2@@'
+- 57256f756ee5
++ @@AMEND2@@
+
+
+----------------------------------------------------------------------
+Ran 1 test in 0.044s
+
+FAILED (failures=1)
+
+FAILED (1)
+=== test_metrics with .git (clone) ===
+......F............................
+35 tests in 2s on 8 workers; slowest: test_amend2_freezes_the_count_rule_and_masks_until 2s, test_an_ended_run_is_logged_once_past_the_activity 1s, test_frozen_fixture_estimator_and_final_blocks_unm 1s, test_sensitivity_split_by_period_beside_each_block 0s, test_agents_json_is_deterministic_across_hash_seed 0s
+
+==== FAILED test_metrics.Arms.test_amend2_digest_is_pinned
+---- its errors
+F
+======================================================================
+FAIL: test_amend2_digest_is_pinned (test_metrics.Arms.test_amend2_digest_is_pinned)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/ham/.cache/hamstercule/executor/ham-job-J596f3c273440-ehrlu7g5/home/t146.Oxfbz9/repo/tests/test_metrics.py", line 313, in test_amend2_digest_is_pinned
+    self.assertEqual(metrics.AMEND2_DIGEST, "@@AMEND2@@")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: '57256f756ee5' != '@@AMEND2@@'
+- 57256f756ee5
++ @@AMEND2@@
+
+
+----------------------------------------------------------------------
+Ran 1 test in 0.045s
+
+FAILED (failures=1)
+
+FAILED (1)
+=== ham metrics, PYTHONHASHSEED 0 1 2 (with .git) ===
+metrics exit: 0
+59c9c9d8777bfc737b56f3c50b807231ad511545857af1f2984061b9e3eee7b0  .hamstercule/board/T146/files/out/metrics.0.txt
+59c9c9d8777bfc737b56f3c50b807231ad511545857af1f2984061b9e3eee7b0  .hamstercule/board/T146/files/out/metrics.1.txt
+59c9c9d8777bfc737b56f3c50b807231ad511545857af1f2984061b9e3eee7b0  .hamstercule/board/T146/files/out/metrics.2.txt
+59c9c9d8777bfc737b56f3c50b807231ad511545857af1f2984061b9e3eee7b0  .hamstercule/board/T146/files/out/metrics.nogit.txt
+f0ed65ab115ea2ce47512ed98ba87d33f5237ec2c7f0994ab21457bdd6d10e3b  .hamstercule/board/T146/files/out/metrics.0.json
+f0ed65ab115ea2ce47512ed98ba87d33f5237ec2c7f0994ab21457bdd6d10e3b  .hamstercule/board/T146/files/out/metrics.1.json
+f0ed65ab115ea2ce47512ed98ba87d33f5237ec2c7f0994ab21457bdd6d10e3b  .hamstercule/board/T146/files/out/metrics.2.json
+f0ed65ab115ea2ce47512ed98ba87d33f5237ec2c7f0994ab21457bdd6d10e3b  .hamstercule/board/T146/files/out/metrics.nogit.json
+distinct text sums (3 seeds + nogit): 1
+distinct json sums (3 seeds + nogit): 1
+stderr bytes: 0
+  A/B pre-registered: PREREG fa555fc75447 (landed in 1f07d9d); primary: seed main effect on log first_edit_ms, difficulty-stratified, two-si
+  A/B amended: AMEND 74bdf4b7a253 (landed in b7640a6); final_at: per program: n >= 16 settled units with >= 3 in every cell, or the first ta
+  A/B amended: AMEND-2 57256f756ee5 (landed in a commit not stamped yet); final_at: count: a per-program block's units are fixed at the even
+    excluded: never started 0, arms unknown 0, attempt > 1 1, not handed in 1, pending 0, duplicate 0, after window 0, after final 0
+    status: final by window end (n=9; AMEND 74bdf4b7a253: final at n>=16 with >=3 in every cell, or when the loop-4 ab-final test task opens; one look)
+    sample ratio (seed_on/map_on, seed_on/map_off, seed_off/map_on, seed_off/map_off): opened 6/7/7/9 p=0.91, units 1/2/4/2 p=0.65, not settled 0/0/0/0 p=n/a; opened and not settled are run-wide (every program's window items), units are this block's
+    seed verdict (first edit): n too small
+    map verdict (first edit): n too small
+      seed verdict (first edit): n too small
+      map verdict (first edit): n too small
+    excluded: never started 0, arms unknown 1, attempt > 1 0, not handed in 1, pending 0, duplicate 0, after window 0, after final 3
+    status: final by count (n=17; AMEND 74bdf4b7a253: final at n>=16 with >=3 in every cell, or when the loop-4 ab-final test task opens; one look)
+    frozen (AMEND-2 57256f756ee5): units fixed at n=17, where the count rule first held (event 2923, T137 task_completed); 3 later unit(s) after final
+    sample ratio (seed_on/map_on, seed_on/map_off, seed_off/map_on, seed_off/map_off): opened 6/7/7/9 p=0.91, units 4/4/3/6 p=0.83, not settled 0/0/0/0 p=n/a; opened and not settled are run-wide (every program's window items), units are this block's
+    seed verdict (first edit): not shown
+    map verdict (first edit): not shown
+      seed verdict (first edit): not shown
+      map verdict (first edit): harm
+    excluded: never started 3, arms unknown 0, attempt > 1 0, not handed in 0, pending 0, duplicate 0, after window 0, after final 0
+    status: final by window end (n=0; AMEND 74bdf4b7a253: final at n>=16 with >=3 in every cell, or when the loop-4 ab-final test task opens; one look)
+    sample ratio (seed_on/map_on, seed_on/map_off, seed_off/map_on, seed_off/map_off): opened 6/7/7/9 p=0.91, units 0/0/0/0 p=n/a, not settled 0/0/0/0 p=n/a; opened and not settled are run-wide (every program's window items), units are this block's
+    seed verdict (first edit): n too small
+    map verdict (first edit): n too small
+      seed verdict (first edit): n too small
+      map verdict (first edit): n too small
+    excluded: never started 3, arms unknown 1, attempt > 1 1, not handed in 2, pending 0, duplicate 0, after window 0, after final 3
+    status: exploratory (n=26; unmasked when the A/B window ends)
+    sample ratio (seed_on/map_on, seed_on/map_off, seed_off/map_on, seed_off/map_off): opened 6/7/7/9 p=0.91, units 5/6/7/8 p=0.91, not settled 0/0/0/0 p=n/a; opened and not settled are run-wide (every program's window items), units are this block's
+    seed verdict (first edit): not shown
+    map verdict (first edit): not shown
+=== check.py ===
+PREREG AMEND AMEND2 fa555fc75447 74bdf4b7a253 57256f756ee5
+agy v2 {"cells": {"seed_off/map_off": 2, "seed_off/map_on": 4, "seed_on/map_off": 2, "seed_on/map_on": 1}, "excluded": {"after final": 0, "after window": 0, "arms unknown": 0, "attempt > 1": 1, "duplicate": 0, "never started": 0, "not handed in": 1, "pending": 0}, "final_by": "window end", "frozen_at": null, "n": 9, "sensitivity_verdict": {"map": "n too small", "seed": "n too small"}, "status": "final", "units": ["T093", "T101", "T102", "T103", "T105", "T108", "T109", "T110", "T115"], "verdict": {"map": "n too small", "seed": "n too small"}}
+claude v2 {"cells": {"seed_off/map_off": 6, "seed_off/map_on": 3, "seed_on/map_off": 4, "seed_on/map_on": 4}, "excluded": {"after final": 3, "after window": 0, "arms unknown": 1, "attempt > 1": 0, "duplicate": 0, "never started": 0, "not handed in": 1, "pending": 0}, "final_by": "count", "frozen_at": {"event": 2923, "n": 17, "name": "task_completed", "task": "T137"}, "n": 17, "sensitivity_verdict": {"map": "harm", "seed": "not shown"}, "status": "final", "units": ["T092", "T095", "T106", "T107", "T111", "T113", "T114", "T116", "T119", "T130", "T131", "T132", "T133", "T134", "T135", "T136", "T137"], "verdict": {"map": "not shown", "seed": "not shown"}}
+codex v2 {"cells": {"seed_off/map_off": 0, "seed_off/map_on": 0, "seed_on/map_off": 0, "seed_on/map_on": 0}, "excluded": {"after final": 0, "after window": 0, "arms unknown": 0, "attempt > 1": 0, "duplicate": 0, "never started": 3, "not handed in": 0, "pending": 0}, "final_by": "window end", "frozen_at": null, "n": 0, "sensitivity_verdict": {"map": "n too small", "seed": "n too small"}, "status": "final", "units": [], "verdict": {"map": "n too small", "seed": "n too small"}}
+compare with T143 strict freeze: {"after_final_equals_T143_later_units": true, "effects_match_T143_prefix": true, "freeze_index_matches_T143": true, "units_match_T143_prefix": true, "verdict_matches_T143_prefix": true}
+open window: {"claude": ["final", "count", 17, true, {"map": "masked until the A/B window ends (AMEND-2 57256f756ee5)", "seed": "masked until the A/B window ends (AMEND-2 57256f756ee5)"}], "json_ratio_keys": 0, "pooled_masked": true, "ratio_lines": 0}
+CHECK OK
+=== summary ===
+tests_nogit=1 tests_git=1 metrics=0 check=0
+J596f3c273440: .hamstercule/board/T146/files/out/ab_section.txt -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T146.do/.hamstercule/board/T146/files/out/ab_section.txt
+J596f3c273440: .hamstercule/board/T146/files/out/check.json -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T146.do/.hamstercule/board/T146/files/out/check.json
+J596f3c273440: .hamstercule/board/T146/files/out/check.txt -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T146.do/.hamstercule/board/T146/files/out/check.txt
+J596f3c273440: .hamstercule/board/T146/files/out/digests.txt -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T146.do/.hamstercule/board/T146/files/out/digests.txt
+J596f3c273440: .hamstercule/board/T146/files/out/metrics.0.err -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T146.do/.hamstercule/board/T146/files/out/metrics.0.err
+J596f3c273440: .hamstercule/board/T146/files/out/metrics.0.json -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T146.do/.hamstercule/board/T146/files/out/metrics.0.json
+J596f3c273440: .hamstercule/board/T146/files/out/metrics.0.txt -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T146.do/.hamstercule/board/T146/files/out/metrics.0.txt
+J596f3c273440: .hamstercule/board/T146/files/out/metrics.1.err -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T146.do/.hamstercule/board/T146/files/out/metrics.1.err
+J596f3c273440: .hamstercule/board/T146/files/out/metrics.1.json -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T146.do/.hamstercule/board/T146/files/out/metrics.1.json
+J596f3c273440: .hamstercule/board/T146/files/out/metrics.1.txt -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T146.do/.hamstercule/board/T146/files/out/metrics.1.txt
+J596f3c273440: .hamstercule/board/T146/files/out/metrics.2.err -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T146.do/.hamstercule/board/T146/files/out/metrics.2.err
+J596f3c273440: .hamstercule/board/T146/files/out/metrics.2.json -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T146.do/.hamstercule/board/T146/files/out/metrics.2.json
+J596f3c273440: .hamstercule/board/T146/files/out/metrics.2.txt -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T146.do/.hamstercule/board/T146/files/out/metrics.2.txt
+J596f3c273440: .hamstercule/board/T146/files/out/metrics.nogit.err -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T146.do/.hamstercule/board/T146/files/out/metrics.nogit.err
+J596f3c273440: .hamstercule/board/T146/files/out/metrics.nogit.json -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T146.do/.hamstercule/board/T146/files/out/metrics.nogit.json
+J596f3c273440: .hamstercule/board/T146/files/out/metrics.nogit.txt -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T146.do/.hamstercule/board/T146/files/out/metrics.nogit.txt
+J596f3c273440: .hamstercule/board/T146/files/out/sha256sums.txt -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T146.do/.hamstercule/board/T146/files/out/sha256sums.txt
+J596f3c273440: .hamstercule/board/T146/files/out/tests.git.txt -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T146.do/.hamstercule/board/T146/files/out/tests.git.txt
+J596f3c273440: .hamstercule/board/T146/files/out/tests.nogit.txt -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T146.do/.hamstercule/board/T146/files/out/tests.nogit.txt

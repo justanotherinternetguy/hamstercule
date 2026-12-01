@@ -1,0 +1,8 @@
+59c9c9d8777bfc737b56f3c50b807231ad511545857af1f2984061b9e3eee7b0  .hamstercule/board/T146/files/out/metrics.0.txt
+59c9c9d8777bfc737b56f3c50b807231ad511545857af1f2984061b9e3eee7b0  .hamstercule/board/T146/files/out/metrics.1.txt
+59c9c9d8777bfc737b56f3c50b807231ad511545857af1f2984061b9e3eee7b0  .hamstercule/board/T146/files/out/metrics.2.txt
+59c9c9d8777bfc737b56f3c50b807231ad511545857af1f2984061b9e3eee7b0  .hamstercule/board/T146/files/out/metrics.nogit.txt
+f0ed65ab115ea2ce47512ed98ba87d33f5237ec2c7f0994ab21457bdd6d10e3b  .hamstercule/board/T146/files/out/metrics.0.json
+f0ed65ab115ea2ce47512ed98ba87d33f5237ec2c7f0994ab21457bdd6d10e3b  .hamstercule/board/T146/files/out/metrics.1.json
+f0ed65ab115ea2ce47512ed98ba87d33f5237ec2c7f0994ab21457bdd6d10e3b  .hamstercule/board/T146/files/out/metrics.2.json
+f0ed65ab115ea2ce47512ed98ba87d33f5237ec2c7f0994ab21457bdd6d10e3b  .hamstercule/board/T146/files/out/metrics.nogit.json
