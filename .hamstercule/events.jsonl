@@ -2999,3 +2999,7 @@
 {"t": 1796168508, "event": "task_posted", "task": "T143", "by": "hub", "approved": true}
 {"t": 1796168508, "event": "task_open", "task": "T143.do", "cap": "research"}
 {"t": 1796168508, "event": "leased", "task": "T143.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796168518, "event": "node_stale", "node": "claude-laptop-3dcff640", "commit": "007cd47ec6b5786d3a1f146bfe29763c8fc142ef", "offer": "e4ef1ce0a82f1c576e896fa7bec6fd1ca084bb55", "why": "running 007cd47ec6, hub runs e4ef1ce0a8"}
+{"t": 1796168518, "event": "node_stale", "node": "Pommedeterre08314-dc730941", "commit": null, "offer": "e4ef1ce0a82f1c576e896fa7bec6fd1ca084bb55", "why": "no code commit reported (pre-update node)"}
+{"t": 1796168518, "event": "node_stale", "node": "CrippledJevil-fe6bf337", "commit": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064", "offer": "e4ef1ce0a82f1c576e896fa7bec6fd1ca084bb55", "why": "running 53bc0b3c6c, hub runs e4ef1ce0a8"}
+{"t": 1796168518, "event": "node_stale", "node": "CrippledJevil-59c78958", "commit": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf", "offer": "e4ef1ce0a82f1c576e896fa7bec6fd1ca084bb55", "why": "running 1667ea0ab5, hub runs e4ef1ce0a8"}
