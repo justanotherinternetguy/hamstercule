@@ -19,6 +19,9 @@ only on what it truly cannot start without, and prefer several independent tasks
 that waits on another. A milestone after the first should normally have at least three tasks that can start
 together.
 
+Keep the test suite small and fast: each task's behaviours get one test each, and no task exists only to add more
+tests. The check runs on every change from every agent, so a slow suite slows the whole run.
+
 {{compute}}
 
 {{format}}

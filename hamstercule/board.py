@@ -1738,7 +1738,9 @@ def prompt(ws, st, t, errors) -> str:
                  earlier="\n".join(f"- `{ws.rel(f)}`" for f in last) or "- none: this is the first")
         return framed("board_scout.md")
     v["check_line"] = (f"The hub runs the check `{d['check']}` (`{cmd}`) on your change merged onto the "
-                       "integration branch, and sends it back if that fails. Run it yourself before you finish."
+                       "integration branch, and sends it back if that fails. Do not run the whole check yourself: "
+                       "run only the tests that cover what you changed (one test file, or one test), once, before "
+                       "you finish."
                        if cmd else "No automated check is defined for this task, so say in your report exactly "
                                    "how you checked your work.")
     if d.get("compute") in ("gpu", "cpu-heavy"):
