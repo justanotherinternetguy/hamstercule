@@ -1702,3 +1702,10 @@
 {"t": 1796151881, "event": "agent_activity", "task": "T083.do", "node": "claude-laptop-3dcff640", "calls": 6, "recent": ["Bash: python3 - <<'EOF' from pathlib import Path p = Path(\"hamstercule/cli.py\"); s = p.read_text() …", "Read: hamstercule/cli.py", "Bash: sed -n 245,345p hamstercule/node.py", "Bash: grep -n \" def unlink\" -A32 hamstercule/node.py; grep -n \"def sh\\b\\|def sh(\" -A8 tests/test_te…", "Bash: sed -n 616,635p hamstercule/node.py; grep -n \"Done\\b\\|^class Done\\|def Done\" hamstercule/driv…", "Bash: sed -n 1,60p tests/run.py | grep -n \"signal\\|Thread\\|subprocess\\|unittest\" ; grep -n \"^def ha…"]}
 {"t": 1796151888, "event": "submitted", "task": "T089.do", "node": "claude-laptop-3dcff640", "sha": "b0da45a2603f6ab7534ac4bbd9c38d3d1a43fb6c"}
 {"t": 1796151888, "event": "compute_job", "job": "J966bd4e88c77", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796151938, "event": "compute_done", "job": "J966bd4e88c77", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796151938, "event": "checked", "task": "T089", "name": "tests", "ok": true, "seconds": 50.1}
+{"t": 1796151938, "event": "task_completed", "task": "T089", "by": "claude-laptop-3dcff640", "commit": "f42b17f8b52cd7e7ca42d715920b36fd76922f8a"}
+{"t": 1796151938, "event": "seed_scored", "task": "T089", "files": ["hamstercule/board.py", "hamstercule/metrics.py", "hamstercule/instructions.py", "tests/test_seed.py", "hamstercule/render.py"], "changed": ["hamstercule/board.py", "hamstercule/instructions.py", "hamstercule/templates/config.toml", "hamstercule/ws.py", "tests/test_seed.py"], "recall5": 0.6, "hit": true, "off": false}
+{"t": 1796151938, "event": "task_posted", "task": "T090", "by": "hub", "approved": true}
+{"t": 1796151938, "event": "task_open", "task": "T090.do", "cap": "research"}
+{"t": 1796151938, "event": "leased", "task": "T090.do", "node": "claude-laptop-3dcff640"}

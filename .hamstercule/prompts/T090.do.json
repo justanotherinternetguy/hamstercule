@@ -1,0 +1,20 @@
+{
+ "id": "T090.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T090/report.md"
+ },
+ "ctx": {
+  "item": "T090",
+  "part": "do",
+  "kind": "research",
+  "title": "Loop 2 context-v2: test",
+  "compute": "cpu-heavy",
+  "loop": {
+   "n": 2,
+   "track": "context-v2",
+   "stage": "test"
+  }
+ }
+}
