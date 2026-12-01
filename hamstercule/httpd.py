@@ -236,10 +236,19 @@ def status_html(hub) -> str:
     head = lambda cols: "<tr>" + "".join(f"<th>{esc(c)}</th>" for c in cols) + "</tr>"
     champ = s["champion"] or {}
     members = [{"name": n, **m, "roles": ", ".join(m["roles"])} for n, m in s["members"].items()]
+    rounds_on = s["status"] != "off"
+    title = f"{esc(s['name'])}: round {s['round']}" if rounds_on else esc(s["name"])
+    summary = (
+        [f"<p><b>{esc(s['status'])}</b>, round {s['round']} of {s['budget']['rounds']}, phase {esc(s['phase'])}, "
+         f"{s['calls']} of {s['budget']['calls']} agent calls. {esc(s['note'])}</p>",
+         f"<p>Champion: <b>{esc(champ.get('score'))}</b> from {esc(champ.get('source'))}"
+         f"{' by ' + esc(champ.get('node')) if champ.get('node') else ''}; baseline {esc(s['baseline'])}. "
+         f"Ledger: {s['ledger']} verified entries.</p>"]
+        if rounds_on else ([f"<p>{esc(s['note'])}</p>"] if s["note"] else []))
     parts = [
         "<!doctype html><meta charset=utf-8><meta name=color-scheme content='light dark'>"
         "<meta http-equiv=refresh content=10>",
-        f"<title>{esc(s['name'])}: round {s['round']}</title>",
+        f"<title>{title}</title>",
         f"<style>{THEME_CSS}body{{font:14px/1.45 system-ui,sans-serif;max-width:1000px;margin:2em auto;padding:0 1em}}"
         "table{border-collapse:collapse;margin:.5em 0 1.5em;width:100%}td,th{border-bottom:1px solid var(--rule);"
         "padding:.25em .6em;text-align:left;vertical-align:top}th{color:var(--muted);font-weight:600}"
@@ -253,11 +262,7 @@ def status_html(hub) -> str:
         ".feed td:first-child{white-space:nowrap;color:var(--muted)}</style>",
         THEME_SCRIPT,
         f"<header class=top><h1>{esc(s['name'])}</h1>{THEME_TOGGLE}</header>",
-        f"<p><b>{esc(s['status'])}</b>, round {s['round']} of {s['budget']['rounds']}, phase {esc(s['phase'])}, "
-        f"{s['calls']} of {s['budget']['calls']} agent calls. {esc(s['note'])}</p>",
-        f"<p>Champion: <b>{esc(champ.get('score'))}</b> from {esc(champ.get('source'))}"
-        f"{' by ' + esc(champ.get('node')) if champ.get('node') else ''}; baseline {esc(s['baseline'])}. "
-        f"Ledger: {s['ledger']} verified entries.</p>",
+        *summary,
         code_line(s["code"]),
         "<h2>Agents now</h2><div class=agents>", *map(agent_card, s["agents"]), "</div>",
         "<h2>What happened</h2><table class=feed>",
