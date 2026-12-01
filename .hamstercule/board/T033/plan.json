@@ -1,0 +1,70 @@
+{
+  "tasks": [
+    {
+      "title": "A run can be driven through R&D loops: brainstorm, per-track research, blueprint, builds, test, feedback, repeated until feedback says stop",
+      "body": "Part A of the design in library entry K016 (read it in full with `ham read K016`; it is provisional, so check its references against the code first: `board.plans()`, `plan_body`, `KINDS`/`HOUSEKEEPING`, `task()`, `issue()`, `advance()`'s apply dispatch, `hub.text_only`, `hub.clashes`. Its line numbers are approximate and the code wins).\n\nWanted: a new `hamstercule/loop.py` with the loop state machine `st[\"loop\"] = {n, phase, tracks{key:{stage, research, blueprint, builds[], test, verdict}}, brainstorm, feedback, history[]}` and `loops(ws, st, now)`, called from `board.step()` next to `plans()`, idempotent in the same generator idiom as `plans()` (hub-posted, `auto`, `absorbed` on settled items). New hub kinds `brainstorm`, `blueprint`, `feedback` in `board.py` (`KINDS`, `HOUSEKEEPING`, `task()` checker and output file, `issue()` role/files/minutes, `advance()` apply dispatch), excluded in `hub.text_only`; loop research and test stages are ordinary `research` items carrying a `loop` descriptor. Checkers: `check_brainstorm` (1..K tracks, distinct keys and scopes, non-empty question), `check_blueprint` (reuses the existing task-shape validator, caps the count at `max_build`), `check_feedback`; `check_report` requires the K016 sections for loop research (Short answer / Prior art / Approaches compared / Recommendation / Sources) and loop test (Results / Verdict / What to change). Tracks advance independently; a failed or canceled build counts as settled; feedback waits for every track's test; the loop ends on `continue=false` or `n == max_loops` with a `loop_done` event. Triage stays off while a loop is live. New `[loop]` defaults `tracks = 3`, `max_loops = 5`, `max_build = 6` in `templates/config.toml` and `ws.py`.\n\nOut of scope here (later tasks of K016, posted once this lands): the `loop_*.md` prompts and `loop_body()` inline context (part B), `ham loop` and `ham launch`/`ham adopt` entry points and deleting the plan.md-first flow (part D). So this task must leave the plan.md flow and every existing run behaving exactly as now: `loops()` does nothing unless `st[\"loop\"]` is set, and the test sets it directly. Task bodies may be plain for now.\n\nHow one tells: one new test in `tests/test_board_more.py`, using `tests/fake_agent.py`, drives a 2-track, 2-loop run through brainstorm -> research x2 -> blueprint x2 -> builds land -> test x2 -> feedback(continue) -> L2 brainstorm -> ... -> feedback(stop) -> `loop_done`, and the existing suite still passes. Run only that test inside the task, on the cluster (`ham compute run -- python3 tests/run.py <test>`), with HAM_ROOT unset; the hub's `tests` check runs the rest.",
+      "kind": "do",
+      "check": "tests",
+      "after": [],
+      "source": "K016",
+      "scope": [
+        "hamstercule/loop.py",
+        "hamstercule/board.py",
+        "hamstercule/hub.py",
+        "hamstercule/ws.py",
+        "hamstercule/templates/config.toml",
+        "tests/test_board_more.py",
+        "tests/fake_agent.py"
+      ],
+      "difficulty": "hard",
+      "behaviours": [
+        "With st[\"loop\"] = {n:1, phase:\"brainstorm\"} the hub posts one brainstorm task, then one research task per track the brainstorm names, then a blueprint per track, its build tasks, a test per track, and one feedback task.",
+        "A feedback hand-in with continue=true posts loop 2's brainstorm; continue=false (or max_loops reached) ends the loop with a loop_done event.",
+        "A run without st[\"loop\"] steps exactly as before, plan.md runs included."
+      ]
+    },
+    {
+      "title": "Agents can search arXiv and read a paper's full text: `ham search --arxiv` and `ham fetch arxiv:ID`",
+      "body": "Part C of library entry K016 (`ham read K016`, section \"3. arXiv and papers\"), independent of the rest of that design. K016 is provisional; its claim that arXiv has no support was checked by the steward (no `arxiv` anywhere in `hamstercule/`), but read `web.search()` and `web.fetch()` (hamstercule/web.py) and `cmd_search`/`cmd_fetch` (hamstercule/cli.py) before changing them.\n\nWanted: `ham search --arxiv QUERY [--since DATE]` queries the export.arxiv.org Atom API with the standard library only (`urllib`, `xml.etree`; no new dependency) and prints, per paper, its id, title, authors, date and abstract. `ham fetch arxiv:ID` and `ham fetch https://arxiv.org/abs/ID` return the abstract followed by the PDF's full text through the existing pdftotext path in `web.fetch()`, with the same errors it gives today when pdftotext is missing or fails. Add arXiv rows to the outside-sources table in `hamstercule/prompts/_sources.md` and to INFO.md's \"Outside sources\" section, saying to share each paper relied on with `ham share --kind paper --link`.\n\nHow one tells: a test next to the existing `web.search`/`web.fetch` tests in `tests/test_agents.py`, with the network replaced by the injected `get` (a canned Atom feed and a canned PDF response), shows the parsed fields and the abs-URL/`arxiv:` forms resolving to the same paper. No test may reach the network.",
+      "kind": "do",
+      "check": "tests",
+      "after": [],
+      "source": "K016",
+      "scope": [
+        "hamstercule/web.py",
+        "hamstercule/cli.py",
+        "hamstercule/prompts/_sources.md",
+        "INFO.md",
+        "tests/test_agents.py"
+      ],
+      "difficulty": "medium",
+      "behaviours": [
+        "`ham search --arxiv \"bin packing\"` prints arXiv ids, titles, authors, dates and abstracts.",
+        "`ham fetch arxiv:2401.00001` prints the abstract and then the paper's full text."
+      ]
+    },
+    {
+      "title": "The self-update banner names every uncommitted path whole",
+      "body": "From library entry K015 (`ham read K015`, section \"1. The dirty-checkout safeguard\"), which the steward checked in the code: `selfupdate.unmovable()` (hamstercule/selfupdate.py, ~line 73) reads `git status --porcelain` through `gitio.git_rc`, which strips its output (hamstercule/gitio.py ~line 58). The first porcelain line loses its leading space, so `ln[3:]` cuts one character too many and the dashboard said \"uncommitted changes (amstercule/gitio.py, hamstercule/hub.py)\". Wanted: every path in that message is whole, whatever the first line's status columns are (` M`, `M `, `MM`). Fix it in `selfupdate.py`; do not change what `git_rc` returns, since many callers rely on it.\n\nHow one tells: a test beside the existing selfupdate tests in `tests/test_compute_cluster.py` modifies a tracked file in a throwaway clone (unstaged, so the porcelain line starts with a space) and asserts `unmovable()` names its full path.",
+      "kind": "do",
+      "check": "tests",
+      "after": [],
+      "source": "K015",
+      "scope": [
+        "hamstercule/selfupdate.py",
+        "tests/test_compute_cluster.py"
+      ],
+      "difficulty": "easy",
+      "behaviours": [
+        "With an unstaged edit to hamstercule/gitio.py in the hub's clone, unmovable() returns \"... has uncommitted changes (hamstercule/gitio.py)\"."
+      ]
+    }
+  ],
+  "close": [
+    {
+      "id": "K006",
+      "why": "answered: T002 is completed and .hamstercule/config.toml [board.checks] now defines `tests` (python3 tests/run.py -j 16 on the cluster)"
+    }
+  ],
+  "notes": "K016's design has five parts; only A (loop core) and C (arXiv, independent) are proposed now. B (loop_*.md prompts and loop_body, needs A, and C for the research prompt to name the arXiv commands) and D (`ham loop`, ham launch/adopt entry points, deleting the plan.md-first flow, needs A and B) are left for a later steward pass: a plan's `after` can only name tasks already on the board, so posting them now would let an agent start them before A exists. E (docs only) is not proposed as a task of its own; B and D should each update INFO.md/README for what they change. K016 stays open until B and D are posted. Also note K016's 'decisions made by the project owner' (notably deleting the plan.md flow) are recorded only by an agent, provisionally; whoever posts D should confirm that with the owner first. From K015 I left out the 'Follow.status() should hide a failed commit that is an ancestor of the running one' point: its author called it cosmetic and for a separate task only if the owner wants it. K015 itself is the answer to T032 and stays open while its path-bug task is live. K006 is closed (the check it waited for exists now); K005 keeps useful guidance on running the suite and stays; K007/K008 are standing guidance; K001 is the overview. None of these became tasks."
+}

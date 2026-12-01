@@ -1,0 +1,15 @@
+{
+ "id": "T039.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T039/report.md"
+ },
+ "ctx": {
+  "item": "T039",
+  "part": "do",
+  "kind": "do",
+  "title": "A run can be driven through R&D loops: brainstorm, per-track research, blueprint, builds, test, feedback, repeated until feedback says stop",
+  "difficulty": "hard"
+ }
+}

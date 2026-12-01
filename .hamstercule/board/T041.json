@@ -1,0 +1,19 @@
+{
+ "id": "T041",
+ "title": "The self-update banner names every uncommitted path whole",
+ "body": "From library entry K015 (`ham read K015`, section \"1. The dirty-checkout safeguard\"), which the steward checked in the code: `selfupdate.unmovable()` (hamstercule/selfupdate.py, ~line 73) reads `git status --porcelain` through `gitio.git_rc`, which strips its output (hamstercule/gitio.py ~line 58). The first porcelain line loses its leading space, so `ln[3:]` cuts one character too many and the dashboard said \"uncommitted changes (amstercule/gitio.py, hamstercule/hub.py)\". Wanted: every path in that message is whole, whatever the first line's status columns are (` M`, `M `, `MM`). Fix it in `selfupdate.py`; do not change what `git_rc` returns, since many callers rely on it.\n\nHow one tells: a test beside the existing selfupdate tests in `tests/test_compute_cluster.py` modifies a tracked file in a throwaway clone (unstaged, so the porcelain line starts with a space) and asserts `unmovable()` names its full path.",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "claude-laptop-3dcff640",
+ "posted": 1796140097,
+ "owner": "justanotherinternetguy@github",
+ "scope": [
+  "hamstercule/selfupdate.py",
+  "tests/test_compute_cluster.py"
+ ],
+ "difficulty": "easy",
+ "behaviours": [
+  "With an unstaged edit to hamstercule/gitio.py in the hub's clone, unmovable() returns \"... has uncommitted changes (hamstercule/gitio.py)\"."
+ ]
+}

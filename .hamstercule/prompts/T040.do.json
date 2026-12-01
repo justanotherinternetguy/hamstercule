@@ -1,0 +1,15 @@
+{
+ "id": "T040.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T040/report.md"
+ },
+ "ctx": {
+  "item": "T040",
+  "part": "do",
+  "kind": "do",
+  "title": "Agents can search arXiv and read a paper's full text: `ham search --arxiv` and `ham fetch arxiv:ID`",
+  "difficulty": "medium"
+ }
+}

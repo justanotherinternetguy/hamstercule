@@ -11,7 +11,7 @@
  "by": "claude-laptop-3dcff640",
  "owner": "justanotherinternetguy@github",
  "t": 1796139980,
- "status": "open",
+ "status": "adopted",
  "chars": 11014,
  "supersedes": [],
  "trust": "provisional",
@@ -23,5 +23,14 @@
   "task": null,
   "commit": "02d22631721a578c1d83bdf9afe266ac7dc1da5a"
  },
- "attachments": []
+ "attachments": [],
+ "adopted_by": [
+  {
+   "task": "T039"
+  },
+  {
+   "task": "T040"
+  }
+ ],
+ "task": "T040"
 }

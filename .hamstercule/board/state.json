@@ -494,12 +494,19 @@
    "finding": "K015"
   },
   "T033": {
-   "state": "open",
+   "state": "completed",
    "attempt": 1,
    "why": [],
    "reviews": [],
    "approved": "ab8f8ffc74021ae3",
-   "auto": true
+   "auto": true,
+   "done": 1796140097,
+   "by": "claude-laptop-3dcff640",
+   "made": [
+    "T039",
+    "T040",
+    "T041"
+   ]
   },
   "T034": {
    "state": "open",
@@ -540,36 +547,34 @@
    "reviews": [],
    "approved": "f75a10a176480545",
    "auto": true
+  },
+  "T039": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "7870fa9abc532010",
+   "auto": true
+  },
+  "T040": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "3e43bc8a3c1a123b",
+   "auto": true
+  },
+  "T041": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "6c01ebec07fc1064",
+   "auto": true
   }
  },
  "blocked": "",
  "tasks": {
-  "T033.do": {
-   "state": "leased",
-   "attempt": 1,
-   "try": 1,
-   "for": 1,
-   "item": "T033",
-   "node": "claude-laptop-3dcff640",
-   "lease": "51648d59",
-   "until": 1796143580,
-   "expiries": 0,
-   "base": "02d22631721a578c1d83bdf9afe266ac7dc1da5a",
-   "sub": null,
-   "opened": 1796139980,
-   "errors": [],
-   "last_node": null,
-   "role": "steward",
-   "cap": "plan",
-   "judges": [],
-   "files": [
-    ".hamstercule/board/T033/plan.json"
-   ],
-   "prefixes": [],
-   "code": false,
-   "minutes": 30,
-   "self_check": false
-  },
   "T034.do": {
    "state": "leased",
    "attempt": 1,
@@ -637,8 +642,109 @@
     "K011"
    ],
    "self_check": false
+  },
+  "T039.do": {
+   "state": "open",
+   "attempt": 1,
+   "try": 1,
+   "for": 1,
+   "item": "T039",
+   "node": null,
+   "lease": null,
+   "until": 0,
+   "expiries": 0,
+   "base": null,
+   "sub": null,
+   "opened": 1796140097,
+   "errors": [],
+   "last_node": null,
+   "role": "worker",
+   "cap": "build",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T039/report.md",
+    ".hamstercule/board/T039/lessons.json"
+   ],
+   "prefixes": [
+    ".hamstercule/board/T039/files/"
+   ],
+   "code": true,
+   "minutes": 90,
+   "lessons": [
+    "K010",
+    "K013",
+    "K011"
+   ]
+  },
+  "T040.do": {
+   "state": "open",
+   "attempt": 1,
+   "try": 1,
+   "for": 1,
+   "item": "T040",
+   "node": null,
+   "lease": null,
+   "until": 0,
+   "expiries": 0,
+   "base": null,
+   "sub": null,
+   "opened": 1796140097,
+   "errors": [],
+   "last_node": null,
+   "role": "worker",
+   "cap": "build",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T040/report.md",
+    ".hamstercule/board/T040/lessons.json"
+   ],
+   "prefixes": [
+    ".hamstercule/board/T040/files/"
+   ],
+   "code": true,
+   "minutes": 45,
+   "lessons": [
+    "K010",
+    "K013",
+    "K012"
+   ]
+  },
+  "T041.do": {
+   "state": "leased",
+   "attempt": 1,
+   "try": 1,
+   "for": 1,
+   "item": "T041",
+   "node": "claude-laptop-3dcff640",
+   "lease": "8d8e6c67",
+   "until": 1796145497,
+   "expiries": 0,
+   "base": "02d22631721a578c1d83bdf9afe266ac7dc1da5a",
+   "sub": null,
+   "opened": 1796140097,
+   "errors": [],
+   "last_node": null,
+   "role": "worker",
+   "cap": "build",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T041/report.md",
+    ".hamstercule/board/T041/lessons.json"
+   ],
+   "prefixes": [
+    ".hamstercule/board/T041/files/"
+   ],
+   "code": true,
+   "minutes": 45,
+   "lessons": [
+    "K010",
+    "K013",
+    "K014"
+   ],
+   "self_check": false
   }
  },
  "intaken": 1796127687,
- "triaged": 1796139980
+ "triaged": 1796139980,
+ "triage_every": 30
 }

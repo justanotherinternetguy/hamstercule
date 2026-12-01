@@ -1,0 +1,15 @@
+{
+ "id": "T041.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T041/report.md"
+ },
+ "ctx": {
+  "item": "T041",
+  "part": "do",
+  "kind": "do",
+  "title": "The self-update banner names every uncommitted path whole",
+  "difficulty": "easy"
+ }
+}
