@@ -253,3 +253,4 @@
 {"t": 1796129541, "event": "task_posted", "task": "T018", "by": "human", "approved": true}
 {"t": 1796129562, "event": "compute_done", "job": "J78112f72f65d", "executor": "pve1-gpu", "exit": 1}
 {"t": 1796129591, "event": "compute_job", "job": "J2588817693ba", "by": "claude-laptop-3dcff640", "gpu": true, "heavy": false, "task": "T013.do"}
+{"t": 1796129610, "event": "agent_activity", "task": "T013.do", "node": "claude-laptop-3dcff640", "calls": 2, "recent": ["Edit: hamstercule/executor.py", "Bash: timeout 2400 /home/thinkies/NewGit/hamstercule-agents/claude/bin/ham compute run --gpu --vram…"], "files": ["hamstercule/executor.py"]}
