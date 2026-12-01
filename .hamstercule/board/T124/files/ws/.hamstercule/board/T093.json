@@ -1,0 +1,18 @@
+{
+ "id": "T093",
+ "title": "ham hub new never replaces a tailscale serve mapping that serves another port",
+ "body": "`ham hub new` (hamstercule/hubs.py: new -> ensure_index) maps the runs index to the root of the tailscale serve address the first time it runs, with `tailscale serve --set-path=/`. On a machine where a run was set up by hand and is already served at that root (as deploy/README.md describes for a single run: `tailscale serve --bg --https=9443 http://127.0.0.1:8790`), this silently replaces the live run's mapping. Its members, and every compute executor whose HAM_HUB is that root address, lose the hub.\n\nWanted: before ensure_index maps `/`, read the current `tailscale serve status --json`. If `/` on that HTTPS port already proxies to anything other than the index's own port, do not replace it: stop with a HamError that names what is served there and what to do (move that run to `/<run>` first and point its executors and members at the new address), or offer an option to put the index on another path. Apply the same check to `/<run>` in new(): never replace a mapping that serves a different port. Nothing else in `hub new` changes.\n\nDone when a test covers: the root is already served by another port, `ham hub new` refuses before cloning anything, and tailscale serve is left as it was.\n",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "human",
+ "posted": 1796153476,
+ "scope": [
+  "hamstercule/hubs.py",
+  "tests"
+ ],
+ "difficulty": "easy",
+ "behaviours": [
+  "The root of :9443 already proxies to port 8790: ham hub new stops with an error before cloning, and tailscale serve is unchanged"
+ ]
+}

@@ -1,0 +1,161 @@
+Leases: 249 granted, 7 ran out (3%), 7 of those because the node went silent, 0 because the agent's work stopped changing.
+Board: 126 posted, 106 completed, 0 waiting for a person. Rework rate 8%: the hub sent back 9 (conflict 3, check 5, other 1). Duplicate work: 0.
+Agents told: of a change landed on their files 10, of another agent changing their files 7, of two waiting changes that conflict 0, changes outside their declared scope 14.
+1 check(s) flagged as wrong by the agent doing the task.
+Proposals: 4 replaced by a later one, 0 not added as duplicates; 0 deferral(s). Scouts: 0 after completed work, 0 on the timer.
+Rounds: 0 attempts, 0 accepted, 0 became champion. Verifiers disagreed on 0 of 0 drafts (n/a).
+Spread: 0 method families in all; 0 attempt(s) repeated an earlier approach (n/a). 0 attempt(s) started away from the champion; 0 of 0 champions came that way (n/a).
+Ledger: 0 entries (none), 0 superseded, 0 verified as a self-check (n/a).
+By difficulty:
+  easy: 22 task(s), 20 completed, 0 hot; attempts per completed task 1.05
+  hard: 17 task(s), 15 completed, 0 hot; attempts per completed task 1.333
+  medium: 32 task(s), 28 completed, 0 hot; attempts per completed task 1.107
+  unlabelled: 31 task(s), 27 completed, 0 hot; attempts per completed task 1.074
+  drewshulman63@gmail.com: tasks landed 15, tasks handed in 16
+  justanotherinternetguy@github: tasks landed 89, messages 8, tasks handed in 97
+  wintersnowman140@gmail.com: tasks landed 10, tasks handed in 10
+Proposals by owner (accepted: taken, landed and not reverted; the quota scales with the share accepted once enough are settled):
+  drewshulman63@gmail.com: 2 proposed, 2 settled, 1 taken, 1 landed, 0 reverted, 1 accepted (50%); quota 6 a day, 8 open at once
+  justanotherinternetguy@github: 26 proposed, 26 settled, 21 taken, 21 landed, 0 reverted, 21 accepted (81%); quota 10 a day, 13 open at once
+  wintersnowman140@gmail.com: 2 proposed, 2 settled, 2 taken, 2 landed, 0 reverted, 2 accepted (100%); quota 6 a day, 8 open at once
+Agents (per run, measured on the node):
+  agy v2: 11 runs (10 ended), first edit median 216s p90 424s (n=10), elapsed median 419s p90 617s, calls median 36; before first edit median 13.5 reads, 5 searches (n=10); unknown 2%; sent back 0 of 10 settled (0%)
+  claude v2: 11 runs (10 ended), first edit median 92s p90 217s (n=10), elapsed median 329s p90 788s, calls median 33; before first edit median 10 reads, 9.5 searches (n=10); unknown 1%; sent back 1 of 10 settled (10%)
+  codex v2: 2 runs (2 ended), first edit median n/as p90 n/as (n=0), elapsed median 4s p90 4s, calls median 0; before first edit median n/a reads, n/a searches (n=0); unknown n/a; sent back 0 of 0 settled (n/a)
+  Other kinds of task (research, review, ...):
+    agy v2: 7 runs (6 ended), first edit median n/as p90 n/as (n=0), elapsed median 388s p90 832s, calls median 34; before first edit median n/a reads, n/a searches (n=0); unknown 2%; sent back 0 of 4 settled (0%)
+    claude v2: 11 runs (10 ended), first edit median 353s p90 504s (n=2), elapsed median 389s p90 1290s, calls median 26.5; before first edit median 21.5 reads, 15.5 searches (n=2); unknown 4%; sent back 0 of 10 settled (0%)
+    codex v2: 1 runs (1 ended), first edit median n/as p90 n/as (n=0), elapsed median 4s p90 4s, calls median 0; before first edit median n/a reads, n/a searches (n=0); unknown n/a; sent back 0 of 0 settled (n/a)
+  A/B pre-registered: PREREG fa555fc75447 (landed in 1f07d9d); primary: seed main effect on log first_edit_ms, difficulty-stratified, two-sided, alpha 0.10
+  agy v2 A/B cells (first settled attempts): seed_on/map_on 1, seed_on/map_off 2, seed_off/map_on 4, seed_off/map_off 2, unknown 0
+    excluded: never started 0, arms unknown 0, attempt > 1 1, not handed in 1, pending 0, duplicate 0
+    seed first_edit_ms: n too small (on n=3, off n=5)
+    seed elapsed_ms: n too small (on n=3, off n=5)
+    seed calls: n too small (on n=3, off n=5)
+    seed before_read: n too small (on n=3, off n=5)
+    seed before_search: n too small (on n=3, off n=5)
+    map first_edit_ms: n too small (on n=4, off n=4)
+    map elapsed_ms: n too small (on n=4, off n=4)
+    map calls: n too small (on n=4, off n=4)
+    map before_read: n too small (on n=4, off n=4)
+    map before_search: n too small (on n=4, off n=4)
+    status: interim (n=9; final at n>=16 with >=3 in every cell, or at the loop-3 test stage; one look)
+    units: first edit median 200s, elapsed median 410s, calls median 33, before first edit 13 reads 4 searches; sent back 0 of 9 (0%)
+    sample ratio (seed_on/map_on, seed_on/map_off, seed_off/map_on, seed_off/map_off): opened 3/5/5/6 p=0.85, units 1/2/4/2 p=0.65, not settled 0/1/0/0 p=1.00
+    by difficulty: easy 1/1/1/2, medium 0/1/2/0, hard 0/0/1/0, unlabelled 0/0/0/0
+    seed guardrail: sent back on 0 of 3 (0%), off 0 of 6 (0%): ok
+    seed verdict (first edit): n too small
+    map guardrail: sent back on 0 of 5 (0%), off 0 of 4 (0%): ok
+    map verdict (first edit): n too small
+  claude v2 A/B cells (first settled attempts): seed_on/map_on 2, seed_on/map_off 2, seed_off/map_on 1, seed_off/map_off 4, unknown 0
+    excluded: never started 0, arms unknown 1, attempt > 1 0, not handed in 1, pending 0, duplicate 0
+    seed first_edit_ms: n too small (on n=4, off n=5)
+    seed elapsed_ms: n too small (on n=4, off n=5)
+    seed calls: n too small (on n=4, off n=5)
+    seed before_read: n too small (on n=4, off n=5)
+    seed before_search: n too small (on n=4, off n=5)
+    map first_edit_ms: n too small (on n=3, off n=6)
+    map elapsed_ms: n too small (on n=3, off n=6)
+    map calls: n too small (on n=3, off n=6)
+    map before_read: n too small (on n=3, off n=6)
+    map before_search: n too small (on n=3, off n=6)
+    status: interim (n=9; final at n>=16 with >=3 in every cell, or at the loop-3 test stage; one look)
+    units: first edit median 95s, elapsed median 298s, calls median 34, before first edit 10 reads 9 searches; sent back 1 of 9 (11%)
+    sample ratio (seed_on/map_on, seed_on/map_off, seed_off/map_on, seed_off/map_off): opened 3/5/5/6 p=0.85, units 2/2/1/4 p=0.65, not settled 0/1/0/0 p=1.00
+    by difficulty: easy 1/0/0/1, medium 0/2/1/1, hard 1/0/0/2, unlabelled 0/0/0/0
+    seed guardrail: sent back on 0 of 4 (0%), off 1 of 5 (20%): ok
+    seed verdict (first edit): n too small
+    map guardrail: sent back on 0 of 3 (0%), off 1 of 6 (17%): ok
+    map verdict (first edit): n too small
+  codex: no live units in the A/B window
+  codex v2 A/B cells (first settled attempts): seed_on/map_on 0, seed_on/map_off 0, seed_off/map_on 0, seed_off/map_off 0, unknown 0
+    excluded: never started 2, arms unknown 0, attempt > 1 0, not handed in 0, pending 0, duplicate 0
+    seed first_edit_ms: n too small (on n=0, off n=0)
+    seed elapsed_ms: n too small (on n=0, off n=0)
+    seed calls: n too small (on n=0, off n=0)
+    seed before_read: n too small (on n=0, off n=0)
+    seed before_search: n too small (on n=0, off n=0)
+    map first_edit_ms: n too small (on n=0, off n=0)
+    map elapsed_ms: n too small (on n=0, off n=0)
+    map calls: n too small (on n=0, off n=0)
+    map before_read: n too small (on n=0, off n=0)
+    map before_search: n too small (on n=0, off n=0)
+    status: interim (n=0; final at n>=16 with >=3 in every cell, or at the loop-3 test stage; one look)
+    units: first edit median n/a, elapsed median n/a, calls median n/a, before first edit n/a reads n/a searches; sent back 0 of 0 (n/a)
+    sample ratio (seed_on/map_on, seed_on/map_off, seed_off/map_on, seed_off/map_off): opened 3/5/5/6 p=0.85, units 0/0/0/0 p=n/a, not settled 0/1/0/0 p=1.00
+    by difficulty: easy 0/0/0/0, medium 0/0/0/0, hard 0/0/0/0, unlabelled 0/0/0/0
+    seed guardrail: sent back on 0 of 0 (n/a), off 0 of 0 (n/a): ok
+    seed verdict (first edit): n too small
+    map guardrail: sent back on 0 of 0 (n/a), off 0 of 0 (n/a): ok
+    map verdict (first edit): n too small
+  all programs v2 (exploratory) A/B cells (first settled attempts): seed_on/map_on 3, seed_on/map_off 4, seed_off/map_on 5, seed_off/map_off 6, unknown 0
+    excluded: never started 2, arms unknown 1, attempt > 1 1, not handed in 2, pending 0, duplicate 0
+    seed first_edit_ms: [masked by T124: interim estimate of the exploratory pooled block, see report.md]
+    seed elapsed_ms: [masked by T124: interim estimate of the exploratory pooled block, see report.md]
+    seed calls: [masked by T124: interim estimate of the exploratory pooled block, see report.md]
+    seed before_read: [masked by T124: interim estimate of the exploratory pooled block, see report.md]
+    seed before_search: [masked by T124: interim estimate of the exploratory pooled block, see report.md]
+    map first_edit_ms: [masked by T124: interim estimate of the exploratory pooled block, see report.md]
+    map elapsed_ms: [masked by T124: interim estimate of the exploratory pooled block, see report.md]
+    map calls: [masked by T124: interim estimate of the exploratory pooled block, see report.md]
+    map before_read: [masked by T124: interim estimate of the exploratory pooled block, see report.md]
+    map before_search: [masked by T124: interim estimate of the exploratory pooled block, see report.md]
+    status: final (n=18; final at n>=16 with >=3 in every cell, or at the loop-3 test stage; one look)
+    units: first edit median 123s, elapsed median 329s, calls median 33.5, before first edit 11 reads 6.5 searches; sent back 1 of 18 (6%)
+    sample ratio (seed_on/map_on, seed_on/map_off, seed_off/map_on, seed_off/map_off): opened 3/5/5/6 p=0.85, units 3/4/5/6 p=0.86, not settled 0/1/0/0 p=1.00
+    by difficulty: easy 2/1/1/3, medium 0/3/3/1, hard 1/0/1/2, unlabelled 0/0/0/0
+    seed guardrail: sent back on 0 of 7 (0%), off 1 of 11 (9%): ok
+    seed verdict (first edit): [masked by T124]
+    map guardrail: sent back on 0 of 8 (0%), off 1 of 10 (10%): ok
+    map verdict (first edit): [masked by T124]
+  task | program | first edit s | elapsed s | calls | R/S/E/X/O/U/M | outcome
+  T123.do | claude | n/a | 169 | 18 | 7/5/1/0/3/0/2 | landed
+  T123.do | agy | n/a | 61 | 0 | 0/0/0/0/0/0/0 | not_handed_in
+  T122.do | claude | n/a | 96 | 11 | 3/2/1/0/0/0/5 | landed
+  T122.do | claude | n/a | 61+ | 14 | 5/5/0/0/0/0/4 | not_handed_in
+  T121.do | agy | n/a | 832 | 47 | 28/2/5/1/6/0/5 | landed
+  T119.do | agy | 345 | 457 | 53 | 33/6/3/4/6/0/1 | landed
+  T119.do | claude | 90 | 788 | 76 | 21/20/5/2/2/0/26 | sent_back (check)
+  T121.do | agy | n/a | 423+ | 23 | 15/1/2/1/2/0/2 | not_handed_in
+  T108.do | agy | 111 | 252 | 28 | 14/4/7/2/0/0/1 | landed
+  T103.do | agy | 107 | 229 | 33 | 16/8/8/1/0/0/0 | landed
+  T093.do | agy | 114 | 203 | 18 | 10/3/4/1/0/0/0 | landed
+  T102.do | agy | 232 | 410 | 43 | 22/13/5/2/1/0/0 | landed
+  T106.do | claude | 60 | 192 | 20 | 5/3/3/0/0/0/9 | landed
+  T116.do | claude | 95 | 260 | 28 | 4/4/1/1/0/0/18 | landed
+  T120.do | agy | n/a | 558 | 50 | 20/8/9/0/6/2/5 | landed
+  T111.do | claude | 119 | 360 | 34 | 7/10/3/2/0/1/11 | landed
+  T117.do | claude | 504 | 589 | 40 | 8/0/6/0/2/1/23 | landed
+  T110.do | agy | 424 | 574 | 23 | 12/3/5/1/2/0/0 | landed
+  T106.do | agy | n/a | 125+ | 9 | 6/2/0/0/0/0/1 | not_handed_in
+  T102.do | claude | 58 | 61+ | 13 | 2/4/1/0/0/0/6 | not_handed_in
+  Without measures (older nodes, not put down to a program): 81 task(s), 2931 call(s).
+  Baseline (.hamstercule/measure/baseline.jsonl: 52 do logs, 9 other kinds skipped: steer 6, intake 1, research 1, triage 1; 0 bad line(s) skipped), after - before:
+    agy v2 (12 logs before, 9 settled units after): first edit median n/as (200s vs n/as), reads before edit -12 (13 vs 25), calls -7.5 (33 vs 40.5), unknown share +0.6 points (2% vs 1%); sent back 0% (loop 1 board 14% to 16%)
+      historical, confounded with time, control cell (n=2 vs baseline n=12): first_edit_ms: no baseline values, elapsed_ms: no baseline values, calls ratio 1.48 (90% CI 0.60-4.12) p=0.32, before_read ratio 0.96 (90% CI 0.29-3.13) p=0.80, before_search ratio 1.54 (90% CI 0.41-5.34) p=0.40
+      historical, confounded with time, all units (n=9 vs baseline n=12): first_edit_ms: no baseline values, elapsed_ms: no baseline values, calls ratio 0.73 (90% CI 0.48-1.14) p=0.22, before_read ratio 0.49 (90% CI 0.31-0.80) p=0.03, before_search ratio 0.47 (90% CI 0.24-0.97) p=0.09
+    agy A/A (no treatment ran): no baseline first edits
+    claude v2 (16 logs before, 10 settled units after): first edit median -24s (92s vs 116s), reads before edit 0 (10 vs 10), calls -8.5 (33 vs 41.5), unknown share -1.6 points (1% vs 2%); sent back 10% (loop 1 board 14% to 16%)
+      historical, confounded with time, control cell (n=4 vs baseline n=13): first_edit_ms ratio 0.44 (90% CI 0.23-0.83) p=0.06, elapsed_ms ratio 1.06 (90% CI 0.54-2.04) p=0.89, calls ratio 0.81 (90% CI 0.47-1.42) p=0.52, before_read ratio 0.53 (90% CI 0.35-0.82) p=0.02, before_search ratio 0.46 (90% CI 0.31-0.67) p=0.01
+      historical, confounded with time, all units (n=10 vs baseline n=13): first_edit_ms ratio 0.71 (90% CI 0.43-1.17) p=0.25, elapsed_ms ratio 1.34 (90% CI 0.75-2.34) p=0.40, calls ratio 0.91 (90% CI 0.62-1.33) p=0.67, before_read ratio 0.75 (90% CI 0.52-1.07) p=0.17, before_search ratio 0.74 (90% CI 0.51-1.08) p=0.21
+    claude A/A (no treatment ran) seed: ratio 0.82 (90% CI 0.24-2.37): includes 1
+    claude A/A (no treatment ran) map: ratio 1.26 (90% CI 0.31-6.02): includes 1
+    codex: no live runs: not compared
+    codex A/A (no treatment ran): no baseline first edits
+  Drift checks:
+    agy runs by version: v2 11
+    agy v2 unknown share 2% vs baseline v2 1%: gap +0.2 points
+    agy rules digest: baseline 1ae79961fc0320d9, running 1ae79961fc0320d9 (same)
+    agy roots guessed from paths or none: 12 of 12 baseline logs (path 12)
+    claude runs by version: v2 11
+    claude v2 unknown share 1% vs baseline v2 2%: gap -1.6 points
+    claude rules digest: baseline 1ae79961fc0320d9, running 1ae79961fc0320d9 (same)
+    claude roots guessed from paths or none: 0 of 16 baseline logs
+    codex runs by version: v2 2
+    codex v2 unknown share: n/a
+    codex rules digest: baseline 1ae79961fc0320d9, running 1ae79961fc0320d9 (same)
+    codex roots guessed from paths or none: 24 of 24 baseline logs (none 5, path 19)
+Not measured here:
+  - catch rate on planted errors: plant a known-wrong change or entry and see whether review rejects it
+  - the same work by one agent on the same budget: the baseline every multi-agent number should be read against
+  - what the rounds add over plain sampling: run the same problem with round.control = "independent" (provers share nothing) and "random" (each sees three earlier accepted results drawn at random), and compare the champions at the same number of agent calls

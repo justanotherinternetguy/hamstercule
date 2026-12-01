@@ -1,0 +1,14 @@
+[
+ {"title": "ham compute run --output lands files in compute-out/, which holds tracked files",
+  "sentence": "Move each job output from compute-out/<job>/... into your files/ folder with mv, and never rm -r compute-out.",
+  "content": "In this repo compute-out/J0aa738d7a21d/probe.log and compute-out/Jf63de1400ddb/probe.log are tracked; removing the folder deletes project files, and the worktree's git index is read-only in the sandbox, so restore with `git show HEAD:<path> > <path>`.",
+  "pitfall": true},
+ {"title": "ham metrics already prints pooled exploratory A/B estimates during the live window",
+  "sentence": "Do not paste `ham metrics` output into reports or notes while the seed x map window is interim; mask the effect and verdict lines.",
+  "content": "At 1667ea0 the 'all programs v2 (exploratory)' block passes MIN_SIDE and prints ratios, CIs and status 'final (n=18)', so every agent that runs ham metrics peeks at the effect. T124 masked them in its files/out/metrics.txt and recommended an AMEND that masks interim blocks.",
+  "pitfall": true},
+ {"title": "Count window units with metrics.units, not grep of agent_measure",
+  "sentence": "Get A/B units per cell from metrics.units on a cluster job, because grep counts runs that units() excludes as attempt > 1.",
+  "content": "The loop-4 brainstorm counted agy at 10 units by grep; metrics.units gives 9, because agy's T119 run was attempt 2 after Claude's attempt was sent back, so agy also needs a seed_off/map_off unit. T124 files/analyze.py prints exact cells per program.",
+  "pitfall": false}
+]

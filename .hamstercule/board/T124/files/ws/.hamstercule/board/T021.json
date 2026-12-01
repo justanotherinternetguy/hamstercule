@@ -1,0 +1,13 @@
+{
+ "id": "T021",
+ "title": "Steer decisions run on a fast model by default",
+ "body": "Steer tasks (role `orchestrator`, prompts/board_steer.md) take a whole agent slot and run on each program's default, strongest model. Today Claude took 89 s on T014 and 34 s on T016, and a worker task waited for that slot. A decision reads one thread and the code around it, then answers, cancels or splits. It does not need the strongest model at full effort.\n\nThe config can already do this: `[models]` takes a model and effort per role, plus `<program>_model` for programs other than Claude (`task_model` in hamstercule/drive.py, and the hint in hamstercule/node.py around line 711). But `[models]` in hamstercule/templates/config.toml is empty, and nothing sets a default.\n\nMake the `orchestrator` role default to a fast model at low effort for every program the drivers know: claude, codex, and agy (Gemini). For example, Sonnet for Claude, Codex's fast or mini model, and Gemini Flash for agy. Use model names each program's CLI really accepts: the Harness definitions in drive.py show how each is called.\n\nPut the default where load_config fills in defaults (hamstercule/ws.py), so that existing runs get it without editing their config.toml. Show it, commented out, under `[models]` in templates/config.toml. A run's own `[models].orchestrator` still wins. Do not change the worker, steward, intake or scout roles.\n\nDone when:\n- the task a node hands to its driver for a steer task carries the fast model and low effort, for each program\n- an `orchestrator` entry in config.toml overrides that default\n\nRun nothing on your own machine (`ham compute run --heavy -- python3 tests/run.py <test>`).\n",
+ "kind": "do",
+ "check": "tests",
+ "deps": [
+  "T019"
+ ],
+ "posted_by": "human",
+ "posted": 1796129632,
+ "difficulty": "easy"
+}

@@ -1,0 +1,31 @@
+{
+ "id": "K138",
+ "kind": "lesson",
+ "title": "ham compute run --output lands files in compute-out/, which holds tracked files",
+ "summary": "Move each job output from compute-out/<job>/... into your files/ folder with mv, and never rm -r compute-out.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T124.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796166495,
+ "status": "open",
+ "chars": 251,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T124.do",
+  "commit": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

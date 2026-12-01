@@ -1,0 +1,31 @@
+{
+ "id": "K139",
+ "kind": "lesson",
+ "title": "ham metrics already prints pooled exploratory A/B estimates during the live window",
+ "summary": "Do not paste `ham metrics` output into reports or notes while the seed x map window is interim; mask the effect and verdict lines.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T124.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796166495,
+ "status": "open",
+ "chars": 274,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T124.do",
+  "commit": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

@@ -1,0 +1,19 @@
+{
+ "id": "T128.do",
+ "role": "architect",
+ "attempt": 1,
+ "outputs": {
+  "blueprint": ".hamstercule/board/T128/blueprint.json"
+ },
+ "ctx": {
+  "item": "T128",
+  "part": "do",
+  "kind": "blueprint",
+  "title": "Loop 4 ab-final: blueprint",
+  "loop": {
+   "n": 4,
+   "track": "ab-final",
+   "stage": "blueprint"
+  }
+ }
+}

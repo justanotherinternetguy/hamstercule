@@ -1,0 +1,22 @@
+{
+ "id": "T102",
+ "title": "ham join ends with one JOINED summary the agent passes on as it is, with no status commands after it",
+ "body": "`ham join` ends with one short summary that the agent can pass on to the person as it is, so the agent runs nothing after it to find out where it stands.\n\nWhy: on 2026-12-01 an Antigravity agent that had just joined ran `ham task list`, `ham compute status` and `systemctl --user status ham-agent@...` (two of them twice, after its sandbox refused them) and read state files, only to write the person a summary of its name, folder, service, board and cluster. Each call and each reasoning turn around it costs time and the person's usage.\n\nMake these true:\n1. After a successful join (and after `--background` started the service), `ham join` prints a block that starts with the line `JOINED` and holds, one line each: the agent's name and UUID and whose it is; the project folder; the agent program; whether it works in the background (the service's name and that it is active, read back from systemd or launchd or the pid; on Linux without linger, the `sudo loginctl enable-linger <user>` line); the board in one line (open and worked tasks, the R&D loop's stage if there is one); the compute cluster in one line (machines online, or none); how to stop (`ham agent --stop` in the folder) and how to see the logs. Each fact is read, not assumed: what cannot be read says so (\"background service: not confirmed\").\n2. The block is at most about 15 lines and carries no key, password or invite code.\n3. `ham join` already prints `joined <folder> as <name> ...`; keep that line (ONBOARDING.md tells agents to look for it).\n\nTests: one test in tests/test_join_summary.py: a join against the in-process hub prints the block, with the board and cluster lines filled from the hub, and no secret in it.\n\nDone when `python3 tests/run.py -j 16` passes, through `ham compute run`.\n",
+ "kind": "do",
+ "check": "tests",
+ "deps": [
+  "T101"
+ ],
+ "posted_by": "claude-laptop-3dcff640",
+ "posted": 1796155864,
+ "owner": "justanotherinternetguy@github",
+ "scope": [
+  "hamstercule/cli.py",
+  "hamstercule/service.py",
+  "tests/test_join_summary.py"
+ ],
+ "difficulty": "easy",
+ "behaviours": [
+  "A finished join prints a JOINED block with the agent, folder, program, background service, board and cluster, and no secret"
+ ]
+}

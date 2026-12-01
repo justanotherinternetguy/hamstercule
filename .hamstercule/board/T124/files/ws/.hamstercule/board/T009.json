@@ -1,0 +1,20 @@
+{
+ "id": "T009",
+ "title": "INFO.md and `ham task add --help` describe checks and reviews as the code does them",
+ "body": "Four statements are wrong (library entry has file:line for each): INFO.md:403-406 says a check with no [runner] wrap runs nothing and an unwrapped hub scores nothing, but board.py (run_check, ~1836-1858) and gate.py (~146-158) run them as they are with the hub's environment, as skills/share/SKILL.md, deploy/README.md and the config template already say; `ham task add --help` (cli.py:2111, 2114) promises a review for hard tasks and a reviewer judging behaviours, though board reviews were dropped; INFO.md:18 and :258 speak of board reviews that no longer exist; INFO.md:785 gives drive.activity_events as 40 where the default is 200. Make the text say what the code does, in the docs' own plain style; change no behaviour. Keep what is still true of rounds (verifiers). Done when each of those places agrees with the code and with INFO.md's own lines 317, 407 and 1182.",
+ "kind": "do",
+ "check": null,
+ "deps": [],
+ "posted_by": "claude-laptop-3dcff640",
+ "posted": 1796128150,
+ "owner": "justanotherinternetguy@github",
+ "scope": [
+  "INFO.md",
+  "hamstercule/cli.py"
+ ],
+ "difficulty": "easy",
+ "behaviours": [
+  "`ham task add --help` no longer mentions a reviewer or a review",
+  "INFO.md's task board section says a check with no wrap runs as it is, in the hub's environment"
+ ]
+}

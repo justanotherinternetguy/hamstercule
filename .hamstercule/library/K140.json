@@ -1,0 +1,29 @@
+{
+ "id": "K140",
+ "kind": "lesson",
+ "title": "Count window units with metrics.units, not grep of agent_measure",
+ "summary": "Get A/B units per cell from metrics.units on a cluster job, because grep counts runs that units() excludes as attempt > 1.",
+ "tags": [],
+ "links": [
+  "T124.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796166495,
+ "status": "open",
+ "chars": 249,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T124.do",
+  "commit": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

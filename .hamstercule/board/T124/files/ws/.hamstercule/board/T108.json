@@ -1,0 +1,28 @@
+{
+ "id": "T108",
+ "title": "Render hub `ham status` member code through Hub.code_view without logging node_stale events and print stale_why",
+ "body": "Context. In T091 part 3, `ham status` on the hub (hamstercule/cli.py:639-641) read `.hamstercule/local/node_code.json` raw instead of going through `Hub.code_view`. Because a legacy pre-update node has no entry in `node_code.json`, it showed with no mark at all on the hub; `ham status --json` built `Hub(ws.root)` without a `selfupdate.Follow`, so it had no offer and showed every member as `stale: false` (and with a code floor set, a fresh `Hub` has an empty `_stale_told` and could append `node_stale` events from the CLI process). Meanwhile `_code_mark` (cli.py:648-655) printed only `(stale)` without `stale_why`. Note: `hamstercule/httpd.py` is outside this track's scope, so do NOT modify `httpd.py`.\n\nMake these true:\n1. `hamstercule/hub.py`:\n   - In `Hub.__init__`, initialize `self._tell_stale = True` beside `self._stale_told`.\n   - Add keyword `tell=None` to `Hub.node_stale(self, node, seen=None, now=None, tell=None)` and `Hub.code_view(self, node, seen=None, now=None, tell=None)`. In `code_view`, pass `tell=tell` to `self.node_stale(node, seen, now, tell=tell)`. In `node_stale`, gate the event-logging block (`self._stale_told.add(told); self.ws.event(\"node_stale\", ...)`) on `(self._tell_stale if tell is None else tell)`. That way both explicit `code_view(..., tell=False)` and callers like `httpd.status_json(h)` on a read-only `Hub` with `h._tell_stale = False` never append `node_stale` events, with zero edits to `httpd.py`.\n2. `hamstercule/cli.py`:\n   - Add helper `_status_hub(ws)` that constructs `h = hubmod.Hub(ws.root)`, sets `h._tell_stale = False`, attaches `h.follow = selfupdate.Follow(h, out=lambda *_: None)` (read-only: `Follow.__init__` only calls `head`, `off()`, and `unmovable`), and returns `h`.\n   - In `cmd_status` (lines 613-646): use `httpd.status_json(_status_hub(ws))` in the `args.json` branch (when `team and not n`), and in the text `elif team:` branch build `h = _status_hub(ws)`, read `seen, now = h.seen(), h.clock()`, and compute `codes = {k: h.code_view(k, seen, now, tell=False) for k in team.get(\"members\", {})}`.\n   - In `_code_mark(c)` (lines 648-655): render the stale mark as `f\"stale: {c['stale_why']}\"` when `c.get(\"stale\") and c.get(\"stale_why\")` else `\"stale\"`. Keep `(draining)`, `(dirty)`, and `(update failed)` as today. (Joined-clone `ham status` fetches `/v1/status`, which already includes `stale` and `stale_why`, so it automatically prints the reason too.)\n\nTests. Add a unit test in section `# ==== 5. stale-node gating ====` of `tests/test_node_update.py` (inside `StaleNodeGating`; the dirty-at-offer task is a prerequisite, so `DIRTY_AT` already shows as stale). Cover:\n(a) Register a legacy member (`dave`) without `code` (per K087: invite + `register` with hashes and no `code` field, as `test_b_a_legacy_node_works_unless_a_floor_is_required` does) and a dirty-at-offer member (`carol`, using `DIRTY_AT`).\n(b) Patch `selfupdate.Follow` to return a stub with `offer = self.OFFER` and `status = lambda: {\"commit\": self.OFFER, \"dir\": \"/hub\", \"follows\": True, \"off\": \"\", \"ready\": None, \"failed\": None}`.\n(c) Count `node_stale` events before, run `cli.main([\"-C\", str(self.t.ws.root), \"status\"])` twice and `cli.main([\"-C\", str(self.t.ws.root), \"status\", \"--json\"])` once, and assert:\n   - text output includes `(stale: no code commit reported (pre-update node))` on `dave`'s line and `(stale: uncommitted changes on <OFFER[:10]>)` plus `(dirty)` on `carol`'s line;\n   - `--json` output shows `stale: True` and the matching `stale_why` for both `dave` and `carol`;\n   - the count of `node_stale` events in `events.jsonl` is unchanged after all three CLI calls (even with a code floor set or fresh `Hub` instances).\nDone when `ham compute run --heavy -- python3 tests/run.py -j 16` passes.",
+ "kind": "do",
+ "check": "tests",
+ "deps": [
+  "T107"
+ ],
+ "posted_by": "hub",
+ "posted": 1796156136,
+ "scope": [
+  "hamstercule/hub.py",
+  "hamstercule/cli.py",
+  "tests/test_node_update.py"
+ ],
+ "difficulty": "easy",
+ "behaviours": [
+  "On the hub, `ham status` prints `(stale: no code commit reported (pre-update node))` for legacy members and `(stale: uncommitted changes on <sha>) (dirty)` for dirty-at-offer members.",
+  "`ham status --json` on the hub computes real offer-based stale status via a read-only Follow.",
+  "Running `ham status` or `ham status --json` on the hub never appends `node_stale` events to events.jsonl."
+ ],
+ "loop": {
+  "n": 3,
+  "track": "node-fixes",
+  "stage": "build"
+ }
+}

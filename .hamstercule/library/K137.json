@@ -1,0 +1,28 @@
+{
+ "id": "K137",
+ "kind": "finding",
+ "title": "Loop 4 ab-final: research",
+ "summary": "Answer to T124. All counts below come from `ham metrics` and `metrics.units` run on a snapshot of this lease's `events.jsonl`, at 1667ea0 on pve2-cpu (job Je83c57c1ac50, `files/run.sh`, `files/analyze.py`). Output is in `files/out/analysis.txt`, `files/out/analysis.json`, `files/out/metrics.txt` and `files/job.log`. Sections that are inference are labelled **(inference)**. Build the extension as **one declared amendment** that lands first in a chain of small `metrics.py` builds. Leave PREREG, CLASSIFIER 2 and the bit rule as they are. 1. **`AMEND` dict and `AMEND_DIGEST`, beside `PREREG`.** It",
+ "tags": [
+  "answer"
+ ],
+ "links": [
+  "T124"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796166495,
+ "status": "open",
+ "chars": 24753,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T124.do",
+  "commit": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf"
+ },
+ "attachments": []
+}

@@ -1,0 +1,24 @@
+{
+ "id": "T088",
+ "title": "seed.rank keeps a path-named file at the top with an additive prior, and finds the right module for prose-only tasks through module docstrings",
+ "body": "Change `hamstercule/seed.py` (and add tests to `tests/test_seed.py`). Today `rank()` fuses `(mentioned, by_file, hist)` with plain RRF (k=10, weights [2, 1, 1]). Two failures follow. On T061, `hamstercule/instructions.py` is named in the title and first in the body, yet it scored R@5 = 0: 13 other path mentions plus repo-wide BM25 and history pushed `board.py`/`cli.py`/`hub.py` above it. On prose-only tasks that name no file (T049, 'remove X from dashboard'), the generic word match ties with the history list, whose first entry (`httpd.py`) was right. The design is in `.hamstercule/board/T072/report.md`, section 'Recommendation / 2. hamstercule/seed.py'. The prototype that measured it is `named_with_priority` in `.hamstercule/board/T072/files/proto_eval.py` and the `add_prior`/`mod_bm` code in `.hamstercule/board/T072/files/proto_seed_final.py`. Port it into the module; do not import it. The method follows Rivet's deterministic code-mention prior added on top of the fused RRF score (section 3.2, https://arxiv.org/abs/2610.34967). Keep standard BM25 and the whole+part identifier tokens (https://arxiv.org/abs/2605.18561 found nothing to gain on Python).\n\nWhat must be true when done:\n1. Path mentions are ordered: first the files named in the title (in order of appearance), then the body-only ones sorted by `(-count, first position)`. `mentions(text, files)` keeps returning `(named, mentioned)` for any caller. `rank` computes which named files came from the title (a helper such as `_named_priority(title, body, files)` is fine). `seed[\"named\"]` stays a list of paths.\n2. `_indexes(files)` also builds `mod_bm`, a `BM25` over each file's existing `<module>` / `<top>` / `<file>` symbol terms (falling back to `words(path)`). Use no new AST pass, read no new blob, and change nothing in the blob cache format. It is cached in `_BM` with the rest.\n3. Constants: `PRIOR_TITLE = 0.25`, `PRIOR_BODY = 0.14`, `PRIOR_DECAY = 0.5`, `PROSE_WEIGHTS = [2.0, 1.0, 1.5, 0.5]`. When `named` is non-empty, take the RRF scores of `(mentioned, by_file, hist)` with `WEIGHTS = [2, 1, 1]`, then for `rk, f in enumerate(named)` add `(PRIOR_TITLE if f is title-named else PRIOR_BODY) / (1 + PRIOR_DECAY * rk)`. When `named` is empty, fuse `(mentioned, by_file, hist, by_mod)` with `PROSE_WEIGHTS`, where `by_mod` is `mod_bm.scores(q)` sorted and kept where > 0. Sort by score descending and break ties by insertion order, as `rrf()` does now. `rrf()` may stay for other callers.\n4. The `why` labels stay as they are. A file that only `by_mod` brought in is labelled `\"module summary match\"`. `text(seed, cap=1500)` and the replay CLI (`python3 -m hamstercule.seed replay`) are unchanged in interface.\n\nHow one tells: add new methods to `class Seed` in `tests/test_seed.py`, placed right after `test_replay` (another task appends a new test class at the end of that file at the same time; do not edit the end of the file). (a) A T061-like case: the title names `x/target.py`, the body names 10 other files that are heavy in word match and history. `target.py` is `ranked[0]`. (b) A prose-only case: no path in the text. One module's docstring shares the task's words, and an earlier similar task changed it. That module is in the top 3. The existing seed tests pass unchanged. `python3 tests/run.py -j 16` passes (run it with `ham compute run`). Optional, and worth stating in your report: run `python3 -m hamstercule.seed replay --repo <bundle of HEAD> --board <copy of .hamstercule/board>` on the cluster (copy the inputs into `.hamstercule/board/<your id>/files/` first, per K039). T072 measured R@5 0.708, hit@5 0.976 and MRR 0.792 on 41 tasks.",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "hub",
+ "posted": 1796151347,
+ "scope": [
+  "hamstercule/seed.py",
+  "tests/test_seed.py"
+ ],
+ "difficulty": "medium",
+ "behaviours": [
+  "A task whose title names a file gets that file first in its 'Where to start', even when the body names a dozen others.",
+  "A task that names no file still gets the module whose docstring and earlier similar tasks match it."
+ ],
+ "loop": {
+  "n": 2,
+  "track": "context-v2",
+  "stage": "build"
+ }
+}

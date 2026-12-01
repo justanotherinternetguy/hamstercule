@@ -1,0 +1,19 @@
+{
+ "id": "T006",
+ "title": "`ham` starts and runs on Python 3.11, the minimum the installer accepts",
+ "body": "hamstercule/cli.py:307-308 uses an f-string whose `{}` expression spans a line break, which is a SyntaxError before Python 3.12, so on 3.11 every `ham` command fails at import (since 56bd294). README and install.sh:46-48 promise 3.11. Fix that line and any other 3.12-only construct you find. Done when `python3.11 -m hamstercule --help` prints the usage and every module of the package imports under 3.11 (a 3.11 is at `uv python find 3.11` on the owner's laptop, or `uv python install 3.11`). No new test is asked for.",
+ "kind": "do",
+ "check": null,
+ "deps": [],
+ "posted_by": "claude-laptop-3dcff640",
+ "posted": 1796128150,
+ "owner": "justanotherinternetguy@github",
+ "scope": [
+  "hamstercule/cli.py"
+ ],
+ "difficulty": "easy",
+ "behaviours": [
+  "`python3.11 -m hamstercule --help` prints the usage line listing every command",
+  "`python3.11 -c 'import hamstercule.cli'` exits 0"
+ ]
+}

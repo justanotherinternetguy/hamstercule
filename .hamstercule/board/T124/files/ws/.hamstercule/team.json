@@ -1,0 +1,224 @@
+{
+ "proto": 2,
+ "remote": "ham-code",
+ "members": {
+  "claude-laptop-3dcff640": {
+   "roles": [
+    "build",
+    "plan",
+    "prove",
+    "research",
+    "review",
+    "verify"
+   ],
+   "maintainer": false,
+   "remote": null,
+   "owner": "justanotherinternetguy@github",
+   "qualified": true,
+   "uuid": "3dcff640-8bac-44c6-a5c0-b015b696f295",
+   "label": "claude-laptop",
+   "joined": 1796127772,
+   "login": "justanotherinternetguy@github",
+   "verified": true,
+   "person": "justanotherinternetguy",
+   "agent": "claude",
+   "family": "claude",
+   "hardware": {
+    "cpus": 16,
+    "gpus": []
+   },
+   "load": 1.48
+  },
+  "codex-laptop-7104f128": {
+   "roles": [
+    "build",
+    "plan",
+    "prove",
+    "research",
+    "review",
+    "verify"
+   ],
+   "maintainer": false,
+   "remote": null,
+   "owner": "justanotherinternetguy@github",
+   "qualified": true,
+   "uuid": "7104f128-72e2-4d36-9eca-dea94aa45094",
+   "label": "codex-laptop",
+   "joined": 1796127775,
+   "login": "justanotherinternetguy@github",
+   "verified": true,
+   "person": "justanotherinternetguy",
+   "agent": "codex",
+   "family": "gpt",
+   "hardware": {
+    "cpus": 16,
+    "gpus": []
+   },
+   "load": 1.13
+  },
+  "agy-laptop-d7271a4f": {
+   "roles": [
+    "build",
+    "plan",
+    "prove",
+    "research",
+    "review",
+    "verify"
+   ],
+   "maintainer": false,
+   "remote": null,
+   "owner": "justanotherinternetguy@github",
+   "qualified": true,
+   "uuid": "d7271a4f-214d-43a3-9afc-e33a7647aec2",
+   "label": "agy-laptop",
+   "joined": 1796127777,
+   "login": "justanotherinternetguy@github",
+   "verified": true,
+   "person": "justanotherinternetguy",
+   "agent": "agy",
+   "family": "gemini",
+   "hardware": {
+    "cpus": 16,
+    "gpus": []
+   },
+   "load": 1.32
+  },
+  "Pommedeterre08314-bfbf1c9f": {
+   "roles": [
+    "build",
+    "plan",
+    "prove",
+    "research",
+    "review",
+    "verify"
+   ],
+   "maintainer": false,
+   "remote": null,
+   "owner": "wintersnowman140@gmail.com",
+   "qualified": true,
+   "uuid": "bfbf1c9f-9343-4d40-845f-f56aa9742b55",
+   "label": "Pommedeterre08314",
+   "joined": 1796138356,
+   "login": "wintersnowman140@gmail.com",
+   "verified": true,
+   "person": "wintersnowman140",
+   "agent": "claude",
+   "family": "claude",
+   "hardware": {
+    "cpus": 8,
+    "gpus": []
+   },
+   "load": 1.46
+  },
+  "CrippledJevil-8d23b86b": {
+   "roles": [
+    "build",
+    "plan",
+    "prove",
+    "research",
+    "review",
+    "verify"
+   ],
+   "maintainer": false,
+   "remote": null,
+   "owner": "drewshulman63@gmail.com",
+   "qualified": true,
+   "uuid": "8d23b86b-e7a9-4e5c-bef3-7886ac09d4a5",
+   "label": "CrippledJevil",
+   "joined": 1796140944,
+   "login": "drewshulman63@gmail.com",
+   "verified": true,
+   "person": "drewshulman63",
+   "agent": "claude",
+   "family": "claude",
+   "hardware": {
+    "cpus": 16,
+    "gpus": []
+   }
+  },
+  "Pommedeterre08314-dc730941": {
+   "roles": [
+    "build",
+    "plan",
+    "prove",
+    "research",
+    "review",
+    "verify"
+   ],
+   "maintainer": false,
+   "remote": null,
+   "owner": "wintersnowman140@gmail.com",
+   "qualified": true,
+   "uuid": "dc730941-cab5-4744-b772-b20098c3ce89",
+   "label": "Pommedeterre08314",
+   "joined": 1796144513,
+   "issued": true,
+   "agent": "claude",
+   "family": "claude",
+   "hardware": {
+    "cpus": 8,
+    "gpus": []
+   },
+   "load": 7.72
+  },
+  "CrippledJevil-fe6bf337": {
+   "roles": [
+    "build",
+    "plan",
+    "prove",
+    "research",
+    "review",
+    "verify"
+   ],
+   "maintainer": false,
+   "remote": null,
+   "owner": "drewshulman63@gmail.com",
+   "qualified": true,
+   "uuid": "fe6bf337-28e1-40be-a280-c83844d3850f",
+   "label": "CrippledJevil",
+   "joined": 1796155087,
+   "login": "drewshulman63@gmail.com",
+   "verified": true,
+   "person": "drewshulman63",
+   "agent": "claude",
+   "family": "claude",
+   "hardware": {
+    "cpus": 16,
+    "gpus": []
+   },
+   "load": 0.89
+  },
+  "CrippledJevil-59c78958": {
+   "roles": [
+    "build",
+    "plan",
+    "prove",
+    "research",
+    "review",
+    "verify"
+   ],
+   "maintainer": false,
+   "remote": null,
+   "owner": "drewshulman63@gmail.com",
+   "qualified": true,
+   "uuid": "59c78958-c401-46b9-a997-255f31f2f831",
+   "label": "CrippledJevil",
+   "joined": 1796155450,
+   "login": "drewshulman63@gmail.com",
+   "verified": true,
+   "person": "drewshulman63",
+   "agent": "agy",
+   "family": "gemini",
+   "hardware": {
+    "cpus": 16,
+    "gpus": []
+   },
+   "load": 0.26
+  }
+ },
+ "serves_code": true,
+ "url": "https://pve1-cpu.tailcddb3e.ts.net:9443",
+ "mirror": "github",
+ "upstream": "main",
+ "pr_url": "https://github.com/rodentresearch/hamstercule/pull/7"
+}

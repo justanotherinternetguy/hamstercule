@@ -1,0 +1,10 @@
+{
+ "id": "T045",
+ "title": "make the task board prune old tasks",
+ "body": "so that the task board on the dashboard doesnt get too long/scroll too much",
+ "kind": "do",
+ "check": null,
+ "deps": [],
+ "posted_by": "human",
+ "posted": 1796141515
+}

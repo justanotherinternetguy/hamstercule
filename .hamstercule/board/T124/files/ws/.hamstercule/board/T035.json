@@ -1,0 +1,17 @@
+{
+ "id": "T035",
+ "title": "Search arXiv and read papers: ham search --arxiv and ham fetch arxiv:ID",
+ "body": "Read K016 first (`ham read K016`), section \"3. arXiv and papers\". Agents doing research today have no way to search\narXiv or read a paper beyond generic web search.\n\nWhat to build:\n- `ham search --arxiv QUERY [--since YYYY-MM-DD] [-n N]`: query the export.arxiv.org Atom API with stdlib urllib and\n  xml.etree; print id, title, authors, date, abstract and the abs link per result; `--json` as the other search output.\n- `ham fetch arxiv:ID` and `ham fetch https://arxiv.org/abs/ID`: the abstract plus the PDF's full text, through the\n  existing PDF path in `web.fetch()` (pdftotext), and the same message as today when pdftotext is missing.\n- Two rows in the table in `hamstercule/prompts/_sources.md` (find papers / read one paper).\n- Errors are said plainly (no network, rate limited: wait 3 s between calls as arXiv asks), never a false result.\n\nNo test unless the Atom parsing is easy to get wrong; then one, folded into an existing test module that covers web.py.\nDone when both commands work against arXiv for a real query.\n",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "claude-laptop-3dcff640",
+ "posted": 1796140020,
+ "owner": "justanotherinternetguy@github",
+ "scope": [
+  "hamstercule/web.py",
+  "hamstercule/cli.py",
+  "hamstercule/prompts/_sources.md"
+ ],
+ "difficulty": "easy"
+}

@@ -1,0 +1,422 @@
+[
+ {
+  "arms": {
+   "map": "on",
+   "seed": "on"
+  },
+  "attempt": 1,
+  "before_edit": {
+   "read": 6,
+   "search": 4
+  },
+  "calls": 21,
+  "difficulty": "easy",
+  "elapsed_ms": 174636,
+  "first_edit_ms": 58212,
+  "item": "T901",
+  "kind": "do",
+  "outcome": "landed",
+  "program": "claude",
+  "started": true,
+  "v": 2
+ },
+ {
+  "arms": {
+   "map": "on",
+   "seed": "on"
+  },
+  "attempt": 1,
+  "before_edit": {
+   "read": 7,
+   "search": 5
+  },
+  "calls": 22,
+  "difficulty": "medium",
+  "elapsed_ms": 526680,
+  "first_edit_ms": 175560,
+  "item": "T902",
+  "kind": "do",
+  "outcome": "landed",
+  "program": "claude",
+  "started": true,
+  "v": 2
+ },
+ {
+  "arms": {
+   "map": "on",
+   "seed": "on"
+  },
+  "attempt": 1,
+  "before_edit": {
+   "read": 8,
+   "search": 3
+  },
+  "calls": 23,
+  "difficulty": "hard",
+  "elapsed_ms": 783090,
+  "first_edit_ms": 261030,
+  "item": "T903",
+  "kind": "do",
+  "outcome": "landed",
+  "program": "claude",
+  "started": true,
+  "v": 2
+ },
+ {
+  "arms": {
+   "map": "on",
+   "seed": "on"
+  },
+  "attempt": 1,
+  "before_edit": {
+   "read": 5,
+   "search": 4
+  },
+  "calls": 24,
+  "difficulty": "easy",
+  "elapsed_ms": 192654,
+  "first_edit_ms": 64218,
+  "item": "T904",
+  "kind": "do",
+  "outcome": "landed",
+  "program": "claude",
+  "started": true,
+  "v": 2
+ },
+ {
+  "arms": {
+   "map": "on",
+   "seed": "on"
+  },
+  "attempt": 1,
+  "before_edit": {
+   "read": 6,
+   "search": 5
+  },
+  "calls": 25,
+  "difficulty": "medium",
+  "elapsed_ms": 346500,
+  "first_edit_ms": 115500,
+  "item": "T905",
+  "kind": "do",
+  "outcome": "landed",
+  "program": "claude",
+  "started": true,
+  "v": 2
+ },
+ {
+  "arms": {
+   "map": "off",
+   "seed": "on"
+  },
+  "attempt": 1,
+  "before_edit": {
+   "read": 7,
+   "search": 3
+  },
+  "calls": 26,
+  "difficulty": "easy",
+  "elapsed_ms": 158760,
+  "first_edit_ms": 52920,
+  "item": "T906",
+  "kind": "do",
+  "outcome": "landed",
+  "program": "claude",
+  "started": true,
+  "v": 2
+ },
+ {
+  "arms": {
+   "map": "off",
+   "seed": "on"
+  },
+  "attempt": 1,
+  "before_edit": {
+   "read": 8,
+   "search": 4
+  },
+  "calls": 27,
+  "difficulty": "medium",
+  "elapsed_ms": 478800,
+  "first_edit_ms": 159600,
+  "item": "T907",
+  "kind": "do",
+  "outcome": "landed",
+  "program": "claude",
+  "started": true,
+  "v": 2
+ },
+ {
+  "arms": {
+   "map": "off",
+   "seed": "on"
+  },
+  "attempt": 1,
+  "before_edit": {
+   "read": 5,
+   "search": 5
+  },
+  "calls": 28,
+  "difficulty": "hard",
+  "elapsed_ms": 711897,
+  "first_edit_ms": 237299,
+  "item": "T908",
+  "kind": "do",
+  "outcome": "landed",
+  "program": "claude",
+  "started": true,
+  "v": 2
+ },
+ {
+  "arms": {
+   "map": "off",
+   "seed": "on"
+  },
+  "attempt": 1,
+  "before_edit": {
+   "read": 6,
+   "search": 3
+  },
+  "calls": 29,
+  "difficulty": "easy",
+  "elapsed_ms": 175140,
+  "first_edit_ms": 58380,
+  "item": "T909",
+  "kind": "do",
+  "outcome": "landed",
+  "program": "claude",
+  "started": true,
+  "v": 2
+ },
+ {
+  "arms": {
+   "map": "off",
+   "seed": "on"
+  },
+  "attempt": 1,
+  "before_edit": {
+   "read": 7,
+   "search": 4
+  },
+  "calls": 30,
+  "difficulty": "medium",
+  "elapsed_ms": 315000,
+  "first_edit_ms": 105000,
+  "item": "T910",
+  "kind": "do",
+  "outcome": "landed",
+  "program": "claude",
+  "started": true,
+  "v": 2
+ },
+ {
+  "arms": {
+   "map": "on",
+   "seed": "off"
+  },
+  "attempt": 1,
+  "before_edit": {
+   "read": 8,
+   "search": 5
+  },
+  "calls": 31,
+  "difficulty": "easy",
+  "elapsed_ms": 249480,
+  "first_edit_ms": 83160,
+  "item": "T911",
+  "kind": "do",
+  "outcome": "landed",
+  "program": "claude",
+  "started": true,
+  "v": 2
+ },
+ {
+  "arms": {
+   "map": "on",
+   "seed": "off"
+  },
+  "attempt": 1,
+  "before_edit": {
+   "read": 5,
+   "search": 3
+  },
+  "calls": 32,
+  "difficulty": "medium",
+  "elapsed_ms": 752400,
+  "first_edit_ms": 250800,
+  "item": "T912",
+  "kind": "do",
+  "outcome": "landed",
+  "program": "claude",
+  "started": true,
+  "v": 2
+ },
+ {
+  "arms": {
+   "map": "on",
+   "seed": "off"
+  },
+  "attempt": 1,
+  "before_edit": {
+   "read": 6,
+   "search": 4
+  },
+  "calls": 33,
+  "difficulty": "hard",
+  "elapsed_ms": 1118697,
+  "first_edit_ms": 372899,
+  "item": "T913",
+  "kind": "do",
+  "outcome": "landed",
+  "program": "claude",
+  "started": true,
+  "v": 2
+ },
+ {
+  "arms": {
+   "map": "on",
+   "seed": "off"
+  },
+  "attempt": 1,
+  "before_edit": {
+   "read": 7,
+   "search": 5
+  },
+  "calls": 34,
+  "difficulty": "easy",
+  "elapsed_ms": 275220,
+  "first_edit_ms": 91740,
+  "item": "T914",
+  "kind": "do",
+  "outcome": "landed",
+  "program": "claude",
+  "started": true,
+  "v": 2
+ },
+ {
+  "arms": {
+   "map": "on",
+   "seed": "off"
+  },
+  "attempt": 1,
+  "before_edit": {
+   "read": 8,
+   "search": 3
+  },
+  "calls": 35,
+  "difficulty": "medium",
+  "elapsed_ms": 495000,
+  "first_edit_ms": 165000,
+  "item": "T915",
+  "kind": "do",
+  "outcome": "landed",
+  "program": "claude",
+  "started": true,
+  "v": 2
+ },
+ {
+  "arms": {
+   "map": "off",
+   "seed": "off"
+  },
+  "attempt": 1,
+  "before_edit": {
+   "read": 5,
+   "search": 4
+  },
+  "calls": 36,
+  "difficulty": "easy",
+  "elapsed_ms": 226800,
+  "first_edit_ms": 75600,
+  "item": "T916",
+  "kind": "do",
+  "outcome": "landed",
+  "program": "claude",
+  "started": true,
+  "v": 2
+ },
+ {
+  "arms": {
+   "map": "off",
+   "seed": "off"
+  },
+  "attempt": 1,
+  "before_edit": {
+   "read": 6,
+   "search": 5
+  },
+  "calls": 37,
+  "difficulty": "medium",
+  "elapsed_ms": 684000,
+  "first_edit_ms": 228000,
+  "item": "T917",
+  "kind": "do",
+  "outcome": "landed",
+  "program": "claude",
+  "started": true,
+  "v": 2
+ },
+ {
+  "arms": {
+   "map": "off",
+   "seed": "off"
+  },
+  "attempt": 1,
+  "before_edit": {
+   "read": 7,
+   "search": 3
+  },
+  "calls": 38,
+  "difficulty": "hard",
+  "elapsed_ms": 1016997,
+  "first_edit_ms": 338999,
+  "item": "T918",
+  "kind": "do",
+  "outcome": "landed",
+  "program": "claude",
+  "started": true,
+  "v": 2
+ },
+ {
+  "arms": {
+   "map": "off",
+   "seed": "off"
+  },
+  "attempt": 1,
+  "before_edit": {
+   "read": 8,
+   "search": 4
+  },
+  "calls": 39,
+  "difficulty": "easy",
+  "elapsed_ms": 250200,
+  "first_edit_ms": 83400,
+  "item": "T919",
+  "kind": "do",
+  "outcome": "landed",
+  "program": "claude",
+  "started": true,
+  "v": 2
+ },
+ {
+  "arms": {
+   "map": "off",
+   "seed": "off"
+  },
+  "attempt": 1,
+  "before_edit": {
+   "read": 5,
+   "search": 5
+  },
+  "calls": 40,
+  "difficulty": "medium",
+  "elapsed_ms": 450000,
+  "first_edit_ms": 150000,
+  "item": "T920",
+  "kind": "do",
+  "outcome": "landed",
+  "program": "claude",
+  "started": true,
+  "v": 2
+ }
+]
