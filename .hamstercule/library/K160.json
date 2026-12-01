@@ -1,0 +1,28 @@
+{
+ "id": "K160",
+ "kind": "finding",
+ "title": "Loop 4 ab-final: test",
+ "summary": "Answer to T143. **What ran.** The test from the T128 blueprint, adapted from T120/files/run.sh and T124/files/run.sh. It ran as one heavy job on pve2-cpu (job J13b5e9d2f6e1, Python 3.12.3, 20 cores), with `ham compute run --heavy --output .hamstercule/board/T143/files/out --out . -- bash .hamstercule/board/T143/files/run.sh`. One small follow-up job (J467fe03ad07c, pve2-cpu, `files/run2.sh` → `files/frozen17.py`) checked the \"whichever is first\" clause. Inputs in `files/`: - `repo.bundle`: `git bundle create … HEAD` at **e4ef1ce0** (= `ham/main`, T140 landed). The job cloned it, so git history",
+ "tags": [
+  "answer"
+ ],
+ "links": [
+  "T143"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796168890,
+ "status": "open",
+ "chars": 14309,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T143.do",
+  "commit": "e4ef1ce0a82f1c576e896fa7bec6fd1ca084bb55"
+ },
+ "attachments": []
+}

@@ -1,0 +1,26 @@
+{
+ "id": "T136",
+ "title": "The A/B window ends when the loop-4 ab-final test task opens, and every block is then final",
+ "body": "Context: hamstercule/metrics.py now carries `AMEND` (pinned `AMEND_DIGEST`) and a `mask()` that hides interim A/B estimates, from the previous build in this track. Read `AMEND['final_at']` and `AMEND['window_end']`. They say that the window ends at the first `task_open` event of the loop-4 `ab-final` test task, and that a block is final either by count or at that point. This task implements the second clause. Today `ab_block` only knows the count rule: `status = 'final' if n >= 16 and every cell >= 3`. Do not change `AMEND` or `PREREG`, because their digests are pinned.\n\nWhat to build, in hamstercule/metrics.py:\n1. `AB_FINAL_TEST = {'n': 4, 'track': 'ab-final', 'stage': 'test'}`, and `window_end(ws, ev) -> int | None`. It returns the index in `ev` of the first `task_open` event whose item (`str(task).split('.')[0]`) has a board descriptor with `(board.descriptor(ws, item) or {}).get('loop') == AB_FINAL_TEST`, or None. Look up each descriptor once only. hamstercule/loop.py `tag()` writes this `loop` dict onto loop tasks. The test task is posted with kind research, and its task_open event names `Txxx.do`.\n2. In `agents()`: record each `do` item's first task_open index (the `opened_items` loop already finds it). An item whose first task_open index is greater than `window_end` is out of the window. Its runs are excluded from units with the new reason `after window`, appended at the END of `EXCLUDE_REASONS`, so that the existing `excluded:` line assertions, which match its prefix, still hold. It is also left out of the SRM `opened` and `not settled` counts.\n3. `ab_block(..., window_ended=False)`. `status` is `final` when the count rule holds or `window_ended` is true. A new key `final_by` holds `count` (the count rule holds; count wins if both hold), `window end`, or None while interim. `agents()` passes `window_ended=window_end(ws, ev) is not None` to the per-program blocks. The pooled block's `masked` is lifted in `mask()` only once the window has ended. Store `window_ended` in the returned agents dict (`a['ab_window_ended']`) so that `mask()` can read it.\n4. Text: the status line of a final per-program block names the clause: `status: final by count (...)` or `status: final by window end (...)`. Keep the rest of the line as the previous build wrote it. The pooled block's status line stays `exploratory`.\n\nTests in tests/test_metrics.py: build events with the existing `Arms.run_` helper. Write a board descriptor `{'id': 'T300', 'kind': 'research', 'title': 'Loop 4 ab-final: test', 'loop': {'n': 4, 'track': 'ab-final', 'stage': 'test'}}` and a `task_open` for `T300.do`.\n(a) With the 10 settled units of the `ev_for(5)` pattern in `test_effects_need_five_a_side_and_the_p_value_is_fixed` (seed 5 on / 5 off), all opened before T300's task_open, the block is `final` with `final_by == 'window end'`. In `metrics.text(metrics.compute(ws))` the seed first_edit_ms line shows a `ratio` and is not masked, and the pooled block is unmasked.\n(b) A unit whose item first opened after T300's task_open is counted under `after window`, is not among `units`, and is not in SRM `opened` or `not settled`.\n(c) Without T300, the same 10 units are `interim` and masked.\n(d) A descriptor with `loop` `{'n': 3, 'track': 'ab-final', 'stage': 'test'}` or stage `research` does not end the window.\nPREREG_DIGEST and AMEND_DIGEST pins still pass unchanged. Run the suite through `ham compute run -- python3 tests/run.py -j 16`.",
+ "kind": "do",
+ "check": "tests",
+ "deps": [
+  "T135"
+ ],
+ "posted_by": "hub",
+ "posted": 1796166788,
+ "scope": [
+  "hamstercule/metrics.py",
+  "tests/test_metrics.py"
+ ],
+ "difficulty": "medium",
+ "behaviours": [
+  "Once the loop-4 ab-final test task has opened, every per-program A/B block in ham metrics reads 'status: final by window end' (or 'by count') and shows its estimates.",
+  "Do items first opened after that test task are listed as 'after window' and are left out of the units and the SRM counts."
+ ],
+ "loop": {
+  "n": 4,
+  "track": "ab-final",
+  "stage": "build"
+ }
+}

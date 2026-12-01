@@ -1,0 +1,822 @@
+{
+ "checks": {
+  "agy_final": true,
+  "agy_unmasked_in_compute": true,
+  "amend_digest_pinned": true,
+  "claude_final": true,
+  "claude_unmasked_in_compute": true,
+  "prereg_digest": true,
+  "step4_all_n_too_small": false,
+  "t118_out_of_srm": true
+ },
+ "count_first": {
+  "claude": {
+   "cells": {
+    "seed_off/map_off": 6,
+    "seed_off/map_on": 3,
+    "seed_on/map_off": 4,
+    "seed_on/map_on": 4
+   },
+   "index": 2923,
+   "later_units": [
+    "T138",
+    "T139",
+    "T140"
+   ],
+   "n": 17,
+   "task": "T137"
+  }
+ },
+ "metrics": {},
+ "passed_checks": false,
+ "periods": {
+  "agy/after": {
+   "cells": {
+    "seed_off/map_off": 0,
+    "seed_off/map_on": 0,
+    "seed_on/map_off": 0,
+    "seed_on/map_on": 0
+   },
+   "map": {
+    "n_off": 0,
+    "n_on": 0,
+    "why": "n too small"
+   },
+   "n": 0,
+   "seed": {
+    "n_off": 0,
+    "n_on": 0,
+    "why": "n too small"
+   }
+  },
+  "agy/before": {
+   "cells": {
+    "seed_off/map_off": 2,
+    "seed_off/map_on": 4,
+    "seed_on/map_off": 2,
+    "seed_on/map_on": 1
+   },
+   "map": {
+    "n_off": 4,
+    "n_on": 4,
+    "why": "n too small"
+   },
+   "n": 9,
+   "seed": {
+    "n_off": 5,
+    "n_on": 3,
+    "why": "n too small"
+   }
+  },
+  "claude/after": {
+   "cells": {
+    "seed_off/map_off": 3,
+    "seed_off/map_on": 2,
+    "seed_on/map_off": 3,
+    "seed_on/map_on": 3
+   },
+   "map": {
+    "ci": [
+     0.4199,
+     1.6038
+    ],
+    "dropped": [
+     "hard"
+    ],
+    "est": -0.2076,
+    "exact": true,
+    "n_off": 5,
+    "n_on": 5,
+    "p": 0.5524,
+    "ratio": 0.8125,
+    "relabellings": 105
+   },
+   "n": 11,
+   "seed": {
+    "ci": [
+     0.3833,
+     1.435
+    ],
+    "dropped": [
+     "hard"
+    ],
+    "est": -0.2789,
+    "exact": true,
+    "n_off": 5,
+    "n_on": 5,
+    "p": 0.419,
+    "ratio": 0.7566,
+    "relabellings": 105
+   }
+  },
+  "claude/before": {
+   "cells": {
+    "seed_off/map_off": 4,
+    "seed_off/map_on": 1,
+    "seed_on/map_off": 2,
+    "seed_on/map_on": 2
+   },
+   "map": {
+    "n_off": 6,
+    "n_on": 3,
+    "why": "n too small"
+   },
+   "n": 9,
+   "seed": {
+    "n_off": 5,
+    "n_on": 4,
+    "why": "n too small"
+   }
+  }
+ },
+ "programs": {
+  "agy": {
+   "cells": {
+    "seed_off/map_off": 2,
+    "seed_off/map_on": 4,
+    "seed_on/map_off": 2,
+    "seed_on/map_on": 1,
+    "unknown": 0
+   },
+   "effects": {
+    "map": {
+     "before_read": {
+      "n_off": 4,
+      "n_on": 4,
+      "why": "n too small"
+     },
+     "before_search": {
+      "n_off": 4,
+      "n_on": 4,
+      "why": "n too small"
+     },
+     "calls": {
+      "n_off": 4,
+      "n_on": 4,
+      "why": "n too small"
+     },
+     "elapsed_ms": {
+      "n_off": 4,
+      "n_on": 4,
+      "why": "n too small"
+     },
+     "first_edit_ms": {
+      "n_off": 4,
+      "n_on": 4,
+      "why": "n too small"
+     }
+    },
+    "seed": {
+     "before_read": {
+      "n_off": 5,
+      "n_on": 3,
+      "why": "n too small"
+     },
+     "before_search": {
+      "n_off": 5,
+      "n_on": 3,
+      "why": "n too small"
+     },
+     "calls": {
+      "n_off": 5,
+      "n_on": 3,
+      "why": "n too small"
+     },
+     "elapsed_ms": {
+      "n_off": 5,
+      "n_on": 3,
+      "why": "n too small"
+     },
+     "first_edit_ms": {
+      "n_off": 5,
+      "n_on": 3,
+      "why": "n too small"
+     }
+    }
+   },
+   "excluded": {
+    "after window": 0,
+    "arms unknown": 0,
+    "attempt > 1": 1,
+    "duplicate": 0,
+    "never started": 0,
+    "not handed in": 1,
+    "pending": 0
+   },
+   "final_by": "window end",
+   "guardrail": {
+    "map": {
+     "off": {
+      "n": 4,
+      "rate": 0.0,
+      "sent_back": 0
+     },
+     "ok": true,
+     "on": {
+      "n": 5,
+      "rate": 0.0,
+      "sent_back": 0
+     }
+    },
+    "seed": {
+     "off": {
+      "n": 6,
+      "rate": 0.0,
+      "sent_back": 0
+     },
+     "ok": true,
+     "on": {
+      "n": 3,
+      "rate": 0.0,
+      "sent_back": 0
+     }
+    }
+   },
+   "n": 9,
+   "sensitivity": {
+    "effects": {
+     "map": {
+      "before_read": {
+       "n_off": 4,
+       "n_on": 4,
+       "why": "n too small"
+      },
+      "before_search": {
+       "n_off": 4,
+       "n_on": 4,
+       "why": "n too small"
+      },
+      "calls": {
+       "n_off": 4,
+       "n_on": 4,
+       "why": "n too small"
+      },
+      "elapsed_ms": {
+       "n_off": 4,
+       "n_on": 4,
+       "why": "n too small"
+      },
+      "first_edit_ms": {
+       "n_off": 4,
+       "n_on": 4,
+       "why": "n too small"
+      }
+     },
+     "seed": {
+      "before_read": {
+       "n_off": 5,
+       "n_on": 3,
+       "why": "n too small"
+      },
+      "before_search": {
+       "n_off": 5,
+       "n_on": 3,
+       "why": "n too small"
+      },
+      "calls": {
+       "n_off": 5,
+       "n_on": 3,
+       "why": "n too small"
+      },
+      "elapsed_ms": {
+       "n_off": 5,
+       "n_on": 3,
+       "why": "n too small"
+      },
+      "first_edit_ms": {
+       "n_off": 5,
+       "n_on": 3,
+       "why": "n too small"
+      }
+     }
+    },
+    "label": "sensitivity (AMEND)",
+    "periods": {
+     "after": 0,
+     "before": 9,
+     "unknown": 0
+    },
+    "verdict": {
+     "map": "n too small",
+     "seed": "n too small"
+    }
+   },
+   "srm": {
+    "flag": false,
+    "not_settled": {
+     "seed_off/map_off": 0,
+     "seed_off/map_on": 0,
+     "seed_on/map_off": 0,
+     "seed_on/map_on": 0
+    },
+    "not_settled_p": null,
+    "opened": {
+     "seed_off/map_off": 9,
+     "seed_off/map_on": 7,
+     "seed_on/map_off": 7,
+     "seed_on/map_on": 6
+    },
+    "opened_p": 0.9138302285305785,
+    "units": {
+     "seed_off/map_off": 2,
+     "seed_off/map_on": 4,
+     "seed_on/map_off": 2,
+     "seed_on/map_on": 1
+    },
+    "units_p": 0.6539306640625
+   },
+   "status": "final",
+   "units": [
+    "T093",
+    "T101",
+    "T102",
+    "T103",
+    "T105",
+    "T108",
+    "T109",
+    "T110",
+    "T115"
+   ],
+   "verdict": {
+    "map": "n too small",
+    "seed": "n too small"
+   }
+  },
+  "claude": {
+   "cells": {
+    "seed_off/map_off": 7,
+    "seed_off/map_on": 3,
+    "seed_on/map_off": 5,
+    "seed_on/map_on": 5,
+    "unknown": 0
+   },
+   "effects": {
+    "map": {
+     "before_read": {
+      "ci": [
+       0.6997,
+       1.5264
+      ],
+      "dropped": [],
+      "est": 0.0229,
+      "exact": true,
+      "n_off": 12,
+      "n_on": 8,
+      "p": 0.9288,
+      "ratio": 1.0232,
+      "relabellings": 18480
+     },
+     "before_search": {
+      "ci": [
+       0.6959,
+       1.7115
+      ],
+      "dropped": [],
+      "est": 0.0974,
+      "exact": true,
+      "n_off": 12,
+      "n_on": 8,
+      "p": 0.7176,
+      "ratio": 1.1023,
+      "relabellings": 18480
+     },
+     "calls": {
+      "ci": [
+       0.7597,
+       1.5608
+      ],
+      "dropped": [],
+      "est": 0.0852,
+      "exact": true,
+      "n_off": 12,
+      "n_on": 8,
+      "p": 0.6914,
+      "ratio": 1.0889,
+      "relabellings": 18480
+     },
+     "elapsed_ms": {
+      "ci": [
+       1.0823,
+       3.124
+      ],
+      "dropped": [],
+      "est": 0.6191,
+      "exact": true,
+      "n_off": 12,
+      "n_on": 8,
+      "p": 0.0657,
+      "ratio": 1.8573,
+      "relabellings": 18480
+     },
+     "first_edit_ms": {
+      "ci": [
+       0.8455,
+       2.2983
+      ],
+      "dropped": [],
+      "est": 0.3321,
+      "exact": true,
+      "n_off": 12,
+      "n_on": 8,
+      "p": 0.2789,
+      "ratio": 1.394,
+      "relabellings": 18480
+     }
+    },
+    "seed": {
+     "before_read": {
+      "ci": [
+       0.6963,
+       1.5497
+      ],
+      "dropped": [],
+      "est": 0.0381,
+      "exact": false,
+      "n_off": 10,
+      "n_on": 10,
+      "p": 0.8767,
+      "ratio": 1.0388,
+      "relabellings": 10001
+     },
+     "before_search": {
+      "ci": [
+       0.6865,
+       1.6551
+      ],
+      "dropped": [],
+      "est": 0.0639,
+      "exact": false,
+      "n_off": 10,
+      "n_on": 10,
+      "p": 0.8128,
+      "ratio": 1.066,
+      "relabellings": 10001
+     },
+     "calls": {
+      "ci": [
+       0.6486,
+       1.2802
+      ],
+      "dropped": [],
+      "est": -0.093,
+      "exact": false,
+      "n_off": 10,
+      "n_on": 10,
+      "p": 0.6569,
+      "ratio": 0.9112,
+      "relabellings": 10001
+     },
+     "elapsed_ms": {
+      "ci": [
+       0.6332,
+       1.9021
+      ],
+      "dropped": [],
+      "est": 0.083,
+      "exact": false,
+      "n_off": 10,
+      "n_on": 10,
+      "p": 0.8291,
+      "ratio": 1.0865,
+      "relabellings": 10001
+     },
+     "first_edit_ms": {
+      "ci": [
+       0.6833,
+       1.895
+      ],
+      "dropped": [],
+      "est": 0.1392,
+      "exact": false,
+      "n_off": 10,
+      "n_on": 10,
+      "p": 0.6603,
+      "ratio": 1.1494,
+      "relabellings": 10001
+     }
+    }
+   },
+   "excluded": {
+    "after window": 0,
+    "arms unknown": 1,
+    "attempt > 1": 0,
+    "duplicate": 0,
+    "never started": 0,
+    "not handed in": 1,
+    "pending": 0
+   },
+   "final_by": "count",
+   "guardrail": {
+    "map": {
+     "off": {
+      "n": 12,
+      "rate": 0.083,
+      "sent_back": 1
+     },
+     "ok": true,
+     "on": {
+      "n": 8,
+      "rate": 0.0,
+      "sent_back": 0
+     }
+    },
+    "seed": {
+     "off": {
+      "n": 10,
+      "rate": 0.1,
+      "sent_back": 1
+     },
+     "ok": true,
+     "on": {
+      "n": 10,
+      "rate": 0.0,
+      "sent_back": 0
+     }
+    }
+   },
+   "n": 20,
+   "sensitivity": {
+    "effects": {
+     "map": {
+      "before_read": {
+       "ci": [
+        0.6263,
+        1.5716
+       ],
+       "dropped": [
+        "after/hard"
+       ],
+       "est": 0.0121,
+       "exact": true,
+       "n_off": 11,
+       "n_on": 8,
+       "p": 0.9679,
+       "ratio": 1.0122,
+       "relabellings": 2520
+      },
+      "before_search": {
+       "ci": [
+        0.6496,
+        1.8015
+       ],
+       "dropped": [
+        "after/hard"
+       ],
+       "est": 0.1086,
+       "exact": true,
+       "n_off": 11,
+       "n_on": 8,
+       "p": 0.7187,
+       "ratio": 1.1147,
+       "relabellings": 2520
+      },
+      "calls": {
+       "ci": [
+        0.7977,
+        1.4247
+       ],
+       "dropped": [
+        "after/hard"
+       ],
+       "est": 0.074,
+       "exact": true,
+       "n_off": 11,
+       "n_on": 8,
+       "p": 0.6623,
+       "ratio": 1.0768,
+       "relabellings": 2520
+      },
+      "elapsed_ms": {
+       "ci": [
+        1.094,
+        2.8006
+       ],
+       "dropped": [
+        "after/hard"
+       ],
+       "est": 0.5498,
+       "exact": true,
+       "n_off": 11,
+       "n_on": 8,
+       "p": 0.0591,
+       "ratio": 1.733,
+       "relabellings": 2520
+      },
+      "first_edit_ms": {
+       "ci": [
+        0.8873,
+        2.5103
+       ],
+       "dropped": [
+        "after/hard"
+       ],
+       "est": 0.4204,
+       "exact": true,
+       "n_off": 11,
+       "n_on": 8,
+       "p": 0.1893,
+       "ratio": 1.5225,
+       "relabellings": 2520
+      }
+     },
+     "seed": {
+      "before_read": {
+       "ci": [
+        0.6408,
+        1.5448
+       ],
+       "dropped": [
+        "after/hard"
+       ],
+       "est": 0.0149,
+       "exact": true,
+       "n_off": 10,
+       "n_on": 9,
+       "p": 0.9534,
+       "ratio": 1.015,
+       "relabellings": 3780
+      },
+      "before_search": {
+       "ci": [
+        0.653,
+        1.775
+       ],
+       "dropped": [
+        "after/hard"
+       ],
+       "est": 0.0938,
+       "exact": true,
+       "n_off": 10,
+       "n_on": 9,
+       "p": 0.7841,
+       "ratio": 1.0983,
+       "relabellings": 3780
+      },
+      "calls": {
+       "ci": [
+        0.7276,
+        1.2486
+       ],
+       "dropped": [
+        "after/hard"
+       ],
+       "est": -0.038,
+       "exact": true,
+       "n_off": 10,
+       "n_on": 9,
+       "p": 0.8032,
+       "ratio": 0.9627,
+       "relabellings": 3780
+      },
+      "elapsed_ms": {
+       "ci": [
+        0.7706,
+        2.137
+       ],
+       "dropped": [
+        "after/hard"
+       ],
+       "est": 0.2394,
+       "exact": true,
+       "n_off": 10,
+       "n_on": 9,
+       "p": 0.4844,
+       "ratio": 1.2705,
+       "relabellings": 3780
+      },
+      "first_edit_ms": {
+       "ci": [
+        0.6371,
+        1.8762
+       ],
+       "dropped": [
+        "after/hard"
+       ],
+       "est": 0.1092,
+       "exact": true,
+       "n_off": 10,
+       "n_on": 9,
+       "p": 0.7368,
+       "ratio": 1.1154,
+       "relabellings": 3780
+      }
+     }
+    },
+    "label": "sensitivity (AMEND)",
+    "periods": {
+     "after": 11,
+     "before": 9,
+     "unknown": 0
+    },
+    "verdict": {
+     "map": "not shown",
+     "seed": "not shown"
+    }
+   },
+   "srm": {
+    "flag": false,
+    "not_settled": {
+     "seed_off/map_off": 0,
+     "seed_off/map_on": 0,
+     "seed_on/map_off": 0,
+     "seed_on/map_on": 0
+    },
+    "not_settled_p": null,
+    "opened": {
+     "seed_off/map_off": 9,
+     "seed_off/map_on": 7,
+     "seed_on/map_off": 7,
+     "seed_on/map_on": 6
+    },
+    "opened_p": 0.9138302285305785,
+    "units": {
+     "seed_off/map_off": 7,
+     "seed_off/map_on": 3,
+     "seed_on/map_off": 5,
+     "seed_on/map_on": 5
+    },
+    "units_p": 0.6907988546590786
+   },
+   "status": "final",
+   "units": [
+    "T092",
+    "T095",
+    "T106",
+    "T107",
+    "T111",
+    "T113",
+    "T114",
+    "T116",
+    "T119",
+    "T130",
+    "T131",
+    "T132",
+    "T133",
+    "T134",
+    "T135",
+    "T136",
+    "T137",
+    "T138",
+    "T139",
+    "T140"
+   ],
+   "verdict": {
+    "map": "not shown",
+    "seed": "not shown"
+   }
+  }
+ },
+ "step4": {
+  "amend_completed_index": 2785,
+  "max_side": {
+   "agy/map": [
+    4,
+    4
+   ],
+   "agy/seed": [
+    3,
+    5
+   ],
+   "claude/map": [
+    4,
+    6
+   ],
+   "claude/seed": [
+    5,
+    6
+   ],
+   "codex/map": [
+    0,
+    0
+   ],
+   "codex/seed": [
+    0,
+    0
+   ]
+  },
+  "not_n_too_small": [
+   [
+    2775,
+    "claude",
+    "seed",
+    "ratio 1.6717 (90% CI 0.7818-3.2344) p=0.2583 on n=5 off n=6"
+   ],
+   [
+    2785,
+    "claude",
+    "seed",
+    "ratio 1.7668 (90% CI 0.8600-3.3508) p=0.2111 on n=5 off n=7"
+   ]
+  ],
+  "prefixes": 42
+ },
+ "window_end": {
+  "event": {
+   "cap": "research",
+   "event": "task_open",
+   "t": 1796168508,
+   "task": "T143.do"
+  },
+  "index": 2999
+ }
+}

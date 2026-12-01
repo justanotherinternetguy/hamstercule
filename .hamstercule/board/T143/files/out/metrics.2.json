@@ -1,0 +1,5620 @@
+{
+ "leases": {
+  "granted": 271,
+  "expired": 7,
+  "of_which_silent_node": 7,
+  "of_which_stalled": 0,
+  "expiry_rate": 0.026
+ },
+ "board": {
+  "posted": 143,
+  "completed": 124,
+  "waiting_for_a_person": 0,
+  "sent_back_by_the_hub": {
+   "conflict": 3,
+   "check": 5,
+   "other": 1
+  },
+  "rework_rate": 0.068,
+  "duplicate_work": 0,
+  "agents_told": {
+   "of_a_change_landed_on_their_files": 10,
+   "of_another_agent_changing_their_files": 7,
+   "of_two_waiting_changes_that_conflict": 0,
+   "changes_outside_their_declared_scope": 14
+  },
+  "by_difficulty": {
+   "easy": {
+    "tasks": 25,
+    "completed": 23,
+    "attempts": 26,
+    "hot": 0,
+    "attempts_per_completed": 1.043
+   },
+   "hard": {
+    "tasks": 18,
+    "completed": 16,
+    "attempts": 23,
+    "hot": 0,
+    "attempts_per_completed": 1.312
+   },
+   "medium": {
+    "tasks": 39,
+    "completed": 35,
+    "attempts": 44,
+    "hot": 0,
+    "attempts_per_completed": 1.086
+   },
+   "unlabelled": {
+    "tasks": 34,
+    "completed": 31,
+    "attempts": 38,
+    "hot": 0,
+    "attempts_per_completed": 1.065
+   }
+  },
+  "checks_flagged_as_wrong": 1,
+  "proposals": {
+   "replaced_by_a_later_one": 4,
+   "not_added_as_duplicates": 0,
+   "deferred": 0
+  },
+  "scouts": {
+   "after_completed_work": 0,
+   "on_the_timer": 0
+  }
+ },
+ "proposers": {
+  "drewshulman63@gmail.com": {
+   "made": 2,
+   "settled": 2,
+   "claimed": 1,
+   "landed": 1,
+   "reverted": 0,
+   "accepted": 1,
+   "rate": 0.5,
+   "factor": 1.0,
+   "quota": {
+    "per_day": 6,
+    "open_at_once": 8
+   }
+  },
+  "justanotherinternetguy@github": {
+   "made": 26,
+   "settled": 26,
+   "claimed": 21,
+   "landed": 21,
+   "reverted": 0,
+   "accepted": 21,
+   "rate": 0.808,
+   "factor": 1.615,
+   "quota": {
+    "per_day": 10,
+    "open_at_once": 13
+   }
+  },
+  "wintersnowman140@gmail.com": {
+   "made": 2,
+   "settled": 2,
+   "claimed": 2,
+   "landed": 2,
+   "reverted": 0,
+   "accepted": 2,
+   "rate": 1.0,
+   "factor": 1.0,
+   "quota": {
+    "per_day": 6,
+    "open_at_once": 8
+   }
+  }
+ },
+ "rounds": {
+  "attempts": 0,
+  "accepted": 0,
+  "champions": 0,
+  "drafts_verified": 0,
+  "drafts_where_verifiers_disagreed": 0,
+  "verifier_disagreement_rate": null,
+  "method_families": 0,
+  "method_families_per_round": {},
+  "attempts_repeating_an_earlier_approach": 0,
+  "repeat_rate": null,
+  "started_away_from_the_champion": 0,
+  "champions_that_started_away": 0,
+  "share_of_champions_that_started_away": null
+ },
+ "ledger": {
+  "entries": 0,
+  "superseded": 0,
+  "by_how_known": {},
+  "verified_as_a_self_check": 0,
+  "self_check_share": null
+ },
+ "owners": {
+  "drewshulman63@gmail.com": {
+   "tasks_landed": 15,
+   "tasks_handed_in": 16
+  },
+  "justanotherinternetguy@github": {
+   "tasks_landed": 106,
+   "messages": 8,
+   "tasks_handed_in": 114
+  },
+  "wintersnowman140@gmail.com": {
+   "tasks_landed": 11,
+   "tasks_handed_in": 11
+  }
+ },
+ "agents": {
+  "runs": [
+   {
+    "v": 2,
+    "task": "T084.do",
+    "node": "claude-laptop-3dcff640",
+    "program": "claude",
+    "run": "dd4ab0176258",
+    "ended": true,
+    "elapsed_ms": 382377,
+    "calls": 32,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 7,
+     "search": 7,
+     "edit": 3,
+     "run": 1,
+     "other": 0,
+     "unknown": 0,
+     "mixed": 14
+    },
+    "contains": {
+     "read": 16,
+     "search": 17,
+     "edit": 12,
+     "run": 4
+    },
+    "first_edit_attempt_ms": 82899,
+    "first_edit_ms": 83400,
+    "before_edit": {
+     "calls": 13,
+     "read": 7,
+     "search": 10,
+     "run": 0
+    },
+    "item": "T084",
+    "leased_t": 1796152635,
+    "started": true,
+    "difficulty": "medium",
+    "attempt": 1,
+    "kind": "do",
+    "seq": 7,
+    "arms": {
+     "seed": "on",
+     "map": "unknown"
+    },
+    "outcome": "landed",
+    "after_window": false
+   },
+   {
+    "v": 2,
+    "task": "T091.do",
+    "node": "claude-laptop-3dcff640",
+    "program": "claude",
+    "run": "28a03dcc3aa2",
+    "ended": true,
+    "elapsed_ms": 1289517,
+    "calls": 68,
+    "child": 0,
+    "failed": 1,
+    "kinds": {
+     "read": 22,
+     "search": 9,
+     "edit": 5,
+     "run": 0,
+     "other": 2,
+     "unknown": 2,
+     "mixed": 28
+    },
+    "contains": {
+     "read": 45,
+     "search": 34,
+     "edit": 11,
+     "run": 3
+    },
+    "first_edit_attempt_ms": null,
+    "first_edit_ms": null,
+    "before_edit": null,
+    "item": "T091",
+    "leased_t": 1796153530,
+    "started": true,
+    "difficulty": "unlabelled",
+    "attempt": 1,
+    "kind": "research",
+    "seq": 14,
+    "outcome": "landed"
+   },
+   {
+    "v": 2,
+    "task": "T094.do",
+    "node": "agy-laptop-d7271a4f",
+    "program": "agy",
+    "run": "40226c92a8be",
+    "ended": true,
+    "elapsed_ms": 3502,
+    "calls": 0,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 0,
+     "search": 0,
+     "edit": 0,
+     "run": 0,
+     "other": 0,
+     "unknown": 0,
+     "mixed": 0
+    },
+    "contains": {
+     "read": 0,
+     "search": 0,
+     "edit": 0,
+     "run": 0
+    },
+    "first_edit_attempt_ms": null,
+    "first_edit_ms": null,
+    "before_edit": null,
+    "item": "T094",
+    "leased_t": 1796154823,
+    "started": false,
+    "difficulty": "unlabelled",
+    "attempt": 1,
+    "kind": "feedback",
+    "seq": 1,
+    "outcome": "not_handed_in"
+   },
+   {
+    "v": 2,
+    "task": "T094.do",
+    "node": "codex-laptop-7104f128",
+    "program": "codex",
+    "run": "c2d9a65de404",
+    "ended": true,
+    "elapsed_ms": 3503,
+    "calls": 0,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 0,
+     "search": 0,
+     "edit": 0,
+     "run": 0,
+     "other": 0,
+     "unknown": 0,
+     "mixed": 0
+    },
+    "contains": {
+     "read": 0,
+     "search": 0,
+     "edit": 0,
+     "run": 0
+    },
+    "first_edit_attempt_ms": null,
+    "first_edit_ms": null,
+    "before_edit": null,
+    "item": "T094",
+    "leased_t": 1796154823,
+    "started": false,
+    "difficulty": "unlabelled",
+    "attempt": 1,
+    "kind": "feedback",
+    "seq": 1,
+    "outcome": "not_handed_in"
+   },
+   {
+    "v": 2,
+    "task": "T094.do",
+    "node": "claude-laptop-3dcff640",
+    "program": "claude",
+    "run": "9f21e1ff14af",
+    "ended": true,
+    "elapsed_ms": 236084,
+    "calls": 15,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 3,
+     "search": 1,
+     "edit": 1,
+     "run": 0,
+     "other": 1,
+     "unknown": 3,
+     "mixed": 6
+    },
+    "contains": {
+     "read": 8,
+     "search": 7,
+     "edit": 1,
+     "run": 2
+    },
+    "first_edit_attempt_ms": null,
+    "first_edit_ms": null,
+    "before_edit": null,
+    "item": "T094",
+    "leased_t": 1796154823,
+    "started": true,
+    "difficulty": "unlabelled",
+    "attempt": 1,
+    "kind": "feedback",
+    "seq": 4,
+    "outcome": "landed"
+   },
+   {
+    "v": 2,
+    "task": "T096.do",
+    "node": "claude-laptop-3dcff640",
+    "program": "claude",
+    "run": "cb65cc1b1c63",
+    "ended": true,
+    "elapsed_ms": 199096,
+    "calls": 19,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 7,
+     "search": 1,
+     "edit": 1,
+     "run": 0,
+     "other": 2,
+     "unknown": 0,
+     "mixed": 8
+    },
+    "contains": {
+     "read": 15,
+     "search": 9,
+     "edit": 1,
+     "run": 0
+    },
+    "first_edit_attempt_ms": null,
+    "first_edit_ms": null,
+    "before_edit": null,
+    "item": "T096",
+    "leased_t": 1796155098,
+    "started": true,
+    "difficulty": "unlabelled",
+    "attempt": 1,
+    "kind": "brainstorm",
+    "seq": 4,
+    "outcome": "landed"
+   },
+   {
+    "v": 2,
+    "task": "T098.do",
+    "node": "claude-laptop-3dcff640",
+    "program": "claude",
+    "run": "ecb817887265",
+    "ended": true,
+    "elapsed_ms": 362020,
+    "calls": 31,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 9,
+     "search": 5,
+     "edit": 3,
+     "run": 0,
+     "other": 3,
+     "unknown": 1,
+     "mixed": 10
+    },
+    "contains": {
+     "read": 18,
+     "search": 14,
+     "edit": 5,
+     "run": 0
+    },
+    "first_edit_attempt_ms": null,
+    "first_edit_ms": null,
+    "before_edit": null,
+    "item": "T098",
+    "leased_t": 1796155312,
+    "started": true,
+    "difficulty": "unlabelled",
+    "attempt": 1,
+    "kind": "research",
+    "seq": 5,
+    "outcome": "landed"
+   },
+   {
+    "v": 2,
+    "task": "T097.do",
+    "node": "claude-laptop-3dcff640",
+    "program": "claude",
+    "run": "b6205d86fe70",
+    "ended": true,
+    "elapsed_ms": 694892,
+    "calls": 110,
+    "child": 54,
+    "failed": 1,
+    "kinds": {
+     "read": 30,
+     "search": 6,
+     "edit": 9,
+     "run": 1,
+     "other": 31,
+     "unknown": 5,
+     "mixed": 28
+    },
+    "contains": {
+     "read": 54,
+     "search": 25,
+     "edit": 22,
+     "run": 8
+    },
+    "first_edit_attempt_ms": 188158,
+    "first_edit_ms": 202750,
+    "before_edit": {
+     "calls": 25,
+     "read": 16,
+     "search": 13,
+     "run": 4
+    },
+    "item": "T097",
+    "leased_t": 1796155312,
+    "started": true,
+    "difficulty": "unlabelled",
+    "attempt": 1,
+    "kind": "research",
+    "seq": 11,
+    "outcome": "landed"
+   },
+   {
+    "v": 2,
+    "task": "T100.do",
+    "node": "CrippledJevil-59c78958",
+    "program": "agy",
+    "run": "ae4e9df1b044",
+    "ended": true,
+    "elapsed_ms": 453747,
+    "calls": 38,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 28,
+     "search": 5,
+     "edit": 4,
+     "run": 0,
+     "other": 0,
+     "unknown": 1,
+     "mixed": 0
+    },
+    "contains": {
+     "read": 28,
+     "search": 5,
+     "edit": 4,
+     "run": 0
+    },
+    "first_edit_attempt_ms": null,
+    "first_edit_ms": null,
+    "before_edit": null,
+    "item": "T100",
+    "leased_t": 1796155680,
+    "started": true,
+    "difficulty": "unlabelled",
+    "attempt": 1,
+    "kind": "blueprint",
+    "seq": 7,
+    "outcome": "landed"
+   },
+   {
+    "v": 2,
+    "task": "T104.do",
+    "node": "claude-laptop-3dcff640",
+    "program": "claude",
+    "run": "0ac9a2c7fa83",
+    "ended": true,
+    "elapsed_ms": 415644,
+    "calls": 22,
+    "child": 0,
+    "failed": 1,
+    "kinds": {
+     "read": 6,
+     "search": 3,
+     "edit": 1,
+     "run": 0,
+     "other": 0,
+     "unknown": 0,
+     "mixed": 12
+    },
+    "contains": {
+     "read": 16,
+     "search": 15,
+     "edit": 2,
+     "run": 1
+    },
+    "first_edit_attempt_ms": null,
+    "first_edit_ms": null,
+    "before_edit": null,
+    "item": "T104",
+    "leased_t": 1796156013,
+    "started": true,
+    "difficulty": "unlabelled",
+    "attempt": 1,
+    "kind": "blueprint",
+    "seq": 4,
+    "outcome": "landed"
+   },
+   {
+    "v": 2,
+    "task": "T099.do",
+    "node": "CrippledJevil-fe6bf337",
+    "program": "claude",
+    "run": "8a6d6f6f4eac",
+    "ended": true,
+    "elapsed_ms": 1930122,
+    "calls": 105,
+    "child": 0,
+    "failed": 1,
+    "kinds": {
+     "read": 31,
+     "search": 17,
+     "edit": 16,
+     "run": 1,
+     "other": 8,
+     "unknown": 7,
+     "mixed": 25
+    },
+    "contains": {
+     "read": 52,
+     "search": 36,
+     "edit": 27,
+     "run": 5
+    },
+    "first_edit_attempt_ms": null,
+    "first_edit_ms": null,
+    "before_edit": null,
+    "item": "T099",
+    "leased_t": 1796155312,
+    "started": true,
+    "difficulty": "unlabelled",
+    "attempt": 1,
+    "kind": "research",
+    "seq": 19,
+    "outcome": "landed"
+   },
+   {
+    "v": 2,
+    "task": "T112.do",
+    "node": "CrippledJevil-59c78958",
+    "program": "agy",
+    "run": "34a6f5f3bc59",
+    "ended": true,
+    "elapsed_ms": 323220,
+    "calls": 30,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 24,
+     "search": 3,
+     "edit": 1,
+     "run": 0,
+     "other": 0,
+     "unknown": 0,
+     "mixed": 2
+    },
+    "contains": {
+     "read": 26,
+     "search": 5,
+     "edit": 1,
+     "run": 0
+    },
+    "first_edit_attempt_ms": null,
+    "first_edit_ms": null,
+    "before_edit": null,
+    "item": "T112",
+    "leased_t": 1796157248,
+    "started": true,
+    "difficulty": "unlabelled",
+    "attempt": 1,
+    "kind": "blueprint",
+    "seq": 5,
+    "outcome": "landed"
+   },
+   {
+    "v": 2,
+    "task": "T095.do",
+    "node": "codex-laptop-7104f128",
+    "program": "codex",
+    "run": "85b58407ac5a",
+    "ended": true,
+    "elapsed_ms": 4007,
+    "calls": 0,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 0,
+     "search": 0,
+     "edit": 0,
+     "run": 0,
+     "other": 0,
+     "unknown": 0,
+     "mixed": 0
+    },
+    "contains": {
+     "read": 0,
+     "search": 0,
+     "edit": 0,
+     "run": 0
+    },
+    "first_edit_attempt_ms": null,
+    "first_edit_ms": null,
+    "before_edit": null,
+    "item": "T095",
+    "leased_t": 1796157739,
+    "started": false,
+    "difficulty": "medium",
+    "attempt": 1,
+    "kind": "do",
+    "seq": 1,
+    "arms": {
+     "seed": "off",
+     "map": "off"
+    },
+    "outcome": "not_handed_in",
+    "after_window": false
+   },
+   {
+    "v": 2,
+    "task": "T101.do",
+    "node": "codex-laptop-7104f128",
+    "program": "codex",
+    "run": "e905eeefc015",
+    "ended": true,
+    "elapsed_ms": 4006,
+    "calls": 0,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 0,
+     "search": 0,
+     "edit": 0,
+     "run": 0,
+     "other": 0,
+     "unknown": 0,
+     "mixed": 0
+    },
+    "contains": {
+     "read": 0,
+     "search": 0,
+     "edit": 0,
+     "run": 0
+    },
+    "first_edit_attempt_ms": null,
+    "first_edit_ms": null,
+    "before_edit": null,
+    "item": "T101",
+    "leased_t": 1796157739,
+    "started": false,
+    "difficulty": "medium",
+    "attempt": 1,
+    "kind": "do",
+    "seq": 1,
+    "arms": {
+     "seed": "off",
+     "map": "on"
+    },
+    "outcome": "not_handed_in",
+    "after_window": false
+   },
+   {
+    "v": 2,
+    "task": "T105.do",
+    "node": "agy-laptop-d7271a4f",
+    "program": "agy",
+    "run": "ea7cb1a16515",
+    "ended": true,
+    "elapsed_ms": 265114,
+    "calls": 15,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 7,
+     "search": 0,
+     "edit": 7,
+     "run": 1,
+     "other": 0,
+     "unknown": 0,
+     "mixed": 0
+    },
+    "contains": {
+     "read": 7,
+     "search": 0,
+     "edit": 7,
+     "run": 1
+    },
+    "first_edit_attempt_ms": 137069,
+    "first_edit_ms": 138069,
+    "before_edit": {
+     "calls": 5,
+     "read": 5,
+     "search": 0,
+     "run": 0
+    },
+    "item": "T105",
+    "leased_t": 1796157739,
+    "started": true,
+    "difficulty": "medium",
+    "attempt": 1,
+    "kind": "do",
+    "seq": 4,
+    "arms": {
+     "seed": "off",
+     "map": "on"
+    },
+    "outcome": "landed",
+    "after_window": false
+   },
+   {
+    "v": 2,
+    "task": "T095.do",
+    "node": "claude-laptop-3dcff640",
+    "program": "claude",
+    "run": "1985bd45cf32",
+    "ended": true,
+    "elapsed_ms": 262760,
+    "calls": 20,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 3,
+     "search": 2,
+     "edit": 1,
+     "run": 3,
+     "other": 0,
+     "unknown": 0,
+     "mixed": 11
+    },
+    "contains": {
+     "read": 10,
+     "search": 8,
+     "edit": 8,
+     "run": 5
+    },
+    "first_edit_attempt_ms": 59693,
+    "first_edit_ms": 59693,
+    "before_edit": {
+     "calls": 6,
+     "read": 4,
+     "search": 4,
+     "run": 0
+    },
+    "item": "T095",
+    "leased_t": 1796157739,
+    "started": true,
+    "difficulty": "medium",
+    "attempt": 1,
+    "kind": "do",
+    "seq": 5,
+    "arms": {
+     "seed": "off",
+     "map": "off"
+    },
+    "outcome": "landed",
+    "after_window": false
+   },
+   {
+    "v": 2,
+    "task": "T114.do",
+    "node": "claude-laptop-3dcff640",
+    "program": "claude",
+    "run": "de5bf3424883",
+    "ended": true,
+    "elapsed_ms": 297938,
+    "calls": 37,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 8,
+     "search": 9,
+     "edit": 5,
+     "run": 3,
+     "other": 0,
+     "unknown": 0,
+     "mixed": 12
+    },
+    "contains": {
+     "read": 19,
+     "search": 20,
+     "edit": 7,
+     "run": 3
+    },
+    "first_edit_attempt_ms": 126138,
+    "first_edit_ms": 126639,
+    "before_edit": {
+     "calls": 20,
+     "read": 13,
+     "search": 15,
+     "run": 0
+    },
+    "item": "T114",
+    "leased_t": 1796157986,
+    "started": true,
+    "difficulty": "medium",
+    "attempt": 1,
+    "kind": "do",
+    "seq": 6,
+    "arms": {
+     "seed": "on",
+     "map": "off"
+    },
+    "outcome": "landed",
+    "after_window": false
+   },
+   {
+    "v": 2,
+    "task": "T092.do",
+    "node": "claude-laptop-3dcff640",
+    "program": "claude",
+    "run": "24eadc615c2e",
+    "ended": true,
+    "elapsed_ms": 4763884,
+    "calls": 59,
+    "child": 0,
+    "failed": 2,
+    "kinds": {
+     "read": 14,
+     "search": 4,
+     "edit": 3,
+     "run": 0,
+     "other": 7,
+     "unknown": 1,
+     "mixed": 30
+    },
+    "contains": {
+     "read": 37,
+     "search": 23,
+     "edit": 21,
+     "run": 9
+    },
+    "first_edit_attempt_ms": 225836,
+    "first_edit_ms": 226337,
+    "before_edit": {
+     "calls": 13,
+     "read": 10,
+     "search": 10,
+     "run": 0
+    },
+    "item": "T092",
+    "leased_t": 1796153530,
+    "started": true,
+    "difficulty": "hard",
+    "attempt": 1,
+    "kind": "do",
+    "seq": 17,
+    "arms": {
+     "seed": "on",
+     "map": "on"
+    },
+    "outcome": "landed",
+    "after_window": false
+   },
+   {
+    "v": 2,
+    "task": "T101.do",
+    "node": "agy-laptop-d7271a4f",
+    "program": "agy",
+    "run": "b40c4fd96dd5",
+    "ended": true,
+    "elapsed_ms": 617182,
+    "calls": 53,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 23,
+     "search": 7,
+     "edit": 7,
+     "run": 1,
+     "other": 9,
+     "unknown": 3,
+     "mixed": 3
+    },
+    "contains": {
+     "read": 26,
+     "search": 10,
+     "edit": 7,
+     "run": 1
+    },
+    "first_edit_attempt_ms": 448635,
+    "first_edit_ms": 449636,
+    "before_edit": {
+     "calls": 42,
+     "read": 23,
+     "search": 10,
+     "run": 0
+    },
+    "item": "T101",
+    "leased_t": 1796157739,
+    "started": true,
+    "difficulty": "medium",
+    "attempt": 1,
+    "kind": "do",
+    "seq": 10,
+    "arms": {
+     "seed": "off",
+     "map": "on"
+    },
+    "outcome": "landed",
+    "after_window": false
+   },
+   {
+    "v": 2,
+    "task": "T109.do",
+    "node": "CrippledJevil-59c78958",
+    "program": "agy",
+    "run": "7f69916831f3",
+    "ended": true,
+    "elapsed_ms": 736397,
+    "calls": 39,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 21,
+     "search": 2,
+     "edit": 10,
+     "run": 2,
+     "other": 1,
+     "unknown": 3,
+     "mixed": 0
+    },
+    "contains": {
+     "read": 21,
+     "search": 2,
+     "edit": 10,
+     "run": 2
+    },
+    "first_edit_attempt_ms": 306170,
+    "first_edit_ms": 306670,
+    "before_edit": {
+     "calls": 18,
+     "read": 13,
+     "search": 2,
+     "run": 0
+    },
+    "item": "T109",
+    "leased_t": 1796157739,
+    "started": true,
+    "difficulty": "hard",
+    "attempt": 1,
+    "kind": "do",
+    "seq": 11,
+    "arms": {
+     "seed": "off",
+     "map": "on"
+    },
+    "outcome": "landed",
+    "after_window": false
+   },
+   {
+    "v": 2,
+    "task": "T113.do",
+    "node": "CrippledJevil-fe6bf337",
+    "program": "claude",
+    "run": "096fee1f95d7",
+    "ended": true,
+    "elapsed_ms": 770196,
+    "calls": 46,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 10,
+     "search": 5,
+     "edit": 9,
+     "run": 1,
+     "other": 1,
+     "unknown": 1,
+     "mixed": 19
+    },
+    "contains": {
+     "read": 23,
+     "search": 19,
+     "edit": 18,
+     "run": 6
+    },
+    "first_edit_attempt_ms": 215768,
+    "first_edit_ms": 216769,
+    "before_edit": {
+     "calls": 14,
+     "read": 10,
+     "search": 9,
+     "run": 0
+    },
+    "item": "T113",
+    "leased_t": 1796157739,
+    "started": true,
+    "difficulty": "medium",
+    "attempt": 1,
+    "kind": "do",
+    "seq": 10,
+    "arms": {
+     "seed": "off",
+     "map": "on"
+    },
+    "outcome": "landed",
+    "after_window": false
+   },
+   {
+    "v": 2,
+    "task": "T107.do",
+    "node": "claude-laptop-3dcff640",
+    "program": "claude",
+    "run": "b1227856f4b6",
+    "ended": true,
+    "elapsed_ms": 206336,
+    "calls": 17,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 3,
+     "search": 1,
+     "edit": 0,
+     "run": 1,
+     "other": 2,
+     "unknown": 0,
+     "mixed": 10
+    },
+    "contains": {
+     "read": 9,
+     "search": 7,
+     "edit": 8,
+     "run": 4
+    },
+    "first_edit_attempt_ms": 15514,
+    "first_edit_ms": 16014,
+    "before_edit": {
+     "calls": 2,
+     "read": 2,
+     "search": 1,
+     "run": 0
+    },
+    "item": "T107",
+    "leased_t": 1796158398,
+    "started": true,
+    "difficulty": "easy",
+    "attempt": 1,
+    "kind": "do",
+    "seq": 4,
+    "arms": {
+     "seed": "off",
+     "map": "off"
+    },
+    "outcome": "landed",
+    "after_window": false
+   },
+   {
+    "v": 2,
+    "task": "T115.do",
+    "node": "agy-laptop-d7271a4f",
+    "program": "agy",
+    "run": "e055a791368c",
+    "ended": true,
+    "elapsed_ms": 427708,
+    "calls": 53,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 17,
+     "search": 21,
+     "edit": 11,
+     "run": 3,
+     "other": 1,
+     "unknown": 0,
+     "mixed": 0
+    },
+    "contains": {
+     "read": 17,
+     "search": 21,
+     "edit": 11,
+     "run": 3
+    },
+    "first_edit_attempt_ms": 199089,
+    "first_edit_ms": 200090,
+    "before_edit": {
+     "calls": 32,
+     "read": 15,
+     "search": 17,
+     "run": 0
+    },
+    "item": "T115",
+    "leased_t": 1796158452,
+    "started": true,
+    "difficulty": "easy",
+    "attempt": 1,
+    "kind": "do",
+    "seq": 8,
+    "arms": {
+     "seed": "off",
+     "map": "off"
+    },
+    "outcome": "landed",
+    "after_window": false
+   },
+   {
+    "v": 2,
+    "task": "T102.do",
+    "node": "claude-laptop-3dcff640",
+    "program": "claude",
+    "run": "4daf0fdb1943",
+    "ended": false,
+    "elapsed_ms": 60908,
+    "calls": 13,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 2,
+     "search": 4,
+     "edit": 1,
+     "run": 0,
+     "other": 0,
+     "unknown": 0,
+     "mixed": 6
+    },
+    "contains": {
+     "read": 8,
+     "search": 10,
+     "edit": 1,
+     "run": 0
+    },
+    "first_edit_attempt_ms": 58249,
+    "first_edit_ms": 58250,
+    "before_edit": {
+     "calls": 12,
+     "read": 8,
+     "search": 10,
+     "run": 0
+    },
+    "item": "T102",
+    "leased_t": 1796158942,
+    "started": true,
+    "difficulty": "easy",
+    "attempt": 1,
+    "kind": "do",
+    "seq": 1,
+    "arms": {
+     "seed": "on",
+     "map": "off"
+    },
+    "outcome": "not_handed_in",
+    "after_window": false
+   },
+   {
+    "v": 2,
+    "task": "T106.do",
+    "node": "agy-laptop-d7271a4f",
+    "program": "agy",
+    "run": "0e2b9ca93606",
+    "ended": false,
+    "elapsed_ms": 125007,
+    "calls": 9,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 6,
+     "search": 2,
+     "edit": 0,
+     "run": 0,
+     "other": 0,
+     "unknown": 0,
+     "mixed": 1
+    },
+    "contains": {
+     "read": 7,
+     "search": 3,
+     "edit": 0,
+     "run": 0
+    },
+    "first_edit_attempt_ms": null,
+    "first_edit_ms": null,
+    "before_edit": null,
+    "item": "T106",
+    "leased_t": 1796158887,
+    "started": true,
+    "difficulty": "medium",
+    "attempt": 1,
+    "kind": "do",
+    "seq": 2,
+    "arms": {
+     "seed": "on",
+     "map": "off"
+    },
+    "outcome": "not_handed_in",
+    "after_window": false
+   },
+   {
+    "v": 2,
+    "task": "T110.do",
+    "node": "CrippledJevil-59c78958",
+    "program": "agy",
+    "run": "fa4f2bac7d32",
+    "ended": true,
+    "elapsed_ms": 573787,
+    "calls": 23,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 12,
+     "search": 3,
+     "edit": 5,
+     "run": 1,
+     "other": 2,
+     "unknown": 0,
+     "mixed": 0
+    },
+    "contains": {
+     "read": 12,
+     "search": 3,
+     "edit": 5,
+     "run": 1
+    },
+    "first_edit_attempt_ms": 422744,
+    "first_edit_ms": 423744,
+    "before_edit": {
+     "calls": 12,
+     "read": 8,
+     "search": 3,
+     "run": 0
+    },
+    "item": "T110",
+    "leased_t": 1796158526,
+    "started": true,
+    "difficulty": "medium",
+    "attempt": 1,
+    "kind": "do",
+    "seq": 6,
+    "arms": {
+     "seed": "on",
+     "map": "off"
+    },
+    "outcome": "landed",
+    "after_window": false
+   },
+   {
+    "v": 2,
+    "task": "T117.do",
+    "node": "CrippledJevil-fe6bf337",
+    "program": "claude",
+    "run": "142694f43cd9",
+    "ended": true,
+    "elapsed_ms": 588668,
+    "calls": 40,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 8,
+     "search": 0,
+     "edit": 6,
+     "run": 0,
+     "other": 2,
+     "unknown": 1,
+     "mixed": 23
+    },
+    "contains": {
+     "read": 30,
+     "search": 20,
+     "edit": 13,
+     "run": 4
+    },
+    "first_edit_attempt_ms": 503696,
+    "first_edit_ms": 504196,
+    "before_edit": {
+     "calls": 33,
+     "read": 27,
+     "search": 18,
+     "run": 4
+    },
+    "item": "T117",
+    "leased_t": 1796158576,
+    "started": true,
+    "difficulty": "unlabelled",
+    "attempt": 1,
+    "kind": "research",
+    "seq": 10,
+    "outcome": "landed"
+   },
+   {
+    "v": 2,
+    "task": "T111.do",
+    "node": "CrippledJevil-fe6bf337",
+    "program": "claude",
+    "run": "8437da2347eb",
+    "ended": true,
+    "elapsed_ms": 359832,
+    "calls": 34,
+    "child": 0,
+    "failed": 1,
+    "kinds": {
+     "read": 7,
+     "search": 10,
+     "edit": 3,
+     "run": 2,
+     "other": 0,
+     "unknown": 1,
+     "mixed": 11
+    },
+    "contains": {
+     "read": 16,
+     "search": 19,
+     "edit": 8,
+     "run": 2
+    },
+    "first_edit_attempt_ms": 118606,
+    "first_edit_ms": 118607,
+    "before_edit": {
+     "calls": 17,
+     "read": 11,
+     "search": 12,
+     "run": 0
+    },
+    "item": "T111",
+    "leased_t": 1796159170,
+    "started": true,
+    "difficulty": "hard",
+    "attempt": 1,
+    "kind": "do",
+    "seq": 7,
+    "arms": {
+     "seed": "off",
+     "map": "off"
+    },
+    "outcome": "landed",
+    "after_window": false
+   },
+   {
+    "v": 2,
+    "task": "T120.do",
+    "node": "CrippledJevil-59c78958",
+    "program": "agy",
+    "run": "c2917faee5e6",
+    "ended": true,
+    "elapsed_ms": 557673,
+    "calls": 50,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 20,
+     "search": 8,
+     "edit": 9,
+     "run": 0,
+     "other": 6,
+     "unknown": 2,
+     "mixed": 5
+    },
+    "contains": {
+     "read": 22,
+     "search": 10,
+     "edit": 12,
+     "run": 3
+    },
+    "first_edit_attempt_ms": null,
+    "first_edit_ms": null,
+    "before_edit": null,
+    "item": "T120",
+    "leased_t": 1796159582,
+    "started": true,
+    "difficulty": "unlabelled",
+    "attempt": 1,
+    "kind": "research",
+    "seq": 10,
+    "outcome": "landed"
+   },
+   {
+    "v": 2,
+    "task": "T116.do",
+    "node": "CrippledJevil-fe6bf337",
+    "program": "claude",
+    "run": "f770d8d2bc96",
+    "ended": true,
+    "elapsed_ms": 259990,
+    "calls": 28,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 4,
+     "search": 4,
+     "edit": 1,
+     "run": 1,
+     "other": 0,
+     "unknown": 0,
+     "mixed": 18
+    },
+    "contains": {
+     "read": 18,
+     "search": 18,
+     "edit": 8,
+     "run": 3
+    },
+    "first_edit_attempt_ms": 94493,
+    "first_edit_ms": 94994,
+    "before_edit": {
+     "calls": 15,
+     "read": 13,
+     "search": 12,
+     "run": 0
+    },
+    "item": "T116",
+    "leased_t": 1796159907,
+    "started": true,
+    "difficulty": "easy",
+    "attempt": 1,
+    "kind": "do",
+    "seq": 5,
+    "arms": {
+     "seed": "on",
+     "map": "on"
+    },
+    "outcome": "landed",
+    "after_window": false
+   },
+   {
+    "v": 2,
+    "task": "T106.do",
+    "node": "CrippledJevil-fe6bf337",
+    "program": "claude",
+    "run": "14bf763059fa",
+    "ended": true,
+    "elapsed_ms": 191572,
+    "calls": 20,
+    "child": 0,
+    "failed": 1,
+    "kinds": {
+     "read": 5,
+     "search": 3,
+     "edit": 3,
+     "run": 0,
+     "other": 0,
+     "unknown": 0,
+     "mixed": 9
+    },
+    "contains": {
+     "read": 12,
+     "search": 9,
+     "edit": 8,
+     "run": 1
+    },
+    "first_edit_attempt_ms": 59747,
+    "first_edit_ms": 60248,
+    "before_edit": {
+     "calls": 7,
+     "read": 5,
+     "search": 4,
+     "run": 0
+    },
+    "item": "T106",
+    "leased_t": 1796158887,
+    "started": true,
+    "difficulty": "medium",
+    "attempt": 1,
+    "kind": "do",
+    "seq": 4,
+    "arms": {
+     "seed": "on",
+     "map": "off"
+    },
+    "outcome": "landed",
+    "after_window": false
+   },
+   {
+    "v": 2,
+    "task": "T102.do",
+    "node": "CrippledJevil-59c78958",
+    "program": "agy",
+    "run": "af33c1bb123d",
+    "ended": true,
+    "elapsed_ms": 410499,
+    "calls": 43,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 22,
+     "search": 13,
+     "edit": 5,
+     "run": 2,
+     "other": 1,
+     "unknown": 0,
+     "mixed": 0
+    },
+    "contains": {
+     "read": 22,
+     "search": 13,
+     "edit": 5,
+     "run": 2
+    },
+    "first_edit_attempt_ms": 231388,
+    "first_edit_ms": 231888,
+    "before_edit": {
+     "calls": 32,
+     "read": 21,
+     "search": 11,
+     "run": 0
+    },
+    "item": "T102",
+    "leased_t": 1796158942,
+    "started": true,
+    "difficulty": "easy",
+    "attempt": 1,
+    "kind": "do",
+    "seq": 6,
+    "arms": {
+     "seed": "on",
+     "map": "off"
+    },
+    "outcome": "landed",
+    "after_window": false
+   },
+   {
+    "v": 2,
+    "task": "T093.do",
+    "node": "agy-laptop-d7271a4f",
+    "program": "agy",
+    "run": "6830ed373cf5",
+    "ended": true,
+    "elapsed_ms": 202614,
+    "calls": 18,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 10,
+     "search": 3,
+     "edit": 4,
+     "run": 1,
+     "other": 0,
+     "unknown": 0,
+     "mixed": 0
+    },
+    "contains": {
+     "read": 10,
+     "search": 3,
+     "edit": 4,
+     "run": 1
+    },
+    "first_edit_attempt_ms": 112563,
+    "first_edit_ms": 113564,
+    "before_edit": {
+     "calls": 9,
+     "read": 6,
+     "search": 3,
+     "run": 0
+    },
+    "item": "T093",
+    "leased_t": 1796161273,
+    "started": true,
+    "difficulty": "easy",
+    "attempt": 1,
+    "kind": "do",
+    "seq": 4,
+    "arms": {
+     "seed": "off",
+     "map": "on"
+    },
+    "outcome": "landed",
+    "after_window": false
+   },
+   {
+    "v": 2,
+    "task": "T103.do",
+    "node": "CrippledJevil-59c78958",
+    "program": "agy",
+    "run": "d6e925b56ef6",
+    "ended": true,
+    "elapsed_ms": 229208,
+    "calls": 33,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 16,
+     "search": 8,
+     "edit": 8,
+     "run": 1,
+     "other": 0,
+     "unknown": 0,
+     "mixed": 0
+    },
+    "contains": {
+     "read": 16,
+     "search": 8,
+     "edit": 8,
+     "run": 1
+    },
+    "first_edit_attempt_ms": 102609,
+    "first_edit_ms": 107114,
+    "before_edit": {
+     "calls": 22,
+     "read": 14,
+     "search": 8,
+     "run": 0
+    },
+    "item": "T103",
+    "leased_t": 1796161273,
+    "started": true,
+    "difficulty": "easy",
+    "attempt": 1,
+    "kind": "do",
+    "seq": 4,
+    "arms": {
+     "seed": "off",
+     "map": "off"
+    },
+    "outcome": "landed",
+    "after_window": false
+   },
+   {
+    "v": 2,
+    "task": "T108.do",
+    "node": "agy-laptop-d7271a4f",
+    "program": "agy",
+    "run": "f0d2ec013694",
+    "ended": true,
+    "elapsed_ms": 251671,
+    "calls": 28,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 14,
+     "search": 4,
+     "edit": 7,
+     "run": 2,
+     "other": 0,
+     "unknown": 0,
+     "mixed": 1
+    },
+    "contains": {
+     "read": 15,
+     "search": 5,
+     "edit": 7,
+     "run": 2
+    },
+    "first_edit_attempt_ms": 109574,
+    "first_edit_ms": 110576,
+    "before_edit": {
+     "calls": 15,
+     "read": 11,
+     "search": 4,
+     "run": 0
+    },
+    "item": "T108",
+    "leased_t": 1796161583,
+    "started": true,
+    "difficulty": "easy",
+    "attempt": 1,
+    "kind": "do",
+    "seq": 5,
+    "arms": {
+     "seed": "on",
+     "map": "on"
+    },
+    "outcome": "landed",
+    "after_window": false
+   },
+   {
+    "v": 2,
+    "task": "T121.do",
+    "node": "agy-laptop-d7271a4f",
+    "program": "agy",
+    "run": "8a289305a190",
+    "ended": false,
+    "elapsed_ms": 423237,
+    "calls": 23,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 15,
+     "search": 1,
+     "edit": 2,
+     "run": 1,
+     "other": 2,
+     "unknown": 0,
+     "mixed": 2
+    },
+    "contains": {
+     "read": 16,
+     "search": 2,
+     "edit": 3,
+     "run": 2
+    },
+    "first_edit_attempt_ms": null,
+    "first_edit_ms": null,
+    "before_edit": null,
+    "item": "T121",
+    "leased_t": 1796161889,
+    "started": true,
+    "difficulty": "unlabelled",
+    "attempt": 1,
+    "kind": "research",
+    "seq": 6,
+    "outcome": "not_handed_in"
+   },
+   {
+    "v": 2,
+    "task": "T119.do",
+    "node": "CrippledJevil-fe6bf337",
+    "program": "claude",
+    "run": "db89a54839d0",
+    "ended": true,
+    "elapsed_ms": 788232,
+    "calls": 76,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 21,
+     "search": 20,
+     "edit": 5,
+     "run": 2,
+     "other": 2,
+     "unknown": 0,
+     "mixed": 26
+    },
+    "contains": {
+     "read": 36,
+     "search": 38,
+     "edit": 21,
+     "run": 6
+    },
+    "first_edit_attempt_ms": 89578,
+    "first_edit_ms": 89578,
+    "before_edit": {
+     "calls": 18,
+     "read": 13,
+     "search": 5,
+     "run": 1
+    },
+    "item": "T119",
+    "leased_t": 1796161889,
+    "started": true,
+    "difficulty": "hard",
+    "attempt": 1,
+    "kind": "do",
+    "seq": 14,
+    "arms": {
+     "seed": "off",
+     "map": "off"
+    },
+    "outcome": "sent_back",
+    "reason": "check",
+    "after_window": false
+   },
+   {
+    "v": 2,
+    "task": "T119.do",
+    "node": "CrippledJevil-59c78958",
+    "program": "agy",
+    "run": "742bf0787e3d",
+    "ended": true,
+    "elapsed_ms": 457401,
+    "calls": 53,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 33,
+     "search": 6,
+     "edit": 3,
+     "run": 4,
+     "other": 6,
+     "unknown": 0,
+     "mixed": 1
+    },
+    "contains": {
+     "read": 34,
+     "search": 7,
+     "edit": 3,
+     "run": 4
+    },
+    "first_edit_attempt_ms": 343809,
+    "first_edit_ms": 344810,
+    "before_edit": {
+     "calls": 42,
+     "read": 31,
+     "search": 6,
+     "run": 2
+    },
+    "item": "T119",
+    "leased_t": 1796161889,
+    "started": true,
+    "difficulty": "hard",
+    "attempt": 2,
+    "kind": "do",
+    "seq": 8,
+    "arms": {
+     "seed": "off",
+     "map": "off"
+    },
+    "outcome": "landed",
+    "after_window": false
+   },
+   {
+    "v": 2,
+    "task": "T121.do",
+    "node": "CrippledJevil-59c78958",
+    "program": "agy",
+    "run": "a4aaeeebf3a2",
+    "ended": true,
+    "elapsed_ms": 832198,
+    "calls": 47,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 28,
+     "search": 2,
+     "edit": 5,
+     "run": 1,
+     "other": 6,
+     "unknown": 0,
+     "mixed": 5
+    },
+    "contains": {
+     "read": 28,
+     "search": 5,
+     "edit": 10,
+     "run": 3
+    },
+    "first_edit_attempt_ms": null,
+    "first_edit_ms": null,
+    "before_edit": null,
+    "item": "T121",
+    "leased_t": 1796161889,
+    "started": true,
+    "difficulty": "unlabelled",
+    "attempt": 1,
+    "kind": "research",
+    "seq": 8,
+    "outcome": "landed"
+   },
+   {
+    "v": 2,
+    "task": "T122.do",
+    "node": "CrippledJevil-fe6bf337",
+    "program": "claude",
+    "run": "5872328092ea",
+    "ended": false,
+    "elapsed_ms": 60603,
+    "calls": 14,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 5,
+     "search": 5,
+     "edit": 0,
+     "run": 0,
+     "other": 0,
+     "unknown": 0,
+     "mixed": 4
+    },
+    "contains": {
+     "read": 9,
+     "search": 9,
+     "edit": 0,
+     "run": 0
+    },
+    "first_edit_attempt_ms": null,
+    "first_edit_ms": null,
+    "before_edit": null,
+    "item": "T122",
+    "leased_t": 1796164078,
+    "started": true,
+    "difficulty": "unlabelled",
+    "attempt": 1,
+    "kind": "feedback",
+    "seq": 1,
+    "outcome": "not_handed_in"
+   },
+   {
+    "v": 2,
+    "task": "T122.do",
+    "node": "claude-laptop-3dcff640",
+    "program": "claude",
+    "run": "d3eeacc11757",
+    "ended": true,
+    "elapsed_ms": 96143,
+    "calls": 11,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 3,
+     "search": 2,
+     "edit": 1,
+     "run": 0,
+     "other": 0,
+     "unknown": 0,
+     "mixed": 5
+    },
+    "contains": {
+     "read": 8,
+     "search": 7,
+     "edit": 1,
+     "run": 0
+    },
+    "first_edit_attempt_ms": null,
+    "first_edit_ms": null,
+    "before_edit": null,
+    "item": "T122",
+    "leased_t": 1796164078,
+    "started": true,
+    "difficulty": "unlabelled",
+    "attempt": 1,
+    "kind": "feedback",
+    "seq": 2,
+    "outcome": "landed"
+   },
+   {
+    "v": 2,
+    "task": "T123.do",
+    "node": "agy-laptop-d7271a4f",
+    "program": "agy",
+    "run": "b0d1b7cfc754",
+    "ended": true,
+    "elapsed_ms": 60548,
+    "calls": 0,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 0,
+     "search": 0,
+     "edit": 0,
+     "run": 0,
+     "other": 0,
+     "unknown": 0,
+     "mixed": 0
+    },
+    "contains": {
+     "read": 0,
+     "search": 0,
+     "edit": 0,
+     "run": 0
+    },
+    "first_edit_attempt_ms": null,
+    "first_edit_ms": null,
+    "before_edit": null,
+    "item": "T123",
+    "leased_t": 1796165275,
+    "started": false,
+    "difficulty": "unlabelled",
+    "attempt": 1,
+    "kind": "brainstorm",
+    "seq": 1,
+    "outcome": "not_handed_in"
+   },
+   {
+    "v": 2,
+    "task": "T123.do",
+    "node": "claude-laptop-3dcff640",
+    "program": "claude",
+    "run": "4bd1a79345f2",
+    "ended": true,
+    "elapsed_ms": 168696,
+    "calls": 18,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 7,
+     "search": 5,
+     "edit": 1,
+     "run": 0,
+     "other": 3,
+     "unknown": 0,
+     "mixed": 2
+    },
+    "contains": {
+     "read": 9,
+     "search": 7,
+     "edit": 1,
+     "run": 0
+    },
+    "first_edit_attempt_ms": null,
+    "first_edit_ms": null,
+    "before_edit": null,
+    "item": "T123",
+    "leased_t": 1796165275,
+    "started": true,
+    "difficulty": "unlabelled",
+    "attempt": 1,
+    "kind": "brainstorm",
+    "seq": 3,
+    "outcome": "landed"
+   },
+   {
+    "v": 2,
+    "task": "T126.do",
+    "node": "codex-laptop-7104f128",
+    "program": "codex",
+    "run": "1a3494a1a6f8",
+    "ended": true,
+    "elapsed_ms": 3508,
+    "calls": 0,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 0,
+     "search": 0,
+     "edit": 0,
+     "run": 0,
+     "other": 0,
+     "unknown": 0,
+     "mixed": 0
+    },
+    "contains": {
+     "read": 0,
+     "search": 0,
+     "edit": 0,
+     "run": 0
+    },
+    "first_edit_attempt_ms": null,
+    "first_edit_ms": null,
+    "before_edit": null,
+    "item": "T126",
+    "leased_t": 1796165510,
+    "started": false,
+    "difficulty": "unlabelled",
+    "attempt": 1,
+    "kind": "research",
+    "seq": 1,
+    "outcome": "not_handed_in"
+   },
+   {
+    "v": 2,
+    "task": "T125.do",
+    "node": "claude-laptop-3dcff640",
+    "program": "claude",
+    "run": "cd65fcd9dce7",
+    "ended": true,
+    "elapsed_ms": 782931,
+    "calls": 91,
+    "child": 22,
+    "failed": 1,
+    "kinds": {
+     "read": 7,
+     "search": 11,
+     "edit": 16,
+     "run": 0,
+     "other": 23,
+     "unknown": 4,
+     "mixed": 30
+    },
+    "contains": {
+     "read": 32,
+     "search": 39,
+     "edit": 29,
+     "run": 7
+    },
+    "first_edit_attempt_ms": null,
+    "first_edit_ms": null,
+    "before_edit": null,
+    "item": "T125",
+    "leased_t": 1796165510,
+    "started": true,
+    "difficulty": "unlabelled",
+    "attempt": 1,
+    "kind": "research",
+    "seq": 12,
+    "outcome": "landed"
+   },
+   {
+    "v": 2,
+    "task": "T124.do",
+    "node": "claude-laptop-3dcff640",
+    "program": "claude",
+    "run": "38a5af5c4449",
+    "ended": true,
+    "elapsed_ms": 824760,
+    "calls": 85,
+    "child": 14,
+    "failed": 1,
+    "kinds": {
+     "read": 15,
+     "search": 17,
+     "edit": 4,
+     "run": 0,
+     "other": 32,
+     "unknown": 2,
+     "mixed": 15
+    },
+    "contains": {
+     "read": 30,
+     "search": 30,
+     "edit": 8,
+     "run": 1
+    },
+    "first_edit_attempt_ms": 263485,
+    "first_edit_ms": 264488,
+    "before_edit": {
+     "calls": 30,
+     "read": 15,
+     "search": 22,
+     "run": 1
+    },
+    "item": "T124",
+    "leased_t": 1796165510,
+    "started": true,
+    "difficulty": "unlabelled",
+    "attempt": 1,
+    "kind": "research",
+    "seq": 12,
+    "outcome": "landed"
+   },
+   {
+    "v": 2,
+    "task": "T126.do",
+    "node": "claude-laptop-3dcff640",
+    "program": "claude",
+    "run": "8c4cef8b0ebf",
+    "ended": true,
+    "elapsed_ms": 812920,
+    "calls": 48,
+    "child": 0,
+    "failed": 1,
+    "kinds": {
+     "read": 13,
+     "search": 9,
+     "edit": 3,
+     "run": 2,
+     "other": 5,
+     "unknown": 3,
+     "mixed": 13
+    },
+    "contains": {
+     "read": 23,
+     "search": 17,
+     "edit": 11,
+     "run": 4
+    },
+    "first_edit_attempt_ms": 336551,
+    "first_edit_ms": 448204,
+    "before_edit": {
+     "calls": 36,
+     "read": 17,
+     "search": 14,
+     "run": 3
+    },
+    "item": "T126",
+    "leased_t": 1796165510,
+    "started": true,
+    "difficulty": "unlabelled",
+    "attempt": 1,
+    "kind": "research",
+    "seq": 11,
+    "outcome": "landed"
+   },
+   {
+    "v": 2,
+    "task": "T127.do",
+    "node": "claude-laptop-3dcff640",
+    "program": "claude",
+    "run": "38301b1cde30",
+    "ended": true,
+    "elapsed_ms": 164633,
+    "calls": 16,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 4,
+     "search": 3,
+     "edit": 1,
+     "run": 0,
+     "other": 0,
+     "unknown": 0,
+     "mixed": 8
+    },
+    "contains": {
+     "read": 12,
+     "search": 10,
+     "edit": 1,
+     "run": 1
+    },
+    "first_edit_attempt_ms": null,
+    "first_edit_ms": null,
+    "before_edit": null,
+    "item": "T127",
+    "leased_t": 1796166452,
+    "started": true,
+    "difficulty": "unlabelled",
+    "attempt": 1,
+    "kind": "blueprint",
+    "seq": 3,
+    "outcome": "landed"
+   },
+   {
+    "v": 2,
+    "task": "T129.do",
+    "node": "claude-laptop-3dcff640",
+    "program": "claude",
+    "run": "eb8da999010a",
+    "ended": true,
+    "elapsed_ms": 146605,
+    "calls": 11,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 5,
+     "search": 0,
+     "edit": 1,
+     "run": 0,
+     "other": 0,
+     "unknown": 0,
+     "mixed": 5
+    },
+    "contains": {
+     "read": 10,
+     "search": 5,
+     "edit": 1,
+     "run": 0
+    },
+    "first_edit_attempt_ms": null,
+    "first_edit_ms": null,
+    "before_edit": null,
+    "item": "T129",
+    "leased_t": 1796166507,
+    "started": true,
+    "difficulty": "unlabelled",
+    "attempt": 1,
+    "kind": "blueprint",
+    "seq": 2,
+    "outcome": "landed"
+   },
+   {
+    "v": 2,
+    "task": "T128.do",
+    "node": "claude-laptop-3dcff640",
+    "program": "claude",
+    "run": "a959d9978aeb",
+    "ended": true,
+    "elapsed_ms": 287674,
+    "calls": 16,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 5,
+     "search": 1,
+     "edit": 2,
+     "run": 0,
+     "other": 0,
+     "unknown": 0,
+     "mixed": 8
+    },
+    "contains": {
+     "read": 13,
+     "search": 9,
+     "edit": 2,
+     "run": 0
+    },
+    "first_edit_attempt_ms": null,
+    "first_edit_ms": null,
+    "before_edit": null,
+    "item": "T128",
+    "leased_t": 1796166495,
+    "started": true,
+    "difficulty": "unlabelled",
+    "attempt": 1,
+    "kind": "blueprint",
+    "seq": 5,
+    "outcome": "landed"
+   },
+   {
+    "v": 2,
+    "task": "T133.do",
+    "node": "claude-laptop-3dcff640",
+    "program": "claude",
+    "run": "d6cfdd1cbd17",
+    "ended": true,
+    "elapsed_ms": 238662,
+    "calls": 19,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 2,
+     "search": 4,
+     "edit": 4,
+     "run": 0,
+     "other": 0,
+     "unknown": 1,
+     "mixed": 8
+    },
+    "contains": {
+     "read": 8,
+     "search": 10,
+     "edit": 7,
+     "run": 2
+    },
+    "first_edit_attempt_ms": 63873,
+    "first_edit_ms": 63873,
+    "before_edit": {
+     "calls": 6,
+     "read": 4,
+     "search": 4,
+     "run": 0
+    },
+    "item": "T133",
+    "leased_t": 1796166659,
+    "started": true,
+    "difficulty": "medium",
+    "attempt": 1,
+    "kind": "do",
+    "seq": 4,
+    "arms": {
+     "seed": "off",
+     "map": "on"
+    },
+    "outcome": "landed",
+    "after_window": false
+   },
+   {
+    "v": 2,
+    "task": "T130.do",
+    "node": "claude-laptop-3dcff640",
+    "program": "claude",
+    "run": "79d1691c7e2e",
+    "ended": true,
+    "elapsed_ms": 281474,
+    "calls": 23,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 4,
+     "search": 1,
+     "edit": 5,
+     "run": 1,
+     "other": 0,
+     "unknown": 1,
+     "mixed": 11
+    },
+    "contains": {
+     "read": 13,
+     "search": 12,
+     "edit": 9,
+     "run": 4
+    },
+    "first_edit_attempt_ms": 159812,
+    "first_edit_ms": 159812,
+    "before_edit": {
+     "calls": 9,
+     "read": 9,
+     "search": 5,
+     "run": 0
+    },
+    "item": "T130",
+    "leased_t": 1796166622,
+    "started": true,
+    "difficulty": "hard",
+    "attempt": 1,
+    "kind": "do",
+    "seq": 4,
+    "arms": {
+     "seed": "on",
+     "map": "off"
+    },
+    "outcome": "landed",
+    "after_window": false
+   },
+   {
+    "v": 2,
+    "task": "T135.do",
+    "node": "claude-laptop-3dcff640",
+    "program": "claude",
+    "run": "c0cd4bd2908a",
+    "ended": true,
+    "elapsed_ms": 168041,
+    "calls": 23,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 8,
+     "search": 3,
+     "edit": 4,
+     "run": 1,
+     "other": 0,
+     "unknown": 0,
+     "mixed": 7
+    },
+    "contains": {
+     "read": 15,
+     "search": 8,
+     "edit": 7,
+     "run": 3
+    },
+    "first_edit_attempt_ms": 40787,
+    "first_edit_ms": 40787,
+    "before_edit": {
+     "calls": 11,
+     "read": 9,
+     "search": 5,
+     "run": 0
+    },
+    "item": "T135",
+    "leased_t": 1796166789,
+    "started": true,
+    "difficulty": "medium",
+    "attempt": 1,
+    "kind": "do",
+    "seq": 3,
+    "arms": {
+     "seed": "off",
+     "map": "off"
+    },
+    "outcome": "landed",
+    "after_window": false
+   },
+   {
+    "v": 2,
+    "task": "T134.do",
+    "node": "claude-laptop-3dcff640",
+    "program": "claude",
+    "run": "373476a81d1f",
+    "ended": true,
+    "elapsed_ms": 289696,
+    "calls": 20,
+    "child": 0,
+    "failed": 1,
+    "kinds": {
+     "read": 2,
+     "search": 1,
+     "edit": 3,
+     "run": 2,
+     "other": 1,
+     "unknown": 2,
+     "mixed": 9
+    },
+    "contains": {
+     "read": 10,
+     "search": 8,
+     "edit": 8,
+     "run": 3
+    },
+    "first_edit_attempt_ms": 35144,
+    "first_edit_ms": 35645,
+    "before_edit": {
+     "calls": 5,
+     "read": 5,
+     "search": 4,
+     "run": 0
+    },
+    "item": "T134",
+    "leased_t": 1796166947,
+    "started": true,
+    "difficulty": "medium",
+    "attempt": 1,
+    "kind": "do",
+    "seq": 5,
+    "arms": {
+     "seed": "on",
+     "map": "off"
+    },
+    "outcome": "landed",
+    "after_window": false
+   },
+   {
+    "v": 2,
+    "task": "T136.do",
+    "node": "claude-laptop-3dcff640",
+    "program": "claude",
+    "run": "b6e8920ebf6a",
+    "ended": true,
+    "elapsed_ms": 217605,
+    "calls": 15,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 4,
+     "search": 3,
+     "edit": 0,
+     "run": 0,
+     "other": 0,
+     "unknown": 0,
+     "mixed": 8
+    },
+    "contains": {
+     "read": 10,
+     "search": 4,
+     "edit": 7,
+     "run": 2
+    },
+    "first_edit_attempt_ms": 52245,
+    "first_edit_ms": 53245,
+    "before_edit": {
+     "calls": 6,
+     "read": 4,
+     "search": 3,
+     "run": 0
+    },
+    "item": "T136",
+    "leased_t": 1796167051,
+    "started": true,
+    "difficulty": "medium",
+    "attempt": 1,
+    "kind": "do",
+    "seq": 5,
+    "arms": {
+     "seed": "on",
+     "map": "on"
+    },
+    "outcome": "landed",
+    "after_window": false
+   },
+   {
+    "v": 2,
+    "task": "T131.do",
+    "node": "claude-laptop-3dcff640",
+    "program": "claude",
+    "run": "ed4a3524eb00",
+    "ended": true,
+    "elapsed_ms": 385386,
+    "calls": 27,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 3,
+     "search": 6,
+     "edit": 2,
+     "run": 1,
+     "other": 0,
+     "unknown": 1,
+     "mixed": 14
+    },
+    "contains": {
+     "read": 13,
+     "search": 18,
+     "edit": 9,
+     "run": 3
+    },
+    "first_edit_attempt_ms": 166707,
+    "first_edit_ms": 167208,
+    "before_edit": {
+     "calls": 10,
+     "read": 9,
+     "search": 7,
+     "run": 0
+    },
+    "item": "T131",
+    "leased_t": 1796167000,
+    "started": true,
+    "difficulty": "medium",
+    "attempt": 1,
+    "kind": "do",
+    "seq": 7,
+    "arms": {
+     "seed": "off",
+     "map": "off"
+    },
+    "outcome": "landed",
+    "after_window": false
+   },
+   {
+    "v": 2,
+    "task": "T132.do",
+    "node": "codex-laptop-7104f128",
+    "program": "codex",
+    "run": "287a00bf56aa",
+    "ended": true,
+    "elapsed_ms": 3006,
+    "calls": 0,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 0,
+     "search": 0,
+     "edit": 0,
+     "run": 0,
+     "other": 0,
+     "unknown": 0,
+     "mixed": 0
+    },
+    "contains": {
+     "read": 0,
+     "search": 0,
+     "edit": 0,
+     "run": 0
+    },
+    "first_edit_attempt_ms": null,
+    "first_edit_ms": null,
+    "before_edit": null,
+    "item": "T132",
+    "leased_t": 1796167437,
+    "started": false,
+    "difficulty": "medium",
+    "attempt": 1,
+    "kind": "do",
+    "seq": 1,
+    "arms": {
+     "seed": "on",
+     "map": "on"
+    },
+    "outcome": "not_handed_in",
+    "after_window": false
+   },
+   {
+    "v": 2,
+    "task": "T132.do",
+    "node": "claude-laptop-3dcff640",
+    "program": "claude",
+    "run": "2e417ac4bf6c",
+    "ended": true,
+    "elapsed_ms": 299131,
+    "calls": 27,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 6,
+     "search": 4,
+     "edit": 6,
+     "run": 2,
+     "other": 0,
+     "unknown": 0,
+     "mixed": 9
+    },
+    "contains": {
+     "read": 11,
+     "search": 9,
+     "edit": 13,
+     "run": 4
+    },
+    "first_edit_attempt_ms": 93928,
+    "first_edit_ms": 93928,
+    "before_edit": {
+     "calls": 9,
+     "read": 6,
+     "search": 4,
+     "run": 0
+    },
+    "item": "T132",
+    "leased_t": 1796167437,
+    "started": true,
+    "difficulty": "medium",
+    "attempt": 1,
+    "kind": "do",
+    "seq": 5,
+    "arms": {
+     "seed": "on",
+     "map": "on"
+    },
+    "outcome": "landed",
+    "after_window": false
+   },
+   {
+    "v": 2,
+    "task": "T137.do",
+    "node": "claude-laptop-3dcff640",
+    "program": "claude",
+    "run": "f4ae9db6d69d",
+    "ended": true,
+    "elapsed_ms": 81432,
+    "calls": 7,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 1,
+     "search": 1,
+     "edit": 1,
+     "run": 1,
+     "other": 0,
+     "unknown": 0,
+     "mixed": 3
+    },
+    "contains": {
+     "read": 3,
+     "search": 2,
+     "edit": 4,
+     "run": 1
+    },
+    "first_edit_attempt_ms": 9545,
+    "first_edit_ms": 10045,
+    "before_edit": {
+     "calls": 2,
+     "read": 1,
+     "search": 1,
+     "run": 0
+    },
+    "item": "T137",
+    "leased_t": 1796167334,
+    "started": true,
+    "difficulty": "easy",
+    "attempt": 1,
+    "kind": "do",
+    "seq": 2,
+    "arms": {
+     "seed": "off",
+     "map": "on"
+    },
+    "outcome": "landed",
+    "after_window": false
+   },
+   {
+    "v": 2,
+    "task": "T138.do",
+    "node": "claude-laptop-3dcff640",
+    "program": "claude",
+    "run": "5a0bd414d3eb",
+    "ended": true,
+    "elapsed_ms": 88940,
+    "calls": 8,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 1,
+     "search": 1,
+     "edit": 0,
+     "run": 0,
+     "other": 0,
+     "unknown": 0,
+     "mixed": 6
+    },
+    "contains": {
+     "read": 5,
+     "search": 4,
+     "edit": 5,
+     "run": 1
+    },
+    "first_edit_attempt_ms": 14057,
+    "first_edit_ms": 14557,
+    "before_edit": {
+     "calls": 2,
+     "read": 1,
+     "search": 1,
+     "run": 0
+    },
+    "item": "T138",
+    "leased_t": 1796167893,
+    "started": true,
+    "difficulty": "easy",
+    "attempt": 1,
+    "kind": "do",
+    "seq": 2,
+    "arms": {
+     "seed": "on",
+     "map": "off"
+    },
+    "outcome": "landed",
+    "after_window": false
+   },
+   {
+    "v": 2,
+    "task": "T139.do",
+    "node": "claude-laptop-3dcff640",
+    "program": "claude",
+    "run": "34598b3fc40b",
+    "ended": true,
+    "elapsed_ms": 118586,
+    "calls": 11,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 1,
+     "search": 1,
+     "edit": 1,
+     "run": 1,
+     "other": 0,
+     "unknown": 0,
+     "mixed": 7
+    },
+    "contains": {
+     "read": 8,
+     "search": 6,
+     "edit": 4,
+     "run": 1
+    },
+    "first_edit_attempt_ms": 23136,
+    "first_edit_ms": 23136,
+    "before_edit": {
+     "calls": 6,
+     "read": 5,
+     "search": 5,
+     "run": 0
+    },
+    "item": "T139",
+    "leased_t": 1796168037,
+    "started": true,
+    "difficulty": "easy",
+    "attempt": 1,
+    "kind": "do",
+    "seq": 2,
+    "arms": {
+     "seed": "off",
+     "map": "off"
+    },
+    "outcome": "landed",
+    "after_window": false
+   },
+   {
+    "v": 2,
+    "task": "T140.do",
+    "node": "claude-laptop-3dcff640",
+    "program": "claude",
+    "run": "2e1a66c4d135",
+    "ended": true,
+    "elapsed_ms": 248435,
+    "calls": 14,
+    "child": 0,
+    "failed": 0,
+    "kinds": {
+     "read": 4,
+     "search": 1,
+     "edit": 0,
+     "run": 0,
+     "other": 0,
+     "unknown": 0,
+     "mixed": 9
+    },
+    "contains": {
+     "read": 9,
+     "search": 5,
+     "edit": 6,
+     "run": 3
+    },
+    "first_edit_attempt_ms": 40157,
+    "first_edit_ms": 40741,
+    "before_edit": {
+     "calls": 8,
+     "read": 7,
+     "search": 4,
+     "run": 0
+    },
+    "item": "T140",
+    "leased_t": 1796168207,
+    "started": true,
+    "difficulty": "medium",
+    "attempt": 1,
+    "kind": "do",
+    "seq": 5,
+    "arms": {
+     "seed": "on",
+     "map": "on"
+    },
+    "outcome": "landed",
+    "after_window": false
+   }
+  ],
+  "by_program": {
+   "agy": {
+    "v2": {
+     "runs": 11,
+     "ended": 10,
+     "with_edit": 10,
+     "no_edit": 0,
+     "landed": 10,
+     "sent_back": 0,
+     "settled": 10,
+     "rework_rate": 0.0,
+     "sent_back_why": {},
+     "pending": 0,
+     "not_handed_in": 1,
+     "elapsed_ms": {
+      "median": 419103.5,
+      "p90": 617182,
+      "n": 10
+     },
+     "first_edit_ms": {
+      "median": 215989.0,
+      "p90": 423744,
+      "n": 10
+     },
+     "calls": {
+      "median": 36.0,
+      "p90": 53,
+      "n": 10
+     },
+     "before_edit": {
+      "calls": 20.0,
+      "read": 13.5,
+      "search": 5.0,
+      "n": 10
+     },
+     "kinds": {
+      "read": 181,
+      "search": 69,
+      "edit": 67,
+      "run": 18,
+      "other": 20,
+      "unknown": 6,
+      "mixed": 6
+     },
+     "calls_total": 367,
+     "unknown_share": 0.016
+    },
+    "versions": {
+     "v2": 11
+    }
+   },
+   "claude": {
+    "v2": {
+     "runs": 22,
+     "ended": 21,
+     "with_edit": 22,
+     "no_edit": 0,
+     "landed": 20,
+     "sent_back": 1,
+     "settled": 21,
+     "rework_rate": 0.048,
+     "sent_back_why": {
+      "check": 1
+     },
+     "pending": 0,
+     "not_handed_in": 1,
+     "elapsed_ms": {
+      "median": 262760,
+      "p90": 770196,
+      "n": 21
+     },
+     "first_edit_ms": {
+      "median": 63873,
+      "p90": 167208,
+      "n": 21
+     },
+     "calls": {
+      "median": 23,
+      "p90": 46,
+      "n": 21
+     },
+     "before_edit": {
+      "calls": 9,
+      "read": 7,
+      "search": 5,
+      "n": 21
+     },
+     "kinds": {
+      "read": 120,
+      "search": 95,
+      "edit": 60,
+      "run": 23,
+      "other": 13,
+      "unknown": 8,
+      "mixed": 257
+     },
+     "calls_total": 576,
+     "unknown_share": 0.014
+    },
+    "versions": {
+     "v2": 22
+    }
+   },
+   "codex": {
+    "v2": {
+     "runs": 3,
+     "ended": 3,
+     "with_edit": 0,
+     "no_edit": 3,
+     "landed": 0,
+     "sent_back": 0,
+     "settled": 0,
+     "rework_rate": null,
+     "sent_back_why": {},
+     "pending": 0,
+     "not_handed_in": 3,
+     "elapsed_ms": {
+      "median": 4006,
+      "p90": 4007,
+      "n": 3
+     },
+     "first_edit_ms": {
+      "median": null,
+      "p90": null,
+      "n": 0
+     },
+     "calls": {
+      "median": 0,
+      "p90": 0,
+      "n": 3
+     },
+     "before_edit": {
+      "calls": null,
+      "read": null,
+      "search": null,
+      "n": 0
+     },
+     "kinds": {
+      "read": 0,
+      "search": 0,
+      "edit": 0,
+      "run": 0,
+      "other": 0,
+      "unknown": 0,
+      "mixed": 0
+     },
+     "calls_total": 0,
+     "unknown_share": null
+    },
+    "versions": {
+     "v2": 3
+    }
+   }
+  },
+  "by_program_other_kinds": {
+   "agy": {
+    "v2": {
+     "runs": 7,
+     "ended": 6,
+     "with_edit": 0,
+     "no_edit": 6,
+     "landed": 4,
+     "sent_back": 0,
+     "settled": 4,
+     "rework_rate": 0.0,
+     "sent_back_why": {},
+     "pending": 0,
+     "not_handed_in": 3,
+     "elapsed_ms": {
+      "median": 388483.5,
+      "p90": 832198,
+      "n": 6
+     },
+     "first_edit_ms": {
+      "median": null,
+      "p90": null,
+      "n": 0
+     },
+     "calls": {
+      "median": 34.0,
+      "p90": 50,
+      "n": 6
+     },
+     "before_edit": {
+      "calls": null,
+      "read": null,
+      "search": null,
+      "n": 0
+     },
+     "kinds": {
+      "read": 115,
+      "search": 19,
+      "edit": 21,
+      "run": 2,
+      "other": 14,
+      "unknown": 3,
+      "mixed": 14
+     },
+     "calls_total": 188,
+     "unknown_share": 0.016
+    },
+    "versions": {
+     "v2": 7
+    }
+   },
+   "claude": {
+    "v2": {
+     "runs": 17,
+     "ended": 16,
+     "with_edit": 4,
+     "no_edit": 12,
+     "landed": 16,
+     "sent_back": 0,
+     "settled": 16,
+     "rework_rate": 0.0,
+     "sent_back_why": {},
+     "pending": 0,
+     "not_handed_in": 1,
+     "elapsed_ms": {
+      "median": 388832.0,
+      "p90": 1289517,
+      "n": 16
+     },
+     "first_edit_ms": {
+      "median": 356346.0,
+      "p90": 504196,
+      "n": 4
+     },
+     "calls": {
+      "median": 26.5,
+      "p90": 105,
+      "n": 16
+     },
+     "before_edit": {
+      "calls": 31.5,
+      "read": 16.5,
+      "search": 16.0,
+      "n": 4
+     },
+     "kinds": {
+      "read": 180,
+      "search": 95,
+      "edit": 71,
+      "run": 4,
+      "other": 112,
+      "unknown": 28,
+      "mixed": 230
+     },
+     "calls_total": 720,
+     "unknown_share": 0.039
+    },
+    "versions": {
+     "v2": 17
+    }
+   },
+   "codex": {
+    "v2": {
+     "runs": 2,
+     "ended": 2,
+     "with_edit": 0,
+     "no_edit": 2,
+     "landed": 0,
+     "sent_back": 0,
+     "settled": 0,
+     "rework_rate": null,
+     "sent_back_why": {},
+     "pending": 0,
+     "not_handed_in": 2,
+     "elapsed_ms": {
+      "median": 3505.5,
+      "p90": 3508,
+      "n": 2
+     },
+     "first_edit_ms": {
+      "median": null,
+      "p90": null,
+      "n": 0
+     },
+     "calls": {
+      "median": 0.0,
+      "p90": 0,
+      "n": 2
+     },
+     "before_edit": {
+      "calls": null,
+      "read": null,
+      "search": null,
+      "n": 0
+     },
+     "kinds": {
+      "read": 0,
+      "search": 0,
+      "edit": 0,
+      "run": 0,
+      "other": 0,
+      "unknown": 0,
+      "mixed": 0
+     },
+     "calls_total": 0,
+     "unknown_share": null
+    },
+    "versions": {
+     "v2": 2
+    }
+   }
+  },
+  "ab": {
+   "agy": {
+    "v2": {
+     "cells": {
+      "seed_on/map_on": {
+       "n": 1,
+       "first_edit_ms": {
+        "median": 110576,
+        "p90": 110576,
+        "n": 1
+       },
+       "before_edit_read": 11,
+       "elapsed_ms": {
+        "median": 251671,
+        "p90": 251671,
+        "n": 1
+       },
+       "landed": 1,
+       "sent_back": 0,
+       "rework_rate": 0.0
+      },
+      "seed_on/map_off": {
+       "n": 2,
+       "first_edit_ms": {
+        "median": 327816.0,
+        "p90": 423744,
+        "n": 2
+       },
+       "before_edit_read": 14.5,
+       "elapsed_ms": {
+        "median": 492143.0,
+        "p90": 573787,
+        "n": 2
+       },
+       "landed": 2,
+       "sent_back": 0,
+       "rework_rate": 0.0
+      },
+      "seed_off/map_on": {
+       "n": 4,
+       "first_edit_ms": {
+        "median": 222369.5,
+        "p90": 449636,
+        "n": 4
+       },
+       "before_edit_read": 9.5,
+       "elapsed_ms": {
+        "median": 441148.0,
+        "p90": 736397,
+        "n": 4
+       },
+       "landed": 4,
+       "sent_back": 0,
+       "rework_rate": 0.0
+      },
+      "seed_off/map_off": {
+       "n": 2,
+       "first_edit_ms": {
+        "median": 153602.0,
+        "p90": 200090,
+        "n": 2
+       },
+       "before_edit_read": 14.5,
+       "elapsed_ms": {
+        "median": 328458.0,
+        "p90": 427708,
+        "n": 2
+       },
+       "landed": 2,
+       "sent_back": 0,
+       "rework_rate": 0.0
+      },
+      "unknown": {
+       "n": 0,
+       "first_edit_ms": {
+        "median": null,
+        "p90": null,
+        "n": 0
+       },
+       "before_edit_read": null,
+       "elapsed_ms": {
+        "median": null,
+        "p90": null,
+        "n": 0
+       },
+       "landed": 0,
+       "sent_back": 0,
+       "rework_rate": null
+      }
+     },
+     "effects": {
+      "seed": {
+       "first_edit_ms": {
+        "why": "n too small",
+        "n_on": 3,
+        "n_off": 5
+       },
+       "elapsed_ms": {
+        "why": "n too small",
+        "n_on": 3,
+        "n_off": 5
+       },
+       "calls": {
+        "why": "n too small",
+        "n_on": 3,
+        "n_off": 5
+       },
+       "before_read": {
+        "why": "n too small",
+        "n_on": 3,
+        "n_off": 5
+       },
+       "before_search": {
+        "why": "n too small",
+        "n_on": 3,
+        "n_off": 5
+       }
+      },
+      "map": {
+       "first_edit_ms": {
+        "why": "n too small",
+        "n_on": 4,
+        "n_off": 4
+       },
+       "elapsed_ms": {
+        "why": "n too small",
+        "n_on": 4,
+        "n_off": 4
+       },
+       "calls": {
+        "why": "n too small",
+        "n_on": 4,
+        "n_off": 4
+       },
+       "before_read": {
+        "why": "n too small",
+        "n_on": 4,
+        "n_off": 4
+       },
+       "before_search": {
+        "why": "n too small",
+        "n_on": 4,
+        "n_off": 4
+       }
+      }
+     },
+     "srm": {
+      "opened": {
+       "seed_on/map_on": 6,
+       "seed_on/map_off": 7,
+       "seed_off/map_on": 7,
+       "seed_off/map_off": 9
+      },
+      "opened_p": 0.9138302285305785,
+      "units": {
+       "seed_on/map_on": 1,
+       "seed_on/map_off": 2,
+       "seed_off/map_on": 4,
+       "seed_off/map_off": 2
+      },
+      "units_p": 0.6539306640625,
+      "not_settled": {
+       "seed_on/map_on": 0,
+       "seed_on/map_off": 0,
+       "seed_off/map_on": 0,
+       "seed_off/map_off": 0
+      },
+      "not_settled_p": null,
+      "flag": false
+     },
+     "balance": {
+      "easy": {
+       "seed_on/map_on": 1,
+       "seed_on/map_off": 1,
+       "seed_off/map_on": 1,
+       "seed_off/map_off": 2
+      },
+      "medium": {
+       "seed_on/map_on": 0,
+       "seed_on/map_off": 1,
+       "seed_off/map_on": 2,
+       "seed_off/map_off": 0
+      },
+      "hard": {
+       "seed_on/map_on": 0,
+       "seed_on/map_off": 0,
+       "seed_off/map_on": 1,
+       "seed_off/map_off": 0
+      },
+      "unlabelled": {
+       "seed_on/map_on": 0,
+       "seed_on/map_off": 0,
+       "seed_off/map_on": 0,
+       "seed_off/map_off": 0
+      }
+     },
+     "summary": {
+      "n": 9,
+      "first_edit_ms": {
+       "median": 200090,
+       "p90": 449636,
+       "n": 9
+      },
+      "elapsed_ms": {
+       "median": 410499,
+       "p90": 736397,
+       "n": 9
+      },
+      "calls": {
+       "median": 33,
+       "p90": 53,
+       "n": 9
+      },
+      "before_edit": {
+       "read": 13,
+       "search": 4,
+       "n": 9
+      },
+      "sent_back": 0,
+      "rework_rate": 0.0
+     },
+     "guardrail": {
+      "seed": {
+       "on": {
+        "sent_back": 0,
+        "n": 3,
+        "rate": 0.0
+       },
+       "off": {
+        "sent_back": 0,
+        "n": 6,
+        "rate": 0.0
+       },
+       "ok": true
+      },
+      "map": {
+       "on": {
+        "sent_back": 0,
+        "n": 5,
+        "rate": 0.0
+       },
+       "off": {
+        "sent_back": 0,
+        "n": 4,
+        "rate": 0.0
+       },
+       "ok": true
+      }
+     },
+     "status": "final",
+     "final_by": "window end",
+     "verdict": {
+      "seed": "n too small",
+      "map": "n too small"
+     },
+     "sensitivity": {
+      "label": "sensitivity (AMEND)",
+      "periods": {
+       "before": 9,
+       "after": 0,
+       "unknown": 0
+      },
+      "effects": {
+       "seed": {
+        "first_edit_ms": {
+         "why": "n too small",
+         "n_on": 3,
+         "n_off": 5
+        },
+        "elapsed_ms": {
+         "why": "n too small",
+         "n_on": 3,
+         "n_off": 5
+        },
+        "calls": {
+         "why": "n too small",
+         "n_on": 3,
+         "n_off": 5
+        },
+        "before_read": {
+         "why": "n too small",
+         "n_on": 3,
+         "n_off": 5
+        },
+        "before_search": {
+         "why": "n too small",
+         "n_on": 3,
+         "n_off": 5
+        }
+       },
+       "map": {
+        "first_edit_ms": {
+         "why": "n too small",
+         "n_on": 4,
+         "n_off": 4
+        },
+        "elapsed_ms": {
+         "why": "n too small",
+         "n_on": 4,
+         "n_off": 4
+        },
+        "calls": {
+         "why": "n too small",
+         "n_on": 4,
+         "n_off": 4
+        },
+        "before_read": {
+         "why": "n too small",
+         "n_on": 4,
+         "n_off": 4
+        },
+        "before_search": {
+         "why": "n too small",
+         "n_on": 4,
+         "n_off": 4
+        }
+       }
+      },
+      "verdict": {
+       "seed": "n too small",
+       "map": "n too small"
+      }
+     },
+     "units": [
+      "T093",
+      "T101",
+      "T102",
+      "T103",
+      "T105",
+      "T108",
+      "T109",
+      "T110",
+      "T115"
+     ],
+     "excluded": {
+      "never started": 0,
+      "arms unknown": 0,
+      "attempt > 1": 1,
+      "not handed in": 1,
+      "pending": 0,
+      "duplicate": 0,
+      "after window": 0
+     },
+     "prereg": true,
+     "masked": false
+    }
+   },
+   "claude": {
+    "v2": {
+     "cells": {
+      "seed_on/map_on": {
+       "n": 5,
+       "first_edit_ms": {
+        "median": 93928,
+        "p90": 226337,
+        "n": 5
+       },
+       "before_edit_read": 7,
+       "elapsed_ms": {
+        "median": 259990,
+        "p90": 4763884,
+        "n": 5
+       },
+       "landed": 5,
+       "sent_back": 0,
+       "rework_rate": 0.0
+      },
+      "seed_on/map_off": {
+       "n": 5,
+       "first_edit_ms": {
+        "median": 60248,
+        "p90": 159812,
+        "n": 5
+       },
+       "before_edit_read": 5,
+       "elapsed_ms": {
+        "median": 281474,
+        "p90": 297938,
+        "n": 5
+       },
+       "landed": 5,
+       "sent_back": 0,
+       "rework_rate": 0.0
+      },
+      "seed_off/map_on": {
+       "n": 3,
+       "first_edit_ms": {
+        "median": 63873,
+        "p90": 216769,
+        "n": 3
+       },
+       "before_edit_read": 4,
+       "elapsed_ms": {
+        "median": 238662,
+        "p90": 770196,
+        "n": 3
+       },
+       "landed": 3,
+       "sent_back": 0,
+       "rework_rate": 0.0
+      },
+      "seed_off/map_off": {
+       "n": 7,
+       "first_edit_ms": {
+        "median": 59693,
+        "p90": 167208,
+        "n": 7
+       },
+       "before_edit_read": 9,
+       "elapsed_ms": {
+        "median": 262760,
+        "p90": 788232,
+        "n": 7
+       },
+       "landed": 6,
+       "sent_back": 1,
+       "rework_rate": 0.143
+      },
+      "unknown": {
+       "n": 0,
+       "first_edit_ms": {
+        "median": null,
+        "p90": null,
+        "n": 0
+       },
+       "before_edit_read": null,
+       "elapsed_ms": {
+        "median": null,
+        "p90": null,
+        "n": 0
+       },
+       "landed": 0,
+       "sent_back": 0,
+       "rework_rate": null
+      }
+     },
+     "effects": {
+      "seed": {
+       "first_edit_ms": {
+        "est": 0.1392,
+        "ratio": 1.1494,
+        "ci": [
+         0.6833,
+         1.895
+        ],
+        "p": 0.6603,
+        "relabellings": 10001,
+        "exact": false,
+        "n_on": 10,
+        "n_off": 10,
+        "dropped": []
+       },
+       "elapsed_ms": {
+        "est": 0.083,
+        "ratio": 1.0865,
+        "ci": [
+         0.6332,
+         1.9021
+        ],
+        "p": 0.8291,
+        "relabellings": 10001,
+        "exact": false,
+        "n_on": 10,
+        "n_off": 10,
+        "dropped": []
+       },
+       "calls": {
+        "est": -0.093,
+        "ratio": 0.9112,
+        "ci": [
+         0.6486,
+         1.2802
+        ],
+        "p": 0.6569,
+        "relabellings": 10001,
+        "exact": false,
+        "n_on": 10,
+        "n_off": 10,
+        "dropped": []
+       },
+       "before_read": {
+        "est": 0.0381,
+        "ratio": 1.0388,
+        "ci": [
+         0.6963,
+         1.5497
+        ],
+        "p": 0.8767,
+        "relabellings": 10001,
+        "exact": false,
+        "n_on": 10,
+        "n_off": 10,
+        "dropped": []
+       },
+       "before_search": {
+        "est": 0.0639,
+        "ratio": 1.066,
+        "ci": [
+         0.6865,
+         1.6551
+        ],
+        "p": 0.8128,
+        "relabellings": 10001,
+        "exact": false,
+        "n_on": 10,
+        "n_off": 10,
+        "dropped": []
+       }
+      },
+      "map": {
+       "first_edit_ms": {
+        "est": 0.3321,
+        "ratio": 1.394,
+        "ci": [
+         0.8455,
+         2.2983
+        ],
+        "p": 0.2789,
+        "relabellings": 18480,
+        "exact": true,
+        "n_on": 8,
+        "n_off": 12,
+        "dropped": []
+       },
+       "elapsed_ms": {
+        "est": 0.6191,
+        "ratio": 1.8573,
+        "ci": [
+         1.0823,
+         3.124
+        ],
+        "p": 0.0657,
+        "relabellings": 18480,
+        "exact": true,
+        "n_on": 8,
+        "n_off": 12,
+        "dropped": []
+       },
+       "calls": {
+        "est": 0.0852,
+        "ratio": 1.0889,
+        "ci": [
+         0.7597,
+         1.5608
+        ],
+        "p": 0.6914,
+        "relabellings": 18480,
+        "exact": true,
+        "n_on": 8,
+        "n_off": 12,
+        "dropped": []
+       },
+       "before_read": {
+        "est": 0.0229,
+        "ratio": 1.0232,
+        "ci": [
+         0.6997,
+         1.5264
+        ],
+        "p": 0.9288,
+        "relabellings": 18480,
+        "exact": true,
+        "n_on": 8,
+        "n_off": 12,
+        "dropped": []
+       },
+       "before_search": {
+        "est": 0.0974,
+        "ratio": 1.1023,
+        "ci": [
+         0.6959,
+         1.7115
+        ],
+        "p": 0.7176,
+        "relabellings": 18480,
+        "exact": true,
+        "n_on": 8,
+        "n_off": 12,
+        "dropped": []
+       }
+      }
+     },
+     "srm": {
+      "opened": {
+       "seed_on/map_on": 6,
+       "seed_on/map_off": 7,
+       "seed_off/map_on": 7,
+       "seed_off/map_off": 9
+      },
+      "opened_p": 0.9138302285305785,
+      "units": {
+       "seed_on/map_on": 5,
+       "seed_on/map_off": 5,
+       "seed_off/map_on": 3,
+       "seed_off/map_off": 7
+      },
+      "units_p": 0.6907988546590786,
+      "not_settled": {
+       "seed_on/map_on": 0,
+       "seed_on/map_off": 0,
+       "seed_off/map_on": 0,
+       "seed_off/map_off": 0
+      },
+      "not_settled_p": null,
+      "flag": false
+     },
+     "balance": {
+      "easy": {
+       "seed_on/map_on": 1,
+       "seed_on/map_off": 1,
+       "seed_off/map_on": 1,
+       "seed_off/map_off": 2
+      },
+      "medium": {
+       "seed_on/map_on": 3,
+       "seed_on/map_off": 3,
+       "seed_off/map_on": 2,
+       "seed_off/map_off": 3
+      },
+      "hard": {
+       "seed_on/map_on": 1,
+       "seed_on/map_off": 1,
+       "seed_off/map_on": 0,
+       "seed_off/map_off": 2
+      },
+      "unlabelled": {
+       "seed_on/map_on": 0,
+       "seed_on/map_off": 0,
+       "seed_off/map_on": 0,
+       "seed_off/map_off": 0
+      }
+     },
+     "summary": {
+      "n": 20,
+      "first_edit_ms": {
+       "median": 62060.5,
+       "p90": 167208,
+       "n": 20
+      },
+      "elapsed_ms": {
+       "median": 261375.0,
+       "p90": 770196,
+       "n": 20
+      },
+      "calls": {
+       "median": 21.5,
+       "p90": 46,
+       "n": 20
+      },
+      "before_edit": {
+       "read": 6.5,
+       "search": 4.5,
+       "n": 20
+      },
+      "sent_back": 1,
+      "rework_rate": 0.05
+     },
+     "guardrail": {
+      "seed": {
+       "on": {
+        "sent_back": 0,
+        "n": 10,
+        "rate": 0.0
+       },
+       "off": {
+        "sent_back": 1,
+        "n": 10,
+        "rate": 0.1
+       },
+       "ok": true
+      },
+      "map": {
+       "on": {
+        "sent_back": 0,
+        "n": 8,
+        "rate": 0.0
+       },
+       "off": {
+        "sent_back": 1,
+        "n": 12,
+        "rate": 0.083
+       },
+       "ok": true
+      }
+     },
+     "status": "final",
+     "final_by": "count",
+     "verdict": {
+      "seed": "not shown",
+      "map": "not shown"
+     },
+     "sensitivity": {
+      "label": "sensitivity (AMEND)",
+      "periods": {
+       "before": 9,
+       "after": 11,
+       "unknown": 0
+      },
+      "effects": {
+       "seed": {
+        "first_edit_ms": {
+         "est": 0.1092,
+         "ratio": 1.1154,
+         "ci": [
+          0.6371,
+          1.8762
+         ],
+         "p": 0.7368,
+         "relabellings": 3780,
+         "exact": true,
+         "n_on": 9,
+         "n_off": 10,
+         "dropped": [
+          "after/hard"
+         ]
+        },
+        "elapsed_ms": {
+         "est": 0.2394,
+         "ratio": 1.2705,
+         "ci": [
+          0.7706,
+          2.137
+         ],
+         "p": 0.4844,
+         "relabellings": 3780,
+         "exact": true,
+         "n_on": 9,
+         "n_off": 10,
+         "dropped": [
+          "after/hard"
+         ]
+        },
+        "calls": {
+         "est": -0.038,
+         "ratio": 0.9627,
+         "ci": [
+          0.7276,
+          1.2486
+         ],
+         "p": 0.8032,
+         "relabellings": 3780,
+         "exact": true,
+         "n_on": 9,
+         "n_off": 10,
+         "dropped": [
+          "after/hard"
+         ]
+        },
+        "before_read": {
+         "est": 0.0149,
+         "ratio": 1.015,
+         "ci": [
+          0.6408,
+          1.5448
+         ],
+         "p": 0.9534,
+         "relabellings": 3780,
+         "exact": true,
+         "n_on": 9,
+         "n_off": 10,
+         "dropped": [
+          "after/hard"
+         ]
+        },
+        "before_search": {
+         "est": 0.0938,
+         "ratio": 1.0983,
+         "ci": [
+          0.653,
+          1.775
+         ],
+         "p": 0.7841,
+         "relabellings": 3780,
+         "exact": true,
+         "n_on": 9,
+         "n_off": 10,
+         "dropped": [
+          "after/hard"
+         ]
+        }
+       },
+       "map": {
+        "first_edit_ms": {
+         "est": 0.4204,
+         "ratio": 1.5225,
+         "ci": [
+          0.8873,
+          2.5103
+         ],
+         "p": 0.1893,
+         "relabellings": 2520,
+         "exact": true,
+         "n_on": 8,
+         "n_off": 11,
+         "dropped": [
+          "after/hard"
+         ]
+        },
+        "elapsed_ms": {
+         "est": 0.5498,
+         "ratio": 1.733,
+         "ci": [
+          1.094,
+          2.8006
+         ],
+         "p": 0.0591,
+         "relabellings": 2520,
+         "exact": true,
+         "n_on": 8,
+         "n_off": 11,
+         "dropped": [
+          "after/hard"
+         ]
+        },
+        "calls": {
+         "est": 0.074,
+         "ratio": 1.0768,
+         "ci": [
+          0.7977,
+          1.4247
+         ],
+         "p": 0.6623,
+         "relabellings": 2520,
+         "exact": true,
+         "n_on": 8,
+         "n_off": 11,
+         "dropped": [
+          "after/hard"
+         ]
+        },
+        "before_read": {
+         "est": 0.0121,
+         "ratio": 1.0122,
+         "ci": [
+          0.6263,
+          1.5716
+         ],
+         "p": 0.9679,
+         "relabellings": 2520,
+         "exact": true,
+         "n_on": 8,
+         "n_off": 11,
+         "dropped": [
+          "after/hard"
+         ]
+        },
+        "before_search": {
+         "est": 0.1086,
+         "ratio": 1.1147,
+         "ci": [
+          0.6496,
+          1.8015
+         ],
+         "p": 0.7187,
+         "relabellings": 2520,
+         "exact": true,
+         "n_on": 8,
+         "n_off": 11,
+         "dropped": [
+          "after/hard"
+         ]
+        }
+       }
+      },
+      "verdict": {
+       "seed": "not shown",
+       "map": "not shown"
+      }
+     },
+     "units": [
+      "T092",
+      "T095",
+      "T106",
+      "T107",
+      "T111",
+      "T113",
+      "T114",
+      "T116",
+      "T119",
+      "T130",
+      "T131",
+      "T132",
+      "T133",
+      "T134",
+      "T135",
+      "T136",
+      "T137",
+      "T138",
+      "T139",
+      "T140"
+     ],
+     "excluded": {
+      "never started": 0,
+      "arms unknown": 1,
+      "attempt > 1": 0,
+      "not handed in": 1,
+      "pending": 0,
+      "duplicate": 0,
+      "after window": 0
+     },
+     "prereg": true,
+     "masked": false
+    }
+   },
+   "codex": {
+    "v2": {
+     "cells": {
+      "seed_on/map_on": {
+       "n": 0,
+       "first_edit_ms": {
+        "median": null,
+        "p90": null,
+        "n": 0
+       },
+       "before_edit_read": null,
+       "elapsed_ms": {
+        "median": null,
+        "p90": null,
+        "n": 0
+       },
+       "landed": 0,
+       "sent_back": 0,
+       "rework_rate": null
+      },
+      "seed_on/map_off": {
+       "n": 0,
+       "first_edit_ms": {
+        "median": null,
+        "p90": null,
+        "n": 0
+       },
+       "before_edit_read": null,
+       "elapsed_ms": {
+        "median": null,
+        "p90": null,
+        "n": 0
+       },
+       "landed": 0,
+       "sent_back": 0,
+       "rework_rate": null
+      },
+      "seed_off/map_on": {
+       "n": 0,
+       "first_edit_ms": {
+        "median": null,
+        "p90": null,
+        "n": 0
+       },
+       "before_edit_read": null,
+       "elapsed_ms": {
+        "median": null,
+        "p90": null,
+        "n": 0
+       },
+       "landed": 0,
+       "sent_back": 0,
+       "rework_rate": null
+      },
+      "seed_off/map_off": {
+       "n": 0,
+       "first_edit_ms": {
+        "median": null,
+        "p90": null,
+        "n": 0
+       },
+       "before_edit_read": null,
+       "elapsed_ms": {
+        "median": null,
+        "p90": null,
+        "n": 0
+       },
+       "landed": 0,
+       "sent_back": 0,
+       "rework_rate": null
+      },
+      "unknown": {
+       "n": 0,
+       "first_edit_ms": {
+        "median": null,
+        "p90": null,
+        "n": 0
+       },
+       "before_edit_read": null,
+       "elapsed_ms": {
+        "median": null,
+        "p90": null,
+        "n": 0
+       },
+       "landed": 0,
+       "sent_back": 0,
+       "rework_rate": null
+      }
+     },
+     "effects": {
+      "seed": {
+       "first_edit_ms": {
+        "why": "n too small",
+        "n_on": 0,
+        "n_off": 0
+       },
+       "elapsed_ms": {
+        "why": "n too small",
+        "n_on": 0,
+        "n_off": 0
+       },
+       "calls": {
+        "why": "n too small",
+        "n_on": 0,
+        "n_off": 0
+       },
+       "before_read": {
+        "why": "n too small",
+        "n_on": 0,
+        "n_off": 0
+       },
+       "before_search": {
+        "why": "n too small",
+        "n_on": 0,
+        "n_off": 0
+       }
+      },
+      "map": {
+       "first_edit_ms": {
+        "why": "n too small",
+        "n_on": 0,
+        "n_off": 0
+       },
+       "elapsed_ms": {
+        "why": "n too small",
+        "n_on": 0,
+        "n_off": 0
+       },
+       "calls": {
+        "why": "n too small",
+        "n_on": 0,
+        "n_off": 0
+       },
+       "before_read": {
+        "why": "n too small",
+        "n_on": 0,
+        "n_off": 0
+       },
+       "before_search": {
+        "why": "n too small",
+        "n_on": 0,
+        "n_off": 0
+       }
+      }
+     },
+     "srm": {
+      "opened": {
+       "seed_on/map_on": 6,
+       "seed_on/map_off": 7,
+       "seed_off/map_on": 7,
+       "seed_off/map_off": 9
+      },
+      "opened_p": 0.9138302285305785,
+      "units": {
+       "seed_on/map_on": 0,
+       "seed_on/map_off": 0,
+       "seed_off/map_on": 0,
+       "seed_off/map_off": 0
+      },
+      "units_p": null,
+      "not_settled": {
+       "seed_on/map_on": 0,
+       "seed_on/map_off": 0,
+       "seed_off/map_on": 0,
+       "seed_off/map_off": 0
+      },
+      "not_settled_p": null,
+      "flag": false
+     },
+     "balance": {
+      "easy": {
+       "seed_on/map_on": 0,
+       "seed_on/map_off": 0,
+       "seed_off/map_on": 0,
+       "seed_off/map_off": 0
+      },
+      "medium": {
+       "seed_on/map_on": 0,
+       "seed_on/map_off": 0,
+       "seed_off/map_on": 0,
+       "seed_off/map_off": 0
+      },
+      "hard": {
+       "seed_on/map_on": 0,
+       "seed_on/map_off": 0,
+       "seed_off/map_on": 0,
+       "seed_off/map_off": 0
+      },
+      "unlabelled": {
+       "seed_on/map_on": 0,
+       "seed_on/map_off": 0,
+       "seed_off/map_on": 0,
+       "seed_off/map_off": 0
+      }
+     },
+     "summary": {
+      "n": 0,
+      "first_edit_ms": {
+       "median": null,
+       "p90": null,
+       "n": 0
+      },
+      "elapsed_ms": {
+       "median": null,
+       "p90": null,
+       "n": 0
+      },
+      "calls": {
+       "median": null,
+       "p90": null,
+       "n": 0
+      },
+      "before_edit": {
+       "read": null,
+       "search": null,
+       "n": 0
+      },
+      "sent_back": 0,
+      "rework_rate": null
+     },
+     "guardrail": {
+      "seed": {
+       "on": {
+        "sent_back": 0,
+        "n": 0,
+        "rate": null
+       },
+       "off": {
+        "sent_back": 0,
+        "n": 0,
+        "rate": null
+       },
+       "ok": true
+      },
+      "map": {
+       "on": {
+        "sent_back": 0,
+        "n": 0,
+        "rate": null
+       },
+       "off": {
+        "sent_back": 0,
+        "n": 0,
+        "rate": null
+       },
+       "ok": true
+      }
+     },
+     "status": "final",
+     "final_by": "window end",
+     "verdict": {
+      "seed": "n too small",
+      "map": "n too small"
+     },
+     "sensitivity": {
+      "label": "sensitivity (AMEND)",
+      "periods": {
+       "before": 0,
+       "after": 0,
+       "unknown": 0
+      },
+      "effects": {
+       "seed": {
+        "first_edit_ms": {
+         "why": "n too small",
+         "n_on": 0,
+         "n_off": 0
+        },
+        "elapsed_ms": {
+         "why": "n too small",
+         "n_on": 0,
+         "n_off": 0
+        },
+        "calls": {
+         "why": "n too small",
+         "n_on": 0,
+         "n_off": 0
+        },
+        "before_read": {
+         "why": "n too small",
+         "n_on": 0,
+         "n_off": 0
+        },
+        "before_search": {
+         "why": "n too small",
+         "n_on": 0,
+         "n_off": 0
+        }
+       },
+       "map": {
+        "first_edit_ms": {
+         "why": "n too small",
+         "n_on": 0,
+         "n_off": 0
+        },
+        "elapsed_ms": {
+         "why": "n too small",
+         "n_on": 0,
+         "n_off": 0
+        },
+        "calls": {
+         "why": "n too small",
+         "n_on": 0,
+         "n_off": 0
+        },
+        "before_read": {
+         "why": "n too small",
+         "n_on": 0,
+         "n_off": 0
+        },
+        "before_search": {
+         "why": "n too small",
+         "n_on": 0,
+         "n_off": 0
+        }
+       }
+      },
+      "verdict": {
+       "seed": "n too small",
+       "map": "n too small"
+      }
+     },
+     "units": [],
+     "excluded": {
+      "never started": 3,
+      "arms unknown": 0,
+      "attempt > 1": 0,
+      "not handed in": 0,
+      "pending": 0,
+      "duplicate": 0,
+      "after window": 0
+     },
+     "prereg": true,
+     "masked": false
+    }
+   }
+  },
+  "ab_pooled": {
+   "v2": {
+    "label": "exploratory",
+    "cells": {
+     "seed_on/map_on": {
+      "n": 6,
+      "first_edit_ms": {
+       "median": 94461.0,
+       "p90": 226337,
+       "n": 6
+      },
+      "before_edit_read": 8.5,
+      "elapsed_ms": {
+       "median": 255830.5,
+       "p90": 4763884,
+       "n": 6
+      },
+      "landed": 6,
+      "sent_back": 0,
+      "rework_rate": 0.0
+     },
+     "seed_on/map_off": {
+      "n": 7,
+      "first_edit_ms": {
+       "median": 126639,
+       "p90": 423744,
+       "n": 7
+      },
+      "before_edit_read": 8,
+      "elapsed_ms": {
+       "median": 289696,
+       "p90": 573787,
+       "n": 7
+      },
+      "landed": 7,
+      "sent_back": 0,
+      "rework_rate": 0.0
+     },
+     "seed_off/map_on": {
+      "n": 7,
+      "first_edit_ms": {
+       "median": 138069,
+       "p90": 449636,
+       "n": 7
+      },
+      "before_edit_read": 6,
+      "elapsed_ms": {
+       "median": 265114,
+       "p90": 770196,
+       "n": 7
+      },
+      "landed": 7,
+      "sent_back": 0,
+      "rework_rate": 0.0
+     },
+     "seed_off/map_off": {
+      "n": 9,
+      "first_edit_ms": {
+       "median": 89578,
+       "p90": 200090,
+       "n": 9
+      },
+      "before_edit_read": 9,
+      "elapsed_ms": {
+       "median": 262760,
+       "p90": 788232,
+       "n": 9
+      },
+      "landed": 8,
+      "sent_back": 1,
+      "rework_rate": 0.111
+     },
+     "unknown": {
+      "n": 0,
+      "first_edit_ms": {
+       "median": null,
+       "p90": null,
+       "n": 0
+      },
+      "before_edit_read": null,
+      "elapsed_ms": {
+       "median": null,
+       "p90": null,
+       "n": 0
+      },
+      "landed": 0,
+      "sent_back": 0,
+      "rework_rate": null
+     }
+    },
+    "effects": {
+     "seed": {
+      "first_edit_ms": {
+       "est": 0.1875,
+       "ratio": 1.2062,
+       "ci": [
+        0.8085,
+        1.7638
+       ],
+       "p": 0.4346,
+       "relabellings": 10001,
+       "exact": false,
+       "n_on": 13,
+       "n_off": 15,
+       "dropped": [
+        "agy/hard"
+       ]
+      },
+      "elapsed_ms": {
+       "est": 0.1273,
+       "ratio": 1.1358,
+       "ci": [
+        0.7613,
+        1.6944
+       ],
+       "p": 0.6397,
+       "relabellings": 10001,
+       "exact": false,
+       "n_on": 13,
+       "n_off": 15,
+       "dropped": [
+        "agy/hard"
+       ]
+      },
+      "calls": {
+       "est": -0.0722,
+       "ratio": 0.9303,
+       "ci": [
+        0.6892,
+        1.2558
+       ],
+       "p": 0.6837,
+       "relabellings": 10001,
+       "exact": false,
+       "n_on": 13,
+       "n_off": 15,
+       "dropped": [
+        "agy/hard"
+       ]
+      },
+      "before_read": {
+       "est": 0.0522,
+       "ratio": 1.0535,
+       "ci": [
+        0.7499,
+        1.4802
+       ],
+       "p": 0.8009,
+       "relabellings": 10001,
+       "exact": false,
+       "n_on": 13,
+       "n_off": 15,
+       "dropped": [
+        "agy/hard"
+       ]
+      },
+      "before_search": {
+       "est": 0.0459,
+       "ratio": 1.047,
+       "ci": [
+        0.6743,
+        1.6257
+       ],
+       "p": 0.8592,
+       "relabellings": 10001,
+       "exact": false,
+       "n_on": 13,
+       "n_off": 15,
+       "dropped": [
+        "agy/hard"
+       ]
+      }
+     },
+     "map": {
+      "first_edit_ms": {
+       "est": 0.1052,
+       "ratio": 1.111,
+       "ci": [
+        0.7447,
+        1.6574
+       ],
+       "p": 0.6755,
+       "relabellings": 10001,
+       "exact": false,
+       "n_on": 12,
+       "n_off": 16,
+       "dropped": [
+        "agy/hard"
+       ]
+      },
+      "elapsed_ms": {
+       "est": 0.3303,
+       "ratio": 1.3914,
+       "ci": [
+        0.9142,
+        2.1176
+       ],
+       "p": 0.2184,
+       "relabellings": 10001,
+       "exact": false,
+       "n_on": 12,
+       "n_off": 16,
+       "dropped": [
+        "agy/hard"
+       ]
+      },
+      "calls": {
+       "est": -0.0265,
+       "ratio": 0.9739,
+       "ci": [
+        0.7215,
+        1.3146
+       ],
+       "p": 0.8871,
+       "relabellings": 10001,
+       "exact": false,
+       "n_on": 12,
+       "n_off": 16,
+       "dropped": [
+        "agy/hard"
+       ]
+      },
+      "before_read": {
+       "est": -0.0674,
+       "ratio": 0.9348,
+       "ci": [
+        0.6654,
+        1.3134
+       ],
+       "p": 0.7446,
+       "relabellings": 10001,
+       "exact": false,
+       "n_on": 12,
+       "n_off": 16,
+       "dropped": [
+        "agy/hard"
+       ]
+      },
+      "before_search": {
+       "est": -0.1338,
+       "ratio": 0.8748,
+       "ci": [
+        0.5522,
+        1.3857
+       ],
+       "p": 0.6274,
+       "relabellings": 10001,
+       "exact": false,
+       "n_on": 12,
+       "n_off": 16,
+       "dropped": [
+        "agy/hard"
+       ]
+      }
+     }
+    },
+    "srm": {
+     "opened": {
+      "seed_on/map_on": 6,
+      "seed_on/map_off": 7,
+      "seed_off/map_on": 7,
+      "seed_off/map_off": 9
+     },
+     "opened_p": 0.9138302285305785,
+     "units": {
+      "seed_on/map_on": 6,
+      "seed_on/map_off": 7,
+      "seed_off/map_on": 7,
+      "seed_off/map_off": 9
+     },
+     "units_p": 0.9138302285305785,
+     "not_settled": {
+      "seed_on/map_on": 0,
+      "seed_on/map_off": 0,
+      "seed_off/map_on": 0,
+      "seed_off/map_off": 0
+     },
+     "not_settled_p": null,
+     "flag": false
+    },
+    "balance": {
+     "easy": {
+      "seed_on/map_on": 2,
+      "seed_on/map_off": 2,
+      "seed_off/map_on": 2,
+      "seed_off/map_off": 4
+     },
+     "medium": {
+      "seed_on/map_on": 3,
+      "seed_on/map_off": 4,
+      "seed_off/map_on": 4,
+      "seed_off/map_off": 3
+     },
+     "hard": {
+      "seed_on/map_on": 1,
+      "seed_on/map_off": 1,
+      "seed_off/map_on": 1,
+      "seed_off/map_off": 2
+     },
+     "unlabelled": {
+      "seed_on/map_on": 0,
+      "seed_on/map_off": 0,
+      "seed_off/map_on": 0,
+      "seed_off/map_off": 0
+     }
+    },
+    "summary": {
+     "n": 29,
+     "first_edit_ms": {
+      "median": 107114,
+      "p90": 306670,
+      "n": 29
+     },
+     "elapsed_ms": {
+      "median": 265114,
+      "p90": 770196,
+      "n": 29
+     },
+     "calls": {
+      "median": 23,
+      "p90": 53,
+      "n": 29
+     },
+     "before_edit": {
+      "read": 9,
+      "search": 4,
+      "n": 29
+     },
+     "sent_back": 1,
+     "rework_rate": 0.034
+    },
+    "guardrail": {
+     "seed": {
+      "on": {
+       "sent_back": 0,
+       "n": 13,
+       "rate": 0.0
+      },
+      "off": {
+       "sent_back": 1,
+       "n": 16,
+       "rate": 0.062
+      },
+      "ok": true
+     },
+     "map": {
+      "on": {
+       "sent_back": 0,
+       "n": 13,
+       "rate": 0.0
+      },
+      "off": {
+       "sent_back": 1,
+       "n": 16,
+       "rate": 0.062
+      },
+      "ok": true
+     }
+    },
+    "status": "final",
+    "final_by": "count",
+    "verdict": {
+     "seed": "not shown",
+     "map": "not shown"
+    },
+    "units": [
+     "T093",
+     "T101",
+     "T102",
+     "T103",
+     "T105",
+     "T108",
+     "T109",
+     "T110",
+     "T115",
+     "T092",
+     "T095",
+     "T106",
+     "T107",
+     "T111",
+     "T113",
+     "T114",
+     "T116",
+     "T119",
+     "T130",
+     "T131",
+     "T132",
+     "T133",
+     "T134",
+     "T135",
+     "T136",
+     "T137",
+     "T138",
+     "T139",
+     "T140"
+    ],
+    "excluded": {
+     "never started": 3,
+     "arms unknown": 1,
+     "attempt > 1": 1,
+     "not handed in": 2,
+     "pending": 0,
+     "duplicate": 0,
+     "after window": 0
+    },
+    "prereg": true,
+    "masked": false
+   }
+  },
+  "ab_no_units": [
+   "codex"
+  ],
+  "ab_window_ended": true,
+  "legacy": {
+   "tasks": 83,
+   "calls": 2973
+  },
+  "baseline": {
+   "path": ".hamstercule/measure/baseline.jsonl",
+   "lines": 61,
+   "do_logs": 52,
+   "skipped": 0,
+   "skipped_kinds": {
+    "steer": 6,
+    "intake": 1,
+    "research": 1,
+    "triage": 1
+   },
+   "programs": {
+    "agy": {
+     "classifier": 2,
+     "rules_digest": "1ae79961fc0320d9",
+     "rules_digests": 1,
+     "logs": 12,
+     "other_classifier_logs": 0,
+     "skipped_kinds": {
+      "steer": 1
+     },
+     "first_edit_ms": null,
+     "elapsed_ms": null,
+     "before_edit_read": 25,
+     "calls": 40.5,
+     "unknown_share": 0.014285714285714285,
+     "no_first_edit": 12,
+     "by_difficulty": {
+      "easy": {
+       "n": 6,
+       "first_edit_ms": {
+        "median": null,
+        "n": 0
+       },
+       "elapsed_ms": {
+        "median": null,
+        "n": 0
+       },
+       "calls": {
+        "median": 29.0,
+        "n": 6
+       }
+      },
+      "medium": {
+       "n": 3,
+       "first_edit_ms": {
+        "median": null,
+        "n": 0
+       },
+       "elapsed_ms": {
+        "median": null,
+        "n": 0
+       },
+       "calls": {
+        "median": 85,
+        "n": 3
+       }
+      },
+      "hard": {
+       "n": 1,
+       "first_edit_ms": {
+        "median": null,
+        "n": 0
+       },
+       "elapsed_ms": {
+        "median": null,
+        "n": 0
+       },
+       "calls": {
+        "median": 71,
+        "n": 1
+       }
+      },
+      "unlabelled": {
+       "n": 2,
+       "first_edit_ms": {
+        "median": null,
+        "n": 0
+       },
+       "elapsed_ms": {
+        "median": null,
+        "n": 0
+       },
+       "calls": {
+        "median": 36.0,
+        "n": 2
+       }
+      }
+     },
+     "units": [
+      "T003",
+      "T007",
+      "T009",
+      "T015",
+      "T017",
+      "T020",
+      "T021",
+      "T026",
+      "T035",
+      "T042",
+      "T043",
+      "T048"
+     ],
+     "root_sources": {
+      "path": 12
+     }
+    },
+    "claude": {
+     "classifier": 2,
+     "rules_digest": "1ae79961fc0320d9",
+     "rules_digests": 1,
+     "logs": 16,
+     "other_classifier_logs": 0,
+     "skipped_kinds": {
+      "steer": 3,
+      "intake": 1,
+      "research": 1,
+      "triage": 1
+     },
+     "first_edit_ms": 116183,
+     "elapsed_ms": 429939.5,
+     "before_edit_read": 10,
+     "calls": 41.5,
+     "unknown_share": 0.024269005847953218,
+     "no_first_edit": 1,
+     "by_difficulty": {
+      "easy": {
+       "n": 4,
+       "first_edit_ms": {
+        "median": 49432,
+        "n": 3
+       },
+       "elapsed_ms": {
+        "median": 76794.5,
+        "n": 4
+       },
+       "calls": {
+        "median": 9.0,
+        "n": 4
+       }
+      },
+      "medium": {
+       "n": 5,
+       "first_edit_ms": {
+        "median": 134634,
+        "n": 5
+       },
+       "elapsed_ms": {
+        "median": 695731,
+        "n": 5
+       },
+       "calls": {
+        "median": 80,
+        "n": 5
+       }
+      },
+      "hard": {
+       "n": 4,
+       "first_edit_ms": {
+        "median": 155202.5,
+        "n": 4
+       },
+       "elapsed_ms": {
+        "median": 463599.0,
+        "n": 4
+       },
+       "calls": {
+        "median": 52.0,
+        "n": 4
+       }
+      },
+      "unlabelled": {
+       "n": 3,
+       "first_edit_ms": {
+        "median": 114436,
+        "n": 3
+       },
+       "elapsed_ms": {
+        "median": 429001,
+        "n": 3
+       },
+       "calls": {
+        "median": 38,
+        "n": 3
+       }
+      }
+     },
+     "units": [
+      "T002",
+      "T008",
+      "T010",
+      "T013",
+      "T017",
+      "T020",
+      "T036",
+      "T037",
+      "T038",
+      "T041",
+      "T045",
+      "T046",
+      "T048"
+     ],
+     "root_sources": {
+      "init": 16
+     }
+    },
+    "codex": {
+     "classifier": 2,
+     "rules_digest": "1ae79961fc0320d9",
+     "rules_digests": 1,
+     "logs": 24,
+     "other_classifier_logs": 0,
+     "skipped_kinds": {
+      "steer": 2
+     },
+     "first_edit_ms": null,
+     "elapsed_ms": null,
+     "before_edit_read": 5.0,
+     "calls": 11.5,
+     "unknown_share": 0.0,
+     "no_first_edit": 24,
+     "by_difficulty": {
+      "easy": {
+       "n": 5,
+       "first_edit_ms": {
+        "median": null,
+        "n": 0
+       },
+       "elapsed_ms": {
+        "median": null,
+        "n": 0
+       },
+       "calls": {
+        "median": 13,
+        "n": 5
+       }
+      },
+      "medium": {
+       "n": 8,
+       "first_edit_ms": {
+        "median": null,
+        "n": 0
+       },
+       "elapsed_ms": {
+        "median": null,
+        "n": 0
+       },
+       "calls": {
+        "median": 9.0,
+        "n": 8
+       }
+      },
+      "hard": {
+       "n": 3,
+       "first_edit_ms": {
+        "median": null,
+        "n": 0
+       },
+       "elapsed_ms": {
+        "median": null,
+        "n": 0
+       },
+       "calls": {
+        "median": 22,
+        "n": 3
+       }
+      },
+      "unlabelled": {
+       "n": 8,
+       "first_edit_ms": {
+        "median": null,
+        "n": 0
+       },
+       "elapsed_ms": {
+        "median": null,
+        "n": 0
+       },
+       "calls": {
+        "median": 13.0,
+        "n": 8
+       }
+      }
+     },
+     "units": [
+      "T004",
+      "T006",
+      "T011",
+      "T012",
+      "T013",
+      "T018",
+      "T019",
+      "T021",
+      "T022",
+      "T023",
+      "T025",
+      "T026",
+      "T027",
+      "T028",
+      "T029",
+      "T034",
+      "T044",
+      "T049"
+     ],
+     "root_sources": {
+      "path": 19,
+      "none": 5
+     }
+    }
+   },
+   "before_after": {
+    "agy": {
+     "v2": {
+      "compared": true,
+      "before": {
+       "first_edit_ms": null,
+       "before_edit_read": 25,
+       "calls": 40.5,
+       "unknown_share": 0.014285714285714285
+      },
+      "after": {
+       "first_edit_ms": 200090,
+       "calls": 33,
+       "before_edit_read": 13,
+       "unknown_share": 0.02
+      },
+      "delta": {
+       "first_edit_ms": null,
+       "before_edit_read": -12,
+       "calls": -7.5,
+       "unknown_share": 0.006
+      },
+      "n_before": 12,
+      "n_after": 9,
+      "historical": {
+       "label": "historical, confounded with time",
+       "control": {
+        "label": "historical, confounded with time",
+        "n": 2,
+        "n_baseline": 12,
+        "effects": {
+         "first_edit_ms": {
+          "why": "no baseline values"
+         },
+         "elapsed_ms": {
+          "why": "no baseline values"
+         },
+         "calls": {
+          "est": 0.395,
+          "ratio": 1.4843,
+          "ci": [
+           0.6035,
+           4.1163
+          ],
+          "p": 0.3214,
+          "relabellings": 28,
+          "exact": true,
+          "n_on": 2,
+          "n_off": 6,
+          "dropped": [
+           "hard",
+           "medium",
+           "unlabelled"
+          ]
+         },
+         "before_read": {
+          "est": -0.0374,
+          "ratio": 0.9633,
+          "ci": [
+           0.2901,
+           3.1348
+          ],
+          "p": 0.8,
+          "relabellings": 10,
+          "exact": true,
+          "n_on": 2,
+          "n_off": 3,
+          "dropped": [
+           "hard",
+           "medium",
+           "unlabelled"
+          ]
+         },
+         "before_search": {
+          "est": 0.4345,
+          "ratio": 1.5442,
+          "ci": [
+           0.4125,
+           5.3361
+          ],
+          "p": 0.4,
+          "relabellings": 10,
+          "exact": true,
+          "n_on": 2,
+          "n_off": 3,
+          "dropped": [
+           "hard",
+           "medium",
+           "unlabelled"
+          ]
+         }
+        }
+       },
+       "all": {
+        "label": "historical, confounded with time",
+        "n": 9,
+        "n_baseline": 12,
+        "effects": {
+         "first_edit_ms": {
+          "why": "no baseline values"
+         },
+         "elapsed_ms": {
+          "why": "no baseline values"
+         },
+         "calls": {
+          "est": -0.3122,
+          "ratio": 0.7318,
+          "ci": [
+           0.4808,
+           1.1363
+          ],
+          "p": 0.2242,
+          "relabellings": 18480,
+          "exact": true,
+          "n_on": 9,
+          "n_off": 10,
+          "dropped": [
+           "unlabelled"
+          ]
+         },
+         "before_read": {
+          "est": -0.7058,
+          "ratio": 0.4937,
+          "ci": [
+           0.3117,
+           0.7979
+          ],
+          "p": 0.0259,
+          "relabellings": 2240,
+          "exact": true,
+          "n_on": 9,
+          "n_off": 7,
+          "dropped": [
+           "unlabelled"
+          ]
+         },
+         "before_search": {
+          "est": -0.7463,
+          "ratio": 0.4741,
+          "ci": [
+           0.2402,
+           0.9741
+          ],
+          "p": 0.0946,
+          "relabellings": 2240,
+          "exact": true,
+          "n_on": 9,
+          "n_off": 7,
+          "dropped": [
+           "unlabelled"
+          ]
+         }
+        }
+       }
+      },
+      "sent_back": 0,
+      "rework_rate": 0.0,
+      "baseline_rework": [
+       0.14,
+       0.16
+      ]
+     }
+    },
+    "claude": {
+     "v2": {
+      "compared": true,
+      "before": {
+       "first_edit_ms": 116183,
+       "before_edit_read": 10,
+       "calls": 41.5,
+       "unknown_share": 0.024269005847953218
+      },
+      "after": {
+       "first_edit_ms": 63873,
+       "calls": 23,
+       "before_edit_read": 7,
+       "unknown_share": 0.014
+      },
+      "delta": {
+       "first_edit_ms": -52310,
+       "before_edit_read": -3,
+       "calls": -18.5,
+       "unknown_share": -0.01
+      },
+      "n_before": 16,
+      "n_after": 21,
+      "historical": {
+       "label": "historical, confounded with time",
+       "control": {
+        "label": "historical, confounded with time",
+        "n": 7,
+        "n_baseline": 13,
+        "effects": {
+         "first_edit_ms": {
+          "est": -0.7127,
+          "ratio": 0.4903,
+          "ci": [
+           0.2974,
+           0.8084
+          ],
+          "p": 0.0286,
+          "relabellings": 3500,
+          "exact": true,
+          "n_on": 7,
+          "n_off": 10,
+          "dropped": [
+           "unlabelled"
+          ]
+         },
+         "elapsed_ms": {
+          "est": -0.0767,
+          "ratio": 0.9262,
+          "ci": [
+           0.5618,
+           1.527
+          ],
+          "p": 0.7935,
+          "relabellings": 5250,
+          "exact": true,
+          "n_on": 7,
+          "n_off": 11,
+          "dropped": [
+           "unlabelled"
+          ]
+         },
+         "calls": {
+          "est": -0.2771,
+          "ratio": 0.758,
+          "ci": [
+           0.5081,
+           1.1084
+          ],
+          "p": 0.2324,
+          "relabellings": 5250,
+          "exact": true,
+          "n_on": 7,
+          "n_off": 11,
+          "dropped": [
+           "unlabelled"
+          ]
+         },
+         "before_read": {
+          "est": -0.3902,
+          "ratio": 0.6769,
+          "ci": [
+           0.5015,
+           0.9137
+          ],
+          "p": 0.0494,
+          "relabellings": 3500,
+          "exact": true,
+          "n_on": 7,
+          "n_off": 10,
+          "dropped": [
+           "unlabelled"
+          ]
+         },
+         "before_search": {
+          "est": -0.5496,
+          "ratio": 0.5772,
+          "ci": [
+           0.4191,
+           0.7949
+          ],
+          "p": 0.0129,
+          "relabellings": 3500,
+          "exact": true,
+          "n_on": 7,
+          "n_off": 10,
+          "dropped": [
+           "unlabelled"
+          ]
+         }
+        }
+       },
+       "all": {
+        "label": "historical, confounded with time",
+        "n": 21,
+        "n_baseline": 13,
+        "effects": {
+         "first_edit_ms": {
+          "est": -0.6289,
+          "ratio": 0.5332,
+          "ci": [
+           0.3503,
+           0.7954
+          ],
+          "p": 0.0167,
+          "relabellings": 10001,
+          "exact": false,
+          "n_on": 21,
+          "n_off": 10,
+          "dropped": [
+           "unlabelled"
+          ]
+         },
+         "elapsed_ms": {
+          "est": -0.094,
+          "ratio": 0.9103,
+          "ci": [
+           0.5981,
+           1.3579
+          ],
+          "p": 0.7079,
+          "relabellings": 10001,
+          "exact": false,
+          "n_on": 21,
+          "n_off": 11,
+          "dropped": [
+           "unlabelled"
+          ]
+         },
+         "calls": {
+          "est": -0.4479,
+          "ratio": 0.639,
+          "ci": [
+           0.4734,
+           0.8626
+          ],
+          "p": 0.018,
+          "relabellings": 10001,
+          "exact": false,
+          "n_on": 21,
+          "n_off": 11,
+          "dropped": [
+           "unlabelled"
+          ]
+         },
+         "before_read": {
+          "est": -0.487,
+          "ratio": 0.6144,
+          "ci": [
+           0.4644,
+           0.813
+          ],
+          "p": 0.01,
+          "relabellings": 10001,
+          "exact": false,
+          "n_on": 21,
+          "n_off": 10,
+          "dropped": [
+           "unlabelled"
+          ]
+         },
+         "before_search": {
+          "est": -0.5488,
+          "ratio": 0.5777,
+          "ci": [
+           0.4279,
+           0.7798
+          ],
+          "p": 0.0078,
+          "relabellings": 10001,
+          "exact": false,
+          "n_on": 21,
+          "n_off": 10,
+          "dropped": [
+           "unlabelled"
+          ]
+         }
+        }
+       }
+      },
+      "sent_back": 1,
+      "rework_rate": 0.048,
+      "baseline_rework": [
+       0.14,
+       0.16
+      ]
+     }
+    },
+    "codex": {
+     "compared": false,
+     "why": "no live runs"
+    }
+   },
+   "aa": {
+    "agy": {
+     "label": "A/A (no treatment ran)",
+     "n": 0,
+     "seed": {
+      "est": null,
+      "ratio": null,
+      "ci": null,
+      "p": null,
+      "relabellings": 0,
+      "exact": true,
+      "n_on": 0,
+      "n_off": 0,
+      "dropped": [],
+      "excludes_1": false
+     },
+     "map": {
+      "est": null,
+      "ratio": null,
+      "ci": null,
+      "p": null,
+      "relabellings": 0,
+      "exact": true,
+      "n_on": 0,
+      "n_off": 0,
+      "dropped": [],
+      "excludes_1": false
+     }
+    },
+    "claude": {
+     "label": "A/A (no treatment ran)",
+     "n": 12,
+     "seed": {
+      "est": -0.1985,
+      "ratio": 0.8199,
+      "ci": [
+       0.2421,
+       2.3666
+      ],
+      "p": 0.6667,
+      "relabellings": 24,
+      "exact": true,
+      "n_on": 5,
+      "n_off": 4,
+      "dropped": [
+       "easy"
+      ],
+      "excludes_1": false
+     },
+     "map": {
+      "est": 0.235,
+      "ratio": 1.2649,
+      "ci": [
+       0.3119,
+       6.0192
+      ],
+      "p": 0.625,
+      "relabellings": 24,
+      "exact": true,
+      "n_on": 5,
+      "n_off": 4,
+      "dropped": [
+       "hard"
+      ],
+      "excludes_1": false
+     }
+    },
+    "codex": {
+     "label": "A/A (no treatment ran)",
+     "n": 0,
+     "seed": {
+      "est": null,
+      "ratio": null,
+      "ci": null,
+      "p": null,
+      "relabellings": 0,
+      "exact": true,
+      "n_on": 0,
+      "n_off": 0,
+      "dropped": [],
+      "excludes_1": false
+     },
+     "map": {
+      "est": null,
+      "ratio": null,
+      "ci": null,
+      "p": null,
+      "relabellings": 0,
+      "exact": true,
+      "n_on": 0,
+      "n_off": 0,
+      "dropped": [],
+      "excludes_1": false
+     }
+    }
+   }
+  }
+ },
+ "not_measured": [
+  "catch rate on planted errors: plant a known-wrong change or entry and see whether review rejects it",
+  "the same work by one agent on the same budget: the baseline every multi-agent number should be read against",
+  "what the rounds add over plain sampling: run the same problem with round.control = \"independent\" (provers share nothing) and \"random\" (each sees three earlier accepted results drawn at random), and compare the champions at the same number of agent calls"
+ ]
+}

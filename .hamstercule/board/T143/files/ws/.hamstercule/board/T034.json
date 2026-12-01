@@ -1,0 +1,20 @@
+{
+ "id": "T034",
+ "title": "R&D loops: the loop state machine, its three task kinds and one test",
+ "body": "Read K016 first (`ham read K016`): the design of R&D loops. Your part is \"1. Loop state machine\" and \"6. Test\". The\nprompts (task B), arXiv (task C) and the entry points / removal of plan.md-first (task D) are other tasks: do not do them.\n\nWhat to build:\n- New module `hamstercule/loop.py` with `loops(ws, st, now)`, called from `board.step()` beside `plans()` (leave\n  `plans()` in place; task D removes it). State `st[\"loop\"] = {n, phase: intake|brainstorm|tracks|feedback|done,\n  tracks{key:{stage, research, blueprint, builds[], test, verdict}}, brainstorm, feedback, history[]}`. When\n  `st[\"loop\"]` is absent, nothing changes. Use the generator idiom of `plans()`: `post(..., by=\"hub\")`,\n  `item[\"auto\"]=True`, an `absorbed` flag on settled items, idempotent passes that post only what is missing.\n- Flow per loop n: one `brainstorm` task -> for each track in its hand-in, one `research` task (descriptor\n  `loop={n,track,stage:\"research\"}`) -> one `blueprint` task -> the blueprint's tasks posted as ordinary do/research\n  items (after-indexes mapped to deps, tagged with loop/track) -> when all of the track's tasks are settled (failed or\n  canceled counts), one test task (`research` kind, `loop.stage=\"test\"`, compute from the blueprint) -> when every\n  track's test is settled, one `feedback` task -> if its `continue` is true and n < max_loops, brainstorm n+1, else\n  phase done and event `loop_done`. Tracks advance independently of each other.\n- New hub-only kinds `brainstorm`, `blueprint`, `feedback` in `KINDS`/`HOUSEKEEPING`, each with a branch in\n  `board.task()` (checker, output file), `issue()` (role, files, minutes), the apply dispatch in `advance()`, and\n  excluded in `hub.text_only`. Hand-ins: `brainstorm.json {overview, tracks[]{key,title,question,why,builds_on,\n  search_hints,scope}, notes}`; `blueprint.json {approach, tasks[] (same shape and validator as triage's tasks[]),\n  test{what,how,success}, checks[{name,cmd}]}`; `feedback.json {summary, tracks{key:{verdict,evidence,keep,drop}},\n  lessons[], next[], continue, why}`. Checkers refuse: 0 or more than `tracks` tracks, duplicate keys or overlapping\n  scopes; more than `max_build` tasks; feedback without a verdict per track or without `continue`.\n- `check_report()`: a loop research report needs sections Short answer, Approaches compared, Recommendation, Sources;\n  a loop test report needs Results, Verdict.\n- The feedback apply writes `.hamstercule/loops/L00n/feedback.md` and shares it as a library finding.\n- Each body passes earlier stages' outputs inline through a small `loop_body()` (plain text for now; task B writes the\n  real prompts): brainstorm gets the goal and the previous loop's full feedback.md.\n- Triage stays off while `st[\"loop\"]` is live, as it does for plan runs.\n- `[loop]` in `templates/config.toml` and the `ws.py` defaults: `tracks = 3`, `max_loops = 5`, `max_build = 6`.\n  Model role names for the new kinds in `[models]`.\n\nTest: ONE test, added to `tests/test_board_more.py`, using `tests/fake_agent.py` or the existing fixtures there:\n2 tracks, 2 loops, brainstorm -> research x2 -> blueprint x2 -> builds land -> test x2 -> feedback(continue) -> L2\nbrainstorm, whose body contains L1's feedback text -> ... -> feedback(stop) -> `loop_done`. Run only that test\n(`ham compute run -- python3 tests/run.py <it>`); the hub's `tests` check runs the rest.\n\nDone when: that test passes and a run without `st[\"loop\"]` behaves exactly as before.\n",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "claude-laptop-3dcff640",
+ "posted": 1796140019,
+ "owner": "justanotherinternetguy@github",
+ "scope": [
+  "hamstercule/loop.py",
+  "hamstercule/board.py",
+  "hamstercule/hub.py",
+  "hamstercule/ws.py",
+  "hamstercule/templates",
+  "tests/test_board_more.py"
+ ],
+ "difficulty": "hard"
+}

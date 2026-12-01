@@ -1,0 +1,16 @@
+{
+ "id": "T013",
+ "title": "Jobs run in the project's container, built on the cluster, for reproducible runs",
+ "body": "The run's owner requires this: on a run with a compute cluster, ANY AND ALL runs happen on the cluster (pve1/pve2), through the guests' task-spooler queues, and software is compiled and built ONLY on the compute servers, never on a member's or the hub's machine.\nBecause everything is built on four different guests (two Ubuntu 24.04 VMs, two Debian 13 unprivileged LXCs with\nNVIDIA GPUs), a run needs the same environment on each: support Docker-style containers.\n\n- A project declares its environment with a Dockerfile (default: one at the repository root; or [compute]\n  dockerfile / image in config.toml). Without one, jobs run as today.\n- The executor builds the image on its own guest, never on a member's machine, caches it by a hash of the\n  Dockerfile and the files it copies, and runs each job inside it with the job's files mounted, through\n  task-spooler like every other job. GPU jobs get the card (NVIDIA container toolkit or CDI).\n- Each job's result records the image's digest, so a result says exactly what it ran in. ham compute status\n  shows the images each executor has.\n- deploy/proxmox-cluster-setup.sh installs the container runtime on a guest. Choose what works in an\n  unprivileged LXC with nesting=1 (rootless Podman is likely easier there than Docker); say why in the hand-in.\n  Do not run the setup script on the guests yourself: the owner does, after it lands.\n\nDone when, with the runtime installed on one guest, a job for a project with a Dockerfile runs in the image built\nthere, and its result carries the image digest.",
+ "kind": "do",
+ "check": null,
+ "deps": [],
+ "posted_by": "human",
+ "posted": 1796128501,
+ "scope": [
+  "hamstercule/executor.py",
+  "hamstercule/compute.py",
+  "deploy"
+ ],
+ "difficulty": "hard"
+}

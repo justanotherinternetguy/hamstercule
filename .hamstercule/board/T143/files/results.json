@@ -1,0 +1,6 @@
+{"metrics": {"suite_tests": 578, "suite_exit": 0, "claude_n": 20, "agy_n": 9,
+  "claude_seed_first_edit_ratio": 1.1494, "claude_seed_ci_lo": 0.6833, "claude_seed_ci_hi": 1.8950, "claude_seed_p": 0.6603,
+  "claude_map_first_edit_ratio": 1.3940, "claude_map_ci_lo": 0.8455, "claude_map_ci_hi": 2.2983, "claude_map_p": 0.2789,
+  "n_as_count": 0, "distinct_text_sums": 1, "distinct_json_sums": 1,
+  "step4_prefixes_not_n_too_small": 2, "premask_exposure_seconds": 51},
+ "passed": false}

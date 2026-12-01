@@ -1,0 +1,25 @@
+{
+ "id": "T074",
+ "title": "stream replay infers each log's worktree root and reports root, root_source and a classifier rules digest",
+ "body": "Today `python3 -m hamstercule.stream replay PROGRAM LOG...` (hamstercule/stream.py, `replay()` near line 1013 and `main()`) builds `Activity(clock=...)` and `Stream(program, act, repeats=0)` with no root. So `Activity.project_edit` skips every absolute-path edit, and Claude's first edit comes out late: on T017 +35.6 s, on T046 +113.3 s (library K051). With the right root those gaps are -0.49 s and -0.12 s. Live runs are not affected, because node.py already passes `ws.root`; do not touch node.py.\n\nMake these true, all in hamstercule/stream.py:\n1. `replay(program, logs, calls=False, out=sys.stdout, root=None)` and a `--root DIR` option on the `replay` subcommand. With `--root`, every log uses that root (`root_source: \"arg\"`).\n2. Without `--root`, each log gets its own root. For Claude, `Stream.on_claude` handles `type == \"system\"` with `subtype == \"init\"`. When that event has an absolute string `cwd` and `self.activity.root is None`, it sets `self.activity.root` and `self.root` to it. Live runs always already have a root, so this changes nothing for them (`root_source: \"init\"`). If a log still has no root after that, for any program, search the log's text with the regex `(/[^\"\\s\\\\]*?/\\.ham-node/wt/T\\d+\\.\\w+(?:\\.\\d+)?)` (the one T067's `.hamstercule/board/T067/files/analyze.py` used). Take the longest match that occurs, and set it before feeding the events (`root_source: \"path\"`). Since the fallback must apply before the first edit is seen, decide it with a pre-scan of the bytes, then construct `Activity(root=...)`. If both fail, use `root_source: \"none\"` and keep today's behaviour.\n3. Each replay JSON line adds `\"root\"` (the string or null), `\"root_source\"` (`arg|init|path|none`) and `\"rules_digest\"`.\n4. Add a module constant `RULES_DIGEST`, defined at the end of the classifier section, after `shell_kinds`. It is the first 16 hex characters of a sha256 over `json.dumps` of the classifier tables (`TOOLS`, `SHELL_TOOLS`, `PATH_KEYS`, `SHELL_MAX`, sorted `_READERS`, `_GREPS`, `_AWKS`, `_SEARCHERS`, `_EDITORS`, `_RUNNERS`, `_OTHERS`, `_STRUCTURAL`, `_CONTROL`, `_SHELLS`, `_GIT`, `_HAM`, `_VALUED`) plus `inspect.getsource` of `_classify`, `_scan`, `_commands`, `_program`, `_stage`, `_merge` and `shell_kinds`. Also include any later function named `_python_effects` if it exists. Use `''` when `inspect` cannot get a source. Changing any rule changes the digest.\n\nTests in tests/test_stream.py:\n(a) A Claude fixture log has a `system/init` event with `cwd` `/x/.ham-node/wt/T9.do`, timestamped events, a Read and then an `Edit` of `/x/.ham-node/wt/T9.do/pkg/a.py`. Replaying it without `--root` gives the same `first_edit_ms` as replaying it with `--root /x/.ham-node/wt/T9.do`, which is not null, and gives `root_source == \"init\"`.\n(b) A log with no init but with such a path in a tool input gives `root_source == \"path\"`.\n(c) A log with neither gives `\"none\"`.\n(d) A pin test: `PINNED = {1: \"<digest>\"}`, with `self.assertEqual(stream.RULES_DIGEST, PINNED[stream.CLASSIFIER])`. Its failure message says: bump CLASSIFIER and add a pin when a rule changes.\n\nDone when `python3 tests/run.py -j 16` passes and these tests exist. CLASSIFIER stays 1 in this task.",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "hub",
+ "posted": 1796149297,
+ "scope": [
+  "hamstercule/stream.py",
+  "tests/test_stream.py"
+ ],
+ "difficulty": "medium",
+ "behaviours": [
+  "Replaying a Claude log without --root prints root_source \"init\" and the same first_edit_ms as with --root.",
+  "Every replay line carries root, root_source and rules_digest.",
+  "Changing a classifier rule without re-pinning fails the RULES_DIGEST test."
+ ],
+ "loop": {
+  "n": 2,
+  "track": "measure-v2",
+  "stage": "build"
+ }
+}

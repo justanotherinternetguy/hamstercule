@@ -1,0 +1,10 @@
+[
+ {"title": "A blinding mask chained with unit-adding builds can land after an estimate crosses MIN_SIDE",
+  "sentence": "Land an A/B mask alone and hold other do tasks until it lands; check with metrics.agents() on every settle-event prefix up to the mask's task_completed.",
+  "content": "In T143, Claude's seed first_edit_ms reached 5 on / 6 off when T130 (another track's build) landed at t=1796167000, 51 s before T135 (the AMEND mask) landed, so pre-mask ham metrics could print a pre-registered estimate. T143 files/analyze.py §B scans the prefixes.",
+  "pitfall": true},
+ {"title": "ab_block keeps adding units after the count rule first holds",
+  "sentence": "When a pre-registration says 'whichever is first; one look', freeze the unit set at the event where final_by == 'count' first holds, and report the frozen estimate beside the snapshot one.",
+  "content": "Claude's count rule first held when T137 landed (n=17), and the block grew to n=20 by the time T143 opened; the block was unmasked from T137 on. T143 files/frozen17.py recomputes on the prefix ending at that event; the verdicts matched (not shown) at both n.",
+  "pitfall": true}
+]

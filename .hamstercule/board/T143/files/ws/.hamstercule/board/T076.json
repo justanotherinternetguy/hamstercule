@@ -1,0 +1,27 @@
+{
+ "id": "T076",
+ "title": "CLASSIFIER=2 shell rules: ssh takes its remote command's kinds, for/while/if bodies are classified, cd is tracked, sort -o and uniq IN OUT are edits",
+ "body": "hamstercule/stream.py (`_commands`, `_program`, `shell_kinds`) leaves these cases `unknown` or wrong today, on T067's corpus counts for Claude: `ssh` (6 calls, `shell.unrecognised:ssh`) and loops (19 calls, `shell.control-flow`, because every word in `_CONTROL` makes the whole command unknown). `cd` is structural and does not move where later relative paths point, so `cd /tmp && sed -i s/a/b/ f` counts as a project edit once a root is given; ParseGap (arXiv:2611.29546) names stateful `cd` chains as a known parser gap. `sort`/`uniq` are in `_READERS`, so `sort -o out in` and `uniq in out` count as reads.\n\nMake these true. CLASSIFIER is already 2, set by the inline-Python task this one follows. Keep it at 2: v2 is not frozen until this task lands. Then update the v2 pin of `RULES_DIGEST` in tests/test_stream.py, and say in the test's comment that this is the final v2 rule set.\n1. **ssh.** `ssh` (and `autossh`) strips its options. Valued options take the next word: `-p -i -o -l -F -J -L -R -D -b -c -E -e -m -O -Q -S -W -w`. The first operand is the host, and the remaining words joined with spaces are the remote command. The result is `shell_kinds(remote, depth+1)`'s kinds, with **paths dropped** (remote files are never project edits), rule `shell.ssh`. With no remote command the result is `other`. Unknown inner kinds stay unknown.\n2. **Control flow.** Treat `for NAME in WORDS; do BODY; done`, `while/until COND; do BODY; done` and `if COND; then A; elif ...; else B; fi` as structure. Their condition and body commands are classified as ordinary stages and merged with `_merge`, giving the union of kinds. Any word containing `$NAME` or `${NAME}` of a loop variable is an unresolved path, dropped from paths. So `for f in a b; do sed -i s/x/y/ $f; done` is edit with no paths, and `for f in a b; do ham read $f; done` is read. `case/esac`, `select`, function definitions and `( ... )` subshell groups stay `unknown(\"shell.control-flow\")`. Keyword words (`do`, `done`, `then`, `fi`, ...) no longer make a command unknown when they occur in these structures.\n3. **cd tracking.** In a `&&`/`;`/`||` sequence in `shell_kinds`, a `cd DIR` (or `pushd DIR`) stage sets the directory for later stages' relative paths. With an absolute DIR, later relative paths become `os.path.join(DIR, p)`. With a relative literal DIR, they join onto it relatively. With an unresolvable DIR (`cd $X`, `cd -`, `cd ~...`), later relative paths are dropped. Absolute paths are untouched. Inside a pipeline the directory does not leak out of a subshell group. This must also apply to the paths returned by the inline-Python rule: `cd /tmp && python3 - <<EOF\\nopen('x','w')\\nEOF` is an edit whose path is `/tmp/x`, which is not a project edit under root `/r`.\n4. **Writers disguised as readers.** `sort -o F` or `--output=F` gives `edit [F]`, rule `shell.sort-o`. `uniq IN OUT` (a second operand) gives `edit [OUT]`, rule `shell.uniq-out`. Without these, they stay reads.\n\nTests in tests/test_stream.py:\n- `ssh host 'grep -rn x .'` is search, and `ssh -p 22 host 'sed -i s/a/b/ f'` is an edit with paths `()` and is not a project edit;\n- the two `for` cases above;\n- `if [ -f a ]; then cat a; fi` is read (`[`/`test` may be structural);\n- `while read l; do echo $l; done < f` is not unknown;\n- `case` stays unknown;\n- `cd /tmp && sed -i s/a/b/ f` is not a project edit under root `/r`, and `cd sub && sed -i s/a/b/ f` is a project edit with path `sub/f`;\n- `sort -o out.txt in.txt` is edit `[out.txt]`;\n- `uniq a b` is edit `[b]`;\n- `sort a` stays read.\nExtend the v1-subset test from the inline-Python task. Its only allowed label changes are the `cd`, `sort -o` and `uniq IN OUT` cases, each listed explicitly in the test.\n\nDone when `python3 tests/run.py -j 16` passes.",
+ "kind": "do",
+ "check": "tests",
+ "deps": [
+  "T075"
+ ],
+ "posted_by": "hub",
+ "posted": 1796149297,
+ "scope": [
+  "hamstercule/stream.py",
+  "tests/test_stream.py"
+ ],
+ "difficulty": "hard",
+ "behaviours": [
+  "ssh host 'grep -rn x .' classifies as search; ssh-wrapped edits carry no paths.",
+  "for f in a b; do ham read $f; done classifies as read, not unknown.",
+  "cd /tmp && sed -i s/a/b/ f is not a project edit under a root."
+ ],
+ "loop": {
+  "n": 2,
+  "track": "measure-v2",
+  "stage": "build"
+ }
+}

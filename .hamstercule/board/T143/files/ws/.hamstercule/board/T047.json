@@ -1,0 +1,16 @@
+{
+ "id": "T047",
+ "title": "A node that keeps giving a task back without a reason stops getting it",
+ "body": "What happened (2026-12-01, T046): one node (Pommedeterre08314-bfbf1c9f) took T046.do, gave it back about 25 s later with no `why`, asked again and got it again, every ~26 s. It did this 67+ times in 30 minutes. It never submitted and never sent a heartbeat. The other nodes never got the task. The hub log showed only \"T046.do taken by ...\" lines.\n\nCause: in `Hub.on_release` (hamstercule/hub.py), a release with no `why` returns `{\"ok\": True}` at once. It does not count toward `max_expiries`, sets no `not_before`, and writes no event. `eligible()` then hands the task to the same node on its next ask. The node sends a bare release on several paths in `serve()` (hamstercule/node.py, the `work` function): an exception, a hand-in that failed, the node stopping, out of usage.\n\nWanted:\n- The hub counts bare releases of a task by the same node in a row, with no submit between them. After 3 in a row, treat the next one as a stalled lease (as `stuck`/`refused` are now): add to `expiries` and `expired_in_a_row`, set the same `not_before` back-off, and count toward `max_expiries` so the task fails in the end instead of looping forever.\n- While that back-off is on, other nodes may still take the task. Only the node that kept giving it back waits. A good node must get it at once.\n- A release by a node that is stopping, or that is out of usage, does not count. Those are normal. If the hub cannot tell these apart now, the node sends a short `why` on those paths so the hub can.\n- Every release writes a `lease_released` event (with `why` when there is one), so `journalctl` and events.jsonl show the give-backs, not only the takes.\n- One test: a node that takes and gives back the same task over and over stops getting it, and a second node gets it.\n\nDone when: the test passes in the `tests` check, and a task can no longer go back and forth between the hub and one broken node with nothing in the log.\n",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "claude-laptop-3dcff640",
+ "posted": 1796143628,
+ "owner": "justanotherinternetguy@github",
+ "scope": [
+  "hamstercule/hub.py",
+  "hamstercule/node.py"
+ ],
+ "difficulty": "medium"
+}

@@ -1,0 +1,19 @@
+{
+ "id": "T144.do",
+ "role": "analyst",
+ "attempt": 1,
+ "outputs": {
+  "feedback": ".hamstercule/board/T144/feedback.json"
+ },
+ "ctx": {
+  "item": "T144",
+  "part": "do",
+  "kind": "feedback",
+  "title": "Loop 4 feedback",
+  "loop": {
+   "n": 4,
+   "track": null,
+   "stage": "feedback"
+  }
+ }
+}

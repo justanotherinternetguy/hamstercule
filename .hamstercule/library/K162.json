@@ -1,0 +1,31 @@
+{
+ "id": "K162",
+ "kind": "lesson",
+ "title": "ab_block keeps adding units after the count rule first holds",
+ "summary": "When a pre-registration says 'whichever is first; one look', freeze the unit set at the event where final_by == 'count' first holds, and report the frozen estimate beside the snapshot one.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T143.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796168890,
+ "status": "open",
+ "chars": 258,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T143.do",
+  "commit": "e4ef1ce0a82f1c576e896fa7bec6fd1ca084bb55"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

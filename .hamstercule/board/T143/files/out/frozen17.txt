@@ -1,0 +1,14 @@
+cut 2923 {'t': 1796167892, 'event': 'task_completed', 'task': 'T137', 'by': 'claude-laptop-3dcff640', 'commit': '58b005ddc639bea1d8f48d1e32258036b173b306'}
+n 17 cells {'seed_on/map_on': 4, 'seed_on/map_off': 4, 'seed_off/map_on': 3, 'seed_off/map_off': 6} status final count
+units ['T092', 'T095', 'T106', 'T107', 'T111', 'T113', 'T114', 'T116', 'T119', 'T130', 'T131', 'T132', 'T133', 'T134', 'T135', 'T136', 'T137']
+seed first_edit_ms ratio 1.3940 CI [0.7499, 2.4898] p=0.3768 on 8 off 9
+seed elapsed_ms ratio 1.1973 CI [0.6313, 2.2707] p=0.6779 on 8 off 9
+seed calls ratio 1.0151 CI [0.6805, 1.5144] p=0.9522 on 8 off 9
+seed before_read ratio 1.2282 CI [0.7754, 1.9071] p=0.5033 on 8 off 9
+seed before_search ratio 1.3008 CI [0.7733, 2.1446] p=0.4266 on 8 off 9
+map first_edit_ms ratio 1.5347 CI [0.8256, 2.8529] p=0.2516 on 7 off 10
+map elapsed_ms ratio 1.9244 CI [1.0147, 3.7234] p=0.0937 on 7 off 10
+map calls ratio 1.0825 CI [0.7113, 1.6475] p=0.7456 on 7 off 10
+map before_read ratio 0.9750 CI [0.6033, 1.5757] p=0.9349 on 7 off 10
+map before_search ratio 1.1483 CI [0.6692, 1.9705] p=0.6778 on 7 off 10
+verdict {'seed': 'not shown', 'map': 'not shown'} srm flag False guardrail {'seed': True, 'map': True}

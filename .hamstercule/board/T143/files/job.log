@@ -1,0 +1,63 @@
+J13b5e9d2f6e1: placed on pve2-cpu
+=== host ===
+pve2-cpu
+Python 3.12.3
+20
+Tue Dec  1 23:44:09 UTC 2026
+clone HEAD e4ef1ce0a82f1c576e896fa7bec6fd1ca084bb55 T140: Each A/B block reports the pre-specified sensitivity split at 1667ea0, masked like its block
+=== (1) suite ===
+J13b5e9d2f6e1: running on pve2-cpu
+suite exit: 0
+..................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+578 tests in 47s on 16 workers; slowest: test_one_command_serves_a_run_and_works_it_with_lo 36s, test_tasks_the_hub_holds_back_are_not_asked_for_ag 36s, test_any_agent_program_that_takes_a_prompt_can_wor 34s, test_an_existing_project_is_adopted_and_its_first_ 32s, test_standing_agents_work_the_board_with_nobody_dr 25s
+OK
+fa555fc75447 74bdf4b7a253
+304:        self.assertEqual(metrics.AMEND_DIGEST, "74bdf4b7a253")
+=== (2) ham metrics, PYTHONHASHSEED 0 1 2, text and --json ===
+metrics exit: 0
+8914e818854c8fb54ea32b808a8aa1b10dfc7b71ebc5c1ea96fcbe65c07c74d2  .hamstercule/board/T143/files/out/metrics.0.txt
+8914e818854c8fb54ea32b808a8aa1b10dfc7b71ebc5c1ea96fcbe65c07c74d2  .hamstercule/board/T143/files/out/metrics.1.txt
+8914e818854c8fb54ea32b808a8aa1b10dfc7b71ebc5c1ea96fcbe65c07c74d2  .hamstercule/board/T143/files/out/metrics.2.txt
+3cfd147d2f4462d2c74d19b8d4dd3c5c77bbcf0c7dddcd14132d4e7950c4ec1d  .hamstercule/board/T143/files/out/metrics.0.json
+3cfd147d2f4462d2c74d19b8d4dd3c5c77bbcf0c7dddcd14132d4e7950c4ec1d  .hamstercule/board/T143/files/out/metrics.1.json
+3cfd147d2f4462d2c74d19b8d4dd3c5c77bbcf0c7dddcd14132d4e7950c4ec1d  .hamstercule/board/T143/files/out/metrics.2.json
+distinct text sums: 1
+distinct json sums: 1
+'n/as' occurrences (all six outputs): 0
+'masked until final' lines in text: 0
+=== (3) without .git ===
+nogit metrics exit: 0
+  A/B pre-registered: PREREG fa555fc75447 (landed in 1f07d9d); primary: seed main effect on log first_edit_ms, difficulty-stratified, two-sided, alpha 0.10
+  A/B amended: AMEND 74bdf4b7a253 (landed in b7640a62); final_at: per program: n >= 16 settled units with >= 3 in every cell, or the first task_open of the loop-4 ab-final test task, whichever is first; one look
+with .git:
+  A/B pre-registered: PREREG fa555fc75447 (landed in 1f07d9d); primary: seed main effect on log first_edit_ms, difficulty-stratified, two-sided, alpha 0.10
+  A/B amended: AMEND 74bdf4b7a253 (landed in b7640a6); final_at: per program: n >= 16 settled units with >= 3 in every cell, or the first task_open of the loop-4 ab-final test task, whichever is first; one look
+nogit vs git text identical: no
+=== (4) AMEND landing commit ===
+b7640a6 1796167000 T135: ham metrics carries a pinned AMEND record and masks every interim A/B estimate
+1f07d9d 1796158479 T109: ham metrics freezes a pre-registered A/B (PREREG), keeps arms past arms-less leased events (K077), and gives stratified ratios with 90% intervals on first settled attempts
+=== (4,5) analyze.py ===
+analyze exit: 0
+agy: count rule never held inside the window
+
+checks: {"prereg_digest": true, "amend_digest_pinned": true, "step4_all_n_too_small": false, "claude_final": true, "claude_unmasked_in_compute": true, "agy_final": true, "agy_unmasked_in_compute": true, "t118_out_of_srm": true}
+=== (5) A/B section of the metrics text (per program) ===
+123 .hamstercule/board/T143/files/out/ab_section.txt
+=== summary ===
+suite=0 metrics=0 analyze=0
+J13b5e9d2f6e1: .hamstercule/board/T143/files/out/ab_section.txt -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T143.do/.hamstercule/board/T143/files/out/ab_section.txt
+J13b5e9d2f6e1: .hamstercule/board/T143/files/out/analysis.json -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T143.do/.hamstercule/board/T143/files/out/analysis.json
+J13b5e9d2f6e1: .hamstercule/board/T143/files/out/analysis.txt -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T143.do/.hamstercule/board/T143/files/out/analysis.txt
+J13b5e9d2f6e1: .hamstercule/board/T143/files/out/digests.txt -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T143.do/.hamstercule/board/T143/files/out/digests.txt
+J13b5e9d2f6e1: .hamstercule/board/T143/files/out/metrics.0.err -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T143.do/.hamstercule/board/T143/files/out/metrics.0.err
+J13b5e9d2f6e1: .hamstercule/board/T143/files/out/metrics.0.json -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T143.do/.hamstercule/board/T143/files/out/metrics.0.json
+J13b5e9d2f6e1: .hamstercule/board/T143/files/out/metrics.0.txt -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T143.do/.hamstercule/board/T143/files/out/metrics.0.txt
+J13b5e9d2f6e1: .hamstercule/board/T143/files/out/metrics.1.err -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T143.do/.hamstercule/board/T143/files/out/metrics.1.err
+J13b5e9d2f6e1: .hamstercule/board/T143/files/out/metrics.1.json -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T143.do/.hamstercule/board/T143/files/out/metrics.1.json
+J13b5e9d2f6e1: .hamstercule/board/T143/files/out/metrics.1.txt -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T143.do/.hamstercule/board/T143/files/out/metrics.1.txt
+J13b5e9d2f6e1: .hamstercule/board/T143/files/out/metrics.2.err -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T143.do/.hamstercule/board/T143/files/out/metrics.2.err
+J13b5e9d2f6e1: .hamstercule/board/T143/files/out/metrics.2.json -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T143.do/.hamstercule/board/T143/files/out/metrics.2.json
+J13b5e9d2f6e1: .hamstercule/board/T143/files/out/metrics.2.txt -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T143.do/.hamstercule/board/T143/files/out/metrics.2.txt
+J13b5e9d2f6e1: .hamstercule/board/T143/files/out/metrics.nogit.txt -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T143.do/.hamstercule/board/T143/files/out/metrics.nogit.txt
+J13b5e9d2f6e1: .hamstercule/board/T143/files/out/sha256sums.txt -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T143.do/.hamstercule/board/T143/files/out/sha256sums.txt
+J13b5e9d2f6e1: .hamstercule/board/T143/files/out/suite.txt -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T143.do/.hamstercule/board/T143/files/out/suite.txt

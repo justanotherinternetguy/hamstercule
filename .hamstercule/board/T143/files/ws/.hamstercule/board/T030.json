@@ -1,0 +1,11 @@
+{
+ "id": "T030",
+ "title": "Decide for T029: fix hub code",
+ "body": "",
+ "kind": "steer",
+ "check": null,
+ "deps": [],
+ "posted_by": "hub",
+ "posted": 1796139042,
+ "target": "T029"
+}

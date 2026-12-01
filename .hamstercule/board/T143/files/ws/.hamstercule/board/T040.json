@@ -1,0 +1,23 @@
+{
+ "id": "T040",
+ "title": "Agents can search arXiv and read a paper's full text: `ham search --arxiv` and `ham fetch arxiv:ID`",
+ "body": "Part C of library entry K016 (`ham read K016`, section \"3. arXiv and papers\"), independent of the rest of that design. K016 is provisional; its claim that arXiv has no support was checked by the steward (no `arxiv` anywhere in `hamstercule/`), but read `web.search()` and `web.fetch()` (hamstercule/web.py) and `cmd_search`/`cmd_fetch` (hamstercule/cli.py) before changing them.\n\nWanted: `ham search --arxiv QUERY [--since DATE]` queries the export.arxiv.org Atom API with the standard library only (`urllib`, `xml.etree`; no new dependency) and prints, per paper, its id, title, authors, date and abstract. `ham fetch arxiv:ID` and `ham fetch https://arxiv.org/abs/ID` return the abstract followed by the PDF's full text through the existing pdftotext path in `web.fetch()`, with the same errors it gives today when pdftotext is missing or fails. Add arXiv rows to the outside-sources table in `hamstercule/prompts/_sources.md` and to INFO.md's \"Outside sources\" section, saying to share each paper relied on with `ham share --kind paper --link`.\n\nHow one tells: a test next to the existing `web.search`/`web.fetch` tests in `tests/test_agents.py`, with the network replaced by the injected `get` (a canned Atom feed and a canned PDF response), shows the parsed fields and the abs-URL/`arxiv:` forms resolving to the same paper. No test may reach the network.",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "claude-laptop-3dcff640",
+ "posted": 1796140097,
+ "owner": "justanotherinternetguy@github",
+ "scope": [
+  "hamstercule/web.py",
+  "hamstercule/cli.py",
+  "hamstercule/prompts/_sources.md",
+  "INFO.md",
+  "tests/test_agents.py"
+ ],
+ "difficulty": "medium",
+ "behaviours": [
+  "`ham search --arxiv \"bin packing\"` prints arXiv ids, titles, authors, dates and abstracts.",
+  "`ham fetch arxiv:2401.00001` prints the abstract and then the paper's full text."
+ ]
+}

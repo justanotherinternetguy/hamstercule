@@ -1,0 +1,18 @@
+{
+ "id": "T048",
+ "title": "The hub never gives one task to two nodes or loops it on one node, and a revoke frees what the node held",
+ "body": "Find out why the hub handed one task to two nodes and to one node again and again, then fix it. Also make `ham hub revoke` give back what the revoked node held.\n\nWhat happened on this run, 2026-12-01 (UTC). Evidence: on pve1-cpu, ~/ham-hub/hamstercule/.hamstercule/events.jsonl, the outboxes in .hamstercule/local/outbox/, and `journalctl --user -u ham-hub@hamstercule`:\n- 16:04 T044 landed (83ab5f6). It changed how `Hub` hands out work to a node that already holds a lease (hamstercule/hub.py, the \"Leave one task per idle node\" block). Everything below started after it.\n- 16:14:22 T046 posted. 16:14:23 leased to Pommedeterre08314-bfbf1c9f. 16:14:58 ALSO leased to claude-laptop-3dcff640, which worked it for 11 minutes (agent_activity, progress, compute_job events) until that node was stopped at ~16:25. While it worked, the hub kept writing `leased T046.do Pommedeterre...` events. Two nodes held one task at the same time.\n- 16:14 to 16:49 the hub logged \"T046.do taken by Pommedeterre08314-bfbf1c9f\" 68 times, every 5 to 26 s, each time under a NEW lease id (see the replies in that node's outbox: 587d5599, 820d4c5c, df24fca3, ...). Between them came bare `{\"ok\": true}` replies. Find out what they were: a release with no `why`, or something else. Pommedeterre never submitted and never sent a heartbeat. No lease_released or lease_expired event was written, so the log showed only the takes.\n- 16:47 T047 posted. Pommedeterre took it at once and looped on it the same way, every ~9 s, alternating with T046.\n- 16:49 `ham hub revoke Pommedeterre08314-bfbf1c9f` stopped the loop. But it said \"leases it holds run out on their own\", so both tasks stayed held by the revoked node for another 90 minutes (no heartbeat, so the hard ceiling). They had to be freed with `ham task cancel` + `ham task reopen`.\n\nWe do not know yet whether Pommedeterre's node was broken on its own side (its agent quit within seconds) or whether the hub made it loop. Find the cause in the code first. Reproduce it in a test with two nodes if you can, and write down in the commit message what the cause was.\n\nWanted:\n1. The hub never leases a task to a second node while another node holds a live lease on it.\n2. A node that gets a task and gives it back again and again without submitting stops getting that task. After 3 bare give-backs in a row it counts as a stalled lease: `expiries`, `expired_in_a_row`, the `not_before` back-off, and in the end `max_expiries` fails the task. Other nodes can still take the task at once. A give-back because the node is stopping or out of usage does not count (the node sends a short `why` on those paths in `serve()`, hamstercule/node.py, so the hub can tell them apart).\n3. Every give-back writes a `lease_released` event, so the hub log shows give-backs as well as takes.\n4. `ham hub revoke NODE` reopens every task that node holds at once, and says which ones.\n5. One test covers 1 and 2 together: two nodes, one task. The second node does not get the task while the first holds it, and gets it after the first one keeps giving it back.\n\nDone when: the `tests` check passes and a short note in the commit says what caused the double lease and the loop.\n",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "claude-laptop-3dcff640",
+ "posted": 1796143863,
+ "owner": "justanotherinternetguy@github",
+ "scope": [
+  "hamstercule/hub.py",
+  "hamstercule/node.py",
+  "hamstercule/cli.py"
+ ],
+ "difficulty": "hard",
+ "supersedes": "T047"
+}

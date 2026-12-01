@@ -1,0 +1,31 @@
+{
+ "id": "K161",
+ "kind": "lesson",
+ "title": "A blinding mask chained with unit-adding builds can land after an estimate crosses MIN_SIDE",
+ "summary": "Land an A/B mask alone and hold other do tasks until it lands; check with metrics.agents() on every settle-event prefix up to the mask's task_completed.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T143.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796168890,
+ "status": "open",
+ "chars": 265,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T143.do",
+  "commit": "e4ef1ce0a82f1c576e896fa7bec6fd1ca084bb55"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

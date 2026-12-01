@@ -1,0 +1,25 @@
+{
+ "id": "T116",
+ "title": "ham task add refuses a folder scope that covers more than 15 files unless --wide-scope, and loop blueprints name files",
+ "body": "A task is not posted with a scope that names a large folder when a few files would do.\n\nWhy: on 2026-12-01 T092 was posted with the scope `tests`, a folder of 30 files, and so held back every task naming a test file for over an hour. The poster meant one new test file.\n\nMake these true:\n1. When a scope entry is a folder (or glob) that covers more than 15 tracked files, `ham task add` refuses it and says how many files it covers and to name the files instead, unless `--wide-scope` is given (for a task that really does change files across the folder). The same rule applies to tasks posted through the hub's API and by the post skill.\n2. Tasks the hub posts itself (R&D loop builds from a blueprint, triage, steer) are not refused: a wide folder entry in them is kept but logged once as an event (`wide_scope`), and the blueprint stage's prompt (hamstercule/prompts/loop_blueprint.md) tells the planner to give each build task the files it will change, naming a new test file rather than tests/.\n3. The post skill (skills/post/SKILL.md) and `ham task add --help` for `--scope` say: name files; a whole folder holds back every task that touches it.\n\nTests: one test in a new file tests/test_wide_scope.py: `--scope tests` on a repository with more than 15 files in tests/ is refused with the count; with `--wide-scope` it is posted; `--scope tests/test_x.py` is posted.\n\nDone when `python3 tests/run.py -j 16` passes, through `ham compute run`.\n",
+ "kind": "do",
+ "check": "tests",
+ "deps": [
+  "T115"
+ ],
+ "posted_by": "claude-laptop-3dcff640",
+ "posted": 1796157809,
+ "owner": "justanotherinternetguy@github",
+ "scope": [
+  "hamstercule/cli.py",
+  "hamstercule/board.py",
+  "hamstercule/httpd.py",
+  "hamstercule/prompts/loop_blueprint.md",
+  "skills/post/SKILL.md",
+  "tests/test_wide_scope.py"
+ ],
+ "difficulty": "easy",
+ "behaviours": [
+  "ham task add --scope tests is refused with the number of files it covers; with --wide-scope it is posted"
+ ]
+}

@@ -1,0 +1,27 @@
+{
+ "id": "T134",
+ "title": "seed replay --select simtask packs the functions changed by the most similar earlier tasks, fused by RRF after the named symbols",
+ "body": "Offline candidate only, in `hamstercule/seed.py` (stdlib only) with tests in `tests/test_seed.py`. Do NOT change `rank()`, `choose()`, `text()`, `pack()` or `_named_first()`: the live seed and its pack stay byte-identical. `rank()` must not return anything new, or `choose()`'s stored seed changes.\n\nContext: `replay` already has a selector hook (an earlier task added it). `SELECTORS = {\"bm25\": _sel_bm25}`, and `python3 -m hamstercule.seed replay --pack B [--after SHA] --select NAME` packs `SELECTORS[NAME](ctx)`'s order next to today's and reports paired deltas. `ctx = {\"repo\", \"task\": t, \"earlier\": tasks[:i] (landed_tasks dicts with id, sha, parent, title, body, changed), \"seed\": rank() result, \"files\": index(repo, t[\"parent\"]), \"texts\": {path: text} of the seed's chosen files, \"named\": the _named_first prefix}`. A selector returns `[path, q, line, end]` items that start with exactly `ctx[\"named\"]`. Read `replay`, `_pack_row` and `SELECTORS` in seed.py first.\n\nResearch T126 (`.hamstercule/board/T126/report.md`) found the task-history signal `simtask` to be the only candidate that was not net-negative on development tasks (4500 B: 142 vs 130 of 985 hunks, +6/-2 tasks). It also found the pilot nondeterministic: ties were broken by set iteration order, and two runs differed by up to 11 hunks. Its prototype is `.hamstercule/board/T126/files/pilot.py` (`changed_funcs`, `cand_simtask`, `fuse`, `item`). Port it cleanly and do not import the file. This follows RepoMem-style task-history memory (arXiv 2510.01003) at function level.\n\nWhat to make true:\n1. `_changed_syms(repo, parent, sha, files) -> list[(path, q)]`: for every hunk of `_hunks(repo, parent, sha)` in a file of `files` (the index at `parent`), map each old-side line (lines a..a+n-1, or a and a+1 for an insertion with n == 0; at most 400 per hunk) to its innermost real symbol at the parent (the smallest `end - line` among symbols whose `q` does not start with '<' and whose span holds the line). A line with no symbol maps to `(path, \"<module>\")`. Return the pairs deduplicated and sorted. Cache them in memory per sha (a module dict like `_CHANGED`).\n2. `_sel_simtask(ctx)`, registered as `SELECTORS[\"simtask\"]`:\n   - Recompute the 5 most similar earlier tasks exactly as `rank()` does: `q = words(f\"{title}\\n{title}\\n{body}\")`, `hs = BM25([words(f\"{e['title']} {e['title']} {e.get('body') or ''}\") for e in earlier]).scores(q)`, take the top 5 indexes by -hs, and keep those with hs > 0.\n   - For each one, take `_changed_syms(repo, e[\"parent\"], e[\"sha\"], index(repo, e[\"parent\"]))` and add hs[i] to the score of each (path, q).\n   - Keep only paths among the seed's chosen files whose q names a symbol in `ctx[\"files\"][path]`. Take the first symbol with that q (as pilot.py `item`) as `[path, q, line, end]`, and keep it only when it is a def (`_is_func(_lines(texts[path]), line)`) of at most `PACK_CAP_LINES` (80) lines.\n   - Sort the candidates by (-score, path, line).\n   - Fuse: `rest = order[len(named):]`. Each item, keyed by (path, q), gets 1/(K + r + 1) for its rank r in rest plus 1/(K + r + 1) for its rank in the candidate list (K = the module's RRF constant, 10, weight 1). Return `named + [items sorted by (-fused score, path, line)]`, excluding keys already in named. With no candidates, return `list(order)` unchanged.\n3. Determinism: the result must not depend on hash seed or set order. A test runs the same replay in two subprocesses with `PYTHONHASHSEED=1` and `PYTHONHASHSEED=2` and compares the JSON.\n\nTests to add in `tests/test_seed.py` (synthetic repos as in the existing replay test; keep each fast):\n- `_changed_syms` returns the innermost def: a change inside a method gives `Class.method`, not `Class`, and a change at module level gives `<module>`;\n- on a repo where an earlier similar task changed a short function that today's order ranks low, `simtask`'s order keeps the named prefix exactly, moves that function up, contains no duplicates, and its pack's `bytes` stays at or under the budget;\n- `replay(..., pack_budget=6000, select=\"simtask\")` is identical under two PYTHONHASHSEED values (subprocess running `python3 -m hamstercule.seed replay ... --select simtask --pack 6000`);\n- replay without flags is still byte-identical (the earlier tests keep passing).\nRun the suite with `ham compute run -- python3 tests/run.py -j 16`; nothing runs on the laptop.",
+ "kind": "do",
+ "check": "tests",
+ "deps": [
+  "T133"
+ ],
+ "posted_by": "hub",
+ "posted": 1796166658,
+ "scope": [
+  "hamstercule/seed.py",
+  "tests/test_seed.py"
+ ],
+ "difficulty": "medium",
+ "behaviours": [
+  "`python3 -m hamstercule.seed replay --repo R --board B --pack 4500 --after 85058f3 --select simtask` prints `pack.cand` and `pack.paired` slices for simtask.",
+  "Two runs under different PYTHONHASHSEED values print the same JSON.",
+  "The named-symbol prefix of every task's pack is unchanged."
+ ],
+ "loop": {
+  "n": 4,
+  "track": "pack-select",
+  "stage": "build"
+ }
+}

@@ -1,0 +1,123 @@
+  A/B pre-registered: PREREG fa555fc75447 (landed in 1f07d9d); primary: seed main effect on log first_edit_ms, difficulty-stratified, two-sided, alpha 0.10
+  A/B amended: AMEND 74bdf4b7a253 (landed in b7640a6); final_at: per program: n >= 16 settled units with >= 3 in every cell, or the first task_open of the loop-4 ab-final test task, whichever is first; one look
+  agy v2 A/B cells (first settled attempts): seed_on/map_on 1, seed_on/map_off 2, seed_off/map_on 4, seed_off/map_off 2, unknown 0
+    excluded: never started 0, arms unknown 0, attempt > 1 1, not handed in 1, pending 0, duplicate 0, after window 0
+    seed first_edit_ms: n too small (on n=3, off n=5)
+    seed elapsed_ms: n too small (on n=3, off n=5)
+    seed calls: n too small (on n=3, off n=5)
+    seed before_read: n too small (on n=3, off n=5)
+    seed before_search: n too small (on n=3, off n=5)
+    map first_edit_ms: n too small (on n=4, off n=4)
+    map elapsed_ms: n too small (on n=4, off n=4)
+    map calls: n too small (on n=4, off n=4)
+    map before_read: n too small (on n=4, off n=4)
+    map before_search: n too small (on n=4, off n=4)
+    status: final by window end (n=9; AMEND 74bdf4b7a253: final at n>=16 with >=3 in every cell, or when the loop-4 ab-final test task opens; one look)
+    units: first edit median 200s, elapsed median 410s, calls median 33, before first edit 13 reads 4 searches; sent back 0 of 9 (0%)
+    sample ratio (seed_on/map_on, seed_on/map_off, seed_off/map_on, seed_off/map_off): opened 6/7/7/9 p=0.91, units 1/2/4/2 p=0.65, not settled 0/0/0/0 p=n/a
+    by difficulty: easy 1/1/1/2, medium 0/1/2/0, hard 0/0/1/0, unlabelled 0/0/0/0
+    seed guardrail: sent back on 0 of 3 (0%), off 0 of 6 (0%): ok
+    seed verdict (first edit): n too small
+    map guardrail: sent back on 0 of 5 (0%), off 0 of 4 (0%): ok
+    map verdict (first edit): n too small
+    sensitivity (AMEND 74bdf4b7a253), strata period x difficulty (before n=9, after n=0, unknown n=0):
+      seed first_edit_ms: n too small (on n=3, off n=5)
+      seed elapsed_ms: n too small (on n=3, off n=5)
+      seed calls: n too small (on n=3, off n=5)
+      seed before_read: n too small (on n=3, off n=5)
+      seed before_search: n too small (on n=3, off n=5)
+      map first_edit_ms: n too small (on n=4, off n=4)
+      map elapsed_ms: n too small (on n=4, off n=4)
+      map calls: n too small (on n=4, off n=4)
+      map before_read: n too small (on n=4, off n=4)
+      map before_search: n too small (on n=4, off n=4)
+      seed verdict (first edit): n too small
+      map verdict (first edit): n too small
+  claude v2 A/B cells (first settled attempts): seed_on/map_on 5, seed_on/map_off 5, seed_off/map_on 3, seed_off/map_off 7, unknown 0
+    excluded: never started 0, arms unknown 1, attempt > 1 0, not handed in 1, pending 0, duplicate 0, after window 0
+    seed first_edit_ms: ratio 1.15 (90% CI 0.68-1.90), p=0.660 (model-based: the arms follow task-number bits), on n=10 / off n=10
+    seed elapsed_ms: ratio 1.09 (90% CI 0.63-1.90), p=0.829 (model-based: the arms follow task-number bits), on n=10 / off n=10
+    seed calls: ratio 0.91 (90% CI 0.65-1.28), p=0.657 (model-based: the arms follow task-number bits), on n=10 / off n=10
+    seed before_read: ratio 1.04 (90% CI 0.70-1.55), p=0.877 (model-based: the arms follow task-number bits), on n=10 / off n=10
+    seed before_search: ratio 1.07 (90% CI 0.69-1.66), p=0.813 (model-based: the arms follow task-number bits), on n=10 / off n=10
+    map first_edit_ms: ratio 1.39 (90% CI 0.85-2.30), p=0.279 (model-based: the arms follow task-number bits), on n=8 / off n=12
+    map elapsed_ms: ratio 1.86 (90% CI 1.08-3.12), p=0.066 (model-based: the arms follow task-number bits), on n=8 / off n=12
+    map calls: ratio 1.09 (90% CI 0.76-1.56), p=0.691 (model-based: the arms follow task-number bits), on n=8 / off n=12
+    map before_read: ratio 1.02 (90% CI 0.70-1.53), p=0.929 (model-based: the arms follow task-number bits), on n=8 / off n=12
+    map before_search: ratio 1.10 (90% CI 0.70-1.71), p=0.718 (model-based: the arms follow task-number bits), on n=8 / off n=12
+    status: final by count (n=20; AMEND 74bdf4b7a253: final at n>=16 with >=3 in every cell, or when the loop-4 ab-final test task opens; one look)
+    units: first edit median 62s, elapsed median 261s, calls median 21.5, before first edit 6.5 reads 4.5 searches; sent back 1 of 20 (5%)
+    sample ratio (seed_on/map_on, seed_on/map_off, seed_off/map_on, seed_off/map_off): opened 6/7/7/9 p=0.91, units 5/5/3/7 p=0.69, not settled 0/0/0/0 p=n/a
+    by difficulty: easy 1/1/1/2, medium 3/3/2/3, hard 1/1/0/2, unlabelled 0/0/0/0
+    seed guardrail: sent back on 0 of 10 (0%), off 1 of 10 (10%): ok
+    seed verdict (first edit): not shown
+    map guardrail: sent back on 0 of 8 (0%), off 1 of 12 (8%): ok
+    map verdict (first edit): not shown
+    sensitivity (AMEND 74bdf4b7a253), strata period x difficulty (before n=9, after n=11, unknown n=0):
+      seed first_edit_ms: ratio 1.12 (90% CI 0.64-1.88), p=0.737 (model-based: the arms follow task-number bits), on n=9 / off n=10, dropped strata: after/hard
+      seed elapsed_ms: ratio 1.27 (90% CI 0.77-2.14), p=0.484 (model-based: the arms follow task-number bits), on n=9 / off n=10, dropped strata: after/hard
+      seed calls: ratio 0.96 (90% CI 0.73-1.25), p=0.803 (model-based: the arms follow task-number bits), on n=9 / off n=10, dropped strata: after/hard
+      seed before_read: ratio 1.01 (90% CI 0.64-1.54), p=0.953 (model-based: the arms follow task-number bits), on n=9 / off n=10, dropped strata: after/hard
+      seed before_search: ratio 1.10 (90% CI 0.65-1.77), p=0.784 (model-based: the arms follow task-number bits), on n=9 / off n=10, dropped strata: after/hard
+      map first_edit_ms: ratio 1.52 (90% CI 0.89-2.51), p=0.189 (model-based: the arms follow task-number bits), on n=8 / off n=11, dropped strata: after/hard
+      map elapsed_ms: ratio 1.73 (90% CI 1.09-2.80), p=0.059 (model-based: the arms follow task-number bits), on n=8 / off n=11, dropped strata: after/hard
+      map calls: ratio 1.08 (90% CI 0.80-1.42), p=0.662 (model-based: the arms follow task-number bits), on n=8 / off n=11, dropped strata: after/hard
+      map before_read: ratio 1.01 (90% CI 0.63-1.57), p=0.968 (model-based: the arms follow task-number bits), on n=8 / off n=11, dropped strata: after/hard
+      map before_search: ratio 1.11 (90% CI 0.65-1.80), p=0.719 (model-based: the arms follow task-number bits), on n=8 / off n=11, dropped strata: after/hard
+      seed verdict (first edit): not shown
+      map verdict (first edit): not shown
+  codex: no live units in the A/B window
+  codex v2 A/B cells (first settled attempts): seed_on/map_on 0, seed_on/map_off 0, seed_off/map_on 0, seed_off/map_off 0, unknown 0
+    excluded: never started 3, arms unknown 0, attempt > 1 0, not handed in 0, pending 0, duplicate 0, after window 0
+    seed first_edit_ms: n too small (on n=0, off n=0)
+    seed elapsed_ms: n too small (on n=0, off n=0)
+    seed calls: n too small (on n=0, off n=0)
+    seed before_read: n too small (on n=0, off n=0)
+    seed before_search: n too small (on n=0, off n=0)
+    map first_edit_ms: n too small (on n=0, off n=0)
+    map elapsed_ms: n too small (on n=0, off n=0)
+    map calls: n too small (on n=0, off n=0)
+    map before_read: n too small (on n=0, off n=0)
+    map before_search: n too small (on n=0, off n=0)
+    status: final by window end (n=0; AMEND 74bdf4b7a253: final at n>=16 with >=3 in every cell, or when the loop-4 ab-final test task opens; one look)
+    units: first edit median n/a, elapsed median n/a, calls median n/a, before first edit n/a reads n/a searches; sent back 0 of 0 (n/a)
+    sample ratio (seed_on/map_on, seed_on/map_off, seed_off/map_on, seed_off/map_off): opened 6/7/7/9 p=0.91, units 0/0/0/0 p=n/a, not settled 0/0/0/0 p=n/a
+    by difficulty: easy 0/0/0/0, medium 0/0/0/0, hard 0/0/0/0, unlabelled 0/0/0/0
+    seed guardrail: sent back on 0 of 0 (n/a), off 0 of 0 (n/a): ok
+    seed verdict (first edit): n too small
+    map guardrail: sent back on 0 of 0 (n/a), off 0 of 0 (n/a): ok
+    map verdict (first edit): n too small
+    sensitivity (AMEND 74bdf4b7a253), strata period x difficulty (before n=0, after n=0, unknown n=0):
+      seed first_edit_ms: n too small (on n=0, off n=0)
+      seed elapsed_ms: n too small (on n=0, off n=0)
+      seed calls: n too small (on n=0, off n=0)
+      seed before_read: n too small (on n=0, off n=0)
+      seed before_search: n too small (on n=0, off n=0)
+      map first_edit_ms: n too small (on n=0, off n=0)
+      map elapsed_ms: n too small (on n=0, off n=0)
+      map calls: n too small (on n=0, off n=0)
+      map before_read: n too small (on n=0, off n=0)
+      map before_search: n too small (on n=0, off n=0)
+      seed verdict (first edit): n too small
+      map verdict (first edit): n too small
+  all programs v2 (exploratory) A/B cells (first settled attempts): seed_on/map_on 6, seed_on/map_off 7, seed_off/map_on 7, seed_off/map_off 9, unknown 0
+    excluded: never started 3, arms unknown 1, attempt > 1 1, not handed in 2, pending 0, duplicate 0, after window 0
+    seed first_edit_ms: ratio 1.21 (90% CI 0.81-1.76), p=0.435 (model-based: the arms follow task-number bits), on n=13 / off n=15, dropped strata: agy/hard
+    seed elapsed_ms: ratio 1.14 (90% CI 0.76-1.69), p=0.640 (model-based: the arms follow task-number bits), on n=13 / off n=15, dropped strata: agy/hard
+    seed calls: ratio 0.93 (90% CI 0.69-1.26), p=0.684 (model-based: the arms follow task-number bits), on n=13 / off n=15, dropped strata: agy/hard
+    seed before_read: ratio 1.05 (90% CI 0.75-1.48), p=0.801 (model-based: the arms follow task-number bits), on n=13 / off n=15, dropped strata: agy/hard
+    seed before_search: ratio 1.05 (90% CI 0.67-1.63), p=0.859 (model-based: the arms follow task-number bits), on n=13 / off n=15, dropped strata: agy/hard
+    map first_edit_ms: ratio 1.11 (90% CI 0.74-1.66), p=0.675 (model-based: the arms follow task-number bits), on n=12 / off n=16, dropped strata: agy/hard
+    map elapsed_ms: ratio 1.39 (90% CI 0.91-2.12), p=0.218 (model-based: the arms follow task-number bits), on n=12 / off n=16, dropped strata: agy/hard
+    map calls: ratio 0.97 (90% CI 0.72-1.31), p=0.887 (model-based: the arms follow task-number bits), on n=12 / off n=16, dropped strata: agy/hard
+    map before_read: ratio 0.93 (90% CI 0.67-1.31), p=0.745 (model-based: the arms follow task-number bits), on n=12 / off n=16, dropped strata: agy/hard
+    map before_search: ratio 0.87 (90% CI 0.55-1.39), p=0.627 (model-based: the arms follow task-number bits), on n=12 / off n=16, dropped strata: agy/hard
+    status: exploratory (n=29; unmasked when the A/B window ends)
+    units: first edit median 107s, elapsed median 265s, calls median 23, before first edit 9 reads 4 searches; sent back 1 of 29 (3%)
+    sample ratio (seed_on/map_on, seed_on/map_off, seed_off/map_on, seed_off/map_off): opened 6/7/7/9 p=0.91, units 6/7/7/9 p=0.91, not settled 0/0/0/0 p=n/a
+    by difficulty: easy 2/2/2/4, medium 3/4/4/3, hard 1/1/1/2, unlabelled 0/0/0/0
+    seed guardrail: sent back on 0 of 13 (0%), off 1 of 16 (6%): ok
+    seed verdict (first edit): not shown
+    map guardrail: sent back on 0 of 13 (0%), off 1 of 16 (6%): ok
+    map verdict (first edit): not shown
+  task | program | first edit s | elapsed s | calls | R/S/E/X/O/U/M | outcome

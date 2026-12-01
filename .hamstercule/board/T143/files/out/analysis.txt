@@ -1,0 +1,132 @@
+
+=== A. pins ===
+PREREG_DIGEST fa555fc75447 AMEND_DIGEST 74bdf4b7a253 pinned in test: ['74bdf4b7a253'] CLASSIFIER 2 RULES_DIGEST 1ae79961fc0320d9
+AMEND keys: ['amends', 'exposures', 'final_at', 'masked', 'reason', 'sensitivity', 'timing', 'type', 'unchanged', 'window_end']
+
+=== B. step 4: prefixes up to the AMEND build's task_completed ===
+T135 task_completed index 2785 {'t': 1796167051, 'event': 'task_completed', 'task': 'T135', 'by': 'claude-laptop-3dcff640', 'commit': 'b7640a622ca4d239696928ca26ec44cd70c1e299'}
+42 prefixes checked (event 1787..2785); per-program v2 first_edit_ms effects not 'n too small': [(2775, 'claude', 'seed', 'ratio 1.6717 (90% CI 0.7818-3.2344) p=0.2583 on n=5 off n=6'), (2785, 'claude', 'seed', 'ratio 1.7668 (90% CI 0.8600-3.3508) p=0.2111 on n=5 off n=7')]
+largest (on, off) per program/factor over those prefixes: {'claude/seed': (5, 6), 'claude/map': (4, 6), 'agy/seed': (3, 5), 'agy/map': (4, 4), 'codex/seed': (0, 0), 'codex/map': (0, 0)}
+  at T135 landing: agy v2 n=9 cells {'seed_on/map_on': 1, 'seed_on/map_off': 2, 'seed_off/map_on': 4, 'seed_off/map_off': 2} status=interim seed=n too small (on n=3, off n=5) map=n too small (on n=4, off n=4)
+  at T135 landing: claude v2 n=12 cells {'seed_on/map_on': 2, 'seed_on/map_off': 3, 'seed_off/map_on': 2, 'seed_off/map_off': 5} status=interim seed=ratio 1.7668 (90% CI 0.8600-3.3508) p=0.2111 on n=5 off n=7 map=n too small (on n=4, off n=8)
+  at T135 landing: codex v2 n=0 cells {'seed_on/map_on': 0, 'seed_on/map_off': 0, 'seed_off/map_on': 0, 'seed_off/map_off': 0} status=interim seed=n too small (on n=0, off n=0) map=n too small (on n=0, off n=0)
+  pooled (exploratory) v2 at T135 landing: n=21, has ratio: True (effects not printed here; exposure (ii))
+
+=== C. per program v2 at the snapshot (agents(), unmasked) ===
+window_end index 2999 {'t': 1796168508, 'event': 'task_open', 'task': 'T143.do', 'cap': 'research'}
+claude: n=20 cells={'seed_on/map_on': 5, 'seed_on/map_off': 5, 'seed_off/map_on': 3, 'seed_off/map_off': 7, 'unknown': 0} status=final final_by=count masked in compute(): False
+  units: ['T092', 'T095', 'T106', 'T107', 'T111', 'T113', 'T114', 'T116', 'T119', 'T130', 'T131', 'T132', 'T133', 'T134', 'T135', 'T136', 'T137', 'T138', 'T139', 'T140']
+  excluded: {'never started': 0, 'arms unknown': 1, 'attempt > 1': 0, 'not handed in': 1, 'pending': 0, 'duplicate': 0, 'after window': 0}
+  srm: {"opened": {"seed_on/map_on": 6, "seed_on/map_off": 7, "seed_off/map_on": 7, "seed_off/map_off": 9}, "opened_p": 0.9138302285305785, "units": {"seed_on/map_on": 5, "seed_on/map_off": 5, "seed_off/map_on": 3, "seed_off/map_off": 7}, "units_p": 0.6907988546590786, "not_settled": {"seed_on/map_on": 0, "seed_on/map_off": 0, "seed_off/map_on": 0, "seed_off/map_off": 0}, "not_settled_p": null, "flag": false}
+  balance: {"easy": {"seed_on/map_on": 1, "seed_on/map_off": 1, "seed_off/map_on": 1, "seed_off/map_off": 2}, "medium": {"seed_on/map_on": 3, "seed_on/map_off": 3, "seed_off/map_on": 2, "seed_off/map_off": 3}, "hard": {"seed_on/map_on": 1, "seed_on/map_off": 1, "seed_off/map_on": 0, "seed_off/map_off": 2}, "unlabelled": {"seed_on/map_on": 0, "seed_on/map_off": 0, "seed_off/map_on": 0, "seed_off/map_off": 0}}
+  seed first_edit_ms: ratio 1.1494 (90% CI 0.6833-1.8950) p=0.6603 on n=10 off n=10
+  seed elapsed_ms: ratio 1.0865 (90% CI 0.6332-1.9021) p=0.8291 on n=10 off n=10
+  seed calls: ratio 0.9112 (90% CI 0.6486-1.2802) p=0.6569 on n=10 off n=10
+  seed before_read: ratio 1.0388 (90% CI 0.6963-1.5497) p=0.8767 on n=10 off n=10
+  seed before_search: ratio 1.0660 (90% CI 0.6865-1.6551) p=0.8128 on n=10 off n=10
+  map first_edit_ms: ratio 1.3940 (90% CI 0.8455-2.2983) p=0.2789 on n=8 off n=12
+  map elapsed_ms: ratio 1.8573 (90% CI 1.0823-3.1240) p=0.0657 on n=8 off n=12
+  map calls: ratio 1.0889 (90% CI 0.7597-1.5608) p=0.6914 on n=8 off n=12
+  map before_read: ratio 1.0232 (90% CI 0.6997-1.5264) p=0.9288 on n=8 off n=12
+  map before_search: ratio 1.1023 (90% CI 0.6959-1.7115) p=0.7176 on n=8 off n=12
+  seed guardrail: {"on": {"sent_back": 0, "n": 10, "rate": 0.0}, "off": {"sent_back": 1, "n": 10, "rate": 0.1}, "ok": true}  verdict: not shown
+  map guardrail: {"on": {"sent_back": 0, "n": 8, "rate": 0.0}, "off": {"sent_back": 1, "n": 12, "rate": 0.083}, "ok": true}  verdict: not shown
+  sensitivity periods {'before': 9, 'after': 11, 'unknown': 0}
+    sens seed first_edit_ms: ratio 1.1154 (90% CI 0.6371-1.8762) p=0.7368 on n=9 off n=10
+    sens seed elapsed_ms: ratio 1.2705 (90% CI 0.7706-2.1370) p=0.4844 on n=9 off n=10
+    sens seed calls: ratio 0.9627 (90% CI 0.7276-1.2486) p=0.8032 on n=9 off n=10
+    sens seed before_read: ratio 1.0150 (90% CI 0.6408-1.5448) p=0.9534 on n=9 off n=10
+    sens seed before_search: ratio 1.0983 (90% CI 0.6530-1.7750) p=0.7841 on n=9 off n=10
+    sens map first_edit_ms: ratio 1.5225 (90% CI 0.8873-2.5103) p=0.1893 on n=8 off n=11
+    sens map elapsed_ms: ratio 1.7330 (90% CI 1.0940-2.8006) p=0.0591 on n=8 off n=11
+    sens map calls: ratio 1.0768 (90% CI 0.7977-1.4247) p=0.6623 on n=8 off n=11
+    sens map before_read: ratio 1.0122 (90% CI 0.6263-1.5716) p=0.9679 on n=8 off n=11
+    sens map before_search: ratio 1.1147 (90% CI 0.6496-1.8015) p=0.7187 on n=8 off n=11
+    sens verdicts: {'seed': 'not shown', 'map': 'not shown'}
+  unit table: item cell difficulty period outcome first_edit_s node
+    T092 seed_on/map_on hard before landed 226 claude-laptop-3dcff640
+    T095 seed_off/map_off medium before landed 60 claude-laptop-3dcff640
+    T106 seed_on/map_off medium before landed 60 CrippledJevil-fe6bf337
+    T107 seed_off/map_off easy before landed 16 claude-laptop-3dcff640
+    T111 seed_off/map_off hard before landed 119 CrippledJevil-fe6bf337
+    T113 seed_off/map_on medium before landed 217 CrippledJevil-fe6bf337
+    T114 seed_on/map_off medium before landed 127 claude-laptop-3dcff640
+    T116 seed_on/map_on easy before landed 95 CrippledJevil-fe6bf337
+    T119 seed_off/map_off hard before sent_back 90 CrippledJevil-fe6bf337
+    T130 seed_on/map_off hard after landed 160 claude-laptop-3dcff640
+    T131 seed_off/map_off medium after landed 167 claude-laptop-3dcff640
+    T132 seed_on/map_on medium after landed 94 claude-laptop-3dcff640
+    T133 seed_off/map_on medium after landed 64 claude-laptop-3dcff640
+    T134 seed_on/map_off medium after landed 36 claude-laptop-3dcff640
+    T135 seed_off/map_off medium after landed 41 claude-laptop-3dcff640
+    T136 seed_on/map_on medium after landed 53 claude-laptop-3dcff640
+    T137 seed_off/map_on easy after landed 10 claude-laptop-3dcff640
+    T138 seed_on/map_off easy after landed 15 claude-laptop-3dcff640
+    T139 seed_off/map_off easy after landed 23 claude-laptop-3dcff640
+    T140 seed_on/map_on medium after landed 41 claude-laptop-3dcff640
+agy: n=9 cells={'seed_on/map_on': 1, 'seed_on/map_off': 2, 'seed_off/map_on': 4, 'seed_off/map_off': 2, 'unknown': 0} status=final final_by=window end masked in compute(): False
+  units: ['T093', 'T101', 'T102', 'T103', 'T105', 'T108', 'T109', 'T110', 'T115']
+  excluded: {'never started': 0, 'arms unknown': 0, 'attempt > 1': 1, 'not handed in': 1, 'pending': 0, 'duplicate': 0, 'after window': 0}
+  srm: {"opened": {"seed_on/map_on": 6, "seed_on/map_off": 7, "seed_off/map_on": 7, "seed_off/map_off": 9}, "opened_p": 0.9138302285305785, "units": {"seed_on/map_on": 1, "seed_on/map_off": 2, "seed_off/map_on": 4, "seed_off/map_off": 2}, "units_p": 0.6539306640625, "not_settled": {"seed_on/map_on": 0, "seed_on/map_off": 0, "seed_off/map_on": 0, "seed_off/map_off": 0}, "not_settled_p": null, "flag": false}
+  balance: {"easy": {"seed_on/map_on": 1, "seed_on/map_off": 1, "seed_off/map_on": 1, "seed_off/map_off": 2}, "medium": {"seed_on/map_on": 0, "seed_on/map_off": 1, "seed_off/map_on": 2, "seed_off/map_off": 0}, "hard": {"seed_on/map_on": 0, "seed_on/map_off": 0, "seed_off/map_on": 1, "seed_off/map_off": 0}, "unlabelled": {"seed_on/map_on": 0, "seed_on/map_off": 0, "seed_off/map_on": 0, "seed_off/map_off": 0}}
+  seed first_edit_ms: n too small (on n=3, off n=5)
+  seed elapsed_ms: n too small (on n=3, off n=5)
+  seed calls: n too small (on n=3, off n=5)
+  seed before_read: n too small (on n=3, off n=5)
+  seed before_search: n too small (on n=3, off n=5)
+  map first_edit_ms: n too small (on n=4, off n=4)
+  map elapsed_ms: n too small (on n=4, off n=4)
+  map calls: n too small (on n=4, off n=4)
+  map before_read: n too small (on n=4, off n=4)
+  map before_search: n too small (on n=4, off n=4)
+  seed guardrail: {"on": {"sent_back": 0, "n": 3, "rate": 0.0}, "off": {"sent_back": 0, "n": 6, "rate": 0.0}, "ok": true}  verdict: n too small
+  map guardrail: {"on": {"sent_back": 0, "n": 5, "rate": 0.0}, "off": {"sent_back": 0, "n": 4, "rate": 0.0}, "ok": true}  verdict: n too small
+  sensitivity periods {'before': 9, 'after': 0, 'unknown': 0}
+    sens seed first_edit_ms: n too small (on n=3, off n=5)
+    sens seed elapsed_ms: n too small (on n=3, off n=5)
+    sens seed calls: n too small (on n=3, off n=5)
+    sens seed before_read: n too small (on n=3, off n=5)
+    sens seed before_search: n too small (on n=3, off n=5)
+    sens map first_edit_ms: n too small (on n=4, off n=4)
+    sens map elapsed_ms: n too small (on n=4, off n=4)
+    sens map calls: n too small (on n=4, off n=4)
+    sens map before_read: n too small (on n=4, off n=4)
+    sens map before_search: n too small (on n=4, off n=4)
+    sens verdicts: {'seed': 'n too small', 'map': 'n too small'}
+  unit table: item cell difficulty period outcome first_edit_s node
+    T093 seed_off/map_on easy before landed 114 agy-laptop-d7271a4f
+    T101 seed_off/map_on medium before landed 450 agy-laptop-d7271a4f
+    T102 seed_on/map_off easy before landed 232 CrippledJevil-59c78958
+    T103 seed_off/map_off easy before landed 107 CrippledJevil-59c78958
+    T105 seed_off/map_on medium before landed 138 agy-laptop-d7271a4f
+    T108 seed_on/map_on easy before landed 111 agy-laptop-d7271a4f
+    T109 seed_off/map_on hard before landed 307 CrippledJevil-59c78958
+    T110 seed_on/map_off medium before landed 424 CrippledJevil-59c78958
+    T115 seed_off/map_off easy before landed 200 agy-laptop-d7271a4f
+pooled v2 (exploratory): n=29 masked in compute(): False
+  pooled seed first_edit_ms: ratio 1.2062 (90% CI 0.8085-1.7638) p=0.4346 on n=13 off n=15 verdict not shown
+  pooled map first_edit_ms: ratio 1.1110 (90% CI 0.7447-1.6574) p=0.6755 on n=12 off n=16 verdict not shown
+other programs' A/B blocks: {'codex': ['v2']}
+
+=== D. T118 out of the SRM counts (counterfactual: its task_superseded removed) ===
+T118 first task_open: {'t': 1796158753, 'event': 'task_open', 'task': 'T118.do', 'cap': 'build', 'arms': {'seed': True, 'map': False}}
+T118 drop events: [{'t': 1796158989, 'event': 'task_superseded', 'task': 'T118', 'by': 'CrippledJevil-59c78958', 'replacement': 'T119'}]
+all canceled/superseded items: ['T003', 'T011', 'T023', 'T029', 'T039', 'T040', 'T043', 'T046', 'T047', 'T118']
+claude: opened {'seed_on/map_on': 6, 'seed_on/map_off': 7, 'seed_off/map_on': 7, 'seed_off/map_off': 9} (with T118 kept: {'seed_on/map_on': 6, 'seed_on/map_off': 8, 'seed_off/map_on': 7, 'seed_off/map_off': 9}, diff {'seed_on/map_on': 0, 'seed_on/map_off': 1, 'seed_off/map_on': 0, 'seed_off/map_off': 0}); not settled {'seed_on/map_on': 0, 'seed_on/map_off': 0, 'seed_off/map_on': 0, 'seed_off/map_off': 0} (with T118 kept: {'seed_on/map_on': 0, 'seed_on/map_off': 1, 'seed_off/map_on': 0, 'seed_off/map_off': 0}, diff {'seed_on/map_on': 0, 'seed_on/map_off': 1, 'seed_off/map_on': 0, 'seed_off/map_off': 0})
+agy: opened {'seed_on/map_on': 6, 'seed_on/map_off': 7, 'seed_off/map_on': 7, 'seed_off/map_off': 9} (with T118 kept: {'seed_on/map_on': 6, 'seed_on/map_off': 8, 'seed_off/map_on': 7, 'seed_off/map_off': 9}, diff {'seed_on/map_on': 0, 'seed_on/map_off': 1, 'seed_off/map_on': 0, 'seed_off/map_off': 0}); not settled {'seed_on/map_on': 0, 'seed_on/map_off': 0, 'seed_off/map_on': 0, 'seed_off/map_off': 0} (with T118 kept: {'seed_on/map_on': 0, 'seed_on/map_off': 1, 'seed_off/map_on': 0, 'seed_off/map_off': 0}, diff {'seed_on/map_on': 0, 'seed_on/map_off': 1, 'seed_off/map_on': 0, 'seed_off/map_off': 0})
+
+=== E. exploratory: first_edit_ms within each period alone (heterogeneity only, never the result) ===
+claude before: n=9 cells={'seed_on/map_on': 2, 'seed_on/map_off': 2, 'seed_off/map_on': 1, 'seed_off/map_off': 4} seed n too small (on n=4, off n=5); map n too small (on n=3, off n=6)
+claude after: n=11 cells={'seed_on/map_on': 3, 'seed_on/map_off': 3, 'seed_off/map_on': 2, 'seed_off/map_off': 3} seed ratio 0.7566 (90% CI 0.3833-1.4350) p=0.4190 on n=5 off n=5; map ratio 0.8125 (90% CI 0.4199-1.6038) p=0.5524 on n=5 off n=5
+  claude seed: no within-period estimate on both sides (MIN_SIDE)
+  claude map: no within-period estimate on both sides (MIN_SIDE)
+agy before: n=9 cells={'seed_on/map_on': 1, 'seed_on/map_off': 2, 'seed_off/map_on': 4, 'seed_off/map_off': 2} seed n too small (on n=3, off n=5); map n too small (on n=4, off n=4)
+agy after: n=0 cells={'seed_on/map_on': 0, 'seed_on/map_off': 0, 'seed_off/map_on': 0, 'seed_off/map_off': 0} seed n too small (on n=0, off n=0); map n too small (on n=0, off n=0)
+  agy seed: no within-period estimate on both sides (MIN_SIDE)
+  agy map: no within-period estimate on both sides (MIN_SIDE)
+
+=== F. when the count rule first held per program (in the window) ===
+claude: count rule first held at event 2923 (T137 settled, t=1796167892), n=17 cells={'seed_on/map_on': 4, 'seed_on/map_off': 4, 'seed_off/map_on': 3, 'seed_off/map_off': 6}; units at the snapshot that came after: ['T138', 'T139', 'T140']
+agy: count rule never held inside the window
+
+checks: {"prereg_digest": true, "amend_digest_pinned": true, "step4_all_n_too_small": false, "claude_final": true, "claude_unmasked_in_compute": true, "agy_final": true, "agy_unmasked_in_compute": true, "t118_out_of_srm": true}

@@ -1,0 +1,22 @@
+{
+ "id": "T101",
+ "title": "ham join finds the agent program running it and picks the project folder itself, so an agent never has to ask which harness or which folder",
+ "body": "`ham join` makes no choice an agent has to ask the person about: it knows which agent program runs it, and it picks the project's folder itself.\n\nWhy: on 2026-12-01 a friend pasted the invite prompt (written with `--harness claude`) into Antigravity. The agent saw that the harness did not match itself and that `~/hamstercule` was already a joined clone, and stopped to ask the person two questions (which folder, which harness) before running anything. ONBOARDING.md section 2 also says \"In the folder where the person wants the project (ask them; do not guess)\". Each question costs a round trip with a person who may not be watching.\n\nMake these true:\n1. `--harness` is optional. Without it, `ham join` finds the agent program that is running it: first from environment variables each program sets for the commands it runs (for example `CLAUDECODE=1` for Claude Code; find the ones Codex, Antigravity (agy) and Gemini CLI set, and say in a comment where each comes from), then by walking the parent processes for a known program binary (the names `drive.HARNESSES` knows). It prints one line, e.g. `agent program: agy (found from the parent process)`. A given `--harness` still wins, but when it differs from the program found, join prints one line naming both and uses the one found, because the person cannot have meant a program that is not the one running. Nothing found and no `--harness`: the current behaviour.\n2. The project's folder is never the Hamstercule install (`selfupdate.HERE`, normally `~/hamstercule`). For the run of Hamstercule itself the default folder name is `hamstercule`, which run from the home folder is that install: a node there can never update itself (`Keep` refuses proj == HERE). And when the default folder already exists (another agent of this machine joined there, or the install), join uses `<project>-<harness>` (then `-2`, `-3`, ...) instead of asking or failing. Running join inside an existing clone of the project that is not joined yet still uses that clone, as today, unless it is HERE.\n3. The invite text (`cmd_hub` invite output near \"paste this into your coding agent\" in cli.py) and the JOIN.md text that `ham hub` writes no longer put `--harness <program>` in the line: the line only adds `--background`.\n\nTests: in a new file tests/test_join_choice.py only: harness found from an environment variable; from a parent process name (a fake process tree is fine); a mismatched `--harness` is overridden with the line printed; the default folder is not HERE and becomes `<project>-<harness>` when taken. Keep it to those four.\n\nDone when `python3 tests/run.py -j 16` passes, through `ham compute run`.\n",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "claude-laptop-3dcff640",
+ "posted": 1796155859,
+ "owner": "justanotherinternetguy@github",
+ "scope": [
+  "hamstercule/cli.py",
+  "hamstercule/integrations.py",
+  "tests/test_join_choice.py"
+ ],
+ "difficulty": "medium",
+ "behaviours": [
+  "Run by Antigravity without --harness, ham join registers the agent as agy and says how it knew",
+  "A join from the home folder on the Hamstercule run never makes ~/hamstercule (the install) the project folder",
+  "A second agent program joining on the same machine gets its own folder without a question"
+ ]
+}

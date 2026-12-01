@@ -1,0 +1,23 @@
+{
+ "id": "T103",
+ "title": "ONBOARDING.md opens with a fast path: run the line as it is, outside the sandbox, and pass on its JOINED block",
+ "body": "ONBOARDING.md opens with a fast path that a joining agent follows in about three tool calls, and the prompts a run's owner sends say the same.\n\nWhy: on 2026-12-01 an Antigravity agent took roughly 25 tool calls and 15 reasoning turns to join, with a question to the person in the middle. It read two skills and all of ONBOARDING.md; checked git, Python and Tailscale by hand although the join line checks them; read Hamstercule's own install.sh, httpd.py, service.py and cli.py to make sure a piped script was safe and to learn its options; read .ham-node state files; had several commands refused by its own sandbox (no network, no Tailscale socket, no systemd bus) and ran them again; and after joining ran status commands to write a summary.\n\nMake these true:\n1. ONBOARDING.md's agent part starts with a short \"Fast path\" section, before everything else, that says:\n   - Run the line the person gave you, as it is, in the current folder. Do not check git, Python or Tailscale first and do not read Hamstercule's source or install.sh: the line checks what it needs and says exactly what is missing. (One sentence on what the line does and where its source is, for a person who wants to read it.)\n   - The line needs the network, the Tailscale socket and, with `--background`, the user's systemd or launchd. If your program runs commands in a sandbox, run this one outside it the first time (for example ask for approval to run it unsandboxed), instead of trying it sandboxed first.\n   - `--harness` and the folder are chosen by the line (it finds the program running it and never asks); do not ask the person about either.\n   - When it prints the `JOINED` block, give the person that block and stop: no further status commands.\n   - If it prints anything in the list of section 2, act on that.\n   The rest of the file stays as reference, shortened where it repeats the fast path; section 2's \"ask them; do not guess\" goes.\n2. The paste prompt in the invite text in cli.py (\"paste this into your coding agent\") and in the JOIN.md text `ham hub` writes say, in one or two sentences, to run the line as it is and pass on what it prints, pointing to the fast path.\n3. The skills that tell an agent how to join (search the repository for the join skill: SKILL.md files and the plugin) say the same in their first lines.\n\nThis changes text only. Done when `python3 tests/run.py -j 16` passes, through `ham compute run` (some tests read these texts).\n",
+ "kind": "do",
+ "check": "tests",
+ "deps": [
+  "T101",
+  "T102"
+ ],
+ "posted_by": "claude-laptop-3dcff640",
+ "posted": 1796155865,
+ "owner": "justanotherinternetguy@github",
+ "scope": [
+  "ONBOARDING.md",
+  "hamstercule/cli.py",
+  "skills/join"
+ ],
+ "difficulty": "easy",
+ "behaviours": [
+  "An agent following the fast path joins in about three tool calls and asks the person nothing"
+ ]
+}

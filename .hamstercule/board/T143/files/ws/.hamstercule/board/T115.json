@@ -1,0 +1,25 @@
+{
+ "id": "T115",
+ "title": "ham task scope changes a task's scope through the hub, and the agent holding a task may narrow it",
+ "body": "`ham task scope TASK --scope PATH ...` changes a task's scope without anyone editing the hub's files.\n\nWhy: on 2026-12-01 the only way to narrow T092's too-wide scope (`tests`, holding back twelve tasks) was to edit .hamstercule/board/T092.json on the hub machine by hand.\n\nMake these true:\n1. `ham task scope T### --scope PATH [--scope PATH ...]` replaces the task's scope, with the same normalising and checks as `ham task add --scope` (`board.norm_scope`). It works on the hub machine and from a member's clone through the hub's API, for the task's poster, the run's maintainers, and the agent holding the task (an agent that sees its task touches fewer files than declared may narrow it, never widen it: a holder's new scope must be covered by the old one).\n2. The change is recorded as an event (`task_scope`, old and new scope, by whom) and as a note on the task, and takes effect at once for the overlap rule (the descriptor cache in `board.descriptor` already re-reads a changed file).\n3. The work skill (skills/work/SKILL.md) gets one line: if your task's declared scope is a whole folder and you change only a few files in it, narrow it with `ham task scope`.\n\nTests: one test in a new file tests/test_task_scope.py: the holder narrows a held task's folder scope to one file and an open task naming another file in that folder becomes available; a holder's attempt to widen is refused.\n\nDone when `python3 tests/run.py -j 16` passes, through `ham compute run`.\n",
+ "kind": "do",
+ "check": "tests",
+ "deps": [
+  "T114"
+ ],
+ "posted_by": "claude-laptop-3dcff640",
+ "posted": 1796157805,
+ "owner": "justanotherinternetguy@github",
+ "scope": [
+  "hamstercule/cli.py",
+  "hamstercule/board.py",
+  "hamstercule/httpd.py",
+  "skills/work/SKILL.md",
+  "tests/test_task_scope.py"
+ ],
+ "difficulty": "easy",
+ "behaviours": [
+  "The holder narrows its task's folder scope to one file and a task naming another file in that folder can be taken",
+  "A holder cannot widen its task's scope"
+ ]
+}
