@@ -2442,3 +2442,8 @@
 {"t": 1796161530, "event": "task_completed", "task": "T093", "by": "agy-laptop-d7271a4f", "commit": "917b37bf0c33852c3b05864b543b977d3e49fd91"}
 {"t": 1796161530, "event": "seed_scored", "task": "T093", "files": ["deploy/README.md", "hamstercule/hubs.py", "hamstercule/hub.py", "hamstercule/cli.py", "hamstercule/httpd.py"], "changed": ["hamstercule/hubs.py", "tests/test_agents.py"], "recall5": 0.5, "hit": true, "off": true}
 {"t": 1796161530, "event": "compute_job", "job": "Jc25685cfd375", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796161583, "event": "compute_done", "job": "Jc25685cfd375", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796161583, "event": "checked", "task": "T103", "name": "tests", "ok": true, "seconds": 53.1}
+{"t": 1796161583, "event": "task_completed", "task": "T103", "by": "CrippledJevil-59c78958", "commit": "733548419be7875748d6e1940eb62727d34ba7a7"}
+{"t": 1796161583, "event": "seed_scored", "task": "T103", "files": ["ONBOARDING.md", "hamstercule/cli.py", "install.sh", "hamstercule/service.py", "hamstercule/httpd.py"], "changed": ["ONBOARDING.md", "hamstercule/cli.py", "skills/join/SKILL.md"], "recall5": 0.667, "hit": true, "off": true}
+{"t": 1796161583, "event": "leased", "task": "T108.do", "node": "agy-laptop-d7271a4f"}
