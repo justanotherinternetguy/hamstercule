@@ -2801,3 +2801,4 @@
 {"t": 1796167136, "event": "compute_job", "job": "Jd09f1444b046", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T136.do"}
 {"t": 1796167159, "event": "compute_done", "job": "J3cb209782111", "executor": "pve2-cpu", "exit": 0}
 {"t": 1796167171, "event": "compute_job", "job": "J863c604c2d40", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T134.do"}
+{"t": 1796167182, "event": "compute_done", "job": "Jd09f1444b046", "executor": "pve1-gpu", "exit": 1}
