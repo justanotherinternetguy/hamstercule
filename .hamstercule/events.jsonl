@@ -1540,3 +1540,4 @@
 {"t": 1796150639, "event": "agent_activity", "task": "T072.do", "node": "agy-laptop-d7271a4f", "calls": 2, "recent": ["write_file", "run_command: /home/thinkies/NewGit/hamstercule/bin/ham compute run --heavy \\ --output .hamstercule/…"]}
 {"t": 1796150654, "event": "submitted", "task": "T076.do", "node": "claude-laptop-3dcff640", "sha": "1b9e533a47895aed96e97ba754aedd82e07e07ec"}
 {"t": 1796150654, "event": "compute_job", "job": "J297c2454a81a", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796150693, "event": "compute_done", "job": "J297c2454a81a", "executor": "pve2-cpu", "exit": 0}
