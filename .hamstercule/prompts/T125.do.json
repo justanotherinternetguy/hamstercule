@@ -1,0 +1,19 @@
+{
+ "id": "T125.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T125/report.md"
+ },
+ "ctx": {
+  "item": "T125",
+  "part": "do",
+  "kind": "research",
+  "title": "Loop 4 read-census: research",
+  "loop": {
+   "n": 4,
+   "track": "read-census",
+   "stage": "research"
+  }
+ }
+}

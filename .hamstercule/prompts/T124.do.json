@@ -1,0 +1,19 @@
+{
+ "id": "T124.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T124/report.md"
+ },
+ "ctx": {
+  "item": "T124",
+  "part": "do",
+  "kind": "research",
+  "title": "Loop 4 ab-final: research",
+  "loop": {
+   "n": 4,
+   "track": "ab-final",
+   "stage": "research"
+  }
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "id": "T126.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T126/report.md"
+ },
+ "ctx": {
+  "item": "T126",
+  "part": "do",
+  "kind": "research",
+  "title": "Loop 4 pack-select: research",
+  "loop": {
+   "n": 4,
+   "track": "pack-select",
+   "stage": "research"
+  }
+ }
+}
