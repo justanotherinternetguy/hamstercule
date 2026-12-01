@@ -1423,3 +1423,4 @@
 {"t": 1796149549, "event": "compute_done", "job": "Jc35727815963", "executor": "pve2-cpu", "exit": 0}
 {"t": 1796149565, "event": "compute_job", "job": "J0a434b1638f6", "by": "Pommedeterre08314-dc730941", "gpu": false, "heavy": false, "task": "T077.do"}
 {"t": 1796149574, "event": "agent_activity", "task": "T077.do", "node": "Pommedeterre08314-dc730941", "calls": 4, "recent": ["Bash: cd \"/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T077.do\" && python3 - <<'EOF' p=\"h…", "Bash: cd \"/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T077.do\" && python3 - <<'EOF' p=\"h…", "Bash: cd \"/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T077.do\" && python3 - <<'EOF' p=\"t…", "Bash: cd \"/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T077.do\" && python3 - <<'EOF' p=\"h…"]}
+{"t": 1796149576, "event": "compute_done", "job": "J0a434b1638f6", "executor": "pve2-cpu", "exit": 0}
