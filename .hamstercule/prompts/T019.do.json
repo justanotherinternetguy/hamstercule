@@ -1,0 +1,15 @@
+{
+ "id": "T019.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T019/report.md"
+ },
+ "ctx": {
+  "item": "T019",
+  "part": "do",
+  "kind": "do",
+  "title": "test_two_light_jobs_overlap_and_status_shows_slots passes again",
+  "difficulty": "easy"
+ }
+}

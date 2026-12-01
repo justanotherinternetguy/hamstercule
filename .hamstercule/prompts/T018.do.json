@@ -1,0 +1,14 @@
+{
+ "id": "T018.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T018/report.md"
+ },
+ "ctx": {
+  "item": "T018",
+  "part": "do",
+  "kind": "do",
+  "title": "clean up github repo at https://github.com/rodentresearch/hamstercule"
+ }
+}

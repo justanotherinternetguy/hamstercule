@@ -226,14 +226,14 @@
   },
   "T018": {
    "state": "open",
-   "attempt": 0,
+   "attempt": 1,
    "why": [],
    "reviews": [],
    "approved": "b0f8e666a1837f11"
   },
   "T019": {
    "state": "open",
-   "attempt": 0,
+   "attempt": 1,
    "why": [],
    "reviews": [],
    "approved": "dacb89f966c14a21"
@@ -253,7 +253,7 @@
    "approved": "43296992db3b43b9"
   }
  },
- "blocked": "protected files changed since `ham freeze`: .hamstercule/config.toml (changed). Restore them, or `ham freeze` if the change is yours.",
+ "blocked": "",
  "tasks": {
   "T013.do": {
    "state": "leased",
@@ -312,6 +312,72 @@
    ],
    "prefixes": [
     ".hamstercule/board/T017/files/"
+   ],
+   "code": true,
+   "minutes": 45,
+   "lessons": [
+    "K010",
+    "K011"
+   ],
+   "self_check": false
+  },
+  "T018.do": {
+   "state": "leased",
+   "attempt": 1,
+   "try": 1,
+   "for": 1,
+   "item": "T018",
+   "node": "codex-laptop-7104f128",
+   "lease": "45d39499",
+   "until": 1796135090,
+   "expiries": 0,
+   "base": "e9175342143a120e8e9499939bfed6420be44f29",
+   "sub": null,
+   "opened": 1796129690,
+   "errors": [],
+   "last_node": null,
+   "role": "worker",
+   "cap": "build",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T018/report.md",
+    ".hamstercule/board/T018/lessons.json"
+   ],
+   "prefixes": [
+    ".hamstercule/board/T018/files/"
+   ],
+   "code": true,
+   "minutes": 45,
+   "lessons": [
+    "K010",
+    "K011"
+   ],
+   "self_check": false
+  },
+  "T019.do": {
+   "state": "leased",
+   "attempt": 1,
+   "try": 1,
+   "for": 1,
+   "item": "T019",
+   "node": "codex-laptop-7104f128",
+   "lease": "fb38908d",
+   "until": 1796135090,
+   "expiries": 0,
+   "base": "e9175342143a120e8e9499939bfed6420be44f29",
+   "sub": null,
+   "opened": 1796129690,
+   "errors": [],
+   "last_node": null,
+   "role": "worker",
+   "cap": "build",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T019/report.md",
+    ".hamstercule/board/T019/lessons.json"
+   ],
+   "prefixes": [
+    ".hamstercule/board/T019/files/"
    ],
    "code": true,
    "minutes": 45,

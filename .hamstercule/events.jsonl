@@ -259,3 +259,7 @@
 {"t": 1796129632, "event": "agent_activity", "task": "T017.do", "node": "agy-laptop-d7271a4f", "calls": 5, "recent": ["run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T017.do && grep -n \"def h…", "read_file", "read_file", "read_file", "read_file"]}
 {"t": 1796129632, "event": "task_posted", "task": "T021", "by": "human", "approved": true}
 {"t": 1796129681, "event": "compute_done", "job": "J2588817693ba", "executor": "pve1-gpu", "exit": 1}
+{"t": 1796129690, "event": "task_open", "task": "T018.do", "cap": "build"}
+{"t": 1796129690, "event": "task_open", "task": "T019.do", "cap": "build"}
+{"t": 1796129690, "event": "leased", "task": "T018.do", "node": "codex-laptop-7104f128"}
+{"t": 1796129690, "event": "leased", "task": "T019.do", "node": "codex-laptop-7104f128"}
