@@ -2169,3 +2169,4 @@
 {"t": 1796158451, "event": "seed_scored", "task": "T101", "files": ["hamstercule/cli.py", "ONBOARDING.md", "hamstercule/selfupdate.py", "tests/run.py", "hamstercule/drive.py"], "changed": ["hamstercule/cli.py", "hamstercule/integrations.py"], "recall5": 0.5, "hit": true, "off": true}
 {"t": 1796158451, "event": "task_open", "task": "T102.do", "cap": "build", "arms": {"seed": true, "map": false}}
 {"t": 1796158452, "event": "leased", "task": "T115.do", "node": "agy-laptop-d7271a4f"}
+{"t": 1796158458, "event": "compute_job", "job": "Jce65c8babf1b", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": true, "task": "T107.do"}
