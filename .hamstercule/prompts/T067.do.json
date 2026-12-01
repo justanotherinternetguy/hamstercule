@@ -1,0 +1,19 @@
+{
+ "id": "T067.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T067/report.md"
+ },
+ "ctx": {
+  "item": "T067",
+  "part": "do",
+  "kind": "research",
+  "title": "Loop 1 measure: test",
+  "loop": {
+   "n": 1,
+   "track": "measure",
+   "stage": "test"
+  }
+ }
+}

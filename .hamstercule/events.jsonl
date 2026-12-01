@@ -1316,3 +1316,10 @@
 {"t": 1796147830, "event": "compute_done", "job": "J47fab0c0c03e", "executor": "pve2-cpu", "exit": 0}
 {"t": 1796147838, "event": "submitted", "task": "T064.do", "node": "claude-laptop-3dcff640", "sha": "f2c5d025fa84b998f50e085aa25b2a25cbd7c1c3"}
 {"t": 1796147838, "event": "compute_job", "job": "Jc588f0f2d2af", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796147885, "event": "compute_done", "job": "Jc588f0f2d2af", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796147885, "event": "checked", "task": "T064", "name": "tests", "ok": true, "seconds": 47.1}
+{"t": 1796147885, "event": "task_completed", "task": "T064", "by": "claude-laptop-3dcff640", "commit": "a92090f69f86f54233f91559bb54aa3c0df06d3f"}
+{"t": 1796147885, "event": "seed_scored", "task": "T064", "files": ["hamstercule/stream.py", "hamstercule/hub.py", "tests/test_stream.py", "hamstercule/node.py", "hamstercule/drive.py"], "changed": ["hamstercule/node.py", "hamstercule/stream.py", "tests/test_stream.py"], "recall5": 1.0, "hit": true, "off": false}
+{"t": 1796147885, "event": "task_posted", "task": "T067", "by": "hub", "approved": true}
+{"t": 1796147885, "event": "task_open", "task": "T067.do", "cap": "research"}
+{"t": 1796147886, "event": "leased", "task": "T067.do", "node": "claude-laptop-3dcff640"}
