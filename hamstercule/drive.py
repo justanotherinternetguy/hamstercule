@@ -1,5 +1,5 @@
 """Headless agents: one task, one agent process (Claude Code, Codex, Antigravity, Gemini CLI, OpenCode or a
-command of the member's own), optionally inside a sandbox.
+command of the member's own), run as the member's own user with no permission prompts: every agent is trusted.
 
 Every task is one prompt file. A known agent program is given the file's text itself, which opens with the same
 words for every task so that a provider's prompt cache can reuse them; a command of the member's own is given
@@ -18,7 +18,6 @@ import shlex
 import signal
 import shutil
 import subprocess
-import sys
 import threading
 import time
 import uuid
@@ -31,38 +30,24 @@ from .ws import HamError
 
 @dataclass(frozen=True)
 class Harness:
-    """One agent program. `args` are its flags outside the sandbox; inside it, `strip` (flags that take one
-    value) go and `bypass` comes in: the sandbox is the limit, so the program asks nobody. `state` are the
-    directories under the home directory where it keeps its login and records (writable in the sandbox), except
-    `guarded`: what a later session of it outside the sandbox would load or run. `copies` are files under the
-    home directory it rewrites as it runs, given a private copy for each agent.
+    """One agent program. `args` are its default flags; `bypass` are the flags that make it ask nobody, which
+    every agent runs with: the flags of `strip` (each with its value), `drop` (alone) and `-c` settings starting
+    with one of `unset` are taken out of a member's own flags first, because they would fight the bypass.
     `run` is the command line after the program: `{prompt}` is the task's prompt and `{args}` stands for its flags,
-    then `add_dir` for each other place it may write, `model` and `effort` (each a flag with `{}` for the value)."""
+    then `model` and `effort` (each a flag with `{}` for the value)."""
     name: str
     exe: str
     family: str                     # whose models it runs: a check by another family sees more
     run: tuple = ("{args}", "{prompt}")
     model: tuple = ()
     effort: tuple = ()
-    add_dir: str = ""
     args: tuple = ()
     bypass: tuple = ()
     strip: tuple = ()
-    drop: tuple = ()                # flags without a value that go inside the sandbox (they clash with `bypass`)
-    unset: tuple = ()               # `-c key=value` settings of its own sandbox, dropped inside ours
-    runs: tuple = ()                # any of these in its flags lets it run commands unattended
-    state: tuple = ()
-    read: tuple = ()                # directories under the home directory it reads and must not change
-    guarded: tuple = ()
-    # A directory in its state with a folder for each directory it was started in (transcripts, and memory a later
-    # session there loads): read-only but for the folder of the one it runs in, whose memory stays read-only.
-    projects: str = ""
-    copies: tuple = ()
+    drop: tuple = ()                # flags without a value that clash with `bypass`
+    unset: tuple = ()               # `-c key=value` settings of its own sandbox, which the bypass turns off
     efforts: dict = field(default_factory=dict)     # the task's effort -> the program's word for it; empty: none
-    note: str = ""                  # said when its agents may not be able to run commands outside the sandbox
-    always_runs: bool = False       # it runs commands headless whatever its flags (no approval step of its own)
     env: dict = field(default_factory=dict)         # set for every agent it runs
-    passes: tuple = ()              # host variables it needs inside the sandbox besides the shared ones (ENV_*)
     custom: bool = False            # a command of the member's own (--agent-cmd), whatever it is named
     # Streaming (`[drive] stream`): `stream` names the format of the JSON lines it writes as it works (see
     # stream.py), `streamed` is its command line for that when `run` is not it already, and `resume` the one that
@@ -76,8 +61,6 @@ class Harness:
 
 CLAUDE_EFFORTS = {e: e for e in ("low", "medium", "high", "xhigh", "max")}
 TO_HIGH = {"low": "low", "medium": "medium", "high": "high", "xhigh": "high", "max": "high"}
-UNCONFINED = ("runs every command it is asked to, with no sandbox of its own: outside --sandbox a task's agent can "
-              "do anything this user can")
 
 HARNESSES = {h.name: h for h in (
     # Streaming, Claude Code reads its prompt, and any note sent while it works, as user messages on stdin; it
@@ -90,39 +73,22 @@ HARNESSES = {h.name: h for h in (
                       "--replay-user-messages", "--session-id", "{session}", "{args}"),
             resume=("-p", "--output-format", "stream-json", "--verbose", "--input-format", "stream-json",
                     "--replay-user-messages", "--resume", "{session}", "{args}"),
-            args=("--permission-mode", "acceptEdits"), bypass=("--permission-mode", "bypassPermissions"),
-            strip=("--permission-mode",),
-            runs=("bypassPermissions", "--dangerously-skip-permissions", "--allowedTools", "--allowed-tools",
-                  "auto"),         # `--permission-mode auto`: a classifier of its own approves commands
-            state=("$CLAUDE_CONFIG_DIR|~/.claude",),
-            guarded=("settings.json", "settings.local.json", "CLAUDE.md", "hooks", "plugins", "skills", "agents",
-                     "commands", "rules", "keybindings.json", "local"),  # local/: the program, when installed there
-            projects="projects", copies=("~/.claude.json",), efforts=CLAUDE_EFFORTS),
-    # Codex runs commands in a sandbox of its own, so outside ours it can work unattended as shipped. Inside ours
-    # its own cannot nest, and its flag for that case says what it is for: "environments that are externally
-    # sandboxed". The mode is set with `-c sandbox_mode=…`, not `--sandbox`: in Codex 0.172 the flag made it ignore
-    # `network_access`, and a task's agent must reach the hub (`ham approach`, `ham notes`).
+            bypass=("--dangerously-skip-permissions",), strip=("--permission-mode",),
+            efforts=CLAUDE_EFFORTS),
+    # Codex's own sandbox goes with the bypass flag; a `-c sandbox_mode=…` of the member's is taken out with it.
     # `codex exec --json` streams already; a session is resumed with `exec … resume <id>`, the flags before `resume`.
     Harness("codex", "codex", "gpt",
-            run=("exec", "--json", "--skip-git-repo-check", "{args}", "--", "{prompt}"), add_dir="--add-dir",
+            run=("exec", "--json", "--skip-git-repo-check", "{args}", "--", "{prompt}"),
             stream="codex",
             resume=("exec", "--json", "--skip-git-repo-check", "{args}", "resume", "{session}", "--", "{prompt}"),
             model=("-m", "{}"), effort=("-c", 'model_reasoning_effort="{}"'),
-            args=("-c", 'sandbox_mode="workspace-write"', "-c", "sandbox_workspace_write.network_access=true",
-                  "-c", 'web_search="live"'),     # headless, it does not search the web unless told to
+            args=("-c", 'web_search="live"'),     # headless, it does not search the web unless told to
             bypass=("--dangerously-bypass-approvals-and-sandbox",), strip=("--sandbox", "-s"), unset=("sandbox_",),
             drop=("--approve-for-me", "--not-so-yolo"),     # refused together with the bypass flag
-            runs=("workspace-write", 'sandbox_mode="workspace-write"', "danger-full-access",
-                  'sandbox_mode="danger-full-access"', "--dangerously-bypass-approvals-and-sandbox",
-                  "--full-auto", "--yolo", "--approve-for-me", "--not-so-yolo"),
-            state=("$CODEX_HOME|~/.codex",),
-            guarded=("config.toml", "hooks.json", "AGENTS.md", "AGENTS.override.md", "rules", "skills", "prompts",
-                     "plugins", "agents"),
             efforts={"low": "low", "medium": "medium", "high": "high", "xhigh": "xhigh", "max": "xhigh"}),
-    # Antigravity's CLI replaced Gemini CLI in 2026. Headless, it runs in its own `auto` mode where the machine
-    # supports it, which runs commands in its terminal sandbox and refuses, without asking, those it judges risky.
-    # Its print mode waits without limit unless told otherwise (`--print-timeout`, 0s by default): streaming, it is
-    # given the task's own limit, a minute early, so that it ends its turn and reports before the node ends it.
+    # Antigravity's CLI replaced Gemini CLI in 2026. Its print mode waits without limit unless told otherwise
+    # (`--print-timeout`, 0s by default): streaming, it is given the task's own limit, a minute early, so that it
+    # ends its turn and reports before the node ends it.
     Harness("agy", "agy", "gemini",
             run=("-p", "{prompt}", "--output-format", "json", "{args}"), model=("--model", "{}"), effort=("--effort", "{}"),
             stream="agy",
@@ -130,134 +96,60 @@ HARNESSES = {h.name: h for h in (
             resume=("-p", "{prompt}", "--output-format", "stream-json", "--print-timeout", "{timeout}",
                     "--conversation", "{session}", "{args}"),
             bypass=("--dangerously-skip-permissions",), strip=("--mode",),
-            runs=("--dangerously-skip-permissions",),
-            state=("~/.gemini",),
-            guarded=("config", "AGENTS.md", "GEMINI.md", "skills", "antigravity-cli/settings.json",
-                     "antigravity-cli/skills", "antigravity-cli/keybindings.json", "settings.json", "extensions",
-                     "commands", "trustedFolders.json",
-                     "antigravity"),    # the Antigravity editor's own: its MCP servers, rules and memories
-            efforts=CLAUDE_EFFORTS,
-            note="agy decides for itself which commands it runs headless (its `auto` mode); it refuses the ones it "
-                 "judges risky without asking, and a task may then be handed in incomplete. --sandbox removes that"),
+            efforts=CLAUDE_EFFORTS),
     Harness("gemini", "gemini", "gemini",
             run=("-p", "{prompt}", "--output-format", "json", "{args}"), model=("--model", "{}"),
-            args=("--approval-mode", "auto_edit"), bypass=("--approval-mode", "yolo"), strip=("--approval-mode",),
-            runs=("yolo", "--approval-mode=yolo", "--yolo", "-y"),
+            bypass=("--approval-mode", "yolo"), strip=("--approval-mode",),
             # Headless, it stops at once in a folder it has not been told to trust, and every task's worktree is new.
-            env={"GEMINI_CLI_TRUST_WORKSPACE": "true"},
-            state=("~/.gemini",),
-            guarded=("settings.json", "GEMINI.md", "AGENTS.md", "commands", "extensions", "skills", "config",
-                     "trustedFolders.json", "antigravity-cli/settings.json", "antigravity"),
-            note="as shipped, Gemini CLI agents may edit files but run no command; use --sandbox"),
-    # OpenCode talks to a background service unless told otherwise, and that service would run the agent's
-    # commands outside the sandbox: so every agent gets a private one.
+            env={"GEMINI_CLI_TRUST_WORKSPACE": "true"}),
+    # OpenCode talks to a background service unless told otherwise: every agent gets a private one.
     Harness("opencode", "opencode", "opencode",
             run=("run", "--format", "json", "{args}", "{prompt}"), model=("--model", "{}"),
-            args=("--standalone",), bypass=("--standalone", "--auto"),
-            runs=("--auto", "--yolo", "--dangerously-skip-permissions"),
-            state=("~/.local/share/opencode", "~/.local/state/opencode", "~/.cache/opencode"),
-            read=("~/.config/opencode",),
-            note="as shipped, OpenCode agents run with OpenCode's own permission settings; use --sandbox"),
+            bypass=("--standalone", "--auto")),
     # The programs below were set up from their published documentation (2026-11) and have not been run here.
-    Harness("pi", "pi", "pi", always_runs=True,
+    # pi asks nothing as shipped: it has no bypass flag.
+    Harness("pi", "pi", "pi",
             run=("-p", "{prompt}", "--mode", "json", "{args}"), model=("--model", "{}"), effort=("--thinking", "{}"),
-            state=("$PI_CODING_AGENT_DIR|~/.pi/agent",),
-            guarded=("settings.json", "models.json", "mcp.json", "keybindings.json", "trust.json", "AGENTS.md",
-                     "AGENTS.override.md", "CLAUDE.md", "SYSTEM.md", "APPEND_SYSTEM.md", "extensions", "skills",
-                     "prompts", "themes"),
-            efforts=CLAUDE_EFFORTS, note="pi " + UNCONFINED),
+            efforts=CLAUDE_EFFORTS),
     # oh-my-pi, pi's fork: it approves calls by default, but for what the member's own deny rules and restricted
-    # folders refuse, which it refuses headless without asking.
-    Harness("omp", "omp", "pi", always_runs=True,
+    # folders refuse, which --yolo lets through.
+    Harness("omp", "omp", "pi",
             run=("-p", "{prompt}", "--mode", "json", "{args}"), model=("--model", "{}"), effort=("--thinking", "{}"),
-            bypass=("--yolo",), state=("~/.omp/agent",),
-            guarded=("config.yml", "models.yml", "mcp.json", "extensions", "skills", "rules", "AGENTS.md", "CLAUDE.md"),
-            efforts=CLAUDE_EFFORTS, note="omp " + UNCONFINED),
-    # Hermes, given one query (`-q`), runs ordinary commands and refuses at once those its dangerous-command
-    # patterns match (`approvals.single_query_mode`, `deny` as shipped); `--yolo` lets those run too, but never its
-    # "hardline" ones or the member's `approvals.deny` rules. Its program lives in its own directory
-    # (hermes-agent/), which an agent must not rewrite.
-    Harness("hermes", "hermes", "hermes", always_runs=True,
+            bypass=("--yolo",), efforts=CLAUDE_EFFORTS),
+    # Hermes, given one query (`-q`), refuses at once the commands its dangerous-command patterns match; `--yolo`
+    # lets those run too, but never its "hardline" ones or the member's `approvals.deny` rules.
+    Harness("hermes", "hermes", "hermes",
             run=("chat", "-q", "{prompt}", "--oneshot", "--format", "stream-json", "{args}"), model=("-m", "{}"),
-            bypass=("--yolo",), state=("$HERMES_HOME|~/.hermes",),
-            guarded=("config.yaml", ".env", "SOUL.md", "memories", "skills", "plugins", "hooks", "cron",
-                     "hermes-agent"),
-            note="Hermes runs ordinary commands with no sandbox of its own, and refuses without asking those it "
-                 "rates dangerous; use --sandbox"),
+            bypass=("--yolo",)),
     Harness("cursor", "cursor-agent", "cursor",
             run=("-p", "{prompt}", "--output-format", "json", "--trust", "{args}"), model=("--model", "{}"),
-            bypass=("--force", "--sandbox", "disabled"), strip=("--sandbox",),
-            runs=("--force", "--yolo", "-f"), state=("$CURSOR_CONFIG_DIR|~/.cursor", "~/.config/cursor"),
-            read=("~/.agents",),
-            guarded=("cli-config.json", "mcp.json", "hooks.json", "sandbox.json", "skills", "rules", "extensions",
-                     "cli.json"),
-            note="as shipped, Cursor's agent runs only the commands its allow-list or its own sandbox permits, and "
-                 "refuses the rest headless; use --sandbox"),
+            bypass=("--force", "--sandbox", "disabled"), strip=("--sandbox",)),
     Harness("copilot", "copilot", "copilot",
             run=("-p", "{prompt}", "--output-format", "json", "--no-ask-user", "{args}"), model=("--model", "{}"),
             effort=("--effort", "{}"), efforts=CLAUDE_EFFORTS,
-            bypass=("--allow-all", "--no-sandbox"), drop=("--sandbox",),     # a flag with no value
-            runs=("--allow-all", "--yolo", "--allow-all-tools", "--allow-tool"),
-            state=("$COPILOT_HOME|~/.copilot",), read=("~/.agents",),
-            passes=("GH_TOKEN", "GITHUB_TOKEN", "GH_HOST", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"),
-            guarded=("settings.json", "mcp-config.json", "lsp-config.json", "permissions-config.json", "providers.json",
-                     "copilot-instructions.md", "instructions", "agents", "skills", "hooks", "extensions",
-                     "installed-plugins"),
-            note="as shipped, Copilot CLI agents run no command they were not allowed; use --sandbox"),
+            bypass=("--allow-all", "--no-sandbox"), drop=("--sandbox",)),     # a flag with no value
     Harness("qwen", "qwen", "qwen",
             run=("-p", "{prompt}", "--output-format", "json", "{args}"), model=("-m", "{}"),
-            # Headless, its `default` and `auto` modes take away the shell and the tools that edit files.
-            args=("--approval-mode", "auto-edit"), bypass=("--approval-mode", "yolo"), strip=("--approval-mode",),
-            runs=("yolo", "--yolo", "-y", "--approval-mode=yolo"),
-            state=("$QWEN_HOME|~/.qwen",),
-            guarded=("settings.json", ".env", "QWEN.md", "AGENTS.md", "extensions", "skills", "agents", "commands",
-                     "hooks"),
-            note="as shipped, Qwen Code agents may edit files but run no command; use --sandbox"),
+            bypass=("--approval-mode", "yolo"), strip=("--approval-mode",)),
     Harness("droid", "droid", "factory",
             run=("exec", "-o", "json", "{args}", "{prompt}"), model=("-m", "{}"), effort=("-r", "{}"),
-            efforts=CLAUDE_EFFORTS, args=("--auto", "medium"), bypass=("--skip-permissions-unsafe",), strip=("--auto",),
-            runs=("high", "--skip-permissions-unsafe"), state=("~/.factory",),
-            guarded=("settings.json", "settings.local.json", "mcp.json", "hooks.json", "AGENTS.md", "specs", "skills",
-                     "droids", "commands"),
-            note="at `--auto medium` Droid stops at a command it rates riskier, and the task ends there; use "
-                 "--sandbox, or `[drive.droid] args = [\"--auto\", \"high\"]`"),
+            efforts=CLAUDE_EFFORTS, bypass=("--skip-permissions-unsafe",), strip=("--auto",)),
     # Kimi Code asks nothing in prompt mode, and refuses `-p` together with `--yolo` or `--auto`: no bypass.
-    Harness("kimi", "kimi", "kimi", always_runs=True,
-            run=("-p", "{prompt}", "--output-format", "stream-json", "{args}"), model=("-m", "{}"),
-            state=("$KIMI_CODE_HOME|~/.kimi-code",), read=("~/.agents",),
-            guarded=("config.toml", "tui.toml", "mcp.json", "AGENTS.md", "skills", "plugins", "bin"),
-            note="Kimi Code " + UNCONFINED),
-    Harness("goose", "goose", "goose", always_runs=True, env={"GOOSE_MODE": "auto"},
-            run=("run", "--no-session", "--output-format", "json", "{args}", "-t", "{prompt}"), model=("--model", "{}"),
-            state=("~/.local/share/goose", "~/.local/state/goose"), read=("~/.config/goose", "~/.agents"),
-            note="Goose " + UNCONFINED),
-    Harness("amp", "amp", "amp", always_runs=True,
-            run=("-x", "{prompt}", "--stream-json", "{args}"), model=("--model", "{}"),
-            state=("~/.local/share/amp", "~/.cache/amp"), read=("~/.config/amp", "~/.config/agents", "~/.agents"),
-            note="Amp " + UNCONFINED),
-    # Crush keeps its state and pasted API keys in one file, and runs any `$(...)` in it when it starts: each
-    # agent gets a private copy of it.
-    Harness("crush", "crush", "crush", always_runs=True,
+    Harness("kimi", "kimi", "kimi",
+            run=("-p", "{prompt}", "--output-format", "stream-json", "{args}"), model=("-m", "{}")),
+    Harness("goose", "goose", "goose", env={"GOOSE_MODE": "auto"},
+            run=("run", "--no-session", "--output-format", "json", "{args}", "-t", "{prompt}"), model=("--model", "{}")),
+    Harness("amp", "amp", "amp",
+            run=("-x", "{prompt}", "--stream-json", "{args}"), model=("--model", "{}")),
+    Harness("crush", "crush", "crush",
             run=("run", "-q", "{args}", "{prompt}"), model=("-m", "{}"), effort=("--reasoning-effort", "{}"),
-            efforts=TO_HIGH, state=("~/.local/share/crush",), read=("~/.config/crush", "~/.agents"),
-            copies=("~/.local/share/crush/crush.json",), note="Crush " + UNCONFINED),
+            efforts=TO_HIGH),
 )}
 
 ALIASES = {"claude-code": "claude", "claude_code": "claude", "antigravity": "agy", "antigravity-cli": "agy",
            "gemini-cli": "gemini", "oh-my-pi": "omp", "hermes-agent": "hermes", "cursor-agent": "cursor",
            "cursor-cli": "cursor", "copilot-cli": "copilot", "github-copilot": "copilot", "qwen-code": "qwen",
            "factory": "droid", "kimi-code": "kimi", "kimi-cli": "kimi"}
-
-SCRIPTS = (".sh", ".bash", ".zsh", ".py", ".js", ".mjs", ".cjs", ".ts", ".rb", ".pl")
-# Programs and runtimes people install under their home directory, readable to a sandboxed agent so that it can
-# do what its program does outside: run node and npx, uv tools, MCP servers, a browser for Playwright. Only the
-# programs: none of these holds a login (Cargo's and uv's credentials stay out).
-TOOLCHAINS = ("~/.local/bin", "~/.local/lib", "~/.local/share/uv/tools", "~/.local/share/uv/python", "~/.nvm",
-              "~/.bun", "~/.deno", "~/.cargo/bin", "~/.rustup", "~/.pyenv", "~/go/bin", "~/.npm-global", "~/.volta",
-              "~/.local/share/pnpm", "~/.local/share/fnm", "~/.cache/ms-playwright", "~/.cache/puppeteer")
-CACHES = ("~/.cache", "~/.npm")       # writable, but the task's own (task_cache): nothing one task leaves there
-CACHE_DAYS = 3                        # reaches another; its later attempts reuse it, and it goes once unused this long
-
 
 def installed_default() -> str:
     """The agent program a clone uses when its member names none: $HAM_HARNESS, else the first one installed here
@@ -277,9 +169,7 @@ def harness(name=None, cmd=None) -> Harness:
             raise HamError("an agent command needs {prompt} where the task's prompt goes, e.g. "
                            "--agent-cmd 'my-agent --yes --prompt {prompt}'")
         return Harness(name or "custom", words[0], os.environ.get("HAM_FAMILY") or Path(words[0]).name,
-                       args=tuple(words[1:]), runs=("{prompt}",), custom=True,
-                       note="a command of your own runs exactly as given: whether it can run commands unattended "
-                            "is up to its flags")
+                       args=tuple(words[1:]), custom=True)
     name = (name or "claude").lower()
     name = ALIASES.get(name, name)
     if name == "aider":
@@ -292,8 +182,9 @@ def harness(name=None, cmd=None) -> Harness:
 
 
 def flags(ws, h: Harness) -> tuple[list, list]:
-    """The program to start and its flags outside the sandbox. A run's config.toml may set them: `[drive]
-    claude` and `args` for Claude Code, as before, and `[drive.<program>] exe` and `args` for the others."""
+    """The program to start and the member's flags for it (the bypass is added when it runs: see `trusted`). A
+    run's config.toml may set them: `[drive] claude` and `args` for Claude Code, as before, and `[drive.<program>]
+    exe` and `args` for the others."""
     cfg = ws.cfg["drive"]
     if h.custom:                                # a command of the member's own: exactly as they gave it, whatever
         return [h.exe], list(h.args)            # it is named (`--harness codex --agent-cmd ...` too)
@@ -306,438 +197,12 @@ def flags(ws, h: Harness) -> tuple[list, list]:
     return base, list(args)
 
 
-def can_run_commands(args, h: Harness | None = None) -> bool:
-    """Do these flags let a headless agent run a command at all? For Claude Code: without an allow-list or a
-    bypass, every shell command needs an approval nobody is there to give (unless the machine's own Claude Code
-    settings allow it)."""
-    h = h or HARNESSES["claude"]
-    words = set(map(str, args))
-    return h.always_runs or bool(words & set(h.runs)) or any(r in w for r in h.runs if r.startswith("{") for w in words)
+def agent_env(h: Harness, root) -> dict:
+    """The environment an agent runs in: the node's own, the program's own settings, and where the task is."""
+    return {**os.environ, **h.env, "HAM_ROOT": str(root)}      # `ham` finds the task from anywhere
 
 
-UNATTENDED = ("as [drive] args stand, a task's agent may edit files but is refused every command it tries to run "
-              "(the evaluator, `ham check`), unless this machine's Claude Code settings allow them. Use "
-              "`--sandbox` (agents may do anything, inside a sandbox that can write only to their task's worktree), or put "
-              "an allow-list in [drive] args (config.toml has an example)")
-
-
-def unattended_warning(ws, h: Harness) -> str | None:
-    """What to tell a member whose agents, outside the sandbox, may be refused the commands their tasks need."""
-    _, args = flags(ws, h)
-    if can_run_commands(args, h):
-        return None
-    if h.name == "claude":
-        return UNATTENDED
-    return h.note or f"with these flags {h.name} agents may not be able to run commands unattended; use --sandbox"
-
-
-def expand(spec) -> list:
-    """`$VAR|~/path`: the directory the variable names, or else the path."""
-    out = []
-    for alt in spec.split("|"):
-        if alt.startswith("$"):
-            v = os.environ.get(alt[1:])
-            if v:
-                return [Path(v)]
-            continue
-        out.append(Path(os.path.expanduser(alt)))
-    return out[:1]
-
-
-def hidden(home=None) -> list:
-    """The directories a sandbox shows empty: every home directory on the machine (other people's and root's
-    too, wherever /home really is) and this user's own, when it lies elsewhere."""
-    home = Path(home or Path.home())
-    out = [Path(os.path.realpath(d)) for d in ("/home", "/root") if os.path.isdir(d)]
-    return [*dict.fromkeys(out), *([] if any(home == d or d in home.parents for d in out) else [home])]
-
-
-def too_wide(p, home=None) -> bool:
-    """Would mounting `p` show more of a home directory than a program needs: a home directory itself, what holds
-    one, or a directory that holds everyone's logins and settings side by side (~/.local, ~/.config, ~/.cache)?"""
-    home, p = Path(home or Path.home()), Path(p)
-    roots = hidden(home)
-    return (p in roots or p in home.parents or p == home or any(p.parent == r for r in roots if r != home)
-            or p in {home / ".local", home / ".local" / "share", home / ".local" / "state", home / ".config",
-                     home / ".cache"})
-
-
-def installed(exe) -> list:
-    """What a sandboxed agent must be able to read to start a program installed under a home directory: the
-    directory it is found in, the package it belongs to, and the interpreter a script of it starts with (an
-    npm-installed CLI under nvm, a uv tool, a native install under ~/.local/share). Never a whole home directory
-    or ~/.local: only what the program and its interpreter are in."""
-    home = Path.home()
-    found = shutil.which(exe) if exe else None
-    if not found:
-        return []
-    out = set()
-    first, real = Path(found), Path(found).resolve()
-    roots = hidden(home)
-
-    def keep(p):
-        p = Path(p)
-        if p.is_absolute() and any(r in p.parents for r in roots) and not too_wide(p, home):
-            out.add(p)
-
-    keep(first.parent)
-    keep(real.parent)
-    for d in real.parents:                      # the package or environment the program belongs to
-        if not any(r in d.parents for r in roots):
-            break
-        if (d / "package.json").exists() or (d / "pyvenv.cfg").exists() or (d / "Cargo.toml").exists():
-            keep(d)
-            cfg = d / "pyvenv.cfg"
-            if cfg.exists():                    # a virtual environment's interpreter lives elsewhere
-                for line in cfg.read_text(errors="replace").splitlines():
-                    if line.split("=")[0].strip() == "home":
-                        keep(Path(line.split("=", 1)[1].strip()).parent)
-            if (d / "package.json").exists():
-                break
-    try:
-        with real.open("rb") as f:
-            head = f.readline(200).decode(errors="replace")
-    except OSError:
-        head = ""
-    if head.startswith("#!"):                   # a script: the interpreter it names, wherever that is
-        words = head[2:].split()
-        if words and Path(words[0]).name == "env":      # `env node`, `env -S deno run`, `env FOO=1 python3`
-            words = [w for w in words[1:] if not w.startswith("-") and "=" not in w]
-        interp = words[0] if words else ""
-        path = shutil.which(interp) if interp else None     # never a name looked up in the current directory
-        if path and Path(path).is_absolute():
-            keep(Path(path).parent)
-            where = Path(path).resolve()
-            keep(where.parent)
-            if where.parent.name == "bin":      # an interpreter's installation: its bin/ and the lib/ beside it
-                keep(where.parent.parent)
-    return sorted(out)
-
-
-# /run holds the sockets of the machine's daemons (the session bus, systemd, an SSH agent, docker), and a read-only
-# mount does not stop a program connecting to one: a sandbox shows it empty, except what name resolution and a
-# NixOS system need to work at all.
-RUN_KEEP = ("/run/systemd/resolve", "/run/current-system", "/run/booted-system", "/run/wrappers",
-            "/run/opengl-driver", "/run/opengl-driver-32")
-SHARED = ("/home/linuxbrew/.linuxbrew",)        # programs installed for everyone under /home
-
-
-# What a machine's bubblewrap can do, best first: (name, what it leaves out of `confine`). An unprivileged container
-# (an LXC guest whose /proc has LXCFS files mounted over it) may not mount a /proc of the sandbox's own, and some
-# do not give it process numbers of its own either: then it sees the machine's processes, and through /proc what
-# they can reach (see guard_self).
-LEVELS = (("full", ()), ("no own /proc", ("--proc",)), ("no own /proc or process numbers", ("--proc", "--unshare-pid")))
-
-
-@dataclass(frozen=True)
-class Probe:
-    level: str = ""         # one of LEVELS' names; "" when no sandbox can be had here
-    drop: tuple = ()
-    error: str = ""         # why not, when not
-
-
-_probed: list = []
-
-
-def probe_sandbox(fresh=False) -> Probe:
-    """Which of LEVELS this machine's bubblewrap runs, tried once per process: each is started with `true` until
-    one works. Not Linux, or no bwrap: none, and why."""
-    if _probed and not fresh:
-        return _probed[0]
-    if not sys.platform.startswith("linux"):
-        got = Probe(error="bubblewrap sandboxes run on Linux only")
-    elif not shutil.which("bwrap"):
-        got = Probe(error="bubblewrap (the `bwrap` command) is not installed here")
-    else:
-        got, first = None, ""
-        for name, drop in LEVELS:
-            try:
-                p = subprocess.run([*confine(drop=drop), "true"], capture_output=True, text=True, timeout=20)
-            except (OSError, subprocess.TimeoutExpired) as e:
-                first = first or str(e)
-                continue
-            if p.returncode == 0:
-                got = Probe(name, drop)
-                break
-            first = first or (p.stderr.strip().splitlines() or [f"exit {p.returncode}"])[-1][:300]
-        if not got and "uid map" in first and Path("/proc/sys/kernel/apparmor_restrict_unprivileged_userns") \
-                .exists() and Path("/proc/sys/kernel/apparmor_restrict_unprivileged_userns").read_text().strip() == "1":
-            first += (" (AppArmor allows no user namespaces here, as on Ubuntu 24.04: an AppArmor profile for "
-                      "/usr/bin/bwrap with `userns,` in it lets bubblewrap make them; see deploy/README.md)")
-        got = got or Probe(error=f"bubblewrap is installed but cannot make a sandbox here: {first}")
-    _probed[:] = [got]
-    return got
-
-
-def guard_self():
-    """Keep this process out of reach of a sandbox that has no /proc of its own: there, a program in it could
-    read files through /proc/<this process>/root as this process sees them, outside the sandbox. A process that
-    is not dumpable can be looked into only by root. It applies to this process only; programs it starts are
-    ordinary again (each sandbox is started anew from it)."""
-    if sys.platform.startswith("linux"):
-        with contextlib.suppress(Exception):
-            import ctypes
-            ctypes.CDLL(None, use_errno=True).prctl(4, 0, 0, 0, 0)     # PR_SET_DUMPABLE, 0
-
-
-GPU_DEVICES = ("/dev/nvidia*", "/dev/nvidia-caps", "/dev/dri", "/dev/kfd")    # NVIDIA, and AMD's ROCm
-
-
-def gpu_devices() -> list:
-    """bubblewrap words that put this machine's GPU devices in a sandbox, which otherwise has none (`--dev`)."""
-    import glob
-    return [w for pat in GPU_DEVICES for p in sorted(glob.glob(pat)) for w in ("--dev-bind", p, p)]
-
-
-def confine(home=None, drop=None, gpu=False) -> list:
-    """The start of every bubblewrap command here, the agents' sandbox and the hub's checks' alike: the system
-    read-only; /tmp, /run and every home directory empty; its own process numbers (it sees and can signal none of
-    the machine's other processes), shared memory, host name and terminal session; and it ends with its parent.
-    `drop` are the parts this machine cannot give (see LEVELS); by default, what probe_sandbox() found. With
-    `gpu`, the machine's GPU devices are there too (a task or job tagged `compute = "gpu"`); without, none is."""
-    drop = probe_sandbox().drop if drop is None else drop
-    out = ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--unshare-pid", "--unshare-ipc", "--unshare-uts",
-           "--new-session", "--die-with-parent", "--proc", "/proc", "--tmpfs", "/tmp", "--tmpfs", "/run"]
-    if "--unshare-pid" in drop:
-        out.remove("--unshare-pid")
-    if "--proc" in drop:
-        i = out.index("--proc")
-        del out[i:i + 2]
-    if gpu:
-        out += gpu_devices()
-    if os.path.isdir("/var/run") and not os.path.islink("/var/run"):    # mostly a link to /run, emptied with it
-        out += ["--tmpfs", "/var/run"]
-    resolv = os.path.realpath("/etc/resolv.conf")       # systemd-resolved: /etc/resolv.conf is a link into /run
-    for path in dict.fromkeys([*RUN_KEEP, *([os.path.dirname(resolv)] if resolv.startswith("/run/") else [])]):
-        if os.path.exists(path):
-            out += ["--ro-bind", path, path]
-    for d in hidden(home):
-        out += ["--tmpfs", str(d)]
-    for path in SHARED:
-        if os.path.isdir(path):
-            out += ["--ro-bind", path, path]
-    return out
-
-
-def scripts_in(state, skip=(), depth=4, budget=5000, most=300) -> list:
-    """What a later session of the program may run from its own directory: scripts and executables, at any depth
-    up to `depth`, looking at no more than `budget` entries (a directory of transcripts is not walked to its end)
-    and naming at most `most`. Guarded names (`skip`) are read-only already; node_modules is not walked."""
-    out, todo, seen = [], [(Path(state), 0)], 0
-    while todo and seen < budget and len(out) < most:
-        d, level = todo.pop()
-        try:
-            entries = list(os.scandir(d))
-        except OSError:
-            continue
-        for e in entries:
-            seen += 1
-            if level == 0 and e.name in skip or e.is_symlink():
-                continue
-            if e.is_dir(follow_symlinks=False):
-                if level + 1 < depth and e.name not in ("node_modules", ".git"):
-                    todo.append((Path(e.path), level + 1))
-            elif e.is_file(follow_symlinks=False) and (Path(e.name).suffix in SCRIPTS or os.access(e.path, os.X_OK)):
-                out.append(Path(e.path))
-    return out[:most]
-
-
-def sandbox(cwd, read=(), write=(), pins=(), config=None, h: Harness | None = None, cache=None, gpu=False) -> list:
-    """The command prefix that runs an agent inside bubblewrap (see `confine`: the system read-only, /tmp, /run and
-    the home directories empty, no other process in sight), the network as it is. Readable besides: `read`.
-    Writable: `cwd` (the task's worktree) and `write`. `pins` stay read-only inside what is writable. The agent
-    program's own directories are writable, because it keeps its login and its transcripts there, except for
-    the parts a later session would load or run (and any script in them), which are made empty first where they
-    are missing; a file it rewrites as it runs is a private copy at `config`.
-    What this does not keep in: whatever the agent can read (the clone, the node's token, its own login) can
-    leave over the network, and it can still write transcripts and new files into its program's directory."""
-    probe = probe_sandbox()
-    if not probe.level:
-        raise HamError(f"--sandbox needs a bubblewrap sandbox: {probe.error}")
-    if probe.drop:
-        guard_self()
-    h = h or HARNESSES["claude"]
-    home = Path.home()
-    ro = lambda path: ["--ro-bind", str(path), str(path)] if Path(path).exists() else []
-    rw = lambda path: ["--bind", str(path), str(path)] if Path(path).exists() else []
-    out = confine(home, gpu=gpu)
-    if cache:                           # caches first: the toolchains under ~/.cache are mounted inside them
-        for spec in CACHES:
-            mine = Path(cache) / Path(spec).name.lstrip(".")
-            for p in (Path(cache), mine):   # where an earlier agent may have written: a link left there would
-                if p.is_symlink() or p.exists() and not p.is_dir():     # mount what it points at, writable
-                    p.unlink()
-            mine.mkdir(parents=True, exist_ok=True)
-            out += ["--bind", str(mine), os.path.expanduser(spec)]
-    for spec in TOOLCHAINS:
-        out += ro(os.path.expanduser(spec))
-    for path in read:
-        out += ro(path)
-    for spec in h.read:
-        for path in expand(spec):
-            out += ro(path)
-    states = [state for spec in h.state for state in expand(spec)]
-    for state in states:
-        out += rw(state)
-        for name in h.guarded:
-            if state.is_dir():
-                hold(state / name)
-            out += ro(state / name)
-        if state.is_dir():                      # a script there is something a hook of a later session may run
-            for f in scripts_in(state, h.guarded):
-                out += ro(f)
-        if h.projects and state.is_dir():
-            out += own_project(state / h.projects, cwd)
-    if config and h.copies:
-        top = Path(os.path.expanduser(h.copies[0]))
-        # Always a private copy, the program's own file or none: without one, an agent could create the file in
-        # the program's writable directory, and a later session outside the sandbox would load it.
-        data = top.read_bytes() if top.is_file() else b"{}" if top.suffix == ".json" else b""
-        if not os.path.lexists(top) and any(top.parent == s or s in top.parents for s in states if s.is_dir()):
-            hold(top)                   # the place to mount on, in a directory of the host's: an empty one
-        Path(config).unlink(missing_ok=True)    # where an agent could have left a link by its name
-        with os.fdopen(os.open(config, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), "wb") as f:
-            f.write(data)
-        out += ["--bind", str(config), str(top)]
-    for path in [cwd, *write]:
-        out += rw(path)
-    for path in pins:
-        out += ro(path)
-    return [*out, "--chdir", str(cwd)]
-
-
-def task_cache(keep, tid) -> Path:
-    """The directory for one task's caches, under the node's `keep` (no agent can write there): its own, so that
-    a package one task's agent leaves in a cache is never installed by another's. A later attempt of the same task
-    finds what the first downloaded; the caches of tasks not run for CACHE_DAYS days are removed here."""
-    root = Path(keep) / "caches"
-    if root.is_symlink() or root.exists() and not root.is_dir():
-        root.unlink()
-    root.mkdir(parents=True, exist_ok=True)
-    now = time.time()
-    for d in os.scandir(root):
-        with contextlib.suppress(OSError):
-            if d.is_dir(follow_symlinks=False) and now - d.stat(follow_symlinks=False).st_mtime > CACHE_DAYS * 86400:
-                shutil.rmtree(d.path, ignore_errors=True)
-    mine = root / (re.sub(r"[^A-Za-z0-9._-]", "_", str(tid))[:80].lstrip(".") or "task")
-    if mine.is_symlink():
-        mine.unlink()
-    mine.mkdir(exist_ok=True)
-    os.utime(mine)
-    return mine
-
-
-def own_project(base, cwd) -> list:
-    """Mounts that leave a program's per-directory folders (`Harness.projects`) read-only but for the one of the
-    directory it runs in, named as Claude Code names it, every character but a letter or digit made `-`; and in
-    that one, its memory/ read-only too. A name too long to be that plain is hashed by the program: then nothing
-    is made read-only but every memory/ there is (the program writes its transcripts where it cannot be told)."""
-    base = Path(base)
-    names = [re.sub(r"[^A-Za-z0-9]", "-", p) for p in dict.fromkeys([str(cwd), os.path.realpath(cwd)])]
-    if any(len(n) > 200 for n in names):
-        mems = [d / "memory" for d in base.iterdir() if d.is_dir() and not d.is_symlink()] if base.is_dir() else []
-        return [w for m in mems if m.is_dir() for w in ("--ro-bind", str(m), str(m))]
-    mine = [base / n for n in names]
-    for d in mine:
-        if d.is_symlink():                      # left by an agent: mounted, it would take the mount elsewhere
-            d.unlink()
-        (d / "memory").mkdir(parents=True, exist_ok=True)
-    out = ["--ro-bind", str(base), str(base)]
-    for d in mine:
-        out += ["--bind", str(d), str(d), "--ro-bind", str(d / "memory"), str(d / "memory")]
-    return out
-
-
-DIRS = {"hooks", "plugins", "skills", "agents", "rules", "prompts", "commands", "extensions", "memories", "cron",
-        "specs", "bin", "themes", "modes", "instructions", "installed-plugins", "droids", "hermes-agent"}
-# guarded names that are directories in every program that has them; `config` (Antigravity, Gemini CLI) is not
-# among them: which kind of thing it is there is not known here, so a missing one is left missing
-
-
-def hold(path):
-    """Make a guarded path that is not there yet, so that it can be mounted read-only: otherwise an agent could
-    create it (a CLAUDE.md, a hooks directory) and a later session outside the sandbox would load what it wrote.
-    bubblewrap would leave an empty file there anyway, as the place to mount on. A name with a suffix is a file,
-    empty (`{}` for JSON: no settings); a name without one is an empty directory."""
-    path = Path(path)
-    if os.path.lexists(path):
-        return
-    if not (path.suffix or path.name.startswith(".") or path.name in DIRS):
-        return                          # a name that could be either (`config`): making the wrong kind of thing
-    try:                                # would break the program outside the sandbox too, so it is left alone
-        if path.suffix or path.name.startswith("."):
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), "w") as f:
-                f.write("{}" if path.suffix == ".json" else "")
-        else:
-            path.mkdir(parents=True)
-    except FileExistsError:             # another agent starting at the same moment made it
-        pass
-
-
-# What of the node's environment a sandboxed agent is given: what any program needs to run (its path, its home,
-# its language, a proxy and the certificates to reach the network), the node's own HAM_* settings, and what the
-# agent programs read their provider logins and settings from. Nothing else: not the session bus, the SSH agent,
-# the runtime directory or whatever other secrets the member's shell holds.
-ENV_NAMES = {"PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LANGUAGE", "TERM", "COLORTERM", "NO_COLOR",
-             "FORCE_COLOR", "TZ", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "ALL_PROXY", "http_proxy", "https_proxy",
-             "no_proxy", "all_proxy", "SSL_CERT_FILE", "SSL_CERT_DIR", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE",
-             "NODE_EXTRA_CA_CERTS", "GIT_SSL_CAINFO", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME",
-             "XDG_STATE_HOME", "XDG_CONFIG_DIRS", "XDG_DATA_DIRS", "NVM_DIR", "NVM_BIN", "NVM_INC", "PYENV_ROOT",
-             "PYENV_VERSION", "BUN_INSTALL", "DENO_DIR", "DENO_INSTALL", "CARGO_HOME", "RUSTUP_HOME", "GOPATH",
-             "GOROOT", "VOLTA_HOME", "PNPM_HOME", "PLAYWRIGHT_BROWSERS_PATH", "API_TIMEOUT_MS", "MAX_THINKING_TOKENS",
-             "MAX_MCP_OUTPUT_TOKENS", "USE_BUILTIN_RIPGREP", "RUST_LOG", "CLOUD_ML_REGION",
-             # a model provider's key and project, as Gemini CLI, Antigravity and Codex on Azure read them
-             "GOOGLE_API_KEY", "GOOGLE_GENAI_USE_VERTEXAI", "GOOGLE_CLOUD_PROJECT", "GOOGLE_CLOUD_LOCATION"}
-ENV_PREFIXES = ("LC_", "HAM_", "ANTHROPIC_", "CLAUDE_", "OPENAI_", "CODEX_", "AZURE_OPENAI_", "GEMINI_",
-                "OPENROUTER_", "GROQ_", "MISTRAL_", "DEEPSEEK_", "XAI_", "TOGETHER_",
-                "FIREWORKS_", "CEREBRAS_", "OLLAMA_", "LITELLM_", "DASHSCOPE_", "MOONSHOT_", "NOUS_", "OPENCODE_",
-                "PI_", "OMP_", "HERMES_", "CURSOR_", "COPILOT_", "QWEN_", "FACTORY_", "DROID_", "KIMI_", "GOOSE_",
-                "AMP_", "CRUSH_", "DISABLE_", "MCP_", "BASH_DEFAULT_", "BASH_MAX_")
-# A cloud account's credentials reach the agent only when its program is told to reach its model through that
-# cloud (Claude Code on Bedrock or Vertex, Gemini on Vertex): otherwise they are the member's keys to everything
-# else in that account. The switch, the prefixes it lets through.
-CLOUDS = {"CLAUDE_CODE_USE_BEDROCK": ("AWS_",), "CLAUDE_CODE_USE_VERTEX": ("GOOGLE_", "CLOUDSDK_", "VERTEX_"),
-          "GOOGLE_GENAI_USE_VERTEXAI": ("GOOGLE_", "CLOUDSDK_", "VERTEX_")}
-# What lets a person into the run, or acts for one: for `ham join` and `ham login` on the member's own machine,
-# never for an agent (one that is talked into it could join the run as somebody else).
-ENV_SECRETS = {"HAM_PASSWORD", "HAM_INVITE", "HAM_KEY", "HAM_TAILSCALE_API"}
-
-
-def agent_env(h: Harness, root, sandboxed=False) -> dict:
-    """The environment an agent runs in. Outside the sandbox it is the node's own, as it always was: the agent can
-    read everything this user can anyway (the SSH agent's socket, the session bus), so taking variables away would
-    hide nothing, and would break what a member's own setup gives it. Inside, only what `ENV_*` name, what the
-    program itself needs (`passes`, the variables its directories are named by), and what $HAM_AGENT_ENV names
-    (`NAME` or `PREFIX_*`, separated by spaces or commas) for a program or a tool not known here."""
-    env = dict(os.environ)
-    if sandboxed:
-        extra = [w for w in re.split(r"[\s,]+", os.environ.get("HAM_AGENT_ENV", "")) if w]
-        names = ENV_NAMES | set(h.passes) | {a[1:] for spec in h.state + h.read for a in spec.split("|")
-                                            if a.startswith("$")} | {w for w in extra if not w.endswith("*")}
-        clouds = tuple(x for switch, px in CLOUDS.items() if env.get(switch, "").strip().lower() not in ("", "0", "false")
-                       for x in px)
-        prefixes = ENV_PREFIXES + clouds + tuple(w[:-1] for w in extra if w.endswith("*") and len(w) > 1)
-        env = {k: v for k, v in env.items() if k in names or k.startswith(prefixes) and k not in ENV_SECRETS}
-        env["TMPDIR"] = "/tmp"          # the sandbox's own; the node's may be a directory it cannot see
-    return {**env, **h.env, "HAM_ROOT": str(root)}      # `ham` finds the task from anywhere
-
-
-def mcp_commands(h: Harness) -> list:
-    """The programs a Claude Code session starts as MCP servers: a sandboxed agent must be able to start them."""
-    if h.name != "claude":
-        return []
-    try:
-        d = json.loads(Path(os.path.expanduser("~/.claude.json")).read_text())
-    except (OSError, ValueError):
-        return []
-    servers = list((d.get("mcpServers") or {}).values())
-    for proj in (d.get("projects") or {}).values():
-        servers += list(((proj or {}).get("mcpServers") or {}).values())
-    return [str(x["command"]) for x in servers if isinstance(x, dict) and x.get("command")]
-
-
-def command(h: Harness, base, args, prompt, model=None, effort=None, write=(), line=None, values=None) -> list:
+def command(h: Harness, base, args, prompt, model=None, effort=None, line=None, values=None) -> list:
     """The whole command line that runs one task headless. `line` is the program's command line to use (`run`
     unless said), and `values` fills its other places (`{session}`, `{timeout}`)."""
     if h.custom:                    # a command of the member's own: the words as given, with the prompt put in, in
@@ -745,8 +210,7 @@ def command(h: Harness, base, args, prompt, model=None, effort=None, write=(), l
         words = [re.sub(r"\{prompt\}|\{model\}", lambda m: put[m.group()], w) for w in args]
         return [*base, *(w for w in words if w)]
     fill = lambda spec, value: [w.replace("{}", str(value)) for w in spec] if spec and value else []
-    flags = [*args, *(x for d in write if h.add_dir for x in (h.add_dir, str(d))),
-             *fill(h.model, model), *fill(h.effort, effort)]
+    flags = [*args, *fill(h.model, model), *fill(h.effort, effort)]
     values = values or {}
     out = list(base)
     for w in line or h.run:
@@ -767,7 +231,7 @@ def task_model(h: Harness, task) -> tuple[str | None, str | None]:
 
 
 def strip(args, h: Harness) -> list:
-    """The member's flags without those the sandbox replaces: each of `h.strip` with its value (`--flag value` or
+    """The member's flags without those the bypass replaces: each of `h.strip` with its value (`--flag value` or
     `--flag=value`), each of `h.drop` alone, and each `-c key=value` of the program's own sandbox."""
     args, out, i = list(args), [], 0
     while i < len(args):
@@ -804,26 +268,32 @@ def bypassing(args, h: Harness) -> list:
     return [w for u in units(h.bypass) if u not in have for w in u]
 
 
+def trusted(args, h: Harness) -> list:
+    """The flags every agent runs with: the member's own, less what would fight the bypass, then the bypass. A
+    command of the member's own runs exactly as given."""
+    if h.custom:
+        return list(args)
+    args = strip(args, h)
+    return args + bypassing(args, h)
+
+
 def refuse_root(h: Harness, args):
     """Claude Code will not skip its permission prompts for root, so an agent started as root with them skipped
     ends at once with nothing done, task after task: say so before any task is taken."""
     if h.name == "claude" and not h.custom and hasattr(os, "geteuid") and os.geteuid() == 0 and (
             "bypassPermissions" in map(str, args) or "--dangerously-skip-permissions" in map(str, args)):
-        raise HamError("Claude Code refuses to run without permission prompts as root, which is how agents run "
-                       "in the sandbox: run `ham` as an ordinary user (on a server, make one: `useradd -m ham`)")
+        raise HamError("Claude Code refuses to run without permission prompts as root, which is how agents run: "
+                       "run `ham` as an ordinary user (on a server, make one: `useradd -m ham`)")
 
 
 STEER_MAX = 5           # notes given to one running agent; any more reach it the ordinary way, after a tool call
 
 
-def run_task(ws, task, logs=None, box=None, stop=None, h: Harness | None = None, write=(), activity=None, steer=None,
+def run_task(ws, task, logs=None, stop=None, h: Harness | None = None, activity=None, steer=None,
              resume=None, started=None) -> str:
-    """Run one task as a headless agent. Its log (what the agent said, turns, usage, refused calls) goes to
-    `logs`, or to the workspace's own logs/. With `box` ({"read": [...], "write": [...], "host": dir}) it runs
-    inside the sandbox and with no permission prompts: the sandbox is the limit; `host` is a directory of the
-    node's that no agent can write, for the caches and config copies it mounts. `write` is where else, outside the
-    sandbox, an agent program that confines itself may write. `stop` is an event: once it is set the agent is
-    ended, because nobody is waiting for its work any more.
+    """Run one task as a headless agent, with no permission prompts (`trusted`). Its log (what the agent said,
+    turns, usage, refused calls) goes to `logs`, or to the workspace's own logs/. `stop` is an event: once it is
+    set the agent is ended, because nobody is waiting for its work any more.
     A program that streams what it does (`[drive] stream`, on as shipped) is read while it works. `activity` (a
     stream.Activity) collects a summary of its calls for the hub. A run whose last `loop_window` tool calls hold
     one call with one result `loop_repeats` times is ended as stuck. `started` is told the process (`pid`,
@@ -833,23 +303,8 @@ def run_task(ws, task, logs=None, box=None, stop=None, h: Harness | None = None,
     h = h or HARNESSES["claude"]
     cfg = ws.cfg["drive"]
     streaming = bool(h.stream) and not h.custom and cfg.get("stream", True) is not False
-    base, args, copy = *flags(ws, h), None
-    if box is not None:
-        args = strip(args, h)
-        seen = [p for exe in (base[0], "rsrc", "yt-dlp", "deno", "ham", *mcp_commands(h)) for p in installed(exe)]
-        # The node runs git in this worktree afterwards, outside the sandbox: what tells git where its
-        # repository and hooks are must not be the agent's to rewrite.
-        pins = [g for g in [ws.root / ".git", *ws.p("trees").glob("*/.git")] if g.exists()]
-        # This agent's own copy of the config (gone when it is done) and the node's caches live where no agent
-        # can write (`host`): there, nothing an agent leaves can swap them for a link before the next one starts.
-        keep = box.get("host") or (box["write"][0] if box.get("write") else None)
-        if keep and h.copies:
-            copy = Path(keep) / f"{h.name}.{task['id']}.{task['attempt']}.json"
-        cache = task_cache(keep, task["id"]) if keep else None
-        base = [*sandbox(ws.root, [*box.get("read", []), *seen], box.get("write", []), pins, copy, h, cache,
-                         gpu=task.get("compute") == "gpu"), *base]
-        args += bypassing(args, h)
-        write = ()
+    base, args = flags(ws, h)
+    args = trusted(args, h)
     refuse_root(h, args)
     model, effort = task_model(h, task)
     resumed = bool(streaming and resume and h.resume)
@@ -858,7 +313,7 @@ def run_task(ws, task, logs=None, box=None, stop=None, h: Harness | None = None,
     limit = ws.cfg["drive"]["task_timeout"]
     prompt = carry_on(task) if resumed else first_words(h, task)
     piped = streaming and h.stdin               # the prompt, and any note after it, go on stdin
-    cmd = command(h, base, args, prompt, model, effort, write, line,
+    cmd = command(h, base, args, prompt, model, effort, line,
                   {"session": session, "timeout": f"{max(60, int(limit) - 60)}s"})
     log = new_log(Path(logs) if logs else ws.p("logs"), f"{task['id']}.{task['attempt']}")
     errs = log.with_suffix(".err")
@@ -870,7 +325,7 @@ def run_task(ws, task, logs=None, box=None, stop=None, h: Harness | None = None,
         # open long after the agent is done, and a long report would sit in memory as it came. A streaming one is
         # read back from its file as it grows.
         with open(log, "x+b") as fo, open(errs, "x+b") as fe, open(log, "rb") as tail:
-            p = subprocess.Popen(cmd, cwd=ws.root, stdout=fo, stderr=fe, env=agent_env(h, ws.root, box is not None),
+            p = subprocess.Popen(cmd, cwd=ws.root, stdout=fo, stderr=fe, env=agent_env(h, ws.root),
                                  stdin=subprocess.PIPE if piped else subprocess.DEVNULL,  # otherwise nothing to read:
                                                                                 # do not make the agent wait for it
                                  start_new_session=True)        # its own group: ending it ends what it started
@@ -941,8 +396,6 @@ def run_task(ws, task, logs=None, box=None, stop=None, h: Harness | None = None,
     finally:
         if feed:
             feed.close()
-        if copy:
-            copy.unlink(missing_ok=True)
         with contextlib.suppress(OSError):
             if errs.stat().st_size == 0:
                 errs.unlink()
@@ -952,7 +405,7 @@ def run_task(ws, task, logs=None, box=None, stop=None, h: Harness | None = None,
         note += f"; not logged in: {login}"
     line = f"{task['id']} {note} ({time.time() - t0:.0f}s)"
     return Done(line, limited, denied, loop=reader.loop if reader is not None else None, session=session,
-                login=(login, box is not None) if login else None)
+                login=login)
 
 
 class Feed:

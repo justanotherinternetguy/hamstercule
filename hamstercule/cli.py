@@ -200,10 +200,10 @@ def cmd_launch(args):
 def cmd_adopt(args):
     """Add a run to the project in this directory and start working it: the checks found and tried, the intake
     turned on, then (unless --no-start) `ham up`."""
-    from . import adopt, service
+    from . import adopt
     root = Path(args.C or ".").resolve()
     say = lambda line: print(line, flush=True)
-    found = adopt.adopt(root, args.name, args.trust_checks, args.check, args.link, out=say)
+    found = adopt.adopt(root, args.name, args.check, args.link, out=say)
     if getattr(args, "plan_first", False):
         adopt.plan_first(root, getattr(args, "prompt", "") or "", out=say)
     say(f"\n{found['name']}: {', '.join(found['stack']) or 'stack not recognised'}, {found['files']} tracked files")
@@ -223,12 +223,10 @@ def cmd_adopt(args):
            "  The first task is an agent reading the project and putting its overview, known problems and first "
            "tasks on the board."))
     if args.no_start:
-        say("\nStart it with `ham up --sandbox` (one machine), or share it with other people: `ham hub init`, "
+        say("\nStart it with `ham up` (one machine), or share it with other people: `ham hub init`, "
             "`ham hub password --url <address>`, `ham hub serve`.")
         return 0
     say("")
-    args.sandbox = args.sandbox or (service.sandboxed() and not args.no_sandbox)
-    args.bind = args.bind or []
     args.C, args._ws = str(root), None
     return cmd_up(args)
 
@@ -274,35 +272,11 @@ def cmd_doctor(args):
         spec = board.check_spec(ws, name)
         say("OK", f"board check `{name}`: {spec['cmd']}" + (f" (on the cluster: {spec['compute']})" if spec["compute"]
                                                              else ""))
-    from . import drive
-    probe = drive.probe_sandbox()
-    if probe.level == "full":
-        say("OK", "sandbox: bubblewrap, in full (agents and checks see none of this machine's other processes)")
-    elif probe.level:
-        say("WARN", f"sandbox: bubblewrap with {probe.level} (an unprivileged container, such as an LXC guest, "
-            "allows no more): a sandboxed agent or check sees this machine's other processes, and through /proc "
-            "can read what those running as this user can. `ham` keeps its own processes out of reach; run "
-            "nothing else as this user here (a dedicated user on a dedicated guest)")
-    else:
-        say("WARN", f"no sandbox: {probe.error}")
     from . import peers
     if ws.team() is not None and not peers.told_apart():
         say("WARN", "this machine cannot tell connections from tailscaled from those of this user's other programs "
             "(not Linux, or tailscaled runs as this user): behind `tailscale serve` with the login header believed "
             "(--trust-tailscale-headers), an agent running here could claim to be any member. Run agents elsewhere")
-    if cfg["board"]["checks"] and not cfg["runner"]["wrap"]:
-        hint = (" bubblewrap works here: see the [runner] example in config.toml" if probe.level else "")
-        say("WARN", "[runner] wrap is not set, so the hub will not run board checks itself; reviewers are told to."
-            + hint)
-    from . import adopt, service
-    wrap = cfg["runner"]["wrap"]
-    if not wrap and ws.team() is not None and cfg["problem"]["mode"] != "none":
-        say("FAIL", "[runner] wrap is not set, so this hub scores no candidate: they are code its members' agents "
-            "wrote. " + (f"A sandbox for it: wrap = {json.dumps(adopt.strict())}" if probe.level else
-                         "Install bubblewrap for a sandbox") + '; or wrap = "sh -c {cmd}" if every member is trusted')
-    elif wrap.lstrip().startswith("bwrap ") and "{hide}" not in wrap:
-        say("WARN", "[runner] wrap has no {hide}: a check or evaluator in it can read the run's local/ directory "
-            f"when the project is outside /home. The current line: wrap = {json.dumps(adopt.strict())}")
     if cfg["problem"]["mode"] not in ("satisfy", "none") and not st.get("champion"):
         say("WARN", "no baseline: run `ham baseline <artifact>` so improvements are measured from a known score")
     git = subprocess.run(["git", "rev-parse", "--git-dir"], cwd=ws.root, capture_output=True).returncode == 0
@@ -319,9 +293,8 @@ def cmd_doctor(args):
             has = (integrations.where(integrations.SKILL_DIRS[h.name]) / "hamstercule-work" / "SKILL.md").exists()
             say("OK" if has else "INFO", f"{h.name}: Hamstercule skills " + ("installed" if has else
                 "not installed (`ham skills install`), so its sessions only know `ham guide`"))
-        warn = drive.unattended_warning(ws, h)
-        say("WARN" if warn else "OK", f"agent program {h.name}: " + (f"unattended (`ham agent`): {warn}" if warn else
-                                                                    "can run commands unattended"))
+        say("OK", f"agent program {h.name}: runs tasks with no permission prompts ({' '.join(h.bypass) or 'it asks '
+                  'none'})")
     from . import web
     which = web.engine()
     say("OK" if which != "duckduckgo" else "INFO", f"`ham search` uses {which}" + (
@@ -468,10 +441,8 @@ def cmd_up(args):
         except KeyboardInterrupt:
             return 0
     h = node.use(args.harness, args.agent_cmd)
-    warn = node.unattended(args.sandbox, args.bind or [])
-    print(f"agents: {h.name}" + (", each in a sandbox" if args.sandbox else ""), flush=True)
-    if warn:
-        print(f"WARNING: {warn}", flush=True)
+    node.ready()
+    print(f"agents: {h.name}", flush=True)
     stop = threading.Event()
 
     def watch():
@@ -1117,36 +1088,16 @@ def _claude_plugin() -> str:
     return "the hamstercule plugin is installed (restart Claude Code sessions that are open to load it)"
 
 
-def _unattended(proj, harness="") -> str | None:
-    """Why the background agents of a joined clone, outside the sandbox, may be refused the commands their tasks need
-    (no bubblewrap here, so they run with the flags under [drive]); None when they can run them."""
-    from . import drive, node as nodemod, service
-    if service.sandboxed():
-        return None
-    try:
-        n = nodemod.Node(proj)
-        if harness:
-            n.harness = drive.harness(harness)
-        return n.unattended()
-    except HamError:                    # no state fetched yet: starting the agent will say what is wrong
-        return None
-
-
 def _offer_background(proj, harness, args) -> int:
     """After joining: work tasks in the background now, if the person says so (it runs agents unattended, on their
     agent program's usage), or say how to start later."""
     from . import service
-    later = (f"Start working, in {proj}: `ham agent --background` (unattended, in the background), `ham agent "
-             f"--sandbox` (unattended, in this terminal), or open {harness} there and ask it to use its Hamstercule "
-             "work skill.")
-    warn = None if args.no_background else _unattended(proj)
-    if warn:
-        print(f"\nWARNING: {warn}")
+    later = (f"Start working, in {proj}: `ham agent --background` (unattended, in the background), `ham agent` "
+             f"(unattended, in this terminal), or open {harness} there and ask it to use its Hamstercule work skill.")
     answer = "y" if args.background else "n" if args.no_background else _ask(
-        f"\nWork tasks in the background now, unattended, with {harness} (on its usage)"
-        + ("" if service.sandboxed() else ", without a sandbox (no bubblewrap here)")
-        + ("? [y/N] " if warn else "? [Y/n] "))       # agents refused every command only send their tasks back
-    if answer is None or answer.strip().lower() not in (("y", "yes") if warn else ("", "y", "yes")):
+        f"\nWork tasks in the background now, unattended, with {harness} (on its usage, with no permission prompts)"
+        "? [Y/n] ")
+    if answer is None or answer.strip().lower() not in ("", "y", "yes"):
         print(later)
         return 0
     try:
@@ -1154,9 +1105,6 @@ def _offer_background(proj, harness, args) -> int:
     except HamError as e:
         print(f"could not start it in the background: {e}\n{later}")
         return 1
-    if not service.sandboxed():
-        print("note: without bubblewrap the agents run with the flags under [drive] in the run's config.toml, not "
-              "in a sandbox" + (" (install bubblewrap for one: it is Linux only)" if sys.platform.startswith("linux") else ""))
     return 0
 
 
@@ -1230,8 +1178,8 @@ def _board_view(args):
         return where, x, x.ws
     snap = x.dir / "state"
     if not (os.access(snap, os.W_OK) and os.access(x.proj / ".git", os.W_OK)):
-        if (ws_dir(snap) / "config.toml").exists():     # inside the sandbox, where neither can be written: the
-            return where, x, Workspace(snap)            # node unpacked this copy just before the task began
+        if (ws_dir(snap) / "config.toml").exists():     # neither can be written from here: the copy the node
+            return where, x, Workspace(snap)            # unpacked last
         raise HamError("this clone has no copy of the board yet and cannot fetch one from here (read-only)")
     x.sync()
     return where, x, x.materialise(snap, clean=True)
@@ -1655,14 +1603,7 @@ def cmd_agent(args):
         if args.stop:
             print(service.stop(proj))
             return 0
-        if args.sandbox and not service.sandboxed():
-            from . import drive
-            raise HamError(f"--sandbox needs a bubblewrap sandbox: {drive.probe_sandbox().error}; a background "
-                           "agent runs in one whenever it works here")
-        warn = _unattended(proj, args.harness or "")
-        if warn:
-            print(f"WARNING: {warn}", flush=True)
-        print(service.start(proj, args.harness or "", args.parallel, args.bind or (), args.idle))
+        print(service.start(proj, args.harness or "", args.parallel, args.idle))
         return 0
     emit = lambda line: print(line, flush=True)
     dirs = [Path(d) for d in args.projects]
@@ -1679,11 +1620,8 @@ def cmd_agent(args):
     pool, stop, counts = nodemod.Pool(args.parallel), threading.Event(), {}
     for n in nodes:
         h = n.use(args.harness, args.agent_cmd)
-        warn = n.unattended(args.sandbox, args.bind or [])
-        emit(f"{n.cfg['name']} ({n.proj.name}): standing by for work from {n.cfg['hub']}, each task done by {h.name}"
-             + (" in a sandbox" if args.sandbox else ""))
-        if warn:
-            emit(f"WARNING: {warn}")
+        n.ready()
+        emit(f"{n.cfg['name']} ({n.proj.name}): standing by for work from {n.cfg['hub']}, each task done by {h.name}")
     emit(f"up to {args.parallel} task(s) at once" + (f" across {len(nodes)} projects" if len(nodes) > 1 else ""))
     say = (lambda n: (lambda line: emit(f"[{n.proj.name}] {line}"))) if len(nodes) > 1 else (lambda n: emit)
 
@@ -1960,28 +1898,16 @@ def main(argv=None) -> int:
         p.add_argument("--agent-cmd", metavar="COMMAND", help="any other agent program, as a command with {prompt} "
                        "where the task's prompt goes, e.g. 'my-agent --yes --prompt {prompt}'")
 
-    def sandbox_flags(p):
-        p.add_argument("--sandbox", action="store_true",
-                       help="run each task's agent inside bubblewrap with no permission prompts: it can write only "
-                            "to this clone and sees an empty home directory")
-        p.add_argument("--bind", action="append", metavar="PATH",
-                       help="with --sandbox: a path under your home directory the agents may read (data, a toolchain)")
-
     p = add("adopt", cmd_adopt, "add a run to the project here and start working it: checks found, the board filled "
                                 "from the project itself")
     p.add_argument("--name", help="the run's name (default: the project's own)")
     p.add_argument("--check", action="append", metavar="NAME=COMMAND", help="a check to add to those found")
     p.add_argument("--link", action="append", metavar="PATH", help="an untracked path every task needs (data, a build)")
-    p.add_argument("--trust-checks", action="store_true", help="run checks without a sandbox (only when every member "
-                   "is trusted with the hub's machine)")
     p.add_argument("--no-start", action="store_true", help="set up only; start later with `ham up`")
     p.add_argument("--agents", type=int, default=2, help="tasks worked on at once")
     p.add_argument("--until-done", action="store_true", help="stop once the first work is done (default: keep serving)")
     p.add_argument("--port", type=int, default=0)
-    p.add_argument("--no-sandbox", action="store_true", help="run the agents without bubblewrap (the default is to "
-                   "use it when it is installed)")
     harness_flags(p)
-    sandbox_flags(p)
     p = add("launch", cmd_launch, "start a run from a goal, plan.md first: an architect agent writes the plan, then "
                                   "the board builds it milestone by milestone")
     p.add_argument("path", nargs="?", help="the project's folder (default: here); an empty one is made a repository")
@@ -1989,16 +1915,11 @@ def main(argv=None) -> int:
     p.add_argument("--name", help="the run's name (default: the folder's)")
     p.add_argument("--check", action="append", metavar="NAME=COMMAND", help="a check to add to those found")
     p.add_argument("--link", action="append", metavar="PATH", help="an untracked path every task needs (data, a build)")
-    p.add_argument("--trust-checks", action="store_true", help="run checks without a sandbox (only when every member "
-                   "is trusted with the hub's machine)")
     p.add_argument("--no-start", action="store_true", help="set up only; start later with `ham up`")
     p.add_argument("--agents", type=int, default=2, help="tasks worked on at once")
     p.add_argument("--until-done", action="store_true", help="stop once the plan is done (default: keep serving)")
     p.add_argument("--port", type=int, default=0)
-    p.add_argument("--no-sandbox", action="store_true", help="run the agents without bubblewrap (the default is to "
-                   "use it when it is installed)")
     harness_flags(p)
-    sandbox_flags(p)
     p = add("compute", cmd_compute, "the hub's compute cluster: run -- COMMAND (for a task you hold) | status | "
                                     "cancel JOB")
     p.add_argument("action", choices=("run", "status", "cancel"))
@@ -2036,7 +1957,6 @@ def main(argv=None) -> int:
                    "(default: keep serving and take new work as it comes)")
     harness_flags(p)
     p.add_argument("--port", type=int, default=0, help="where the hub listens on 127.0.0.1 (default: any free port)")
-    sandbox_flags(p)
     add("check", cmd_check, "validate the output files of a task (agents run this before finishing)").add_argument("task")
     p = add("approach", cmd_approach, "say whether the run has already tried an approach (provers ask before they start)")
     p.add_argument("task")
@@ -2164,8 +2084,7 @@ def main(argv=None) -> int:
                    "two tasks whose scopes overlap are not worked on at once")
     p.add_argument("--difficulty", choices=board.DIFFICULTY, help="add: how hard it is. It sets the agent's effort "
                    "([board] effort); a hard task also gets twice the time and is always reviewed")
-    p.add_argument("--compute", choices=board.COMPUTE, help="add: what the work runs on. A `gpu` task's agent gets "
-                   "the machine's GPU devices in its sandbox; the others get none")
+    p.add_argument("--compute", choices=board.COMPUTE, help="add: what the work runs on")
     p.add_argument("--behaviour", action="append", metavar="TEXT", help="add: a behaviour the result must show, "
                    "one per flag; the reviewer judges the result against each")
     p.add_argument("--supersedes", metavar="TASK", help="add: a task this one replaces, if nobody has taken it and "
@@ -2233,10 +2152,9 @@ def main(argv=None) -> int:
     p.add_argument("--parallel", type=int, default=2, help="tasks to work on at once")
     p.add_argument("--idle", type=float, metavar="MINUTES", help="stop after this long with nothing to do (default: never)")
     p.add_argument("--background", action="store_true", help="keep this clone's agent running in the background "
-                                                              "(a service; in a sandbox when bubblewrap is here)")
+                                                              "(a service)")
     p.add_argument("--stop", action="store_true", help="stop the background agent of this clone and take it away")
     harness_flags(p)
-    sandbox_flags(p)
     p = add("notes", cmd_notes, "notes left on the board task(s) this node holds since they were last read")
     p.add_argument("task", nargs="?")
     p.add_argument("--peek", action="store_true")

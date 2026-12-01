@@ -35,7 +35,6 @@ from hamstercule import drive, library, mcp, sources  # noqa: E402
 from hamstercule.ws import HamError  # noqa: E402
 
 PROMPT = "Read /w/.hamstercule/prompts/R001.prove.P1.md and follow it exactly."
-BWRAP = shutil.which("bwrap") and subprocess.run(["bwrap", "--ro-bind", "/", "/", "true"], capture_output=True).returncode == 0
 
 
 class Programs(unittest.TestCase):
@@ -43,8 +42,8 @@ class Programs(unittest.TestCase):
         h = drive.harness
         self.assertEqual(drive.command(h("claude"), ["claude"], ["--x"], PROMPT, "opus", "high"),
                          ["claude", "-p", PROMPT, "--output-format", "json", "--x", "--model", "opus", "--effort", "high"])
-        self.assertEqual(drive.command(h("codex"), ["codex"], ["-c", "a=1"], PROMPT, "gpt-5.5", "max", ["/n/var"]),
-                         ["codex", "exec", "--json", "--skip-git-repo-check", "-c", "a=1", "--add-dir", "/n/var",
+        self.assertEqual(drive.command(h("codex"), ["codex"], ["-c", "a=1"], PROMPT, "gpt-5.5", "max"),
+                         ["codex", "exec", "--json", "--skip-git-repo-check", "-c", "a=1",
                           "-m", "gpt-5.5", "-c", 'model_reasoning_effort="max"', "--", PROMPT])
         self.assertEqual(drive.command(h("antigravity"), ["agy"], [], PROMPT),
                          ["agy", "-p", PROMPT, "--output-format", "json"])
@@ -58,7 +57,7 @@ class Programs(unittest.TestCase):
         with self.assertRaises(HamError):
             h(cmd="my-agent --yes")          # nowhere to put the prompt
 
-    def test_inside_the_sandbox_codex_is_not_asked_to_sandbox_itself_too(self):
+    def test_an_agent_runs_with_its_programs_bypass_and_without_a_sandbox_of_its_own(self):
         seen = {}
 
         class WS:
@@ -71,11 +70,11 @@ class Programs(unittest.TestCase):
         def popen(cmd, **kw):
             seen["cmd"] = cmd
             raise OSError("not started")
-        with unittest.mock.patch.object(drive, "sandbox", return_value=["bwrap"]), \
-                unittest.mock.patch.object(drive.subprocess, "Popen", popen), tempfile.TemporaryDirectory() as logs:
-            drive.run_task(WS(), {"id": "T1.do", "attempt": 1, "prompt": PROMPT}, logs=logs, box={"write": []},
+        with unittest.mock.patch.object(drive.subprocess, "Popen", popen), tempfile.TemporaryDirectory() as logs:
+            drive.run_task(WS(), {"id": "T1.do", "attempt": 1, "prompt": PROMPT}, logs=logs,
                            h=drive.harness("codex"))
         cmd = seen["cmd"]
+        self.assertEqual(cmd[0], "codex")                       # the program itself, in nothing
         self.assertIn("--dangerously-bypass-approvals-and-sandbox", cmd)
         self.assertFalse([w for w in cmd if str(w).startswith("sandbox_")])
         self.assertEqual(cmd[-2:], ["--", PROMPT])
@@ -101,17 +100,11 @@ class Programs(unittest.TestCase):
             _, effort = drive.task_model(x, {"effort": "high"})
             self.assertEqual(drive.command(x, [x.exe], [], PROMPT, "m", effort), want, name)
         self.assertEqual(h("goose").env, {"GOOSE_MODE": "auto"})
-        self.assertEqual(h("droid").args, ("--auto", "medium"))
+        self.assertIn('web_search="live"', h("codex").args)          # Codex searches the web, headless too
         with self.assertRaisesRegex(HamError, "cannot run shell commands unattended"):
             h("aider")
 
     def test_what_each_program_says_it_ran_and_used(self):
-        H = drive.HARNESSES
-        for name in ("pi", "kimi", "goose", "amp", "crush", "hermes", "omp"):
-            self.assertTrue(drive.can_run_commands([], H[name]), name)      # no approval step of their own
-        for name in ("cursor", "copilot", "qwen", "droid"):
-            self.assertFalse(drive.can_run_commands(H[name].args, H[name]), name)
-            self.assertTrue(drive.can_run_commands(H[name].bypass, H[name]), name)
         pi = "\n".join(json.dumps(e) for e in (
             {"type": "session"}, {"type": "message_end", "message": {"usage": {"totalTokens": 1200, "cost": {"total": 0.03}}}},
             {"type": "message_end", "message": {"usage": {"totalTokens": 800, "cost": {"total": 0.02}}}}))
@@ -126,31 +119,11 @@ class Programs(unittest.TestCase):
         droid = json.dumps({"type": "result", "num_turns": 4, "usage": {"input_tokens": 100, "output_tokens": 20}})
         self.assertEqual(drive.usage(droid), ", 4 turns, 120 tokens")
 
-    def test_crush_gets_its_own_copy_of_the_file_it_runs_code_from(self):
-        home = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, home, True)
-        (home / ".local" / "share" / "crush").mkdir(parents=True)
-        (home / ".local" / "share" / "crush" / "crush.json").write_text("{}")
-        with unittest.mock.patch.dict(os.environ, {"HOME": str(home)}), \
-                unittest.mock.patch.object(drive.shutil, "which", return_value="/usr/bin/bwrap"):
-            pre = drive.sandbox(home, config=home / "copy.json", h=drive.harness("crush"))
-        top = str(home / ".local" / "share" / "crush" / "crush.json")
-        self.assertIn(["--bind", str(home / "copy.json"), top], [pre[i:i + 3] for i in range(len(pre))])
-
     def test_a_task_asks_each_program_for_a_model_it_has(self):
         task = {"model": "opus", "effort": "max", "codex_model": "gpt-5.5"}
         self.assertEqual(drive.task_model(drive.harness("claude"), task), ("opus", "max"))
         self.assertEqual(drive.task_model(drive.harness("codex"), task), ("gpt-5.5", "xhigh"))
         self.assertEqual(drive.task_model(drive.harness("gemini"), task), (None, None))     # not a Claude model, no effort
-
-    def test_whether_unattended_agents_can_run_commands_is_read_from_their_flags(self):
-        H = drive.HARNESSES
-        self.assertTrue(drive.can_run_commands(H["codex"].args, H["codex"]))        # Codex confines itself
-        self.assertIn('web_search="live"', H["codex"].args)          # and searches the web, headless too
-        self.assertFalse(drive.can_run_commands(H["gemini"].args, H["gemini"]))
-        self.assertTrue(drive.can_run_commands(["--approval-mode", "yolo"], H["gemini"]))
-        self.assertFalse(drive.can_run_commands(["--permission-mode", "acceptEdits"], H["claude"]))
-        self.assertTrue(drive.can_run_commands(drive.harness(cmd="x {prompt}").args, drive.harness(cmd="x {prompt}")))
 
     def test_what_each_program_reports_it_used(self):
         codex = "\n".join(json.dumps(e) for e in (
@@ -199,8 +172,8 @@ class Programs(unittest.TestCase):
         self.assertEqual(released, ["T001.do"])
         self.assertIn("out of usage", " ".join(lines))
         self.assertGreaterEqual(asked[1], until - 0.1)          # nothing asked for until the account reset
-        # a program not logged in where its agents run (Antigravity in the sandbox, its login in a keyring): the
-        # task goes back once and the node stops, saying why, instead of taking every task to fail it
+        # a program not logged in where its agents run: the task goes back once and the node stops, saying why,
+        # instead of taking every task to fail it
         said = ("Authentication required. Please visit the URL to log in:\n  https://accounts.example/x\n"
                 "Waiting for authentication (timeout 60s)...\n")
         why = drive.login_needed("", said, 1)
@@ -209,7 +182,7 @@ class Programs(unittest.TestCase):
         asked.clear(), released.clear(), lines.clear()
         stop = threading.Event()
         n.paused = 0
-        agent = lambda t: drive.Done("T001.do exit 1", login=(why, True))
+        agent = lambda t: drive.Done("T001.do exit 1", login=why)
         t = threading.Thread(target=n.serve, kwargs={"parallel": 1, "agent": agent, "out": lines.append, "stop": stop},
                              daemon=True)
         t.start()
@@ -217,55 +190,6 @@ class Programs(unittest.TestCase):
         self.assertFalse(t.is_alive())
         self.assertEqual((released, len(asked)), (["T001.do"], 1))
         self.assertIn("not logged in", " ".join(lines))
-        self.assertIn("without --sandbox", " ".join(lines))
-
-    def test_a_program_installed_under_the_home_directory_can_start_in_the_sandbox(self):
-        home = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, home, True)
-        node = home / ".nvm" / "versions" / "node" / "v24"
-        (node / "bin").mkdir(parents=True)
-        (node / "bin" / "node").write_text("#!/bin/sh\n")
-        pkg = node / "lib" / "node_modules" / "@openai" / "codex"
-        (pkg / "bin").mkdir(parents=True)
-        (pkg / "package.json").write_text("{}")
-        (pkg / "bin" / "codex.js").write_text("#!/usr/bin/env node\n")
-        os.chmod(pkg / "bin" / "codex.js", 0o755)
-        os.chmod(node / "bin" / "node", 0o755)
-        (node / "bin" / "codex").symlink_to(pkg / "bin" / "codex.js")
-        with unittest.mock.patch.dict(os.environ, {"HOME": str(home), "PATH": f"{node / 'bin'}:/usr/bin:/bin"}):
-            got = drive.installed("codex")
-        self.assertIn(pkg, got)                                 # the package, not just the directory of its command
-        self.assertIn(node, got)                                # and the interpreter its script names
-        self.assertNotIn(home, got)
-
-    @unittest.skipUnless(BWRAP, "needs a working bubblewrap")
-    def test_a_sandboxed_codex_keeps_its_login_but_not_what_a_later_session_runs(self):
-        home, wt = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, home, True)
-        self.addCleanup(shutil.rmtree, wt, True)
-        c = home / ".codex"
-        (c / "sessions").mkdir(parents=True)
-        for name in ("auth.json", "config.toml", "hooks.json", "AGENTS.md"):
-            (c / name).write_text("x")
-        (c / "notify.sh").write_text("#!/bin/sh\n")
-        (home / ".ssh").mkdir()
-        probe = ("import json, os\n"
-                 "def can(p):\n"
-                 "    try:\n"
-                 "        open(os.path.expanduser(p), 'a').write('y'); return True\n"
-                 "    except OSError:\n"
-                 "        return False\n"
-                 "print(json.dumps({k: can(p) for k, p in {'auth': '~/.codex/auth.json', 'session': '~/.codex/sessions/s.jsonl',"
-                 " 'config': '~/.codex/config.toml', 'hooks': '~/.codex/hooks.json', 'agents': '~/.codex/AGENTS.md',"
-                 " 'script': '~/.codex/notify.sh', 'here': 'made.txt'}.items()} | {'home': sorted(os.listdir(os.path.expanduser('~')))}))\n")
-        with unittest.mock.patch.dict(os.environ, {"HOME": str(home)}):
-            pre = drive.sandbox(wt, h=drive.harness("codex"))
-            out = subprocess.run([*pre, sys.executable, "-c", probe], capture_output=True, text=True, check=True).stdout
-        seen = json.loads(out)
-        self.assertEqual(seen.pop("home"), [".codex"])          # no ~/.ssh, nothing else of the home directory
-        self.assertEqual(seen, {"auth": True, "session": True, "here": True, "config": False, "hooks": False,
-                                "agents": False, "script": False})
-
 
 class Capture(unittest.TestCase):
     ENV = {"ok": True, "channel": "hn", "action": "read", "backend": "algolia", "error": None,
@@ -516,7 +440,6 @@ class Adopt(unittest.TestCase):
         self.assertEqual(got["links"], ["node_modules"])
         self.assertEqual(adopt.detect(self.root / "src")["checks"], {})     # nothing to go on: no checks invented
 
-    @unittest.skipUnless(BWRAP, "needs a working bubblewrap")
     def test_adopting_keeps_the_checks_that_pass_and_turns_on_the_intake(self):
         from hamstercule import adopt, board, engine
         from hamstercule.ws import Workspace
@@ -529,13 +452,12 @@ class Adopt(unittest.TestCase):
         found = adopt.adopt(self.root, extra_checks=["broken=python3 -c 'raise SystemExit(3)'"], links=["data"],
                             out=lines.append)
         self.assertEqual(found["kept"], {"tests": "python3 -m unittest discover -q -s tests"})
-        self.assertIn("fails in the sandbox", found["dropped"]["broken"]["reason"])     # never run again outside it
-        self.assertIn("--trust-checks", " ".join(lines))
+        self.assertIn("fails on the project as it is", found["dropped"]["broken"]["reason"])
         ws = Workspace(self.root)
         self.assertEqual(ws.cfg["board"]["checks"], found["kept"])
         self.assertTrue(ws.cfg["board"]["intake"])
         self.assertEqual(ws.cfg["round"]["link"], ["data"])     # the template's own line, given the paths
-        self.assertIn("--unshare-net", ws.cfg["runner"]["wrap"])
+        self.assertEqual(ws.cfg["runner"]["wrap"], "")           # checks run as they are
         self.assertIn("A tiny calculator", ws.p("problem.md").read_text())
         self.assertFalse(ws.tampered())                          # frozen as written
         self.assertIn(".hamstercule/", (self.root / ".git" / "info" / "exclude").read_text())
@@ -1019,7 +941,6 @@ class SeveralRuns(unittest.TestCase):
         subprocess.run(["git", "clone", "-q", "--bare", str(work), str(bare)], check=True, capture_output=True)
         return str(bare)
 
-    @unittest.skipUnless(BWRAP, "needs a working bubblewrap")
     def test_a_project_is_added_in_one_command_and_listed_with_the_others(self):
         from hamstercule import hubs
         root = self.tmp / "ham-hub"
@@ -1150,19 +1071,6 @@ class Mends(unittest.TestCase):
         self.addCleanup(server.shutdown)
         self.assertTrue(cli._serves_code(f"http://127.0.0.1:{server.server_address[1]}", h.issue("sam")["key"]))
 
-    def test_without_a_sandbox_a_warning_makes_working_in_the_background_a_choice_to_make(self):
-        from hamstercule import cli, service
-        args = unittest.mock.Mock(background=False, no_background=False)
-        for warn, started in ((drive.UNATTENDED, False), (None, True)):
-            calls, told = [], io.StringIO()
-            with unittest.mock.patch.object(cli, "_unattended", return_value=warn), \
-                    unittest.mock.patch.object(cli, "_ask", return_value=""), \
-                    unittest.mock.patch.object(service, "start", lambda *a: calls.append(a) or "started"), \
-                    contextlib.redirect_stdout(told):
-                cli._offer_background(self.tmp, "claude", args)          # the person presses Enter
-            self.assertEqual(bool(calls), started)
-            self.assertEqual("WARNING: as [drive] args stand" in told.getvalue(), bool(warn))
-
     def test_a_run_shared_with_hub_init_can_still_be_worked_on_one_machine(self):
         from test_rounds import make_repo
         root = self.tmp / "proj"
@@ -1258,56 +1166,6 @@ class NodeSafety(unittest.TestCase):
         os.mkfifo(n.var / "fifo")
         os.replace(n.var / "fifo", n.var / "state.json")                # a pipe is not waited on
         n.load()
-
-    def test_a_copy_of_the_agents_config_and_its_caches_are_not_reached_through_a_link(self):
-        home, var = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, home, True)
-        self.addCleanup(shutil.rmtree, var, True)
-        (home / ".local" / "share" / "crush").mkdir(parents=True)
-        (home / ".local" / "share" / "crush" / "crush.json").write_text('{"k": 1}')
-        victim, copy, cache = home / "victim", var / "crush.T.1.json", var / "home-cache"
-        victim.write_text("keep me\n")
-        copy.symlink_to(victim)
-        cache.mkdir()
-        (cache / "cache").symlink_to(home)                             # would mount the real home, writable
-        with unittest.mock.patch.dict(os.environ, {"HOME": str(home)}), \
-                unittest.mock.patch.object(drive.shutil, "which", return_value="/usr/bin/bwrap"):
-            pre = drive.sandbox(var, config=copy, h=drive.harness("crush"), cache=cache)
-        self.assertEqual(victim.read_text(), "keep me\n")
-        self.assertEqual((copy.is_symlink(), copy.read_text()), (False, '{"k": 1}'))
-        self.assertFalse((cache / "cache").is_symlink())
-        self.assertIn(str(cache / "cache"), pre)
-
-    @unittest.skipUnless(BWRAP, "needs a working bubblewrap")
-    def test_what_a_later_session_loads_cannot_be_created_from_the_sandbox_either(self):
-        home, wt = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, home, True)
-        self.addCleanup(shutil.rmtree, wt, True)
-        (home / ".claude").mkdir()                                     # none of what a session loads is there yet
-        probe = ("import json, os\n"
-                 "def can(p):\n"
-                 "    p = os.path.expanduser(p)\n"
-                 "    try:\n"
-                 "        os.makedirs(os.path.dirname(p), exist_ok=True); open(p, 'a').write('y'); return True\n"
-                 "    except OSError:\n"
-                 "        return False\n"
-                 "mine = '~/.claude/projects/' + ''.join(c if c.isalnum() and c.isascii() else '-' for c in os.getcwd())\n"
-                 "print(json.dumps({k: can(p) for k, p in {'md': '~/.claude/CLAUDE.md', 'hook': '~/.claude/hooks/h.sh',"
-                 " 'agent': '~/.claude/agents/a.md', 'settings': '~/.claude/settings.json',"
-                 " 'rules': '~/.claude/rules/r.md', 'session': mine + '/s.jsonl', 'memory': mine + '/memory/MEMORY.md',"
-                 " 'other': '~/.claude/projects/-home-someone-project/memory/MEMORY.md',"
-                 " 'loose': '~/.claude/projects/s.jsonl'}.items()}))\n")
-        (home / ".claude" / "projects" / "-home-someone-project").mkdir(parents=True)  # a project of the member's
-        with unittest.mock.patch.dict(os.environ, {"HOME": str(home), "CLAUDE_CONFIG_DIR": ""}):
-            pre = drive.sandbox(wt, h=drive.harness("claude"))
-            out = subprocess.run([*pre, sys.executable, "-c", probe], capture_output=True, text=True, check=True).stdout
-        # its own transcripts only: not the memory a later session in its directory, or in any other, would load
-        self.assertEqual(json.loads(out), {"md": False, "hook": False, "agent": False, "settings": False,
-                                           "rules": False, "session": True, "memory": False, "other": False,
-                                           "loose": False})
-        c = home / ".claude"
-        self.assertEqual(((c / "CLAUDE.md").read_text(), (c / "settings.json").read_text()), ("", "{}"))
-        self.assertEqual(list((c / "hooks").iterdir()) + list((c / "agents").iterdir()), [])
 
     def test_an_agent_is_done_when_it_exits_whatever_it_left_running(self):
         d = Path(tempfile.mkdtemp())

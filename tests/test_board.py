@@ -141,7 +141,7 @@ class Board(unittest.TestCase):
         self.assertEqual(sh(t.remote, "rev-list", "--count", "ham/main"), "3")      # the project's commit, the start, one per task
         self.assertEqual([x["reviews"] for x in st["items"].values()], [[], []])    # nobody reviews anything
         chk = t.ws.read_json(t.ws.p("board", a, "check.1.json"))
-        self.assertEqual((chk["ok"], chk["sandboxed"], chk["name"]), (True, True, "tests"))
+        self.assertEqual((chk["ok"], chk["name"]), (True, "tests"))
         ev = [(e["event"], e.get("task")) for e in t.ws.read_jsonl(t.ws.p("events.jsonl"))]
         self.assertLess(ev.index(("task_completed", a)), ev.index(("leased", f"{b}.do")))    # b waited for a
         # the hub's own checkout was never touched: same commit, no stray files, no leftover scratch checkouts
@@ -476,7 +476,7 @@ class Board(unittest.TestCase):
         t = self.team()
         t.hub.ws.cfg["team"]["publish_seconds"] = 0.3
         t.hub.start_publisher()                                 # as `ham hub serve` does
-        self.addCleanup(t.hub.shutdown)     # its threads stop before the folder goes: on a busy machine they still wrote
+        self.addCleanup(t.hub.shutdown)                         # its threads end before the folder goes
         alice, bob = t.nodes["alice"], t.nodes["bob"]
         a = t.post("add mul", check="tests")
         t.hub.handle([], now=t.clock)
@@ -506,7 +506,7 @@ class Board(unittest.TestCase):
         until(lambda: "def mul" in t.main())
         self.assertGreater(int(sh(t.remote, "show", "ham/state:.hamstercule/gen")), 5)
 
-    def test_without_a_sandbox_the_hub_runs_nothing_and_says_so(self):
+    def test_with_no_wrap_the_hub_runs_the_check_as_it_is(self):
         t = self.team(wrap="")
         ran = []
         real = t.hub.check_runner
@@ -515,8 +515,7 @@ class Board(unittest.TestCase):
         st = t.go({"worker": {a: {"append": {"calc.py": MUL}}}})
         self.assertEqual(st["items"][a]["state"], "completed")
         chk = t.ws.read_json(t.ws.p("board", a, "check.1.json"))
-        self.assertIsNone(chk["ok"])
-        self.assertIn("ran nothing", chk["unchecked"])
+        self.assertTrue(chk["ok"], chk)
         self.assertEqual(len(ran), 1)
 
     def test_a_question_for_a_person_parks_the_task_until_it_is_answered(self):
@@ -686,7 +685,7 @@ class Board(unittest.TestCase):
         def slow(hub, name, commit):
             calls.append(commit)
             time.sleep(0.4)
-            return {"name": name, "cmd": "x", "commit": commit, "ok": True, "sandboxed": True}
+            return {"name": name, "cmd": "x", "commit": commit, "ok": True}
         t.hub.check_runner = slow
         threads = [threading.Thread(target=t.hub.work, args=(t.clock,)) for _ in range(4)]
         for th in threads:

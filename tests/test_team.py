@@ -577,7 +577,7 @@ class Shared(unittest.TestCase):
         state = alice.var / "state.json"
         now = json.loads(state.read_text())
         self.assertEqual(list(now["leases"]), [x["id"]])
-        now["leases"]["../../evil"] = dict(now["leases"][x["id"]])                      # as a sandboxed agent could
+        now["leases"]["../../evil"] = dict(now["leases"][x["id"]])                      # as an agent could
         now["leases"]["T9.do"] = {**now["leases"][x["id"]], "base": "--upload-pack=touch /tmp/x"}
         state.write_text(json.dumps(now))
         self.assertEqual(list(nodemod.Node(alice.proj).cfg["leases"]), [x["id"]])       # neither is believed
@@ -950,8 +950,6 @@ class OneMachine(unittest.TestCase):
         self.assertIn("member local", again.stdout)
 
 
-    @unittest.skipUnless(shutil.which("bwrap") and subprocess.run(["bwrap", "--ro-bind", "/", "/", "true"],
-                         capture_output=True).returncode == 0, "needs a working bubblewrap")
     def test_an_existing_project_is_adopted_and_its_first_work_found_and_done(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -965,7 +963,7 @@ class OneMachine(unittest.TestCase):
         sh(root, "add", "-A")
         sh(root, "commit", "-qm", "project")
         mine = f"{sys.executable} {HERE / 'fake_agent.py'} -p {{prompt}}"
-        p = subprocess.run([str(HERE.parent / "bin" / "ham"), "-C", str(root), "adopt", "--no-sandbox", "--until-done", "--agent-cmd", mine],
+        p = subprocess.run([str(HERE.parent / "bin" / "ham"), "-C", str(root), "adopt", "--until-done", "--agent-cmd", mine],
                            capture_output=True, text=True, timeout=400)
         self.assertEqual(p.returncode, 0, p.stdout[-3000:] + p.stderr[-3000:])
         self.assertIn("check `tests`: python3 -m unittest discover -q -s tests", p.stdout)

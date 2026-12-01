@@ -25,9 +25,8 @@ EnvironmentFile=-%h/ham-hub/%i.env
 ExecStart=/bin/sh -c 'case "$HAM_HOST" in 127.0.0.1|::1|localhost) trust=--trust-tailscale-headers;; *) trust=;; esac; exec "$HAM_BIN" hub serve --host "$HAM_HOST" --port "$HAM_PORT" $trust'
 Restart=on-failure
 RestartSec=10
-# No NoNewPrivileges= or PrivateTmp= here: in a user service they need user namespaces, which some distributions
-# restrict (the unit then fails with 226/NAMESPACE), and NoNewPrivileges stops a setuid bubblewrap, which the
-# hub's [runner] wrap uses to keep the project's checks in a sandbox.
+# No PrivateTmp= here: in a user service it needs user namespaces, which some distributions restrict (the unit
+# then fails with 226/NAMESPACE).
 
 [Install]
 WantedBy=default.target

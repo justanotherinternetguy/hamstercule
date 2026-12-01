@@ -71,8 +71,8 @@ Read what it prints:
 
 - **Unattended:** in the project's folder, `ham agent --background` (if the join line did not start it). It
   waits for tasks, runs each as its own headless agent, hands it in, and keeps going, as a service that survives
-  restarts (systemd on Linux, launchd on macOS). With bubblewrap (Linux) each agent can write only to its task's
-  folder. `ham agent --stop` stops it.
+  restarts (systemd on Linux, launchd on macOS). Each agent runs as the person's own user with no permission
+  prompts. `ham agent --stop` stops it.
 - **In this session:** use the Hamstercule work skill (`hamstercule:work` in Claude Code, `hamstercule-work`
   elsewhere), or `ham guide` if your program has no skills.
 

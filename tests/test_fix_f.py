@@ -5,7 +5,6 @@ import io
 import json
 import os
 import plistlib
-import shutil
 import re
 import signal
 import socket
@@ -143,9 +142,6 @@ class ServiceFiles(Tmp):
         for bad in (0, -1, True, "2", 1.5):
             with self.assertRaisesRegex(HamError, "--parallel"):
                 service.agent_args("", bad)
-        with self.assertRaisesRegex(HamError, "cannot be given to an agent in the background"):
-            service.agent_args("", 1, ["/data/my set"])
-        self.assertIn(os.path.expanduser("~/data"), service.agent_args("", 1, ["~/data"], 30))
         self.assertEqual(service.agent_args("", 1, idle=7.5)[-2:], ["--idle", "7.5"])
 
     def test_the_environment_file_means_the_same_to_systemd_and_to_a_shell_and_runs_nothing(self):
@@ -470,33 +466,6 @@ class Template(unittest.TestCase):
                 for k, v in keys.items():
                     if not isinstance(v, dict):
                         self.assertEqual(got[table][k], v, f"switching on {key} moved {table}.{k}")
-
-
-
-BWRAP = shutil.which("bwrap") and subprocess.run(["bwrap", "--ro-bind", "/", "/", "true"],
-                                                 capture_output=True).returncode == 0
-
-
-class BoardInSandbox(unittest.TestCase):
-    @unittest.skipUnless(BWRAP, "needs a working bubblewrap")
-    def test_an_agent_in_the_sandbox_reads_the_board_its_node_unpacked(self):
-        proj = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, proj, True)
-        node = proj / ".ham-node"
-        (node / "var").mkdir(parents=True)
-        (node / "node.json").write_text(json.dumps({"name": "n1", "remote": "origin", "hub": "http://127.0.0.1:9",
-                                                    "token": "x", "harness": "claude"}))
-        snap = node / "state" / ".hamstercule"
-        snap.mkdir(parents=True)
-        (snap / "config.toml").write_text("")
-        (snap / "state.json").write_text(json.dumps({"status": "running", "round": 0, "phase": "board"}))
-        subprocess.run(["git", "init", "-q", str(proj)], check=True)
-        p = subprocess.run(["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc",
-                            "--bind", str(node / "var"), str(node / "var"), "--chdir", str(proj),
-                            str(HERE.parent / "bin" / "ham"), "task", "list"],
-                           capture_output=True, text=True, timeout=60)
-        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)       # no fetch, no unpacking: it is read-only here
-        self.assertIn("Board", p.stdout)
 
 
 if __name__ == "__main__":

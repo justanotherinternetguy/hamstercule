@@ -198,36 +198,22 @@ verifier_minutes = 20
 # retire_margin = 3            # a lesson whose hurt count is this much above its helped count is no longer given
 
 [runner]
-# How the hub runs a check, and the evaluator on a candidate: a command line with {cmd} (the command), {dir} (the
-# scratch checkout it runs in; the repository root for the evaluator), {tmp} (a scratch directory: give the command
-# only {tmp}/home, its home, since the hub reads the command's output from the rest) and {hide} (bubblewrap words
-# that show the run's local/ directory empty and the checkout's .git read-only).
-# Both execute code written by members' agents, on the machine that holds the hub's push credentials, so give
-# them a sandbox. With no wrap the hub runs no check (a change then lands on its merge), and a hub scores no
-# candidate. `ham doctor` prints the current sandbox line; the example below gives a read-only system, no network
-# and empty home directories (the output is published, so the command must not be able to read a key). Data it
-# needs from under a home directory: add --ro-bind <path> <path> for exactly that path.
-# wrap = "bwrap --ro-bind / / --dev /dev --proc /proc --unshare-pid --unshare-ipc --unshare-uts --new-session --die-with-parent --tmpfs /tmp --tmpfs /run --tmpfs /home --tmpfs /root --bind {tmp}/home {tmp}/home --bind {dir} {dir} {hide} --unshare-net --chdir {dir} sh -c {cmd}"
-# wrap = "sh -c {cmd}"         # no sandbox: only when every member is trusted with this machine
+# The hub runs each check, and the evaluator on a candidate, as it is, in a scratch checkout (the repository root
+# for the evaluator), with the hub's own environment. Every member's agent is trusted. A wrap puts a command line
+# around them instead (a container, a remote shell): {cmd} is the command, {dir} where it runs, {tmp} a scratch
+# directory.
+# wrap = "docker run --rm -v {dir}:{dir} -w {dir} python:3.12 sh -c {cmd}"
 
 [drive]
-# Unattended agents (`ham agent`) run every task as a headless `claude -p` with these
-# flags. A task's agent has to run commands (the evaluator, `ham check`, its own experiments), and nobody is there
-# to approve them. As shipped, `acceptEdits` lets it edit files and refuses every command. Two ways to change that:
-#   - On a member's machine: `ham agent --sandbox`. Each agent then runs inside bubblewrap with no permission
-#     prompts, can write only to the member's clone of the project, and sees an empty home directory. It replaces
-#     the permission mode below; nothing here needs changing.
-#   - Without a sandbox: add an allow-list for everyone, for example
-#       args = ["--permission-mode", "acceptEdits", "--allowedTools", "Read", "Write", "Edit", "Glob", "Grep",
-#               "Bash(ham:*)", "Bash(python3:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)",
-#               "Bash(ls:*)", "Bash(cat:*)", "Bash(mkdir:*)"]
-#     (`ham` as the full path the prompts name). Compound commands, shell variables, redirects and here-documents
-#     are still refused under an allow-list; agents work around that at the cost of a few calls per task.
+# Unattended agents (`ham agent`) run every task as a headless `claude -p`, as the member's own user, with no
+# permission prompts: every agent is trusted. Each program gets its own flag for that (Claude Code
+# --dangerously-skip-permissions, Codex --dangerously-bypass-approvals-and-sandbox, Antigravity
+# --dangerously-skip-permissions, ...), whatever `args` says; `args` adds flags of your own (a model setting).
 claude = "claude"
-args = ["--permission-mode", "acceptEdits"]
+args = []
 # Members choose their own agent program when they join or start an agent: `--harness codex`, `agy`, `pi`, `hermes`,
-# `cursor` and others (`ham join --help`), or `--agent-cmd '<command with {prompt}>'`. Their flags outside the sandbox
-# can be set here for everyone: see the [drive.codex] example at the end of this file.
+# `cursor` and others (`ham join --help`), or `--agent-cmd '<command with {prompt}>'`. Their other flags can be set
+# here for everyone: see the [drive.codex] example at the end of this file.
 task_timeout = 10800
 # Claude Code, Codex and Antigravity write what their agent does as it works (stream-json; Codex's `exec --json`).
 # The node reads it: a summary of each agent's calls (tool names, commands and paths shortened, credentials taken out,
@@ -248,7 +234,7 @@ resume = true
 # agent at once, into its running session, instead of after its next tool call. Other programs get it as any note.
 steer = true
 
-# An agent program's own flags outside the sandbox, for everyone (here Codex's). Kept last: a table started higher
-# up would take every [drive] key below it into itself.
+# An agent program's own flags, for everyone (here Codex's), besides its bypass flag. Kept last: a table started
+# higher up would take every [drive] key below it into itself.
 # [drive.codex]
-# args = ["-c", 'sandbox_mode="workspace-write"', "-c", "sandbox_workspace_write.network_access=true"]
+# args = ["-c", 'web_search="live"']

@@ -44,7 +44,7 @@ FIND_KINDS = ("idea", "paper", "problem", "note")       # what a scout may bring
 LIVE = ("open", "checking", "review", "integrating", "input-required")
 SETTLED = ("completed", "failed", "canceled")
 DIFFICULTY = ("easy", "medium", "hard")                 # how hard a task is: what it gets (effort, lease)
-COMPUTE = ("cpu-light", "cpu-heavy", "gpu")             # what it runs on: a `gpu` task's sandbox has the GPU devices
+COMPUTE = ("cpu-light", "cpu-heavy", "gpu")             # what it runs on
 HERE = Path(__file__).resolve().parent
 MAX_TITLE, MAX_TEXT = 200, 20000
 
@@ -1218,8 +1218,8 @@ def plans(ws, st, now):
     completed. Planning: nothing but the plan's own task is handed out until a plan.md that validates is on
     ham/main: an architect writes one from the goal, or an ingest task restates the repository's own in the
     format. Active: the current milestone's tasks are on the board; once they are all settled a sync task ticks
-    off plan.md and expands the next milestone (after the first, the checks the plan names are tried in the hub's
-    sandbox and registered: `pending_checks`, which the hub's slow work runs). With no milestone left, a final
+    off plan.md and expands the next milestone (after the first, the checks the plan names are tried on the hub
+    and registered: `pending_checks`, which the hub's slow work runs). With no milestone left, a final
     task audits the run against plan.md (verifying), and the board is completed when that lands. One plan task at
     a time; each lands like any change, on its merge and check."""
     from . import plan as planmod
@@ -1826,21 +1826,18 @@ def run_remote(hub, spec, tar, cmd, priority) -> dict:
 
 
 def run_check(hub, name, commit) -> dict:
-    """Run a named check on a commit, in a throwaway checkout outside the hub's repository, inside the configured
-    sandbox wrapper, with no credentials in the environment. With no wrapper, run nothing and say so."""
+    """Run a named check on a commit, in a throwaway checkout outside the hub's repository: as it is, or inside
+    the [runner] wrap when one is set."""
     ws = hub.ws
     spec, wrap = check_spec(ws, name), ws.cfg["runner"]["wrap"]
     cmd = spec["cmd"]
     res = {"name": name, "cmd": cmd, "commit": commit, "ok": None}
-    if offloaded(hub, spec):                # on an executor of the cluster, in its sandbox
+    if offloaded(hub, spec):                # on an executor of the cluster
         tar = subprocess.run(["git", "archive", "--format=tar.gz", commit], cwd=hub.root, capture_output=True,
                              check=True).stdout
         t0 = time.time()
-        return {**res, **run_remote(hub, spec, tar, cmd, "check"), "seconds": round(time.time() - t0, 1),
-                "sandboxed": True}
-    if not wrap:
-        return {**res, "unchecked": "no [runner] wrap is configured, so the hub ran nothing"}
-    if "{cmd}" not in wrap:
+        return {**res, **run_remote(hub, spec, tar, cmd, "check"), "seconds": round(time.time() - t0, 1)}
+    if wrap and "{cmd}" not in wrap:
         return {**res, "ok": False, "tail": "[runner] wrap has no {cmd} placeholder"}
     tmp = Path(tempfile.mkdtemp(prefix="ham-check-"))
     tree = tmp / "tree"
@@ -1850,13 +1847,11 @@ def run_check(hub, name, commit) -> dict:
         for link in ws.cfg["round"]["link"]:
             linked(hub.root, tree, link)
         (tmp / "home").mkdir()
-        env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(tmp / "home"), "LANG": "C.UTF-8",
-               "TMPDIR": str(tmp / "home")}
-        full = gate.fill(wrap, dir=shlex.quote(str(tree)), tmp=shlex.quote(str(tmp)), cmd=shlex.quote(cmd),
-                         hide=gate.hide(tree, hub.root))    # {tmp}: the scratch directory, the check's home in it
+        env = {**os.environ, "TMPDIR": str(tmp / "home")}
+        full = (gate.fill(wrap, dir=shlex.quote(str(tree)), tmp=shlex.quote(str(tmp)), cmd=shlex.quote(cmd))
+                if wrap else cmd)       # {tmp}: the scratch directory
         # The output goes to a file, not to memory: a check that prints without end costs disk in its scratch
-        # directory, and only the end of it is read back, from the file as opened here: a wrap that lets the check
-        # write to the scratch directory (one written before {tmp}/home) cannot put a link to a secret in its place.
+        # directory, and only the end of it is read back.
         with open(tmp / "out", "x+b") as log:
             p = subprocess.Popen(full, shell=True, cwd=tree, env=env, stdout=log, stderr=subprocess.STDOUT,
                                  stdin=subprocess.DEVNULL, start_new_session=True)  # a timeout kills its whole group
@@ -1874,7 +1869,7 @@ def run_check(hub, name, commit) -> dict:
         git(hub.root, "worktree", "remove", "--force", str(tree), check=False)
         shutil.rmtree(tmp, ignore_errors=True)
         git(hub.root, "worktree", "prune", check=False)
-    return {**res, "seconds": round(time.time() - t0, 1), "sandboxed": True}
+    return {**res, "seconds": round(time.time() - t0, 1)}
 
 
 def tail(f, n) -> str:
@@ -2185,7 +2180,7 @@ def batch(hub, jobs) -> dict | None:
         return out or None             # one left: the ordinary path judges it
     first = run(tip, {d["check"] for _, _, d, _ in merged})
     if any(r.get("ok") is None for r in first.values()):
-        return None                     # nothing ran (no sandbox): one at a time
+        return None                     # nothing ran: one at a time
     tip, good = settle([(i, item) for i, item, _, _ in merged], main, first, chained=(tip, merged))
     if good:
         if not land(hub, {i: dict(jobs)[i] for i, *_ in good}, tip, main):

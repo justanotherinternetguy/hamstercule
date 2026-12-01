@@ -71,14 +71,11 @@ class Artifact(unittest.TestCase):
         self.assertTrue(res["ok"], res)
         self.assertEqual((res["score"], res["artifact"]), (7.0, "sub/a.json"))
 
-    def test_the_evaluator_runs_inside_the_runner_wrap_with_a_bare_environment(self):
+    def test_the_evaluator_runs_inside_the_runner_wrap(self):
         self.ws.cfg["runner"]["wrap"] = "cd {dir} && env WRAPPED=1 sh -c {cmd}"
-        with unittest.mock.patch.dict(os.environ, {"HAM_SECRET_TOKEN": "s3cret"}):
-            res = gate.run_eval(self.ws, "base.json",
-                                cmd='test -z "$HAM_SECRET_TOKEN" && test "$HAM_ARTIFACT" = base.json && echo score $WRAPPED')
+        res = gate.run_eval(self.ws, "base.json", cmd='test "$HAM_ARTIFACT" = base.json && echo score $WRAPPED')
         self.assertTrue(res["ok"], res)
         self.assertEqual(res["score"], 1.0)
-        self.assertTrue(res["sandboxed"])
         self.ws.cfg["runner"]["wrap"] = "sh -c"
         self.assertIn("{cmd}", gate.run_eval(self.ws, "base.json")["error"])
 

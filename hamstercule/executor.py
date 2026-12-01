@@ -2,9 +2,8 @@
 
 Every BEAT seconds it tells the hub what it sees and which jobs it runs, and is told which to start and which to
 stop. A job runs in a scratch directory of its own: the job's files (a tar the hub keeps as a blob), the run's
-linked data from this machine's data directory, and the command in the sandbox this machine can give
-(drive.confine, with the GPU devices for a GPU job), with no network unless the job asks for it. Its whole process
-group is ended at its time limit or when the hub says stop. Its output streams to the hub as it comes; the files
+linked data from this machine's data directory, and the command run there as it is (or inside a [runner]-style
+wrap given to the executor). Its whole process group is ended at its time limit or when the hub says stop. Its output streams to the hub as it comes; the files
 it declared come back as blobs. The executor logs in with a key of its own
 (`ham hub key <owner> --agent-name <guest>`), which the hub's cluster.toml names.
 """
@@ -24,7 +23,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from . import compute, drive, gate
+from . import compute, gate
 from .ws import HamError
 
 
@@ -59,8 +58,7 @@ class Executor:
             done, self.finished = self.finished, []
             running = list(self.running)
         try:
-            return self.http("POST", "/v1/compute/beat", {**compute.here(), "running": running, "finished": done,
-                                                          "sandbox": "wrap" if self.wrap else drive.probe_sandbox().level})
+            return self.http("POST", "/v1/compute/beat", {**compute.here(), "running": running, "finished": done})
         except HamError:
             with self.mu:                       # told again next time
                 self.finished = done + self.finished
@@ -101,17 +99,11 @@ class Executor:
 
     # ---- one job -----------------------------------------------------------
     def line(self, job, wt, tmp) -> list | str:
-        """The command line a job runs in: this machine's sandbox, writable only in its files and its scratch
-        home, the GPU devices for a GPU job, and no network unless it asked for it."""
+        """The command line a job runs: its command in its files' folder, or inside the executor's wrap."""
         if self.wrap:
             return gate.fill(self.wrap, dir=shlex.quote(str(wt)), tmp=shlex.quote(str(tmp)),
-                             cmd=shlex.quote(job["cmd"]), hide="")
-        probe = drive.probe_sandbox()
-        if not probe.level:
-            raise HamError(f"this executor runs jobs only in a sandbox: {probe.error}")
-        return [*drive.confine(gpu=job["gpu"]), "--bind", str(tmp / "home"), str(tmp / "home"),
-                "--bind", str(wt), str(wt), *([] if job.get("network") else ["--unshare-net"]),
-                "--chdir", str(wt), "sh", "-c", job["cmd"]]
+                             cmd=shlex.quote(job["cmd"]))
+        return ["sh", "-c", job["cmd"]]
 
     def run(self, job):
         jid, result = job["id"], {"id": job["id"], "exit": None}
@@ -127,8 +119,7 @@ class Executor:
                 if src and src.exists() and not os.path.lexists(wt / name):
                     (wt / name).parent.mkdir(parents=True, exist_ok=True)
                     (wt / name).symlink_to(src)
-            env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(tmp / "home"), "LANG": "C.UTF-8",
-                   "TMPDIR": str(tmp / "home"), "HAM_JOB": jid}
+            env = {**os.environ, "TMPDIR": str(tmp / "home"), "HAM_JOB": jid}
             with open(tmp / "log", "x+b") as log, open(tmp / "log", "rb") as tail:
                 cmd = self.line(job, wt, tmp)
                 p = subprocess.Popen(cmd, shell=isinstance(cmd, str), cwd=wt, env=env, stdout=log,

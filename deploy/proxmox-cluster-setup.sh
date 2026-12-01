@@ -7,7 +7,7 @@
 #    gives each executor of cluster.toml a key and prints the line to run on it.
 # 2. On each executor guest, as root, from a clone of Hamstercule:
 #      HAM_KEY=<its key> sh deploy/proxmox-cluster-setup.sh executor --hub <the run's address> [--data DIR]
-#    makes the user `ham`, installs Hamstercule for it, checks the NVIDIA driver, CUDA and the sandbox, writes
+#    makes the user `ham`, installs Hamstercule for it, checks the NVIDIA driver and CUDA, writes
 #    /etc/hamstercule/executor.env (root's, 0600) and starts ham-executor.service.
 # 3. Back on the hub machine:
 #      sh deploy/proxmox-cluster-setup.sh doctor        (the same as `ham cluster doctor`)
@@ -42,10 +42,6 @@ case "${1:-}" in
     fi
     command -v python3 >/dev/null || die "python3 is not installed"
     command -v git >/dev/null || die "git is not installed"
-    if ! command -v bwrap >/dev/null; then
-      say "bubblewrap is missing: jobs run only in a sandbox. Install it (apt install bubblewrap), then run this again"
-      exit 1
-    fi
     if id ham >/dev/null 2>&1; then say "user ham: there"; else useradd -m -s /bin/sh ham; say "user ham: made"; fi
     for g in video render; do
       if getent group "$g" >/dev/null && ! id -nG ham | tr ' ' '\n' | grep -qx "$g"; then
@@ -70,9 +66,6 @@ case "${1:-}" in
     else
       say "no nvidia-smi: this executor takes CPU jobs only, unless cluster.toml gives it GPUs (then fix the driver)"
     fi
-    level=$(su - ham -c "python3 -c 'import sys; sys.path.insert(0, \"/home/ham/hamstercule\"); from hamstercule import drive; p = drive.probe_sandbox(); print(p.level or \"none: \" + p.error)'")
-    say "sandbox: $level"
-    case "$level" in none*) die "jobs run only in a sandbox, and none works here for ham" ;; esac
     mkdir -p /etc/hamstercule
     umask 077
     if [ -n "${HAM_KEY:-}" ]; then
