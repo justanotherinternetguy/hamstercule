@@ -460,3 +460,10 @@
 {"t": 1796138269, "event": "compute_job", "job": "Jd1ea0e970687", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T017.do"}
 {"t": 1796138269, "event": "agent_activity", "task": "T026.do", "node": "agy-laptop-d7271a4f", "calls": 20, "recent": ["read_file", "read_file", "read_file", "read_file", "read_file", "read_file"]}
 {"t": 1796138281, "event": "compute_done", "job": "J69aa66918a77", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796138282, "event": "checked", "task": "T021", "name": "tests", "ok": true, "seconds": 47.0, "batch": ["T021", "T025"]}
+{"t": 1796138282, "event": "task_completed", "task": "T021", "by": "codex-laptop-7104f128", "commit": "751eebe0c1cece1b8aeece32a00620ef918600f9"}
+{"t": 1796138282, "event": "task_nearby", "task": "T017", "landed": "T021", "commit": "751eebe0c1cece1b8aeece32a00620ef918600f9", "files": ["hamstercule/templates/config.toml", "hamstercule/ws.py"]}
+{"t": 1796138282, "event": "checked", "task": "T025", "name": "tests", "ok": true, "seconds": 47.0, "batch": ["T021", "T025"]}
+{"t": 1796138282, "event": "task_completed", "task": "T025", "by": "codex-laptop-7104f128", "commit": "b1d05ca847ba58d2961c14c862d468b43000f9dc"}
+{"t": 1796138282, "event": "task_nearby", "task": "T017", "landed": "T025", "commit": "b1d05ca847ba58d2961c14c862d468b43000f9dc", "files": ["hamstercule/cli.py", "hamstercule/templates/config.toml", "hamstercule/ws.py"]}
+{"t": 1796138282, "event": "task_nearby", "task": "T020", "landed": "T025", "commit": "b1d05ca847ba58d2961c14c862d468b43000f9dc", "files": ["hamstercule/prompts/board_do.md"]}

@@ -281,7 +281,7 @@
    "approved": "294940b4f000dc47"
   },
   "T021": {
-   "state": "checking",
+   "state": "completed",
    "attempt": 2,
    "why": [],
    "reviews": [],
@@ -290,17 +290,16 @@
    "base": "845da660a4b3219a5ea3030643733f4ce774ec04",
    "by": "codex-laptop-7104f128",
    "check": {
-    "ok": false,
+    "ok": true,
     "name": "tests",
     "unchecked": null,
-    "exit": 1
+    "exit": 0
    },
    "bounces": 1,
-   "briefed": [
-    "K010",
-    "K012",
-    "K011"
-   ]
+   "cand": "751eebe0c1cece1b8aeece32a00620ef918600f9",
+   "main_at": "845da660a4b3219a5ea3030643733f4ce774ec04",
+   "landed": "751eebe0c1cece1b8aeece32a00620ef918600f9",
+   "done": 1796138235
   },
   "T022": {
    "state": "completed",
@@ -345,19 +344,24 @@
    "made": []
   },
   "T025": {
-   "state": "checking",
+   "state": "completed",
    "attempt": 1,
    "why": [],
    "reviews": [],
    "approved": "8cf80d1c14817bee",
-   "briefed": [
-    "K010",
-    "K012",
-    "K011"
-   ],
    "sub": "b1fd1958615b5f201cdf8ca819d2f9f1a3bd87c7",
    "base": "845da660a4b3219a5ea3030643733f4ce774ec04",
-   "by": "codex-laptop-7104f128"
+   "by": "codex-laptop-7104f128",
+   "cand": "b1d05ca847ba58d2961c14c862d468b43000f9dc",
+   "main_at": "845da660a4b3219a5ea3030643733f4ce774ec04",
+   "landed": "b1d05ca847ba58d2961c14c862d468b43000f9dc",
+   "check": {
+    "ok": true,
+    "name": "tests",
+    "unchecked": null,
+    "exit": 0
+   },
+   "done": 1796138235
   },
   "T026": {
    "state": "open",
@@ -472,78 +476,6 @@
    "self_check": false,
    "expired_in_a_row": 1,
    "not_before": 1796131378
-  },
-  "T021.do": {
-   "state": "done",
-   "attempt": 2,
-   "try": 1,
-   "for": 2,
-   "item": "T021",
-   "node": "codex-laptop-7104f128",
-   "lease": "b3fa62d6",
-   "until": 0,
-   "expiries": 0,
-   "base": "845da660a4b3219a5ea3030643733f4ce774ec04",
-   "sub": "307ec28d80b23bb0e09aae4618acf6ebc3cd65bf",
-   "opened": 1796130538,
-   "errors": [
-    "the check `tests` failed on your change merged onto the integration branch (exit 1): while this hub was pushing' not found in \"git push -q --atomic failed: e info)\\nerror: failed to push some refs to '/home/ham/.cache/hamstercule/executor/ham-job-J2536e067825b-n0ztj9ec/home/tmpdgveifuh/remote.git'\\nhint: Updates were rejected because a pushed branch tip is behind its remote\\nhint: counterpart. If you want to integrate the remote changes, use 'git pull'\\nhint: before pushing again.\\nhint: See the 'Note about fast-forwards' in 'git push --help' for details.\" ---------------------------------------------------------------------- Ran 1 test in 1.512s FAILED (failures=1) FAILED (1)"
-   ],
-   "last_node": "agy-laptop-d7271a4f",
-   "role": "worker",
-   "cap": "build",
-   "judges": [],
-   "files": [
-    ".hamstercule/board/T021/report.md",
-    ".hamstercule/board/T021/lessons.json"
-   ],
-   "prefixes": [
-    ".hamstercule/board/T021/files/"
-   ],
-   "code": true,
-   "minutes": 45,
-   "lessons": [
-    "K010",
-    "K012",
-    "K011"
-   ],
-   "self_check": false,
-   "expired_in_a_row": 0
-  },
-  "T025.do": {
-   "state": "done",
-   "attempt": 1,
-   "try": 1,
-   "for": 1,
-   "item": "T025",
-   "node": "codex-laptop-7104f128",
-   "lease": "4d71cd1b",
-   "until": 0,
-   "expiries": 0,
-   "base": "845da660a4b3219a5ea3030643733f4ce774ec04",
-   "sub": "b1fd1958615b5f201cdf8ca819d2f9f1a3bd87c7",
-   "opened": 1796138012,
-   "errors": [],
-   "last_node": null,
-   "role": "worker",
-   "cap": "build",
-   "judges": [],
-   "files": [
-    ".hamstercule/board/T025/report.md",
-    ".hamstercule/board/T025/lessons.json"
-   ],
-   "prefixes": [
-    ".hamstercule/board/T025/files/"
-   ],
-   "code": true,
-   "minutes": 45,
-   "lessons": [
-    "K010",
-    "K012",
-    "K011"
-   ],
-   "self_check": false,
-   "expired_in_a_row": 0
   },
   "T026.do": {
    "state": "leased",
