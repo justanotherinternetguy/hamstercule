@@ -1,0 +1,8 @@
+J89ecb291d5bd: placed on pve2-cpu
+J89ecb291d5bd: running on pve2-cpu
+----------------------------------------------------------------------
+Ran 28 tests in 17.622s
+
+OK
+{"log": "l.json", "program": "claude", "classifier": 1, "root": "/r", "root_source": "arg", "rules_digest": "09e030b15ddeb55b", "calls": 0, "child": 0, "kinds": {"read": 0, "search": 0, "edit": 0, "run": 0, "other": 0, "unknown": 0, "mixed": 0}, "contains": {"read": 0, "search": 0, "edit": 0, "run": 0}, "v": 1, "run": "76a8a7b0b61c", "seq": 1, "elapsed_ms": null, "ended": true, "status": "", "failed": 0, "first_edit_attempt_ms": null, "first_edit_ms": null, "before_edit": null}
+{"log": "l.json", "program": "claude", "classifier": 1, "root": "/x/.ham-node/wt/T9.do", "root_source": "init", "rules_digest": "09e030b15ddeb55b", "calls": 0, "child": 0, "kinds": {"read": 0, "search": 0, "edit": 0, "run": 0, "other": 0, "unknown": 0, "mixed": 0}, "contains": {"read": 0, "search": 0, "edit": 0, "run": 0}, "v": 1, "run": "a6c7b89c9da2", "seq": 1, "elapsed_ms": null, "ended": true, "status": "", "failed": 0, "first_edit_attempt_ms": null, "first_edit_ms": null, "before_edit": null}
