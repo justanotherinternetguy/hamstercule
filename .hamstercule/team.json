@@ -27,7 +27,7 @@
     "cpus": 16,
     "gpus": []
    },
-   "load": 3.25
+   "load": 2.69
   },
   "codex-laptop-7104f128": {
    "roles": [
@@ -186,7 +186,7 @@
     "cpus": 16,
     "gpus": []
    },
-   "load": 1.29
+   "load": 1.38
   },
   "CrippledJevil-59c78958": {
    "roles": [
@@ -213,7 +213,7 @@
     "cpus": 16,
     "gpus": []
    },
-   "load": 1.29
+   "load": 1.38
   }
  },
  "serves_code": true,
