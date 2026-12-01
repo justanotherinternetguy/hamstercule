@@ -2739,3 +2739,4 @@
 {"t": 1796166788, "event": "task_posted", "task": "T140", "by": "hub", "approved": true}
 {"t": 1796166789, "event": "task_open", "task": "T135.do", "cap": "build", "arms": {"seed": false, "map": false}}
 {"t": 1796166789, "event": "leased", "task": "T135.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796166797, "event": "compute_job", "job": "Jf7ef525d7fa2", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": true, "task": "T133.do"}
