@@ -1,0 +1,10 @@
+claude contains {'read': 528, 'search': 362, 'unknown': 356, 'run': 3, 'other': 19, 'edit': 125} child calls 68 provider duration n/median 20 210.048 single-lease submitted n/median 16 139.0
+timestamp keys ['timestamp', 'written_at']
+codex contains {'read': 196, 'search': 154, 'unknown': 28, 'run': 30, 'other': 47, 'edit': 57} child calls 0 provider duration n/median 0 None single-lease submitted n/median 14 120.0
+timestamp keys []
+agy contains {'read': 342, 'search': 126, 'edit': 107, 'unknown': 27, 'other': 31, 'run': 6} child calls 0 provider duration n/median 0 None single-lease submitted n/median 10 397.0
+timestamp keys []
+first native edit T017.do.1.json 2026-12-01T15:13:55.288Z [('Write', '/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T017.do/hamstercule/selfupdate.py')]
+first native edit T046.do.1.2.json 2026-12-01T16:53:50.601Z [('Edit', '/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T046.do/hamstercule/httpd.py')]
+Census invariants: PASS
+rsrc: not installed on this compute guest

@@ -1,0 +1,19 @@
+{
+ "id": "T056.do",
+ "role": "architect",
+ "attempt": 1,
+ "outputs": {
+  "blueprint": ".hamstercule/board/T056/blueprint.json"
+ },
+ "ctx": {
+  "item": "T056",
+  "part": "do",
+  "kind": "blueprint",
+  "title": "Loop 1 measure: blueprint",
+  "loop": {
+   "n": 1,
+   "track": "measure",
+   "stage": "blueprint"
+  }
+ }
+}

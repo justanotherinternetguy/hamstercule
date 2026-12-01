@@ -800,12 +800,18 @@
    "absorbed": true
   },
   "T051": {
-   "state": "open",
+   "state": "completed",
    "attempt": 1,
    "why": [],
    "reviews": [],
    "approved": "5e623b923a81e717",
-   "auto": true
+   "auto": true,
+   "sub": "523600e6471cfcc4587de3f021b454e8b4b50bf1",
+   "base": "6cad19a5a8b8d698872cace284be976a4db5059c",
+   "by": "codex-laptop-7104f128",
+   "done": 1796145773,
+   "finding": "K041",
+   "absorbed": true
   },
   "T052": {
    "state": "completed",
@@ -850,44 +856,18 @@
    "reviews": [],
    "approved": "ff9d12e56c998d7c",
    "auto": true
+  },
+  "T056": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "31f4f6b67abe9714",
+   "auto": true
   }
  },
  "blocked": "",
  "tasks": {
-  "T051.do": {
-   "state": "leased",
-   "attempt": 1,
-   "try": 1,
-   "for": 1,
-   "item": "T051",
-   "node": "codex-laptop-7104f128",
-   "lease": "7daf486c",
-   "until": 1796148570,
-   "expiries": 0,
-   "base": "6cad19a5a8b8d698872cace284be976a4db5059c",
-   "sub": null,
-   "opened": 1796144970,
-   "errors": [],
-   "last_node": null,
-   "role": "worker",
-   "cap": "research",
-   "judges": [],
-   "files": [
-    ".hamstercule/board/T051/report.md",
-    ".hamstercule/board/T051/lessons.json"
-   ],
-   "prefixes": [
-    ".hamstercule/board/T051/files/"
-   ],
-   "code": false,
-   "minutes": 30,
-   "lessons": [
-    "K010",
-    "K018",
-    "K013"
-   ],
-   "self_check": false
-  },
   "T054.do": {
    "state": "leased",
    "attempt": 1,
@@ -939,6 +919,32 @@
    "code": false,
    "minutes": 30,
    "self_check": false
+  },
+  "T056.do": {
+   "state": "leased",
+   "attempt": 1,
+   "try": 1,
+   "for": 1,
+   "item": "T056",
+   "node": "codex-laptop-7104f128",
+   "lease": "4e48d0be",
+   "until": 1796149373,
+   "expiries": 0,
+   "base": "c5798a0911192b58f69a9871456dafe53b4f94f1",
+   "sub": null,
+   "opened": 1796145773,
+   "errors": [],
+   "last_node": null,
+   "role": "architect",
+   "cap": "plan",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T056/blueprint.json"
+   ],
+   "prefixes": [],
+   "code": false,
+   "minutes": 30,
+   "self_check": false
   }
  },
  "intaken": 1796127687,
@@ -974,9 +980,9 @@
       "tests/test_metrics.py"
      ]
     },
-    "stage": "research",
+    "stage": "blueprint",
     "research": "T051",
-    "blueprint": null,
+    "blueprint": "T056",
     "builds": [],
     "test": null,
     "verdict": null
