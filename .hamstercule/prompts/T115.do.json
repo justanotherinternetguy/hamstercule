@@ -1,0 +1,15 @@
+{
+ "id": "T115.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T115/report.md"
+ },
+ "ctx": {
+  "item": "T115",
+  "part": "do",
+  "kind": "do",
+  "title": "ham task scope changes a task's scope through the hub, and the agent holding a task may narrow it",
+  "difficulty": "easy"
+ }
+}

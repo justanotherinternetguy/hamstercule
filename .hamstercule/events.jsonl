@@ -2133,3 +2133,10 @@
 {"t": 1796158303, "event": "compute_job", "job": "J109c2cf5e198", "by": "CrippledJevil-59c78958", "gpu": false, "heavy": false, "task": "T109.do"}
 {"t": 1796158312, "event": "compute_job", "job": "J3e1f536aa40f", "by": "CrippledJevil-fe6bf337", "gpu": false, "heavy": false, "task": "T113.do"}
 {"t": 1796158334, "event": "agent_activity", "task": "T101.do", "node": "agy-laptop-d7271a4f", "calls": 3, "recent": ["write_file", "run_command: git status --short && /home/thinkies/NewGit/hamstercule/bin/ham compute status", "run_command: /home/thinkies/NewGit/hamstercule/bin/ham compute run -- python3 tests/run.py -j 16"], "measure": {"v": 2, "run": "b40c4fd96dd5", "seq": 9, "program": "agy", "elapsed_ms": 559459, "ended": false, "status": "", "calls": 50, "child": 0, "failed": 0, "kinds": {"read": 21, "search": 7, "edit": 6, "run": 1, "other": 9, "unknown": 3, "mixed": 3}, "contains": {"read": 24, "search": 10, "edit": 6, "run": 1}, "first_edit_attempt_ms": 448635, "first_edit_ms": 449636, "before_edit": {"calls": 42, "read": 23, "search": 10, "run": 0}}}
+{"t": 1796158341, "event": "compute_done", "job": "J4c923fc8c201", "executor": "pve1-gpu", "exit": 0}
+{"t": 1796158341, "event": "checked", "task": "T114", "name": "tests", "ok": true, "seconds": 54.1}
+{"t": 1796158341, "event": "task_completed", "task": "T114", "by": "claude-laptop-3dcff640", "commit": "db10606b780b4bafc2e2ac3998593fd1cffaf7a8"}
+{"t": 1796158341, "event": "seed_scored", "task": "T114", "files": ["hamstercule/hub.py", "tests/test_compute_cluster.py", "tests/run.py", "hamstercule/board.py", "hamstercule/node.py"], "changed": ["hamstercule/board.py", "hamstercule/hub.py", "hamstercule/node.py"], "recall5": 1.0, "hit": true, "off": false}
+{"t": 1796158341, "event": "compute_job", "job": "J86c5a153ea79", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796158341, "event": "task_open", "task": "T115.do", "cap": "build", "arms": {"seed": false, "map": false}}
+{"t": 1796158341, "event": "compute_done", "job": "J109c2cf5e198", "executor": "pve2-gpu", "exit": 1}
