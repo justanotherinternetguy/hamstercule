@@ -42,3 +42,4 @@
 {"t": 1796128031, "event": "task_steered", "task": "T004", "by": "T005"}
 {"t": 1796128031, "event": "task_open", "task": "T005.do", "cap": "plan"}
 {"t": 1796128031, "event": "leased", "task": "T005.do", "node": "codex-laptop-7104f128"}
+{"t": 1796128046, "event": "compute_job", "job": "J0d6edd769aaf", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": true, "task": "T002.do"}
