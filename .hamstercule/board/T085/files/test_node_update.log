@@ -1,0 +1,4 @@
+ham compute run (job Je259ebae3418, pve2-cpu):
+  python3 -m py_compile hamstercule/hub.py hamstercule/cli.py hamstercule/httpd.py && cd tests && python3 -m unittest test_node_update -v
+Ran 19 tests in 16.412s -- OK
+(including StaleNodeGating.test_a_..., test_b_..., test_c_..., test_d_...)

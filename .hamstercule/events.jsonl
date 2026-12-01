@@ -1749,3 +1749,5 @@
 {"t": 1796152917, "event": "compute_job", "job": "Je259ebae3418", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T085.do"}
 {"t": 1796152944, "event": "compute_done", "job": "Je259ebae3418", "executor": "pve2-cpu", "exit": 0}
 {"t": 1796152965, "event": "agent_activity", "task": "T085.do", "node": "claude-laptop-3dcff640", "calls": 5, "recent": ["Bash: python3 - <<'EOF' from pathlib import Path p = Path(\"tests/test_node_update.py\"); s = p.read_…", "Bash: grep -n \"self.seen(node\" hamstercule/hub.py hamstercule/httpd.py | head; python3 - <<'EOF' fr…", "Bash: sed -n 1035,1055p hamstercule/hub.py; /home/thinkies/NewGit/hamstercule/bin/ham compute statu…", "Bash: mkdir -p .hamstercule/board/T085/files && timeout 900 /home/thinkies/NewGit/hamstercule/bin/h…", "Bash: cat > .hamstercule/board/T085/files/test_node_update.log <<'EOF' ham compute run (job Je259eb…"]}
+{"t": 1796152975, "event": "submitted", "task": "T085.do", "node": "claude-laptop-3dcff640", "sha": "e467670d443b9c81935434210ebec4f13704157b"}
+{"t": 1796152975, "event": "compute_job", "job": "Jaba765a29c79", "by": "hub", "gpu": false, "heavy": true, "task": null}
