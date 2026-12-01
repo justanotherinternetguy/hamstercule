@@ -988,24 +988,29 @@
    "absorbed": true
   },
   "T063": {
-   "state": "checking",
+   "state": "completed",
    "attempt": 1,
    "why": [],
    "reviews": [],
    "approved": "91a7d8296fa04838",
    "auto": true,
-   "briefed": [
-    "K039",
-    "K010",
-    "K036"
-   ],
    "sub": "546496b62ca6e2ed26849caebeb990aa0eed31d1",
    "base": "49a0e4e4cd4a16cfeb5d8774a236d3f5c018f466",
-   "by": "claude-laptop-3dcff640"
+   "by": "claude-laptop-3dcff640",
+   "cand": "5a5c6802b2fe7dae6dc6b0f85e53fddad4829f03",
+   "main_at": "e3a56bd327a7a6dc047e93fe269dafb41686da24",
+   "check": {
+    "ok": true,
+    "name": "tests",
+    "unchecked": null,
+    "exit": 0
+   },
+   "landed": "5a5c6802b2fe7dae6dc6b0f85e53fddad4829f03",
+   "done": 1796147356
   },
   "T064": {
    "state": "open",
-   "attempt": 0,
+   "attempt": 1,
    "why": [],
    "reviews": [],
    "approved": "ccf5a2a661d3dda9",
@@ -1049,43 +1054,292 @@
  },
  "blocked": "",
  "tasks": {
-  "T063.do": {
-   "state": "done",
+  "T064.do": {
+   "state": "leased",
    "attempt": 1,
    "try": 1,
    "for": 1,
-   "item": "T063",
+   "item": "T064",
    "node": "claude-laptop-3dcff640",
-   "lease": "b5ea3be9",
-   "until": 0,
+   "lease": "f3d7b787",
+   "until": 1796152803,
    "expiries": 0,
-   "base": "49a0e4e4cd4a16cfeb5d8774a236d3f5c018f466",
-   "sub": "546496b62ca6e2ed26849caebeb990aa0eed31d1",
-   "opened": 1796146393,
+   "base": "5a5c6802b2fe7dae6dc6b0f85e53fddad4829f03",
+   "sub": null,
+   "opened": 1796147402,
    "errors": [],
    "last_node": null,
    "role": "worker",
    "cap": "build",
    "judges": [],
    "files": [
-    ".hamstercule/board/T063/report.md",
-    ".hamstercule/board/T063/lessons.json"
+    ".hamstercule/board/T064/report.md",
+    ".hamstercule/board/T064/lessons.json"
    ],
    "prefixes": [
-    ".hamstercule/board/T063/files/"
+    ".hamstercule/board/T064/files/"
    ],
    "code": true,
-   "minutes": 90,
+   "minutes": 45,
    "lessons": [
-    "K039",
     "K010",
-    "K036"
+    "K039",
+    "K047"
    ],
-   "self_check": false,
-   "expired_in_a_row": 0,
-   "given_back": {},
-   "node_not_before": {},
-   "not_before_node": null
+   "seed": {
+    "files": [
+     {
+      "path": "hamstercule/stream.py",
+      "why": "named in the task",
+      "syms": [
+       [
+        "Stream",
+        670
+       ],
+       [
+        "Activity",
+        600
+       ],
+       [
+        "Stream.on_codex",
+        823
+       ]
+      ]
+     },
+     {
+      "path": "hamstercule/hub.py",
+      "why": "a name in the task is defined here",
+      "syms": [
+       [
+        "measure",
+        75
+       ],
+       [
+        "Hub",
+        342
+       ],
+       [
+        "Hub.on_beat",
+        1353
+       ]
+      ]
+     },
+     {
+      "path": "tests/test_stream.py",
+      "why": "named in the task",
+      "syms": [
+       [
+        "Classify",
+        178
+       ],
+       [
+        "Classify.test_each_program_counts_every_call_once_by_kind",
+        281
+       ],
+       [
+        "Running",
+        337
+       ]
+      ]
+     },
+     {
+      "path": "hamstercule/node.py",
+      "why": "named in the task",
+      "syms": [
+       [
+        "Node",
+        181
+       ],
+       [
+        "Node.serve",
+        865
+       ],
+       [
+        "Node.refused",
+        1044
+       ]
+      ]
+     },
+     {
+      "path": "hamstercule/drive.py",
+      "why": "named in the task",
+      "syms": [
+       [
+        "run_task",
+        295
+       ],
+       [
+        "denials",
+        828
+       ],
+       [
+        "login_needed",
+        682
+       ]
+      ]
+     }
+    ],
+    "notes": [
+     {
+      "task": "T065",
+      "title": "The hub keeps each run's `measure` from heartbeats, and `ham metrics` shows per program and per task the time to first edit, total time, calls split by kind and the sent-back rate",
+      "files": [
+       "hamstercule/hub.py"
+      ],
+      "note": "A run that has not ended shows its elapsed time with a trailing `+` in the table."
+     },
+     {
+      "task": "T063",
+      "title": "stream.classify labels every tool call of Claude, Codex and agy as read, search, edit, run, other or unknown, and `python3 -m hamstercule.stream replay` counts them in a saved log",
+      "files": [
+       "hamstercule/stream.py",
+       "tests/test_stream.py"
+      ],
+      "note": "Claude has a high `mixed` share. The rules follow the task, so `sed -n 1,80p f; grep -n x f` is read+search. A later metric probably wants `contains` rather than the exclusive label."
+     },
+     {
+      "task": "T048",
+      "title": "The hub never gives one task to two nodes or loops it on one node, and a revoke frees what the node held",
+      "files": [
+       "hamstercule/hub.py",
+       "hamstercule/node.py",
+       "tests/test_stream.py"
+      ],
+      "note": "Earlier attempt 1 (`c93c1968a7bbcc50ff76a5843d681169a359e8f3`) was sent back only for an unrelated `BrokenPipeError` in `tests/test_fix_a.py::test_a_negative_chunk_size_is_refused_not_subtracted` (server closing on 413 before client finishe"
+     }
+    ],
+    "ranked": [
+     "hamstercule/stream.py",
+     "hamstercule/hub.py",
+     "tests/test_stream.py",
+     "hamstercule/node.py",
+     "hamstercule/drive.py",
+     "hamstercule/board.py",
+     "tests/run.py",
+     "tests/load.py",
+     "hamstercule/selfupdate.py",
+     "hamstercule/metrics.py",
+     "tests/test_meet.py",
+     "tests/test_fix_c.py",
+     "hamstercule/compute.py",
+     "tests/test_team.py",
+     "hamstercule/executor.py",
+     "hamstercule/seed.py",
+     "tests/test_metrics.py",
+     "tests/test_fix_e.py",
+     "hamstercule/render.py",
+     "tests/test_agents.py",
+     "hamstercule/cli.py",
+     "INFO.md",
+     "tests/test_board.py",
+     "examples/binpack/README.md",
+     "tests/test_progress.py",
+     "tests/test_seed.py",
+     "hamstercule/engine.py",
+     "hamstercule/templates/config.toml",
+     "hamstercule/httpd.py",
+     "plan.md",
+     "hamstercule/library.py",
+     "hamstercule/ws.py",
+     "tests/test_rounds.py",
+     "hamstercule/mcp.py",
+     "deploy/README.md",
+     "tests/test_security.py",
+     "tests/test_fix_f.py",
+     "tests/test_fix_b.py",
+     "ONBOARDING.md",
+     "tests/test_handoffs.py",
+     "hamstercule/prompts/prover.md",
+     "hamstercule/discord.py",
+     "tests/test_fix_d.py",
+     "skills/work/SKILL.md",
+     "tests/test_fix_a.py",
+     "tests/test_board_more.py",
+     "tests/test_skills.py",
+     "tests/fake_agent.py",
+     "skills/share/SKILL.md",
+     "tests/test_compute_cluster.py",
+     "hamstercule/loop.py",
+     "hamstercule/instructions.py",
+     "hamstercule/prompts/_frame.md",
+     "hamstercule/prompts/planner.md",
+     "skills/setup/SKILL.md",
+     "README.md",
+     "hamstercule/service.py",
+     "hamstercule/adopt.py",
+     "hamstercule/skills.py",
+     "hamstercule/prompts/guide.md",
+     "hamstercule/web.py",
+     "tests/test_mcp.py",
+     "hamstercule/codemap.py",
+     "hamstercule/prompts/verifier.md",
+     "hamstercule/hubs.py",
+     "hamstercule/prompts/board_intake.md",
+     "hamstercule/messages.py",
+     "skills/run/SKILL.md",
+     "hamstercule/gate.py",
+     "hamstercule/integrations.py",
+     "skills/post/SKILL.md",
+     "skills/join/SKILL.md",
+     "tests/test_gate_review.py",
+     "tests/test_http.py",
+     "install.sh",
+     "hamstercule/prompts/board_triage.md",
+     "skills/library/SKILL.md",
+     "tests/test_provenance.py",
+     "deploy/proxmox-cluster-setup.sh",
+     "hamstercule/tailscale.py",
+     "tests/test_prompts.py",
+     "hamstercule/sources.py",
+     "hamstercule/prompts/board_steer.md",
+     "hamstercule/prompts/loop_blueprint.md",
+     "tests/test_codemap.py",
+     "hamstercule/prompts/loop_brainstorm.md",
+     "skills/inbox/SKILL.md",
+     "skills/adopt/SKILL.md",
+     "hamstercule/prompts/writer.md",
+     "deploy/ham-up@.service",
+     "hamstercule/prompts/loop_feedback.md",
+     "hamstercule/prompts/loop_test.md",
+     "hamstercule/prompts/loop_research.md",
+     "hamstercule/gitio.py",
+     "hamstercule/prompts/board_scout.md",
+     "hamstercule/prompts/board_frame.md",
+     "deploy/ham-node@.service",
+     "examples/noisy-metric/README.md",
+     "hamstercule/prompts/reviewer.md",
+     "hamstercule/templates/problem.md",
+     "hamstercule/peers.py",
+     "hamstercule/prompts/board_do.md",
+     "hamstercule/prompts/final_auditor.md",
+     "examples/noisy-metric/cv_score.py",
+     "deploy/ham-agent@.service",
+     "examples/binpack/problem.md",
+     "hamstercule/prompts/_sources.md",
+     "deploy/ham-hub@.service",
+     "deploy/ham-executor.service",
+     ".github/workflows/land-tasks.yml",
+     "deploy/ham-index.service",
+     "hamstercule/prompts/board_research.md",
+     "examples/binpack/tools/score.py",
+     ".claude-plugin/plugin.json",
+     "hooks/hooks.json",
+     ".claude-plugin/marketplace.json",
+     "hamstercule/__init__.py",
+     "hamstercule/__main__.py",
+     "examples/binpack/baseline.json",
+     "examples/binpack/data/items.json"
+    ],
+    "named": [
+     "hamstercule/stream.py",
+     "hamstercule/drive.py",
+     "hamstercule/node.py",
+     "tests/test_stream.py",
+     "tests/run.py"
+    ],
+    "head": "5a5c6802b2fe7dae6dc6b0f85e53fddad4829f03"
+   },
+   "self_check": false
   }
  },
  "intaken": 1796127687,

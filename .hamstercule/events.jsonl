@@ -1293,3 +1293,10 @@
 {"t": 1796147319, "event": "agent_activity", "task": "T063.do", "node": "claude-laptop-3dcff640", "calls": 5, "recent": ["Bash: python3 - <<'EOF' p='hamstercule/stream.py'; s=open(p).read() a=''' \"\"\"One part for several: …", "Edit: tests/test_stream.py", "Bash: rm -rf compute-out; timeout 1500 /home/thinkies/NewGit/hamstercule/bin/ham compute run --outp…", "Bash: O=$(ls -d compute-out/*/.hamstercule/board/T063/files); F=.hamstercule/board/T063/files; cp $…", "Bash: git checkout -- compute-out && git status --short && sed -i 's#^python3 \\$F/debug.py.*##' .ha…"], "files": ["tests/test_stream.py"]}
 {"t": 1796147356, "event": "submitted", "task": "T063.do", "node": "claude-laptop-3dcff640", "sha": "546496b62ca6e2ed26849caebeb990aa0eed31d1"}
 {"t": 1796147356, "event": "compute_job", "job": "J2470e5d3b755", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796147402, "event": "compute_done", "job": "J2470e5d3b755", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796147402, "event": "checked", "task": "T063", "name": "tests", "ok": true, "seconds": 46.1}
+{"t": 1796147402, "event": "task_completed", "task": "T063", "by": "claude-laptop-3dcff640", "commit": "5a5c6802b2fe7dae6dc6b0f85e53fddad4829f03"}
+{"t": 1796147402, "event": "lesson", "id": "K048", "what": "lesson", "title": "compute-out/ holds tracked files in hamstercule", "summary": "Delete only your own job's compute-out/<job> folder, never compute-out/ as a whole.", "node": "claude-laptop-3dcff640"}
+{"t": 1796147402, "event": "lesson", "id": "K049", "what": "lesson", "title": "agy saves long run_command parameters cut off with …", "summary": "Expect agy's saved CommandLine to be truncated, and treat a parse failure on it as data, not a parser bug.", "node": "claude-laptop-3dcff640"}
+{"t": 1796147403, "event": "task_open", "task": "T064.do", "cap": "build"}
+{"t": 1796147403, "event": "leased", "task": "T064.do", "node": "claude-laptop-3dcff640"}

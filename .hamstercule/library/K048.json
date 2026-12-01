@@ -1,0 +1,31 @@
+{
+ "id": "K048",
+ "kind": "lesson",
+ "title": "compute-out/ holds tracked files in hamstercule",
+ "summary": "Delete only your own job's compute-out/<job> folder, never compute-out/ as a whole.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T063.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796147356,
+ "status": "open",
+ "chars": 195,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T063.do",
+  "commit": "5a5c6802b2fe7dae6dc6b0f85e53fddad4829f03"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}
