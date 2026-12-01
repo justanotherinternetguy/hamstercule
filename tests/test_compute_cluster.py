@@ -345,6 +345,235 @@ class Cluster(unittest.TestCase):
         self.assertIn("RTX 3080", page)
 
 
+ONE_HOST = """
+[hosts.box]
+ram_gb = 64
+mutual_exclude_heavy = true
+
+[executors.cpu]
+host = "box"
+key_sha256 = "{cpu}"
+cpus = 16
+slots = {slots}
+
+[executors.gpu]
+host = "box"
+key_sha256 = "{gpu}"
+cpus = 8
+ram_gb = 8
+slots = 2
+gpus = [{{ name = "card", vram_gb = 12, arch = "sm_86", temp_limit_c = 83 }}]
+"""
+KEYS = {"cpu": "key-of-the-cpu-guest", "gpu": "key-of-the-gpu-guest"}
+
+
+def one_host(d, slots=2) -> Path:
+    """The machine's inventory (~/.config/hamstercule/cluster.toml): one physical host, a CPU and a GPU guest."""
+    import hashlib
+    path = d / "cluster.toml"
+    path.write_text(ONE_HOST.format(slots=slots, **{k: hashlib.sha256(v.encode()).hexdigest()
+                                                    for k, v in KEYS.items()}))
+    return path
+
+
+class SharedPlacement(unittest.TestCase):
+    """The hubs of two runs on one machine place on one record (compute.Machine): its rules and the priority order
+    hold across runs, and a run not heard from holds nobody up."""
+
+    def test_rules_and_priority_hold_across_runs(self):
+        path = one_host(tmpdir(self), slots=1)
+        inv, machine, now = compute.read_inventory(path), compute.Machine(path), 1000
+        job = lambda n, **kw: Placement.job(None, n, **kw)
+        runs = {"A": {"jobs": {}, "executors": {}}, "B": {"jobs": {}, "executors": {}}}
+
+        def turn(run, name, *add, ran=()):
+            st = runs[run]
+            st["jobs"].update({j["id"]: j for j in add})
+            st["executors"][name] = {"t": now}
+            got = machine.place(run, st, inv, name, set(ran), now)
+            for jid, n, i in got:
+                st["jobs"][jid].update(state="placed", executor=n, gpu_index=i)
+            return [(jid, n) for jid, n, _ in got]
+
+        heavy, gpu = job(1, heavy=True), job(2, gpu=True, vram_gb=4, priority="check")
+        turn("A", "gpu")                                     # both guests heard from
+        self.assertEqual(turn("A", "cpu", heavy), [(heavy["id"], "cpu")])
+        self.assertEqual(turn("B", "gpu", gpu), [])          # run A's heavy CPU job has the host
+        runs["A"]["jobs"][heavy["id"]]["state"] = "done"
+        self.assertEqual(turn("A", "cpu"), [])
+        self.assertEqual(turn("B", "gpu"), [(gpu["id"], "gpu")])
+        # one CPU slot: run B's check goes before run A's training, though A's hub places and A's job came first
+        old = job(3, state="running", executor="cpu")       # (10 GB: more than the GPU guest has)
+        train, check = job(4, ram_gb=10), job(5, priority="check", ram_gb=10)
+        turn("A", "cpu", old)
+        self.assertEqual(turn("B", "cpu", check), [])        # the slot is taken
+        runs["A"]["jobs"][old["id"]]["state"] = "done"
+        self.assertEqual(turn("A", "cpu", train), [])        # placed for B, at A's turn
+        self.assertEqual(turn("B", "gpu"), [(check["id"], "cpu")])
+        self.assertEqual(turn("A", "cpu", ran=[check["id"]]), [])
+        # run B's hub goes quiet: its queued jobs no longer hold A's back, the job it still runs does
+        late = job(6, priority="check", ram_gb=10)
+        runs["B"]["jobs"][check["id"]]["state"] = "running"
+        turn("B", "gpu", late)
+        rec = machine.load()
+        rec["runs"]["B"]["wall"] -= 600
+        machine.save(rec)
+        self.assertEqual(turn("A", "cpu", ran=[check["id"]]), [])               # B's check still has the slot
+        self.assertEqual(turn("A", "cpu", ran=[]), [(train["id"], "cpu")])      # it ended: A's turn, not B's
+        self.assertNotIn(late["id"], json.dumps(machine.load()))
+
+
+class Front:
+    """One address for the hubs of several runs, as `tailscale serve` gives them: /<run>/... to that run's hub,
+    and the index's /v1/compute/runs (hubs.py) at the root. A run whose hub is down answers 502."""
+
+    def __init__(self, test, root):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        import urllib.error
+        import urllib.request
+        from hamstercule import hubs
+        self.targets = {}
+        targets = self.targets
+
+        class Handler(BaseHTTPRequestHandler):
+            def go(self):
+                size = int(self.headers.get("Content-Length") or 0)
+                body = self.rfile.read(size) if size else None
+                if self.path.split("?")[0] == "/v1/compute/runs":
+                    auth = self.headers.get("Authorization", "")
+                    got = hubs.index_runs(auth[7:] if auth.startswith("Bearer ") else "", root)
+                    return self.answer(200 if got is not None else 401, json.dumps({"runs": got}).encode())
+                name, _, rest = self.path.lstrip("/").partition("/")
+                if name not in targets:
+                    return self.answer(404, b"not found")
+                req = urllib.request.Request(f"{targets[name]}/{rest}", data=body, method=self.command, headers={
+                    k: self.headers[k] for k in ("Authorization", "Content-Type") if self.headers.get(k)})
+                try:
+                    with urllib.request.urlopen(req, timeout=60) as r:
+                        code, data = r.status, r.read()
+                except urllib.error.HTTPError as e:
+                    code, data = e.code, e.read()
+                except (urllib.error.URLError, OSError):
+                    code, data = 502, b"bad gateway"
+                self.answer(code, data)
+
+            do_GET = do_POST = go
+
+            def answer(self, code, data):
+                self.send_response(code)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def log_message(self, *a):
+                pass
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server.daemon_threads = True
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        test.addCleanup(self.server.server_close)
+        test.addCleanup(self.server.shutdown)
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
+
+
+class SeveralRuns(unittest.TestCase):
+    """Two runs hosted on one machine, each its own hub at /<run> of one address, and the cluster's executors
+    serving both with their one key."""
+
+    def setUp(self):
+        self.machine = tmpdir(self)
+        patcher = patch.object(compute, "HOME_INVENTORY", one_host(self.machine))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.root = tmpdir(self)                     # ~/ham-hub: one folder per run
+        self.front = Front(self, self.root)
+        self.teams = {}
+
+    def run_here(self, name, person):
+        t = BoardTeam(tmpdir(self), names=(person,))
+        self.addCleanup(t.close)
+        self.front.targets[name] = t.url
+        (self.root / name).symlink_to(t.ws.root)            # now listed by the index
+        self.teams[name] = (t, person)
+        return t
+
+    def executor(self, key, lines=None):
+        lines, stop = [] if lines is None else lines, threading.Event()
+        ex = executor.Executor(self.front.url, KEYS[key], tmpdir(self), wrap="sh -c {cmd}",
+                               out=lambda line: lines.append(f"{key}: {line}"))
+        ex.discover_every = 0.3
+        worker = threading.Thread(target=ex.serve, kwargs={"stop": stop, "every": 0.2}, daemon=True)
+        worker.start()
+        self.addCleanup(worker.join, 10)
+        self.addCleanup(stop.set)
+        return lines
+
+    def submit(self, run, cmd, **kw):
+        t, person = self.teams[run]
+        src = tmpdir(self)
+        (src / "job.sh").write_text(cmd + "\n")
+        blob = t.nodes[person].put_blob(compute.tar_files(src, ["job.sh"]))
+        return t.hub.compute.submit(person, {"cmd": "sh job.sh", "tar": blob, "ram_gb": 1, **kw})["id"]
+
+    def done(self, run, jid, lines, timeout=30):
+        got = self.teams[run][0].hub.compute.wait(jid, timeout)
+        self.assertEqual((got.get("state"), got.get("exit")), ("done", 0), (got, lines))
+        return got
+
+    def test_one_executor_runs_the_jobs_of_both_runs_and_a_down_hub_holds_nobody_up(self):
+        a = self.run_here("runa", "alice")
+        lines = self.executor("gpu")
+        self.done("runa", self.submit("runa", "echo from a"), lines)
+        b = self.run_here("runb", "bob")                    # a run added while the executor runs: taken up
+        jobs = [("runa", self.submit("runa", "echo a again")), ("runb", self.submit("runb", "echo from b")),
+                ("runb", self.submit("runb", "echo gpu b", gpu=True, vram_gb=2))]
+        for run, jid in jobs:
+            got = self.done(run, jid, lines)
+            self.assertEqual(got["executor"], "gpu")
+        self.assertIn(b"from b", b.hub.compute.log(jobs[1][1]))
+        # run B's hub goes down: said once, and run A's jobs still run
+        b.close()
+        deadline = time.monotonic() + 10
+        while not any("hub out of reach" in x for x in lines) and time.monotonic() < deadline:
+            time.sleep(0.1)
+        self.assertEqual(sum("hub out of reach" in x for x in lines), 1, lines)
+        for _ in range(2):
+            self.done("runa", self.submit("runa", "echo while b is down"), lines)
+        # run B is removed from the machine: dropped without a restart
+        (self.root / "runb").unlink()
+        deadline = time.monotonic() + 10
+        while not any("no longer served" in x for x in lines) and time.monotonic() < deadline:
+            time.sleep(0.1)
+        self.assertTrue(any("runb is no longer served" in x for x in lines), lines)
+        self.assertIn(b"still here", a.hub.compute.log(self.done("runa", self.submit("runa", "echo still here"),
+                                                                 lines)["id"]))
+
+    def test_a_heavy_cpu_job_of_one_run_and_a_gpu_job_of_another_never_share_the_host(self):
+        self.run_here("runa", "alice")
+        self.run_here("runb", "bob")
+        marks = tmpdir(self)
+        lines = self.executor("cpu")
+        self.executor("gpu", lines)                         # two guests of one host, each serving both runs
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline and not all(
+                e["online"] for run in ("runa", "runb") for e in self.teams[run][0].hub.compute.status()["executors"].values()):
+            time.sleep(0.1)
+        step = (f"python3 -c \"import os, time; p = '{marks}/' + os.environ['HAM_JOB']; "
+                "open(p + '.start', 'w').write(repr(time.time())); time.sleep(0.6); "
+                "open(p + '.end', 'w').write(repr(time.time()))\"")
+        heavy = [self.submit("runa", step, heavy=True) for _ in range(2)]
+        gpu = [self.submit("runb", step, gpu=True, vram_gb=4) for _ in range(2)]
+        for jid in heavy:                                   # on either guest: both are on the one host
+            self.done("runa", jid, lines, 60)
+        for jid in gpu:
+            self.assertEqual(self.done("runb", jid, lines, 60)["executor"], "gpu")
+        span = lambda j: (float((marks / f"{j}.start").read_text()), float((marks / f"{j}.end").read_text()))
+        for h in heavy:
+            for g in gpu:
+                (h0, h1), (g0, g1) = span(h), span(g)
+                self.assertTrue(h1 <= g0 or g1 <= h0, f"heavy {h} {span(h)} and GPU {g} {span(g)} overlapped")
+
+
 class SelfUpdate(unittest.TestCase):
     """The run that develops Hamstercule: what lands on ham/main reaches the hub's own clone and an executor's,
     and new code that does not import, or ends before it has served, leaves the old code running."""

@@ -16,6 +16,14 @@ the files its COPY and ADD lines take (`context_hash`), so a second job with the
 job then runs in it with its files mounted at the same path as here, as `ham` (rootless Podman: the container's
 root is `ham`; Docker: --user), a GPU job with its card (Podman: CDI, `nvidia.com/gpu=<index>`; Docker: --gpus).
 The result names the image by its digest; each beat lists the images this machine keeps (`images`).
+
+One executor serves every run hosted at its hub's address (hubs.py: each run its own hub at `/<run>`, an index at
+the root). Every DISCOVER seconds it asks the root which runs know its key (`runs`, the index's /v1/compute/runs)
+and beats each of them from a thread of its own (`link`), so a run that is added or removed is picked up or dropped
+while it runs, and a hub that is down is said once and tried again every few seconds without holding up the
+others. Where the root is a hub itself, or not an index, it serves the address it was given, as one run. The hubs
+of one machine place on one shared record (compute.py: `Machine`), so its slots and its hosts' limits hold across
+runs.
 """
 from __future__ import annotations
 
@@ -32,6 +40,7 @@ import tempfile
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -42,6 +51,7 @@ OUTPUT_FILES = 200        # files one --output folder brings back at most
 RUNTIMES = ("podman", "docker")     # the container runtime, the first found: rootless Podman where it is installed
 IMAGE_REPO = "ham-env"              # the images built here: ham-env:<the start of their inputs' hash>
 IMAGES_EVERY = 60                   # seconds between two listings of the images, unless a job ended
+DISCOVER = 30                       # seconds between two askings of the address's root which runs it serves
 
 
 def copied(dockerfile: str) -> list:
@@ -135,8 +145,11 @@ class Executor:
         self.slots = None               # how many the queue runs at once, as the hub last said
         self.data = Path(data) if data else None
         self.out = out
-        self.running, self.finished, self.mu = {}, [], threading.Lock()
-        self.ended = threading.Event()  # a job ended: the hub is told at once, and so places the next one at once
+        self.running, self.mu = {}, threading.Lock()
+        self.finished = {}              # hub -> the results it has not been told yet
+        self.wake = {}                  # hub -> an Event: a job of its run ended, it is told at once, and so places
+        self.offers = {}                # the next one at once; hub -> the commit it gives executors to run, if any
+        self.discover_every, self.started = DISCOVER, 0
         self.keep = selfupdate.Keep(self.dir, out=out)     # the code the hub runs, which this one follows
         self.draining, self.tried = False, 0.0  # on other code than the hub: no new job, then move to its code
         self.well = False
@@ -158,9 +171,10 @@ class Executor:
                 self.runtime = None
 
     # ---- the hub -----------------------------------------------------------
-    def http(self, method, path, body=None, raw=None, timeout=60):
+    def http(self, method, path, body=None, raw=None, timeout=60, hub=None):
+        hub = hub or self.hub
         data = raw if raw is not None else json.dumps(body).encode() if body is not None else None
-        req = urllib.request.Request(self.hub + path, method=method, data=data, headers={
+        req = urllib.request.Request(hub + path, method=method, data=data, headers={
             "Authorization": f"Bearer {self.key}",
             "Content-Type": "application/octet-stream" if raw is not None else "application/json"})
         try:
@@ -171,64 +185,133 @@ class Executor:
             with e:
                 raise HamError(f"the hub answered {e.code}: {e.read().decode(errors='replace')[:300]}")
         except (urllib.error.URLError, OSError) as e:
-            raise HamError(f"cannot reach the hub at {self.hub}: {getattr(e, 'reason', e)}")
+            raise HamError(f"cannot reach the hub at {hub}: {getattr(e, 'reason', e)}")
 
-    def beat(self) -> dict:
+    def runs(self) -> list | None:
+        """The hubs to serve: each run the root of the address lists for this key (the index of several runs on
+        one machine, hubs.py), else the one address given. None: the root did not answer, so what is served
+        stays as it is."""
+        u = urllib.parse.urlsplit(self.hub)
+        root = f"{u.scheme}://{u.netloc}"
+        try:
+            got = self.http("GET", "/v1/compute/runs", hub=root, timeout=20)
+        except HamError as e:
+            return None if str(e).startswith("cannot reach") else [self.hub]
+        except ValueError:                      # not JSON: no index there
+            return [self.hub]
+        if not isinstance(got, dict) or not isinstance(got.get("runs"), list):
+            return [self.hub]
+        hubs = [root + r["path"] for r in got["runs"]
+                if isinstance(r, dict) and re.fullmatch(r"/[A-Za-z0-9_-]+", str(r.get("path")))]
+        if u.path.strip("/") and self.hub not in hubs:      # the run it was given, as before, whatever the index says
+            hubs.append(self.hub)
+        return hubs
+
+    def beat(self, hub=None) -> dict:
+        hub = hub or self.hub
         with self.mu:
-            done, self.finished = self.finished, []
-            running = list(self.running)
+            done = self.finished.pop(hub, [])
+            running = list(self.running)        # of every run: each hub places on what this machine runs
         try:
             return self.http("POST", "/v1/compute/beat", {**compute.here(), "running": running, "finished": done,
                                                            "code": self.keep.report(), "draining": self.draining,
                                                            **({"runtime": self.version, "images": self.images()}
-                                                              if self.runtime else {})})
+                                                              if self.runtime else {})}, hub=hub)
         except HamError:
             with self.mu:                       # told again next time
-                self.finished = done + self.finished
+                self.finished[hub] = done + self.finished.get(hub, [])
             raise
 
     def serve(self, stop=None, every=None) -> int:
+        """Serve the runs at the address until `stop`: a `link` for each, started as a run appears there and
+        ended once it has gone and none of its jobs runs here. Returns how many jobs it started."""
         stop = stop or threading.Event()
-        n, down = 0, None
+        links, hubs, asked, said = {}, [self.hub], None, [self.hub]
         while not stop.is_set():
+            if asked is None or time.monotonic() - asked >= self.discover_every:
+                asked = time.monotonic()
+                got = self.runs()
+                hubs = hubs if got is None else got
+                if hubs != said:
+                    said = hubs
+                    self.out(f"serving the compute jobs of {', '.join(hubs)}" if hubs else
+                             f"no run at {self.hub} knows this executor's key yet")
+            for h in hubs:
+                if h not in links:
+                    ends = threading.Event()
+                    links[h] = (ends, threading.Thread(target=self.link, args=(h, ends, every), daemon=True))
+                    links[h][1].start()
+            for h in [h for h in links if h not in hubs and not self.busy(h)]:
+                ends, thread = links.pop(h)
+                ends.set()
+                with self.mu:
+                    self.offers.pop(h, None)
+                    self.finished.pop(h, None)
+                self.out(f"{h} is no longer served at this address: dropped")
+            stop.wait(0.2)
+        for ends, _ in links.values():
+            ends.set()
+        for _, thread in links.values():
+            thread.join(10)
+        for jid in list(self.running):
+            self.stop(jid)
+        return self.started
+
+    def busy(self, hub) -> bool:
+        with self.mu:
+            return any(r.get("hub") == hub for r in self.running.values())
+
+    def link(self, hub, ends, every=None):
+        """Beat one run's hub until `ends`: what it says to stop is stopped, what it says to start is started. A
+        hub out of reach is said once, then tried again quietly until it answers; the other runs go on meanwhile."""
+        down = None
+        with self.mu:
+            wake = self.wake.setdefault(hub, threading.Event())
+        while not ends.is_set():
             try:
-                reply = self.beat()
+                reply = self.beat(hub)
             except HamError as e:           # no run is served there just now, or the network: said once, then
                 if str(e) != down:          # tried again quietly until it answers
                     down = str(e)
                     self.out(f"hub out of reach ({e}); trying again every {every or compute.BEAT}s")
-                stop.wait(every or compute.BEAT)
+                ends.wait(every or compute.BEAT)
                 continue
             if down:
                 down = None
-                self.out("the hub answers again")
-            if self.tsp and reply.get("slots") and reply["slots"] != self.slots:
-                self.slots = int(reply["slots"])
-                subprocess.run([self.tsp, "-S", str(self.slots)], capture_output=True, timeout=30, env=self.env)
+                self.out("the hub answers again" if hub == self.hub else f"the hub at {hub} answers again")
+            with self.mu:
+                slots = int(reply["slots"]) if self.tsp and reply.get("slots") and reply["slots"] != self.slots \
+                    else None
+                if slots:
+                    self.slots = slots
+            if slots:
+                subprocess.run([self.tsp, "-S", str(slots)], capture_output=True, timeout=30, env=self.env)
             for jid in reply.get("stop") or []:
-                self.stop(jid)
+                self.stop(jid, hub)
             for job in reply.get("start") or []:
                 with self.mu:
                     if job["id"] in self.running:
                         continue
-                    self.running[job["id"]] = {"proc": None, "stopped": False}
+                    self.running[job["id"]] = {"proc": None, "stopped": False, "hub": hub}
+                    self.started += 1
                 threading.Thread(target=self.run, args=(job,), daemon=True).start()
-                n += 1
             if not self.well:               # restarted onto new code: it has served
                 self.well = True
                 selfupdate.healthy(self.keep.path, self.keep.d)
-            self.follow((reply.get("code") or {}).get("commit") if isinstance(reply.get("code"), dict) else None)
+            code = reply.get("code") if isinstance(reply.get("code"), dict) else {}
+            with self.mu:                   # the code to follow: that of a run whose hub gives it, if any does
+                self.offers[hub] = code.get("commit")
+                giver = next((h for h, c in self.offers.items() if c), None)
+            if giver in (None, hub):
+                self.follow(code.get("commit"), hub)
             wait = every or reply.get("every") or compute.BEAT
             for _ in range(int(wait / 0.1)):    # until the next beat is due, a job ends, or we are told to stop
-                if stop.is_set() or self.ended.is_set():
+                if ends.is_set() or wake.is_set():
                     break
                 time.sleep(0.1)
-            self.ended.clear()
-        for jid in list(self.running):
-            self.stop(jid)
-        return n
+            wake.clear()
 
-    def follow(self, want):
+    def follow(self, want, hub=None):
         """The hub runs the commit `want`: while this executor runs other code it takes no new job (its beats say
         `draining`), and once its last job has ended it moves to that commit and restarts (selfupdate.py). A try
         that could not fetch is made again a minute later at most."""
@@ -238,15 +321,15 @@ class Executor:
         if not (self.draining and idle) or time.time() - self.tried < 60:
             return
         self.tried = time.time()
-        why = self.keep.take(want, lambda: self.http("POST", "/v1/compute/code", {}, timeout=600))
+        why = self.keep.take(want, lambda: self.http("POST", "/v1/compute/code", {}, timeout=600, hub=hub))
         self.draining = self.keep.wants(want)      # not taken: back to work unless it is worth another try
         if why and self.draining:
             self.out(f"could not move to the hub's code {want[:10]} yet: {why}")
 
-    def stop(self, jid):
+    def stop(self, jid, hub=None):
         with self.mu:
             r = self.running.get(jid)
-            if r:
+            if r and (hub is None or r.get("hub") == hub):
                 r["stopped"] = True
                 if r["proc"] is not None:
                     self.kill(r["proc"], r.get("kids") or (), jid if r.get("container") else None)
@@ -360,12 +443,14 @@ class Executor:
 
     def run(self, job):
         jid, result = job["id"], {"id": job["id"], "exit": None}
+        with self.mu:
+            hub = (self.running.get(jid) or {}).get("hub") or self.hub     # the run it came from
         tmp = Path(tempfile.mkdtemp(prefix=f"ham-job-{jid}-", dir=self.dir))
         wt = tmp / "files"
         try:
             wt.mkdir()
             (tmp / "home").mkdir()
-            compute.untar(self.http("GET", f"/v1/blob/{job['tar']}", timeout=600), wt)
+            compute.untar(self.http("GET", f"/v1/blob/{job['tar']}", timeout=600, hub=hub), wt)
             data = self.data or (Path(job["data"]) if job.get("data") else None)
             for name in job.get("links") or []:         # the run's data, as this machine keeps it
                 src = (data / name) if data else None
@@ -400,11 +485,11 @@ class Executor:
                         break
                     time.sleep(0.2)
                     if time.time() - sent > 2:
-                        self.send_log(jid, tail)
+                        self.send_log(jid, tail, hub)
                         sent = time.time()
                 p.wait()
                 self.kill(p, kids, jid if boxed else None)      # what it left running ends with it
-                self.send_log(jid, tail)
+                self.send_log(jid, tail, hub)
                 result["exit"] = None if result.get("timed_out") else p.returncode
             if boxed:
                 self.images_t = 0                       # listed again at the next beat
@@ -423,7 +508,7 @@ class Executor:
                 for g in files[:OUTPUT_FILES]:
                     if g.is_file() and not g.is_symlink() and g.resolve().is_relative_to(wt.resolve()):
                         outs[g.relative_to(wt).as_posix()] = self.http("POST", "/v1/blob", raw=g.read_bytes(),
-                                                                       timeout=600)["sha256"]
+                                                                       timeout=600, hub=hub)["sha256"]
             result["outputs"] = outs
         except Exception as e:                 # the hub hears why, whatever it was
             result["error"] = f"{type(e).__name__}: {e}"[:500]
@@ -431,13 +516,15 @@ class Executor:
             shutil.rmtree(tmp, ignore_errors=True)
             with self.mu:
                 self.running.pop(jid, None)
-                self.finished.append(result)
-            self.ended.set()
+                self.finished.setdefault(hub, []).append(result)
+                wake = self.wake.get(hub)
+            if wake:
+                wake.set()
             self.out(f"{jid} ended: exit {result.get('exit')}" + (f" ({result['error']})" if result.get("error") else ""))
 
-    def send_log(self, jid, tail):
+    def send_log(self, jid, tail, hub=None):
         data = tail.read(1 << 19)              # under the hub's limit for one request
         while data:
             with contextlib.suppress(HamError):
-                self.http("POST", f"/v1/compute/jobs/{jid}/log", raw=data)
+                self.http("POST", f"/v1/compute/jobs/{jid}/log", raw=data, hub=hub)
             data = tail.read(1 << 19)

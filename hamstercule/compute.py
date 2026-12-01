@@ -19,6 +19,14 @@ guests, then GPU guests, and use the hub guest last. Across one physical host th
 GPU jobs reserve one card each, regardless of executor slots. The queue goes by priority: checks and evaluations,
 then verification, training, and anything speculative; within one, the oldest first.
 
+Several runs on one machine (hubs.py) share its inventory, and one executor serves them all (executor.py). Their
+hubs place on one record, `placement.json` beside the inventory (`Machine`): under its lock, the hub an executor
+beats places the queued jobs of every run, its own and the others', on what all of them hold, and writes down where
+each goes. The run a job belongs to takes it from there at its next beat. So the slots, a host's RAM,
+mutual_exclude_heavy and the GPUs hold across runs, and the priority order is one queue across runs. A run whose
+hub is not heard from for STALE seconds has its queued jobs left out, and keeps only the jobs an executor still
+says it runs.
+
 On the executor's machine a job runs through task-spooler (`tsp`) where it is installed: the machine's own queue,
 with as many jobs at once as cluster.toml gives the executor `slots` (cores/4, at least one, unless told).
 So the hub decides which machine a job goes to and when, and the machine never runs more at once than it should, whatever else was put in
@@ -32,12 +40,15 @@ by its digest, and each beat lists the images the executor keeps.
 """
 from __future__ import annotations
 
+import contextlib
+import fcntl
 import hashlib
 import hmac
 import json
 import os
 import re
 import secrets
+import threading
 import time
 import tomllib
 from pathlib import Path
@@ -68,9 +79,14 @@ def inventory_path(ws) -> Path | None:
 def inventory(ws) -> dict:
     """cluster.toml as {"hosts": {name: {...}}, "executors": {name: {...}}}, with the defaults filled in; empty
     when there is none. A mistake in it is said, with where."""
-    path = inventory_path(ws)
-    if path is None:
+    return read_inventory(inventory_path(ws))
+
+
+def read_inventory(path) -> dict:
+    """One cluster.toml file, as `inventory` gives it."""
+    if path is None or not Path(path).is_file():
         return {"hosts": {}, "executors": {}}
+    path = Path(path)
     try:
         raw = tomllib.loads(path.read_text())
     except (OSError, tomllib.TOMLDecodeError) as e:
@@ -134,11 +150,16 @@ def give_keys(ws, out=print) -> list:
 def key_agent(ws, token) -> str | None:
     """The agent id an executor's key speaks for, by the sha256 the inventory keeps of it; None for any other
     token. This is how an executor is known to every run that reads the same cluster.toml."""
-    if not token or inventory_path(ws) is None:
+    return key_at(inventory_path(ws), token)
+
+
+def key_at(path, token) -> str | None:
+    """`key_agent` for the inventory at `path`."""
+    if not token or path is None:
         return None
     h = hashlib.sha256(token.encode()).hexdigest()
     try:
-        exes = inventory(ws)["executors"].values()
+        exes = read_inventory(path)["executors"].values()
     except HamError:
         return None
     return next((e["agent"] for e in exes if e["key_sha256"] and hmac.compare_digest(e["key_sha256"], h)), None)
@@ -338,6 +359,99 @@ def code_of(seen) -> str:
         out += f"; could not take {str(failed.get('commit'))[:10]}: {str(failed.get('why'))[:200]}"
     return out
 
+_LOCKS, _GUARD = {}, threading.Lock()       # the record's lock within this process, beside its flock across them
+SLIM = ("id", "state", "executor", "gpu_index", "ram_gb", "gpu", "heavy", "vram_gb", "arch", "priority", "t")
+
+
+def slim(j) -> dict:
+    """What placement needs of a job, as the machine's record keeps it."""
+    return {**{k: j.get(k) for k in SLIM}, "container": bool(j.get("container"))}
+
+
+class Machine:
+    """The one record placement on an inventory's executors reads and writes, whichever run's hub places:
+    `placement.json` beside cluster.toml, changed only under its lock (`.placement.lock`). It keeps each executor's
+    last beat, to whichever hub it went, and the live jobs of each run, by the run's folder:
+    {"executors": {name: {...beat, "wall", "running"}}, "runs": {run: {"wall", "jobs": {id: slim job}}}}. Times are
+    the machine's clock (`wall`): every hub reading it is on this machine."""
+
+    def __init__(self, inventory_file):
+        d = Path(inventory_file).parent
+        self.path, self.lock_path = d / "placement.json", d / ".placement.lock"
+
+    @contextlib.contextmanager
+    def held(self):
+        key = os.path.realpath(self.lock_path)
+        with _GUARD:
+            mu = _LOCKS.setdefault(key, threading.Lock())
+        with mu:
+            fd = os.open(self.lock_path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX)
+                yield
+            finally:
+                os.close(fd)
+
+    def load(self) -> dict:
+        try:
+            got = json.loads(self.path.read_text())
+        except (OSError, ValueError):
+            got = {}
+        got = got if isinstance(got, dict) else {}
+        for k in ("executors", "runs"):
+            if not isinstance(got.get(k), dict):
+                got[k] = {}
+        return got
+
+    def save(self, rec):
+        tmp = self.path.with_name(f".placement.{os.getpid()}.{threading.get_ident()}.tmp")
+        tmp.write_text(json.dumps(rec))
+        os.replace(tmp, self.path)
+
+    def place(self, me, st, inv, name, ran, now) -> list:
+        """One run's turn at placement, when executor `name` beats its hub: [(job id, executor, gpu index)] for
+        the run's own jobs, those placed for it at another run's turn included. `st` is the run's compute.json,
+        with this beat in st["executors"][name]; `ran` the jobs the executor says it runs (of every run)."""
+        wall = time.time()
+        with self.held():
+            rec = self.load()
+            rec["executors"][name] = {**st["executors"].get(name, {}), "wall": wall, "running": sorted(ran)}
+            out, mine = [], (rec["runs"].get(me) or {}).get("jobs") or {}
+            for jid, j in mine.items():         # placed for this run at another's turn: taken as it was placed
+                own = st["jobs"].get(jid)
+                if own and own["state"] == "queued" and j.get("executor") in inv["executors"]:
+                    out.append((jid, j["executor"], j.get("gpu_index")))
+            pool = {jid: slim(j) for jid, j in st["jobs"].items() if j["state"] in LIVE}
+            for jid, n, i in out:
+                pool[jid].update(state="placed", executor=n, gpu_index=i)
+            for run, r in list(rec["runs"].items()):
+                if run == me or not isinstance(r, dict):
+                    continue
+                fresh = wall - float(r.get("wall") or 0) <= STALE
+                keep = {}
+                for jid, j in (r.get("jobs") or {}).items():
+                    seen = rec["executors"].get(j.get("executor") or "") or {}
+                    if fresh or j.get("state") in ("placed", "running") and jid in (seen.get("running") or ()):
+                        keep[jid] = j               # a run not heard from: only what an executor still runs
+                if not keep and not fresh:
+                    del rec["runs"][run]
+                    continue
+                r["jobs"] = keep
+                for jid, j in keep.items():
+                    pool[f"{run}\0{jid}"] = {**j, "id": f"{run}\0{jid}"}
+            live = {n: {**b, "t": now - (wall - float(b.get("wall") or 0))} for n, b in rec["executors"].items()
+                    if isinstance(b, dict)}
+            for pid, n, i in place(pool, inv, live, now):
+                run, _, jid = pid.rpartition("\0")
+                if run:
+                    rec["runs"][run]["jobs"][jid].update(state="placed", executor=n, gpu_index=i)
+                else:
+                    out.append((jid, n, i))
+                    pool[jid].update(state="placed", executor=n, gpu_index=i)
+            rec["runs"][me] = {"wall": wall, "jobs": {jid: j for jid, j in pool.items() if "\0" not in jid}}
+            self.save(rec)
+        return out
+
 
 class Broker:
     """The jobs and the executors' last beats, in `local/compute.json` (never published), changed under the
@@ -408,20 +522,30 @@ class Broker:
                     stop.append(j["id"])
                     j["stopped"] = True
             start = []
-            for jid, n, i in place(st["jobs"], inventory(self.ws), st["executors"], now):
-                st["jobs"][jid].update(state="placed", executor=n, gpu_index=i, placed=now)
+            ran = {str(x) for x in seen.get("running") or []}
+            for jid, n, i in self.placements(st, name, ran, now):
+                st["jobs"][jid].update(state="placed", executor=n, gpu_index=i, placed=now, told=n == name)
                 if n == name:
                     start.append(st["jobs"][jid])
-            ran = {str(x) for x in seen.get("running") or []}
             for j in st["jobs"].values():       # placed on it, and it has not got it: said again
                 if j.get("executor") == name and j["state"] == "placed" and j["id"] not in ran \
-                        and j not in start and now - j.get("placed", now) > BEAT:
+                        and j not in start and (not j.get("told", True) or now - j.get("placed", now) > BEAT):
                     start.append(j)
+                    j["told"] = True
                 if j.get("executor") == name and j["state"] == "placed" and j["id"] in ran:
                     j["state"] = "running"
             self.save(st)
         slots = (inventory(self.ws)["executors"].get(name) or {}).get("slots", 1)
         return {"start": start, "stop": stop, "every": BEAT, "slots": slots}
+
+    def placements(self, st, name, ran, now) -> list:
+        """Where this run's queued jobs go, decided on the record every run on these executors shares (`Machine`).
+        No inventory: no executor, nothing placed."""
+        path = inventory_path(self.ws)
+        if path is None:
+            return []
+        me = os.path.realpath(self.ws.root)
+        return Machine(path).place(me, st, inventory(self.ws), name, ran, now)
 
     def finish(self, j, f, now):
         outs = f.get("outputs") if isinstance(f.get("outputs"), dict) else {}

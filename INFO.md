@@ -1160,8 +1160,24 @@ gpus = [{ name = "RTX 5070", vram_gb = 12, arch = "sm_120", temp_limit_c = 83 }]
 `ham cluster keys --hub <address>` makes a key for each executor that has none, writes its sha256 into the file
 and prints the line to run on that machine (`deploy/proxmox-cluster-setup.sh executor`, as root: it makes the user
 `ham`, installs task-spooler and starts `ham-executor.service`). The keys belong to the inventory and not to a
-run, so it needs no run to exist, and with the inventory in `~/.config/hamstercule/` every run served at that
-address has the cluster with nothing more to do. `ham cluster doctor`, in a run, says what each executor reports.
+run, so it needs no run to exist. `ham cluster doctor`, in a run, says what each executor reports.
+
+With several runs on the hub machine (`ham hub new`: each its own hub at `/<run>` of one `tailscale serve` address,
+the index at its root), one executor process serves them all with its one key. Every 30 seconds it asks the root
+of its address (`GET /v1/compute/runs`, answered by the index to an executor's key) which runs it serves: each run
+there whose inventory knows the key, which with the inventory in `~/.config/hamstercule/` is every run. It beats
+each run's hub from a thread of its own, so a run added later is served within half a minute and a run removed is
+dropped once none of its jobs runs there, without a restart; a hub that is down is said once in the log ("hub out
+of reach") and tried again every 5 seconds while the other runs' jobs go on. Where the root of the address is a
+hub itself (one run, served at the root) or not an index, the executor serves the address it was given, as before.
+
+Placement has one authority per machine: one record, `placement.json` beside the inventory (in
+`~/.config/hamstercule/`, or in a run's `.hamstercule/local/` for a run with its own), changed only under its lock.
+When an executor beats a run's hub, that hub places, under the lock, the queued jobs of every run on the record,
+on what all of them hold, and writes down where each goes; another run's job placed that way is taken by its own
+hub at its next beat. So slots, a host's `ram_gb`, `mutual_exclude_heavy` and the GPUs' VRAM and temperature limits
+hold across runs, as do the priorities below: one queue for the machine. A run whose hub has not been heard from
+for 20 seconds has its queued jobs left out, and keeps only the jobs an executor still says it runs.
 
 Jobs are queued in two places, each for what it can see. The hub holds the queue of every member's jobs and
 decides which machine each goes to and when: a GPU job needs enough free VRAM, the CUDA architecture it names, a

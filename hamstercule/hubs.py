@@ -82,6 +82,28 @@ def runs(root=ROOT) -> list:
     return out
 
 
+def executor_runs(token, root=ROOT) -> list:
+    """The runs a cluster executor serves, for its key: each run kept here whose inventory (its own
+    .hamstercule/local/cluster.toml, else the machine's) knows that key, as [{"name", "path"}], `path` being where
+    `tailscale serve` publishes it (`new`). [] for any other token: the list says nothing to anyone else."""
+    from . import compute
+    out = []
+    for team_file in sorted(Path(root).glob(f"*/{WS}/team.json")):
+        d = team_file.parent.parent
+        own = d / WS / "local" / "cluster.toml"
+        if compute.key_at(own if own.is_file() else compute.HOME_INVENTORY, token):
+            out.append({"name": d.name, "path": f"/{d.name}"})
+    return out
+
+
+def index_runs(token, root=ROOT) -> list | None:
+    """What the index answers an executor at /v1/compute/runs: `executor_runs`, [] for a key of the machine's
+    inventory while no run here knows it yet, None for any other token."""
+    from . import compute
+    got = executor_runs(token, root) if token else []
+    return got if got or (token and compute.key_at(compute.HOME_INVENTORY, token)) else None
+
+
 def free_port(root=ROOT, start=FIRST_PORT) -> int:
     """The first local port no run here uses and nothing listens on."""
     taken = {r["port"] for r in runs(root) if r["port"]}
@@ -345,6 +367,13 @@ def serve_index(root=ROOT, host="127.0.0.1", port=INDEX_PORT):
             path, ctype = urlparse(self.path).path.rstrip("/"), "text/plain; charset=utf-8"
             if self.headers.get("Tailscale-Funnel-Request"):
                 data, code = b"not on the public internet", 403
+            elif path == "/v1/compute/runs":       # an executor of the cluster asks which runs to serve
+                auth = self.headers.get("Authorization", "")
+                got = index_runs(auth[7:].strip() if auth.startswith("Bearer ") else "", root)
+                data, code = json.dumps({"runs": got} if got is not None else
+                                        {"error": "an executor's key, as `ham cluster keys` gave it"}).encode(), \
+                    200 if got is not None else 401
+                ctype = "application/json"
             elif path in ("", "/runs.json"):
                 from . import peers
                 login = self.headers.get("Tailscale-User-Login", "").strip()

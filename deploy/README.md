@@ -110,6 +110,12 @@ A member who cannot reach the address cannot take part; `ham join` says so at on
 listing the runs: you see every run, and a person you shared the machine with sees only the runs they are in and
 those with a public status page. `ham hub runs` lists them all in a terminal.
 
+The compute cluster (below) serves every run here with nothing more to do: with the inventory in
+`~/.config/hamstercule/cluster.toml`, each executor, given the address (its root or any `/<run>` of it), asks the
+index which runs there know its key and serves them all, picking up a run added later and dropping one removed,
+without a restart. The hubs place every run's jobs on one record beside the inventory, so a guest's slots and a
+host's limits hold across runs.
+
 ## 4. Let people in
 
 ```sh
@@ -234,9 +240,10 @@ run beside it. Each executor runs `ham-executor.service`.
 
 Running all of it again is safe: each step does only what is missing. To add a guest, add it to cluster.toml and
 run step 2 again: the others keep their keys. When no run is served at the address, the executors say so once in
-their log and try again every few seconds; the next run served there has them at once. A run at another address
-(`/<run>` under one `tailscale serve` address) needs one line on each guest, with no key:
-`sh deploy/proxmox-cluster-setup.sh executor --hub <that address>`.
+their log and try again every few seconds; the next run served there has them at once. With several runs on the
+hub machine (`ham hub new`, "Several runs" above), one executor serves them all: it asks the index at the root of
+the address which runs know its key, every 30 seconds, and beats each run's hub on its own, so a hub that is down
+holds up none of the others. An executor.env that names one hub served at the root of its address works as before.
 
 Jobs run as `ham`, so what they need is installed where `ham` can use it: a Python environment such as
 `/opt/ham-py`, owned by `ham`, named in each executor's `note`. On a guest, `sudo -u ham tsp -l` shows the job that
