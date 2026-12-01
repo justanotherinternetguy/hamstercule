@@ -1,0 +1,26 @@
+{
+ "id": "K129",
+ "kind": "paper",
+ "title": "SWE-chat: real-user coding agent sessions (arXiv 2604.20779)",
+ "summary": "About 18k real sessions, 2.0M tool calls. Tool shares: bash 15.7%, read 14.7%, edit 14.0%, bash file reads (cat/ls/find/head) 12.3%, git/gh 10.5%, grep 7.7%. No split by target, no pre-edit census. For T125 read-census: the only large-scale tool mix; it supports splitting Bash into segments (K110), since a large part of reading happens inside Bash. Read through a summarising fetch.",
+ "tags": [],
+ "links": [
+  "https://arxiv.org/html/2604.20779v2"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796166323,
+ "status": "open",
+ "chars": 0,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": null,
+  "commit": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf"
+ },
+ "attachments": []
+}
