@@ -922,12 +922,20 @@
    "done": 1796146178
   },
   "T060": {
-   "state": "open",
+   "state": "checking",
    "attempt": 1,
    "why": [],
    "reviews": [],
    "approved": "35860b4302c92276",
-   "auto": true
+   "auto": true,
+   "briefed": [
+    "K039",
+    "K010",
+    "K040"
+   ],
+   "sub": "2d9d1cc5819efe68b7e0a6c5ac0fb46987e0cbb3",
+   "base": "49a0e4e4cd4a16cfeb5d8774a236d3f5c018f466",
+   "by": "Pommedeterre08314-dc730941"
   },
   "T061": {
    "state": "completed",
@@ -1021,17 +1029,17 @@
    "self_check": false
   },
   "T060.do": {
-   "state": "leased",
+   "state": "done",
    "attempt": 1,
    "try": 1,
    "for": 1,
    "item": "T060",
    "node": "Pommedeterre08314-dc730941",
    "lease": "523eea58",
-   "until": 1796151719,
+   "until": 0,
    "expiries": 0,
    "base": "49a0e4e4cd4a16cfeb5d8774a236d3f5c018f466",
-   "sub": null,
+   "sub": "2d9d1cc5819efe68b7e0a6c5ac0fb46987e0cbb3",
    "opened": 1796146318,
    "errors": [],
    "last_node": "codex-laptop-7104f128",
@@ -1053,9 +1061,10 @@
     "K040"
    ],
    "self_check": false,
-   "given_back": {
-    "codex-laptop-7104f128": 1
-   }
+   "given_back": {},
+   "expired_in_a_row": 0,
+   "node_not_before": {},
+   "not_before_node": null
   },
   "T062.do": {
    "state": "leased",

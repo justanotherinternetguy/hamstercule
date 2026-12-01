@@ -1222,3 +1222,5 @@
 {"t": 1796146497, "event": "agent_activity", "task": "T062.do", "node": "agy-laptop-d7271a4f", "calls": 3, "recent": ["run_command: grep -n -C 8 \"self-update\\|reload\\|restart\\|execv\" hamstercule/node.py hamstercule/cli…", "run_command: grep -n -C 12 \"outputs\" hamstercule/node.py hamstercule/cli.py", "run_command: ls -la .hamstercule/board/T062/ 2>/dev/null || echo \"T062 dir does not exist yet\"; cat…"]}
 {"t": 1796146514, "event": "agent_activity", "task": "T065.do", "node": "claude-laptop-3dcff640", "calls": 2, "failed": 1, "recent": ["Bash: cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T065.do; python3 - <<'EOF' fr…", "Bash: cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T065.do; grep -n \"^from\\|^imp…"]}
 {"t": 1796146532, "event": "compute_done", "job": "Je3b4ae0b1762", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796146551, "event": "submitted", "task": "T060.do", "node": "Pommedeterre08314-dc730941", "sha": "2d9d1cc5819efe68b7e0a6c5ac0fb46987e0cbb3"}
+{"t": 1796146551, "event": "compute_job", "job": "J41b507751abc", "by": "hub", "gpu": false, "heavy": true, "task": null}
