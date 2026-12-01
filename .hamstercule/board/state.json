@@ -1034,15 +1034,15 @@
    "try": 1,
    "for": 1,
    "item": "T060",
-   "node": "codex-laptop-7104f128",
-   "lease": "5c16acc4",
-   "until": 1796151616,
+   "node": "Pommedeterre08314-dc730941",
+   "lease": "523eea58",
+   "until": 1796151719,
    "expiries": 0,
-   "base": "a0e687934ca348010f71ba45b7ebf3482b5bff9d",
+   "base": "49a0e4e4cd4a16cfeb5d8774a236d3f5c018f466",
    "sub": null,
-   "opened": 1796146216,
+   "opened": 1796146318,
    "errors": [],
-   "last_node": null,
+   "last_node": "codex-laptop-7104f128",
    "role": "worker",
    "cap": "build",
    "judges": [],
@@ -1060,23 +1060,26 @@
     "K010",
     "K040"
    ],
-   "self_check": false
+   "self_check": false,
+   "given_back": {
+    "codex-laptop-7104f128": 1
+   }
   },
   "T062.do": {
-   "state": "leased",
+   "state": "open",
    "attempt": 1,
    "try": 1,
    "for": 1,
    "item": "T062",
-   "node": "codex-laptop-7104f128",
-   "lease": "2d7a7747",
+   "node": null,
+   "lease": null,
    "until": 1796149910,
    "expiries": 0,
    "base": "49a0e4e4cd4a16cfeb5d8774a236d3f5c018f466",
    "sub": null,
-   "opened": 1796146290,
+   "opened": 1796146318,
    "errors": [],
-   "last_node": null,
+   "last_node": "codex-laptop-7104f128",
    "compute": "cpu-heavy",
    "role": "worker",
    "cap": "research",
@@ -1095,7 +1098,10 @@
     "K010",
     "K039"
    ],
-   "self_check": false
+   "self_check": false,
+   "given_back": {
+    "codex-laptop-7104f128": 1
+   }
   }
  },
  "intaken": 1796127687,

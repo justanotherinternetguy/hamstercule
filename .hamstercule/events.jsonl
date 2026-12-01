@@ -1188,3 +1188,6 @@
 {"t": 1796146316, "event": "agent_activity", "task": "T058.do", "node": "agy-laptop-d7271a4f", "calls": 8, "recent": ["edit_file", "edit_file", "edit_file", "edit_file", "read_file", "read_file"]}
 {"t": 1796146317, "event": "progress", "node": "codex-laptop-7104f128", "owner": "justanotherinternetguy@github", "task": "T060.do", "role": "worker", "title": "Every do task's prompt carries the seed the hub chose at issue, with a switch and an odd/even A/B split, and each landing logs how well the seed predicted the changed files", "text": "Wired issue-time seed storage, both prompt renderers, and non-blocking landing scores; added seed integration tests and submitted the first cluster check.", "milestone": true}
 {"t": 1796146317, "event": "agent_activity", "task": "T056.do", "node": "claude-laptop-3dcff640", "calls": 2, "recent": ["Bash: grep -n \"def event\" -A8 hamstercule/ws.py | head -20; grep -n \"ABOUT_A_TASK\" hamstercule/*.py…", "Bash: python3 -c \" import json;d=json.load(open('.hamstercule/board/T051/files/baseline.json')) pri…"]}
+{"t": 1796146318, "event": "lease_released", "task": "T060.do", "node": "codex-laptop-7104f128"}
+{"t": 1796146318, "event": "lease_released", "task": "T062.do", "node": "codex-laptop-7104f128"}
+{"t": 1796146319, "event": "leased", "task": "T060.do", "node": "Pommedeterre08314-dc730941"}
