@@ -1068,7 +1068,15 @@ class Node:
             from .render import HERE
             drive.sandbox(self.proj, h=self.harness)    # fails here, with the reason, when bubblewrap is missing
             drive.refuse_root(self.harness, drive.bypassing([], self.harness))
-            self.box = {"read": [self.proj, HERE.parent, *read], "write": [self.var], "host": self.host}
+            # The run's linked data (round.link) is often kept outside the clone, behind a link of the member's own:
+            # what it leads to is readable too, or every task would find its data missing.
+            try:
+                links = Workspace(self.dir / "state").cfg["round"]["link"]
+            except HamError:                    # the run's settings not fetched yet: nothing linked
+                links = []
+            data = [Path(os.path.realpath(self.proj / x)) for x in links
+                    if (self.proj / x).is_symlink() and (self.proj / x).exists()]
+            self.box = {"read": [self.proj, HERE.parent, *read, *data], "write": [self.var], "host": self.host}
             return None
         return drive.unattended_warning(Workspace(self.dir / "state"), self.harness)
 

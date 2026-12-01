@@ -1990,18 +1990,27 @@ def tail(f, n) -> str:
     return f.read().decode(errors="replace")[-n:]
 
 
+def tracked(root, rel) -> bool:
+    """Does git track `rel`, or any folder on its way, in the repository at `root`? Not a repository: no."""
+    prefixes = [Path(*rel.parts[:i]).as_posix() for i in range(1, len(rel.parts) + 1)]
+    code, out, _ = git_rc(root, "ls-files", "-z", "--", *prefixes)
+    return code == 0 and bool(set(out.split("\0")) & set(prefixes))
+
+
 def linked(root, tree, link) -> bool:
     """Lay a data directory named in `round.link` into a checkout `tree` as a link to the one in `root`. The name
     is a path inside the repository: an absolute one, or one with `..`, is not laid out, and neither is one that
-    leads out of `root` through a link, nor one whose folder in the checkout leads out of it (the checked-out
-    commit may hold a link of its own there). One whose place is taken is left. True when it was laid out."""
+    leads out of `root` through a link git tracks (a commit could put one there), nor one whose folder in the
+    checkout leads out of it (the checked-out commit may hold a link of its own there). A link of the person's own,
+    untracked, may lead anywhere: data is often kept outside the clone. One whose place is taken is left. True
+    when it was laid out."""
     rel = Path(str(link))
     if not str(link).strip() or "\0" in str(link) or rel.is_absolute() or ".." in rel.parts:
         return False
     root, tree = Path(root), Path(tree)
     src, dst = root / rel, tree / rel
     try:
-        if not src.exists() or not src.resolve().is_relative_to(root.resolve()):
+        if not src.exists() or not src.resolve().is_relative_to(root.resolve()) and tracked(root, rel):
             return False
     except (OSError, RuntimeError):
         return False

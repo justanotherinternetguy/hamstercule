@@ -398,6 +398,13 @@ class Unpacking(unittest.TestCase):
         made = nodemod.link_into(proj, wt, ["data", "../" + f"{proj.name}-secret", "/etc", "a/../../x"])
         self.assertEqual(made, ["data"])
         self.assertTrue((wt / "data").is_symlink())
+        # a link of the member's own to data kept elsewhere is followed; one a commit put there is not
+        elsewhere = tmpdir(self)
+        (proj / "mine").symlink_to(elsewhere)
+        (proj / "theirs").symlink_to(elsewhere)
+        for a in (["init", "-q"], ["add", "theirs"]):
+            subprocess.run(["git", *a], cwd=proj, check=True, capture_output=True)
+        self.assertEqual(nodemod.link_into(proj, wt, ["mine", "theirs"]), ["mine"])
 
 
 class Adopting(unittest.TestCase):
