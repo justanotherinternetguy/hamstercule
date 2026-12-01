@@ -953,3 +953,6 @@
 {"t": 1796144314, "event": "compute_done", "job": "J67e3279fc56e", "executor": "pve2-cpu", "exit": 0}
 {"t": 1796144347, "event": "submitted", "task": "T046.do", "node": "claude-laptop-3dcff640", "sha": "8503b8e5c5112237cbbd6c3d43815781c92959ab"}
 {"t": 1796144347, "event": "task_completed", "task": "T046", "by": "claude-laptop-3dcff640", "commit": "691dbef8955cefa727ed773b8c12a9c262e8f994"}
+{"t": 1796144349, "event": "submitted", "task": "T048.do", "node": "claude-laptop-3dcff640", "sha": "2ccc22e3549d5887d1e53c5663d341467a566854"}
+{"t": 1796144349, "event": "task_outside_scope", "task": "T048", "files": ["tests/test_agents.py", "tests/test_progress.py", "tests/test_stream.py"]}
+{"t": 1796144349, "event": "compute_job", "job": "Jdaa36fc0de60", "by": "hub", "gpu": false, "heavy": true, "task": null}

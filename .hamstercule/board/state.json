@@ -748,28 +748,41 @@
    "superseded_by": "T048"
   },
   "T048": {
-   "state": "open",
+   "state": "checking",
    "attempt": 1,
    "why": [],
    "reviews": [],
    "approved": "9c360cf5ab4edcb4",
-   "auto": true
+   "auto": true,
+   "briefed": [
+    "K010",
+    "K011",
+    "K017"
+   ],
+   "sub": "2ccc22e3549d5887d1e53c5663d341467a566854",
+   "base": "9e96d04a44e37cfe10667d02e34d1de7d280f2fc",
+   "by": "claude-laptop-3dcff640",
+   "outside": [
+    "tests/test_agents.py",
+    "tests/test_progress.py",
+    "tests/test_stream.py"
+   ]
   }
  },
  "blocked": "",
  "tasks": {
   "T048.do": {
-   "state": "leased",
+   "state": "done",
    "attempt": 1,
    "try": 1,
    "for": 1,
    "item": "T048",
    "node": "claude-laptop-3dcff640",
    "lease": "4ecabfdf",
-   "until": 1796154715,
+   "until": 0,
    "expiries": 0,
    "base": "9e96d04a44e37cfe10667d02e34d1de7d280f2fc",
-   "sub": null,
+   "sub": "2ccc22e3549d5887d1e53c5663d341467a566854",
    "opened": 1796143863,
    "errors": [],
    "last_node": null,
@@ -790,7 +803,8 @@
     "K011",
     "K017"
    ],
-   "self_check": false
+   "self_check": false,
+   "expired_in_a_row": 0
   }
  },
  "intaken": 1796127687,

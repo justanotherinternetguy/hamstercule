@@ -1,0 +1,35 @@
+J68760b76a526: queued, next to start
+J68760b76a526: placed on pve1-gpu
+J68760b76a526: running on pve1-gpu
+..........................................................................................................................F.............................................................................
+200 tests in 36s on 16 workers; slowest: test_one_command_serves_a_run_and_works_it_with_lo 36s, test_any_agent_program_that_takes_a_prompt_can_wor 35s, test_an_existing_project_is_adopted_and_its_first_ 33s, test_from_the_password_to_a_finished_run 15s, test_joining_with_an_address_and_a_password_and_wo 13s
+
+==== FAILED test_agents.Programs.test_a_node_out_of_usage_hands_its_task_back_and_takes_no_more_until_the_reset
+---- its errors
+F
+======================================================================
+FAIL: test_a_node_out_of_usage_hands_its_task_back_and_takes_no_more_until_the_reset (test_agents.Programs.test_a_node_out_of_usage_hands_its_task_back_and_takes_no_more_until_the_reset)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/ham/.cache/hamstercule/executor/ham-job-J68760b76a526-u9muo8iw/files/tests/test_agents.py", line 279, in test_a_node_out_of_usage_hands_its_task_back_and_takes_no_more_until_the_reset
+    self.assertEqual((released, len(asked)), (["T001.do"], 1))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: (['T001.do'], 2) != (['T001.do'], 1)
+
+First differing element 1:
+2
+1
+
+- (['T001.do'], 2)
+?               ^
+
++ (['T001.do'], 1)
+?               ^
+
+
+----------------------------------------------------------------------
+Ran 1 test in 1.506s
+
+FAILED (failures=1)
+
+FAILED (1)
