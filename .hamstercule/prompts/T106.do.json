@@ -1,0 +1,20 @@
+{
+ "id": "T106.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T106/report.md"
+ },
+ "ctx": {
+  "item": "T106",
+  "part": "do",
+  "kind": "do",
+  "title": "Allow a sibling node to restart lock-free onto an already-moved HEAD only once the shared record marks it ok",
+  "difficulty": "medium",
+  "loop": {
+   "n": 3,
+   "track": "node-fixes",
+   "stage": "build"
+  }
+ }
+}
