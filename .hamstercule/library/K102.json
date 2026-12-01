@@ -1,0 +1,26 @@
+{
+ "id": "K102",
+ "kind": "paper",
+ "title": "A Dirty Dozen: Twelve Common Metric Interpretation Pitfalls in Online Controlled Experiments (Dmitriev et al., KDD 2017)",
+ "summary": "Read in full by a T097 subagent. SRM checks per segment, peeking inflates Type I error (decide at a pre-set time), low power gives winner's-curse estimates, read CI width not just p, log transforms trade outliers for interpretability, guardrail vs OEC metrics. For live-ab: one pre-set look, ratio with interval, sample-ratio line per cell.",
+ "tags": [],
+ "links": [
+  "https://www.microsoft.com/en-us/research/uploads/prod/2020/08/2017-08-KDDMetricInterpretationPitfalls.pdf"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796155988,
+ "status": "open",
+ "chars": 0,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": null,
+  "commit": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064"
+ },
+ "attachments": []
+}
