@@ -191,6 +191,11 @@ class Cluster(unittest.TestCase):
         (task,) = t.nodes["bob"].next(1)["tasks"]
         self.assertEqual(task["id"], f"{g}.do")
         self.assertIn("compute run --gpu", Path(task["prompt_file"]).read_text())
+        # an agent at work gets a second task only when no idle agent is around for it
+        x = t.post("tidy calc.py")
+        t.hub.cycle(now=t.clock)
+        self.assertEqual([k["id"] for k in t.nodes["bob"].next(2)["tasks"]], [f"{g}.do"])
+        self.assertEqual([k["id"] for k in t.nodes["alice"].next(1)["tasks"]], [f"{x}.do"])
         # an agent with no clone, over MCP: a job on the commit its task started from
         job = mcp.tool_compute_run(t.hub, "bob", task["id"], "cat calc.py | head -1", gpu=True)["job"]
         t.hub.compute.wait(job, 60)

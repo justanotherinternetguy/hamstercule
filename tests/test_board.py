@@ -1245,6 +1245,7 @@ class StandingAgent(unittest.TestCase):
         t = BoardTeam(self.tmp.name)
         self.addCleanup(t.close)
         t.hub.ws.cfg["team"]["max_leases"] = 2      # alice may hold two; a third stays open on the list
+        t.hub.ws.cfg["team"]["spread_seconds"] = 0  # bob joined but never asks: alice is not kept for him
         for i in range(3):
             t.post(f"explain thing {i}", kind="research")
         t.hub.handle([])

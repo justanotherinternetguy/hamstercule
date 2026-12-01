@@ -1031,6 +1031,11 @@ class Hub:
                     better.append(lambda n: bool(hw(n).get("gpus")))
                 if rec.get("compute") == "cpu-heavy":
                     better.append(lambda n, c=hw(node).get("cpus") or 0: (hw(n).get("cpus") or 0) > c)
+                # A node at work already takes a second task only when no idle agent is around for it: with many
+                # people's agents on one board, each gets one before any gets two.
+                if held:
+                    busy = {r["node"] for r in turn.tasks.values() if r["state"] == "leased"}
+                    better.append(lambda n, busy=busy: n != node and n not in busy)
                 # A score that jumped far past every earlier gain waits for another family for as long as one is
                 # around, not only for a moment: without its acceptance the candidate is not promoted.
                 wait = better if now - rec.get("opened", now) < self.cfg("spread_seconds") else \
