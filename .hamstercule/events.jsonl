@@ -1389,3 +1389,12 @@
 {"t": 1796149116, "event": "leased", "task": "T073.do", "node": "Pommedeterre08314-dc730941"}
 {"t": 1796149141, "event": "agent_activity", "task": "T073.do", "node": "Pommedeterre08314-dc730941", "calls": 8, "recent": ["Bash: sed -n 95,175p hamstercule/stream.py; sed -n 236,610p hamstercule/stream.py", "Bash: sed -n 610,1057p hamstercule/stream.py", "Bash: cat hamstercule/metrics.py", "Bash: grep -n \"def measure\" -A30 hamstercule/hub.py | head -45; grep -n \"MEASURE_KINDS\" hamstercule…", "Bash: cd .hamstercule/board; for t in T069 T070 T072; do echo \"== $t\"; python3 -c \"import json;d=js…", "Bash: cd \"/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T073.do\"; ls .hamstercule/board/T0…"]}
 {"t": 1796149203, "event": "agent_activity", "task": "T073.do", "node": "Pommedeterre08314-dc730941", "calls": 4, "recent": ["Bash: cd \"/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T073.do/.hamstercule/board/T067/fi…", "Bash: cd \"/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T073.do\"; grep -n -i \"raw\\|corpus\\…", "Bash: sed -n 1,30p hamstercule/stream.py | grep -n import; grep -n \"seed_scored\" hamstercule/*.py |…", "Bash: sed -n 1995,2015p hamstercule/board.py"]}
+{"t": 1796149297, "event": "submitted", "task": "T073.do", "node": "Pommedeterre08314-dc730941", "sha": "1e9ced857625072183691896b502377cb54c9868"}
+{"t": 1796149297, "event": "task_completed", "task": "T073", "by": "Pommedeterre08314-dc730941"}
+{"t": 1796149297, "event": "task_posted", "task": "T074", "by": "hub", "approved": true}
+{"t": 1796149297, "event": "task_posted", "task": "T075", "by": "hub", "approved": true}
+{"t": 1796149297, "event": "task_posted", "task": "T076", "by": "hub", "approved": true}
+{"t": 1796149297, "event": "task_posted", "task": "T077", "by": "hub", "approved": true}
+{"t": 1796149297, "event": "task_posted", "task": "T078", "by": "hub", "approved": true}
+{"t": 1796149297, "event": "task_open", "task": "T074.do", "cap": "build"}
+{"t": 1796149297, "event": "task_open", "task": "T077.do", "cap": "build"}

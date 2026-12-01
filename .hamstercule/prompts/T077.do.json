@@ -1,0 +1,20 @@
+{
+ "id": "T077.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T077/report.md"
+ },
+ "ctx": {
+  "item": "T077",
+  "part": "do",
+  "kind": "do",
+  "title": "ham metrics keeps the classifier version per run, never pools versions, and reports a seed x code-map 2x2 A/B block per program",
+  "difficulty": "medium",
+  "loop": {
+   "n": 2,
+   "track": "measure-v2",
+   "stage": "build"
+  }
+ }
+}
