@@ -1081,3 +1081,11 @@
 {"t": 1796145670, "event": "task_posted", "task": "T054", "by": "hub", "approved": true}
 {"t": 1796145670, "event": "task_open", "task": "T054.do", "cap": "plan"}
 {"t": 1796145670, "event": "leased", "task": "T054.do", "node": "agy-laptop-d7271a4f"}
+{"t": 1796145705, "event": "submitted", "task": "T053.do", "node": "claude-laptop-3dcff640", "sha": "334787d9e179f3d86d75a2817e31c275d80228ec"}
+{"t": 1796145705, "event": "shared", "id": "K038", "what": "finding", "title": "Loop 1 task-seed: research", "summary": "Answer to T053. Build a model-free seed in a new `hamstercule/seed.py`. The hub computes it when it issues a `do` task, at the same point where it picks lessons (`board.issue`). It goes into the prompt as a short \"Where to start\" section of about 1 KB. The seed names up to 5 files. For each file it ", "node": "claude-laptop-3dcff640"}
+{"t": 1796145705, "event": "task_completed", "task": "T053", "by": "claude-laptop-3dcff640"}
+{"t": 1796145705, "event": "lesson", "id": "K039", "what": "lesson", "title": "ham compute run ships only the task's own files/ folder from the workspace", "summary": "Copy any board records, state.json or other workspace data a job needs into .hamstercule/board/<id>/files/ first, and do not name a folder there logs/.", "node": "claude-laptop-3dcff640"}
+{"t": 1796145705, "event": "lesson", "id": "K040", "what": "lesson", "title": "A compute job's outputs come back under compute-out/<job>/ in the worktree root", "summary": "Move what --output brings back into your files/ folder and delete compute-out/<job>/ before hand-in.", "node": "claude-laptop-3dcff640"}
+{"t": 1796145705, "event": "task_posted", "task": "T055", "by": "hub", "approved": true}
+{"t": 1796145705, "event": "task_open", "task": "T055.do", "cap": "plan"}
+{"t": 1796145705, "event": "leased", "task": "T055.do", "node": "claude-laptop-3dcff640"}

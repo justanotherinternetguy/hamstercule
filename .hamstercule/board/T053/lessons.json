@@ -1,0 +1,10 @@
+[
+ {"title": "ham compute run ships only the task's own files/ folder from the workspace",
+  "sentence": "Copy any board records, state.json or other workspace data a job needs into .hamstercule/board/<id>/files/ first, and do not name a folder there logs/.",
+  "content": "node.py drops every .hamstercule/ path from a job's tar except the task's own files/ folder, and .hamstercule/.gitignore ignores logs/, local/ and wt/, so those never reach the cluster either. A script that reads .hamstercule/board/*.json on the cluster silently finds nothing.",
+  "pitfall": true},
+ {"title": "A compute job's outputs come back under compute-out/<job>/ in the worktree root",
+  "sentence": "Move what --output brings back into your files/ folder and delete compute-out/<job>/ before hand-in.",
+  "content": "compute-out/ is outside the workspace, so a leftover job folder counts as a change to the project's files, which a research task must not make.",
+  "pitfall": true}
+]

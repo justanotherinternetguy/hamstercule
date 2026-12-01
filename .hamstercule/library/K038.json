@@ -1,0 +1,28 @@
+{
+ "id": "K038",
+ "kind": "finding",
+ "title": "Loop 1 task-seed: research",
+ "summary": "Answer to T053. Build a model-free seed in a new `hamstercule/seed.py`. The hub computes it when it issues a `do` task, at the same point where it picks lessons (`board.issue`). It goes into the prompt as a short \"Where to start\" section of about 1 KB. The seed names up to 5 files. For each file it gives the reason it was chosen and up to 3 `def`s with line numbers. It also gives one line for each earlier task that changed those files, taken from that task's \"Worth knowing\". The files are ranked by reciprocal-rank fusion of three lists: 1. files and identifiers the task text names; 2. BM25 of",
+ "tags": [
+  "answer"
+ ],
+ "links": [
+  "T053"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796145705,
+ "status": "open",
+ "chars": 24431,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T053.do",
+  "commit": "c5798a0911192b58f69a9871456dafe53b4f94f1"
+ },
+ "attachments": []
+}
