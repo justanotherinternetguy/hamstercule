@@ -561,3 +561,6 @@
 {"t": 1796138956, "event": "leased", "task": "T029.do", "node": "codex-laptop-7104f128"}
 {"t": 1796138956, "event": "agent_activity", "task": "T020.do", "node": "agy-laptop-d7271a4f", "calls": 9, "recent": ["read_file", "run_command: git grep -n \"compute_text\\|must_block\\|lessons_text\\|render\\.closing\\|problem_rules\\|p…", "read_file", "read_file", "read_file", "read_file"]}
 {"t": 1796138961, "event": "compute_done", "job": "J33146e317e3c", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796138968, "event": "compute_done", "job": "J11c83c7e1cb1", "executor": "pve1-gpu", "exit": 0}
+{"t": 1796138969, "event": "checked", "task": "T028", "name": "tests", "ok": true, "seconds": 38.0}
+{"t": 1796138969, "event": "task_completed", "task": "T028", "by": "codex-laptop-7104f128", "commit": "692bcf7e63abd855cb9d688a15d42410930f939e"}
