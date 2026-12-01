@@ -3,5 +3,7 @@
  "remote": "ham-code",
  "members": {},
  "serves_code": true,
- "url": "https://pve1-cpu.tailcddb3e.ts.net:9443"
+ "url": "https://pve1-cpu.tailcddb3e.ts.net:9443",
+ "mirror": "github",
+ "upstream": "main"
 }
