@@ -148,10 +148,83 @@ def overlaps(a, b) -> bool:
 
 
 def busy_scopes(ws, st, but=None) -> list:
-    """The scopes of the changes still in flight: taken, being checked, waiting for review or to land."""
+    """The scopes of the changes still in flight: taken, being checked, waiting for review or to land. Each one is
+    what it blocks now (`blocking`): a folder or glob it named narrows to the files it has changed under it."""
     live = {r.get("item") for r in st["tasks"].values() if r.get("state") == "leased" and r.get("item")}
     live |= {i for i, x in st["items"].items() if x["state"] in ("checking", "review", "integrating")}
-    return [s for i in live - {but} for s in [(descriptor(ws, i) or {}).get("scope") or []] if s]
+    beats = ws.read_json(ws.p("local", "live.json"), {})
+    return [s for i in sorted(live - {but}) for s in [blocking(ws, st, i, beats)[0]] if s]
+
+
+BEAT_FILES = 200        # the most changed files a node's beat carries (Node.scan); a full list may be cut short
+
+_FOLDER: dict = {}      # (root, path) -> (until, is it a folder): a scope entry's kind, looked up once a minute
+
+
+def wide(ws, p) -> bool:
+    """Does a scope entry stand for many files: a glob, or a folder of the hub's checkout or of ham/main? Anything
+    else, a file or a path not made yet, is taken as the one file it names."""
+    if any(c in p for c in "*?["):
+        return True
+    if (ws.root / p).is_dir():
+        return True
+    key, now = (str(ws.root), p), time.time()
+    hit = _FOLDER.get(key)
+    if hit is None or hit[0] < now:
+        rc, out, _ = git_rc(ws.root, "cat-file", "-t", f"{MAIN}:{p}", timeout=30)
+        hit = _FOLDER[key] = (now + 60, rc == 0 and out.strip() == "tree")
+        if len(_FOLDER) > 4096:
+            _FOLDER.pop(next(iter(_FOLDER)))
+    return hit[1]
+
+
+_SUBMITTED: dict = {}   # (base, sub) -> the files a handed-in change changes
+
+
+def blocking(ws, st, item_id, beats=None) -> tuple[list, int | None]:
+    """What a change in flight keeps other tasks off now, and whether that is narrowed: (paths, None) for its scope
+    as declared, (paths, n) when it is narrowed to the n files it has changed. Only a task that declared a scope
+    blocks anything. One that is being checked, waits for review or to land blocks the files its handed-in commit
+    changes, plus the file entries it declared. One an agent holds blocks its file entries as declared, and each
+    folder or glob entry only through the files its node's last beat (`beats`, the hub's live.json) says it has
+    changed under it; until the node has said so, or when its list may be cut short, the whole entry, as declared."""
+    scope = (descriptor(ws, item_id) or {}).get("scope") or []
+    if not scope:
+        return [], None
+    item = st["items"].get(item_id) or {}
+    if item.get("state") in ("checking", "review", "integrating"):
+        if not (item.get("base") and item.get("sub")):
+            return scope, None
+        key = (item["base"], item["sub"])
+        if key not in _SUBMITTED:
+            _SUBMITTED[key] = changed(ws.root, *key)
+            if len(_SUBMITTED) > 4096:
+                _SUBMITTED.pop(next(iter(_SUBMITTED)))
+        files = _SUBMITTED[key]
+        return [p for p in scope if not wide(ws, p)] + [f for f in files if f not in scope], len(files)
+    many = [p for p in scope if wide(ws, p)]
+    if not many:
+        return scope, None
+    beats = ws.read_json(ws.p("local", "live.json"), {}) if beats is None else beats
+    held = [(tid, r) for tid, r in sorted(st["tasks"].items()) if r.get("item") == item_id and r.get("state") == "leased"]
+    beat = beats.get(held[0][0]) or {} if held else {}
+    files = beat.get("files")
+    if not held or beat.get("lease") != held[0][1].get("lease") or not beat.get("reported") \
+            or not isinstance(files, list) or len(files) >= BEAT_FILES:
+        return scope, None
+    under = within(many, files)
+    return [p for p in scope if p not in many] + [f for f in under if f not in scope], len(under)
+
+
+def blocking_text(ws, st, item_id, beats=None) -> str:
+    """`blocking` in a few words, for the board's table and `ham task show`."""
+    paths, n = blocking(ws, st, item_id, beats)
+    if not paths and n is None:
+        return ""
+    if n is None:
+        return "blocks its scope as declared"
+    return f"blocks {len(paths)} path(s): scope narrowed to {n} changed file(s)" + \
+        (f" ({', '.join(paths[:6])}{', …' if len(paths) > 6 else ''})" if paths else "")
 
 
 def changed(root, a, b) -> list:
@@ -2277,9 +2350,12 @@ def rows(ws, st) -> list:
     holders = {r.get("item"): r["node"] for r in st["tasks"].values() if r["state"] == "leased"}
     resting = {r.get("item"): r["not_before"] for r in st["tasks"].values()     # its lease ran out a moment ago
                if r["state"] == "open" and r.get("not_before", 0) > time.time()}
+    beats = ws.read_json(ws.p("local", "live.json"), {})       # the hub's alone: elsewhere a scope shows as declared
     for item_id in sorted(st["items"]):
         item, d = st["items"][item_id], descriptor(ws, item_id) or {}
         holder = holders.get(item_id)
+        blocks = blocking_text(ws, st, item_id, beats) \
+            if holder or item["state"] in ("checking", "review", "integrating") else ""
         waits = [current(st, x) for x in d.get("deps", []) if st["items"].get(current(st, x), {}).get("state")
                  != "completed" and x not in item.get("waived", [])]
         state = item["state"]
@@ -2310,7 +2386,8 @@ def rows(ws, st) -> list:
                                                    "handed out again from " + time.strftime(
                                                        "%H:%M:%S", time.localtime(resting[item_id]))
                                                    if item_id in resting else "",
-                                                   "conflicts with " + ", ".join(clash) if clash else "") if f)})
+                                                   "conflicts with " + ", ".join(clash) if clash else "",
+                                                   blocks) if f)})
     return out
 
 

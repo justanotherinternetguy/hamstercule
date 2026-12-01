@@ -878,7 +878,8 @@ class Hub:
 
     def clashes(self, turn, rec) -> bool:
         """Would this change touch what another change still in flight touches? Then it waits for that one to land,
-        instead of being made on top of something about to move under it. Only tasks that say their scope count."""
+        instead of being made on top of something about to move under it. Only tasks that say their scope count, and
+        a folder in another's scope only through the files that one has changed under it (board.blocking)."""
         if rec.get("role") != "worker" or not rec.get("item"):
             return False
         mine = (board.descriptor(self.ws, rec["item"]) or {}).get("scope")
@@ -1374,9 +1375,9 @@ class Hub:
 
     def on_beat(self, turn, node, body, now):
         """A holder says it is still at work, optionally with a line on where it is, the files its agent has
-        changed so far and a digest of that work (`progress`), whose last change `expire` goes by. A beat without
-        a digest, from a node older than that, leaves the lease to the clock alone. Unpublished, so a beat costs
-        no commit, unless it finds two agents changing one file or carries a summary of what the agent did since
+        changed so far (the latest list is kept for the lease, and narrows what its scope blocks) and a digest of
+        that work (`progress`), whose last change `expire` goes by. A beat without a digest, from a node older
+        than that, leaves the lease to the clock alone. Unpublished, so a beat costs no commit, unless it finds two agents changing one file or carries a summary of what the agent did since
         the last one (`activity`), which goes on the event log, at most `drive.activity_events` times a lease. The
         final measure of an agent run (`activity.measure` with `ended`) goes on it as `agent_measure` whatever the
         cap, once for each run id of the lease."""
@@ -1395,6 +1396,9 @@ class Hub:
         live[body["task"]] = {"lease": rec["lease"], "until": until, "t": now, "node": node,
                               "note": str(body.get("note") or old.get("note") or "")[:500],
                               "files": board.norm_scope([f for f in files if isinstance(f, str)][:200], cap=200),
+                              # the node has looked at the worktree: from now on its list narrows the task's
+                              # folder scopes (board.blocking); until then they block as declared
+                              "reported": isinstance(body.get("files"), list) or bool(old.get("reported")),
                               "told": old.get("told", {}), "activity": old.get("activity", 0),
                               "measured": old.get("measured", [])}
         if digest:

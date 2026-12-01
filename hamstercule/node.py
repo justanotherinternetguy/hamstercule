@@ -1401,7 +1401,8 @@ class Node:
             if said is None:
                 said = " ".join(self.progress_file(t).decode(errors="replace").split())[:300]
             files, digest = self.scan(t, lease)
-            body = {"task": t, "lease": lease["lease"], "note": said, "files": files,
+            # The files only once the worktree was looked at: an empty list would free the task's folder scopes
+            body = {"task": t, "lease": lease["lease"], "note": said, **({"files": files} if digest else {}),
                     **({"load": os.getloadavg()[0]} if hasattr(os, "getloadavg") else {}),
                     "code": self.code_report(), "draining": self.draining}
             if digest:
