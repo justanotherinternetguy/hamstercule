@@ -1,0 +1,21 @@
+[
+ {
+  "title": "The evidence pack's 0.33 hunk coverage is in-sample; tasks after its design give 0.10",
+  "sentence": "Score a seed or pack change on tasks that landed after the study that designed it (replay a HEAD clone, post_t089 slice), not only on the > T072 slice it was tuned on.",
+  "content": "T117: at 53bc0b3, `seed replay --pack 6000` gives 0.329 pooled hunk coverage on held-out tasks > T072, exactly T099's number. At 85058f3 the 7 tasks after T089 give 0.097 (14/144), while function hit@3 still holds (6/7). Files: T117 files/out/head_6000.json.",
+  "pitfall": true
+ },
+ {
+  "title": "Most hunks the pack misses are short functions of files the seed already chose",
+  "sentence": "To raise pack coverage, change which functions in the seeded files are picked rather than adding files, callers or bytes.",
+  "content": "At 6000 B, 29% of held-out hunks and 39% of fresh hunks lie in functions of 80 lines or fewer in the seed's own 5 files that the pack never reached. Only 1% and 12% lie in files outside the seed. Going from 6000 to 9000 B adds 6 of 255 held-out hunks. Files: T117 files/diag_hunks.py and out/diag_hunks.json.",
+  "pitfall": false
+ },
+ {
+  "title": "ham compute run's default compute-out/ already holds tracked files",
+  "sentence": "After copying a job's results out of compute-out/<job>/, delete only that job's folder, never all of compute-out/.",
+  "content": "The worktree tracks compute-out/J0aa738d7a21d/probe.log and compute-out/Jf63de1400ddb/probe.log. `rm -rf compute-out` deletes project files, which the hand-in check forbids; `git checkout -- compute-out/` restores them.",
+  "pitfall": true,
+  "amends": "K043"
+ }
+]

@@ -1,0 +1,253 @@
+[   0.5s] clones {'r_base': '53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064', 'r_head': '85058f3f462bbd656ec8aea9e561eab66c604bf6'}
+[   0.5s] replays started: base_0, base_4500, base_6000, base_9000, old_base_0, head_0, head_4500, head_6000, head_9000, old_head_0
+[  15.3s] identity base: {"tasks": 53, "with_gold": 52, "landed_lists_equal": true, "same_text": 53, "same_seed_minus_order": 53, "max_bytes": 1485, "over_1500": 0, "pack_key": 0, "pack_header": 0, "differ": []}
+[  25.2s] choose: {"tasks_as_titles": 53, "off": {"no cfg": {"same_dict": 53, "same_text": 53, "pack_key": 0}, "cfg {}": {"same_dict": 53, "same_text": 53, "pack_key": 0}, "board {}": {"same_dict": 53, "same_text": 53, "pack_key": 0}, "seed_pack 0": {"same_dict": 53, "same_text": 53, "pack_key": 0}, "seed_pack False": {"same_dict": 53, "same_text": 53, "pack_key": 0}, "seed_pack '0'": {"same_dict": 53, "same_text": 53, "pack_key": 0}}, "on_6000": {"n": 53, "pack": 53, "prefix_same": 53, "pack_bytes_max": 6000, "over_budget": 0, "header_once": 53}}
+[  31.7s] packs 4500: tasks 53, entries {'body': 141, 'signature': 282, 'test': 103}, exact 423/423, max 4500, over 0, reads answered 2/37 hit 14
+[  36.3s] packs 6000: tasks 53, entries {'body': 174, 'signature': 270, 'test': 103}, exact 444/444, max 6000, over 0, reads answered 2/37 hit 11
+[  41.0s] packs 9000: tasks 53, entries {'body': 244, 'signature': 337, 'test': 103}, exact 581/581, max 9000, over 0, reads answered 6/37 hit 16
+[  48.8s] identity head: {"tasks": 60, "with_gold": 59, "landed_lists_equal": true, "same_text": 60, "same_seed_minus_order": 60, "max_bytes": 1485, "over_1500": 0, "pack_key": 0, "pack_header": 0, "differ": []}
+[  48.8s] replays done: {'base_0': 0, 'base_4500': 0, 'base_6000': 0, 'base_9000': 0, 'old_base_0': 0, 'head_0': 0, 'head_4500': 0, 'head_6000': 0, 'head_9000': 0, 'old_head_0': 0}
+
+## criteria
+{
+ "2_held_out_n": 13,
+ "2_held_out_coverage": 0.329,
+ "2_held_out_mean_bytes": 5978.7,
+ "2_held_out_max_bytes": 6000,
+ "2_held_out_hit1": 8,
+ "2_all_max_bytes": 6000,
+ "3_entries_checked": 444,
+ "3_ast_mismatches": 0,
+ "3_packs_over_6000": 0,
+ "4_tasks": 53,
+ "4_same_text": 53,
+ "4_max_text_bytes": 1485,
+ "4_replay_plain_matches_old": true,
+ "2_pass": true,
+ "3_pass": true,
+ "4_pass": true
+}
+
+## replay without --pack, old code vs new (all rows, pack fields aside)
+{"base_0": true, "base_4500": true, "base_6000": true, "base_9000": true, "head_0": true, "head_4500": true, "head_6000": true, "head_9000": true}
+
+## plain replay metrics
+{
+ "base_0": {
+  "n": 52,
+  "fused": {
+   "R@5": 0.761,
+   "hit@5": 0.981,
+   "P@5": 0.423,
+   "MRR": 0.823
+  },
+  "named": {
+   "R@5": 0.587,
+   "hit@5": 0.769,
+   "P@5": 0.308,
+   "MRR": 0.663
+  },
+  "max_text_bytes": 1485
+ },
+ "base_4500": {
+  "n": 52,
+  "fused": {
+   "R@5": 0.761,
+   "hit@5": 0.981,
+   "P@5": 0.423,
+   "MRR": 0.823
+  },
+  "named": {
+   "R@5": 0.587,
+   "hit@5": 0.769,
+   "P@5": 0.308,
+   "MRR": 0.663
+  },
+  "max_text_bytes": 1485
+ },
+ "base_6000": {
+  "n": 52,
+  "fused": {
+   "R@5": 0.761,
+   "hit@5": 0.981,
+   "P@5": 0.423,
+   "MRR": 0.823
+  },
+  "named": {
+   "R@5": 0.587,
+   "hit@5": 0.769,
+   "P@5": 0.308,
+   "MRR": 0.663
+  },
+  "max_text_bytes": 1485
+ },
+ "base_9000": {
+  "n": 52,
+  "fused": {
+   "R@5": 0.761,
+   "hit@5": 0.981,
+   "P@5": 0.423,
+   "MRR": 0.823
+  },
+  "named": {
+   "R@5": 0.587,
+   "hit@5": 0.769,
+   "P@5": 0.308,
+   "MRR": 0.663
+  },
+  "max_text_bytes": 1485
+ },
+ "old_base_0": {
+  "n": 52,
+  "fused": {
+   "R@5": 0.761,
+   "hit@5": 0.981,
+   "P@5": 0.423,
+   "MRR": 0.823
+  },
+  "named": {
+   "R@5": 0.587,
+   "hit@5": 0.769,
+   "P@5": 0.308,
+   "MRR": 0.663
+  },
+  "max_text_bytes": 1485
+ },
+ "head_0": {
+  "n": 59,
+  "fused": {
+   "R@5": 0.775,
+   "hit@5": 0.983,
+   "P@5": 0.431,
+   "MRR": 0.836
+  },
+  "named": {
+   "R@5": 0.61,
+   "hit@5": 0.797,
+   "P@5": 0.322,
+   "MRR": 0.686
+  },
+  "max_text_bytes": 1485
+ },
+ "head_4500": {
+  "n": 59,
+  "fused": {
+   "R@5": 0.775,
+   "hit@5": 0.983,
+   "P@5": 0.431,
+   "MRR": 0.836
+  },
+  "named": {
+   "R@5": 0.61,
+   "hit@5": 0.797,
+   "P@5": 0.322,
+   "MRR": 0.686
+  },
+  "max_text_bytes": 1485
+ },
+ "head_6000": {
+  "n": 59,
+  "fused": {
+   "R@5": 0.775,
+   "hit@5": 0.983,
+   "P@5": 0.431,
+   "MRR": 0.836
+  },
+  "named": {
+   "R@5": 0.61,
+   "hit@5": 0.797,
+   "P@5": 0.322,
+   "MRR": 0.686
+  },
+  "max_text_bytes": 1485
+ },
+ "head_9000": {
+  "n": 59,
+  "fused": {
+   "R@5": 0.775,
+   "hit@5": 0.983,
+   "P@5": 0.431,
+   "MRR": 0.836
+  },
+  "named": {
+   "R@5": 0.61,
+   "hit@5": 0.797,
+   "P@5": 0.322,
+   "MRR": 0.686
+  },
+  "max_text_bytes": 1485
+ },
+ "old_head_0": {
+  "n": 59,
+  "fused": {
+   "R@5": 0.775,
+   "hit@5": 0.983,
+   "P@5": 0.431,
+   "MRR": 0.836
+  },
+  "named": {
+   "R@5": 0.61,
+   "hit@5": 0.797,
+   "P@5": 0.322,
+   "MRR": 0.686
+  },
+  "max_text_bytes": 1485
+ }
+}
+
+## replay rows matching the in-process pack (bytes and covered hunks)
+{"4500": [52, 52], "6000": [52, 52], "9000": [52, 52]}
+
+## budget table (coverage per 1000 B = pooled coverage / (mean pack bytes / 1000))
+| replay | budget B | slice | n | hunks covered | pooled coverage | coverage per 1000 B | mean B | max B | func hit@1 | func hit@3 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| base_4500 | 4500 | all | 52 | 116/841 | 0.138 | 0.0309 | 4472 | 4500 | 25/52 | 36/52 |
+| base_4500 | 4500 | held_out | 13 | 65/255 | 0.255 | 0.0571 | 4466 | 4500 | 8/13 | 12/13 |
+| base_4500 | 4500 | post_t089 | 0 | | | | | | | |
+| base_6000 | 6000 | all | 52 | 159/841 | 0.189 | 0.0316 | 5973 | 6000 | 25/52 | 36/52 |
+| base_6000 | 6000 | held_out | 13 | 84/255 | 0.329 | 0.0550 | 5979 | 6000 | 8/13 | 12/13 |
+| base_6000 | 6000 | post_t089 | 0 | | | | | | | |
+| base_9000 | 9000 | all | 52 | 186/841 | 0.221 | 0.0246 | 8969 | 9000 | 25/52 | 36/52 |
+| base_9000 | 9000 | held_out | 13 | 90/255 | 0.353 | 0.0394 | 8967 | 8988 | 8/13 | 12/13 |
+| base_9000 | 9000 | post_t089 | 0 | | | | | | | |
+| head_4500 | 4500 | all | 59 | 130/985 | 0.132 | 0.0295 | 4472 | 4500 | 29/59 | 42/59 |
+| head_4500 | 4500 | held_out | 20 | 79/399 | 0.198 | 0.0443 | 4471 | 4500 | 12/20 | 18/20 |
+| head_4500 | 4500 | post_t089 | 7 | 14/144 | 0.097 | 0.0217 | 4480 | 4500 | 4/7 | 6/7 |
+| head_6000 | 6000 | all | 59 | 173/985 | 0.176 | 0.0295 | 5973 | 6000 | 29/59 | 42/59 |
+| head_6000 | 6000 | held_out | 20 | 98/399 | 0.246 | 0.0412 | 5977 | 6000 | 12/20 | 18/20 |
+| head_6000 | 6000 | post_t089 | 7 | 14/144 | 0.097 | 0.0162 | 5974 | 5996 | 4/7 | 6/7 |
+| head_9000 | 9000 | all | 59 | 207/985 | 0.210 | 0.0234 | 8971 | 9000 | 29/59 | 42/59 |
+| head_9000 | 9000 | held_out | 20 | 111/399 | 0.278 | 0.0310 | 8974 | 9000 | 12/20 | 18/20 |
+| head_9000 | 9000 | post_t089 | 7 | 21/144 | 0.146 | 0.0162 | 8989 | 9000 | 4/7 | 6/7 |
+
+## per task
+| replay | task | covered | coverage | bytes | hit@1 | hit@3 | body/sig/test | top functions |
+|---|---|---|---|---|---|---|---|---|
+| base_6000 | T074 | 6/10 | 0.6 | 5999 | 1 | 1 | 4/1/2 | hamstercule/stream.py:replay; hamstercule/stream.py:main; tests/run.py:main |
+| base_6000 | T077 | 4/17 | 0.235 | 5986 | 0 | 1 | 3/1/1 | hamstercule/hub.py:measure; hamstercule/metrics.py:agents.totals; hamstercule/metrics.py:agent_lines |
+| base_6000 | T078 | 1/6 | 0.167 | 5983 | 0 | 1 | 3/2/1 | tests/test_stream.py:program; hamstercule/metrics.py:agent_lines; hamstercule/hub.py:init |
+| base_6000 | T075 | 12/36 | 0.333 | 5943 | 1 | 1 | 5/1/2 | hamstercule/stream.py:_scan; hamstercule/stream.py:_commands; hamstercule/stream.py:_stage |
+| base_6000 | T076 | 8/22 | 0.364 | 5990 | 0 | 1 | 4/3/1 | hamstercule/stream.py:_commands; hamstercule/stream.py:_program; hamstercule/stream.py:shell_kinds |
+| base_6000 | T081 | 11/25 | 0.44 | 5996 | 0 | 1 | 4/2/2 | hamstercule/selfupdate.py:trial; hamstercule/selfupdate.py:switch; hamstercule/selfupdate.py:exec_again |
+| base_6000 | T082 | 6/24 | 0.25 | 6000 | 1 | 1 | 3/5/3 | hamstercule/httpd.py:make_handler.Handler.do_GET; hamstercule/selfupdate.py:Follow.bundle_path; hamstercule/hub.py:Hub.on_register |
+| base_6000 | T087 | 8/29 | 0.276 | 5976 | 1 | 1 | 4/5/2 | hamstercule/codemap.py:build; hamstercule/hub.py:Hub.cfg; hamstercule/codemap.py:_parse_python |
+| base_6000 | T088 | 7/14 | 0.5 | 5931 | 1 | 1 | 5/3/3 | hamstercule/seed.py:rank; hamstercule/seed.py:rrf; tests/test_seed.py:Seed.test_replay |
+| base_6000 | T089 | 6/15 | 0.4 | 5992 | 1 | 1 | 1/5/4 | hamstercule/board.py:issue; hamstercule/instructions.py:write; hamstercule/metrics.py:arms_of |
+| base_6000 | T083 | 11/34 | 0.324 | 5952 | 1 | 1 | 3/2/1 | hamstercule/cli.py:cmd_agent; hamstercule/node.py:Node.serve; hamstercule/cli.py:cmd_executor |
+| base_6000 | T085 | 1/14 | 0.071 | 5980 | 0 | 0 | 6/4/2 | hamstercule/hub.py:Hub.record_code; hamstercule/hub.py:Hub.node_codes; hamstercule/selfupdate.py:Keep.commit |
+| base_6000 | T084 | 3/9 | 0.333 | 5995 | 1 | 1 | 3/7/3 | hamstercule/node.py:Node.prepare; hamstercule/board.py:prompt; hamstercule/render.py:prompt |
+| head_6000 | T105 | 0/9 | 0.0 | 5991 | 0 | 0 | 6/3/1 | hamstercule/selfupdate.py:git_common; hamstercule/selfupdate.py:Keep.report; hamstercule/hub.py:Hub.code_gate |
+| head_6000 | T095 | 0/10 | 0.0 | 5949 | 1 | 1 | 3/6/3 | hamstercule/drive.py:run_task; hamstercule/hub.py:Events.tail; tests/test_stream.py:Running.test_resuming_asks_each_program_in_its_own_terms |
+| head_6000 | T114 | 2/9 | 0.222 | 5996 | 1 | 1 | 5/7/2 | hamstercule/board.py:busy_scopes; hamstercule/board.py:overlaps; hamstercule/board.py:conflicts |
+| head_6000 | T092 | 1/54 | 0.019 | 5981 | 0 | 1 | 3/2/3 | hamstercule/engine.py:slots; hamstercule/hubs.py:new; hamstercule/executor.py:Executor.serve |
+| head_6000 | T101 | 0/14 | 0.0 | 5988 | 0 | 1 | 2/3/2 | hamstercule/cli.py:cmd_hub; hamstercule/cli.py:cmd_join; hamstercule/cli.py:main |
+| head_6000 | T109 | 5/32 | 0.156 | 5951 | 1 | 1 | 5/4/1 | hamstercule/metrics.py:ab_block; hamstercule/metrics.py:side; hamstercule/metrics.py:permutation_p |
+| head_6000 | T113 | 6/16 | 0.375 | 5963 | 1 | 1 | 5/0/1 | hamstercule/seed.py:text; hamstercule/seed.py:rank; hamstercule/hub.py:Hub.notes |
+
+## r_base packs at 4500: tasks 53, entries {'body': 141, 'signature': 282, 'test': 103}, AST-exact 423/423, mismatches [], max bytes 4500, over [], where-section unchanged 53/53, hunks 841 (in chosen files 667, covered 116), T099 read units answered 2/37 (any line 14) {'T057': {'n': 4, 'answered': 0, 'hit': 0}, 'T061': {'n': 5, 'answered': 0, 'hit': 1}, 'T060': {'n': 8, 'answered': 0, 'hit': 3}, 'T074': {'n': 11, 'answered': 2, 'hit': 6}, 'T077': {'n': 5, 'answered': 0, 'hit': 3}, 'T084': {'n': 4, 'answered': 0, 'hit': 1}}
+
+## r_base packs at 6000: tasks 53, entries {'body': 174, 'signature': 270, 'test': 103}, AST-exact 444/444, mismatches [], max bytes 6000, over [], where-section unchanged 53/53, hunks 841 (in chosen files 667, covered 159), T099 read units answered 2/37 (any line 11) {'T057': {'n': 4, 'answered': 0, 'hit': 0}, 'T061': {'n': 5, 'answered': 0, 'hit': 1}, 'T060': {'n': 8, 'answered': 0, 'hit': 3}, 'T074': {'n': 11, 'answered': 2, 'hit': 2}, 'T077': {'n': 5, 'answered': 0, 'hit': 4}, 'T084': {'n': 4, 'answered': 0, 'hit': 1}}
+
+## r_base packs at 9000: tasks 53, entries {'body': 244, 'signature': 337, 'test': 103}, AST-exact 581/581, mismatches [], max bytes 9000, over [], where-section unchanged 53/53, hunks 841 (in chosen files 667, covered 186), T099 read units answered 6/37 (any line 16) {'T057': {'n': 4, 'answered': 0, 'hit': 0}, 'T061': {'n': 5, 'answered': 1, 'hit': 1}, 'T060': {'n': 8, 'answered': 0, 'hit': 3}, 'T074': {'n': 11, 'answered': 4, 'hit': 6}, 'T077': {'n': 5, 'answered': 1, 'hit': 5}, 'T084': {'n': 4, 'answered': 0, 'hit': 1}}
+
+errors: 0; total 49s

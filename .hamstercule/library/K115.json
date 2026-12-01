@@ -1,0 +1,28 @@
+{
+ "id": "K115",
+ "kind": "finding",
+ "title": "Loop 3 evidence-pack: test",
+ "summary": "Answer to T117. **What ran.** No project code was changed. Two jobs ran on the cluster, and nothing ran on this machine. - **Job `Jece45775b05e`: the blueprint's test, run as one job.** - Machine: pve2-cpu, 20 cores, Python 3.12.3, git 2.43.0. - Command: `ham compute run --heavy --ram 12 --output .hamstercule/board/T117/files/out -- sh .hamstercule/board/T117/files/job.sh`. - Code: the worktree at **85058f3**, where T113 landed. - `job.sh` runs `python3 tests/run.py -j 16`, then `files/verify_pack.py`, with `PYTHONPATH=$PWD` (K114). - `verify_pack.py` clones a `git bundle` of HEAD twice: `r_ba",
+ "tags": [
+  "answer"
+ ],
+ "links": [
+  "T117"
+ ],
+ "by": "CrippledJevil-fe6bf337",
+ "owner": "drewshulman63@gmail.com",
+ "t": 1796159169,
+ "status": "open",
+ "chars": 11559,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "CrippledJevil-fe6bf337",
+  "owner": "drewshulman63@gmail.com",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T117.do",
+  "commit": "f020c0d458d1f83c8bd4bb6d196b47a77b35ad8c"
+ },
+ "attachments": []
+}

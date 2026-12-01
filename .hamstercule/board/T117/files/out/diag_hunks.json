@@ -1,0 +1,203 @@
+{
+ "budget": 6000,
+ "held_out_53bc0b3": {
+  "hunks": 255,
+  "classes": {
+   "covered": [
+    84,
+    0.329
+   ],
+   "function <= 80 lines, not packed": [
+    74,
+    0.29
+   ],
+   "module level": [
+    39,
+    0.153
+   ],
+   "function given signature only": [
+    38,
+    0.149
+   ],
+   "class body": [
+    10,
+    0.039
+   ],
+   "function > 80 lines, not packed": [
+    7,
+    0.027
+   ],
+   "file not in seed": [
+    3,
+    0.012
+   ]
+  },
+  "tasks": {
+   "T074": {
+    "module level": 2,
+    "class body": 1,
+    "function <= 80 lines, not packed": 1,
+    "covered": 6
+   },
+   "T077": {
+    "module level": 2,
+    "function <= 80 lines, not packed": 10,
+    "covered": 4,
+    "function > 80 lines, not packed": 1
+   },
+   "T078": {
+    "module level": 3,
+    "function > 80 lines, not packed": 2,
+    "covered": 1
+   },
+   "T075": {
+    "module level": 5,
+    "covered": 12,
+    "function given signature only": 6,
+    "function <= 80 lines, not packed": 11,
+    "class body": 2
+   },
+   "T076": {
+    "module level": 4,
+    "function given signature only": 2,
+    "covered": 8,
+    "function <= 80 lines, not packed": 5,
+    "class body": 3
+   },
+   "T081": {
+    "module level": 4,
+    "function <= 80 lines, not packed": 10,
+    "covered": 11
+   },
+   "T082": {
+    "function <= 80 lines, not packed": 10,
+    "function > 80 lines, not packed": 2,
+    "function given signature only": 3,
+    "module level": 3,
+    "covered": 6
+   },
+   "T087": {
+    "module level": 5,
+    "covered": 8,
+    "function given signature only": 13,
+    "function <= 80 lines, not packed": 3
+   },
+   "T088": {
+    "module level": 3,
+    "covered": 7,
+    "function <= 80 lines, not packed": 2,
+    "function given signature only": 2
+   },
+   "T089": {
+    "covered": 6,
+    "function <= 80 lines, not packed": 3,
+    "function given signature only": 1,
+    "module level": 3,
+    "class body": 1,
+    "file not in seed": 1
+   },
+   "T083": {
+    "covered": 11,
+    "function > 80 lines, not packed": 1,
+    "module level": 2,
+    "class body": 2,
+    "function <= 80 lines, not packed": 13,
+    "function given signature only": 5
+   },
+   "T085": {
+    "function > 80 lines, not packed": 1,
+    "function given signature only": 6,
+    "file not in seed": 2,
+    "function <= 80 lines, not packed": 3,
+    "covered": 1,
+    "module level": 1
+   },
+   "T084": {
+    "module level": 2,
+    "function <= 80 lines, not packed": 3,
+    "covered": 3,
+    "class body": 1
+   }
+  }
+ },
+ "post_t089_head": {
+  "hunks": 144,
+  "classes": {
+   "function <= 80 lines, not packed": [
+    56,
+    0.389
+   ],
+   "function given signature only": [
+    27,
+    0.188
+   ],
+   "module level": [
+    17,
+    0.118
+   ],
+   "file not in seed": [
+    17,
+    0.118
+   ],
+   "covered": [
+    14,
+    0.097
+   ],
+   "function > 80 lines, not packed": [
+    8,
+    0.056
+   ],
+   "class body": [
+    4,
+    0.028
+   ],
+   "function packed whole, hunk runs past it": [
+    1,
+    0.007
+   ]
+  },
+  "tasks": {
+   "T105": {
+    "module level": 1,
+    "function <= 80 lines, not packed": 6,
+    "function given signature only": 2
+   },
+   "T095": {
+    "function given signature only": 7,
+    "function <= 80 lines, not packed": 2,
+    "module level": 1
+   },
+   "T114": {
+    "covered": 2,
+    "function given signature only": 6,
+    "function <= 80 lines, not packed": 1
+   },
+   "T092": {
+    "covered": 1,
+    "class body": 2,
+    "file not in seed": 14,
+    "module level": 3,
+    "function <= 80 lines, not packed": 34
+   },
+   "T101": {
+    "module level": 2,
+    "function <= 80 lines, not packed": 1,
+    "function > 80 lines, not packed": 8,
+    "file not in seed": 3
+   },
+   "T109": {
+    "module level": 7,
+    "function given signature only": 12,
+    "covered": 5,
+    "function packed whole, hunk runs past it": 1,
+    "function <= 80 lines, not packed": 5,
+    "class body": 2
+   },
+   "T113": {
+    "module level": 3,
+    "covered": 6,
+    "function <= 80 lines, not packed": 7
+   }
+  }
+ }
+}
