@@ -1,0 +1,21 @@
+A board worker's prompt is about 11.5 KB, and the task itself is about 1.5 KB of it. Sizes in `.hamstercule/prompts/T017.do.md` on the hub: "Rules for every agent" 2.1 KB, "What to do" 1.6 KB, "Compute" 1.6 KB, "Lessons from earlier tasks" 1.4 KB, "The task" 1.5 KB, "Must / Must not" 1.0 KB, the opening 0.8 KB, the rest small. Every agent reads all of it before it starts, and agents on this run spend most of a task's first minutes reading. Make the prompt carry only what applies to the task in front of the agent: aim at half the size or less.
+
+Where it is built:
+- `board.prompt` in hamstercule/board.py (`def prompt(ws, st, t, errors)`)
+- the templates in hamstercule/prompts/: board_frame.md, board_do.md, board_research.md, _frame.md
+- `render.closing`, `render.compute_text` and `render.problem_rules` in hamstercule/render.py
+
+How to cut is your call. Some places to start:
+- Say each rule once. The frame, the closing and "Must / Must not" repeat one another.
+- Shorten the compute section to a short paragraph and `ham compute status`, not the whole machine list.
+- Leave out what does not apply: one line when there is no check, nothing for empty sections.
+- Keep the task text and its thread near the top.
+
+What must stay:
+- every rule the hub enforces in code when a task is handed in
+- the run owner's rule that the agent runs NOTHING on its own machine: every test, script, build and install goes through `ham compute run`
+
+Change the steer, triage, intake and scout prompts only where they share parts with the worker's. Where tests assert on prompt wording, update them to match; add no new tests.
+
+In the report, give the before and after size of three prompts: a `do` task with a check, a `do` task without one, and a `research` task. Run nothing on your own machine (`ham compute run --heavy -- python3 tests/run.py <test>`).
+
