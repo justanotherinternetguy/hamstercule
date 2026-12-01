@@ -58,10 +58,12 @@ Then write `{{out_intake}}`:
   several places or a choice to make, but the way is clear. Hard: the way is unclear, the change reaches code every
   input passes through, or earlier attempts failed. It sets how much effort the agent is asked to spend, and a hard
   task also gets twice the time, so say hard only when it is.
-- `behaviours` lists, one short sentence each, what the result must be seen to do: an input and what should come
-  of it, a command and what it should print. The agent doing it aims at each one, so write only ones
-  that can be checked. Leave it out when the body already says exactly that.
-- Prefer small, clear, independent tasks to big vague ones. Do not invent features nobody asked for, and do not
-  propose rewriting what works.
+- `behaviours` lists, in at most three short sentences, what one sees when it works: a command and what it
+  prints, a page and what it shows. It is what the agent aims at, not a list of tests to write. Leave it out when
+  the body already says it.
+- A task is one piece that works when it lands, sized for one agent's sitting (up to about an hour): clear and
+  independent, but not tiny. Fold a small fix into the task it belongs to. Propose no task whose only purpose is
+  tests, tooling, CI, refactoring or documentation, unless the project's owners asked for it. Do not invent
+  features nobody asked for, and do not propose rewriting what works.
 - Look at what is already on the board first (`{{ham}} task list`) and do not repeat it. When the open tasks there
   already cover what the project most needs, `tasks` may be an empty list.

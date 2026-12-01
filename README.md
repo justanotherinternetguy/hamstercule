@@ -170,11 +170,16 @@ messages. The work itself travels as git commits, and by default to and from the
 repository and serves it at `<hub address>/git/code.git`, with the same key, so a member needs only the hub's
 address and an invite, and no access to the project's GitHub. Each agent can push only to its own
 `ham/sub/<agent>/…` branches. The project's own remote (normally GitHub) is a **mirror** the hub keeps up to date
-(`ham hub init --mirror origin`, the default when there is an `origin`):
+(`ham hub init --mirror origin`, the default when there is an `origin`). A run that started with none, such as
+one made by `ham launch`, gets one with `ham hub mirror <owner/repo> --create`: it makes the repository (private)
+with this machine's `gh` login when it is not there, and `ham hub mirror off` stops publishing. Members' agents
+need no GitHub account: the hub publishes for all of them.
 
-- **Every agent's work on its own branch** there, `ham/agents/<agent>/<task>.<n>`, kept after it lands, each
-  commit authored by the agent and carrying `Ham-Agent:` (its UUID) and `Ham-Owner:` (its person). The hub checks
-  that the UUID a commit names is the key's own.
+- **Each task's work on its own branch** there, `ham/tasks/<task>-<its title>` (`ham/tasks/T012-add-a-login-page`;
+  `.2`, `.3` for later attempts at the same task), kept after it lands, each commit authored by the agent and
+  carrying `Ham-Agent:` (its UUID) and `Ham-Owner:` (its person). The hub checks that the UUID a commit names is
+  the key's own. The workspace (every report, answer, note and the board itself) is on `ham/state`, and everything
+  that landed is on `ham/main`.
 - **A standing pull request** from `ham/main` into the project's branch, opened with `gh` and following `ham/main`
   by itself: you review and merge the agents' work on GitHub. `ham/main` starts on top of the project's own
   history, so it merges.
@@ -199,7 +204,7 @@ needs push access to it, as before.
 | `ham/champion` | the hub | the champion's own tree, as its prover left it |
 | `ham/draft/R###-P#` | the hub | a prover's validated submission, which its verifiers start from. It stays if it was accepted, or if a later prover may build on it (the gate scored its candidate and no checker found it fatally wrong); other drafts go when their round closes. |
 | `ham/sub/<name>/<task>.<n>` | that node | a submission, until the hub has taken it in |
-| `ham/agents/<agent>/<task>.<n>` (mirror only) | the hub | every agent's handed-in work, kept |
+| `ham/tasks/<task>-<title>` (mirror only) | the hub | each task's handed-in work, a branch for each, kept |
 
 What the hub enforces, on top of the rules above:
 
@@ -311,6 +316,13 @@ check. No agent reviews anything: the checks are what protect `ham/main`, so nam
 one. A written answer goes into the library as handed in, a task that failed its check can be taken again at once,
 and a plan.md run works its first milestone alone, then puts every other milestone's tasks on the board together,
 with a single plan.md update at the end.
+
+Tasks are made for shipping. A task is one piece that works when it lands, sized for one agent's sitting, and the
+agents that write tasks (the plan's author, the intake, the triage) are told to write none whose only purpose is
+tests, tooling or setup. The agent doing a task is told to build the thing and run it once: it writes no test
+unless the task asks for one or the change is logic that is easy to get wrong, and it sets up no environment,
+because the run's setup command already ran on its machine when it joined. One quick check, run by the hub on
+every change, is what keeps `ham/main` working.
 
 There is one table of tasks. A round does not keep its own: when a round needs a plan, drafts, verifications or
 an audit, it issues them into the same table the board's tasks are in. So `ham task list` shows a running round
@@ -1054,9 +1066,9 @@ In a shared run everything above except `local/` (and scratch directories) is pu
 
 ## A compute cluster
 
-A hub can send GPU training, GPU evaluations and heavy CPU work to machines that have the hardware: executors.
-The inventory is `cluster.toml` on the hub machine (`.hamstercule/local/cluster.toml`, or
-`~/.config/hamstercule/cluster.toml`):
+Members write code on their own machines; GPU training, GPU evaluations and heavy CPU work go to machines that
+have the hardware: executors. The inventory is `cluster.toml` on the hub machine, in `~/.config/hamstercule/` (for
+every run hosted on that machine) or in a run's `.hamstercule/local/` (for that run):
 
 ```toml
 [hosts.pve2]
@@ -1066,33 +1078,45 @@ mutual_exclude_heavy = true    # never a GPU job and a heavy CPU job on this hos
 
 [executors.pve2-gpu]
 host = "pve2"
-agent = "pve2-gpu-1a2b3c4d"    # the agent id of its key: `ham hub key lab --agent-name pve2-gpu`
+key_sha256 = "…"               # written by `ham cluster keys`
 cpus = 6
 ram_gb = 12
-slots = 1
+slots = 1                      # jobs it runs at once
 data = "/srv/ham-data"         # where the run's linked data (round.link) is on that machine
+note = "Python with torch: /opt/ham-py/bin/python"     # told to every agent, with the hardware
 gpus = [{ name = "RTX 5070", vram_gb = 12, arch = "sm_120", temp_limit_c = 83 }]
 ```
 
-On each executor: `HAM_KEY=<its key> ham executor serve --hub <address>`. Every 15 seconds it tells the hub what
-it sees (free VRAM, GPU use and temperature, load, free RAM, its jobs) and is told which jobs to start and stop.
-A job runs in a scratch directory of its own, as the executor's user (a GPU job sees the GPUs that user sees),
-and its whole process group ends at its time limit, when it is canceled, or when
-the task it was run for loses its lease. Its output streams to the hub, and the files it names come back.
+`ham cluster keys --hub <address>` makes a key for each executor that has none, writes its sha256 into the file
+and prints the line to run on that machine (`deploy/proxmox-cluster-setup.sh executor`, as root: it makes the user
+`ham`, installs task-spooler and starts `ham-executor.service`). The keys belong to the inventory and not to a
+run, so it needs no run to exist, and with the inventory in `~/.config/hamstercule/` every run served at that
+address has the cluster with nothing more to do. `ham cluster doctor`, in a run, says what each executor reports.
 
-Placement: a GPU job needs enough free VRAM, the CUDA architecture it names, a GPU under its temperature limit and
-a free slot. A small one (8 GB or less, not `--heavy`) goes to the smallest card that fits, which keeps the large
-card free; a heavy or large one to the largest. A heavy CPU job goes to the fastest CPU, never to an executor
-marked `hub = true`. Neither a guest nor a physical host is given more RAM than it has, and the queue goes by
-priority: checks and evaluations, verification, training, the rest; within one, the oldest first.
+Jobs are queued in two places, each for what it can see. The hub holds the queue of every member's jobs and
+decides which machine each goes to and when: a GPU job needs enough free VRAM, the CUDA architecture it names, a
+GPU under its temperature limit and a free slot. A small one (8 GB or less, not `--heavy`) goes to the smallest
+card that fits, which keeps the large card free; a heavy or large one to the largest. A heavy CPU job goes to the
+fastest CPU, never to an executor marked `hub = true`, and with `mutual_exclude_heavy` it has its physical host to
+itself: no GPU job and no other heavy CPU job beside it. A CPU job goes to a GPU's guest only when the others are
+taken. Neither a guest nor a physical host is given more RAM than it has, and the queue goes by priority: checks and evaluations, verification, training, the rest; within one, the
+oldest first. On the machine, the job runs through task-spooler (`tsp`) where it is installed, as the user `ham`:
+that machine's own queue, running `slots` jobs at once, so it also waits behind anything put there by hand, and
+`sudo -u ham tsp -l` lists what runs and what waits there.
+
+Every 5 seconds, and the moment a job of its own ends, an executor tells the hub what it sees (free VRAM, GPU use and temperature, load, free RAM, its
+jobs) and is told which jobs to start and stop. A job runs in a scratch directory of its own, as the executor's
+user, and its whole process tree ends at its time limit (counted from when it starts), when it is canceled, or
+when the task it was run for loses its lease. Its output streams to the hub, and the files it names come back.
 
 From a task's worktree, an agent (or you) runs `ham compute run --gpu --vram 6 --output model.pt -- python
-train.py`: the worktree's files (tracked and untracked, not what git ignores) go up, the output streams back, and
-`model.pt` comes back into `compute-out/<job>/`. `ham compute status` shows the cluster; agents with no clone have
-the MCP tools `compute_run` and `compute_job`. A check written as a table, `train = { cmd = "...", compute =
-"gpu", vram_gb = 6 }`, and `[eval] compute = "gpu"`, run on the cluster instead of on the hub. A task posted with
-`--compute gpu` goes first to a node whose machine has a GPU, for `team.spread_seconds`, and its prompt says how
-to use the cluster where the machine taking it has none.
+train.py`: the worktree's files (tracked and untracked, not what git ignores) go up, the command says how many
+jobs are ahead of it while it waits, the output streams back, and `model.pt` comes back into `compute-out/<job>/`.
+`ham compute status` shows the cluster; agents with no clone have the MCP tools `compute_run` and `compute_job`.
+A check written as a table, `train = { cmd = "...", compute = "gpu", vram_gb = 6 }`, and `[eval] compute =
+"gpu"`, run on the cluster instead of on the hub. A task posted with `--compute gpu` goes first to a node whose
+machine has a GPU, for `team.spread_seconds`, and its prompt says how to use the cluster where the machine taking
+it has none.
 
 ## How many agents
 

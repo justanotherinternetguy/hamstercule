@@ -10,6 +10,9 @@ Refs on the shared remote, all under refs/heads/ham/ so branch rules can protect
   ham/draft/<R>-<P>         hub only: the validated submission of a prover, for verifiers to start from and,
                             while the gate's score of it stands, for later provers to build on
   ham/sub/<name>/<task>.<n> that node: a submission, commits on top of the lease's base
+
+On a mirror (GitHub) the hub also publishes every hand-in it accepted, one branch for each task:
+  ham/tasks/<task>-<title>  the agent's own commit for that task (`.2`, `.3` for later attempts at it)
 """
 from __future__ import annotations
 
@@ -31,7 +34,7 @@ import uuid
 
 from . import board, engine, library, messages, render
 from .gitio import (CHAMPION, IDENT, NET, STATE, blob_sizes, git, git_rc, read_blobs, rev,  # noqa: F401
-                    strip_workspace)  # (re-exported)
+                    scrub_url, strip_workspace)  # (re-exported)
 from .ws import WS, HamError, Workspace, fingerprint
 
 PROTO = 2    # 2: refs under ham/, workspace published as .hamstercule/
@@ -699,8 +702,10 @@ class Hub:
     def token_member(self, token) -> tuple:
         """(member, None) for a live token, (None, why) otherwise. Only hashes are stored."""
         rec = self.tokens().get(hashlib.sha256((token or "").encode()).hexdigest())
-        if rec is None:
-            return None, "missing or unknown bearer token"
+        if rec is None:                 # an executor of the cluster: known by cluster.toml, to every run that reads it
+            from . import compute
+            agent = compute.key_agent(self.ws, token)
+            return (agent, None) if agent else (None, "missing or unknown bearer token")
         if rec.get("expires") and rec["expires"] < self.clock():
             return None, f"the token of {rec['member']} has expired: ask the hub's owner to invite you again"
         return rec["member"], None
@@ -1126,7 +1131,7 @@ class Hub:
         errors = self.ingest(task, rec, sha, pre)
         if errors:
             return {"ok": False, "error": "the submission was refused", "problems": errors[:20]}
-        git(self.root, "update-ref", f"refs/ham/kept/{node}/{tid}.{attempt}", sha)
+        git(self.root, "update-ref", f"refs/ham/kept/{task_branch(self.ws, rec, tid, attempt)}", sha)
         self.unbeat(tid, rec.get("lease"))
         rec.update(state="submitted", node=node, sub=sha, until=0, expired_in_a_row=0)
         if task.role == "prover":       # published so that a verifier on another machine can start from it
@@ -1694,7 +1699,7 @@ class Hub:
             self.announce()
         except HamError as e:
             error = str(e)
-        if team.get("mirror") and not error:        # GitHub: the run, and every agent's work on its own branch
+        if team.get("mirror") and not error:        # GitHub: the run, and every task's work on its own branch
             self.push_mirror(team, specs)
         if error != self.push_error:
             self.ws.event("push_failed" if error else "push_recovered", error=error)
@@ -1720,7 +1725,7 @@ class Hub:
             specs = [f"{STATE}:{STATE}" if s == f"+{STATE}:{STATE}" else s for s in specs]
             try:
                 git(self.root, "push", "-q", "--atomic", "--prune", f"--force-with-lease={STATE}:{seen}", mirror,
-                    *specs, "+refs/ham/kept/*:refs/heads/ham/agents/*", env={"GIT_TERMINAL_PROMPT": "0"},
+                    *specs, "+refs/ham/kept/*:refs/heads/ham/tasks/*", env={"GIT_TERMINAL_PROMPT": "0"},
                     timeout=NET)
             except HamError as e:
                 why = ("ham/state there moved while this hub was pushing: another hub publishes there too"
@@ -1751,8 +1756,8 @@ class Hub:
             made = subprocess.run(["gh", "pr", "create", "--repo", repo, "--head", "ham/main", "--base", up, "--title",
                                    f"Hamstercule: work the agents of {self.ws.cfg['problem']['name'] or self.root.name} landed",
                                    "--body", "Everything on `ham/main`: the changes Hamstercule's agents made, each checked "
-                                   "or reviewed by an agent of another person before it landed. Each agent's own work is "
-                                   "on its branch under `ham/agents/`; every commit names its agent and owner "
+                                   "before it landed. Each task's work is on a branch of its own under `ham/tasks/`; every "
+                                   "commit names its agent and owner "
                                    "(`Ham-Agent:`, `Ham-Owner:`). This pull request follows `ham/main` by itself. "
                                    "Merging it is yours to do."], cwd=self.root, capture_output=True, text=True, timeout=60)
             url = made.stdout.strip().splitlines()[-1] if made.returncode == 0 and made.stdout.strip() else ""
@@ -2117,6 +2122,19 @@ class Hub:
         self._dirty_seen = files
 
 
+def task_branch(ws, rec, tid, attempt) -> str:
+    """The branch one hand-in is kept on, and published to the mirror as `ham/tasks/<it>`: one branch for each
+    task. A board task's is its id and title (`T012-add-a-login-page`), a round's its task id; another attempt at
+    the same task ends in `.2`, `.3`. The commit on it says whose agent made it."""
+    name = tid
+    if "item" in rec:
+        title = (board.descriptor(ws, rec["item"]) or {}).get("title") or ""
+        slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:40].strip("-")
+        part = tid.partition(".")[2]
+        name = rec["item"] + (f"-{slug}" if slug else "") + (f"-{part}" if part not in ("", "do") else "")
+    return name + (f".{attempt}" if attempt > 1 else "")
+
+
 def github_repo(url) -> str | None:
     """owner/name of a GitHub remote, from its https or ssh address."""
     m = re.match(r"(?:https://(?:[^@/]+@)?github\.com/|git@github\.com:|ssh://git@github\.com/)([^/]+/[^/]+?)(?:\.git)?/?$",
@@ -2177,8 +2195,68 @@ def mirror_free(root, mirror):
             f"{out.split()[0][:10]}). A second hub mirroring to it would overwrite that run's branches. To work on "
             "that run, join it: ask its owner for the join line. If that run is over and this one replaces it, "
             f"delete its branches first (`git push {mirror} --delete ham/state ham/champion ham/main`, and its "
-            "ham/agents/, ham/draft/ and ham/try/ branches if nobody needs them), then run this again. Or share "
+            "ham/tasks/, ham/draft/ and ham/try/ branches if nobody needs them), then run this again. Or share "
             "this run without mirroring it there: `ham hub init --no-mirror`.")
+
+
+def set_mirror(root, target, create=False, out=print) -> str | None:
+    """`ham hub mirror`: publish a run that is already shared to a repository on GitHub too (or stop, with
+    `off`). `target` is a git remote of the hub's clone, `owner/name` on GitHub, or a URL; a repository that is not
+    there is made, private, with `create`. From then on every push of the hub goes there as well: ham/main, the
+    workspace on ham/state, and each task's work on its own branch under ham/tasks/. Returns the remote's name."""
+    hub = Hub(root)
+    if hub.team() is None:
+        raise HamError("share the run first: `ham hub init`")
+    if target == "off":
+        with hub.ws.lock():
+            team = hub.team()
+            was = team.pop("mirror", None)
+            hub.save_team(team)
+        out(f"no longer publishing to {was}" if was else "this run had no mirror")
+        return None
+    mirror = target
+    if not git(root, "remote", "get-url", target, check=False):
+        short = bool(re.fullmatch(r"[\w.-]+/[\w.-]+", target)) and not os.path.exists(os.path.join(root, target))
+        repo = target if short else github_repo(target)        # anything else is an address or a path, as git takes it
+        url = f"https://github.com/{target}.git" if short else target
+        if repo and shutil.which("gh"):
+            there = subprocess.run(["gh", "repo", "view", repo, "--json", "name"], capture_output=True, text=True,
+                                   timeout=60).returncode == 0
+            if not there and not create:
+                raise HamError(f"{repo} is not on GitHub, or this machine's `gh` cannot see it: add --create to make "
+                               "it (a private repository)")
+            if not there:
+                made = subprocess.run(["gh", "repo", "create", repo, "--private"], capture_output=True, text=True,
+                                      timeout=60)
+                if made.returncode:
+                    raise HamError(f"could not make {repo}: {(made.stderr or made.stdout).strip()[-300:]}")
+                out(f"made {repo} on GitHub (private)")
+            if url.startswith("https://github.com/"):       # this clone pushes there with gh's own login
+                git(root, "config", "credential.https://github.com.helper", "")
+                git(root, "config", "--add", "credential.https://github.com.helper", "!gh auth git-credential")
+        mirror = "github"
+        git(root, "remote", "remove", mirror, check=False)
+        git(root, "remote", "add", mirror, url)
+    rc, seen, _ = mirror_state(root, mirror)
+    if rc or seen.strip() and git_rc(root, "merge-base", "--is-ancestor", seen.split()[0], STATE)[0]:
+        mirror_free(root, mirror)       # out of reach, or another run's: said, with what to do
+    env = {"GIT_TERMINAL_PROMPT": "0"}
+    if not git(root, "ls-remote", "--heads", mirror, env=env, timeout=NET):
+        git(root, "push", "-q", mirror, f"{board.MAIN}:{board.MAIN}", env=env, timeout=NET)    # an empty repository:
+    up = git(root, "rev-parse", "--abbrev-ref", "HEAD", check=False)     # ham/main first, so it is what GitHub shows
+    with hub.ws.lock():
+        team = hub.team()
+        team["mirror"] = mirror
+        if up and up != "HEAD" and not up.startswith("ham/") and git(root, "ls-remote", "--heads", mirror, up,
+                                                                      env=env, timeout=NET):
+            team["upstream"] = up
+        hub.save_team(team)
+    hub.push()
+    if hub.mirror_error or hub.push_error:
+        raise HamError(f"the mirror is set, but the first push to it failed: {hub.mirror_error or hub.push_error}")
+    out(f"publishing to {scrub_url(git(root, 'remote', 'get-url', mirror))}: ham/main, ham/state, and each task's "
+        "work on its own branch under ham/tasks/. A hub that is serving picks this up with its next change.")
+    return mirror
 
 
 def init(root, remote=None, base="HEAD", mirror=None) -> Hub:

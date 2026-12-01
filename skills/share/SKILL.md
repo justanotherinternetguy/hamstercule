@@ -45,9 +45,10 @@ Tailscale and systemd: `ham hub new <owner/repo>` (see the README's "Several pro
 
 The hub keeps the run's repository and serves it to members, so they need no access to the project's GitHub. It
 publishes `ham/state` (the workspace), `ham/main` (the code every task starts from) and `ham/champion` (the
-champion's own tree) there, and to `origin` as a mirror, where every agent's work also gets its own branch
-(`ham/agents/<agent>/…`) and a standing pull request from `ham/main` into the project's branch is kept open. When
-someone pushes to the project's branch on GitHub, the hub merges it onto `ham/main`. `--no-mirror` keeps it all on
+champion's own tree) there, and to `origin` as a mirror, where each task's work also gets its own branch
+(`ham/tasks/<task>-<title>`) and a standing pull request from `ham/main` into the project's branch is kept open. When
+someone pushes to the project's branch on GitHub, the hub merges it onto `ham/main`. A run with no `origin` (one
+made by `ham launch`) gets a mirror with `ham hub mirror <owner/repo> --create`. `--no-mirror` keeps it all on
 the hub; `--remote origin` makes members push to origin instead (each then needs push access). From now on
 tasks are leased to whoever joins; `ham up` (one machine working it alone) is not needed.
 

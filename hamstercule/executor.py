@@ -2,10 +2,12 @@
 
 Every BEAT seconds it tells the hub what it sees and which jobs it runs, and is told which to start and which to
 stop. A job runs in a scratch directory of its own: the job's files (a tar the hub keeps as a blob), the run's
-linked data from this machine's data directory, and the command run there as it is (or inside a [runner]-style
-wrap given to the executor). Its whole process group is ended at its time limit or when the hub says stop. Its output streams to the hub as it comes; the files
-it declared come back as blobs. The executor logs in with a key of its own
-(`ham hub key <owner> --agent-name <guest>`), which the hub's cluster.toml names.
+linked data from this machine's data directory, and the command run there as it is. Where task-spooler (`tsp`) is
+installed the command goes through this user's queue there, so the machine runs as many jobs at once as the hub
+gives it slots and no more, and `tsp -l` on the machine lists them; a job's time limit counts from when it starts,
+not from when it joins the queue. Its whole process group is ended at its time limit or when the hub says stop.
+Its output streams to the hub as it comes; the files it declared come back as blobs. The executor logs in with a
+key of its own (`ham cluster keys`), whose sha256 the hub's cluster.toml keeps.
 """
 from __future__ import annotations
 
@@ -34,10 +36,16 @@ class Executor:
         self.hub, self.key = hub.rstrip("/"), key
         self.dir = Path(workdir or Path.home() / ".cache" / "hamstercule" / "executor")
         self.dir.mkdir(parents=True, exist_ok=True)
-        self.wrap = wrap                # a [runner]-style line with {dir} {tmp} {cmd} {net} in place of ours: tests
+        self.wrap = wrap                # a line with {dir} {tmp} {cmd} to run a job with, in place of ours: tests
+        self.tsp = None if wrap else shutil.which("tsp")       # Debian's name for task-spooler (`ts` is another tool)
+        # One queue for this user on this machine, where `tsp -l` typed by hand finds it too. Said outright: tsp
+        # would otherwise put its socket under TMPDIR, which is each job's own.
+        self.env = {**os.environ, "TS_SOCKET": os.environ.get("TS_SOCKET") or f"/tmp/socket-ts.{os.getuid()}"}
+        self.slots = None               # how many the queue runs at once, as the hub last said
         self.data = Path(data) if data else None
         self.out = out
         self.running, self.finished, self.mu = {}, [], threading.Lock()
+        self.ended = threading.Event()  # a job ended: the hub is told at once, and so places the next one at once
 
     # ---- the hub -----------------------------------------------------------
     def http(self, method, path, body=None, raw=None, timeout=60):
@@ -68,14 +76,22 @@ class Executor:
 
     def serve(self, stop=None, every=None) -> int:
         stop = stop or threading.Event()
-        n = 0
+        n, down = 0, None
         while not stop.is_set():
             try:
                 reply = self.beat()
-            except HamError as e:
-                self.out(f"hub out of reach ({e}); trying again")
+            except HamError as e:           # no run is served there just now, or the network: said once, then
+                if str(e) != down:          # tried again quietly until it answers
+                    down = str(e)
+                    self.out(f"hub out of reach ({e}); trying again every {every or compute.BEAT}s")
                 stop.wait(every or compute.BEAT)
                 continue
+            if down:
+                down = None
+                self.out("the hub answers again")
+            if self.tsp and reply.get("slots") and reply["slots"] != self.slots:
+                self.slots = int(reply["slots"])
+                subprocess.run([self.tsp, "-S", str(self.slots)], capture_output=True, timeout=30, env=self.env)
             for jid in reply.get("stop") or []:
                 self.stop(jid)
             for job in reply.get("start") or []:
@@ -85,7 +101,12 @@ class Executor:
                     self.running[job["id"]] = {"proc": None, "stopped": False}
                 threading.Thread(target=self.run, args=(job,), daemon=True).start()
                 n += 1
-            stop.wait(every or reply.get("every") or compute.BEAT)
+            wait = every or reply.get("every") or compute.BEAT
+            for _ in range(int(wait / 0.1)):    # until the next beat is due, a job ends, or we are told to stop
+                if stop.is_set() or self.ended.is_set():
+                    break
+                time.sleep(0.1)
+            self.ended.clear()
         for jid in list(self.running):
             self.stop(jid)
         return n
@@ -96,16 +117,34 @@ class Executor:
             if r:
                 r["stopped"] = True
                 if r["proc"] is not None:
-                    with contextlib.suppress(OSError):
-                        os.killpg(r["proc"].pid, signal.SIGKILL)
+                    self.kill(r["proc"], r.get("kids") or ())
+
+    @staticmethod
+    def kids(p) -> list:
+        """The processes a job's own process started. tsp gives the command a session of its own, so ending the
+        job's process group alone would leave the command running."""
+        try:
+            return [int(x) for x in Path(f"/proc/{p.pid}/task/{p.pid}/children").read_text().split()]
+        except (OSError, ValueError):
+            got = subprocess.run(["pgrep", "-P", str(p.pid)], capture_output=True, text=True).stdout.split()
+            return [int(x) for x in got if x.isdigit()]
+
+    def kill(self, p, kids=()):
+        """End everything of one job: its process group, and the groups of what it started (see `kids`)."""
+        for pid in {*kids, *self.kids(p), p.pid}:
+            with contextlib.suppress(OSError):
+                os.killpg(pid, signal.SIGKILL)
 
     # ---- one job -----------------------------------------------------------
     def line(self, job, wt, tmp) -> list | str:
-        """The command line a job runs: its command in its files' folder, or inside the executor's wrap."""
+        """The command line a job runs: its command in its files' folder, through the machine's task-spooler queue
+        where there is one (`-f`: we wait for it; `-n`: its output comes to us, not to a file of tsp's). The first
+        thing it does is leave `started`, which is when its time starts to count."""
         if self.wrap:
             return gate.fill(self.wrap, dir=shlex.quote(str(wt)), tmp=shlex.quote(str(tmp)),
                              cmd=shlex.quote(job["cmd"]))
-        return ["sh", "-c", job["cmd"]]
+        sh = ["sh", "-c", f": > {shlex.quote(str(tmp / 'started'))}\n{job['cmd']}"]
+        return [self.tsp, "-n", "-f", "-L", job["id"], *sh] if self.tsp else sh
 
     def run(self, job):
         jid, result = job["id"], {"id": job["id"], "exit": None}
@@ -121,7 +160,7 @@ class Executor:
                 if src and src.exists() and not os.path.lexists(wt / name):
                     (wt / name).parent.mkdir(parents=True, exist_ok=True)
                     (wt / name).symlink_to(src)
-            env = {**os.environ, "TMPDIR": str(tmp / "home"), "HAM_JOB": jid}
+            env = {**self.env, "TMPDIR": str(tmp / "home"), "HAM_JOB": jid}
             with open(tmp / "log", "x+b") as log, open(tmp / "log", "rb") as tail:
                 cmd = self.line(job, wt, tmp)
                 p = subprocess.Popen(cmd, shell=isinstance(cmd, str), cwd=wt, env=env, stdout=log,
@@ -130,12 +169,15 @@ class Executor:
                     self.running[jid]["proc"] = p
                     stopped = self.running[jid]["stopped"]
                 if stopped:
-                    os.killpg(p.pid, signal.SIGKILL)
-                end, sent = time.time() + job["timeout"], time.time()
+                    self.kill(p)
+                end, sent, kids = None, time.time(), ()
                 while p.poll() is None:
-                    if time.time() > end:
-                        with contextlib.suppress(OSError):
-                            os.killpg(p.pid, signal.SIGKILL)
+                    if end is None and (self.wrap or (tmp / "started").exists()):     # out of the queue: it runs
+                        end, kids = time.time() + job["timeout"], self.kids(p)
+                        with self.mu:
+                            self.running[jid]["kids"] = kids
+                    if end and time.time() > end:
+                        self.kill(p, kids)
                         result["timed_out"] = True
                         break
                     time.sleep(0.2)
@@ -143,8 +185,7 @@ class Executor:
                         self.send_log(jid, tail)
                         sent = time.time()
                 p.wait()
-                with contextlib.suppress(OSError):      # what it left running ends with it
-                    os.killpg(p.pid, signal.SIGKILL)
+                self.kill(p, kids)                      # what it left running ends with it
                 self.send_log(jid, tail)
                 result["exit"] = None if result.get("timed_out") else p.returncode
             if self.running.get(jid, {}).get("stopped"):
@@ -165,6 +206,7 @@ class Executor:
             with self.mu:
                 self.running.pop(jid, None)
                 self.finished.append(result)
+            self.ended.set()
             self.out(f"{jid} ended: exit {result.get('exit')}" + (f" ({result['error']})" if result.get("error") else ""))
 
     def send_log(self, jid, tail):

@@ -191,24 +191,33 @@ Machines with GPUs or fast CPUs can run the jobs a run's agents and checks need 
 cluster" says what jobs are and how they are placed). The hub places them itself: there is no broker service to
 run beside it. Each executor runs `ham-executor.service`.
 
-1. On the hub machine, write the run's `.hamstercule/local/cluster.toml`: the physical hosts (`ram_gb`,
-   `reserve_gb` on the one the hub's guest shares, `mutual_exclude_heavy = true`), and an `[executors.<name>]`
-   for each guest with its `host`, `cpus`, `ram_gb`, `slots`, `gpus` and `data`, and `hub = true` on the hub's own
-   guest if it takes jobs too. Leave out `agent`.
-2. In the run's folder: `sh deploy/proxmox-cluster-setup.sh hub`. It gives each executor a key (one with no
-   roles: it takes no task), writes its agent id into cluster.toml, and prints the line to run on each guest.
+1. On the hub machine, write `~/.config/hamstercule/cluster.toml` (for every run hosted there; a run's own
+   `.hamstercule/local/cluster.toml` is read first when it has one): the physical hosts (`ram_gb`, `reserve_gb` on
+   the one the hub's guest shares, `mutual_exclude_heavy = true`), and an `[executors.<name>]` for each guest with
+   its `host`, `cpus`, `ram_gb`, `slots`, `gpus`, `data` and a `note` for the agents (where a Python with the
+   libraries jobs need is), and `hub = true` on the hub's own guest if it takes jobs too.
+2. `ham cluster keys --hub <the address members reach the hub at>` (or `sh deploy/proxmox-cluster-setup.sh hub`).
+   It needs no run. It makes each executor a key, writes the key's sha256 into cluster.toml, and prints the line to
+   run on each guest. The keys belong to the inventory: every run served at that address has these executors.
 3. On each guest, as root, from a clone of Hamstercule, that line:
-   `HAM_KEY=<its key> sh deploy/proxmox-cluster-setup.sh executor --hub <the run's address> [--data /srv/ham-data]`.
-   It makes the user `ham` (in the `video` and `render` groups), installs Hamstercule for it, checks that
-   `nvidia-smi` works for that user (in an unprivileged LXC guest: the `/dev/nvidia*` devices passed through, and
-   the host's driver version installed without its kernel module), writes
-   `/etc/hamstercule/executor.env` (root's, mode 0600) and starts `ham-executor.service`.
-4. On the hub machine: `ham cluster doctor`. Each executor should be online and report the GPUs
+   `HAM_KEY=<its key> sh deploy/proxmox-cluster-setup.sh executor --hub <the address> [--data /srv/ham-data]`.
+   It makes the user `ham` (in the `video` and `render` groups), installs Hamstercule for it and task-spooler
+   (`tsp`, the machine's own job queue), checks that `nvidia-smi` works for that user (in an unprivileged LXC
+   guest: the `/dev/nvidia*` devices passed through, and the host's driver version installed without its kernel
+   module), writes `/etc/hamstercule/executor.env` (root's, mode 0600) and starts `ham-executor.service`.
+4. In a run on the hub machine: `ham cluster doctor`. Each executor should be online and report the GPUs
    cluster.toml gives it, with their memory and architecture. `ham compute status` from any member shows the
    same, and so does the hub's status page.
 
 Running all of it again is safe: each step does only what is missing. To add a guest, add it to cluster.toml and
-run step 2 again: the others keep their keys.
+run step 2 again: the others keep their keys. When no run is served at the address, the executors say so once in
+their log and try again every few seconds; the next run served there has them at once. A run at another address
+(`/<run>` under one `tailscale serve` address) needs one line on each guest, with no key:
+`sh deploy/proxmox-cluster-setup.sh executor --hub <that address>`.
+
+Jobs run as `ham`, so what they need is installed where `ham` can use it: a Python environment such as
+`/opt/ham-py`, owned by `ham`, named in each executor's `note`. On a guest, `sudo -u ham tsp -l` shows the job that
+runs and the ones that wait there.
 
 ### A first live test
 
@@ -218,11 +227,11 @@ Run by a person, once the steps above pass, from a member's joined clone holding
 ```sh
 cd .ham-node/wt/<task>
 printf 'import torch\nprint(torch.cuda.get_device_name(0), torch.cuda.is_available())\n' > gpu.py
-ham compute run --gpu --vram 2 --network -- 'pip install -q --user torch && python3 gpu.py'
-ham compute run --gpu --vram 11 --network -- 'pip install -q --user torch && python3 gpu.py'
+ham compute run --gpu --vram 2 -- /opt/ham-py/bin/python gpu.py
+ham compute run --gpu --vram 11 -- /opt/ham-py/bin/python gpu.py
 ham compute run --heavy -- 'python3 -c "print(sum(i*i for i in range(10**8)))"'
 ```
 
 The first should run on the 10 GB card, the second on the 12 GB one, and the third on the fast CPU guest; each
-prints where it ran. While the second runs, start the third again from another task: it must wait, since a GPU
-job and a heavy CPU job never share a physical host. `ham work release <task>` afterwards.
+prints where it ran. While the second runs, start the third again: it says how many jobs are ahead of it and
+waits, since a heavy CPU job shares its physical host with no GPU job and no other heavy CPU job. `ham work release <task>` afterwards.

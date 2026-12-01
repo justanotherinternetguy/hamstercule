@@ -1284,10 +1284,12 @@ class Node:
                 **{k: opts[k] for k in ("gpu", "vram_gb", "heavy", "arch", "timeout", "outputs", "network", "ram_gb")
                    if opts.get(k) not in (None, False, [])}}
         jid = self.http("POST", "/v1/compute/jobs", body)["job"]
-        out(f"{jid}: queued")
-        seen, state = 0, None
+        seen, state, ahead = 0, None, None
         while True:
             job = self.http("GET", f"/v1/compute/jobs/{jid}")
+            if job["state"] == "queued" and job.get("ahead") != ahead:     # it waits its turn: said, so that the
+                ahead = job.get("ahead")                                    # agent waits too and sends no second one
+                out(f"{jid}: queued, {ahead} job(s) ahead of it" if ahead else f"{jid}: queued, next to start")
             if job["state"] != state:
                 state = job["state"]
                 if state in ("placed", "running"):

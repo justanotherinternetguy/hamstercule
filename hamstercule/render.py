@@ -51,12 +51,14 @@ def compute_text(ws) -> str:
         out.append(f"- `{m['name']}`: " + (f"GPU {gpus}; " if gpus else "") + f"{m['cpus']} CPU cores, "
                    f"{m['ram_gb']:g} GB RAM" + (" (the hub's own machine: light jobs only)" if m.get("hub") else "")
                    + (f". {m['note']}" if m.get("note") else ""))
-    return ("## Compute\n\nThis run has a compute cluster, and every agent may use all of it. Training, GPU work and "
-            "anything that takes more than a few minutes of CPU run there, not on the machine you work on:\n\n"
+    return ("## Compute\n\nThis run has a compute cluster, and every agent may use all of it. You write the code "
+            "on this machine; training, GPU work and anything that takes more than a few minutes of CPU run there:\n\n"
             + "\n".join(out) + "\n\nFrom your worktree, `ham compute run --gpu --vram <GB> --output <path> -- "
-            "<command>` (`--heavy` instead of `--gpu` for a CPU job; `--network` if it downloads) sends the "
-            "worktree's files to a machine that fits, streams the output back, and brings `--output` back under "
-            "`compute-out/<job>/`. `ham compute status` shows what is free and what is running.\n")
+            "<command>` (`--heavy` instead of `--gpu` for a CPU job) sends the worktree's files to a machine that "
+            "fits, streams the output back, and brings `--output` back under `compute-out/<job>/`. Jobs wait in one "
+            "queue and each machine runs one at a time, so a job may say `queued` for a while: wait for it, and do "
+            "not send it twice. Put the whole of a job in one command (a script), not many small jobs. `ham compute "
+            "status` shows what is running and what waits.\n")
 
 
 def fill(text, values):
@@ -385,15 +387,11 @@ def lessons_text(ws, ids, mine=None) -> str:
                 "it that then landed or were sent back.", ""] + shown + [""]
     if mine:
         out += ["## Lessons you leave", "",
-                f"If this task teaches you something a later task like it should know, write up to three lessons to "
-                f"`{mine}`, as a JSON list:", "", "```json",
+                f"Optional. If this task taught you something the next agent on a task like it should know, leave up "
+                f"to three lessons in `{mine}`, as a JSON list (`pitfall` true for something that went wrong; "
+                '`"amends": "<id>"` to correct a lesson in the library):', "", "```json",
                 '[{"title": "a few words", "sentence": "one sentence: what to do or avoid", '
-                '"content": "a few sentences: when it applies, and why", "pitfall": false}]', "```", "",
-                "A lesson is advice for the next agent, never a log: name the file a log is in instead. Set `pitfall` "
-                "to true for something that went wrong. To correct a lesson in the library, give `\"amends\": \"<its "
-                "id>\"` and a new `sentence` instead. The file is optional and `ham check` validates it. It is kept "
-                "only if your work is accepted; for a task that is sent back, the hub writes the reason down as a "
-                "pitfall itself.", ""]
+                '"content": "a few sentences: when it applies, and why", "pitfall": false}]', "```", ""]
     return "\n".join(out)
 
 

@@ -1239,12 +1239,13 @@ class ServedCode(unittest.TestCase):
                     self.assertIn("submitted", ham(x["proj"], "work", "submit", task["id"]))
         for _ in range(50):                                             # published to GitHub a moment later
             mirrored = sh(github, "for-each-ref", "--format=%(refname)", "refs/heads/ham/")
-            if "ham/agents/" in mirrored and sh(github, "rev-parse", "ham/main") == sh(ws.root, "rev-parse", "ham/main"):
+            if "ham/tasks/" in mirrored and sh(github, "rev-parse", "ham/main") == sh(ws.root, "rev-parse", "ham/main"):
                 break
             time.sleep(0.2)
-        for x in agents.values():
-            self.assertIn(f"refs/heads/ham/agents/{x['name']}/", mirrored)     # every agent's work, its own branch
-        mine = [r for r in mirrored.split() if f"/agents/{a['name']}/" in r][0]
+        tasks = [r for r in mirrored.split() if "/ham/tasks/" in r]         # every task's work, its own branch
+        by = {r: sh(github, "log", "-1", "--format=%an", r).strip() for r in tasks}
+        self.assertEqual(set(by.values()), {x["name"] for x in agents.values()})
+        mine = [r for r in tasks if by[r] == a["name"]][0]
         commit = sh(github, "log", "-1", "--format=%an%n%B", mine)
         self.assertTrue(commit.startswith(a["name"]))                   # the agent wrote it,
         self.assertIn(f"Ham-Agent: {a['uuid']}", commit)                # and says so

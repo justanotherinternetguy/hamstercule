@@ -19,7 +19,8 @@ Then propose at most {{triage_max}} tasks. For each:
   often as one task doing both. Split only where the pieces are independent; where one needs another first, say so
   with `after`.
 - Say what should be true when it is done and how one would tell, not how to do it. Name files, functions, the
-  library entry it comes from.
+  library entry it comes from. A task is one piece that works when it lands, sized for one agent's sitting (up
+  to about an hour); propose none whose only purpose is tests, tooling, CI, refactoring or documentation.
 - `scope` lists the files and folders a `do` task will touch, as precisely as you can: two tasks whose
   scopes overlap are not worked on at the same time, so that one does not have to be redone on top of the other.
 - `kind` is `do` for a change to the repository, `research` for a written answer.
@@ -28,9 +29,9 @@ Then propose at most {{triage_max}} tasks. For each:
   input passes through, or earlier attempts failed. It sets how much effort the agent is asked to spend, and a hard
   task also gets twice the time, so say hard only when it is.
 - For a `do` task, name a check from this list when one covers it: {{checks}}. A task never carries a command.
-- `behaviours` lists, one short sentence each, what the result must be seen to do: an input and what should come
-  of it, a command and what it should print. The agent doing it aims at each one, so write only ones
-  that can be checked. Leave it out when the body already says exactly that.
+- `behaviours` lists, in at most three short sentences, what one sees when it works: a command and what it
+  prints, a page and what it shows. It is what the agent aims at, not a list of tests to write. Leave it out when
+  the body already says it.
 - If a task on the board already asks for the same work, do not propose it again; if you must, say so with
   `duplicates` (its id), and it is noted on that task instead of added. If your proposal is a better version of an
   open task nobody has taken, name that task under `supersedes` and yours replaces it.

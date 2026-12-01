@@ -98,6 +98,9 @@ class Placement(unittest.TestCase):
                    "gpu_index": 0}
         self.assertEqual(where([running, heavy])[heavy["id"]][0], "pve1-gpu")   # pve2 has a GPU job; pve1-cpu is
         self.assertEqual(where([running, {**heavy, "ram_gb": 13}]), {})          # the hub's; past pve1-gpu's RAM
+        got = where([heavy, self.job(12, heavy=True), self.job(13)])    # two heavy CPU jobs: never one host, and
+        self.assertEqual(sorted(n for n, _ in got.values()), ["pve1-cpu", "pve1-gpu", "pve2-cpu"])   # a light one
+        self.assertEqual(got[self.job(13)["id"]][0], "pve1-cpu")        # goes to a machine with no GPU
         # the guests on one host reserve no more RAM than it has, less what it keeps
         hog = {**self.job(7, ram_gb=24), "state": "running", "executor": "pve1-cpu"}
         self.assertEqual(where([hog, small])[small["id"]][0], "pve2-gpu")
@@ -207,14 +210,14 @@ class Cluster(unittest.TestCase):
         said = mcp.tool_compute_job(t.hub, "bob", job)
         self.assertEqual((said["state"], said["exit"]), ("done", 0))
         self.assertIn("def add", said["output"])
-        # the setup: keys for executors that have none (and no role: they take no task), then the doctor
+        # the setup: keys for executors that have none, known by the inventory and not by the run; then the doctor
         path = ws.p("local", "cluster.toml")
         path.write_text(path.read_text() + '\n[executors.extra]\nhost = "pve2"\ncpus = 4\n')
-        made = compute.give_keys(ws, lambda n: t.hub.issue("cluster", n, roles=[]), out=lambda *a: None)
+        made = compute.give_keys(ws, out=lambda *a: None)
         self.assertEqual([n for n, _ in made], ["extra"])
-        agent = compute.inventory(ws)["executors"]["extra"]["agent"]
-        self.assertEqual(t.hub.team()["members"][agent]["roles"], [])
-        self.assertEqual(compute.give_keys(ws, lambda n: self.fail("a key again"), out=lambda *a: None), [])
+        self.assertEqual(t.hub.token_member(made[0][1]), ("extra", None))
+        self.assertNotIn("extra", t.hub.team()["members"])
+        self.assertEqual(compute.give_keys(ws, out=lambda *a: None), [])
         said = compute.doctor(ws, t.hub.compute)
         self.assertIn(("OK", "pve1-gpu: online"), [(lv, ln.split(",")[0]) for lv, ln in said
                                                    if ln.startswith("pve1-gpu:")])

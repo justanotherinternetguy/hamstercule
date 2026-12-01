@@ -14,7 +14,7 @@ from hamstercule import drive  # noqa: E402
 from test_board import BoardTeam  # noqa: E402
 from test_team import Team  # noqa: E402
 
-SHARED = 3000       # characters, about 750 tokens: the frame's rules, at least
+SHARED = 2000       # characters, about 500 tokens: the frame's rules, at least
 
 
 def shared(a: str, b: str) -> int:

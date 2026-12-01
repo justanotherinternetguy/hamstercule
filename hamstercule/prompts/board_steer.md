@@ -33,7 +33,8 @@ Read, before you decide:
   the project gives no answer, choose what best serves the goal in `problem.md` and the README, and say that it is
   your choice. Small, reversible choices are yours to make; make them.
 - **split**: when the task is too big or too vague to be done as asked: replace it with 1 to 5 tasks that
-  together do what it asks, each small enough for one agent to finish and to be checked. One task is the task
+  together do what it asks, each a piece that works when it lands and that one agent can finish in a sitting; none
+  only for tests or setup. One task is the task
   reframed so that it can be done. List them in the order they can be done; the last one waits for the others
   and takes the task's place, so whatever waited for the task waits for all of them.
 - **cancel**: only when the task should not be done at all: it is already done, it is impossible as asked, or it

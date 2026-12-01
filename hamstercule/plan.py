@@ -25,23 +25,24 @@ FORMAT = """plan.md has exactly these five `##` sections, in this order:
 
 Under Compute & Verification Strategy, name each automated check the project will have, one per line:
 `- check: tests = python3 -m pytest -q` (a name of letters, digits, - and _, then the command, run from the
-repository's root with no network). The hub tries each once the first milestone has landed, and from then on
-runs it on every change. Then one line with the command that makes a member's machine ready to work on the
+repository's root with no network). One quick check is usually enough. The hub tries each once the first
+milestone has landed, and from then on runs it on every change. Then one line with the command that makes a member's machine ready to work on the
 project and run those checks: `- setup: python3 -m pip install --user -q -r requirements.txt` (no sudo; safe to run
 again). Every member's machine runs it when it joins, and again whenever plan.md changes it.
 
 Under Milestones, each milestone is a `### M1: <title>` heading followed by its tasks, one list item each:
 
-- [ ] **M1.1** What is to be done, in one or two sentences · do · `src/app.py`, `tests/` · tests · the behaviour that shows it is done
+- [ ] **M1.1** What is to be done, in one or two sentences · do · `src/app.py` · tests · what one sees when it works
 
 After the id and the text, the fields, apart by ` · `, are: the kind (`do`: a change; `research`: a written
 answer); the files and folders in scope, each in backticks; `deps M1.1, M1.2` for the tasks it must wait for;
-the name of the check that decides it; and the behaviours that show it is done. Only the text is required.
+the name of the check that decides it; and what one sees when it works (one or two things, not a test list).
+Only the text is required.
 Number tasks M<milestone>.<n>. `[x]` marks a task that has landed; its commit may follow in backticks.
 
 Under Done Criteria, a checklist: `- [ ] <a result anyone can check>`.
 
-The first milestone sets the project up: its skeleton, its build, and the tests the checks above run."""
+The first milestone sets the project up in as few tasks as it takes: a skeleton that runs, and the check above."""
 SECTIONS = ("Goal & Non-Goals", "Architecture & Key Decisions", "Compute & Verification Strategy", "Milestones",
             "Done Criteria")
 KINDS = ("do", "research")

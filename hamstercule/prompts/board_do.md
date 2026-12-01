@@ -1,34 +1,28 @@
 ## What to do
 
-Make the change the task describes, in this worktree. It is a checkout of the project's integration branch.
+Ship the change the task describes, in this worktree. It is a checkout of the project's integration branch. The
+task is done when the thing works: it runs, it is wired into the project, and it does what the task says.
 
-- Keep the change as small as the task allows. Do not reformat or tidy code the task does not touch: every extra
-  line is something the next agent must read and a place where another agent's change can collide with yours.
-- Tests: write only the essential ones. One test for each behaviour the task promises, and no more: no test per
-  edge case the task does not name, no tests for trivial code, no new test file where an existing one can take the
-  test. Every test is time every later change pays for, on every agent's machine and on the hub.
-- {{check_line}}
+- Build it first. Your time goes into working code, not into what surrounds it.
+- Tests: write none, unless the task text asks for one, or the change is logic that is easy to get wrong (a
+  parser, a calculation, a state machine). Then write one short test, in a test file the project already has.
+  No test for glue, an interface, configuration or a script; none per edge case; no test file of its own.
+- No setup work. This machine was made ready when it joined the run. Make no virtual environment, container, CI,
+  linter or tooling the task does not ask for. If a package is missing, install it for your user (`pip install
+  --user`, `npm install`), add it to the project's dependency file, and go on.
+- Check your change by running it once: the command, the page, the function. {{check_line}}
+- Keep to what the task asks. Do not reformat or tidy code it does not touch.
 - Do not commit. Everything you leave in this worktree (outside ignored files) is handed in as one change.
-- If the task cannot be done as written, or it needs a decision that neither the task nor the project settles
-  and that you should not make alone, stop and run `{{ham}} work ask {{task_id}} "<your question>"`.
-  {{decider}} answers it, and the task comes back to work with the answer. Small, reversible choices are yours:
-  make them and say so in your report.
 
 {{rework}}
 
-Your change to the project's files is handed in, with `{{out_report}}` and anything you put under `{{files}}/`
-(a log or a result the report relies on). Nothing else under the workspace is, and no build artefacts.
-
-Then write `{{out_report}}`. Nobody reviews your change before it lands: its check and this report are all there
-is. It has these sections, and `{{ham}} check` looks for the first two:
+Then write `{{out_report}}`: a few lines under each of these two headings (`{{ham}} check` looks for both).
 
 ```markdown
 ## What changed
-What you changed and why.
 
 ## How it was checked
-The commands you ran and what they printed.
-
-## Worth knowing
-Anything a later agent should look at closely.
 ```
+
+Add `## Worth knowing` only when a later agent needs it. A log or a result the report relies on goes under
+`{{files}}/`; nothing else under the workspace is handed in.

@@ -4,20 +4,30 @@ executors, machines that run them and send the result back.
 The hub is the only scheduler of tasks; this only places jobs, on the executors its inventory names. The inventory
 is `cluster.toml`, kept on the hub machine (`.hamstercule/local/cluster.toml`, else
 `~/.config/hamstercule/cluster.toml`): the physical hosts, and on them the executors, each with its hardware and
-the agent id of the key it logs in with (`ham hub key`). Executors pull: every BEAT seconds each sends what it sees
+the sha256 of the key it logs in with (`ham cluster keys`). The keys belong to the inventory, not to a run: with
+the inventory in ~/.config/hamstercule/, every run hosted on that machine has the same executors, with nothing
+to set up again. Executors pull: every BEAT seconds each sends what it sees
 (free VRAM, GPU use and temperature, load, free RAM, its running jobs) and is answered with the jobs to start and
 the ones to stop. A job's input is a tar of the files it runs on, stored as a blob; its outputs come back as blobs.
 
 Placement (`place`): a GPU job needs a GPU with the VRAM it asks for free, the CUDA architecture it names, below
 its temperature limit, and a free slot. A small one (at most SMALL_VRAM GB, not heavy) goes to the smallest GPU
 that fits, which keeps the large card free for the jobs only it can take; a heavy or large one to the largest.
-A heavy CPU job goes to the fastest CPU, never to the hub's own guest. Across one physical host the jobs never
-reserve more RAM than the host has (less what it keeps), and with `mutual_exclude_heavy` a GPU job and a heavy CPU
-job are never on one host at once. The queue goes by priority: checks and evaluations, then verification, then
+A heavy CPU job goes to the fastest CPU, never to the hub's own guest, and a CPU job goes to a machine with a GPU
+only when the ones without are taken. Across one physical host the jobs never reserve more RAM than the host has
+(less what it keeps), and with `mutual_exclude_heavy` a heavy CPU job shares its host with no GPU job and no other
+heavy CPU job: the guests of one host share its cores. The queue goes by priority: checks and evaluations, then verification, then
 training, then anything speculative; within one, the oldest first.
+
+On the executor's machine a job runs through task-spooler (`tsp`) where it is installed: the machine's own queue,
+with as many jobs at once as cluster.toml gives the executor `slots` (one, unless told). So the hub decides which
+machine a job goes to and when, and the machine never runs more at once than it should, whatever else was put in
+its queue by hand.
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import os
 import re
@@ -28,7 +38,7 @@ from pathlib import Path
 
 from .ws import HamError
 
-BEAT = 15                       # seconds between an executor's beats
+BEAT = 5                        # seconds between an executor's beats (it also beats the moment a job ends)
 STALE = 3 * BEAT + 5            # an executor not heard from for this long gets no new job
 SMALL_VRAM = 8
 PRIORITY = ("check", "eval", "verify", "train", "speculative")
@@ -38,8 +48,12 @@ KEEP_JOBS = 500                 # finished jobs kept in compute.json
 JOB_ID = re.compile(r"J[0-9a-f]{12}")
 
 
+HOME_INVENTORY = Path.home() / ".config" / "hamstercule" / "cluster.toml"      # for every run on this machine
+
+
 def inventory_path(ws) -> Path | None:
-    for p in (ws.p("local", "cluster.toml"), Path.home() / ".config" / "hamstercule" / "cluster.toml"):
+    """A run's own cluster.toml, else the machine's. `ws` None: the machine's (no run is needed to give keys)."""
+    for p in ([ws.p("local", "cluster.toml")] if ws else []) + [HOME_INVENTORY]:
         if p.is_file():
             return p
     return None
@@ -60,11 +74,10 @@ def inventory(ws) -> dict:
              for n, h in (raw.get("hosts") or {}).items()}
     exes = {}
     for n, e in (raw.get("executors") or {}).items():
-        if not e.get("agent"):
-            raise HamError(f"{path}: executor {n} needs `agent`, the agent id of its key (`ham hub key`)")
         host = e.get("host") or n
         hosts.setdefault(host, {"ram_gb": 0.0, "reserve_gb": 0.0, "mutual_exclude_heavy": False})
-        exes[n] = {"host": host, "agent": str(e["agent"]), "cpus": int(e.get("cpus", 1)),
+        exes[n] = {"host": host, "agent": str(e.get("agent") or n), "key_sha256": str(e.get("key_sha256") or ""),
+                   "cpus": int(e.get("cpus", 1)),
                    "ram_gb": float(e.get("ram_gb", 0) or 0), "cpu_speed": float(e.get("cpu_speed", 1.0)),
                    "slots": int(e.get("slots", 1)), "hub": bool(e.get("hub", False)),
                    "data": str(e.get("data", "")), "note": str(e.get("note", ""))[:300],
@@ -85,28 +98,44 @@ def published(ws) -> list:
              "gpus": [{k: g[k] for k in ("name", "vram_gb", "arch")} for g in e["gpus"]]} for n, e in exes.items()]
 
 
-def give_keys(ws, issue, out=print) -> list:
-    """`ham cluster keys`: a key for each executor of cluster.toml that has no `agent` yet, its agent id written
-    into the file. `issue(name)` makes one ({"agent", "key"}). Returns [(executor, key)]; an executor that has one
-    already is left as it is, so this can be run again after adding one."""
+def give_keys(ws, out=print) -> list:
+    """`ham cluster keys`: a key for each executor of cluster.toml that has none. The file gets the key's sha256
+    (`key_sha256`); the key itself is returned to be shown once, and lives only on the executor. Returns
+    [(executor, key)]; an executor that has one already is left as it is, so this can be run again after adding
+    one. To change an executor's key, delete its `key_sha256` line and run this again."""
     path = inventory_path(ws)
     if path is None:
-        raise HamError(f"no cluster.toml: write {ws.p('local', 'cluster.toml')} first (README: A compute cluster)")
+        raise HamError(f"no cluster.toml: write {HOME_INVENTORY} (for every run on this machine)"
+                       + (f" or {ws.p('local', 'cluster.toml')} (for this run)" if ws else "")
+                       + " first (README: A compute cluster)")
     text = path.read_text()
     raw = tomllib.loads(text)
     made = []
     for name, e in (raw.get("executors") or {}).items():
-        if e.get("agent"):
+        if e.get("key_sha256") or e.get("agent"):       # `agent`: a key made the old way, with `ham hub key`
             continue
-        got = issue(name)
+        key = secrets.token_urlsafe(32).lstrip("-") or secrets.token_hex(24)
         head = re.search(r'^\[executors\.(?:"' + re.escape(name) + r'"|' + re.escape(name) + r')\]\s*$', text, re.M)
         if head is None:
-            raise HamError(f"{path}: cannot find the [executors.{name}] line to write its agent under")
-        text = text[:head.end()] + f'\nagent = {json.dumps(got["agent"])}' + text[head.end():]
-        made.append((name, got["key"]))
-        out(f"{name}: agent {got['agent']}")
+            raise HamError(f"{path}: cannot find the [executors.{name}] line to write its key's sha256 under")
+        text = text[:head.end()] + f'\nkey_sha256 = "{hashlib.sha256(key.encode()).hexdigest()}"' + text[head.end():]
+        made.append((name, key))
+        out(f"{name}: key made")
     path.write_text(text)
     return made
+
+
+def key_agent(ws, token) -> str | None:
+    """The agent id an executor's key speaks for, by the sha256 the inventory keeps of it; None for any other
+    token. This is how an executor is known to every run that reads the same cluster.toml."""
+    if not token or inventory_path(ws) is None:
+        return None
+    h = hashlib.sha256(token.encode()).hexdigest()
+    try:
+        exes = inventory(ws)["executors"].values()
+    except HamError:
+        return None
+    return next((e["agent"] for e in exes if e["key_sha256"] and hmac.compare_digest(e["key_sha256"], h)), None)
 
 
 def doctor(ws, broker, now=None) -> list:
@@ -117,12 +146,14 @@ def doctor(ws, broker, now=None) -> list:
     out = []
     if not inv["executors"]:
         return [("FAIL", "no executors: write cluster.toml (README: A compute cluster), then `ham cluster keys`")]
+    queued = sum(1 for j in st["jobs"].values() if j["state"] == "queued")
     for name, e in inv["executors"].items():
         seen = st["executors"].get(name) or {}
         if now - seen.get("t", 0) > STALE:
             out.append(("FAIL", f"{name}: not heard from" + (f" for {(now - seen['t']) // 60} minutes" if seen.get("t")
-                                                            else " yet") + f" (on it: `ham executor serve`, as "
-                                                                          f"agent {e['agent']})"))
+                                                            else " yet") + " (on it: `systemctl status "
+                                                                          "ham-executor`; its key is the one `ham "
+                                                                          "cluster keys` printed for it)"))
             continue
         out.append(("OK", f"{name}: online, load {seen.get('load')}, {seen.get('free_ram_gb')} GB RAM free"))
         got = seen.get("gpus") or []
@@ -145,6 +176,7 @@ def doctor(ws, broker, now=None) -> list:
         if host["ram_gb"] and total > host["ram_gb"] - host["reserve_gb"]:
             out.append(("WARN", f"host {h}: its guests are given {total:g} GB, more than its {host['ram_gb']:g} GB "
                                 f"less {host['reserve_gb']:g} kept: placement keeps within the host's"))
+    out.append(("OK", f"queue: {queued} job(s) waiting"))
     return out
 
 
@@ -222,8 +254,8 @@ def place(jobs, inv, live, now) -> list:
                 continue
             if ex["ram_gb"] and sum(j["ram_gb"] for j in held[n]) + job["ram_gb"] > ex["ram_gb"]:
                 continue                                # the guest's own memory, as well as its host's
-            if host["mutual_exclude_heavy"] and (job["gpu"] and "heavy" in kinds[ex["host"]]
-                                                 or job["heavy"] and not job["gpu"] and "gpu" in kinds[ex["host"]]):
+            if host["mutual_exclude_heavy"] and (job["gpu"] and "heavy" in kinds[ex["host"]] or job["heavy"]
+                                                 and not job["gpu"] and kinds[ex["host"]] & {"gpu", "heavy"}):
                 continue
             if job["gpu"]:
                 seen = {g.get("index"): g for g in beat.get("gpus") or [] if isinstance(g, dict)}
@@ -244,7 +276,8 @@ def place(jobs, inv, live, now) -> list:
                     continue
                 load = beat.get("load")
                 busy = (load / max(1, ex["cpus"])) if isinstance(load, (int, float)) else len(held[n]) / ex["slots"]
-                key = ((-ex["cpu_speed"] * ex["cpus"], busy) if job["heavy"] else (ex["hub"] is False, busy))
+                key = (bool(ex["gpus"]), *((-ex["cpu_speed"] * ex["cpus"], busy) if job["heavy"] else
+                                           (ex["hub"] is False, busy)))      # a GPU's guest last: it keeps its slot
                 if best is None or key < best[0]:
                     best = (key, n, None)
         if best is None:
@@ -334,7 +367,8 @@ class Broker:
                 if j.get("executor") == name and j["state"] == "placed" and j["id"] in ran:
                     j["state"] = "running"
             self.save(st)
-        return {"start": start, "stop": stop, "every": BEAT}
+        slots = (inventory(self.ws)["executors"].get(name) or {}).get("slots", 1)
+        return {"start": start, "stop": stop, "every": BEAT, "slots": slots}
 
     def finish(self, j, f, now):
         outs = f.get("outputs") if isinstance(f.get("outputs"), dict) else {}
@@ -368,7 +402,14 @@ class Broker:
             return b""
 
     def get(self, jid) -> dict | None:
-        return self.load()["jobs"].get(jid)
+        """One job; while it waits, with `ahead`: how many queued jobs are placed before it."""
+        jobs = self.load()["jobs"]
+        j = jobs.get(jid)
+        if j and j["state"] == "queued":
+            rank = lambda x: (PRIORITY.index(x["priority"]) if x.get("priority") in PRIORITY else 9, x["t"])
+            queue = sorted((x for x in jobs.values() if x["state"] == "queued"), key=rank)     # as `place` takes them
+            j = {**j, "ahead": [x["id"] for x in queue].index(jid)}
+        return j
 
     def cancel(self, jid, by, why="canceled") -> bool:
         with self.ws.lock():

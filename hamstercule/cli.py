@@ -141,24 +141,34 @@ def cmd_compute(args):
     opts = {"gpu": args.gpu, "vram_gb": args.vram, "heavy": args.heavy, "arch": args.arch, "timeout": args.timeout,
             "ram_gb": args.ram, "outputs": args.output or [], "network": args.network, "out": args.out,
             "include": args.include or []}
-    return n.compute_run(tid, " ".join(args.words) if len(args.words) > 1 else args.words[0], opts,
+    # One word is a line of shell, as typed. Several are a command and its arguments, kept apart as they were
+    # given: joined with bare spaces, `python -c "print(1)"` reached the executor's shell without its quotes.
+    return n.compute_run(tid, shlex.join(args.words) if len(args.words) > 1 else args.words[0], opts,
                          out=lambda line: print(line, flush=True))
 
 
 def cmd_cluster(args):
     """On the hub machine: give the executors of cluster.toml their keys, or check the cluster."""
     from . import compute, hub as hubmod
-    h = hubmod.Hub(find_root(args.C or "."))
+    try:
+        h = hubmod.Hub(find_root(args.C or "."))
+    except HamError:
+        if args.action != "keys":
+            raise
+        h = None                        # no run here: the machine's own cluster.toml, for the runs to come
     if args.action == "keys":
-        url = (h.team() or {}).get("url") or "<hub address>"
-        made = compute.give_keys(h.ws, lambda name: h.issue("cluster", name, roles=[]), out=print)
+        ws = h.ws if h else None
+        url = args.hub or (h.team() or {}).get("url") if h else args.hub
+        url = url or "<the address members reach the hub at>"
+        made = compute.give_keys(ws, out=print)
         if not made:
             print("every executor in cluster.toml has a key already")
         for name, key in made:
             print(f"\non {name}, as root, from a clone of Hamstercule:\n  HAM_KEY={shlex.quote(key)} "
                   f"sh deploy/proxmox-cluster-setup.sh executor --hub {shlex.quote(url)}")
         if made:
-            print("\nEach key is shown this once; it lets that machine take this run's compute jobs.")
+            print(f"\nEach key is shown this once. {compute.inventory_path(ws)} keeps its sha256, so the executors "
+                  "serve every run that reads that file, with nothing to set up again.")
         return 0
     bad = 0
     for level, line in compute.doctor(h.ws, h.compute):
@@ -170,10 +180,10 @@ def cmd_cluster(args):
 def cmd_executor(args):
     """`ham executor serve`: run the compute jobs a hub places on this machine, until stopped."""
     from . import executor
-    key = _secret(args.key, "HAM_KEY", "the key `ham hub key` printed")
+    key = _secret(args.key, "HAM_KEY", "the key `ham cluster keys` printed for this machine")
     if not key or not args.hub:
-        raise HamError("usage: HAM_KEY=<key> ham executor serve --hub <address> (the key from `ham hub key`, whose "
-                       "agent id the hub's cluster.toml names)")
+        raise HamError("usage: HAM_KEY=<key> ham executor serve --hub <address> (the key `ham cluster keys` printed "
+                       "for this machine on the hub's)")
     _term_is_interrupt()
     ex = executor.Executor(args.hub, key, args.workdir, data=args.data, out=lambda line: print(line, flush=True))
     print(f"serving {args.hub}'s compute jobs here", flush=True)
@@ -652,9 +662,15 @@ def cmd_hub(args):
         t = h.team()
         print(("shared run created; the hub serves its code to members itself" if t.get("serves_code") else
                f"shared run created; published to {args.remote}") +
-              (f", and publishes it to {mirror} too: ham/main, every agent's work under ham/agents/, and a pull "
-               f"request into {t['upstream']}" if mirror and t.get("upstream") else f", and to {mirror}" if mirror else "")
+              (f", and publishes it to {mirror} too: ham/main, each task's work on its own branch under ham/tasks/, and a pull "
+               f"request into {t['upstream']}" if mirror and t.get("upstream") else f", and to {mirror}" if mirror else
+               "" if args.no_mirror else ". To publish it on GitHub too: ham hub mirror <owner/repo> --create")
               + ".\nnext: ham hub password --url <address members reach>   then   ham hub serve")
+        return 0
+    if args.action == "mirror":
+        if not args.name:
+            raise HamError("usage: ham hub mirror <owner/repo | git URL | remote name> [--create]   (or: ham hub mirror off)")
+        hubmod.set_mirror(root, args.name, args.create, out=lambda line: print(line, flush=True))
         return 0
     h = hubmod.Hub(root)
     if args.action == "password":
@@ -1947,6 +1963,7 @@ def main(argv=None) -> int:
     p.add_argument("--include", action="append", metavar="PATH", help="run: a file to send though git ignores it")
     p = add("cluster", cmd_cluster, "on the hub machine: keys (a key for each executor of cluster.toml) | doctor")
     p.add_argument("action", choices=("keys", "doctor"))
+    p.add_argument("--hub", help="keys: the address to print in the lines for the executors")
     p = add("executor", cmd_executor, "serve a hub's compute jobs on this machine: ham executor serve --hub URL")
     p.add_argument("action", choices=("serve",))
     p.add_argument("--hub", help="the hub's address")
@@ -1998,16 +2015,17 @@ def main(argv=None) -> int:
         ).add_argument("--json", action="store_true")
 
     p = add("hub", cmd_hub, "host shared runs: setup | new REPO | invite EMAIL | people | remove PERSON | runs | init | "
-            "password | revoke AGENT | key | serve | cycle | discord URL")
+            "password | mirror REPO | revoke AGENT | key | serve | cycle | discord URL")
     p.add_argument("action", choices=("init", "password", "key", "revoke", "cycle", "serve", "discord", "new", "runs",
-                                      "index", "invite", "people", "remove", "setup"))
+                                      "index", "invite", "people", "remove", "setup", "mirror"))
     p.add_argument("name", nargs="?")
     p.add_argument("--remote", help="init: publish to this git remote instead of serving the code from the hub "
                                     "(then every member needs access to it)")
-    p.add_argument("--mirror", default="origin", help="init: also publish the run to this remote (GitHub), with every "
-                                                      "agent's work on its own branch and a standing pull request "
+    p.add_argument("--mirror", default="origin", help="init: also publish the run to this remote (GitHub), with each "
+                                                      "task's work on its own branch and a standing pull request "
                                                       "(default: origin, when there is one)")
     p.add_argument("--no-mirror", action="store_true", help="init: publish to nothing but the hub")
+    p.add_argument("--create", action="store_true", help="mirror: make the GitHub repository (private) if it is not there")
     p.add_argument("--base", default="HEAD", help="init: the commit whose code the run starts from")
     p.add_argument("--new", action="store_true", help="password: make a new one (agents already in keep theirs)")
     p.add_argument("--owner", help="revoke: every agent of this person")

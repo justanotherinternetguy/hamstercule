@@ -2,14 +2,16 @@
 # Set up the compute cluster of a Hamstercule run. Safe to run again: each step checks first and only does what
 # is missing.
 #
-# 1. On the hub machine, in the run's folder, once cluster.toml is written (README: A compute cluster):
+# 1. On the hub machine, once cluster.toml is written (README: A compute cluster; in ~/.config/hamstercule/ it
+#    serves every run on the machine):
 #      sh deploy/proxmox-cluster-setup.sh hub
 #    gives each executor of cluster.toml a key and prints the line to run on it.
 # 2. On each executor guest, as root, from a clone of Hamstercule:
-#      HAM_KEY=<its key> sh deploy/proxmox-cluster-setup.sh executor --hub <the run's address> [--data DIR]
-#    makes the user `ham`, installs Hamstercule for it, checks the NVIDIA driver and CUDA, writes
-#    /etc/hamstercule/executor.env (root's, 0600) and starts ham-executor.service.
-# 3. Back on the hub machine:
+#      HAM_KEY=<its key> sh deploy/proxmox-cluster-setup.sh executor --hub <the hub's address> [--data DIR]
+#    makes the user `ham`, installs Hamstercule for it and task-spooler (the machine's job queue), checks the
+#    NVIDIA driver and CUDA, writes /etc/hamstercule/executor.env (root's, 0600) and starts ham-executor.service.
+#    Run again with only --hub, it points the executor at another address and keeps its key.
+# 3. Back on the hub machine, in a run's folder:
 #      sh deploy/proxmox-cluster-setup.sh doctor        (the same as `ham cluster doctor`)
 set -eu
 
@@ -42,6 +44,9 @@ case "${1:-}" in
     fi
     command -v python3 >/dev/null || die "python3 is not installed"
     command -v git >/dev/null || die "git is not installed"
+    if command -v tsp >/dev/null; then say "task-spooler: there"
+    elif command -v apt-get >/dev/null && apt-get install -y -q task-spooler >/dev/null 2>&1; then say "task-spooler: installed"
+    else say "note: no task-spooler (tsp): jobs run as the hub places them, with no queue on this machine itself"; fi
     if id ham >/dev/null 2>&1; then say "user ham: there"; else useradd -m -s /bin/sh ham; say "user ham: made"; fi
     for g in video render; do
       if getent group "$g" >/dev/null && ! id -nG ham | tr ' ' '\n' | grep -qx "$g"; then
@@ -73,6 +78,10 @@ case "${1:-}" in
         > /etc/hamstercule/executor.env.new
       mv /etc/hamstercule/executor.env.new /etc/hamstercule/executor.env
       say "/etc/hamstercule/executor.env: written"
+    else                                # its key stays: only where the hub is changes
+      { printf 'HAM_HUB=%s\n' "$hub"; grep -v '^HAM_HUB=' /etc/hamstercule/executor.env; } > /etc/hamstercule/executor.env.new
+      mv /etc/hamstercule/executor.env.new /etc/hamstercule/executor.env
+      say "/etc/hamstercule/executor.env: now serves $hub, with the key it had"
     fi
     install -m 0644 "$here/deploy/ham-executor.service" /etc/systemd/system/ham-executor.service
     systemctl daemon-reload
@@ -83,7 +92,7 @@ case "${1:-}" in
     else die "ham-executor did not start: journalctl -u ham-executor -n 50"; fi
     ;;
   *)
-    sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
     exit 2
     ;;
 esac

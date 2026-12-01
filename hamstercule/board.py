@@ -1738,14 +1738,12 @@ def prompt(ws, st, t, errors) -> str:
                  earlier="\n".join(f"- `{ws.rel(f)}`" for f in last) or "- none: this is the first")
         return framed("board_scout.md")
     v["check_line"] = (f"The hub runs the check `{d['check']}` (`{cmd}`) on your change merged onto the "
-                       "integration branch, and sends it back if that fails. Do not run the whole check yourself: "
-                       "run only the tests that cover what you changed (one test file, or one test), once, before "
-                       "you finish."
-                       if cmd else "No automated check is defined for this task, so say in your report exactly "
-                                   "how you checked your work.")
+                       "integration branch, and sends it back if that fails: do not run the whole check yourself."
+                       if cmd else "No automated check is defined for this task, so say in your report what you "
+                                   "ran and what it printed.")
     if d.get("compute") in ("gpu", "cpu-heavy"):
-        v["check_line"] += (f" This task needs {'a GPU' if d['compute'] == 'gpu' else 'a fast CPU'}. Where this "
-                            "machine has none, run that part on the run's compute cluster from your worktree: "
+        v["check_line"] += (f" This task needs {'a GPU' if d['compute'] == 'gpu' else 'a fast CPU'}: run that part "
+                            "on the run's compute cluster, not on this machine: "
                             f"`{render.HAMCMD} compute run {'--gpu --vram <GB> ' if d['compute'] == 'gpu' else '--heavy '}"
                             "--output <file it writes> -- <command>` streams its output and brings the files back.")
     if item["why"]:
