@@ -14,10 +14,12 @@ their task's instructions tell them to (`ham notes`, `ham check`). An urgent not
 sooner, written into its running session by its node (node.Steer); the hook leaves out the ones it has had."""
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
 import shutil
+import subprocess
 from pathlib import Path
 
 from .ws import HamError, Workspace
@@ -53,6 +55,116 @@ def where(spec) -> Path:
 def programs_here() -> list:
     from . import drive
     return [n for n, h in drive.HARNESSES.items() if shutil.which(h.exe)]
+
+
+# Environment variables each agent program sets on shell commands it runs (runtime session markers only — never
+# persistent user settings like CODEX_HOME or CLAUDE_CONFIG_DIR, which may be exported in any shell):
+# - claude: CLAUDECODE=1 and CLAUDE_CODE_ENTRYPOINT (set by Claude Code on every child shell command; documented in
+#   Claude Code's environment reference).
+# - codex: CODEX_THREAD_ID, CODEX_SESSION_ID, CODEX_SANDBOX, CODEX_CI (set by OpenAI Codex CLI — openai/codex,
+#   codex-rs/core — on child shell commands: thread/session id, active sandbox, or non-interactive `codex exec`).
+# - agy: ANTIGRAVITY_AGENT=1 and ANTIGRAVITY_CONVERSATION_ID (set by Antigravity CLI/IDE on shell commands it runs;
+#   observed in agy 1.5.20 and documented by Antigravity for shell detection).
+# - gemini: GEMINI_CLI=1 (set by google-gemini/gemini-cli in its run_shell_command tool and shell mode; geminicli.com).
+# - cursor: CURSOR_AGENT (set by Cursor when its agent executes terminal commands).
+AGENT_ENV = (
+    ("claude", ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT")),
+    ("codex", ("CODEX_THREAD_ID", "CODEX_SESSION_ID", "CODEX_SANDBOX", "CODEX_CI")),
+    ("agy", ("ANTIGRAVITY_AGENT", "ANTIGRAVITY_CONVERSATION_ID")),
+    ("gemini", ("GEMINI_CLI",)),
+    ("cursor", ("CURSOR_AGENT",)),
+)
+
+_RUNTIMES = frozenset({"node", "nodejs", "bun", "deno", "python", "python3", "ruby"})
+
+
+def _exe_names(comm: str, argv: list[str] | tuple[str, ...] = ()) -> list[str]:
+    """Basenames that identify a process: its comm, argv[0], and for a script runtime (node, python, ...) the script
+    path in argv[1] when it is not a flag."""
+    names = []
+    for raw in (comm, argv[0] if argv else ""):
+        s = str(raw).strip().lstrip("-")
+        if s:
+            n = Path(s).name.lower()
+            if n.endswith(".exe"):
+                n = n[:-4]
+            if n and n not in names:
+                names.append(n)
+    if len(argv) >= 2 and not str(argv[1]).startswith("-"):
+        head = re.sub(r"[0-9.]+$", "", names[-1]) if names else ""
+        if any(x in _RUNTIMES for x in (*names, head)):
+            script = Path(str(argv[1])).name.lower()
+            if script and script not in names:
+                names.append(script)
+    return names
+
+
+def _proc_info(pid: int) -> tuple[int, list[str]] | None:
+    """(ppid, executable names) for one process, from /proc on Linux and `ps` elsewhere; None if unreadable."""
+    status = Path(f"/proc/{pid}/status")
+    if status.is_file():
+        try:
+            m = re.search(r"^PPid:\s*(\d+)", status.read_text(errors="replace"), re.M)
+            if not m:
+                return None
+            ppid = int(m.group(1))
+            comm = Path(f"/proc/{pid}/comm").read_text(errors="replace").strip() if Path(f"/proc/{pid}/comm").is_file() else ""
+            raw = Path(f"/proc/{pid}/cmdline").read_bytes() if Path(f"/proc/{pid}/cmdline").is_file() else b""
+            argv = [a.decode(errors="replace") for a in raw.split(b"\x00") if a]
+            return ppid, _exe_names(comm, argv)
+        except OSError:
+            return None
+    try:
+        p = subprocess.run(["ps", "-o", "ppid=,comm=", "-p", str(pid)], capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    line = p.stdout.strip()
+    if p.returncode or not line:
+        return None
+    parts = line.split(None, 1)
+    if len(parts) < 2 or not parts[0].isdigit():
+        return None
+    ppid, comm = int(parts[0]), parts[1].strip()
+    argv = []
+    base = re.sub(r"[0-9.]+$", "", Path(comm).name.lower())
+    if Path(comm).name.lower() in _RUNTIMES or base in _RUNTIMES:
+        with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+            a = subprocess.run(["ps", "-o", "args=", "-p", str(pid)], capture_output=True, text=True, timeout=5)
+            if a.returncode == 0 and a.stdout.strip():
+                argv = a.stdout.strip().split()
+    return ppid, _exe_names(comm, argv)
+
+
+def calling_program(env=None, parent=None, start_pid=None) -> tuple[str, str] | None:
+    """The agent program running this command, and how it was found: `(name, how)`, or None.
+
+    Checks runtime environment variables first, then walks parent processes looking for a known program binary from
+    `drive.HARNESSES`. `parent(pid)` returns `(ppid, name_or_names)` for tests."""
+    from . import drive
+    env = os.environ if env is None else env
+    for prog, names in AGENT_ENV:
+        for var in names:
+            val = str(env.get(var, "")).strip()
+            if val and val.lower() not in ("0", "false", "no"):
+                return prog, f"environment variable {var}"
+    by_exe = {h.exe.lower(): h.name for h in drive.HARNESSES.values()}
+    lookup = _proc_info if parent is None else parent
+    pid = os.getppid() if start_pid is None else start_pid
+    seen = set()
+    for _ in range(64):
+        if not pid or pid < 1 or pid in seen:
+            break
+        seen.add(pid)
+        info = lookup(pid)
+        if not info:
+            break
+        ppid, raw = info
+        cand = _exe_names(raw) if isinstance(raw, str) else [n for x in raw for n in _exe_names(str(x))]
+        for exe in cand:
+            if exe in by_exe:
+                return by_exe[exe], "the parent process"
+        pid = ppid
+    return None
 
 
 def render(text, ham, folder="") -> str:

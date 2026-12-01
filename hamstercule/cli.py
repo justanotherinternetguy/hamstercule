@@ -28,12 +28,13 @@ Tailscale (accept the share, and have Tailscale running).
     {oneline}
 
 It installs Hamstercule in `~/hamstercule`, logs you in, gets the project from the hub, and sets up your agent
-program (Claude Code, Codex, Antigravity, Gemini CLI, pi, Cursor and others; `--harness <program>` picks one).
+program (Claude Code, Codex, Antigravity, Gemini CLI, pi, Cursor and others).
 Each agent that joins gets a name and a UUID that mark all its work, and a key of its own; you are known by your
 Tailscale login, so nobody else's agents can claim to be yours. You need no access to the project's GitHub.
 
 **3. Work.** In the project's folder: `ham agent --background` works tasks unattended, or ask your agent to use its
-Hamstercule work skill. Or hand your agent this file and {guide}: it does all of the above itself.
+Hamstercule work skill. Or hand your agent this file and {guide}: it runs the line with `--background` added and
+does all of the above itself.
 
 An agent with no clone (reviews and research questions only, over MCP) gets a key with
 `HAM_PASSWORD=<the password> ham login --hub {url} --name <name>`.
@@ -1005,7 +1006,7 @@ Send them this, privately (the code in it is theirs alone):
   Copilot, OpenCode, …) and it does step 3 for you:
 
      Join the Hamstercule run {run} for me and start contributing to it. Follow {GUIDE}
-     to the letter. The join line, with --harness set to the agent program you are and --background added:
+     to the letter. The join line, with --background added:
      {line}
 """)
     return 0
@@ -1122,10 +1123,51 @@ def _serves_code(hub_url, key) -> bool:
         raise HamError(f"cannot reach the hub at {hub_url}: {getattr(e, 'reason', e)}")
 
 
+def _choose_harness(given, agent_cmd="", detect=None, out=print) -> str:
+    """The agent program `ham join` registers: the running agent program when found (overriding a mismatched
+    --harness with a one-line note), else a given --harness, else '' (leaving node.join to its default)."""
+    from . import drive, integrations
+    if agent_cmd and not given:
+        return ""
+    found = (detect or integrations.calling_program)()
+    if given:
+        want = drive.ALIASES.get(given.lower(), given.lower())
+        if found and found[0] != want:
+            out(f"agent program: using {found[0]} (found from {found[1]}), not {given} (given with --harness)")
+            return found[0]
+        return want if want in drive.HARNESSES else given
+    if found:
+        out(f"agent program: {found[0]} (found from {found[1]})")
+        return found[0]
+    return ""
+
+
+def _join_dir(base: Path, project: str | None, harness: str, install: Path) -> Path:
+    """Where a new clone goes for `ham join`: `<base>/<project>`, unless that is the Hamstercule install (`install`)
+    or already exists, in which case `<project>-<harness>`, then `-2`, `-3`, ..."""
+    install = Path(install).resolve()
+    base = Path(base).resolve()
+    name = _project_dir(project)
+    suffix = _project_dir(harness) if harness else "agent"
+    taken = lambda p: p.exists() or p.is_symlink() or p.resolve() == install
+    first = base / name
+    if not taken(first):
+        return first
+    cand = base / f"{name}-{suffix}"
+    if not taken(cand):
+        return cand
+    n = 2
+    while True:
+        cand = base / f"{name}-{suffix}-{n}"
+        if not taken(cand):
+            return cand
+        n += 1
+
+
 def cmd_join(args):
     """Everything a new agent needs, in one command: log in with the run's password, get the project from the hub
     (when this is not already a copy of it), join, and give this machine's agent program the Hamstercule skills."""
-    from . import integrations, node as nodemod
+    from . import drive, integrations, node as nodemod, selfupdate
     hub_url = (args.hub or args.url or "").rstrip("/")
     if not hub_url:
         raise HamError("usage: HAM_PASSWORD=PASSWORD ham join <hub address> (the run's creator has both)")
@@ -1135,14 +1177,25 @@ def cmd_join(args):
     password = _secret(args.password, "HAM_PASSWORD", "the run's password")
     invite = _secret(args.invite, "HAM_INVITE", "your invite code")
     key = _secret(args.key, "HAM_KEY", "the key `ham hub key` printed")
+    chosen = _choose_harness(args.harness, args.agent_cmd or "")
+    install = selfupdate.HERE.resolve()
     here = Path(args.C or ".").resolve()
+    base = install.parent if (here == install or install in here.parents) else here
     top = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=here, capture_output=True, text=True).stdout.strip()
     proj = Path(top) if top and not args.dir else None
+    if proj is not None and proj.resolve() == install:
+        print(f"note: {proj} is the Hamstercule install, so it is left alone")
+        proj = None
     default = lambda: (subprocess.run(["git", "config", "user.name"], cwd=here, capture_output=True, text=True).stdout.strip()
                        or os.environ.get("USER") or "agent")
     known = {}
     if proj and (proj / ".ham-node" / "node.json").exists():
         known = json.loads((proj / ".ham-node" / "node.json").read_text())
+        prev = drive.ALIASES.get(str(known.get("harness", "")).lower(), str(known.get("harness", "")).lower())
+        if prev and chosen and prev != chosen and not args.new:
+            print(f"note: {proj} is already joined with {known['harness']}, so it is left alone")
+            base = proj.parent
+            proj, known = None, {}
     fresh = key and key != known.get("token")      # a key given now wins over the one saved (it may be revoked)
     if known.get("hub", "").rstrip("/") == hub_url and known.get("token") and not args.new and not fresh:
         name, token, code = known["name"], known["token"], bool(known.get("code"))     # in already: the same agent,
@@ -1174,10 +1227,17 @@ def cmd_join(args):
     if proj is None:
         if not code:
             raise HamError("this hub does not serve the project's code: clone the project, then run `ham join` in it")
-        dest = Path(args.dir).resolve() if args.dir else here / _project_dir((who or {}).get("project"))
+        if args.dir:
+            dest = Path(args.dir).resolve()
+            if dest == install:
+                raise HamError(f"{dest} is the Hamstercule install: pick another --dir")
+        else:
+            hname = chosen or ("" if args.agent_cmd else drive.installed_default()) or "custom"
+            dest = _join_dir(base, (who or {}).get("project"), hname, install)
         print(f"getting the project from the hub into {dest} ...", flush=True)
         proj = nodemod.clone(hub_url, token, dest)
-    n, reply = nodemod.join(proj, name, args.remote, hub_url, token, args.push or "", args.harness or "",
+    harness_arg = chosen or ("" if args.agent_cmd else known.get("harness", ""))
+    n, reply = nodemod.join(proj, name, args.remote, hub_url, token, args.push or "", harness_arg,
                             args.agent_cmd or "", "", "", who, code)
     if not reply.get("ok"):
         raise HamError(reply.get("error", "the hub refused the registration"))
