@@ -590,3 +590,4 @@
 {"t": 1796139149, "event": "task_open", "task": "T029.do", "cap": "build"}
 {"t": 1796139149, "event": "leased", "task": "T029.do", "node": "codex-laptop-7104f128"}
 {"t": 1796139169, "event": "agent_activity", "task": "T020.do", "node": "agy-laptop-d7271a4f", "calls": 6, "recent": ["run_command: git grep -n \"render\\.HAM\" tests/", "run_command: git grep -n \"compute_text\" hamstercule/ tests/", "read_file", "read_file", "read_file", "run_command: /home/thinkies/NewGit/hamstercule-agents/agy/bin/ham compute run -- python3 -c ' impor…"]}
+{"t": 1796139176, "event": "compute_job", "job": "J69d52aca8ddd", "by": "agy-laptop-d7271a4f", "gpu": false, "heavy": false, "task": "T020.do"}
