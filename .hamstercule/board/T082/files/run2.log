@@ -1,0 +1,5 @@
+J42a1e065a3d0: queued, next to start
+J42a1e065a3d0: placed on pve2-cpu
+...............
+15 tests in 2s on 8 workers; slowest: test_a_timeout_ends_everything_the_evaluator_start 1s, test_repeated_beats_log_one_node_stale_event 1s, test_a_legacy_want_is_accepted_and_the_member_show 1s, test_records_go_to_local_and_beats_make_no_state_c 1s, test_a_want_with_code_is_told_the_offer_and_the_hu 1s
+OK

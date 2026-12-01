@@ -1,0 +1,100 @@
+J501efe0534dc: queued, next to start
+J501efe0534dc: placed on pve1-gpu
+J501efe0534dc: running on pve1-gpu
+.
+.FF..F.....................................................
+60 tests in 16s on 16 workers; slowest: test_from_the_password_to_a_finished_run 16s, test_a_plan_asks_the_board_for_work_and_the_rounds 10s, test_three_nodes_work_a_shared_run_to_the_end 7s, test_a_draft_a_later_prover_builds_on_keeps_its_re 7s, test_a_draft_that_changed_the_code_comes_with_a_ch 7s
+
+==== FAILED test_node_update.HubCodeOffer.test_a_legacy_want_is_accepted_and_the_member_shows_stale
+---- its errors
+Traceback (most recent call last):
+  File "/home/ham/.cache/hamstercule/executor/ham-job-J501efe0534dc-2xb1a_do/files/hamstercule/httpd.py", line 874, in do_GET
+    return self.reply(200, status_json(hub))
+                           ~~~~~~~~~~~^^^^^
+  File "/home/ham/.cache/hamstercule/executor/ham-job-J501efe0534dc-2xb1a_do/files/hamstercule/httpd.py", line 203, in status_json
+    "code": selfupdate.status(hub),
+            ~~~~~~~~~~~~~~~~~^^^^^
+  File "/home/ham/.cache/hamstercule/executor/ham-job-J501efe0534dc-2xb1a_do/files/hamstercule/selfupdate.py", line 515, in status
+    return follow.status()
+           ^^^^^^^^^^^^^
+AttributeError: 'types.SimpleNamespace' object has no attribute 'status'
+E
+======================================================================
+ERROR: test_a_legacy_want_is_accepted_and_the_member_shows_stale (test_node_update.HubCodeOffer.test_a_legacy_want_is_accepted_and_the_member_shows_stale)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/ham/.cache/hamstercule/executor/ham-job-J501efe0534dc-2xb1a_do/files/tests/test_node_update.py", line 232, in test_a_legacy_want_is_accepted_and_the_member_shows_stale
+    code = self.member("bob")
+  File "/home/ham/.cache/hamstercule/executor/ham-job-J501efe0534dc-2xb1a_do/files/tests/test_node_update.py", line 212, in member
+    return self.json.loads(self.call("/v1/status")[1])["members"][name]["code"]
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^
+KeyError: 'members'
+
+----------------------------------------------------------------------
+Ran 1 test in 1.181s
+
+FAILED (errors=1)
+
+
+==== FAILED test_node_update.HubCodeOffer.test_a_want_with_code_is_told_the_offer_and_the_hub_paths
+---- its errors
+Traceback (most recent call last):
+  File "/home/ham/.cache/hamstercule/executor/ham-job-J501efe0534dc-2xb1a_do/files/hamstercule/httpd.py", line 874, in do_GET
+    return self.reply(200, status_json(hub))
+                           ~~~~~~~~~~~^^^^^
+  File "/home/ham/.cache/hamstercule/executor/ham-job-J501efe0534dc-2xb1a_do/files/hamstercule/httpd.py", line 203, in status_json
+    "code": selfupdate.status(hub),
+            ~~~~~~~~~~~~~~~~~^^^^^
+  File "/home/ham/.cache/hamstercule/executor/ham-job-J501efe0534dc-2xb1a_do/files/hamstercule/selfupdate.py", line 515, in status
+    return follow.status()
+           ^^^^^^^^^^^^^
+AttributeError: 'types.SimpleNamespace' object has no attribute 'status'
+E
+======================================================================
+ERROR: test_a_want_with_code_is_told_the_offer_and_the_hub_paths (test_node_update.HubCodeOffer.test_a_want_with_code_is_told_the_offer_and_the_hub_paths)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/ham/.cache/hamstercule/executor/ham-job-J501efe0534dc-2xb1a_do/files/tests/test_node_update.py", line 224, in test_a_want_with_code_is_told_the_offer_and_the_hub_paths
+    code = self.member("alice")
+  File "/home/ham/.cache/hamstercule/executor/ham-job-J501efe0534dc-2xb1a_do/files/tests/test_node_update.py", line 212, in member
+    return self.json.loads(self.call("/v1/status")[1])["members"][name]["code"]
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^
+KeyError: 'members'
+
+----------------------------------------------------------------------
+Ran 1 test in 1.174s
+
+FAILED (errors=1)
+
+
+==== FAILED test_node_update.HubCodeOffer.test_repeated_beats_log_one_node_stale_event
+---- its errors
+Traceback (most recent call last):
+  File "/home/ham/.cache/hamstercule/executor/ham-job-J501efe0534dc-2xb1a_do/files/hamstercule/httpd.py", line 874, in do_GET
+    return self.reply(200, status_json(hub))
+                           ~~~~~~~~~~~^^^^^
+  File "/home/ham/.cache/hamstercule/executor/ham-job-J501efe0534dc-2xb1a_do/files/hamstercule/httpd.py", line 203, in status_json
+    "code": selfupdate.status(hub),
+            ~~~~~~~~~~~~~~~~~^^^^^
+  File "/home/ham/.cache/hamstercule/executor/ham-job-J501efe0534dc-2xb1a_do/files/hamstercule/selfupdate.py", line 515, in status
+    return follow.status()
+           ^^^^^^^^^^^^^
+AttributeError: 'types.SimpleNamespace' object has no attribute 'status'
+E
+======================================================================
+ERROR: test_repeated_beats_log_one_node_stale_event (test_node_update.HubCodeOffer.test_repeated_beats_log_one_node_stale_event)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/ham/.cache/hamstercule/executor/ham-job-J501efe0534dc-2xb1a_do/files/tests/test_node_update.py", line 251, in test_repeated_beats_log_one_node_stale_event
+    code = self.member("bob")
+  File "/home/ham/.cache/hamstercule/executor/ham-job-J501efe0534dc-2xb1a_do/files/tests/test_node_update.py", line 212, in member
+    return self.json.loads(self.call("/v1/status")[1])["members"][name]["code"]
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^
+KeyError: 'members'
+
+----------------------------------------------------------------------
+Ran 1 test in 1.206s
+
+FAILED (errors=1)
+
+FAILED (3)
