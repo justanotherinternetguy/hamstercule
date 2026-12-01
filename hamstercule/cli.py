@@ -1270,7 +1270,10 @@ def cmd_join(args):
     print(f"joined {proj} as {n.cfg['name']}" + (f" (agent {n.cfg['uuid']}, for {n.cfg.get('owner')})"
                                                  if n.cfg.get("uuid") else "")
           + f" with {h.name}; roles: {', '.join(reply.get('roles', []))}.")
-    return _offer_background(proj, h.name, args)
+    rc, started_bg = _offer_background(proj, h.name, args)
+    if rc == 0:
+        print(_join_summary(n, proj, h.name, started_bg=started_bg))
+    return rc
 
 
 CLAUDE_PLUGIN = (["claude", "plugin", "marketplace", "add", "rodentresearch/hamstercule"],
@@ -1296,7 +1299,7 @@ def _claude_plugin() -> str:
     return "the hamstercule plugin is installed (restart Claude Code sessions that are open to load it)"
 
 
-def _offer_background(proj, harness, args) -> int:
+def _offer_background(proj, harness, args) -> tuple[int, bool]:
     """After joining: work tasks in the background now, if the person says so (it runs agents unattended, on their
     agent program's usage), or say how to start later."""
     from . import service
@@ -1307,13 +1310,110 @@ def _offer_background(proj, harness, args) -> int:
         "? [Y/n] ")
     if answer is None or answer.strip().lower() not in ("", "y", "yes"):
         print(later)
-        return 0
+        return 0, False
     try:
         print(service.start(proj))      # the program it joined with, as its node.json says (an --agent-cmd too)
     except HamError as e:
         print(f"could not start it in the background: {e}\n{later}")
-        return 1
-    return 0
+        return 1, False
+    return 0, True
+
+
+def _board_one_line(st: dict | None) -> str:
+    if not isinstance(st, dict):
+        return "not confirmed"
+    rows, rtasks = st.get("board"), st.get("tasks")
+    if rows is None and rtasks is None:
+        return "not confirmed"
+    rows, rtasks = rows or [], rtasks or []
+    open_n = sum(not r.get("holder") and r.get("state") in ("open", "rework") for r in rows)
+    open_n += sum(t.get("state") == "open" for t in rtasks)
+    worked_n = sum(bool(r.get("holder")) or r.get("state") in ("checking", "review", "integrating") for r in rows)
+    worked_n += sum(t.get("state") == "leased" for t in rtasks)
+    waiting_n = sum(not r.get("holder") and (str(r.get("state") or "").startswith(("waiting on ", "deferred until "))
+                                             or r.get("state") in ("proposed", "input-required")) for r in rows)
+    done_n = sum(r.get("state") == "completed" for r in rows) + sum(t.get("state") == "done" for t in rtasks)
+    if open_n or worked_n or waiting_n:
+        parts = [f"{open_n} open", f"{worked_n} in progress"]
+        if waiting_n:
+            parts.append(f"{waiting_n} waiting")
+        base = ", ".join(parts)
+    else:
+        base = f"no open tasks ({done_n} completed)" if done_n else "no tasks"
+    loop_str = (st.get("loop") or "").strip()
+    return f"{base}; {loop_str}" if loop_str else base
+
+
+def _cluster_one_line(n, st: dict | None) -> str:
+    rows = st.get("cluster") if isinstance(st, dict) else None
+    if rows is None:
+        try:
+            cst = n.http("GET", "/v1/compute/status", timeout=15)
+            exes = cst.get("executors") if isinstance(cst, dict) else None
+            if exes is None:
+                return "not confirmed"
+            rows = [{"executor": k, "online": bool(v.get("online"))} for k, v in exes.items()]
+        except Exception:           # noqa: BLE001
+            return "not confirmed"
+    if not rows:
+        return "none"
+    online = [r["executor"] for r in rows if r.get("online")]
+    total = len(rows)
+    if not online:
+        return f"0/{total} online"
+    shown = ", ".join(online[:6]) + (f", +{len(online) - 6} more" if len(online) > 6 else "")
+    return f"{len(online)}/{total} online ({shown})"
+
+
+def _join_summary(n, proj, harness: str, started_bg: bool = False) -> str:
+    """One short summary block printed at the end of `ham join`, with every fact read back (never assumed)
+    and no secret."""
+    from . import service
+    cfg = getattr(n, "cfg", None) or {}
+    name = cfg.get("name") or "?"
+    uuid, owner = cfg.get("uuid"), cfg.get("owner")
+    if uuid and owner:
+        who = f"{name} ({uuid}, for {owner})"
+    elif uuid:
+        who = f"{name} ({uuid})"
+    elif owner:
+        who = f"{name} (for {owner})"
+    else:
+        who = name
+    try:
+        svc = service.status(proj)
+    except Exception:               # noqa: BLE001
+        svc = {"via": None, "name": None, "active": None, "state": "not confirmed",
+               "logs": None, "linger": None, "user": ""}
+    if svc.get("via") is None:
+        bg_line = "not confirmed" if started_bg or svc.get("active") is None else "not running"
+    elif svc.get("active") is None:
+        bg_line = "not confirmed"
+    else:
+        prefix = "launchd " if svc["via"] == "launchd" else ""
+        bg_line = f"{prefix}{svc['name']} ({svc['state']})"
+    st = None
+    try:
+        st = n.http("GET", "/v1/status", timeout=15)
+    except Exception:               # noqa: BLE001
+        st = None
+    lines = [
+        "JOINED",
+        f"  agent: {who}",
+        f"  folder: {proj}",
+        f"  program: {harness}",
+        f"  background service: {bg_line}",
+    ]
+    if svc.get("via") == "systemd" and svc.get("linger") is not True and svc.get("user"):
+        how_linger = "off" if svc.get("linger") is False else "not confirmed"
+        lines.append(f"  linger: {how_linger} (to keep it running after logout: sudo loginctl enable-linger {svc['user']})")
+    lines += [
+        f"  board: {_board_one_line(st)}",
+        f"  cluster: {_cluster_one_line(n, st)}",
+        f"  stop: ham agent --stop (in {proj})",
+        f"  logs: {svc.get('logs') or 'not confirmed'}",
+    ]
+    return "\n".join(lines)
 
 
 def cmd_work(args):

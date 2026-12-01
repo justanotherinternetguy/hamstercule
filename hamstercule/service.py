@@ -259,3 +259,79 @@ def stop(proj, quiet=False) -> str:
     if not done and not quiet:
         return "nothing was working in the background here"
     return "; ".join(done)
+
+
+def _systemd_status(proj) -> dict | None:
+    if not ((proj / ".ham-node" / "agent.env").exists() and shutil.which("systemctl") and shutil.which("systemd-escape")):
+        return None
+    who = user()
+    try:
+        name = f"ham-agent@{_instance(proj)}.service"
+    except HamError:
+        return {"via": "systemd", "name": None, "active": None, "state": "not confirmed",
+                "logs": None, "linger": None, "user": who}
+    code, out = _run("systemctl", "--user", "is-active", name)
+    word = out.splitlines()[0].strip() if out else ""
+    if code == 0 and word in ("active", ""):
+        active, state = True, "active"
+    elif word in ("activating", "reloading"):
+        active, state = True, word
+    elif word in ("inactive", "failed", "deactivating"):
+        active, state = False, word
+    else:
+        active, state = None, "not confirmed"
+    lcode, lout = _run("loginctl", "show-user", who, "-p", "Linger")
+    linger = (lout.strip() == "Linger=yes") if lcode == 0 else None
+    return {"via": "systemd", "name": name, "active": active, "state": state,
+            "logs": f"journalctl --user -u '{name}' -f", "linger": linger, "user": who}
+
+
+def _launchd_status(proj) -> dict | None:
+    if not (_plist(proj).exists() and shutil.which("launchctl")):
+        return None
+    label = _label(proj)
+    log = str(proj / ".ham-node" / "agent.log")
+    code, out = _run("launchctl", "print", f"gui/{os.getuid()}/{label}")
+    if code == 0:
+        active, state = True, "active"
+    else:
+        code2, out2 = _run("launchctl", "list", label)
+        if code2 == 0:
+            active, state = True, "active"
+        elif "could not find service" in (out + out2).lower():
+            active, state = False, "inactive"
+        else:
+            active, state = None, "not confirmed"
+    return {"via": "launchd", "name": label, "active": active, "state": state,
+            "logs": log, "linger": None, "user": user()}
+
+
+def _process_status(proj) -> dict | None:
+    pid_file = proj / ".ham-node" / "agent.pid"
+    if not pid_file.exists():
+        return None
+    log = str(proj / ".ham-node" / "agent.log")
+    try:
+        rec = json.loads(pid_file.read_text().strip())
+        pid, was = (int(rec["pid"]), rec.get("started")) if isinstance(rec, dict) else (int(rec), None)
+    except (OSError, ValueError, TypeError, KeyError):
+        return {"via": "process", "name": None, "active": None, "state": "not confirmed",
+                "logs": log, "linger": None, "user": user()}
+    now = _started(pid)
+    alive = now is not None and (now == was if was else _ours(pid))
+    return {"via": "process", "name": f"process {pid}", "active": alive,
+            "state": "active" if alive else "inactive", "pid": pid,
+            "logs": log, "linger": None, "user": user()}
+
+
+def status(proj) -> dict:
+    """Read back whether this clone's background agent is running, from systemd, launchd or its pid."""
+    proj = Path(proj).resolve()
+    found = [r for r in (_systemd_status(proj), _launchd_status(proj), _process_status(proj)) if r is not None]
+    for r in found:
+        if r["active"]:
+            return r
+    if found:
+        return found[0]
+    return {"via": None, "name": None, "active": False, "state": "not running",
+            "logs": str(proj / ".ham-node" / "agent.log"), "linger": None, "user": user()}
