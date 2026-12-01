@@ -1751,3 +1751,8 @@
 {"t": 1796152965, "event": "agent_activity", "task": "T085.do", "node": "claude-laptop-3dcff640", "calls": 5, "recent": ["Bash: python3 - <<'EOF' from pathlib import Path p = Path(\"tests/test_node_update.py\"); s = p.read_…", "Bash: grep -n \"self.seen(node\" hamstercule/hub.py hamstercule/httpd.py | head; python3 - <<'EOF' fr…", "Bash: sed -n 1035,1055p hamstercule/hub.py; /home/thinkies/NewGit/hamstercule/bin/ham compute statu…", "Bash: mkdir -p .hamstercule/board/T085/files && timeout 900 /home/thinkies/NewGit/hamstercule/bin/h…", "Bash: cat > .hamstercule/board/T085/files/test_node_update.log <<'EOF' ham compute run (job Je259eb…"]}
 {"t": 1796152975, "event": "submitted", "task": "T085.do", "node": "claude-laptop-3dcff640", "sha": "e467670d443b9c81935434210ebec4f13704157b"}
 {"t": 1796152975, "event": "compute_job", "job": "Jaba765a29c79", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796153027, "event": "compute_done", "job": "Jaba765a29c79", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796153028, "event": "checked", "task": "T085", "name": "tests", "ok": true, "seconds": 53.1}
+{"t": 1796153028, "event": "task_completed", "task": "T085", "by": "claude-laptop-3dcff640", "commit": "9b8daff09d24278995745fae742aa5c2e61bc364"}
+{"t": 1796153028, "event": "seed_scored", "task": "T085", "files": ["hamstercule/hub.py", "hamstercule/cli.py", "tests/test_node_update.py", "hamstercule/selfupdate.py", "INFO.md"], "changed": ["hamstercule/cli.py", "hamstercule/httpd.py", "hamstercule/hub.py", "tests/test_node_update.py"], "recall5": 0.75, "hit": true, "off": false}
+{"t": 1796153028, "event": "leased", "task": "T084.do", "node": "claude-laptop-3dcff640"}
