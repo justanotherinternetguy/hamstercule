@@ -2015,3 +2015,4 @@
 {"t": 1796157577, "event": "task_posted", "task": "T113", "by": "hub", "approved": true}
 {"t": 1796157577, "event": "task_open", "task": "T113.do", "cap": "build", "arms": {"seed": false, "map": true}}
 {"t": 1796157649, "event": "compute_done", "job": "J5f7f83fe627d", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796157656, "event": "compute_job", "job": "J8ff8072e5aa7", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T092.do"}
