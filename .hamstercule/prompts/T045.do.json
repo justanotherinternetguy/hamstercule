@@ -1,0 +1,14 @@
+{
+ "id": "T045.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T045/report.md"
+ },
+ "ctx": {
+  "item": "T045",
+  "part": "do",
+  "kind": "do",
+  "title": "make the task board prune old tasks"
+ }
+}

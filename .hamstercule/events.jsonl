@@ -783,3 +783,6 @@
 {"t": 1796141502, "event": "submitted", "task": "T037.do", "node": "claude-laptop-3dcff640", "sha": "b1ae7181f969017674e44de644c5f21c7748fb9b"}
 {"t": 1796141502, "event": "task_outside_scope", "task": "T037", "files": ["hamstercule/discord.py", "hamstercule/httpd.py", "hamstercule/hub.py", "hamstercule/hubs.py", "hamstercule/loop.py", "hamstercule/prompts/board_intake.md", "hamstercule/prompts/plan_architect.md", "hamstercule/prompts/plan_final.md", "hamstercule/prompts/plan_ingest.md", "hamstercule/prompts/plan_sync.md", "hamstercule/templates/config.toml"]}
 {"t": 1796141502, "event": "compute_job", "job": "J8684444b1c17", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796141515, "event": "task_posted", "task": "T045", "by": "human", "approved": true}
+{"t": 1796141516, "event": "task_open", "task": "T045.do", "cap": "build"}
+{"t": 1796141516, "event": "leased", "task": "T045.do", "node": "claude-laptop-3dcff640"}
