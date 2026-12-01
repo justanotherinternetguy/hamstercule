@@ -1033,3 +1033,5 @@
 {"t": 1796145329, "event": "agent_activity", "task": "T053.do", "node": "claude-laptop-3dcff640", "calls": 14, "failed": 1, "recent": ["Bash: F=.hamstercule/board/T053/files && timeout 900 /home/thinkies/NewGit/hamstercule/bin/ham comp…", "Bash: git ls-files -co --exclude-standard | grep 'board/' | grep -v T053 | head -5; git check-ignor…", "Bash: cp .hamstercule/board/state.json .hamstercule/board/T053/files/_in/board_state.json && grep -…", "Edit: .hamstercule/board/T053/files/seed_eval.py", "Edit: .hamstercule/board/T053/files/seed_eval.py", "Bash: F=.hamstercule/board/T053/files && timeout 900 /home/thinkies/NewGit/hamstercule/bin/ham comp…"], "files": [".hamstercule/board/T053/files/seed_eval.py"]}
 {"t": 1796145330, "event": "compute_done", "job": "Jed0cb95ac94f", "executor": "pve2-gpu", "exit": 0}
 {"t": 1796145336, "event": "compute_done", "job": "J7d007975d9e9", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796145346, "event": "compute_job", "job": "Jc73e5fac2657", "by": "agy-laptop-d7271a4f", "gpu": false, "heavy": false, "task": "T052.do"}
+{"t": 1796145346, "event": "compute_done", "job": "Jc73e5fac2657", "executor": "pve2-cpu", "exit": 0}
