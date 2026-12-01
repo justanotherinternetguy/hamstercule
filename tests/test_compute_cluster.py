@@ -319,5 +319,76 @@ class Cluster(unittest.TestCase):
         self.assertIn("RTX 3080", page)
 
 
+class SelfUpdate(unittest.TestCase):
+    """The run that develops Hamstercule: what lands on ham/main reaches the hub's own clone and an executor's,
+    and new code that does not import, or ends before it has served, leaves the old code running."""
+
+    def test_landed_work_reaches_the_hub_and_an_executor_and_a_failed_start_goes_back(self):
+        from hamstercule import selfupdate
+        d, quiet = tmpdir(self), (lambda *_: None)
+        proj, tool, ex = d / "proj", d / "tool", d / "ex"
+        (proj / "hamstercule").mkdir(parents=True)
+        (proj / "bin").mkdir()
+        (proj / "bin" / "ham").write_text("#!/bin/sh\n")
+        (proj / "hamstercule" / "__init__.py").write_text("")
+        (proj / "hamstercule" / "cli.py").write_text("def main(argv=None):\n    raise SystemExit(0)\n")
+        sh(proj, "init", "-q")
+
+        def land(text):
+            (proj / "hamstercule" / "hub.py").write_text(text)
+            sh(proj, "add", "-A")
+            sh(proj, "commit", "-qm", text)
+            sh(proj, "branch", "-f", "ham/main")
+            return sh(proj, "rev-parse", "HEAD")
+        old = land("X = 1\n")
+        sh(d, "clone", "-q", str(proj), str(tool))
+        sh(d, "clone", "-q", str(proj), str(ex))
+        events = []
+        hub = SimpleNamespace(root=proj, cfg=lambda k: True, ws=SimpleNamespace(
+            p=lambda *a: d.joinpath("ws", *a), event=lambda *a, **kw: events.append(a)))
+        head = lambda c: sh(c, "rev-parse", "HEAD")
+
+        follow = selfupdate.Follow(hub, tool, out=quiet)
+        self.assertEqual((follow.why_off, follow.offer), ("", old))
+        self.assertIsNone(follow.poll())                    # ham/main is what it runs
+        bad = land("X = (\n")
+        self.assertIsNone(follow.poll())                    # does not import: not taken, and said
+        self.assertEqual(head(tool), old)
+        self.assertEqual(follow.status()["failed"]["commit"], bad)
+        self.assertIn("does not import", follow.status()["failed"]["why"])
+        self.assertEqual(events, [("self_update_failed",)])
+
+        good = land("X = 2\n")
+        self.assertEqual(follow.poll(), good)
+        with patch.object(selfupdate, "exec_again", side_effect=SystemExit("exec")):
+            with self.assertRaises(SystemExit):
+                selfupdate.switch(follow.path, good, tool)
+            self.assertEqual(head(tool), good)
+            selfupdate.boot(follow.path, tool, out=quiet)         # the new process starts...
+            self.assertTrue(selfupdate.starting(follow.path))
+            with self.assertRaises(SystemExit):                 # ...ends before it served, and is started again
+                selfupdate.boot(follow.path, tool, out=quiet)
+        self.assertEqual(head(tool), old)                       # back on the old code, and the page says why
+        self.assertEqual(selfupdate.read(follow.path)["failed"]["commit"], good)
+
+        third = land("X = 3\n")
+        follow = selfupdate.Follow(hub, tool, out=quiet)        # the old process again
+        self.assertEqual(follow.poll(), third)
+        with patch.object(selfupdate, "exec_again", side_effect=SystemExit("exec")):
+            with self.assertRaises(SystemExit):
+                selfupdate.switch(follow.path, third, tool)
+            selfupdate.boot(follow.path, tool, out=quiet)
+            follow = selfupdate.Follow(hub, tool, out=quiet)    # the new process serves a cycle: it stays
+            self.assertEqual(follow.served(None), "")
+            self.assertFalse(selfupdate.starting(follow.path))
+            self.assertEqual((head(tool), follow.offer, follow.status()["failed"]), (third, third, None))
+
+            keep = selfupdate.Keep(d / "exwork", ex, out=quiet)  # an executor on the old code fetches the hub's
+            self.assertTrue(keep.wants(third))
+            with self.assertRaises(SystemExit):
+                keep.take(third, follow.bundle)
+        self.assertEqual(head(ex), third)
+
+
 if __name__ == "__main__":
     unittest.main()

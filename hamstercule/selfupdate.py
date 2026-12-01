@@ -1,0 +1,403 @@
+"""Landed work reaches the running hub and its executors, on a run whose project is Hamstercule itself.
+
+The hub runs the code of the clone this package is imported from (`HERE`: ~/hamstercule on a hub machine), and
+lands work on ham/main of the run's own clone. When the run's project is Hamstercule, each time ham/main moves
+the hub brings it into HERE and restarts onto it (`Follow`):
+
+1. it fetches ham/main into HERE (objects only: nothing it runs changes yet) and tries the new commit in a copy
+   of its own: every module of the package must import there, and `ham --help` must answer;
+2. at a safe moment (no check, merge or evaluation under way: it takes the hub's `busy` lock and keeps it), it
+   stops serving, publishes, moves HERE forward to the new commit (fast-forward only) and execs its own command
+   line again. Leases, the board, the round and the compute queue are on disk, so nothing is lost;
+3. the new process says it started (`boot`), and once it has served a full cycle that it is well (`healthy`).
+   If it fails before that, or the process ends before that (the service manager starts it again, and `boot`
+   finds the start unfinished), HERE goes back to the commit it was on and the old code runs again.
+
+A commit that could not be taken is kept in `local/selfupdate.json` and said on the status page; the next commit
+that lands is tried. The hub tells each executor which commit it runs (in the answer to its beat). An executor
+on another commit takes no new job (`draining`), and once its last job has ended fetches that commit from the hub
+as a git bundle, tries it the same way and restarts onto it (`Keep`).
+
+Nothing moves unless HERE is a git clone of its own (not the run's clone) with no uncommitted change to a tracked
+file, and the new commit follows the one it has. Anything else (a clone someone works in, a commit ham/main does
+not have) is left as it is, and said. `self_update = false` under [team] in config.toml turns it off.
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+from .gitio import git, git_rc, rev
+from .ws import HamError
+
+HERE = Path(__file__).resolve().parent.parent       # the clone this process runs
+MARK = "selfupdate.json"
+MAIN = "refs/heads/ham/main"
+MARKERS = ("hamstercule/hub.py", "bin/ham")         # a project with these is Hamstercule
+
+# Run in a copy of the new commit: every module imports, and the command line answers. Its own folder is first on
+# sys.path (cwd, and PYTHONPATH), and it checks that the package came from there and not from the running clone.
+TRY = r"""
+import importlib, os, pkgutil, sys
+import hamstercule
+where, want = os.path.realpath(hamstercule.__file__), os.path.realpath(sys.argv[1])
+if not where.startswith(want + os.sep):
+    raise SystemExit(f"imported {where}, not the copy under test in {want}")
+for m in pkgutil.iter_modules(hamstercule.__path__):
+    if m.name != "__main__":
+        importlib.import_module("hamstercule." + m.name)
+from hamstercule import cli
+try:
+    cli.main(["--help"])
+except SystemExit as e:
+    if e.code:
+        raise
+"""
+
+
+def head(d=HERE) -> str | None:
+    """The commit `d` has checked out, when `d` is the top of a git clone; else None."""
+    rc, top, _ = git_rc(d, "rev-parse", "--show-toplevel")
+    if rc or not top or Path(top).resolve() != Path(d).resolve():
+        return None
+    return rev(d, "HEAD")
+
+
+def unmovable(d=HERE) -> str:
+    """Why the code in `d` cannot be moved to another commit, or ''."""
+    if head(d) is None:
+        return f"{d} is not a git clone of its own"
+    rc, out, err = git_rc(d, "status", "--porcelain", "--untracked-files=no")
+    if rc:
+        return f"git status in {d} failed: {err[-200:]}"
+    if out:
+        return f"{d} has uncommitted changes ({', '.join(ln[3:] for ln in out.splitlines()[:5])})"
+    return ""
+
+
+def follows(d, old, new) -> bool:
+    return git_rc(d, "merge-base", "--is-ancestor", old, new)[0] == 0
+
+
+def trial(d, commit, timeout=300) -> str:
+    """Try `commit` of the clone `d` in a copy of its own: '' when every module of the package imports and
+    `ham --help` answers, else what went wrong."""
+    from .compute import untar
+    tmp = Path(tempfile.mkdtemp(prefix="ham-selfupdate-"))
+    try:
+        untar(git(d, "archive", "--format=tar", commit, binary=True), tmp)
+        env = {k: v for k, v in os.environ.items() if k not in ("PYTHONSAFEPATH", "PYTHONPATH", "PYTHONHOME")}
+        env["PYTHONPATH"] = str(tmp)
+        p = subprocess.run([sys.executable, "-c", TRY, str(tmp)], cwd=tmp, env=env, capture_output=True,
+                           text=True, timeout=timeout, stdin=subprocess.DEVNULL)
+        if p.returncode:
+            return "it does not import: " + ((p.stderr or p.stdout).strip()[-400:] or f"exit {p.returncode}")
+        return ""
+    except subprocess.TimeoutExpired:
+        return f"importing it took more than {timeout}s"
+    except (HamError, OSError, ValueError) as e:
+        return f"could not try it: {e}"
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+# ---- the marker: what the last restart onto new code was, and how it went ---------------------------------
+def read(path) -> dict:
+    try:
+        got = json.loads(Path(path).read_text())
+        return got if isinstance(got, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def write(path, m):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(m, indent=1))
+    os.replace(tmp, path)
+
+
+def fail(path, commit, why):
+    """Remember that `commit` could not be taken, and why: it is not tried again, and the status page says so."""
+    m = read(path)
+    m.update(phase="ok", failed={"commit": commit, "why": str(why)[:600], "at": int(time.time())})
+    write(path, m)
+
+
+def argv() -> list:
+    """This process's own command line, to run again: the interpreter, its options, the script or -c/-m."""
+    got = getattr(sys, "orig_argv", None) or [sys.executable, "-m", "hamstercule", *sys.argv[1:]]
+    return [sys.executable, *got[1:]]
+
+
+def exec_again():
+    """Replace this process with its own command line, run again: same pid (a service manager sees no stop),
+    same environment. Files and sockets Python opened are not inherited, so locks and the port are let go."""
+    for f in (sys.stdout, sys.stderr):
+        try:
+            f.flush()
+        except (OSError, ValueError):
+            pass
+    os.execv(sys.executable, argv())
+
+
+def switch(path, new, d=HERE) -> str:
+    """Move `d` forward to `new` and run this process's command again on it. Returns only when it could not,
+    with why; then nothing moved."""
+    old, why = head(d), unmovable(d)
+    if not why and not follows(d, old, new):
+        why = f"{new[:10]} does not follow {old[:10]}, the commit {d} has: it is not moved"
+    if not why:
+        rc, _, err = git_rc(d, "merge", "-q", "--ff-only", new)
+        if rc:
+            why = f"git merge --ff-only {new[:10]} in {d} failed: {err[-300:]}"
+    if why:
+        fail(path, new, why)
+        return why
+    m = read(path)
+    m.update({"phase": "switching", "from": old, "to": new, "at": int(time.time())})
+    write(path, m)
+    exec_again()
+    return "exec returned"                  # never: execv replaces the process or raises
+
+
+def back(path, why, d=HERE, out=print, restart=True):
+    """The new code failed while starting: put `d` back on the commit it came from, remember why, and (with
+    `restart`) run the old code again."""
+    m = read(path)
+    new, old = m.get("to"), m.get("from")
+    rc, _, err = git_rc(d, "reset", "-q", "--keep", old) if old else (1, "", "no commit to go back to")
+    m.update(phase="ok", failed={"commit": new, "why": str(why)[:600], "at": int(time.time())})
+    write(path, m)
+    if rc:
+        out(f"{str(new)[:10]} failed while starting ({why}), and {d} could not go back to {str(old)[:10]}: {err}")
+        return
+    out(f"{str(new)[:10]} failed while starting: {why}. Back on {str(old)[:10]}")
+    if restart:
+        exec_again()
+
+
+def boot(path, d=HERE, out=print):
+    """The first thing a process that may have been restarted onto new code does. Just switched: say so, and
+    count the start as under way. A start that was under way already never got as far as `healthy`: the
+    process ended while starting, so the old code runs again."""
+    m = read(path)
+    phase, to = m.get("phase"), m.get("to")
+    if phase not in ("switching", "starting"):
+        return
+    if not to or to != head(d):             # moved by hand meanwhile: not ours to judge
+        m["phase"] = "ok"
+        write(path, m)
+        return
+    if phase == "switching":
+        m["phase"] = "starting"
+        write(path, m)
+        out(f"running {to[:10]} (moved forward from {str(m.get('from'))[:10]}), starting")
+        return
+    back(path, "the process ended before it was serving (its log says why)", d, out)
+
+
+def starting(path) -> bool:
+    return read(path).get("phase") == "starting"
+
+
+def healthy(path, d=HERE):
+    """The new code has served: it stays, and a commit before it that could not be taken is history."""
+    m = read(path)
+    if m.get("phase") == "starting":
+        m.update(phase="ok", running=head(d))
+        m.pop("failed", None)
+        write(path, m)
+
+
+def crashed(path, err, d=HERE, out=print):
+    """The process fails with `err`: when that is new code still starting, the old code runs again."""
+    m = read(path)
+    if m.get("phase") == "starting" and m.get("to") == head(d):
+        back(path, f"{type(err).__name__}: {err}", d, out)
+
+
+def interrupted(path):
+    """Stopped (SIGTERM, Ctrl-C) while starting: not a failure. The next start counts as the first."""
+    m = read(path)
+    if m.get("phase") == "starting":
+        m["phase"] = "switching"
+        write(path, m)
+
+
+# ---- the hub's side ----------------------------------------------------------------------------------------
+class Follow:
+    """Notice ham/main moving, fetch it into HERE and try it, and say when there is a commit to restart onto.
+    Also what executors are told to run, and the bundle they fetch it as."""
+
+    def __init__(self, hub, d=HERE, out=print):
+        self.hub, self.d, self.out = hub, Path(d), out
+        self.path = hub.ws.p("local", MARK)
+        self.commit = head(self.d)
+        self.seen, self.ready, self.cycled = None, None, False
+        self.bundling = threading.Lock()   # two executors asking at once get one bundle made
+        self.why_off = self.off()
+        # what executors are told to run: this hub's own commit, when it follows ham/main with a clean clone
+        self.offer = self.commit if not self.why_off and not unmovable(self.d) else None
+
+    def off(self) -> str:
+        """Why this hub does not follow ham/main with its own code, or ''."""
+        if not self.hub.cfg("self_update"):
+            return "self_update = false in config.toml"
+        if self.d.resolve() == Path(self.hub.root).resolve():
+            return "the hub runs from the run's own clone"
+        if self.commit is None:
+            return f"{self.d} is not a git clone"
+        if not rev(self.hub.root, MAIN) or any(
+                git_rc(self.hub.root, "cat-file", "-e", f"{MAIN}:{p}")[0] for p in MARKERS):
+            return "the run's project is not Hamstercule"
+        return ""
+
+    def served(self, error=None):
+        """One cycle of the serve loop ended (`error`: it raised). The first one decides a fresh start: well, or
+        back to the old code. Returns why to go back, or ''."""
+        if self.cycled:
+            return ""
+        self.cycled = True
+        if not starting(self.path):
+            return ""
+        if error is None:
+            healthy(self.path, self.d)
+            return ""
+        return f"its first cycle failed: {type(error).__name__}: {error}"
+
+    def poll(self) -> str | None:
+        """The commit to restart onto, once ham/main has moved past the code this hub runs and the new commit
+        is fetched and tried; None while there is none."""
+        main = rev(self.hub.root, MAIN)
+        if not main or main == self.seen:
+            return self.ready
+        self.seen, self.ready = main, None
+        self.why_off = self.off()
+        if self.why_off or main == self.commit:
+            return None
+        if git_rc(self.d, "cat-file", "-e", f"{main}^{{commit}}")[0] == 0 and follows(self.d, main, self.commit):
+            return None                     # the hub's code has that commit already
+        if (read(self.path).get("failed") or {}).get("commit") == main:
+            return None
+        why = unmovable(self.d)
+        if not why:
+            rc, _, err = git_rc(self.d, "fetch", "-q", "--no-tags", str(self.hub.root),
+                                f"+{MAIN}:refs/ham/landed", timeout=300)
+            if rc:
+                why = f"could not fetch ham/main into {self.d}: {err[-300:]}"
+        if not why and not follows(self.d, self.commit, main):
+            why = (f"{self.d} has commits ham/main does not ({self.commit[:10]} is not in it): it is not moved. "
+                   "Bring them onto ham/main through the board, or reset that clone to ham/main")
+        if not why:
+            why = trial(self.d, main)
+        if why:
+            fail(self.path, main, why)
+            self.hub.ws.event("self_update_failed", commit=main, error=why[:400])
+            return None
+        self.out(f"ham/main is at {main[:10]}: it imports, and the hub restarts onto it once no check is running")
+        self.ready = main
+        return main
+
+    def status(self) -> dict:
+        m = read(self.path)
+        failed = m.get("failed") or {}
+        return {"commit": self.commit, "dir": str(self.d), "follows": not self.why_off,
+                "off": self.why_off, "ready": self.ready,
+                "failed": failed if failed.get("commit") and failed["commit"] != self.commit else None}
+
+    def bundle(self) -> bytes:
+        """The commit this hub runs, as a git bundle, for an executor to fetch."""
+        if not self.offer:
+            raise HamError("this hub gives no code to executors")
+        f = self.hub.ws.p("local", f"code-{self.offer[:12]}.bundle")
+        with self.bundling:
+            if f.exists():
+                return f.read_bytes()
+            for old in f.parent.glob("code-*.bundle"):
+                old.unlink(missing_ok=True)
+            tmp = f.with_name(f.name + ".tmp")
+            git(self.d, "bundle", "create", str(tmp), "HEAD", timeout=300)
+            os.replace(tmp, f)
+        return f.read_bytes()
+
+
+_HEAD: dict = {}
+
+
+def status(hub) -> dict:
+    """What the status page says of the code the hub runs."""
+    follow = getattr(hub, "follow", None)
+    if follow is not None:
+        return follow.status()
+    if "commit" not in _HEAD:               # it does not change while the process runs
+        _HEAD["commit"] = head(HERE)
+    return {"commit": _HEAD["commit"], "dir": str(HERE), "follows": False, "off": "", "ready": None, "failed": None}
+
+
+# ---- an executor's side ------------------------------------------------------------------------------------
+class Keep:
+    """An executor keeps to the commit its hub runs: it takes no new job while it runs another, and once its
+    last job has ended fetches the hub's, tries it and restarts onto it."""
+
+    def __init__(self, workdir, d=HERE, out=print):
+        self.path, self.d, self.out = Path(workdir) / MARK, Path(d), out
+        self._commit, self.said = None, ""
+
+    @property
+    def commit(self):
+        if self._commit is None:
+            self._commit = head(self.d) or ""
+        return self._commit
+
+    def report(self) -> dict:
+        failed = read(self.path).get("failed") or {}
+        return {"commit": self.commit or None,
+                "failed": failed if failed.get("commit") and failed["commit"] != self.commit else None}
+
+    def wants(self, want) -> bool:
+        """Should this executor move to the commit `want` its hub runs?"""
+        if not want or not isinstance(want, str) or want == self.commit:
+            return False
+        if (read(self.path).get("failed") or {}).get("commit") == want:
+            return False
+        why = unmovable(self.d)
+        if why and why != self.said:
+            self.out(f"the hub runs {want[:10]}, and this executor's code cannot follow: {why}")
+        self.said = why
+        return not why
+
+    def take(self, want, fetch) -> str:
+        """Fetch `want` (fetch() gives the hub's bundle), try it and restart onto it. Returns only when it did
+        not, with why."""
+        fd, name = tempfile.mkstemp(suffix=".bundle", prefix="ham-code-")
+        try:
+            with os.fdopen(fd, "wb") as f:
+                f.write(fetch())
+            rc, _, err = git_rc(self.d, "fetch", "-q", "--no-tags", name, "+HEAD:refs/ham/hub", timeout=300)
+        except HamError as e:
+            rc, err = 1, str(e)
+        finally:
+            Path(name).unlink(missing_ok=True)
+        got = None if rc else rev(self.d, "refs/ham/hub")
+        if not rc and got != want:              # the hub moved meanwhile: the next beat names its new commit
+            return f"the hub sent {str(got)[:10]}, not {want[:10]}"
+        # Anything else that goes wrong is remembered, so that this executor goes back to work at once (it takes
+        # no job while it waits to move); the next commit that lands is tried afresh.
+        why = f"could not fetch the hub's code: {err[-300:]}" if rc else "" if follows(self.d, self.commit, want) \
+            else f"{want[:10]} does not follow {self.commit[:10]}, the commit {self.d} has: it is not moved"
+        why = why or trial(self.d, want)
+        if why:
+            fail(self.path, want, why)
+            self.out(f"not moving to {want[:10]}: {why}")
+            return why
+        self.out(f"moving to {want[:10]}, the hub's code, and restarting")
+        return switch(self.path, want, self.d)

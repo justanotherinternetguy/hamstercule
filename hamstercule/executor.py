@@ -25,7 +25,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from . import compute, gate
+from . import compute, gate, selfupdate
 from .ws import HamError
 
 OUTPUT_FILES = 200        # files one --output folder brings back at most
@@ -46,6 +46,9 @@ class Executor:
         self.out = out
         self.running, self.finished, self.mu = {}, [], threading.Lock()
         self.ended = threading.Event()  # a job ended: the hub is told at once, and so places the next one at once
+        self.keep = selfupdate.Keep(self.dir, out=out)     # the code the hub runs, which this one follows
+        self.draining, self.tried = False, 0.0  # on other code than the hub: no new job, then move to its code
+        self.well = False
 
     # ---- the hub -----------------------------------------------------------
     def http(self, method, path, body=None, raw=None, timeout=60):
@@ -56,7 +59,7 @@ class Executor:
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 got = r.read()
-                return got if path.startswith("/v1/blob/") else json.loads(got or b"{}")
+                return got if path.startswith(("/v1/blob/", "/v1/compute/code")) else json.loads(got or b"{}")
         except urllib.error.HTTPError as e:
             with e:
                 raise HamError(f"the hub answered {e.code}: {e.read().decode(errors='replace')[:300]}")
@@ -68,7 +71,8 @@ class Executor:
             done, self.finished = self.finished, []
             running = list(self.running)
         try:
-            return self.http("POST", "/v1/compute/beat", {**compute.here(), "running": running, "finished": done})
+            return self.http("POST", "/v1/compute/beat", {**compute.here(), "running": running, "finished": done,
+                                                            "code": self.keep.report(), "draining": self.draining})
         except HamError:
             with self.mu:                       # told again next time
                 self.finished = done + self.finished
@@ -101,6 +105,10 @@ class Executor:
                     self.running[job["id"]] = {"proc": None, "stopped": False}
                 threading.Thread(target=self.run, args=(job,), daemon=True).start()
                 n += 1
+            if not self.well:               # restarted onto new code: it has served
+                self.well = True
+                selfupdate.healthy(self.keep.path, self.keep.d)
+            self.follow((reply.get("code") or {}).get("commit") if isinstance(reply.get("code"), dict) else None)
             wait = every or reply.get("every") or compute.BEAT
             for _ in range(int(wait / 0.1)):    # until the next beat is due, a job ends, or we are told to stop
                 if stop.is_set() or self.ended.is_set():
@@ -110,6 +118,21 @@ class Executor:
         for jid in list(self.running):
             self.stop(jid)
         return n
+
+    def follow(self, want):
+        """The hub runs the commit `want`: while this executor runs other code it takes no new job (its beats say
+        `draining`), and once its last job has ended it moves to that commit and restarts (selfupdate.py). A try
+        that could not fetch is made again a minute later at most."""
+        self.draining = self.keep.wants(want)
+        with self.mu:
+            idle = not self.running
+        if not (self.draining and idle) or time.time() - self.tried < 60:
+            return
+        self.tried = time.time()
+        why = self.keep.take(want, lambda: self.http("POST", "/v1/compute/code", {}, timeout=600))
+        self.draining = self.keep.wants(want)      # not taken: back to work unless it is worth another try
+        if why and self.draining:
+            self.out(f"could not move to the hub's code {want[:10]} yet: {why}")
 
     def stop(self, jid):
         with self.mu:

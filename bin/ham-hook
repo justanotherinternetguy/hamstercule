@@ -15,5 +15,10 @@ while [ -L "$self" ] && [ "$n" -lt 40 ]; do
   n=$((n + 1))
 done
 root=$(CDPATH= cd -- "$(dirname -- "$self")/.." && pwd -P) || exit 0
-PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" "${HAM_PYTHON:-python3}" -m hamstercule hook "$@" <"$tmp" 2>/dev/null
+# -c, not -m: the working directory is never on the path (see bin/ham)
+PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" "${HAM_PYTHON:-python3}" -c '
+import runpy, sys
+if sys.path and sys.path[0] == "":
+    del sys.path[0]
+runpy.run_module("hamstercule", run_name="__main__", alter_sys=True)' hook "$@" <"$tmp" 2>/dev/null
 exit 0

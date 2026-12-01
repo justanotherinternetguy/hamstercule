@@ -22,7 +22,7 @@ import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import board, compute, engine, library, mcp, render
+from . import board, compute, engine, library, mcp, render, selfupdate
 from . import peers
 from .hub import CODE, Turn, log_line
 from .ws import HamError
@@ -148,6 +148,7 @@ def status_json(hub) -> dict:
                          for e in ws.record()[-30:]],
             "plan": plan_progress(ws),
             "cluster": hub.compute.panel() if compute.inventory_path(ws) else [],
+            "code": selfupdate.status(hub),
             **agents_now(hub, team, seen, now)}
 
 
@@ -257,6 +258,7 @@ def status_html(hub) -> str:
         f"<p>Champion: <b>{esc(champ.get('score'))}</b> from {esc(champ.get('source'))}"
         f"{' by ' + esc(champ.get('node')) if champ.get('node') else ''}; baseline {esc(s['baseline'])}. "
         f"Ledger: {s['ledger']} verified entries.</p>",
+        code_line(s["code"]),
         "<h2>Agents now</h2><div class=agents>", *map(agent_card, s["agents"]), "</div>",
         "<h2>What happened</h2><table class=feed>",
         "".join(f"<tr><td>{esc(f['time'])} ({esc(f['minutes'])} min ago)</td><td>{esc(f['text'])}</td></tr>"
@@ -266,8 +268,8 @@ def status_html(hub) -> str:
            "</table>", f"<p>Done criteria met: {s['plan'].get('criteria_met', 0)} of {s['plan'].get('criteria', 0)}</p>"]
           if s["plan"]["phase"] else []),
         *(["<h2>Compute cluster</h2><table>", head(["executor", "host", "online", "GPUs", "load", "free RAM (GB)",
-                                                   "jobs"]),
-           rows(s["cluster"], ["executor", "host", "online", "gpus", "load", "free_ram_gb", "jobs"]), "</table>"]
+                                                   "jobs", "code"]),
+           rows(s["cluster"], ["executor", "host", "online", "gpus", "load", "free_ram_gb", "jobs", "code"]), "</table>"]
           if s["cluster"] else []),
         "<h2>Board</h2><table>", head(["task", "kind", "state", "title", "held by", "done by", "attempt", "notes"]),
         rows(s["board"], ["id", "kind", "state", "title", "holder", "by", "attempt", "flags"]), "</table>",
@@ -286,6 +288,21 @@ def status_html(hub) -> str:
         rows(reversed(s["library"]), ["id", "from", "trust", "kind", "title", "summary"]), "</table>",
     ]
     return "".join(parts)
+
+
+def code_line(c) -> str:
+    """Which commit of Hamstercule the hub runs, and, on the run that develops it, whether landed work reaches it."""
+    esc = lambda x: html.escape(str(x if x is not None else ""))
+    out = [f"<p>Hub code: <b>{esc((c.get('commit') or 'not a git clone')[:10])}</b> <span class=dim>"
+           f"({esc(c.get('dir'))})</span>"]
+    if c.get("follows"):
+        out.append(" follows ham/main" + (f"; restarts onto {esc(c['ready'][:10])} once no check is running"
+                                          if c.get("ready") else ""))
+    failed = c.get("failed")
+    if failed:
+        out.append(f". <span class=bad>Could not take {esc(failed['commit'][:10])}, so it keeps running "
+                   f"{esc((c.get('commit') or '')[:10])}: {esc(failed.get('why'))}</span>")
+    return "".join(out) + "</p>"
 
 
 def agent_card(a) -> str:
@@ -887,7 +904,9 @@ def serve(hub, host="127.0.0.1", port=8790, every=None, out=None, trust_headers=
             "--trust-tailscale-headers off.")
     server = Server((host, port), make_handler(hub))
     stop, serving = threading.Event(), None
-    last = ""
+    last, restart, follow = "", None, None
+    if not local:                       # `ham up` runs agents in this process too: it never replaces itself
+        hub.follow = follow = selfupdate.Follow(hub, out=out)
     try:                                # from here on, Ctrl-C or SIGTERM still runs the shutdown below
         serving = threading.Thread(target=server.serve_forever, daemon=True)
         serving.start()
@@ -924,7 +943,10 @@ def serve(hub, host="127.0.0.1", port=8790, every=None, out=None, trust_headers=
                         out(line)
                 seen = seen_now
         threading.Thread(target=journal, daemon=True).start()
-        while True:
+        if follow is not None and follow.offer:
+            out(f"running Hamstercule {follow.commit[:10]} from {follow.d}; it follows ham/main")
+        while restart is None:
+            error = None
             try:
                 hub.cycle()
                 line = (f"cannot push to the shared remote, nodes see nothing new: {hub.push_error}" if hub.push_error
@@ -933,8 +955,20 @@ def serve(hub, host="127.0.0.1", port=8790, every=None, out=None, trust_headers=
                     out(line)
                 last = line
             except Exception as e:      # one bad cycle must not take the hub down; the next one tries again
+                error = e
                 out(f"cycle failed: {type(e).__name__}: {e}")
-            time.sleep(every)
+            if follow is not None:      # the run that develops Hamstercule: landed work reaches this process
+                try:
+                    why = follow.served(error)
+                    new = None if why else follow.poll()
+                    if why:
+                        restart = ("back", why)
+                    elif new and hub.busy.acquire(blocking=False):  # held to the end: no check starts meanwhile
+                        restart = ("forward", new)
+                except Exception as e:
+                    out(f"following ham/main failed: {type(e).__name__}: {e}")
+            if restart is None:
+                time.sleep(every)
     except KeyboardInterrupt:
         pass
     finally:
@@ -946,4 +980,13 @@ def serve(hub, host="127.0.0.1", port=8790, every=None, out=None, trust_headers=
             hub.shutdown()              # and publishes last
         except Exception as e:
             out(f"could not publish on the way out: {e}")
+    if restart:                         # under the workspace lock: no request is half applied when it is replaced
+        with hub.ws.lock():
+            if restart[0] == "back":
+                selfupdate.back(follow.path, restart[1], follow.d, out)
+            else:
+                out(f"restarting onto {restart[1][:10]}, which landed on ham/main")
+                why = selfupdate.switch(follow.path, restart[1], follow.d)
+                out(f"could not move to {restart[1][:10]}: {why}; restarting on the code it ran")
+            selfupdate.exec_again()
     return server

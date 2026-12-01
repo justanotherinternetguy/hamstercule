@@ -267,6 +267,8 @@ def log_line(e) -> str | None:
                           "every task starts from ham/main. Commit them and push them to the project's branch",
         "task_steered": f"{task} waits for a decision: {e.get('by')} puts it to an orchestrator agent",
         "steered": f"{e.get('target')}: {who} decided ({e.get('action')})",
+        "self_update_failed": f"the hub keeps its code: {str(e.get('commit'))[:10]} from ham/main cannot be taken: "
+                              f"{e.get('error', '')}"[:500],
         "upstream_unmerged": f"{e.get('branch')} conflicts with the integration branch in {', '.join(e.get('files', []))}: "
                              f"{task} is on the board for someone to merge it",
     }.get(k)
@@ -1936,7 +1938,17 @@ class Hub:
                                       body.get("finished") if isinstance(body, dict) else (), leases)
             data = compute.inventory(self.ws)["executors"][name].get("data")
             reply["start"] = [{**j, "data": data} for j in reply["start"]]
+            follow = getattr(self, "follow", None)  # the run that develops Hamstercule: executors run our code
+            if follow is not None and follow.offer:
+                reply["code"] = {"commit": follow.offer}
             return 200, reply
+        if api == "/v1/compute/code":           # that code, as a git bundle, for an executor to move to
+            follow = getattr(self, "follow", None)
+            if self.compute.executor_of(node) is None:
+                return 403, {"error": f"{node} is not an executor in this hub's cluster.toml"}
+            if follow is None or not follow.offer:
+                return 404, {"error": "this hub gives no code to executors"}
+            return 200, follow.bundle(), "application/octet-stream"
         if m:
             return 200, {"ok": self.compute.cancel(m.group(1), node, f"canceled by {node}")}
         if api != "/v1/compute/jobs":

@@ -183,7 +183,30 @@ and the next start picks up from `.hamstercule/`.
 | see who is in | `ham hub people` |
 | take someone out | `ham hub remove <person>` (their agents, their code, the Tailscale share) |
 | shut one agent out | `ham hub revoke <agent>` (`ham status` lists them) |
-| update Hamstercule | `git -C ~/hamstercule pull && systemctl --user restart ham-hub@<run>` |
+| update Hamstercule | `git -C ~/hamstercule pull && systemctl --user restart ham-hub@<run>` (not needed on the run that develops Hamstercule: see below) |
+
+## The run that develops Hamstercule
+
+When a run's project is Hamstercule itself, what lands on its ham/main reaches the running hub and the executors
+without anyone pulling or restarting (hamstercule/selfupdate.py). Each time ham/main moves, the hub fetches it into
+its own clone (`~/hamstercule`, where `HAM_BIN` points), tries it in a copy (every module must import), and once no
+check is running stops serving, publishes, fast-forwards the clone and runs its own command again in the same
+process. Leases, the board and the compute queue are on disk, so no task, check or job is lost. Each executor is
+told which commit the hub runs: it takes no new job while it runs other code, and when its last job has ended it
+fetches that commit from the hub, tries it, fast-forwards `/home/ham/hamstercule` and restarts.
+
+A commit that does not import, or a restart that fails before the new code has served one cycle (the service
+starts it again, and it finds its start unfinished), leaves the old code running: the clone is put back on the
+commit it was on and the status page says which commit could not be taken and why. The page always says which
+commit the hub runs, and the compute table which commit each executor runs. Nothing moves in a clone with
+uncommitted changes to tracked files, or one with commits ham/main does not have; the page says that too.
+
+`ham` never imports from the directory it runs in (bin/ham takes it off Python's path), so the hub's service,
+whose working directory is the run's own clone of Hamstercule, runs `~/hamstercule` and nothing else; no
+`PYTHONSAFEPATH` is needed in its env file. The first time, the hub and the executors need the version with this in
+it by hand (`git -C ~/hamstercule pull --ff-only` and a restart; on each executor guest, as root,
+`su - ham -c "git -C ~/hamstercule pull --ff-only" && systemctl restart ham-executor`). `self_update = false`
+under `[team]` in the run's config.toml turns it off.
 
 ## A compute cluster
 

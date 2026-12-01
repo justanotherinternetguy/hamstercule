@@ -123,6 +123,9 @@ verifier_minutes = 20
 #                              # some other way: anyone could then send the header and be taken for anyone
 # allow_unverified = false     # with Tailscale logins trusted: also let in an agent that came without one, taking
 #                              # its word for its owner (a machine with no Tailscale user, a test)
+# self_update = true           # a run whose project is Hamstercule itself: work that lands on ham/main moves the
+#                              # hub's own clone and its executors' forward, and they restart onto it
+#                              # (hamstercule/selfupdate.py). false: they stay on the code they were started with
 
 [board]
 # copies = 2                    # concurrent copies per worker task; 0 disables ham copy

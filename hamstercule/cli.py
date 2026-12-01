@@ -192,12 +192,17 @@ def cmd_executor(args):
         raise HamError("usage: HAM_KEY=<key> ham executor serve --hub <address> (the key `ham cluster keys` printed "
                        "for this machine on the hub's)")
     _term_is_interrupt()
+    from . import selfupdate
     ex = executor.Executor(args.hub, key, args.workdir, data=args.data, out=lambda line: print(line, flush=True))
-    print(f"serving {args.hub}'s compute jobs here", flush=True)
+    selfupdate.boot(ex.keep.path, out=ex.out)      # restarted onto the hub's code: still starting, or failed
+    print(f"serving {args.hub}'s compute jobs here (code {(ex.keep.commit or 'not a git clone')[:10]})", flush=True)
     try:
         ex.serve()
     except KeyboardInterrupt:
-        pass
+        selfupdate.interrupted(ex.keep.path)
+    except Exception as e:
+        selfupdate.crashed(ex.keep.path, e, out=ex.out)
+        raise
     return 0
 
 
@@ -679,6 +684,10 @@ def cmd_hub(args):
             raise HamError("usage: ham hub mirror <owner/repo | git URL | remote name> [--create]   (or: ham hub mirror off)")
         hubmod.set_mirror(root, args.name, args.create, out=lambda line: print(line, flush=True))
         return 0
+    if args.action == "serve":          # restarted onto new code that never served: back to the old (selfupdate.py)
+        from . import selfupdate
+        mark = ws_dir(root) / "local" / selfupdate.MARK
+        selfupdate.boot(mark, out=lambda line: print(line, flush=True))
     h = hubmod.Hub(root)
     if args.action == "password":
         team = h.team()
@@ -761,7 +770,10 @@ def cmd_hub(args):
         try:
             httpd.serve(h, args.host, args.port or 8790, args.every, trust_headers=args.trust_tailscale_headers)
         except KeyboardInterrupt:       # stopped while it was still starting: nothing to hand over yet
-            pass
+            selfupdate.interrupted(mark)
+        except Exception as e:          # new code that fails while starting gives way to the old
+            selfupdate.crashed(mark, e, out=lambda line: print(line, flush=True))
+            raise
     elif args.action == "discord":
         from . import discord
         cur = discord.configure(h.ws, url=args.name, events=False if args.quiet else (True if args.name else None),

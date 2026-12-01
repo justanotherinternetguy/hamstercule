@@ -247,8 +247,8 @@ def place(jobs, inv, live, now) -> list:
         best = None
         for n, ex in exes.items():
             beat = live.get(n) or {}
-            if now - beat.get("t", 0) > STALE or len(held[n]) >= ex["slots"]:
-                continue
+            if now - beat.get("t", 0) > STALE or len(held[n]) >= ex["slots"] or beat.get("draining"):
+                continue                                # draining: it moves to the hub's code once its jobs end
             host = hosts[ex["host"]]
             if host["ram_gb"] and ram[ex["host"]] + job["ram_gb"] > host["ram_gb"] - host["reserve_gb"]:
                 continue
@@ -290,6 +290,18 @@ def place(jobs, inv, live, now) -> list:
         kinds[exes[n]["host"]].add("gpu" if job["gpu"] else "heavy" if job["heavy"] else "light")
         if i is not None:
             vram[(n, i)] = vram.get((n, i), 0) + job["vram_gb"]
+    return out
+
+
+def code_of(seen) -> str:
+    """The commit of Hamstercule an executor said it runs, for the status page (selfupdate.py)."""
+    code = seen.get("code") if isinstance(seen.get("code"), dict) else {}
+    out = str(code.get("commit") or "?")[:10]
+    if seen.get("draining"):
+        out += ", moving to the hub's once its jobs end"
+    failed = code.get("failed") if isinstance(code.get("failed"), dict) else None
+    if failed:
+        out += f"; could not take {str(failed.get('commit'))[:10]}: {str(failed.get('why'))[:200]}"
     return out
 
 
@@ -341,7 +353,7 @@ class Broker:
         now = self.clock()
         with self.ws.lock():
             st = self.load()
-            st["executors"][name] = {**{k: seen.get(k) for k in ("load", "free_ram_gb", "gpus", "cpus")
+            st["executors"][name] = {**{k: seen.get(k) for k in ("load", "free_ram_gb", "gpus", "cpus", "code", "draining")
                                         if k in seen}, "t": now}
             for f in finished or ():
                 j = st["jobs"].get(str(f.get("id")))
@@ -442,7 +454,7 @@ class Broker:
             seen = e.get("seen") or {}
             gpus = seen.get("gpus") or [{"name": g["name"], "vram_gb": g["vram_gb"]} for g in e["gpus"]]
             rows.append({"executor": n, "host": e["host"], "online": e["online"], "load": seen.get("load"),
-                         "free_ram_gb": seen.get("free_ram_gb"), "jobs": ", ".join(e["jobs"]),
+                         "free_ram_gb": seen.get("free_ram_gb"), "jobs": ", ".join(e["jobs"]), "code": code_of(seen),
                          "gpus": "; ".join(f"{g.get('name')}: {g.get('free_vram_gb', '?')}/{g.get('vram_gb')} GB free, "
                                            f"{g.get('temp_c', '?')}C, {g.get('util', '?')}%" for g in gpus) or "none"})
         return rows

@@ -43,7 +43,7 @@ DEFAULTS = {
              "solo_fallback_minutes": 30, "unclaimed_halt_hours": 48, "max_file_mb": 20, "blob_quota_mb": 500,
              "max_push_mb": 512, "max_requests": 24, "poll_seconds": 30,
              "setup_cmd": "", "token_days": 30, "beat_minutes": 15, "stall_minutes": 90, "messages_per_hour": 30,
-             "max_leases": 4,
+             "max_leases": 4, "self_update": True,
              "public_status": False, "publish_seconds": 0.5, "spread_seconds": 15,
              "progress_per_hour": 40, "allow_unverified": False, "trust_tailscale_headers": False},
     "board": {"do_minutes": 45, "research_minutes": 30, "retries": 2, "copies": 2,
