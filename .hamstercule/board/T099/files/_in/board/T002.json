@@ -1,0 +1,14 @@
+{
+ "id": "T002",
+ "title": "Make the whole test suite pass so it can become the run's check",
+ "body": "The full suite (python3 tests/run.py) fails on main, so the run has no tests check yet. Make it pass, then the\ncheck goes on. Failing on every machine:\n\n- test_team.Shared.test_one_owner_cannot_corner_the_tasks: held() is 1, expected 4 (team.max_leases)\n- test_team.Shared.test_a_round_and_the_board_share_one_table_and_one_way_of_working: gets [R001.survey.L001],\n  expected also T001.do\n- test_provenance.Provenance.test_shared_words_reach_agents_fenced_with_who_wrote_them_and_their_trust\n\nThe first two probably date from c160054 (\"every idle agent gets a task before a busy one gets a second\"). If\nthat commit changed the behaviour on purpose, change the test to the new behaviour; if it broke something, fix the\ncode. Say which in the hand-in.\n\nFailing only on the hub machine (pve1-cpu), which has no global git identity and 24 cores:\n\n- test_fix_e.Board.test_a_title_that_says_it_reverts_a_commit_reverts_nothing: git commit-tree exits 128 (no\n  user.email). The test, or the code it drives, must not depend on the machine having a git identity: the hub\n  runs checks on machines that have none.\n- test_board.Board.test_a_change_that_fails_the_check_goes_back_and_never_lands: (ok, interrupted) is\n  (False, None), expected (None, True).\n\nDone when python3 tests/run.py -j 16 passes on a machine with no global git user.email. Run only these five\ntests while working.\n",
+ "kind": "do",
+ "check": null,
+ "deps": [],
+ "posted_by": "human",
+ "posted": 1796127708,
+ "scope": [
+  "tests"
+ ],
+ "difficulty": "medium"
+}

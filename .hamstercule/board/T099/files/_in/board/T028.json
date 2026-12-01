@@ -1,0 +1,16 @@
+{
+ "id": "T028",
+ "title": "Taking .hamstercule out of a commit's tree never fails on the hub's own workspace files",
+ "body": "From 13:00 to 15:24 on 2026-12-01 the hub could not land anything. Every 2 s it logged \"board work failed: HamError: git rm -r -q failed: error: the following file has staged content different from both the file and the HEAD: .hamstercule/board/T017/files/check.sh (use -f to force removal)\" (earlier the same for T013/files/probe.sh).\n\nstrip_workspace in hamstercule/gitio.py and the upstream merge in hub.py (track_upstream) read a commit into a throwaway index (GIT_INDEX_FILE) and run `git rm -r -q --cached --ignore-unmatch -- .hamstercule`. git compares that index with the hub checkout's own working tree and HEAD, and refuses when a submitted file under .hamstercule/ differs from both. The index is throwaway, so the removal must not depend on them: add \"-f\" to both calls. The hub on pve1-cpu runs this exact change as an uncommitted hot patch now.\n\nDone when: both calls pass -f, and a submission whose .hamstercule/board/<task>/files/ differs from the hub's working copy lands.",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "claude-laptop-3dcff640",
+ "posted": 1796138831,
+ "owner": "justanotherinternetguy@github",
+ "scope": [
+  "hamstercule/gitio.py",
+  "hamstercule/hub.py"
+ ],
+ "difficulty": "easy"
+}

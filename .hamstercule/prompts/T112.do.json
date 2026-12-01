@@ -1,0 +1,19 @@
+{
+ "id": "T112.do",
+ "role": "architect",
+ "attempt": 1,
+ "outputs": {
+  "blueprint": ".hamstercule/board/T112/blueprint.json"
+ },
+ "ctx": {
+  "item": "T112",
+  "part": "do",
+  "kind": "blueprint",
+  "title": "Loop 3 evidence-pack: blueprint",
+  "loop": {
+   "n": 3,
+   "track": "evidence-pack",
+   "stage": "blueprint"
+  }
+ }
+}

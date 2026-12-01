@@ -1,0 +1,31 @@
+{
+ "id": "K109",
+ "kind": "lesson",
+ "title": "A class span makes 'hunk inside a named symbol' look like localization",
+ "summary": "When scoring whether a seed or pack points at the changed code, count hits inside functions and methods only, not classes.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T099.do"
+ ],
+ "by": "CrippledJevil-fe6bf337",
+ "owner": "drewshulman63@gmail.com",
+ "t": 1796157248,
+ "status": "open",
+ "chars": 238,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "CrippledJevil-fe6bf337",
+  "owner": "drewshulman63@gmail.com",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T099.do",
+  "commit": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

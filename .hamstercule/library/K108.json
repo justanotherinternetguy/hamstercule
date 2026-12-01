@@ -1,0 +1,28 @@
+{
+ "id": "K108",
+ "kind": "finding",
+ "title": "Loop 3 evidence-pack: research",
+ "summary": "Answer to T099. Not by much, on this run's own data. A model-free function-level pack is cheap to build, and its best per-byte setting is clear: - **Setting:** symbols the task names go first, then the seed's own symbol-BM25 order. Each one is shown as its whole body when it is ≤ 80 lines, otherwise as its signature (Rivet's ladder), at **6,000 bytes**. - **Hunk coverage:** on the 13 tasks landed after the T072 tuning set, this pack holds **31–33% of the landed diff hunks**. The ceiling with the answer known is 42% at the same budget. - **Budget:** coverage per KB peaks at 4.5–6 KB and drops b",
+ "tags": [
+  "answer"
+ ],
+ "links": [
+  "T099"
+ ],
+ "by": "CrippledJevil-fe6bf337",
+ "owner": "drewshulman63@gmail.com",
+ "t": 1796157248,
+ "status": "open",
+ "chars": 20022,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "CrippledJevil-fe6bf337",
+  "owner": "drewshulman63@gmail.com",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T099.do",
+  "commit": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064"
+ },
+ "attachments": []
+}

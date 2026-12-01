@@ -1,0 +1,29 @@
+{
+ "id": "K110",
+ "kind": "lesson",
+ "title": "Claude agents batch 3-6 reads into one Bash call, so score pre-edit reads per segment and per call",
+ "summary": "Split each Bash call into its sed/cat/head/grep/rg segments, and count a call as saved only if every segment is answered.",
+ "tags": [],
+ "links": [
+  "T099.do"
+ ],
+ "by": "CrippledJevil-fe6bf337",
+ "owner": "drewshulman63@gmail.com",
+ "t": 1796157248,
+ "status": "open",
+ "chars": 357,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "CrippledJevil-fe6bf337",
+  "owner": "drewshulman63@gmail.com",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T099.do",
+  "commit": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

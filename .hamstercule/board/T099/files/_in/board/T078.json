@@ -1,0 +1,28 @@
+{
+ "id": "T078",
+ "title": "ham metrics compares live runs against a frozen replay baseline: per-program before/after deltas and instrument-drift lines",
+ "body": "Loop feedback (`.hamstercule/loops/L001/feedback.md`, Next #2 and #6) asks for a per-program before/after table and drift checks. The 'before' is a replay of archived logs with the same classifier. `python3 -m hamstercule.stream replay PROGRAM LOG... > FILE` writes one JSON line per log. Each line has `log`, `program`, `classifier`, `rules_digest`, `root`, `root_source`, `calls`, `kinds` (the read/search/edit/run/other/unknown/mixed counts), `first_edit_ms`, `elapsed_ms` and `before_edit` (`{calls, read, search, run}` or null). `rules_digest`, `root` and `root_source` come from the root-inference task that this task follows; `stream.RULES_DIGEST` is the running classifier's digest.\n\nMake these true in hamstercule/metrics.py:\n1. `compute(ws)` reads an optional baseline at `ws.p(\"measure\", \"baseline.jsonl\")`, which is `.hamstercule/measure/baseline.jsonl`: replay output lines, skipping bad lines. If the file is absent, `out[\"agents\"][\"baseline\"] = None` and nothing else changes. A job that wants it must copy it into its task's `files/` (K039); say so in a comment.\n2. Per program, the baseline summary holds `classifier`, `rules_digest`, `logs`, and the medians of `first_edit_ms`, `before_edit.read`, `calls` and `unknown_share` (unknown/calls per log, then the median). It also holds `no_first_edit` (count) and `root_sources` (a Counter).\n3. **Before/after.** For each program and each live version `v` from `agents.by_program` (the shape from the version-split task: `by_program[prog][\"v{v}\"]`, but read it defensively, so a plain per-program dict also works), compute `after - before` for the same four medians, **only when the baseline's classifier equals v**. Otherwise give `{\"compared\": false, \"why\": \"baseline is v1, runs are v2\"}`. Live `unknown_share` is the total's `unknown_share`. Rework: the baseline has none, so take the live `rework_rate` as is, and report the constant `BASELINE_REWORK = (0.14, 0.16)` (from loop 1 feedback) next to it.\n4. **Drift lines** at the end of `agent_lines`:\n   - (a) runs by version per program;\n   - (b) live unknown share against the baseline per program, flagged `DRIFT` when the gap exceeds 5 percentage points;\n   - (c) the baseline's `rules_digest` against the running `stream.RULES_DIGEST` (use `getattr(stream, \"RULES_DIGEST\", None)`), flagged when they differ under the same classifier;\n   - (d) the count of baseline logs whose `root_source` is not `arg` or `init` (roots guessed from paths, or none).\n   Print 'no baseline' once when there is none.\n\nTests in tests/test_metrics.py:\n- a temp workspace with a baseline file of 3 v2 Claude lines and v2 live runs gives numeric deltas;\n- a v1 baseline against v2 runs gives `compared: false`;\n- a 10-point unknown-share gap prints `DRIFT`;\n- a different digest is flagged;\n- no baseline file leaves today's output unchanged apart from the 'no baseline' line;\n- a malformed line is skipped.\n\nDone when `python3 tests/run.py -j 16` passes.",
+ "kind": "do",
+ "check": "tests",
+ "deps": [
+  "T074",
+  "T077"
+ ],
+ "posted_by": "hub",
+ "posted": 1796149297,
+ "scope": [
+  "hamstercule/metrics.py",
+  "tests/test_metrics.py"
+ ],
+ "difficulty": "medium",
+ "behaviours": [
+  "With .hamstercule/measure/baseline.jsonl present, ham metrics prints per-program after-minus-before medians for first edit, reads before edit, calls and unknown share.",
+  "A baseline of another classifier version prints 'not compared' instead of a delta.",
+  "Drift lines show version mix, unknown-share gap (DRIFT past 5 points) and a rules-digest mismatch."
+ ],
+ "loop": {
+  "n": 2,
+  "track": "measure-v2",
+  "stage": "build"
+ }
+}

@@ -1,0 +1,7263 @@
+{
+ "tasks": {
+  "T006": {
+   "held_out": false,
+   "hunks": 1,
+   "where": {
+    "function <= 80 lines": 1
+   },
+   "gold_funcs": [
+    "hamstercule/cli.py:cmd_doctor"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/cli.py:cmd_hub"
+     ]
+    },
+    "today@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/cli.py:cmd_hub",
+      "tests/load.py:project",
+      "tests/test_fix_d.py:Controls.test_a_baseline_is_evaluated_without_the_lock_and_applied_under_it"
+     ]
+    },
+    "today@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/cli.py:cmd_hub",
+      "tests/load.py:project",
+      "tests/test_fix_d.py:Controls.test_a_baseline_is_evaluated_without_the_lock_and_applied_under_it"
+     ]
+    },
+    "today@10": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/cli.py:cmd_hub",
+      "tests/load.py:project",
+      "tests/test_fix_d.py:Controls.test_a_baseline_is_evaluated_without_the_lock_and_applied_under_it"
+     ]
+    },
+    "today_first_gold_rank": null,
+    "bm25@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/cli.py:cmd_hub"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/cli.py:cmd_hub",
+      "hamstercule/cli.py:_invite",
+      "hamstercule/cli.py:_shares_history"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/cli.py:cmd_hub",
+      "hamstercule/cli.py:_invite",
+      "hamstercule/cli.py:_shares_history"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/cli.py:cmd_hub",
+      "hamstercule/cli.py:_invite",
+      "hamstercule/cli.py:_shares_history"
+     ]
+    },
+    "bm25_first_gold_rank": 26,
+    "named@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_team.py:CommandLine.test_from_the_password_to_a_finished_run.ham"
+     ]
+    },
+    "named@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_team.py:CommandLine.test_from_the_password_to_a_finished_run.ham",
+      "tests/test_team.py:ServedCode.test_joining_with_an_address_and_a_password_and_working_through_the_hub_alone.ham",
+      "hamstercule/cli.py:cmd_hub"
+     ]
+    },
+    "named@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_team.py:CommandLine.test_from_the_password_to_a_finished_run.ham",
+      "tests/test_team.py:ServedCode.test_joining_with_an_address_and_a_password_and_working_through_the_hub_alone.ham",
+      "hamstercule/cli.py:cmd_hub"
+     ]
+    },
+    "named@10": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_team.py:CommandLine.test_from_the_password_to_a_finished_run.ham",
+      "tests/test_team.py:ServedCode.test_joining_with_an_address_and_a_password_and_working_through_the_hub_alone.ham",
+      "hamstercule/cli.py:cmd_hub"
+     ]
+    },
+    "named_first_gold_rank": 28
+   }
+  },
+  "T008": {
+   "held_out": false,
+   "hunks": 23,
+   "where": {
+    "non-python file": 23
+   },
+   "gold_funcs": [],
+   "hit": {
+    "today@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/plan.py:validate"
+     ]
+    },
+    "today@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/plan.py:validate",
+      "hamstercule/discord.py:post",
+      "hamstercule/cli.py:cmd_join"
+     ]
+    },
+    "today@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/plan.py:validate",
+      "hamstercule/discord.py:post",
+      "hamstercule/cli.py:cmd_join"
+     ]
+    },
+    "today@10": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/plan.py:validate",
+      "hamstercule/discord.py:post",
+      "hamstercule/cli.py:cmd_join"
+     ]
+    },
+    "today_first_gold_rank": null,
+    "bm25@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/plan.py:validate"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/plan.py:validate",
+      "hamstercule/plan.py:parse",
+      "hamstercule/plan.py:progress"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/plan.py:validate",
+      "hamstercule/plan.py:parse",
+      "hamstercule/plan.py:progress"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/plan.py:validate",
+      "hamstercule/plan.py:parse",
+      "hamstercule/plan.py:progress"
+     ]
+    },
+    "bm25_first_gold_rank": null,
+    "named@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/plan.py:validate"
+     ]
+    },
+    "named@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/plan.py:validate",
+      "hamstercule/plan.py:parse",
+      "hamstercule/plan.py:progress"
+     ]
+    },
+    "named@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/plan.py:validate",
+      "hamstercule/plan.py:parse",
+      "hamstercule/plan.py:progress"
+     ]
+    },
+    "named@10": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/plan.py:validate",
+      "hamstercule/plan.py:parse",
+      "hamstercule/plan.py:progress"
+     ]
+    },
+    "named_first_gold_rank": null
+   }
+  },
+  "T002": {
+   "held_out": false,
+   "hunks": 13,
+   "where": {
+    "function <= 80 lines": 10,
+    "module level": 3
+   },
+   "gold_funcs": [
+    "tests/run.py:main",
+    "tests/run.py:main.one",
+    "tests/test_board.py:Board.test_a_change_that_fails_the_check_goes_back_and_never_lands",
+    "tests/test_board.py:Board.test_a_serving_hub_answers_without_touching_git_and_publishes_a_moment_later",
+    "tests/test_board.py:Board.test_a_serving_hub_answers_without_touching_git_and_publishes_a_moment_later.counting",
+    "tests/test_fix_e.py:Board.test_a_title_that_says_it_reverts_a_commit_reverts_nothing",
+    "tests/test_provenance.py:Provenance.ham",
+    "tests/test_provenance.py:Provenance.test_shared_words_reach_agents_fenced_with_who_wrote_them_and_their_trust",
+    "tests/test_team.py:Shared.test_a_round_and_the_board_share_one_table_and_one_way_of_working",
+    "tests/test_team.py:Shared.test_one_owner_cannot_corner_the_tasks"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "tests/run.py:main"
+     ]
+    },
+    "today@3": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "tests/run.py:main",
+      "tests/test_team.py:Shared.test_one_owner_cannot_corner_the_tasks",
+      "tests/test_board.py:Board.test_a_change_that_fails_the_check_goes_back_and_never_lands"
+     ]
+    },
+    "today@5": {
+     "hunks": 6,
+     "task": true,
+     "top": [
+      "tests/run.py:main",
+      "tests/test_team.py:Shared.test_one_owner_cannot_corner_the_tasks",
+      "tests/test_board.py:Board.test_a_change_that_fails_the_check_goes_back_and_never_lands"
+     ]
+    },
+    "today@10": {
+     "hunks": 7,
+     "task": true,
+     "top": [
+      "tests/run.py:main",
+      "tests/test_team.py:Shared.test_one_owner_cannot_corner_the_tasks",
+      "tests/test_board.py:Board.test_a_change_that_fails_the_check_goes_back_and_never_lands"
+     ]
+    },
+    "today_first_gold_rank": 1,
+    "bm25@1": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "tests/test_board.py:Board.test_a_change_that_fails_the_check_goes_back_and_never_lands"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "tests/test_board.py:Board.test_a_change_that_fails_the_check_goes_back_and_never_lands",
+      "tests/test_team.py:Shared.test_one_owner_cannot_corner_the_tasks",
+      "tests/test_provenance.py:Provenance.test_shared_words_reach_agents_fenced_with_who_wrote_them_and_their_trust"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 5,
+     "task": true,
+     "top": [
+      "tests/test_board.py:Board.test_a_change_that_fails_the_check_goes_back_and_never_lands",
+      "tests/test_team.py:Shared.test_one_owner_cannot_corner_the_tasks",
+      "tests/test_provenance.py:Provenance.test_shared_words_reach_agents_fenced_with_who_wrote_them_and_their_trust"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 5,
+     "task": true,
+     "top": [
+      "tests/test_board.py:Board.test_a_change_that_fails_the_check_goes_back_and_never_lands",
+      "tests/test_team.py:Shared.test_one_owner_cannot_corner_the_tasks",
+      "tests/test_provenance.py:Provenance.test_shared_words_reach_agents_fenced_with_who_wrote_them_and_their_trust"
+     ]
+    },
+    "bm25_first_gold_rank": 1,
+    "named@1": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "tests/test_team.py:Shared.test_one_owner_cannot_corner_the_tasks"
+     ]
+    },
+    "named@3": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "tests/test_team.py:Shared.test_one_owner_cannot_corner_the_tasks",
+      "tests/test_team.py:Shared.test_a_round_and_the_board_share_one_table_and_one_way_of_working",
+      "tests/test_provenance.py:Provenance.test_shared_words_reach_agents_fenced_with_who_wrote_them_and_their_trust"
+     ]
+    },
+    "named@5": {
+     "hunks": 5,
+     "task": true,
+     "top": [
+      "tests/test_team.py:Shared.test_one_owner_cannot_corner_the_tasks",
+      "tests/test_team.py:Shared.test_a_round_and_the_board_share_one_table_and_one_way_of_working",
+      "tests/test_provenance.py:Provenance.test_shared_words_reach_agents_fenced_with_who_wrote_them_and_their_trust"
+     ]
+    },
+    "named@10": {
+     "hunks": 5,
+     "task": true,
+     "top": [
+      "tests/test_team.py:Shared.test_one_owner_cannot_corner_the_tasks",
+      "tests/test_team.py:Shared.test_a_round_and_the_board_share_one_table_and_one_way_of_working",
+      "tests/test_provenance.py:Provenance.test_shared_words_reach_agents_fenced_with_who_wrote_them_and_their_trust"
+     ]
+    },
+    "named_first_gold_rank": 1
+   }
+  },
+  "T009": {
+   "held_out": false,
+   "hunks": 6,
+   "where": {
+    "non-python file": 4,
+    "function > 80 lines": 2
+   },
+   "gold_funcs": [
+    "hamstercule/cli.py:main"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/board.py:plans"
+     ]
+    },
+    "today@3": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:plans",
+      "hamstercule/cli.py:main",
+      "hamstercule/gate.py:run_eval"
+     ]
+    },
+    "today@5": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:plans",
+      "hamstercule/cli.py:main",
+      "hamstercule/gate.py:run_eval"
+     ]
+    },
+    "today@10": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:plans",
+      "hamstercule/cli.py:main",
+      "hamstercule/gate.py:run_eval"
+     ]
+    },
+    "today_first_gold_rank": 2,
+    "bm25@1": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:main"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:main",
+      "hamstercule/cli.py:cmd_doctor",
+      "hamstercule/gate.py:run_eval"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:main",
+      "hamstercule/cli.py:cmd_doctor",
+      "hamstercule/gate.py:run_eval"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:main",
+      "hamstercule/cli.py:cmd_doctor",
+      "hamstercule/gate.py:run_eval"
+     ]
+    },
+    "bm25_first_gold_rank": 1,
+    "named@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/board.py:run_check"
+     ]
+    },
+    "named@3": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:run_check",
+      "hamstercule/cli.py:main",
+      "hamstercule/cli.py:cmd_doctor"
+     ]
+    },
+    "named@5": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:run_check",
+      "hamstercule/cli.py:main",
+      "hamstercule/cli.py:cmd_doctor"
+     ]
+    },
+    "named@10": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:run_check",
+      "hamstercule/cli.py:main",
+      "hamstercule/cli.py:cmd_doctor"
+     ]
+    },
+    "named_first_gold_rank": 2
+   }
+  },
+  "T004": {
+   "held_out": false,
+   "hunks": 16,
+   "where": {
+    "function <= 80 lines": 11,
+    "module level": 4,
+    "class body, outside any method": 1
+   },
+   "gold_funcs": [
+    "hamstercule/cli.py:cmd_compute",
+    "hamstercule/compute.py:Broker.status",
+    "hamstercule/compute.py:inventory",
+    "hamstercule/compute.py:place",
+    "tests/test_compute_cluster.py:Cluster.cluster",
+    "tests/test_compute_cluster.py:Cluster.test_a_job_runs_on_an_executor_for_a_task_its_node_holds_and_its_files_come_back",
+    "tests/test_compute_cluster.py:Placement.test_each_job_goes_where_the_rules_say"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/run.py:main"
+     ]
+    },
+    "today@3": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "tests/run.py:main",
+      "hamstercule/cli.py:cmd_compute",
+      "tests/run.py:main.one"
+     ]
+    },
+    "today@5": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "tests/run.py:main",
+      "hamstercule/cli.py:cmd_compute",
+      "tests/run.py:main.one"
+     ]
+    },
+    "today@10": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "tests/run.py:main",
+      "hamstercule/cli.py:cmd_compute",
+      "tests/run.py:main.one"
+     ]
+    },
+    "today_first_gold_rank": 2,
+    "bm25@1": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_compute"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_compute",
+      "hamstercule/cli.py:cmd_cluster",
+      "hamstercule/cli.py:main"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_compute",
+      "hamstercule/cli.py:cmd_cluster",
+      "hamstercule/cli.py:main"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_compute",
+      "hamstercule/cli.py:cmd_cluster",
+      "hamstercule/cli.py:main"
+     ]
+    },
+    "bm25_first_gold_rank": 1,
+    "named@1": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_compute"
+     ]
+    },
+    "named@3": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_compute",
+      "hamstercule/cli.py:cmd_cluster",
+      "hamstercule/cli.py:main"
+     ]
+    },
+    "named@5": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_compute",
+      "hamstercule/cli.py:cmd_cluster",
+      "hamstercule/cli.py:main"
+     ]
+    },
+    "named@10": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_compute",
+      "hamstercule/cli.py:cmd_cluster",
+      "hamstercule/cli.py:main"
+     ]
+    },
+    "named_first_gold_rank": 1
+   }
+  },
+  "T010": {
+   "held_out": false,
+   "hunks": 8,
+   "where": {
+    "non-python file": 5,
+    "function <= 80 lines": 3
+   },
+   "gold_funcs": [
+    "hamstercule/render.py:compute_text",
+    "tests/test_compute_cluster.py:Cluster.test_checks_evaluations_gpu_tasks_and_mcp_agents_use_the_cluster"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/render.py:compute_text"
+     ]
+    },
+    "today@3": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/render.py:compute_text",
+      "hamstercule/render.py:_prover",
+      "hamstercule/render.py:_isolation"
+     ]
+    },
+    "today@5": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/render.py:compute_text",
+      "hamstercule/render.py:_prover",
+      "hamstercule/render.py:_isolation"
+     ]
+    },
+    "today@10": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/render.py:compute_text",
+      "hamstercule/render.py:_prover",
+      "hamstercule/render.py:_isolation"
+     ]
+    },
+    "today_first_gold_rank": 1,
+    "bm25@1": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/render.py:compute_text"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/render.py:compute_text",
+      "hamstercule/render.py:_prover",
+      "hamstercule/render.py:_isolation"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/render.py:compute_text",
+      "hamstercule/render.py:_prover",
+      "hamstercule/render.py:_isolation"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/render.py:compute_text",
+      "hamstercule/render.py:_prover",
+      "hamstercule/render.py:_isolation"
+     ]
+    },
+    "bm25_first_gold_rank": 1,
+    "named@1": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/render.py:compute_text"
+     ]
+    },
+    "named@3": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/render.py:compute_text",
+      "hamstercule/render.py:_prover",
+      "hamstercule/render.py:_isolation"
+     ]
+    },
+    "named@5": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/render.py:compute_text",
+      "hamstercule/render.py:_prover",
+      "hamstercule/render.py:_isolation"
+     ]
+    },
+    "named@10": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/render.py:compute_text",
+      "hamstercule/render.py:_prover",
+      "hamstercule/render.py:_isolation"
+     ]
+    },
+    "named_first_gold_rank": 1
+   }
+  },
+  "T012": {
+   "held_out": false,
+   "hunks": 18,
+   "where": {
+    "function <= 80 lines": 16,
+    "function > 80 lines": 2
+   },
+   "gold_funcs": [
+    "hamstercule/cli.py:cmd_compute",
+    "hamstercule/cli.py:main",
+    "hamstercule/hub.py:Hub.on_compute",
+    "hamstercule/node.py:Node.compute_run"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/compute.py:place"
+     ]
+    },
+    "today@3": {
+     "hunks": 6,
+     "task": true,
+     "top": [
+      "hamstercule/compute.py:place",
+      "hamstercule/cli.py:cmd_compute",
+      "tests/test_compute_cluster.py:Placement.test_light_slots_host_exclusion_and_one_job_per_card"
+     ]
+    },
+    "today@5": {
+     "hunks": 6,
+     "task": true,
+     "top": [
+      "hamstercule/compute.py:place",
+      "hamstercule/cli.py:cmd_compute",
+      "tests/test_compute_cluster.py:Placement.test_light_slots_host_exclusion_and_one_job_per_card"
+     ]
+    },
+    "today@10": {
+     "hunks": 8,
+     "task": true,
+     "top": [
+      "hamstercule/compute.py:place",
+      "hamstercule/cli.py:cmd_compute",
+      "tests/test_compute_cluster.py:Placement.test_light_slots_host_exclusion_and_one_job_per_card"
+     ]
+    },
+    "today_first_gold_rank": 2,
+    "bm25@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_compute_cluster.py:Placement.test_light_slots_host_exclusion_and_one_job_per_card"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_compute_cluster.py:Placement.test_light_slots_host_exclusion_and_one_job_per_card",
+      "tests/test_compute_cluster.py:Placement.test_each_job_goes_where_the_rules_say",
+      "tests/test_compute_cluster.py:Cluster.test_a_job_runs_on_an_executor_for_a_task_its_node_holds_and_its_files_come_back"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 6,
+     "task": true,
+     "top": [
+      "tests/test_compute_cluster.py:Placement.test_light_slots_host_exclusion_and_one_job_per_card",
+      "tests/test_compute_cluster.py:Placement.test_each_job_goes_where_the_rules_say",
+      "tests/test_compute_cluster.py:Cluster.test_a_job_runs_on_an_executor_for_a_task_its_node_holds_and_its_files_come_back"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 6,
+     "task": true,
+     "top": [
+      "tests/test_compute_cluster.py:Placement.test_light_slots_host_exclusion_and_one_job_per_card",
+      "tests/test_compute_cluster.py:Placement.test_each_job_goes_where_the_rules_say",
+      "tests/test_compute_cluster.py:Cluster.test_a_job_runs_on_an_executor_for_a_task_its_node_holds_and_its_files_come_back"
+     ]
+    },
+    "bm25_first_gold_rank": 5,
+    "named@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_compute_cluster.py:Placement.test_light_slots_host_exclusion_and_one_job_per_card"
+     ]
+    },
+    "named@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_compute_cluster.py:Placement.test_light_slots_host_exclusion_and_one_job_per_card",
+      "tests/test_compute_cluster.py:Placement.test_each_job_goes_where_the_rules_say",
+      "tests/test_compute_cluster.py:Cluster.test_a_job_runs_on_an_executor_for_a_task_its_node_holds_and_its_files_come_back"
+     ]
+    },
+    "named@5": {
+     "hunks": 6,
+     "task": true,
+     "top": [
+      "tests/test_compute_cluster.py:Placement.test_light_slots_host_exclusion_and_one_job_per_card",
+      "tests/test_compute_cluster.py:Placement.test_each_job_goes_where_the_rules_say",
+      "tests/test_compute_cluster.py:Cluster.test_a_job_runs_on_an_executor_for_a_task_its_node_holds_and_its_files_come_back"
+     ]
+    },
+    "named@10": {
+     "hunks": 6,
+     "task": true,
+     "top": [
+      "tests/test_compute_cluster.py:Placement.test_light_slots_host_exclusion_and_one_job_per_card",
+      "tests/test_compute_cluster.py:Placement.test_each_job_goes_where_the_rules_say",
+      "tests/test_compute_cluster.py:Cluster.test_a_job_runs_on_an_executor_for_a_task_its_node_holds_and_its_files_come_back"
+     ]
+    },
+    "named_first_gold_rank": 5
+   }
+  },
+  "T007": {
+   "held_out": false,
+   "hunks": 11,
+   "where": {
+    "function <= 80 lines": 8,
+    "module level": 3
+   },
+   "gold_funcs": [
+    "hamstercule/ws.py:find_root",
+    "tests/test_handoffs.py:BoardHandoffs.test_a_task_ends_with_its_rules_and_the_opening_stays_the_same",
+    "tests/test_prompts.py:Openings.test_two_board_tasks_are_told_the_same_first",
+    "tests/test_prompts.py:Openings.test_two_provers_on_two_machines_are_told_the_same_first",
+    "tests/test_rounds.py:Flow.test_cli"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/drive.py:agent_env"
+     ]
+    },
+    "today@3": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/drive.py:agent_env",
+      "hamstercule/ws.py:find_root",
+      "hamstercule/cli.py:cmd_doctor"
+     ]
+    },
+    "today@5": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/drive.py:agent_env",
+      "hamstercule/ws.py:find_root",
+      "hamstercule/cli.py:cmd_doctor"
+     ]
+    },
+    "today@10": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/drive.py:agent_env",
+      "hamstercule/ws.py:find_root",
+      "hamstercule/cli.py:cmd_doctor"
+     ]
+    },
+    "today_first_gold_rank": 2,
+    "bm25@1": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/ws.py:find_root"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/ws.py:find_root",
+      "hamstercule/cli.py:cmd_doctor",
+      "hamstercule/cli.py:cmd_adopt"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/ws.py:find_root",
+      "hamstercule/cli.py:cmd_doctor",
+      "hamstercule/cli.py:cmd_adopt"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/ws.py:find_root",
+      "hamstercule/cli.py:cmd_doctor",
+      "hamstercule/cli.py:cmd_adopt"
+     ]
+    },
+    "bm25_first_gold_rank": 1,
+    "named@1": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/ws.py:find_root"
+     ]
+    },
+    "named@3": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/ws.py:find_root",
+      "hamstercule/cli.py:cmd_doctor",
+      "hamstercule/cli.py:cmd_adopt"
+     ]
+    },
+    "named@5": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/ws.py:find_root",
+      "hamstercule/cli.py:cmd_doctor",
+      "hamstercule/cli.py:cmd_adopt"
+     ]
+    },
+    "named@10": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/ws.py:find_root",
+      "hamstercule/cli.py:cmd_doctor",
+      "hamstercule/cli.py:cmd_adopt"
+     ]
+    },
+    "named_first_gold_rank": 1
+   }
+  },
+  "T015": {
+   "held_out": false,
+   "hunks": 9,
+   "where": {
+    "module level": 4,
+    "function <= 80 lines": 5
+   },
+   "gold_funcs": [
+    "hamstercule/httpd.py:make_handler.Handler.page",
+    "hamstercule/httpd.py:status_html",
+    "hamstercule/hubs.py:index_html"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/ws.py:mode_of"
+     ]
+    },
+    "today@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/ws.py:mode_of",
+      "hamstercule/drive.py:soft_denials",
+      "tests/test_fix_f.py:Integrations.test_the_first_backup_is_kept_and_a_linked_settings_file_stays_a_link"
+     ]
+    },
+    "today@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/ws.py:mode_of",
+      "hamstercule/drive.py:soft_denials",
+      "tests/test_fix_f.py:Integrations.test_the_first_backup_is_kept_and_a_linked_settings_file_stays_a_link"
+     ]
+    },
+    "today@10": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/ws.py:mode_of",
+      "hamstercule/drive.py:soft_denials",
+      "tests/test_fix_f.py:Integrations.test_the_first_backup_is_kept_and_a_linked_settings_file_stays_a_link"
+     ]
+    },
+    "today_first_gold_rank": null,
+    "bm25@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_fix_f.py:Integrations.test_the_first_backup_is_kept_and_a_linked_settings_file_stays_a_link"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_fix_f.py:Integrations.test_the_first_backup_is_kept_and_a_linked_settings_file_stays_a_link",
+      "hamstercule/ws.py:mode_of",
+      "hamstercule/gate.py:better"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_fix_f.py:Integrations.test_the_first_backup_is_kept_and_a_linked_settings_file_stays_a_link",
+      "hamstercule/ws.py:mode_of",
+      "hamstercule/gate.py:better"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_fix_f.py:Integrations.test_the_first_backup_is_kept_and_a_linked_settings_file_stays_a_link",
+      "hamstercule/ws.py:mode_of",
+      "hamstercule/gate.py:better"
+     ]
+    },
+    "bm25_first_gold_rank": null,
+    "named@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_fix_f.py:Integrations.test_the_first_backup_is_kept_and_a_linked_settings_file_stays_a_link"
+     ]
+    },
+    "named@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_fix_f.py:Integrations.test_the_first_backup_is_kept_and_a_linked_settings_file_stays_a_link",
+      "hamstercule/ws.py:mode_of",
+      "hamstercule/gate.py:better"
+     ]
+    },
+    "named@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_fix_f.py:Integrations.test_the_first_backup_is_kept_and_a_linked_settings_file_stays_a_link",
+      "hamstercule/ws.py:mode_of",
+      "hamstercule/gate.py:better"
+     ]
+    },
+    "named@10": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_fix_f.py:Integrations.test_the_first_backup_is_kept_and_a_linked_settings_file_stays_a_link",
+      "hamstercule/ws.py:mode_of",
+      "hamstercule/gate.py:better"
+     ]
+    },
+    "named_first_gold_rank": null
+   }
+  },
+  "T019": {
+   "held_out": false,
+   "hunks": 2,
+   "where": {
+    "function <= 80 lines": 2
+   },
+   "gold_funcs": [
+    "tests/test_compute_cluster.py:Cluster.test_two_light_jobs_overlap_and_status_shows_slots"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/cli.py:cmd_compute"
+     ]
+    },
+    "today@3": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_compute",
+      "tests/test_compute_cluster.py:Cluster.test_two_light_jobs_overlap_and_status_shows_slots",
+      "tests/run.py:main"
+     ]
+    },
+    "today@5": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_compute",
+      "tests/test_compute_cluster.py:Cluster.test_two_light_jobs_overlap_and_status_shows_slots",
+      "tests/run.py:main"
+     ]
+    },
+    "today@10": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_compute",
+      "tests/test_compute_cluster.py:Cluster.test_two_light_jobs_overlap_and_status_shows_slots",
+      "tests/run.py:main"
+     ]
+    },
+    "today_first_gold_rank": 2,
+    "bm25@1": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "tests/test_compute_cluster.py:Cluster.test_two_light_jobs_overlap_and_status_shows_slots"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "tests/test_compute_cluster.py:Cluster.test_two_light_jobs_overlap_and_status_shows_slots",
+      "tests/test_compute_cluster.py:Placement.test_light_slots_host_exclusion_and_one_job_per_card",
+      "tests/test_compute_cluster.py:Cluster.test_a_job_runs_on_an_executor_for_a_task_its_node_holds_and_its_files_come_back"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "tests/test_compute_cluster.py:Cluster.test_two_light_jobs_overlap_and_status_shows_slots",
+      "tests/test_compute_cluster.py:Placement.test_light_slots_host_exclusion_and_one_job_per_card",
+      "tests/test_compute_cluster.py:Cluster.test_a_job_runs_on_an_executor_for_a_task_its_node_holds_and_its_files_come_back"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "tests/test_compute_cluster.py:Cluster.test_two_light_jobs_overlap_and_status_shows_slots",
+      "tests/test_compute_cluster.py:Placement.test_light_slots_host_exclusion_and_one_job_per_card",
+      "tests/test_compute_cluster.py:Cluster.test_a_job_runs_on_an_executor_for_a_task_its_node_holds_and_its_files_come_back"
+     ]
+    },
+    "bm25_first_gold_rank": 1,
+    "named@1": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "tests/test_compute_cluster.py:Cluster.test_two_light_jobs_overlap_and_status_shows_slots"
+     ]
+    },
+    "named@3": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "tests/test_compute_cluster.py:Cluster.test_two_light_jobs_overlap_and_status_shows_slots",
+      "hamstercule/node.py:Node.http",
+      "hamstercule/hub.py:Turn.state"
+     ]
+    },
+    "named@5": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "tests/test_compute_cluster.py:Cluster.test_two_light_jobs_overlap_and_status_shows_slots",
+      "hamstercule/node.py:Node.http",
+      "hamstercule/hub.py:Turn.state"
+     ]
+    },
+    "named@10": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "tests/test_compute_cluster.py:Cluster.test_two_light_jobs_overlap_and_status_shows_slots",
+      "hamstercule/node.py:Node.http",
+      "hamstercule/hub.py:Turn.state"
+     ]
+    },
+    "named_first_gold_rank": 1
+   }
+  },
+  "T018": {
+   "held_out": false,
+   "hunks": 12,
+   "where": {
+    "non-python file": 4,
+    "function <= 80 lines": 7,
+    "function > 80 lines": 1
+   },
+   "gold_funcs": [
+    "hamstercule/hub.py:Hub.pull_request",
+    "hamstercule/hub.py:Hub.push",
+    "hamstercule/hub.py:Hub.push_mirror",
+    "hamstercule/hub.py:Hub.start_publisher.loop",
+    "hamstercule/hub.py:Hub.track_upstream",
+    "tests/test_team.py:ServedCode.test_joining_with_an_address_and_a_password_and_working_through_the_hub_alone"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/cli.py:cmd_hub"
+     ]
+    },
+    "today@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/cli.py:cmd_hub",
+      "hamstercule/hub.py:github_repo",
+      "tests/test_board.py:Board.test_a_task_is_done_checked_and_landed"
+     ]
+    },
+    "today@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/cli.py:cmd_hub",
+      "hamstercule/hub.py:github_repo",
+      "tests/test_board.py:Board.test_a_task_is_done_checked_and_landed"
+     ]
+    },
+    "today@10": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_hub",
+      "hamstercule/hub.py:github_repo",
+      "tests/test_board.py:Board.test_a_task_is_done_checked_and_landed"
+     ]
+    },
+    "today_first_gold_rank": 9,
+    "bm25@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/hub.py:github_repo"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:github_repo",
+      "hamstercule/hub.py:set_mirror",
+      "hamstercule/hub.py:Hub.track_upstream"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:github_repo",
+      "hamstercule/hub.py:set_mirror",
+      "hamstercule/hub.py:Hub.track_upstream"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:github_repo",
+      "hamstercule/hub.py:set_mirror",
+      "hamstercule/hub.py:Hub.track_upstream"
+     ]
+    },
+    "bm25_first_gold_rank": 3,
+    "named@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/hub.py:github_repo"
+     ]
+    },
+    "named@3": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:github_repo",
+      "hamstercule/hub.py:set_mirror",
+      "hamstercule/hub.py:Hub.track_upstream"
+     ]
+    },
+    "named@5": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:github_repo",
+      "hamstercule/hub.py:set_mirror",
+      "hamstercule/hub.py:Hub.track_upstream"
+     ]
+    },
+    "named@10": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:github_repo",
+      "hamstercule/hub.py:set_mirror",
+      "hamstercule/hub.py:Hub.track_upstream"
+     ]
+    },
+    "named_first_gold_rank": 3
+   }
+  },
+  "T022": {
+   "held_out": false,
+   "hunks": 9,
+   "where": {
+    "function <= 80 lines": 9
+   },
+   "gold_funcs": [
+    "hamstercule/node.py:Node.done_with",
+    "hamstercule/node.py:Node.drop",
+    "hamstercule/node.py:Node.flag",
+    "hamstercule/node.py:Node.question",
+    "hamstercule/node.py:Node.serve.work",
+    "hamstercule/node.py:Node.unlink",
+    "tests/test_board.py:StandingAgent.serve"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/run.py:main"
+     ]
+    },
+    "today@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/run.py:main",
+      "hamstercule/hub.py:Hub.expire",
+      "tests/test_fix_e.py:Board.test_an_orchestrator_cancels_what_should_not_be_done_but_never_a_persons_task"
+     ]
+    },
+    "today@5": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "tests/run.py:main",
+      "hamstercule/hub.py:Hub.expire",
+      "tests/test_fix_e.py:Board.test_an_orchestrator_cancels_what_should_not_be_done_but_never_a_persons_task"
+     ]
+    },
+    "today@10": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "tests/run.py:main",
+      "hamstercule/hub.py:Hub.expire",
+      "tests/test_fix_e.py:Board.test_an_orchestrator_cancels_what_should_not_be_done_but_never_a_persons_task"
+     ]
+    },
+    "today_first_gold_rank": 10,
+    "bm25@1": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/node.py:Node.serve"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/node.py:Node.serve",
+      "hamstercule/node.py:Node.serve.work",
+      "hamstercule/node.py:Node.refused"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/node.py:Node.serve",
+      "hamstercule/node.py:Node.serve.work",
+      "hamstercule/node.py:Node.refused"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/node.py:Node.serve",
+      "hamstercule/node.py:Node.serve.work",
+      "hamstercule/node.py:Node.refused"
+     ]
+    },
+    "bm25_first_gold_rank": 2,
+    "named@1": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/node.py:Node.question"
+     ]
+    },
+    "named@3": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/node.py:Node.question",
+      "hamstercule/node.py:Node.drop",
+      "hamstercule/node.py:Node.unlink"
+     ]
+    },
+    "named@5": {
+     "hunks": 6,
+     "task": true,
+     "top": [
+      "hamstercule/node.py:Node.question",
+      "hamstercule/node.py:Node.drop",
+      "hamstercule/node.py:Node.unlink"
+     ]
+    },
+    "named@10": {
+     "hunks": 7,
+     "task": true,
+     "top": [
+      "hamstercule/node.py:Node.question",
+      "hamstercule/node.py:Node.drop",
+      "hamstercule/node.py:Node.unlink"
+     ]
+    },
+    "named_first_gold_rank": 1
+   }
+  },
+  "T021": {
+   "held_out": false,
+   "hunks": 3,
+   "where": {
+    "non-python file": 1,
+    "module level": 1,
+    "function <= 80 lines": 1
+   },
+   "gold_funcs": [
+    "tests/test_board.py:Board.test_an_edit_left_uncommitted_in_the_hubs_checkout_is_called_out_once"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/node.py:Node.prepare"
+     ]
+    },
+    "today@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/node.py:Node.prepare",
+      "hamstercule/drive.py:task_model",
+      "hamstercule/drive.py:command"
+     ]
+    },
+    "today@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/node.py:Node.prepare",
+      "hamstercule/drive.py:task_model",
+      "hamstercule/drive.py:command"
+     ]
+    },
+    "today@10": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/node.py:Node.prepare",
+      "hamstercule/drive.py:task_model",
+      "hamstercule/drive.py:command"
+     ]
+    },
+    "today_first_gold_rank": null,
+    "bm25@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/drive.py:task_model"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/drive.py:task_model",
+      "hamstercule/drive.py:command",
+      "hamstercule/node.py:Node.prepare"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/drive.py:task_model",
+      "hamstercule/drive.py:command",
+      "hamstercule/node.py:Node.prepare"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/drive.py:task_model",
+      "hamstercule/drive.py:command",
+      "hamstercule/node.py:Node.prepare"
+     ]
+    },
+    "bm25_first_gold_rank": null,
+    "named@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/drive.py:task_model"
+     ]
+    },
+    "named@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/drive.py:task_model",
+      "hamstercule/ws.py:load_config",
+      "hamstercule/drive.py:command"
+     ]
+    },
+    "named@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/drive.py:task_model",
+      "hamstercule/ws.py:load_config",
+      "hamstercule/drive.py:command"
+     ]
+    },
+    "named@10": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/drive.py:task_model",
+      "hamstercule/ws.py:load_config",
+      "hamstercule/drive.py:command"
+     ]
+    },
+    "named_first_gold_rank": null
+   }
+  },
+  "T025": {
+   "held_out": false,
+   "hunks": 17,
+   "where": {
+    "non-python file": 3,
+    "function > 80 lines": 10,
+    "module level": 3,
+    "class body, outside any method": 1
+   },
+   "gold_funcs": [
+    "hamstercule/cli.py:main",
+    "hamstercule/drive.py:run_task"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 8,
+     "task": true,
+     "top": [
+      "hamstercule/drive.py:run_task"
+     ]
+    },
+    "today@3": {
+     "hunks": 10,
+     "task": true,
+     "top": [
+      "hamstercule/drive.py:run_task",
+      "hamstercule/cli.py:main",
+      "hamstercule/ws.py:find_root"
+     ]
+    },
+    "today@5": {
+     "hunks": 10,
+     "task": true,
+     "top": [
+      "hamstercule/drive.py:run_task",
+      "hamstercule/cli.py:main",
+      "hamstercule/ws.py:find_root"
+     ]
+    },
+    "today@10": {
+     "hunks": 10,
+     "task": true,
+     "top": [
+      "hamstercule/drive.py:run_task",
+      "hamstercule/cli.py:main",
+      "hamstercule/ws.py:find_root"
+     ]
+    },
+    "today_first_gold_rank": 1,
+    "bm25@1": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:main"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 10,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:main",
+      "hamstercule/drive.py:run_task",
+      "hamstercule/cli.py:cmd_doctor"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 10,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:main",
+      "hamstercule/drive.py:run_task",
+      "hamstercule/cli.py:cmd_doctor"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 10,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:main",
+      "hamstercule/drive.py:run_task",
+      "hamstercule/cli.py:cmd_doctor"
+     ]
+    },
+    "bm25_first_gold_rank": 1,
+    "named@1": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:main"
+     ]
+    },
+    "named@3": {
+     "hunks": 10,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:main",
+      "hamstercule/drive.py:run_task",
+      "hamstercule/cli.py:cmd_doctor"
+     ]
+    },
+    "named@5": {
+     "hunks": 10,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:main",
+      "hamstercule/drive.py:run_task",
+      "hamstercule/cli.py:cmd_doctor"
+     ]
+    },
+    "named@10": {
+     "hunks": 10,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:main",
+      "hamstercule/drive.py:run_task",
+      "hamstercule/cli.py:cmd_doctor"
+     ]
+    },
+    "named_first_gold_rank": 1
+   }
+  },
+  "T017": {
+   "held_out": false,
+   "hunks": 32,
+   "where": {
+    "non-python file": 2,
+    "function <= 80 lines": 18,
+    "function > 80 lines": 7,
+    "class body, outside any method": 1,
+    "module level": 4
+   },
+   "gold_funcs": [
+    "hamstercule/cli.py:cmd_executor",
+    "hamstercule/cli.py:cmd_hub",
+    "hamstercule/compute.py:Broker.beat",
+    "hamstercule/compute.py:Broker.panel",
+    "hamstercule/compute.py:place",
+    "hamstercule/executor.py:Executor.__init__",
+    "hamstercule/executor.py:Executor.beat",
+    "hamstercule/executor.py:Executor.http",
+    "hamstercule/executor.py:Executor.serve",
+    "hamstercule/executor.py:Executor.stop",
+    "hamstercule/httpd.py:agent_card",
+    "hamstercule/httpd.py:serve",
+    "hamstercule/httpd.py:status_html",
+    "hamstercule/httpd.py:status_json",
+    "hamstercule/hub.py:Hub.on_compute",
+    "hamstercule/hub.py:log_line"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/cli.py:cmd_up.watch"
+     ]
+    },
+    "today@3": {
+     "hunks": 5,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_up.watch",
+      "hamstercule/httpd.py:serve",
+      "tests/test_compute_cluster.py:Placement.test_each_job_goes_where_the_rules_say"
+     ]
+    },
+    "today@5": {
+     "hunks": 5,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_up.watch",
+      "hamstercule/httpd.py:serve",
+      "tests/test_compute_cluster.py:Placement.test_each_job_goes_where_the_rules_say"
+     ]
+    },
+    "today@10": {
+     "hunks": 5,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_up.watch",
+      "hamstercule/httpd.py:serve",
+      "tests/test_compute_cluster.py:Placement.test_each_job_goes_where_the_rules_say"
+     ]
+    },
+    "today_first_gold_rank": 2,
+    "bm25@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_compute_cluster.py:Placement.test_each_job_goes_where_the_rules_say"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_compute_cluster.py:Placement.test_each_job_goes_where_the_rules_say",
+      "tests/test_compute_cluster.py:Placement.test_light_slots_host_exclusion_and_one_job_per_card",
+      "tests/test_compute_cluster.py:Cluster.test_a_job_runs_on_an_executor_for_a_task_its_node_holds_and_its_files_come_back"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_compute_cluster.py:Placement.test_each_job_goes_where_the_rules_say",
+      "tests/test_compute_cluster.py:Placement.test_light_slots_host_exclusion_and_one_job_per_card",
+      "tests/test_compute_cluster.py:Cluster.test_a_job_runs_on_an_executor_for_a_task_its_node_holds_and_its_files_come_back"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_compute_cluster.py:Placement.test_each_job_goes_where_the_rules_say",
+      "tests/test_compute_cluster.py:Placement.test_light_slots_host_exclusion_and_one_job_per_card",
+      "tests/test_compute_cluster.py:Cluster.test_a_job_runs_on_an_executor_for_a_task_its_node_holds_and_its_files_come_back"
+     ]
+    },
+    "bm25_first_gold_rank": 15,
+    "named@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/cli.py:main"
+     ]
+    },
+    "named@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/cli.py:main",
+      "tests/test_compute_cluster.py:Placement.test_each_job_goes_where_the_rules_say",
+      "tests/test_compute_cluster.py:Placement.test_light_slots_host_exclusion_and_one_job_per_card"
+     ]
+    },
+    "named@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/cli.py:main",
+      "tests/test_compute_cluster.py:Placement.test_each_job_goes_where_the_rules_say",
+      "tests/test_compute_cluster.py:Placement.test_light_slots_host_exclusion_and_one_job_per_card"
+     ]
+    },
+    "named@10": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/cli.py:main",
+      "tests/test_compute_cluster.py:Placement.test_each_job_goes_where_the_rules_say",
+      "tests/test_compute_cluster.py:Placement.test_light_slots_host_exclusion_and_one_job_per_card"
+     ]
+    },
+    "named_first_gold_rank": 15
+   }
+  },
+  "T027": {
+   "held_out": false,
+   "hunks": 6,
+   "where": {
+    "non-python file": 2,
+    "function <= 80 lines": 4
+   },
+   "gold_funcs": [
+    "hamstercule/hub.py:Hub.mirror_tasks",
+    "hamstercule/hub.py:Hub.push_mirror",
+    "tests/test_team.py:ServedCode.test_completed_task_branches_retire_only_after_their_landing_reaches_upstream"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/hub.py:set_mirror"
+     ]
+    },
+    "today@3": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:set_mirror",
+      "tests/test_team.py:ServedCode.test_completed_task_branches_retire_only_after_their_landing_reaches_upstream",
+      "hamstercule/hub.py:Hub.pull_request"
+     ]
+    },
+    "today@5": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:set_mirror",
+      "tests/test_team.py:ServedCode.test_completed_task_branches_retire_only_after_their_landing_reaches_upstream",
+      "hamstercule/hub.py:Hub.pull_request"
+     ]
+    },
+    "today@10": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:set_mirror",
+      "tests/test_team.py:ServedCode.test_completed_task_branches_retire_only_after_their_landing_reaches_upstream",
+      "hamstercule/hub.py:Hub.pull_request"
+     ]
+    },
+    "today_first_gold_rank": 2,
+    "bm25@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/hub.py:set_mirror"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/hub.py:set_mirror",
+      "hamstercule/hub.py:Hub.pull_request",
+      "hamstercule/hub.py:github_repo"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:set_mirror",
+      "hamstercule/hub.py:Hub.pull_request",
+      "hamstercule/hub.py:github_repo"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:set_mirror",
+      "hamstercule/hub.py:Hub.pull_request",
+      "hamstercule/hub.py:github_repo"
+     ]
+    },
+    "bm25_first_gold_rank": 4,
+    "named@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/hub.py:set_mirror"
+     ]
+    },
+    "named@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/hub.py:set_mirror",
+      "hamstercule/hub.py:Hub.pull_request",
+      "hamstercule/hub.py:github_repo"
+     ]
+    },
+    "named@5": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:set_mirror",
+      "hamstercule/hub.py:Hub.pull_request",
+      "hamstercule/hub.py:github_repo"
+     ]
+    },
+    "named@10": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:set_mirror",
+      "hamstercule/hub.py:Hub.pull_request",
+      "hamstercule/hub.py:github_repo"
+     ]
+    },
+    "named_first_gold_rank": 4
+   }
+  },
+  "T026": {
+   "held_out": false,
+   "hunks": 3,
+   "where": {
+    "function <= 80 lines": 3
+   },
+   "gold_funcs": [
+    "hamstercule/httpd.py:status_html"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/httpd.py:status_json"
+     ]
+    },
+    "today@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/httpd.py:status_json",
+      "hamstercule/render.py:status_text",
+      "tests/test_board.py:Board.test_with_an_orchestrator_a_question_is_decided_by_an_agent_and_nobody_waits_for_a_person"
+     ]
+    },
+    "today@5": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/httpd.py:status_json",
+      "hamstercule/render.py:status_text",
+      "tests/test_board.py:Board.test_with_an_orchestrator_a_question_is_decided_by_an_agent_and_nobody_waits_for_a_person"
+     ]
+    },
+    "today@10": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/httpd.py:status_json",
+      "hamstercule/render.py:status_text",
+      "tests/test_board.py:Board.test_with_an_orchestrator_a_question_is_decided_by_an_agent_and_nobody_waits_for_a_person"
+     ]
+    },
+    "today_first_gold_rank": 4,
+    "bm25@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/render.py:status_text"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/render.py:status_text",
+      "hamstercule/httpd.py:status_json",
+      "hamstercule/httpd.py:status_html"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/render.py:status_text",
+      "hamstercule/httpd.py:status_json",
+      "hamstercule/httpd.py:status_html"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/render.py:status_text",
+      "hamstercule/httpd.py:status_json",
+      "hamstercule/httpd.py:status_html"
+     ]
+    },
+    "bm25_first_gold_rank": 3,
+    "named@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/render.py:status_text"
+     ]
+    },
+    "named@3": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/render.py:status_text",
+      "hamstercule/httpd.py:status_json",
+      "hamstercule/httpd.py:status_html"
+     ]
+    },
+    "named@5": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/render.py:status_text",
+      "hamstercule/httpd.py:status_json",
+      "hamstercule/httpd.py:status_html"
+     ]
+    },
+    "named@10": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/render.py:status_text",
+      "hamstercule/httpd.py:status_json",
+      "hamstercule/httpd.py:status_html"
+     ]
+    },
+    "named_first_gold_rank": 3
+   }
+  },
+  "T028": {
+   "held_out": false,
+   "hunks": 2,
+   "where": {
+    "function <= 80 lines": 2
+   },
+   "gold_funcs": [
+    "hamstercule/gitio.py:strip_workspace",
+    "hamstercule/hub.py:Hub.track_upstream"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:Hub.track_upstream"
+     ]
+    },
+    "today@3": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:Hub.track_upstream",
+      "hamstercule/gitio.py:strip_workspace",
+      "tests/test_team.py:ServedCode.test_completed_task_branches_retire_only_after_their_landing_reaches_upstream"
+     ]
+    },
+    "today@5": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:Hub.track_upstream",
+      "hamstercule/gitio.py:strip_workspace",
+      "tests/test_team.py:ServedCode.test_completed_task_branches_retire_only_after_their_landing_reaches_upstream"
+     ]
+    },
+    "today@10": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:Hub.track_upstream",
+      "hamstercule/gitio.py:strip_workspace",
+      "tests/test_team.py:ServedCode.test_completed_task_branches_retire_only_after_their_landing_reaches_upstream"
+     ]
+    },
+    "today_first_gold_rank": 1,
+    "bm25@1": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/gitio.py:strip_workspace"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/gitio.py:strip_workspace",
+      "hamstercule/hub.py:Hub.track_upstream",
+      "tests/test_fix_d.py:InstructionsFiles.staged"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/gitio.py:strip_workspace",
+      "hamstercule/hub.py:Hub.track_upstream",
+      "tests/test_fix_d.py:InstructionsFiles.staged"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/gitio.py:strip_workspace",
+      "hamstercule/hub.py:Hub.track_upstream",
+      "tests/test_fix_d.py:InstructionsFiles.staged"
+     ]
+    },
+    "bm25_first_gold_rank": 1,
+    "named@1": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/gitio.py:strip_workspace"
+     ]
+    },
+    "named@3": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/gitio.py:strip_workspace",
+      "hamstercule/hub.py:Hub.track_upstream",
+      "tests/test_fix_d.py:InstructionsFiles.staged"
+     ]
+    },
+    "named@5": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/gitio.py:strip_workspace",
+      "hamstercule/hub.py:Hub.track_upstream",
+      "tests/test_fix_d.py:InstructionsFiles.staged"
+     ]
+    },
+    "named@10": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/gitio.py:strip_workspace",
+      "hamstercule/hub.py:Hub.track_upstream",
+      "tests/test_fix_d.py:InstructionsFiles.staged"
+     ]
+    },
+    "named_first_gold_rank": 1
+   }
+  },
+  "T013": {
+   "held_out": false,
+   "hunks": 35,
+   "where": {
+    "non-python file": 6,
+    "function <= 80 lines": 21,
+    "module level": 6,
+    "class body, outside any method": 2
+   },
+   "gold_funcs": [
+    "hamstercule/cli.py:cmd_compute",
+    "hamstercule/compute.py:Broker.beat",
+    "hamstercule/compute.py:Broker.finish",
+    "hamstercule/compute.py:Broker.panel",
+    "hamstercule/compute.py:Broker.submit",
+    "hamstercule/compute.py:dumps",
+    "hamstercule/compute.py:fits",
+    "hamstercule/compute.py:place",
+    "hamstercule/executor.py:Executor.__init__",
+    "hamstercule/executor.py:Executor.beat",
+    "hamstercule/executor.py:Executor.kill",
+    "hamstercule/executor.py:Executor.line",
+    "hamstercule/executor.py:Executor.run",
+    "hamstercule/executor.py:Executor.stop"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/load.py:project"
+     ]
+    },
+    "today@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/load.py:project",
+      "tests/test_fix_d.py:InstructionsFiles.setUp",
+      "tests/test_team.py:ServedCode.test_joining_with_an_address_and_a_password_and_working_through_the_hub_alone"
+     ]
+    },
+    "today@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/load.py:project",
+      "tests/test_fix_d.py:InstructionsFiles.setUp",
+      "tests/test_team.py:ServedCode.test_joining_with_an_address_and_a_password_and_working_through_the_hub_alone"
+     ]
+    },
+    "today@10": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/load.py:project",
+      "tests/test_fix_d.py:InstructionsFiles.setUp",
+      "tests/test_team.py:ServedCode.test_joining_with_an_address_and_a_password_and_working_through_the_hub_alone"
+     ]
+    },
+    "today_first_gold_rank": null,
+    "bm25@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_team.py:ServedCode.test_joining_with_an_address_and_a_password_and_working_through_the_hub_alone"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_team.py:ServedCode.test_joining_with_an_address_and_a_password_and_working_through_the_hub_alone",
+      "tests/test_team.py:OneMachine.test_one_command_serves_a_run_and_works_it_with_local_agents",
+      "tests/test_team.py:CommandLine.test_from_the_password_to_a_finished_run"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_team.py:ServedCode.test_joining_with_an_address_and_a_password_and_working_through_the_hub_alone",
+      "tests/test_team.py:OneMachine.test_one_command_serves_a_run_and_works_it_with_local_agents",
+      "tests/test_team.py:CommandLine.test_from_the_password_to_a_finished_run"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_team.py:ServedCode.test_joining_with_an_address_and_a_password_and_working_through_the_hub_alone",
+      "tests/test_team.py:OneMachine.test_one_command_serves_a_run_and_works_it_with_local_agents",
+      "tests/test_team.py:CommandLine.test_from_the_password_to_a_finished_run"
+     ]
+    },
+    "bm25_first_gold_rank": null,
+    "named@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_team.py:ServedCode.test_joining_with_an_address_and_a_password_and_working_through_the_hub_alone"
+     ]
+    },
+    "named@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_team.py:ServedCode.test_joining_with_an_address_and_a_password_and_working_through_the_hub_alone",
+      "tests/test_team.py:OneMachine.test_one_command_serves_a_run_and_works_it_with_local_agents",
+      "tests/test_team.py:CommandLine.test_from_the_password_to_a_finished_run"
+     ]
+    },
+    "named@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_team.py:ServedCode.test_joining_with_an_address_and_a_password_and_working_through_the_hub_alone",
+      "tests/test_team.py:OneMachine.test_one_command_serves_a_run_and_works_it_with_local_agents",
+      "tests/test_team.py:CommandLine.test_from_the_password_to_a_finished_run"
+     ]
+    },
+    "named@10": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_team.py:ServedCode.test_joining_with_an_address_and_a_password_and_working_through_the_hub_alone",
+      "tests/test_team.py:OneMachine.test_one_command_serves_a_run_and_works_it_with_local_agents",
+      "tests/test_team.py:CommandLine.test_from_the_password_to_a_finished_run"
+     ]
+    },
+    "named_first_gold_rank": null
+   }
+  },
+  "T020": {
+   "held_out": false,
+   "hunks": 36,
+   "where": {
+    "function <= 80 lines": 16,
+    "function > 80 lines": 8,
+    "non-python file": 12
+   },
+   "gold_funcs": [
+    "hamstercule/board.py:plan_body",
+    "hamstercule/board.py:prompt",
+    "hamstercule/board.py:prompt.framed",
+    "hamstercule/board.py:rules",
+    "hamstercule/render.py:compute_text",
+    "hamstercule/render.py:lessons_text",
+    "hamstercule/render.py:must_block",
+    "hamstercule/render.py:prompt",
+    "hamstercule/render.py:protected_rule",
+    "tests/test_handoffs.py:BoardHandoffs.test_a_task_ends_with_its_rules_and_the_opening_stays_the_same",
+    "tests/test_prompts.py:Openings.test_two_board_tasks_are_told_the_same_first"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 9,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:prompt"
+     ]
+    },
+    "today@3": {
+     "hunks": 14,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:prompt",
+      "hamstercule/render.py:compute_text",
+      "hamstercule/board.py:rules"
+     ]
+    },
+    "today@5": {
+     "hunks": 15,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:prompt",
+      "hamstercule/render.py:compute_text",
+      "hamstercule/board.py:rules"
+     ]
+    },
+    "today@10": {
+     "hunks": 15,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:prompt",
+      "hamstercule/render.py:compute_text",
+      "hamstercule/board.py:rules"
+     ]
+    },
+    "today_first_gold_rank": 1,
+    "bm25@1": {
+     "hunks": 9,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:prompt"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 14,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:prompt",
+      "hamstercule/render.py:compute_text",
+      "hamstercule/board.py:rules"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 15,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:prompt",
+      "hamstercule/render.py:compute_text",
+      "hamstercule/board.py:rules"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 15,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:prompt",
+      "hamstercule/render.py:compute_text",
+      "hamstercule/board.py:rules"
+     ]
+    },
+    "bm25_first_gold_rank": 1,
+    "named@1": {
+     "hunks": 9,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:prompt"
+     ]
+    },
+    "named@3": {
+     "hunks": 13,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:prompt",
+      "hamstercule/render.py:closing",
+      "hamstercule/render.py:compute_text"
+     ]
+    },
+    "named@5": {
+     "hunks": 14,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:prompt",
+      "hamstercule/render.py:closing",
+      "hamstercule/render.py:compute_text"
+     ]
+    },
+    "named@10": {
+     "hunks": 15,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:prompt",
+      "hamstercule/render.py:closing",
+      "hamstercule/render.py:compute_text"
+     ]
+    },
+    "named_first_gold_rank": 1
+   }
+  },
+  "T041": {
+   "held_out": false,
+   "hunks": 2,
+   "where": {
+    "function <= 80 lines": 1,
+    "module level": 1
+   },
+   "gold_funcs": [
+    "hamstercule/selfupdate.py:unmovable"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/selfupdate.py:unmovable"
+     ]
+    },
+    "today@3": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/selfupdate.py:unmovable",
+      "hamstercule/hub.py:Hub.track_upstream",
+      "hamstercule/gitio.py:_batch"
+     ]
+    },
+    "today@5": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/selfupdate.py:unmovable",
+      "hamstercule/hub.py:Hub.track_upstream",
+      "hamstercule/gitio.py:_batch"
+     ]
+    },
+    "today@10": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/selfupdate.py:unmovable",
+      "hamstercule/hub.py:Hub.track_upstream",
+      "hamstercule/gitio.py:_batch"
+     ]
+    },
+    "today_first_gold_rank": 1,
+    "bm25@1": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/selfupdate.py:unmovable"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/selfupdate.py:unmovable",
+      "hamstercule/hub.py:Hub.track_upstream",
+      "hamstercule/selfupdate.py:Follow.poll"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/selfupdate.py:unmovable",
+      "hamstercule/hub.py:Hub.track_upstream",
+      "hamstercule/selfupdate.py:Follow.poll"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/selfupdate.py:unmovable",
+      "hamstercule/hub.py:Hub.track_upstream",
+      "hamstercule/selfupdate.py:Follow.poll"
+     ]
+    },
+    "bm25_first_gold_rank": 1,
+    "named@1": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/selfupdate.py:unmovable"
+     ]
+    },
+    "named@3": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/selfupdate.py:unmovable",
+      "hamstercule/gitio.py:git_rc",
+      "hamstercule/hub.py:Hub.track_upstream"
+     ]
+    },
+    "named@5": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/selfupdate.py:unmovable",
+      "hamstercule/gitio.py:git_rc",
+      "hamstercule/hub.py:Hub.track_upstream"
+     ]
+    },
+    "named@10": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/selfupdate.py:unmovable",
+      "hamstercule/gitio.py:git_rc",
+      "hamstercule/hub.py:Hub.track_upstream"
+     ]
+    },
+    "named_first_gold_rank": 1
+   }
+  },
+  "T035": {
+   "held_out": false,
+   "hunks": 11,
+   "where": {
+    "function <= 80 lines": 3,
+    "function > 80 lines": 3,
+    "non-python file": 1,
+    "module level": 4
+   },
+   "gold_funcs": [
+    "hamstercule/cli.py:cmd_search",
+    "hamstercule/cli.py:main",
+    "hamstercule/web.py:fetch"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/web.py:fetch"
+     ]
+    },
+    "today@3": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/web.py:fetch",
+      "hamstercule/board.py:prompt",
+      "hamstercule/web.py:search"
+     ]
+    },
+    "today@5": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/web.py:fetch",
+      "hamstercule/board.py:prompt",
+      "hamstercule/web.py:search"
+     ]
+    },
+    "today@10": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/web.py:fetch",
+      "hamstercule/board.py:prompt",
+      "hamstercule/web.py:search"
+     ]
+    },
+    "today_first_gold_rank": 1,
+    "bm25@1": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/web.py:fetch"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/web.py:fetch",
+      "hamstercule/web.py:search",
+      "tests/test_agents.py:Web.test_search_uses_the_members_key_and_says_when_a_keyless_engine_balks"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/web.py:fetch",
+      "hamstercule/web.py:search",
+      "tests/test_agents.py:Web.test_search_uses_the_members_key_and_says_when_a_keyless_engine_balks"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/web.py:fetch",
+      "hamstercule/web.py:search",
+      "tests/test_agents.py:Web.test_search_uses_the_members_key_and_says_when_a_keyless_engine_balks"
+     ]
+    },
+    "bm25_first_gold_rank": 1,
+    "named@1": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/web.py:fetch"
+     ]
+    },
+    "named@3": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/web.py:fetch",
+      "hamstercule/web.py:search",
+      "tests/test_agents.py:Web.test_search_uses_the_members_key_and_says_when_a_keyless_engine_balks"
+     ]
+    },
+    "named@5": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/web.py:fetch",
+      "hamstercule/web.py:search",
+      "tests/test_agents.py:Web.test_search_uses_the_members_key_and_says_when_a_keyless_engine_balks"
+     ]
+    },
+    "named@10": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/web.py:fetch",
+      "hamstercule/web.py:search",
+      "tests/test_agents.py:Web.test_search_uses_the_members_key_and_says_when_a_keyless_engine_balks"
+     ]
+    },
+    "named_first_gold_rank": 1
+   }
+  },
+  "T034": {
+   "held_out": false,
+   "hunks": 22,
+   "where": {
+    "module level": 3,
+    "function <= 80 lines": 15,
+    "function > 80 lines": 2,
+    "non-python file": 2
+   },
+   "gold_funcs": [
+    "hamstercule/board.py:advance",
+    "hamstercule/board.py:check_report",
+    "hamstercule/board.py:issue",
+    "hamstercule/board.py:step",
+    "hamstercule/board.py:task",
+    "hamstercule/hub.py:Hub.plan_checks",
+    "hamstercule/hub.py:Hub.push_mirror",
+    "hamstercule/hub.py:Hub.text_only",
+    "tests/test_board_more.py:Behaviours.test_the_behaviours_a_task_lists_reach_its_author"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/board.py:prompt"
+     ]
+    },
+    "today@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/board.py:prompt",
+      "tests/test_board_more.py:Proposals.test_triage_and_intake_proposals_carry_links_and_behaviours",
+      "hamstercule/ws.py:load_config"
+     ]
+    },
+    "today@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/board.py:prompt",
+      "tests/test_board_more.py:Proposals.test_triage_and_intake_proposals_carry_links_and_behaviours",
+      "hamstercule/ws.py:load_config"
+     ]
+    },
+    "today@10": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/board.py:prompt",
+      "tests/test_board_more.py:Proposals.test_triage_and_intake_proposals_carry_links_and_behaviours",
+      "hamstercule/ws.py:load_config"
+     ]
+    },
+    "today_first_gold_rank": null,
+    "bm25@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/board.py:prompt"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/board.py:prompt",
+      "hamstercule/board.py:plans",
+      "hamstercule/board.py:post"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:prompt",
+      "hamstercule/board.py:plans",
+      "hamstercule/board.py:post"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 7,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:prompt",
+      "hamstercule/board.py:plans",
+      "hamstercule/board.py:post"
+     ]
+    },
+    "bm25_first_gold_rank": 4,
+    "named@1": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:step"
+     ]
+    },
+    "named@3": {
+     "hunks": 5,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:step",
+      "hamstercule/board.py:plans",
+      "hamstercule/board.py:task"
+     ]
+    },
+    "named@5": {
+     "hunks": 9,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:step",
+      "hamstercule/board.py:plans",
+      "hamstercule/board.py:task"
+     ]
+    },
+    "named@10": {
+     "hunks": 10,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:step",
+      "hamstercule/board.py:plans",
+      "hamstercule/board.py:task"
+     ]
+    },
+    "named_first_gold_rank": 1
+   }
+  },
+  "T042": {
+   "held_out": false,
+   "hunks": 4,
+   "where": {
+    "function > 80 lines": 4
+   },
+   "gold_funcs": [
+    "hamstercule/cli.py:cmd_task"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_task"
+     ]
+    },
+    "today@3": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_task",
+      "hamstercule/board.py:task",
+      "hamstercule/engine.py:run_gates"
+     ]
+    },
+    "today@5": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_task",
+      "hamstercule/board.py:task",
+      "hamstercule/engine.py:run_gates"
+     ]
+    },
+    "today@10": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_task",
+      "hamstercule/board.py:task",
+      "hamstercule/engine.py:run_gates"
+     ]
+    },
+    "today_first_gold_rank": 1,
+    "bm25@1": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_task"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_task",
+      "hamstercule/board.py:task",
+      "tests/test_board_more.py:Proposals.test_triage_and_intake_proposals_carry_links_and_behaviours"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_task",
+      "hamstercule/board.py:task",
+      "tests/test_board_more.py:Proposals.test_triage_and_intake_proposals_carry_links_and_behaviours"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_task",
+      "hamstercule/board.py:task",
+      "tests/test_board_more.py:Proposals.test_triage_and_intake_proposals_carry_links_and_behaviours"
+     ]
+    },
+    "bm25_first_gold_rank": 1,
+    "named@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/board.py:rows"
+     ]
+    },
+    "named@3": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:rows",
+      "hamstercule/cli.py:cmd_task",
+      "hamstercule/board.py:task"
+     ]
+    },
+    "named@5": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:rows",
+      "hamstercule/cli.py:cmd_task",
+      "hamstercule/board.py:task"
+     ]
+    },
+    "named@10": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:rows",
+      "hamstercule/cli.py:cmd_task",
+      "hamstercule/board.py:task"
+     ]
+    },
+    "named_first_gold_rank": 2
+   }
+  },
+  "T036": {
+   "held_out": false,
+   "hunks": 13,
+   "where": {
+    "function > 80 lines": 2,
+    "function <= 80 lines": 11
+   },
+   "gold_funcs": [
+    "hamstercule/board.py:prompt",
+    "hamstercule/loop.py:loop_body",
+    "hamstercule/loop.py:loop_body.include",
+    "hamstercule/loop.py:loops",
+    "tests/test_board_more.py:Behaviours.test_two_tracks_repeat_with_feedback_then_stop.finish"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 10,
+     "task": true,
+     "top": [
+      "hamstercule/loop.py:loop_body"
+     ]
+    },
+    "today@3": {
+     "hunks": 12,
+     "task": true,
+     "top": [
+      "hamstercule/loop.py:loop_body",
+      "hamstercule/board.py:prompt",
+      "hamstercule/loop.py:loops"
+     ]
+    },
+    "today@5": {
+     "hunks": 12,
+     "task": true,
+     "top": [
+      "hamstercule/loop.py:loop_body",
+      "hamstercule/board.py:prompt",
+      "hamstercule/loop.py:loops"
+     ]
+    },
+    "today@10": {
+     "hunks": 12,
+     "task": true,
+     "top": [
+      "hamstercule/loop.py:loop_body",
+      "hamstercule/board.py:prompt",
+      "hamstercule/loop.py:loops"
+     ]
+    },
+    "today_first_gold_rank": 1,
+    "bm25@1": {
+     "hunks": 10,
+     "task": true,
+     "top": [
+      "hamstercule/loop.py:loop_body"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 12,
+     "task": true,
+     "top": [
+      "hamstercule/loop.py:loop_body",
+      "hamstercule/loop.py:loops",
+      "hamstercule/board.py:prompt"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 12,
+     "task": true,
+     "top": [
+      "hamstercule/loop.py:loop_body",
+      "hamstercule/loop.py:loops",
+      "hamstercule/board.py:prompt"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 12,
+     "task": true,
+     "top": [
+      "hamstercule/loop.py:loop_body",
+      "hamstercule/loop.py:loops",
+      "hamstercule/board.py:prompt"
+     ]
+    },
+    "bm25_first_gold_rank": 1,
+    "named@1": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:prompt"
+     ]
+    },
+    "named@3": {
+     "hunks": 12,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:prompt",
+      "hamstercule/loop.py:loop_body",
+      "hamstercule/loop.py:loops"
+     ]
+    },
+    "named@5": {
+     "hunks": 12,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:prompt",
+      "hamstercule/loop.py:loop_body",
+      "hamstercule/loop.py:loops"
+     ]
+    },
+    "named@10": {
+     "hunks": 12,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:prompt",
+      "hamstercule/loop.py:loop_body",
+      "hamstercule/loop.py:loops"
+     ]
+    },
+    "named_first_gold_rank": 1
+   }
+  },
+  "T044": {
+   "held_out": false,
+   "hunks": 4,
+   "where": {
+    "non-python file": 1,
+    "function <= 80 lines": 3
+   },
+   "gold_funcs": [
+    "hamstercule/hub.py:Hub.on_want",
+    "tests/test_team.py:Shared.test_one_owner_cannot_corner_the_tasks"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_agents.py:Discord.Fake.__init__"
+     ]
+    },
+    "today@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_agents.py:Discord.Fake.__init__",
+      "hamstercule/ws.py:Workspace.autonomous",
+      "hamstercule/cli.py:cmd_up"
+     ]
+    },
+    "today@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_agents.py:Discord.Fake.__init__",
+      "hamstercule/ws.py:Workspace.autonomous",
+      "hamstercule/cli.py:cmd_up"
+     ]
+    },
+    "today@10": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_agents.py:Discord.Fake.__init__",
+      "hamstercule/ws.py:Workspace.autonomous",
+      "hamstercule/cli.py:cmd_up"
+     ]
+    },
+    "today_first_gold_rank": null,
+    "bm25@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_agents.py:Discord.Fake.__init__"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_agents.py:Discord.Fake.__init__",
+      "hamstercule/cli.py:cmd_up",
+      "tests/test_agents.py:Discord.Fake.__call__"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_agents.py:Discord.Fake.__init__",
+      "hamstercule/cli.py:cmd_up",
+      "tests/test_agents.py:Discord.Fake.__call__"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_agents.py:Discord.Fake.__init__",
+      "hamstercule/cli.py:cmd_up",
+      "tests/test_agents.py:Discord.Fake.__call__"
+     ]
+    },
+    "bm25_first_gold_rank": null,
+    "named@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_agents.py:Discord.Fake.__init__"
+     ]
+    },
+    "named@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_agents.py:Discord.Fake.__init__",
+      "hamstercule/cli.py:cmd_up",
+      "tests/test_agents.py:Discord.Fake.__call__"
+     ]
+    },
+    "named@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_agents.py:Discord.Fake.__init__",
+      "hamstercule/cli.py:cmd_up",
+      "tests/test_agents.py:Discord.Fake.__call__"
+     ]
+    },
+    "named@10": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_agents.py:Discord.Fake.__init__",
+      "hamstercule/cli.py:cmd_up",
+      "tests/test_agents.py:Discord.Fake.__call__"
+     ]
+    },
+    "named_first_gold_rank": null
+   }
+  },
+  "T037": {
+   "held_out": false,
+   "hunks": 59,
+   "where": {
+    "module level": 4,
+    "function <= 80 lines": 40,
+    "function > 80 lines": 12,
+    "non-python file": 3
+   },
+   "gold_funcs": [
+    "hamstercule/adopt.py:adopt",
+    "hamstercule/adopt.py:plan_first",
+    "hamstercule/board.py:advance",
+    "hamstercule/board.py:apply_intake",
+    "hamstercule/board.py:check_intake",
+    "hamstercule/board.py:plans.unsettled",
+    "hamstercule/board.py:post",
+    "hamstercule/board.py:prompt",
+    "hamstercule/board.py:step",
+    "hamstercule/board.py:task",
+    "hamstercule/board.py:text",
+    "hamstercule/cli.py:cmd_adopt",
+    "hamstercule/cli.py:cmd_doctor",
+    "hamstercule/cli.py:cmd_launch",
+    "hamstercule/cli.py:cmd_up",
+    "hamstercule/cli.py:cmd_up.watch",
+    "hamstercule/cli.py:main",
+    "hamstercule/httpd.py:plan_progress",
+    "hamstercule/httpd.py:status_html",
+    "hamstercule/httpd.py:status_json",
+    "hamstercule/hub.py:Hub.inspect",
+    "hamstercule/hub.py:Hub.plan_checks",
+    "hamstercule/hub.py:Hub.plan_errors",
+    "hamstercule/hub.py:log_line",
+    "hamstercule/hubs.py:index_html",
+    "hamstercule/hubs.py:runs",
+    "hamstercule/loop.py:check_blueprint",
+    "hamstercule/loop.py:check_brainstorm",
+    "hamstercule/loop.py:loops",
+    "tests/fake_agent.py:act",
+    "tests/test_board.py:Board.test_a_run_from_a_goal_plans_first_then_its_first_milestone_then_all_the_rest.everyone",
+    "tests/test_team.py:OneMachine.test_an_existing_project_is_adopted_and_its_first_work_found_and_done"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/loop.py:loops"
+     ]
+    },
+    "today@3": {
+     "hunks": 6,
+     "task": true,
+     "top": [
+      "hamstercule/loop.py:loops",
+      "hamstercule/hub.py:Hub.plan_checks",
+      "hamstercule/board.py:plans"
+     ]
+    },
+    "today@5": {
+     "hunks": 8,
+     "task": true,
+     "top": [
+      "hamstercule/loop.py:loops",
+      "hamstercule/hub.py:Hub.plan_checks",
+      "hamstercule/board.py:plans"
+     ]
+    },
+    "today@10": {
+     "hunks": 13,
+     "task": true,
+     "top": [
+      "hamstercule/loop.py:loops",
+      "hamstercule/hub.py:Hub.plan_checks",
+      "hamstercule/board.py:plans"
+     ]
+    },
+    "today_first_gold_rank": 1,
+    "bm25@1": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/loop.py:loops"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/loop.py:loops",
+      "hamstercule/loop.py:loop_body",
+      "hamstercule/board.py:plans"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 8,
+     "task": true,
+     "top": [
+      "hamstercule/loop.py:loops",
+      "hamstercule/loop.py:loop_body",
+      "hamstercule/board.py:plans"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 14,
+     "task": true,
+     "top": [
+      "hamstercule/loop.py:loops",
+      "hamstercule/loop.py:loop_body",
+      "hamstercule/board.py:plans"
+     ]
+    },
+    "bm25_first_gold_rank": 1,
+    "named@1": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:plans"
+     ]
+    },
+    "named@3": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:plans",
+      "hamstercule/board.py:plan_body",
+      "hamstercule/hub.py:Hub.advance"
+     ]
+    },
+    "named@5": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:plans",
+      "hamstercule/board.py:plan_body",
+      "hamstercule/hub.py:Hub.advance"
+     ]
+    },
+    "named@10": {
+     "hunks": 13,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:plans",
+      "hamstercule/board.py:plan_body",
+      "hamstercule/hub.py:Hub.advance"
+     ]
+    },
+    "named_first_gold_rank": 4
+   }
+  },
+  "T038": {
+   "held_out": false,
+   "hunks": 11,
+   "where": {
+    "non-python file": 11
+   },
+   "gold_funcs": [],
+   "hit": {
+    "today@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/loop.py:loop_body"
+     ]
+    },
+    "today@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/loop.py:loop_body",
+      "hamstercule/loop.py:loops",
+      "hamstercule/loop.py:line"
+     ]
+    },
+    "today@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/loop.py:loop_body",
+      "hamstercule/loop.py:loops",
+      "hamstercule/loop.py:line"
+     ]
+    },
+    "today@10": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/loop.py:loop_body",
+      "hamstercule/loop.py:loops",
+      "hamstercule/loop.py:line"
+     ]
+    },
+    "today_first_gold_rank": null,
+    "bm25@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/loop.py:loop_body"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/loop.py:loop_body",
+      "hamstercule/loop.py:loops",
+      "hamstercule/loop.py:line"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/loop.py:loop_body",
+      "hamstercule/loop.py:loops",
+      "hamstercule/loop.py:line"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/loop.py:loop_body",
+      "hamstercule/loop.py:loops",
+      "hamstercule/loop.py:line"
+     ]
+    },
+    "bm25_first_gold_rank": null,
+    "named@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/loop.py:loop_body"
+     ]
+    },
+    "named@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/loop.py:loop_body",
+      "hamstercule/loop.py:loops",
+      "hamstercule/loop.py:line"
+     ]
+    },
+    "named@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/loop.py:loop_body",
+      "hamstercule/loop.py:loops",
+      "hamstercule/loop.py:line"
+     ]
+    },
+    "named@10": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/loop.py:loop_body",
+      "hamstercule/loop.py:loops",
+      "hamstercule/loop.py:line"
+     ]
+    },
+    "named_first_gold_rank": null
+   }
+  },
+  "T045": {
+   "held_out": false,
+   "hunks": 4,
+   "where": {
+    "function <= 80 lines": 3,
+    "module level": 1
+   },
+   "gold_funcs": [
+    "hamstercule/board.py:rows",
+    "hamstercule/httpd.py:status_html"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/hub.py:Hub.on_release"
+     ]
+    },
+    "today@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/hub.py:Hub.on_release",
+      "tests/test_board_more.py:CheckFlagged.test_an_intake_agent_may_flag_its_check_too",
+      "hamstercule/board.py:within_quota"
+     ]
+    },
+    "today@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/hub.py:Hub.on_release",
+      "tests/test_board_more.py:CheckFlagged.test_an_intake_agent_may_flag_its_check_too",
+      "hamstercule/board.py:within_quota"
+     ]
+    },
+    "today@10": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/hub.py:Hub.on_release",
+      "tests/test_board_more.py:CheckFlagged.test_an_intake_agent_may_flag_its_check_too",
+      "hamstercule/board.py:within_quota"
+     ]
+    },
+    "today_first_gold_rank": null,
+    "bm25@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/board.py:within_quota"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/board.py:within_quota",
+      "tests/test_board_more.py:CheckFlagged.test_an_intake_agent_may_flag_its_check_too",
+      "hamstercule/board.py:check_steer"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/board.py:within_quota",
+      "tests/test_board_more.py:CheckFlagged.test_an_intake_agent_may_flag_its_check_too",
+      "hamstercule/board.py:check_steer"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/board.py:within_quota",
+      "tests/test_board_more.py:CheckFlagged.test_an_intake_agent_may_flag_its_check_too",
+      "hamstercule/board.py:check_steer"
+     ]
+    },
+    "bm25_first_gold_rank": 120,
+    "named@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/board.py:within_quota"
+     ]
+    },
+    "named@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/board.py:within_quota",
+      "tests/test_board_more.py:CheckFlagged.test_an_intake_agent_may_flag_its_check_too",
+      "hamstercule/board.py:check_steer"
+     ]
+    },
+    "named@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/board.py:within_quota",
+      "tests/test_board_more.py:CheckFlagged.test_an_intake_agent_may_flag_its_check_too",
+      "hamstercule/board.py:check_steer"
+     ]
+    },
+    "named@10": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/board.py:within_quota",
+      "tests/test_board_more.py:CheckFlagged.test_an_intake_agent_may_flag_its_check_too",
+      "hamstercule/board.py:check_steer"
+     ]
+    },
+    "named_first_gold_rank": 120
+   }
+  },
+  "T046": {
+   "held_out": false,
+   "hunks": 28,
+   "where": {
+    "module level": 6,
+    "function <= 80 lines": 22
+   },
+   "gold_funcs": [
+    "hamstercule/httpd.py:agent_card",
+    "hamstercule/httpd.py:code_line",
+    "hamstercule/httpd.py:make_handler.Handler.page",
+    "hamstercule/httpd.py:status_html",
+    "hamstercule/hubs.py:index_html"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/board.py:scout_due"
+     ]
+    },
+    "today@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/board.py:scout_due",
+      "hamstercule/hub.py:register_check",
+      "hamstercule/board.py:held_research"
+     ]
+    },
+    "today@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/board.py:scout_due",
+      "hamstercule/hub.py:register_check",
+      "hamstercule/board.py:held_research"
+     ]
+    },
+    "today@10": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/board.py:scout_due",
+      "hamstercule/hub.py:register_check",
+      "hamstercule/board.py:held_research"
+     ]
+    },
+    "today_first_gold_rank": null,
+    "bm25@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/board.py:scout_due"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/board.py:scout_due",
+      "hamstercule/board.py:held_research",
+      "hamstercule/hub.py:register_check"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/board.py:scout_due",
+      "hamstercule/board.py:held_research",
+      "hamstercule/hub.py:register_check"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/board.py:scout_due",
+      "hamstercule/board.py:held_research",
+      "hamstercule/hub.py:register_check"
+     ]
+    },
+    "bm25_first_gold_rank": null,
+    "named@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/board.py:scout_due"
+     ]
+    },
+    "named@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/board.py:scout_due",
+      "hamstercule/board.py:held_research",
+      "hamstercule/hub.py:register_check"
+     ]
+    },
+    "named@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/board.py:scout_due",
+      "hamstercule/board.py:held_research",
+      "hamstercule/hub.py:register_check"
+     ]
+    },
+    "named@10": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/board.py:scout_due",
+      "hamstercule/board.py:held_research",
+      "hamstercule/hub.py:register_check"
+     ]
+    },
+    "named_first_gold_rank": null
+   }
+  },
+  "T049": {
+   "held_out": false,
+   "hunks": 1,
+   "where": {
+    "function <= 80 lines": 1
+   },
+   "gold_funcs": [
+    "hamstercule/httpd.py:status_json"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/cli.py:cmd_hooks"
+     ]
+    },
+    "today@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/cli.py:cmd_hooks",
+      "hamstercule/board.py:run_check",
+      "hamstercule/cli.py:cmd_skills"
+     ]
+    },
+    "today@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/cli.py:cmd_hooks",
+      "hamstercule/board.py:run_check",
+      "hamstercule/cli.py:cmd_skills"
+     ]
+    },
+    "today@10": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/cli.py:cmd_hooks",
+      "hamstercule/board.py:run_check",
+      "hamstercule/cli.py:cmd_skills"
+     ]
+    },
+    "today_first_gold_rank": null,
+    "bm25@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/cli.py:cmd_hooks"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/cli.py:cmd_hooks",
+      "hamstercule/cli.py:cmd_skills",
+      "hamstercule/cli.py:cmd_hub"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/cli.py:cmd_hooks",
+      "hamstercule/cli.py:cmd_skills",
+      "hamstercule/cli.py:cmd_hub"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/cli.py:cmd_hooks",
+      "hamstercule/cli.py:cmd_skills",
+      "hamstercule/cli.py:cmd_hub"
+     ]
+    },
+    "bm25_first_gold_rank": null,
+    "named@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/cli.py:cmd_hooks"
+     ]
+    },
+    "named@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/cli.py:cmd_hooks",
+      "hamstercule/cli.py:cmd_skills",
+      "hamstercule/cli.py:cmd_hub"
+     ]
+    },
+    "named@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/cli.py:cmd_hooks",
+      "hamstercule/cli.py:cmd_skills",
+      "hamstercule/cli.py:cmd_hub"
+     ]
+    },
+    "named@10": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/cli.py:cmd_hooks",
+      "hamstercule/cli.py:cmd_skills",
+      "hamstercule/cli.py:cmd_hub"
+     ]
+    },
+    "named_first_gold_rank": null
+   }
+  },
+  "T048": {
+   "held_out": false,
+   "hunks": 34,
+   "where": {
+    "function > 80 lines": 5,
+    "module level": 1,
+    "function <= 80 lines": 28
+   },
+   "gold_funcs": [
+    "hamstercule/cli.py:cmd_hub",
+    "hamstercule/hub.py:Hub.eligible",
+    "hamstercule/hub.py:Hub.expire",
+    "hamstercule/hub.py:Hub.on_release",
+    "hamstercule/hub.py:Hub.on_submit",
+    "hamstercule/hub.py:Hub.remove_person",
+    "hamstercule/hub.py:Hub.revoke",
+    "hamstercule/hub.py:Hub.revoke_owner",
+    "hamstercule/hub.py:Hub.tokens",
+    "hamstercule/hub.py:log_line",
+    "hamstercule/node.py:Node.serve",
+    "hamstercule/node.py:Node.serve.work",
+    "hamstercule/node.py:describe",
+    "tests/test_agents.py:Programs.test_a_node_out_of_usage_hands_its_task_back_and_takes_no_more_until_the_reset",
+    "tests/test_agents.py:SeveralProjects.node",
+    "tests/test_progress.py:Progress.serve_once",
+    "tests/test_stream.py:Team.test_a_plain_release_says_nothing_as_before"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/node.py:Node.serve"
+     ]
+    },
+    "today@3": {
+     "hunks": 5,
+     "task": true,
+     "top": [
+      "hamstercule/node.py:Node.serve",
+      "hamstercule/hub.py:Hub.expire",
+      "tests/test_board.py:StandingAgent.test_an_agents_question_or_flag_hands_back_without_removing_its_running_worktree"
+     ]
+    },
+    "today@5": {
+     "hunks": 13,
+     "task": true,
+     "top": [
+      "hamstercule/node.py:Node.serve",
+      "hamstercule/hub.py:Hub.expire",
+      "tests/test_board.py:StandingAgent.test_an_agents_question_or_flag_hands_back_without_removing_its_running_worktree"
+     ]
+    },
+    "today@10": {
+     "hunks": 14,
+     "task": true,
+     "top": [
+      "hamstercule/node.py:Node.serve",
+      "hamstercule/hub.py:Hub.expire",
+      "tests/test_board.py:StandingAgent.test_an_agents_question_or_flag_hands_back_without_removing_its_running_worktree"
+     ]
+    },
+    "today_first_gold_rank": 1,
+    "bm25@1": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:Hub.expire"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 13,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:Hub.expire",
+      "hamstercule/node.py:Node.serve",
+      "hamstercule/hub.py:Hub.on_release"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 14,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:Hub.expire",
+      "hamstercule/node.py:Node.serve",
+      "hamstercule/hub.py:Hub.on_release"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 15,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:Hub.expire",
+      "hamstercule/node.py:Node.serve",
+      "hamstercule/hub.py:Hub.on_release"
+     ]
+    },
+    "bm25_first_gold_rank": 1,
+    "named@1": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/node.py:Node.serve"
+     ]
+    },
+    "named@3": {
+     "hunks": 5,
+     "task": true,
+     "top": [
+      "hamstercule/node.py:Node.serve",
+      "tests/test_board.py:StandingAgent.serve",
+      "hamstercule/hub.py:Hub.expire"
+     ]
+    },
+    "named@5": {
+     "hunks": 14,
+     "task": true,
+     "top": [
+      "hamstercule/node.py:Node.serve",
+      "tests/test_board.py:StandingAgent.serve",
+      "hamstercule/hub.py:Hub.expire"
+     ]
+    },
+    "named@10": {
+     "hunks": 15,
+     "task": true,
+     "top": [
+      "hamstercule/node.py:Node.serve",
+      "tests/test_board.py:StandingAgent.serve",
+      "hamstercule/hub.py:Hub.expire"
+     ]
+    },
+    "named_first_gold_rank": 1
+   }
+  },
+  "T057": {
+   "held_out": false,
+   "hunks": 5,
+   "where": {
+    "function > 80 lines": 4,
+    "module level": 1
+   },
+   "gold_funcs": [
+    "hamstercule/cli.py:cmd_join",
+    "tests/test_team.py:CommandLine.test_from_the_password_to_a_finished_run"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_join"
+     ]
+    },
+    "today@3": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_join",
+      "hamstercule/hub.py:Hub.enroll",
+      "tests/test_board.py:Repairs.test_a_change_that_is_already_on_the_branch_is_done_and_one_that_changes_nothing_counts"
+     ]
+    },
+    "today@5": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_join",
+      "hamstercule/hub.py:Hub.enroll",
+      "tests/test_board.py:Repairs.test_a_change_that_is_already_on_the_branch_is_done_and_one_that_changes_nothing_counts"
+     ]
+    },
+    "today@10": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_join",
+      "hamstercule/hub.py:Hub.enroll",
+      "tests/test_board.py:Repairs.test_a_change_that_is_already_on_the_branch_is_done_and_one_that_changes_nothing_counts"
+     ]
+    },
+    "today_first_gold_rank": 1,
+    "bm25@1": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_join"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_join",
+      "hamstercule/cli.py:cmd_cluster",
+      "hamstercule/cli.py:cmd_up"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_join",
+      "hamstercule/cli.py:cmd_cluster",
+      "hamstercule/cli.py:cmd_up"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_join",
+      "hamstercule/cli.py:cmd_cluster",
+      "hamstercule/cli.py:cmd_up"
+     ]
+    },
+    "bm25_first_gold_rank": 1,
+    "named@1": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_join"
+     ]
+    },
+    "named@3": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_join",
+      "hamstercule/cli.py:cmd_cluster",
+      "hamstercule/cli.py:cmd_up"
+     ]
+    },
+    "named@5": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_join",
+      "hamstercule/cli.py:cmd_cluster",
+      "hamstercule/cli.py:cmd_up"
+     ]
+    },
+    "named@10": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_join",
+      "hamstercule/cli.py:cmd_cluster",
+      "hamstercule/cli.py:cmd_up"
+     ]
+    },
+    "named_first_gold_rank": 1
+   }
+  },
+  "T061": {
+   "held_out": false,
+   "hunks": 4,
+   "where": {
+    "module level": 2,
+    "function <= 80 lines": 2
+   },
+   "gold_funcs": [
+    "hamstercule/instructions.py:section",
+    "hamstercule/instructions.py:write"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/instructions.py:write"
+     ]
+    },
+    "today@3": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/instructions.py:write",
+      "hamstercule/board.py:prompt",
+      "hamstercule/cli.py:main"
+     ]
+    },
+    "today@5": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/instructions.py:write",
+      "hamstercule/board.py:prompt",
+      "hamstercule/cli.py:main"
+     ]
+    },
+    "today@10": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/instructions.py:write",
+      "hamstercule/board.py:prompt",
+      "hamstercule/cli.py:main"
+     ]
+    },
+    "today_first_gold_rank": 1,
+    "bm25@1": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/instructions.py:write"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/instructions.py:write",
+      "hamstercule/cli.py:main",
+      "hamstercule/board.py:prompt"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/instructions.py:write",
+      "hamstercule/cli.py:main",
+      "hamstercule/board.py:prompt"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/instructions.py:write",
+      "hamstercule/cli.py:main",
+      "hamstercule/board.py:prompt"
+     ]
+    },
+    "bm25_first_gold_rank": 1,
+    "named@1": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/instructions.py:write"
+     ]
+    },
+    "named@3": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/instructions.py:write",
+      "hamstercule/instructions.py:unchanged",
+      "hamstercule/instructions.py:keep_out"
+     ]
+    },
+    "named@5": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/instructions.py:write",
+      "hamstercule/instructions.py:unchanged",
+      "hamstercule/instructions.py:keep_out"
+     ]
+    },
+    "named@10": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/instructions.py:write",
+      "hamstercule/instructions.py:unchanged",
+      "hamstercule/instructions.py:keep_out"
+     ]
+    },
+    "named_first_gold_rank": 1
+   }
+  },
+  "T060": {
+   "held_out": false,
+   "hunks": 13,
+   "where": {
+    "module level": 5,
+    "function <= 80 lines": 6,
+    "function > 80 lines": 2
+   },
+   "gold_funcs": [
+    "hamstercule/board.py:advance",
+    "hamstercule/board.py:inline_prompt",
+    "hamstercule/board.py:issue",
+    "hamstercule/board.py:nearby",
+    "hamstercule/board.py:prompt",
+    "hamstercule/board.py:record",
+    "hamstercule/render.py:closing"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/seed.py:choose"
+     ]
+    },
+    "today@3": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/seed.py:choose",
+      "hamstercule/board.py:prompt",
+      "hamstercule/render.py:digest"
+     ]
+    },
+    "today@5": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/seed.py:choose",
+      "hamstercule/board.py:prompt",
+      "hamstercule/render.py:digest"
+     ]
+    },
+    "today@10": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/seed.py:choose",
+      "hamstercule/board.py:prompt",
+      "hamstercule/render.py:digest"
+     ]
+    },
+    "today_first_gold_rank": 2,
+    "bm25@1": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:prompt"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:prompt",
+      "hamstercule/seed.py:choose",
+      "hamstercule/seed.py:rank"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:prompt",
+      "hamstercule/seed.py:choose",
+      "hamstercule/seed.py:rank"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:prompt",
+      "hamstercule/seed.py:choose",
+      "hamstercule/seed.py:rank"
+     ]
+    },
+    "bm25_first_gold_rank": 1,
+    "named@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/seed.py:choose"
+     ]
+    },
+    "named@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/seed.py:choose",
+      "hamstercule/seed.py:text",
+      "hamstercule/render.py:lessons_text"
+     ]
+    },
+    "named@5": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/seed.py:choose",
+      "hamstercule/seed.py:text",
+      "hamstercule/render.py:lessons_text"
+     ]
+    },
+    "named@10": {
+     "hunks": 5,
+     "task": true,
+     "top": [
+      "hamstercule/seed.py:choose",
+      "hamstercule/seed.py:text",
+      "hamstercule/render.py:lessons_text"
+     ]
+    },
+    "named_first_gold_rank": 5
+   }
+  },
+  "T065": {
+   "held_out": false,
+   "hunks": 14,
+   "where": {
+    "function <= 80 lines": 8,
+    "module level": 3,
+    "function > 80 lines": 3
+   },
+   "gold_funcs": [
+    "hamstercule/hub.py:Hub.on_beat",
+    "hamstercule/hub.py:activity",
+    "hamstercule/metrics.py:compute",
+    "hamstercule/metrics.py:text"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_stream.py:Team.test_a_beat_carries_the_agents_activity_to_the_event_log_capped_per_lease"
+     ]
+    },
+    "today@3": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "tests/test_stream.py:Team.test_a_beat_carries_the_agents_activity_to_the_event_log_capped_per_lease",
+      "hamstercule/cli.py:main",
+      "hamstercule/metrics.py:compute"
+     ]
+    },
+    "today@5": {
+     "hunks": 6,
+     "task": true,
+     "top": [
+      "tests/test_stream.py:Team.test_a_beat_carries_the_agents_activity_to_the_event_log_capped_per_lease",
+      "hamstercule/cli.py:main",
+      "hamstercule/metrics.py:compute"
+     ]
+    },
+    "today@10": {
+     "hunks": 8,
+     "task": true,
+     "top": [
+      "tests/test_stream.py:Team.test_a_beat_carries_the_agents_activity_to_the_event_log_capped_per_lease",
+      "hamstercule/cli.py:main",
+      "hamstercule/metrics.py:compute"
+     ]
+    },
+    "today_first_gold_rank": 3,
+    "bm25@1": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/metrics.py:compute"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 6,
+     "task": true,
+     "top": [
+      "hamstercule/metrics.py:compute",
+      "hamstercule/hub.py:Hub.on_beat",
+      "tests/test_stream.py:Team.test_a_beat_carries_the_agents_activity_to_the_event_log_capped_per_lease"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 6,
+     "task": true,
+     "top": [
+      "hamstercule/metrics.py:compute",
+      "hamstercule/hub.py:Hub.on_beat",
+      "tests/test_stream.py:Team.test_a_beat_carries_the_agents_activity_to_the_event_log_capped_per_lease"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 8,
+     "task": true,
+     "top": [
+      "hamstercule/metrics.py:compute",
+      "hamstercule/hub.py:Hub.on_beat",
+      "tests/test_stream.py:Team.test_a_beat_carries_the_agents_activity_to_the_event_log_capped_per_lease"
+     ]
+    },
+    "bm25_first_gold_rank": 1,
+    "named@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_stream.py:Parsing.test_a_call_repeated_with_the_same_result_three_times_in_five_is_a_loop.run"
+     ]
+    },
+    "named@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_stream.py:Parsing.test_a_call_repeated_with_the_same_result_three_times_in_five_is_a_loop.run",
+      "tests/test_stream.py:Team.test_a_session_cut_off_by_a_crash_is_carried_on_and_no_other.run",
+      "tests/test_stream.py:Team.test_an_urgent_note_goes_to_a_streaming_program_and_the_hook_otherwise.run"
+     ]
+    },
+    "named@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_stream.py:Parsing.test_a_call_repeated_with_the_same_result_three_times_in_five_is_a_loop.run",
+      "tests/test_stream.py:Team.test_a_session_cut_off_by_a_crash_is_carried_on_and_no_other.run",
+      "tests/test_stream.py:Team.test_an_urgent_note_goes_to_a_streaming_program_and_the_hook_otherwise.run"
+     ]
+    },
+    "named@10": {
+     "hunks": 6,
+     "task": true,
+     "top": [
+      "tests/test_stream.py:Parsing.test_a_call_repeated_with_the_same_result_three_times_in_five_is_a_loop.run",
+      "tests/test_stream.py:Team.test_a_session_cut_off_by_a_crash_is_carried_on_and_no_other.run",
+      "tests/test_stream.py:Team.test_an_urgent_note_goes_to_a_streaming_program_and_the_hook_otherwise.run"
+     ]
+    },
+    "named_first_gold_rank": 7
+   }
+  },
+  "T058": {
+   "held_out": false,
+   "hunks": 28,
+   "where": {
+    "function > 80 lines": 8,
+    "module level": 3,
+    "function <= 80 lines": 16,
+    "class body, outside any method": 1
+   },
+   "gold_funcs": [
+    "hamstercule/drive.py:login_needed",
+    "hamstercule/drive.py:run_task",
+    "hamstercule/node.py:Node._send",
+    "hamstercule/node.py:Node.ask",
+    "hamstercule/node.py:Node.http",
+    "hamstercule/node.py:Node.idle",
+    "hamstercule/node.py:Node.ready",
+    "hamstercule/node.py:Node.renew",
+    "hamstercule/node.py:Node.serve",
+    "hamstercule/node.py:Node.serve.work",
+    "hamstercule/node.py:Node.wait_published",
+    "hamstercule/node.py:Node.watch"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 11,
+     "task": true,
+     "top": [
+      "hamstercule/node.py:Node.serve"
+     ]
+    },
+    "today@3": {
+     "hunks": 11,
+     "task": true,
+     "top": [
+      "hamstercule/node.py:Node.serve",
+      "hamstercule/hub.py:Hub.on_release",
+      "hamstercule/cli.py:cmd_up"
+     ]
+    },
+    "today@5": {
+     "hunks": 11,
+     "task": true,
+     "top": [
+      "hamstercule/node.py:Node.serve",
+      "hamstercule/hub.py:Hub.on_release",
+      "hamstercule/cli.py:cmd_up"
+     ]
+    },
+    "today@10": {
+     "hunks": 11,
+     "task": true,
+     "top": [
+      "hamstercule/node.py:Node.serve",
+      "hamstercule/hub.py:Hub.on_release",
+      "hamstercule/cli.py:cmd_up"
+     ]
+    },
+    "today_first_gold_rank": 1,
+    "bm25@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_agents.py:Programs.test_a_node_out_of_usage_hands_its_task_back_and_takes_no_more_until_the_reset"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 11,
+     "task": true,
+     "top": [
+      "tests/test_agents.py:Programs.test_a_node_out_of_usage_hands_its_task_back_and_takes_no_more_until_the_reset",
+      "hamstercule/node.py:Node.serve",
+      "hamstercule/hub.py:Hub.on_release"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 11,
+     "task": true,
+     "top": [
+      "tests/test_agents.py:Programs.test_a_node_out_of_usage_hands_its_task_back_and_takes_no_more_until_the_reset",
+      "hamstercule/node.py:Node.serve",
+      "hamstercule/hub.py:Hub.on_release"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 12,
+     "task": true,
+     "top": [
+      "tests/test_agents.py:Programs.test_a_node_out_of_usage_hands_its_task_back_and_takes_no_more_until_the_reset",
+      "hamstercule/node.py:Node.serve",
+      "hamstercule/hub.py:Hub.on_release"
+     ]
+    },
+    "bm25_first_gold_rank": 2,
+    "named@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_agents.py:Programs.test_a_node_out_of_usage_hands_its_task_back_and_takes_no_more_until_the_reset"
+     ]
+    },
+    "named@3": {
+     "hunks": 11,
+     "task": true,
+     "top": [
+      "tests/test_agents.py:Programs.test_a_node_out_of_usage_hands_its_task_back_and_takes_no_more_until_the_reset",
+      "hamstercule/node.py:Node.serve",
+      "hamstercule/hub.py:Hub.on_release"
+     ]
+    },
+    "named@5": {
+     "hunks": 11,
+     "task": true,
+     "top": [
+      "tests/test_agents.py:Programs.test_a_node_out_of_usage_hands_its_task_back_and_takes_no_more_until_the_reset",
+      "hamstercule/node.py:Node.serve",
+      "hamstercule/hub.py:Hub.on_release"
+     ]
+    },
+    "named@10": {
+     "hunks": 12,
+     "task": true,
+     "top": [
+      "tests/test_agents.py:Programs.test_a_node_out_of_usage_hands_its_task_back_and_takes_no_more_until_the_reset",
+      "hamstercule/node.py:Node.serve",
+      "hamstercule/hub.py:Hub.on_release"
+     ]
+    },
+    "named_first_gold_rank": 2
+   }
+  },
+  "T063": {
+   "held_out": false,
+   "hunks": 20,
+   "where": {
+    "module level": 4,
+    "class body, outside any method": 2,
+    "function <= 80 lines": 14
+   },
+   "gold_funcs": [
+    "hamstercule/stream.py:Activity.__init__",
+    "hamstercule/stream.py:Activity.started",
+    "hamstercule/stream.py:Stream.__init__",
+    "hamstercule/stream.py:Stream.on_agy",
+    "hamstercule/stream.py:Stream.on_claude",
+    "hamstercule/stream.py:Stream.on_codex",
+    "hamstercule/stream.py:Stream.opened",
+    "hamstercule/stream.py:user_message",
+    "tests/test_stream.py:Parsing.test_antigravity_and_codex_streams"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/run.py:main"
+     ]
+    },
+    "today@3": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "tests/run.py:main",
+      "hamstercule/render.py:digest",
+      "hamstercule/stream.py:Stream.on_codex"
+     ]
+    },
+    "today@5": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "tests/run.py:main",
+      "hamstercule/render.py:digest",
+      "hamstercule/stream.py:Stream.on_codex"
+     ]
+    },
+    "today@10": {
+     "hunks": 6,
+     "task": true,
+     "top": [
+      "tests/run.py:main",
+      "hamstercule/render.py:digest",
+      "hamstercule/stream.py:Stream.on_codex"
+     ]
+    },
+    "today_first_gold_rank": 3,
+    "bm25@1": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "tests/test_stream.py:Parsing.test_antigravity_and_codex_streams"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "tests/test_stream.py:Parsing.test_antigravity_and_codex_streams",
+      "hamstercule/stream.py:Stream.on_codex",
+      "tests/test_stream.py:Parsing.test_a_call_repeated_with_the_same_result_three_times_in_five_is_a_loop"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 6,
+     "task": true,
+     "top": [
+      "tests/test_stream.py:Parsing.test_antigravity_and_codex_streams",
+      "hamstercule/stream.py:Stream.on_codex",
+      "tests/test_stream.py:Parsing.test_a_call_repeated_with_the_same_result_three_times_in_five_is_a_loop"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 6,
+     "task": true,
+     "top": [
+      "tests/test_stream.py:Parsing.test_antigravity_and_codex_streams",
+      "hamstercule/stream.py:Stream.on_codex",
+      "tests/test_stream.py:Parsing.test_a_call_repeated_with_the_same_result_three_times_in_five_is_a_loop"
+     ]
+    },
+    "bm25_first_gold_rank": 1,
+    "named@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/stream.py:brief"
+     ]
+    },
+    "named@3": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:brief",
+      "hamstercule/stream.py:scrub",
+      "hamstercule/stream.py:Stream.on_claude"
+     ]
+    },
+    "named@5": {
+     "hunks": 7,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:brief",
+      "hamstercule/stream.py:scrub",
+      "hamstercule/stream.py:Stream.on_claude"
+     ]
+    },
+    "named@10": {
+     "hunks": 8,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:brief",
+      "hamstercule/stream.py:scrub",
+      "hamstercule/stream.py:Stream.on_claude"
+     ]
+    },
+    "named_first_gold_rank": 3
+   }
+  },
+  "T064": {
+   "held_out": false,
+   "hunks": 47,
+   "where": {
+    "function <= 80 lines": 41,
+    "module level": 3,
+    "class body, outside any method": 3
+   },
+   "gold_funcs": [
+    "hamstercule/node.py:Node.headless",
+    "hamstercule/stream.py:Activity.__init__",
+    "hamstercule/stream.py:Activity.finished",
+    "hamstercule/stream.py:Activity.started",
+    "hamstercule/stream.py:Activity.take",
+    "hamstercule/stream.py:Stream.__init__",
+    "hamstercule/stream.py:Stream.begun",
+    "hamstercule/stream.py:Stream.close",
+    "hamstercule/stream.py:Stream.on_agy",
+    "hamstercule/stream.py:Stream.on_claude",
+    "hamstercule/stream.py:Stream.on_codex",
+    "hamstercule/stream.py:Stream.opened",
+    "hamstercule/stream.py:main",
+    "hamstercule/stream.py:replay",
+    "tests/test_stream.py:Parsing.test_antigravity_and_codex_streams",
+    "tests/test_stream.py:Team.test_a_plain_release_is_logged_and_does_not_count_once"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/drive.py:run_task"
+     ]
+    },
+    "today@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/drive.py:run_task",
+      "hamstercule/hub.py:measure",
+      "hamstercule/node.py:Node.serve"
+     ]
+    },
+    "today@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/drive.py:run_task",
+      "hamstercule/hub.py:measure",
+      "hamstercule/node.py:Node.serve"
+     ]
+    },
+    "today@10": {
+     "hunks": 6,
+     "task": true,
+     "top": [
+      "hamstercule/drive.py:run_task",
+      "hamstercule/hub.py:measure",
+      "hamstercule/node.py:Node.serve"
+     ]
+    },
+    "today_first_gold_rank": 6,
+    "bm25@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/hub.py:measure"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/hub.py:measure",
+      "hamstercule/drive.py:run_task",
+      "tests/test_stream.py:Classify.test_each_program_counts_every_call_once_by_kind"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 6,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:measure",
+      "hamstercule/drive.py:run_task",
+      "tests/test_stream.py:Classify.test_each_program_counts_every_call_once_by_kind"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 8,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:measure",
+      "hamstercule/drive.py:run_task",
+      "tests/test_stream.py:Classify.test_each_program_counts_every_call_once_by_kind"
+     ]
+    },
+    "bm25_first_gold_rank": 4,
+    "named@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/hub.py:measure"
+     ]
+    },
+    "named@3": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:measure",
+      "hamstercule/stream.py:Activity.counts",
+      "hamstercule/stream.py:Activity.take"
+     ]
+    },
+    "named@5": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:measure",
+      "hamstercule/stream.py:Activity.counts",
+      "hamstercule/stream.py:Activity.take"
+     ]
+    },
+    "named@10": {
+     "hunks": 9,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:measure",
+      "hamstercule/stream.py:Activity.counts",
+      "hamstercule/stream.py:Activity.take"
+     ]
+    },
+    "named_first_gold_rank": 3
+   }
+  },
+  "T074": {
+   "held_out": true,
+   "hunks": 10,
+   "where": {
+    "module level": 2,
+    "class body, outside any method": 1,
+    "function <= 80 lines": 7
+   },
+   "gold_funcs": [
+    "hamstercule/stream.py:Stream.on_claude",
+    "hamstercule/stream.py:main",
+    "hamstercule/stream.py:replay"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:replay"
+     ]
+    },
+    "today@3": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:replay",
+      "tests/run.py:main",
+      "hamstercule/node.py:Node.scan"
+     ]
+    },
+    "today@5": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:replay",
+      "tests/run.py:main",
+      "hamstercule/node.py:Node.scan"
+     ]
+    },
+    "today@10": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:replay",
+      "tests/run.py:main",
+      "hamstercule/node.py:Node.scan"
+     ]
+    },
+    "today_first_gold_rank": 1,
+    "bm25@1": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:replay"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:replay",
+      "tests/test_stream.py:Classify.test_replay_prints_one_line_a_log",
+      "hamstercule/stream.py:_program"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:replay",
+      "tests/test_stream.py:Classify.test_replay_prints_one_line_a_log",
+      "hamstercule/stream.py:_program"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:replay",
+      "tests/test_stream.py:Classify.test_replay_prints_one_line_a_log",
+      "hamstercule/stream.py:_program"
+     ]
+    },
+    "bm25_first_gold_rank": 1,
+    "named@1": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:replay"
+     ]
+    },
+    "named@3": {
+     "hunks": 6,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:replay",
+      "hamstercule/stream.py:main",
+      "tests/run.py:main"
+     ]
+    },
+    "named@5": {
+     "hunks": 7,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:replay",
+      "hamstercule/stream.py:main",
+      "tests/run.py:main"
+     ]
+    },
+    "named@10": {
+     "hunks": 7,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:replay",
+      "hamstercule/stream.py:main",
+      "tests/run.py:main"
+     ]
+    },
+    "named_first_gold_rank": 1
+   }
+  },
+  "T077": {
+   "held_out": true,
+   "hunks": 17,
+   "where": {
+    "module level": 2,
+    "function <= 80 lines": 14,
+    "function > 80 lines": 1
+   },
+   "gold_funcs": [
+    "hamstercule/metrics.py:agent_lines",
+    "hamstercule/metrics.py:agents",
+    "hamstercule/metrics.py:agents.totals",
+    "hamstercule/metrics.py:compute",
+    "tests/test_metrics.py:Compute.test_runs_are_reported_with_what_became_of_their_work"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/board.py:nearby"
+     ]
+    },
+    "today@3": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:nearby",
+      "hamstercule/metrics.py:agent_lines",
+      "hamstercule/hub.py:measure"
+     ]
+    },
+    "today@5": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:nearby",
+      "hamstercule/metrics.py:agent_lines",
+      "hamstercule/hub.py:measure"
+     ]
+    },
+    "today@10": {
+     "hunks": 14,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:nearby",
+      "hamstercule/metrics.py:agent_lines",
+      "hamstercule/hub.py:measure"
+     ]
+    },
+    "today_first_gold_rank": 2,
+    "bm25@1": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/metrics.py:agent_lines"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 12,
+     "task": true,
+     "top": [
+      "hamstercule/metrics.py:agent_lines",
+      "hamstercule/metrics.py:agents",
+      "hamstercule/metrics.py:agents.totals"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 14,
+     "task": true,
+     "top": [
+      "hamstercule/metrics.py:agent_lines",
+      "hamstercule/metrics.py:agents",
+      "hamstercule/metrics.py:agents.totals"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 15,
+     "task": true,
+     "top": [
+      "hamstercule/metrics.py:agent_lines",
+      "hamstercule/metrics.py:agents",
+      "hamstercule/metrics.py:agents.totals"
+     ]
+    },
+    "bm25_first_gold_rank": 1,
+    "named@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/hub.py:measure"
+     ]
+    },
+    "named@3": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:measure",
+      "hamstercule/metrics.py:agents.totals",
+      "hamstercule/metrics.py:agent_lines"
+     ]
+    },
+    "named@5": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:measure",
+      "hamstercule/metrics.py:agents.totals",
+      "hamstercule/metrics.py:agent_lines"
+     ]
+    },
+    "named@10": {
+     "hunks": 14,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:measure",
+      "hamstercule/metrics.py:agents.totals",
+      "hamstercule/metrics.py:agent_lines"
+     ]
+    },
+    "named_first_gold_rank": 2
+   }
+  },
+  "T078": {
+   "held_out": true,
+   "hunks": 6,
+   "where": {
+    "module level": 3,
+    "function > 80 lines": 2,
+    "function <= 80 lines": 1
+   },
+   "gold_funcs": [
+    "hamstercule/metrics.py:agent_lines",
+    "hamstercule/metrics.py:compute"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/metrics.py:agent_lines"
+     ]
+    },
+    "today@3": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/metrics.py:agent_lines",
+      "hamstercule/stream.py:replay",
+      "hamstercule/hub.py:measure"
+     ]
+    },
+    "today@5": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/metrics.py:agent_lines",
+      "hamstercule/stream.py:replay",
+      "hamstercule/hub.py:measure"
+     ]
+    },
+    "today@10": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/metrics.py:agent_lines",
+      "hamstercule/stream.py:replay",
+      "hamstercule/hub.py:measure"
+     ]
+    },
+    "today_first_gold_rank": 1,
+    "bm25@1": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/metrics.py:agent_lines"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/metrics.py:agent_lines",
+      "hamstercule/metrics.py:agent_lines.line",
+      "hamstercule/metrics.py:agents.tally"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/metrics.py:agent_lines",
+      "hamstercule/metrics.py:agent_lines.line",
+      "hamstercule/metrics.py:agents.tally"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/metrics.py:agent_lines",
+      "hamstercule/metrics.py:agent_lines.line",
+      "hamstercule/metrics.py:agents.tally"
+     ]
+    },
+    "bm25_first_gold_rank": 1,
+    "named@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_stream.py:program"
+     ]
+    },
+    "named@3": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "tests/test_stream.py:program",
+      "hamstercule/metrics.py:agent_lines",
+      "hamstercule/hub.py:init"
+     ]
+    },
+    "named@5": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "tests/test_stream.py:program",
+      "hamstercule/metrics.py:agent_lines",
+      "hamstercule/hub.py:init"
+     ]
+    },
+    "named@10": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "tests/test_stream.py:program",
+      "hamstercule/metrics.py:agent_lines",
+      "hamstercule/hub.py:init"
+     ]
+    },
+    "named_first_gold_rank": 2
+   }
+  },
+  "T075": {
+   "held_out": true,
+   "hunks": 36,
+   "where": {
+    "module level": 5,
+    "function <= 80 lines": 22,
+    "function > 80 lines": 7,
+    "class body, outside any method": 2
+   },
+   "gold_funcs": [
+    "hamstercule/stream.py:_commands",
+    "hamstercule/stream.py:_merge",
+    "hamstercule/stream.py:_program",
+    "hamstercule/stream.py:_rules_digest",
+    "hamstercule/stream.py:_scan",
+    "hamstercule/stream.py:_stage",
+    "hamstercule/stream.py:shell_kinds",
+    "tests/test_stream.py:Classify.assertBalanced",
+    "tests/test_stream.py:Classify.test_replay_prints_one_line_a_log",
+    "tests/test_stream.py:Measure.test_the_classifiers_rules_are_pinned"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:_rules_digest"
+     ]
+    },
+    "today@3": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:_rules_digest",
+      "tests/run.py:main",
+      "hamstercule/stream.py:replay"
+     ]
+    },
+    "today@5": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:_rules_digest",
+      "tests/run.py:main",
+      "hamstercule/stream.py:replay"
+     ]
+    },
+    "today@10": {
+     "hunks": 7,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:_rules_digest",
+      "tests/run.py:main",
+      "hamstercule/stream.py:replay"
+     ]
+    },
+    "today_first_gold_rank": 1,
+    "bm25@1": {
+     "hunks": 1,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:_rules_digest"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 7,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:_rules_digest",
+      "hamstercule/stream.py:replay",
+      "hamstercule/stream.py:shell_kinds"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 14,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:_rules_digest",
+      "hamstercule/stream.py:replay",
+      "hamstercule/stream.py:shell_kinds"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 15,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:_rules_digest",
+      "hamstercule/stream.py:replay",
+      "hamstercule/stream.py:shell_kinds"
+     ]
+    },
+    "bm25_first_gold_rank": 1,
+    "named@1": {
+     "hunks": 7,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:_scan"
+     ]
+    },
+    "named@3": {
+     "hunks": 11,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:_scan",
+      "hamstercule/stream.py:_commands",
+      "hamstercule/stream.py:_stage"
+     ]
+    },
+    "named@5": {
+     "hunks": 18,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:_scan",
+      "hamstercule/stream.py:_commands",
+      "hamstercule/stream.py:_stage"
+     ]
+    },
+    "named@10": {
+     "hunks": 25,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:_scan",
+      "hamstercule/stream.py:_commands",
+      "hamstercule/stream.py:_stage"
+     ]
+    },
+    "named_first_gold_rank": 1
+   }
+  },
+  "T076": {
+   "held_out": true,
+   "hunks": 22,
+   "where": {
+    "module level": 4,
+    "function > 80 lines": 2,
+    "function <= 80 lines": 13,
+    "class body, outside any method": 3
+   },
+   "gold_funcs": [
+    "hamstercule/stream.py:_program",
+    "hamstercule/stream.py:_rules_digest",
+    "hamstercule/stream.py:shell_kinds",
+    "tests/test_stream.py:Classify.test_what_v1_could_tell_v2_tells_the_same",
+    "tests/test_stream.py:Measure.test_the_classifiers_rules_are_pinned"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:_program"
+     ]
+    },
+    "today@3": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:_program",
+      "tests/run.py:main",
+      "hamstercule/library.py:share"
+     ]
+    },
+    "today@5": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:_program",
+      "tests/run.py:main",
+      "hamstercule/library.py:share"
+     ]
+    },
+    "today@10": {
+     "hunks": 12,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:_program",
+      "tests/run.py:main",
+      "hamstercule/library.py:share"
+     ]
+    },
+    "today_first_gold_rank": 1,
+    "bm25@1": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:_program"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:_program",
+      "tests/test_stream.py:Classify.test_python_given_inline_is_read_from_its_syntax_tree_never_run",
+      "hamstercule/stream.py:_rules_digest"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 12,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:_program",
+      "tests/test_stream.py:Classify.test_python_given_inline_is_read_from_its_syntax_tree_never_run",
+      "hamstercule/stream.py:_rules_digest"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 12,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:_program",
+      "tests/test_stream.py:Classify.test_python_given_inline_is_read_from_its_syntax_tree_never_run",
+      "hamstercule/stream.py:_rules_digest"
+     ]
+    },
+    "bm25_first_gold_rank": 1,
+    "named@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/stream.py:_commands"
+     ]
+    },
+    "named@3": {
+     "hunks": 10,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:_commands",
+      "hamstercule/stream.py:_program",
+      "hamstercule/stream.py:shell_kinds"
+     ]
+    },
+    "named@5": {
+     "hunks": 10,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:_commands",
+      "hamstercule/stream.py:_program",
+      "hamstercule/stream.py:shell_kinds"
+     ]
+    },
+    "named@10": {
+     "hunks": 12,
+     "task": true,
+     "top": [
+      "hamstercule/stream.py:_commands",
+      "hamstercule/stream.py:_program",
+      "hamstercule/stream.py:shell_kinds"
+     ]
+    },
+    "named_first_gold_rank": 2
+   }
+  },
+  "T081": {
+   "held_out": true,
+   "hunks": 25,
+   "where": {
+    "module level": 4,
+    "function <= 80 lines": 21
+   },
+   "gold_funcs": [
+    "hamstercule/selfupdate.py:Follow.bundle",
+    "hamstercule/selfupdate.py:Follow.poll",
+    "hamstercule/selfupdate.py:Follow.status",
+    "hamstercule/selfupdate.py:Keep.__init__",
+    "hamstercule/selfupdate.py:Keep.report",
+    "hamstercule/selfupdate.py:Keep.take",
+    "hamstercule/selfupdate.py:Keep.wants",
+    "hamstercule/selfupdate.py:back",
+    "hamstercule/selfupdate.py:follows",
+    "hamstercule/selfupdate.py:switch"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/executor.py:Executor.follow"
+     ]
+    },
+    "today@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/executor.py:Executor.follow",
+      "hamstercule/node.py:Node.locked",
+      "tests/test_compute_cluster.py:SelfUpdate.test_landed_work_reaches_the_hub_and_an_executor_and_a_failed_start_goes_back"
+     ]
+    },
+    "today@5": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/executor.py:Executor.follow",
+      "hamstercule/node.py:Node.locked",
+      "tests/test_compute_cluster.py:SelfUpdate.test_landed_work_reaches_the_hub_and_an_executor_and_a_failed_start_goes_back"
+     ]
+    },
+    "today@10": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/executor.py:Executor.follow",
+      "hamstercule/node.py:Node.locked",
+      "tests/test_compute_cluster.py:SelfUpdate.test_landed_work_reaches_the_hub_and_an_executor_and_a_failed_start_goes_back"
+     ]
+    },
+    "today_first_gold_rank": 4,
+    "bm25@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_compute_cluster.py:SelfUpdate.test_landed_work_reaches_the_hub_and_an_executor_and_a_failed_start_goes_back"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "tests/test_compute_cluster.py:SelfUpdate.test_landed_work_reaches_the_hub_and_an_executor_and_a_failed_start_goes_back",
+      "hamstercule/selfupdate.py:switch",
+      "hamstercule/selfupdate.py:Follow.poll"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 7,
+     "task": true,
+     "top": [
+      "tests/test_compute_cluster.py:SelfUpdate.test_landed_work_reaches_the_hub_and_an_executor_and_a_failed_start_goes_back",
+      "hamstercule/selfupdate.py:switch",
+      "hamstercule/selfupdate.py:Follow.poll"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 11,
+     "task": true,
+     "top": [
+      "tests/test_compute_cluster.py:SelfUpdate.test_landed_work_reaches_the_hub_and_an_executor_and_a_failed_start_goes_back",
+      "hamstercule/selfupdate.py:switch",
+      "hamstercule/selfupdate.py:Follow.poll"
+     ]
+    },
+    "bm25_first_gold_rank": 2,
+    "named@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/selfupdate.py:trial"
+     ]
+    },
+    "named@3": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/selfupdate.py:trial",
+      "hamstercule/selfupdate.py:switch",
+      "hamstercule/selfupdate.py:exec_again"
+     ]
+    },
+    "named@5": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/selfupdate.py:trial",
+      "hamstercule/selfupdate.py:switch",
+      "hamstercule/selfupdate.py:exec_again"
+     ]
+    },
+    "named@10": {
+     "hunks": 11,
+     "task": true,
+     "top": [
+      "hamstercule/selfupdate.py:trial",
+      "hamstercule/selfupdate.py:switch",
+      "hamstercule/selfupdate.py:exec_again"
+     ]
+    },
+    "named_first_gold_rank": 2
+   }
+  },
+  "T082": {
+   "held_out": true,
+   "hunks": 24,
+   "where": {
+    "function <= 80 lines": 17,
+    "function > 80 lines": 4,
+    "module level": 3
+   },
+   "gold_funcs": [
+    "hamstercule/cli.py:cmd_status",
+    "hamstercule/httpd.py:agent_card",
+    "hamstercule/httpd.py:agents_now",
+    "hamstercule/httpd.py:make_handler.Handler.do_GET",
+    "hamstercule/httpd.py:status_html",
+    "hamstercule/httpd.py:status_json",
+    "hamstercule/hub.py:Hub.__init__",
+    "hamstercule/hub.py:Hub.on_beat",
+    "hamstercule/hub.py:Hub.on_ping",
+    "hamstercule/hub.py:Hub.on_register",
+    "hamstercule/hub.py:Hub.on_want",
+    "hamstercule/hub.py:log_line"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/cli.py:cmd_up"
+     ]
+    },
+    "today@3": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_up",
+      "hamstercule/hub.py:Hub.on_compute",
+      "hamstercule/httpd.py:make_handler"
+     ]
+    },
+    "today@5": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_up",
+      "hamstercule/hub.py:Hub.on_compute",
+      "hamstercule/httpd.py:make_handler"
+     ]
+    },
+    "today@10": {
+     "hunks": 5,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_up",
+      "hamstercule/hub.py:Hub.on_compute",
+      "hamstercule/httpd.py:make_handler"
+     ]
+    },
+    "today_first_gold_rank": 6,
+    "bm25@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/hub.py:Hub.on_compute"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:Hub.on_compute",
+      "hamstercule/httpd.py:make_handler",
+      "tests/test_node_update.py:SharedClone.test_the_hub_bundle_is_a_file_and_a_failed_rollback_shows_on_its_status"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 5,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:Hub.on_compute",
+      "hamstercule/httpd.py:make_handler",
+      "tests/test_node_update.py:SharedClone.test_the_hub_bundle_is_a_file_and_a_failed_rollback_shows_on_its_status"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 7,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:Hub.on_compute",
+      "hamstercule/httpd.py:make_handler",
+      "tests/test_node_update.py:SharedClone.test_the_hub_bundle_is_a_file_and_a_failed_rollback_shows_on_its_status"
+     ]
+    },
+    "bm25_first_gold_rank": 5,
+    "named@1": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/httpd.py:make_handler.Handler.do_GET"
+     ]
+    },
+    "named@3": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/httpd.py:make_handler.Handler.do_GET",
+      "hamstercule/selfupdate.py:Follow.bundle_path",
+      "hamstercule/hub.py:Hub.on_register"
+     ]
+    },
+    "named@5": {
+     "hunks": 9,
+     "task": true,
+     "top": [
+      "hamstercule/httpd.py:make_handler.Handler.do_GET",
+      "hamstercule/selfupdate.py:Follow.bundle_path",
+      "hamstercule/hub.py:Hub.on_register"
+     ]
+    },
+    "named@10": {
+     "hunks": 11,
+     "task": true,
+     "top": [
+      "hamstercule/httpd.py:make_handler.Handler.do_GET",
+      "hamstercule/selfupdate.py:Follow.bundle_path",
+      "hamstercule/hub.py:Hub.on_register"
+     ]
+    },
+    "named_first_gold_rank": 1
+   }
+  },
+  "T087": {
+   "held_out": true,
+   "hunks": 29,
+   "where": {
+    "module level": 4,
+    "function <= 80 lines": 12,
+    "function > 80 lines": 13
+   },
+   "gold_funcs": [
+    "hamstercule/codemap.py:_docs",
+    "hamstercule/codemap.py:_parse_python",
+    "hamstercule/codemap.py:_sanitize_line",
+    "hamstercule/codemap.py:_symbols",
+    "hamstercule/codemap.py:build",
+    "hamstercule/codemap.py:build.render",
+    "tests/test_codemap.py:CodeMap.test_instructions_writes_codemap_into_agents_md_and_keeps_it_out_of_commits"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/cli.py:main"
+     ]
+    },
+    "today@3": {
+     "hunks": 13,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:main",
+      "hamstercule/codemap.py:_parse_python",
+      "hamstercule/cli.py:cmd_doctor"
+     ]
+    },
+    "today@5": {
+     "hunks": 17,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:main",
+      "hamstercule/codemap.py:_parse_python",
+      "hamstercule/cli.py:cmd_doctor"
+     ]
+    },
+    "today@10": {
+     "hunks": 19,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:main",
+      "hamstercule/codemap.py:_parse_python",
+      "hamstercule/cli.py:cmd_doctor"
+     ]
+    },
+    "today_first_gold_rank": 2,
+    "bm25@1": {
+     "hunks": 13,
+     "task": true,
+     "top": [
+      "hamstercule/codemap.py:_parse_python"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 17,
+     "task": true,
+     "top": [
+      "hamstercule/codemap.py:_parse_python",
+      "hamstercule/codemap.py:build",
+      "tests/test_codemap.py:CodeMap.test_hybrid_ranking_surfaces_high_churn_entry_points_and_avoids_builtin_method_collisions"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 19,
+     "task": true,
+     "top": [
+      "hamstercule/codemap.py:_parse_python",
+      "hamstercule/codemap.py:build",
+      "tests/test_codemap.py:CodeMap.test_hybrid_ranking_surfaces_high_churn_entry_points_and_avoids_builtin_method_collisions"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 24,
+     "task": true,
+     "top": [
+      "hamstercule/codemap.py:_parse_python",
+      "hamstercule/codemap.py:build",
+      "tests/test_codemap.py:CodeMap.test_hybrid_ranking_surfaces_high_churn_entry_points_and_avoids_builtin_method_collisions"
+     ]
+    },
+    "bm25_first_gold_rank": 1,
+    "named@1": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/codemap.py:build"
+     ]
+    },
+    "named@3": {
+     "hunks": 17,
+     "task": true,
+     "top": [
+      "hamstercule/codemap.py:build",
+      "hamstercule/hub.py:Hub.cfg",
+      "hamstercule/codemap.py:_parse_python"
+     ]
+    },
+    "named@5": {
+     "hunks": 19,
+     "task": true,
+     "top": [
+      "hamstercule/codemap.py:build",
+      "hamstercule/hub.py:Hub.cfg",
+      "hamstercule/codemap.py:_parse_python"
+     ]
+    },
+    "named@10": {
+     "hunks": 24,
+     "task": true,
+     "top": [
+      "hamstercule/codemap.py:build",
+      "hamstercule/hub.py:Hub.cfg",
+      "hamstercule/codemap.py:_parse_python"
+     ]
+    },
+    "named_first_gold_rank": 1
+   }
+  },
+  "T088": {
+   "held_out": true,
+   "hunks": 14,
+   "where": {
+    "module level": 3,
+    "function <= 80 lines": 11
+   },
+   "gold_funcs": [
+    "hamstercule/seed.py:_indexes",
+    "hamstercule/seed.py:mentions",
+    "hamstercule/seed.py:rank",
+    "hamstercule/seed.py:rrf"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/seed.py:rank"
+     ]
+    },
+    "today@3": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/seed.py:rank",
+      "hamstercule/board.py:prompt",
+      "hamstercule/instructions.py:_trusted"
+     ]
+    },
+    "today@5": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/seed.py:rank",
+      "hamstercule/board.py:prompt",
+      "hamstercule/instructions.py:_trusted"
+     ]
+    },
+    "today@10": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/seed.py:rank",
+      "hamstercule/board.py:prompt",
+      "hamstercule/instructions.py:_trusted"
+     ]
+    },
+    "today_first_gold_rank": 1,
+    "bm25@1": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/seed.py:rank"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/seed.py:rank",
+      "hamstercule/seed.py:replay",
+      "hamstercule/seed.py:py_symbols"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 7,
+     "task": true,
+     "top": [
+      "hamstercule/seed.py:rank",
+      "hamstercule/seed.py:replay",
+      "hamstercule/seed.py:py_symbols"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 9,
+     "task": true,
+     "top": [
+      "hamstercule/seed.py:rank",
+      "hamstercule/seed.py:replay",
+      "hamstercule/seed.py:py_symbols"
+     ]
+    },
+    "bm25_first_gold_rank": 1,
+    "named@1": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/seed.py:rank"
+     ]
+    },
+    "named@3": {
+     "hunks": 6,
+     "task": true,
+     "top": [
+      "hamstercule/seed.py:rank",
+      "hamstercule/seed.py:rrf",
+      "tests/test_seed.py:Seed.test_replay"
+     ]
+    },
+    "named@5": {
+     "hunks": 6,
+     "task": true,
+     "top": [
+      "hamstercule/seed.py:rank",
+      "hamstercule/seed.py:rrf",
+      "tests/test_seed.py:Seed.test_replay"
+     ]
+    },
+    "named@10": {
+     "hunks": 11,
+     "task": true,
+     "top": [
+      "hamstercule/seed.py:rank",
+      "hamstercule/seed.py:rrf",
+      "tests/test_seed.py:Seed.test_replay"
+     ]
+    },
+    "named_first_gold_rank": 1
+   }
+  },
+  "T089": {
+   "held_out": true,
+   "hunks": 15,
+   "where": {
+    "function <= 80 lines": 11,
+    "non-python file": 1,
+    "module level": 3
+   },
+   "gold_funcs": [
+    "hamstercule/board.py:issue",
+    "hamstercule/instructions.py:section",
+    "hamstercule/instructions.py:write",
+    "hamstercule/ws.py:Workspace.__init__"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 5,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:issue"
+     ]
+    },
+    "today@3": {
+     "hunks": 5,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:issue",
+      "hamstercule/metrics.py:arms_of",
+      "hamstercule/instructions.py:strip"
+     ]
+    },
+    "today@5": {
+     "hunks": 5,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:issue",
+      "hamstercule/metrics.py:arms_of",
+      "hamstercule/instructions.py:strip"
+     ]
+    },
+    "today@10": {
+     "hunks": 5,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:issue",
+      "hamstercule/metrics.py:arms_of",
+      "hamstercule/instructions.py:strip"
+     ]
+    },
+    "today_first_gold_rank": 1,
+    "bm25@1": {
+     "hunks": 5,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:issue"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 5,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:issue",
+      "hamstercule/board.py:prompt",
+      "hamstercule/metrics.py:arms_of"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 5,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:issue",
+      "hamstercule/board.py:prompt",
+      "hamstercule/metrics.py:arms_of"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 5,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:issue",
+      "hamstercule/board.py:prompt",
+      "hamstercule/metrics.py:arms_of"
+     ]
+    },
+    "bm25_first_gold_rank": 1,
+    "named@1": {
+     "hunks": 5,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:issue"
+     ]
+    },
+    "named@3": {
+     "hunks": 7,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:issue",
+      "hamstercule/instructions.py:write",
+      "hamstercule/metrics.py:arms_of"
+     ]
+    },
+    "named@5": {
+     "hunks": 7,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:issue",
+      "hamstercule/instructions.py:write",
+      "hamstercule/metrics.py:arms_of"
+     ]
+    },
+    "named@10": {
+     "hunks": 7,
+     "task": true,
+     "top": [
+      "hamstercule/board.py:issue",
+      "hamstercule/instructions.py:write",
+      "hamstercule/metrics.py:arms_of"
+     ]
+    },
+    "named_first_gold_rank": 1
+   }
+  },
+  "T083": {
+   "held_out": true,
+   "hunks": 34,
+   "where": {
+    "function <= 80 lines": 23,
+    "function > 80 lines": 6,
+    "module level": 2,
+    "class body, outside any method": 3
+   },
+   "gold_funcs": [
+    "hamstercule/cli.py:cmd_agent",
+    "hamstercule/cli.py:main",
+    "hamstercule/node.py:Node.ask",
+    "hamstercule/node.py:Node.beat",
+    "hamstercule/node.py:Node.idle",
+    "hamstercule/node.py:Node.net",
+    "hamstercule/node.py:Node.register",
+    "hamstercule/node.py:Node.serve",
+    "hamstercule/node.py:Node.shutdown",
+    "hamstercule/node.py:Pool.__init__",
+    "hamstercule/node.py:Pool.give",
+    "hamstercule/node.py:Pool.take",
+    "tests/test_node_update.py:HubCodeOffer.test_a_legacy_want_is_accepted_and_the_member_shows_stale"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 6,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_agent"
+     ]
+    },
+    "today@3": {
+     "hunks": 11,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_agent",
+      "hamstercule/node.py:Node.serve",
+      "hamstercule/cli.py:cmd_up"
+     ]
+    },
+    "today@5": {
+     "hunks": 11,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_agent",
+      "hamstercule/node.py:Node.serve",
+      "hamstercule/cli.py:cmd_up"
+     ]
+    },
+    "today@10": {
+     "hunks": 11,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_agent",
+      "hamstercule/node.py:Node.serve",
+      "hamstercule/cli.py:cmd_up"
+     ]
+    },
+    "today_first_gold_rank": 1,
+    "bm25@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "tests/test_node_update.py:SharedClone.test_a_sibling_finds_the_clone_moved_and_a_rollback_it_cannot_make_is_said"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 11,
+     "task": true,
+     "top": [
+      "tests/test_node_update.py:SharedClone.test_a_sibling_finds_the_clone_moved_and_a_rollback_it_cannot_make_is_said",
+      "hamstercule/node.py:Node.serve",
+      "hamstercule/cli.py:cmd_agent"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 11,
+     "task": true,
+     "top": [
+      "tests/test_node_update.py:SharedClone.test_a_sibling_finds_the_clone_moved_and_a_rollback_it_cannot_make_is_said",
+      "hamstercule/node.py:Node.serve",
+      "hamstercule/cli.py:cmd_agent"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 11,
+     "task": true,
+     "top": [
+      "tests/test_node_update.py:SharedClone.test_a_sibling_finds_the_clone_moved_and_a_rollback_it_cannot_make_is_said",
+      "hamstercule/node.py:Node.serve",
+      "hamstercule/cli.py:cmd_agent"
+     ]
+    },
+    "bm25_first_gold_rank": 2,
+    "named@1": {
+     "hunks": 6,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_agent"
+     ]
+    },
+    "named@3": {
+     "hunks": 11,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_agent",
+      "hamstercule/node.py:Node.serve",
+      "hamstercule/cli.py:cmd_executor"
+     ]
+    },
+    "named@5": {
+     "hunks": 11,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_agent",
+      "hamstercule/node.py:Node.serve",
+      "hamstercule/cli.py:cmd_executor"
+     ]
+    },
+    "named@10": {
+     "hunks": 11,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:cmd_agent",
+      "hamstercule/node.py:Node.serve",
+      "hamstercule/cli.py:cmd_executor"
+     ]
+    },
+    "named_first_gold_rank": 1
+   }
+  },
+  "T085": {
+   "held_out": true,
+   "hunks": 14,
+   "where": {
+    "function > 80 lines": 7,
+    "function <= 80 lines": 6,
+    "module level": 1
+   },
+   "gold_funcs": [
+    "hamstercule/cli.py:cmd_hub",
+    "hamstercule/cli.py:main",
+    "hamstercule/httpd.py:code_line",
+    "hamstercule/httpd.py:status_json",
+    "hamstercule/hub.py:Hub.ahead_of",
+    "hamstercule/hub.py:Hub.heard_code",
+    "hamstercule/hub.py:Hub.node_stale",
+    "hamstercule/hub.py:Hub.on_want",
+    "hamstercule/hub.py:set_mirror"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 2,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:main"
+     ]
+    },
+    "today@3": {
+     "hunks": 6,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:main",
+      "hamstercule/hub.py:Hub.on_want",
+      "hamstercule/cli.py:cmd_up"
+     ]
+    },
+    "today@5": {
+     "hunks": 6,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:main",
+      "hamstercule/hub.py:Hub.on_want",
+      "hamstercule/cli.py:cmd_up"
+     ]
+    },
+    "today@10": {
+     "hunks": 7,
+     "task": true,
+     "top": [
+      "hamstercule/cli.py:main",
+      "hamstercule/hub.py:Hub.on_want",
+      "hamstercule/cli.py:cmd_up"
+     ]
+    },
+    "today_first_gold_rank": 1,
+    "bm25@1": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:Hub.on_want"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 7,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:Hub.on_want",
+      "hamstercule/hub.py:Hub.node_stale",
+      "hamstercule/cli.py:main"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 7,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:Hub.on_want",
+      "hamstercule/hub.py:Hub.node_stale",
+      "hamstercule/cli.py:main"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 7,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:Hub.on_want",
+      "hamstercule/hub.py:Hub.node_stale",
+      "hamstercule/cli.py:main"
+     ]
+    },
+    "bm25_first_gold_rank": 1,
+    "named@1": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/hub.py:Hub.record_code"
+     ]
+    },
+    "named@3": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/hub.py:Hub.record_code",
+      "hamstercule/hub.py:Hub.node_codes",
+      "hamstercule/selfupdate.py:Keep.commit"
+     ]
+    },
+    "named@5": {
+     "hunks": 0,
+     "task": false,
+     "top": [
+      "hamstercule/hub.py:Hub.record_code",
+      "hamstercule/hub.py:Hub.node_codes",
+      "hamstercule/selfupdate.py:Keep.commit"
+     ]
+    },
+    "named@10": {
+     "hunks": 7,
+     "task": true,
+     "top": [
+      "hamstercule/hub.py:Hub.record_code",
+      "hamstercule/hub.py:Hub.node_codes",
+      "hamstercule/selfupdate.py:Keep.commit"
+     ]
+    },
+    "named_first_gold_rank": 6
+   }
+  },
+  "T084": {
+   "held_out": true,
+   "hunks": 9,
+   "where": {
+    "module level": 2,
+    "function <= 80 lines": 6,
+    "class body, outside any method": 1
+   },
+   "gold_funcs": [
+    "hamstercule/node.py:Node.ask",
+    "hamstercule/node.py:Node.prepare",
+    "hamstercule/node.py:Node.reprompt",
+    "hamstercule/node.py:exclude_locally"
+   ],
+   "hit": {
+    "today@1": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/node.py:Node.prepare"
+     ]
+    },
+    "today@3": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/node.py:Node.prepare",
+      "hamstercule/board.py:prompt",
+      "hamstercule/render.py:portable"
+     ]
+    },
+    "today@5": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/node.py:Node.prepare",
+      "hamstercule/board.py:prompt",
+      "hamstercule/render.py:portable"
+     ]
+    },
+    "today@10": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/node.py:Node.prepare",
+      "hamstercule/board.py:prompt",
+      "hamstercule/render.py:portable"
+     ]
+    },
+    "today_first_gold_rank": 1,
+    "bm25@1": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/node.py:Node.prepare"
+     ]
+    },
+    "bm25@3": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/node.py:Node.prepare",
+      "hamstercule/render.py:portable",
+      "hamstercule/render.py:other_code"
+     ]
+    },
+    "bm25@5": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/node.py:Node.prepare",
+      "hamstercule/render.py:portable",
+      "hamstercule/render.py:other_code"
+     ]
+    },
+    "bm25@10": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/node.py:Node.prepare",
+      "hamstercule/render.py:portable",
+      "hamstercule/render.py:other_code"
+     ]
+    },
+    "bm25_first_gold_rank": 1,
+    "named@1": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/node.py:Node.prepare"
+     ]
+    },
+    "named@3": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/node.py:Node.prepare",
+      "hamstercule/board.py:prompt",
+      "hamstercule/render.py:prompt"
+     ]
+    },
+    "named@5": {
+     "hunks": 3,
+     "task": true,
+     "top": [
+      "hamstercule/node.py:Node.prepare",
+      "hamstercule/board.py:prompt",
+      "hamstercule/render.py:prompt"
+     ]
+    },
+    "named@10": {
+     "hunks": 4,
+     "task": true,
+     "top": [
+      "hamstercule/node.py:Node.prepare",
+      "hamstercule/board.py:prompt",
+      "hamstercule/render.py:prompt"
+     ]
+    },
+    "named_first_gold_rank": 1
+   }
+  }
+ },
+ "slices": {
+  "held_out": {
+   "n": 13,
+   "hunks": 255,
+   "where": {
+    "module level": 0.149,
+    "class body, outside any method": 0.039,
+    "function <= 80 lines": 0.643,
+    "function > 80 lines": 0.165,
+    "non-python file": 0.004
+   },
+   "hit": {
+    "today@1": {
+     "hunk_share": 0.11,
+     "tasks": 9
+    },
+    "today@3": {
+     "hunk_share": 0.216,
+     "tasks": 12
+    },
+    "today@5": {
+     "hunk_share": 0.251,
+     "tasks": 13
+    },
+    "today@10": {
+     "hunk_share": 0.373,
+     "tasks": 13
+    },
+    "today_first_gold_rank": {
+     "median": 1,
+     "none": 0
+    },
+    "bm25@1": {
+     "hunk_share": 0.157,
+     "tasks": 10
+    },
+    "bm25@3": {
+     "hunk_share": 0.318,
+     "tasks": 13
+    },
+    "bm25@5": {
+     "hunk_share": 0.431,
+     "tasks": 13
+    },
+    "bm25@10": {
+     "hunk_share": 0.49,
+     "tasks": 13
+    },
+    "bm25_first_gold_rank": {
+     "median": 1,
+     "none": 0
+    },
+    "named@1": {
+     "hunk_share": 0.137,
+     "tasks": 8
+    },
+    "named@3": {
+     "hunk_share": 0.325,
+     "tasks": 12
+    },
+    "named@5": {
+     "hunk_share": 0.384,
+     "tasks": 12
+    },
+    "named@10": {
+     "hunk_share": 0.569,
+     "tasks": 13
+    },
+    "named_first_gold_rank": {
+     "median": 1,
+     "none": 0
+    }
+   }
+  },
+  "all": {
+   "n": 52,
+   "hunks": 841,
+   "where": {
+    "function <= 80 lines": 0.612,
+    "non-python file": 0.096,
+    "module level": 0.127,
+    "function > 80 lines": 0.139,
+    "class body, outside any method": 0.025
+   },
+   "hit": {
+    "today@1": {
+     "hunk_share": 0.105,
+     "tasks": 23
+    },
+    "today@3": {
+     "hunk_share": 0.187,
+     "tasks": 36
+    },
+    "today@5": {
+     "hunk_share": 0.227,
+     "tasks": 39
+    },
+    "today@10": {
+     "hunk_share": 0.29,
+     "tasks": 41
+    },
+    "today_first_gold_rank": {
+     "median": 1,
+     "none": 11
+    },
+    "bm25@1": {
+     "hunk_share": 0.111,
+     "tasks": 31
+    },
+    "bm25@3": {
+     "hunk_share": 0.222,
+     "tasks": 37
+    },
+    "bm25@5": {
+     "hunk_share": 0.295,
+     "tasks": 41
+    },
+    "bm25@10": {
+     "hunk_share": 0.335,
+     "tasks": 41
+    },
+    "bm25_first_gold_rank": {
+     "median": 1.0,
+     "none": 8
+    },
+    "named@1": {
+     "hunk_share": 0.084,
+     "tasks": 25
+    },
+    "named@3": {
+     "hunk_share": 0.212,
+     "tasks": 36
+    },
+    "named@5": {
+     "hunk_share": 0.272,
+     "tasks": 39
+    },
+    "named@10": {
+     "hunk_share": 0.369,
+     "tasks": 41
+    },
+    "named_first_gold_rank": {
+     "median": 1.0,
+     "none": 8
+    }
+   }
+  }
+ },
+ "reads": {
+  "T057": {
+   "reads": 4,
+   "lines_median": 41.0,
+   "lines_total": 194,
+   "test_files": 3,
+   "in_seed_file": 1,
+   "touch_a_changed_function": 2,
+   "over_80_lines": 1
+  },
+  "T060": {
+   "reads": 8,
+   "lines_median": 38.0,
+   "lines_total": 408,
+   "test_files": 2,
+   "in_seed_file": 7,
+   "touch_a_changed_function": 5,
+   "over_80_lines": 1
+  },
+  "T061": {
+   "reads": 5,
+   "lines_median": 80,
+   "lines_total": 488,
+   "test_files": 4,
+   "in_seed_file": 1,
+   "touch_a_changed_function": 1,
+   "over_80_lines": 2
+  },
+  "T074": {
+   "reads": 11,
+   "lines_median": 26,
+   "lines_total": 409,
+   "test_files": 1,
+   "in_seed_file": 11,
+   "touch_a_changed_function": 4,
+   "over_80_lines": 1
+  },
+  "T077": {
+   "reads": 5,
+   "lines_median": 153,
+   "lines_total": 1020,
+   "test_files": 2,
+   "in_seed_file": 5,
+   "touch_a_changed_function": 4,
+   "over_80_lines": 4
+  },
+  "T084": {
+   "reads": 4,
+   "lines_median": 52.5,
+   "lines_total": 509,
+   "test_files": 4,
+   "in_seed_file": 3,
+   "touch_a_changed_function": 0,
+   "over_80_lines": 1
+  }
+ },
+ "searches": {
+  "n": 34,
+  "matches_median": 3.5,
+  "multi_file": 9,
+  "no_match": 1
+ },
+ "code2test": {
+  "tasks": {
+   "T002": {
+    "held_out": false,
+    "changed": [
+     "tests/run.py",
+     "tests/test_board.py",
+     "tests/test_fix_e.py",
+     "tests/test_provenance.py",
+     "tests/test_team.py"
+    ],
+    "in_top5": [
+     "tests/run.py",
+     "tests/test_board.py",
+     "tests/test_fix_e.py",
+     "tests/test_provenance.py",
+     "tests/test_team.py"
+    ],
+    "linked": [],
+    "link_hit": [],
+    "link_adds": []
+   },
+   "T004": {
+    "held_out": false,
+    "changed": [
+     "tests/test_compute_cluster.py"
+    ],
+    "in_top5": [],
+    "linked": [
+     "tests/test_agents.py"
+    ],
+    "link_hit": [],
+    "link_adds": []
+   },
+   "T010": {
+    "held_out": false,
+    "changed": [
+     "tests/test_compute_cluster.py"
+    ],
+    "in_top5": [],
+    "linked": [
+     "tests/test_fix_e.py"
+    ],
+    "link_hit": [],
+    "link_adds": []
+   },
+   "T007": {
+    "held_out": false,
+    "changed": [
+     "tests/test_handoffs.py",
+     "tests/test_prompts.py",
+     "tests/test_rounds.py"
+    ],
+    "in_top5": [],
+    "linked": [
+     "tests/test_agents.py",
+     "tests/test_rounds.py"
+    ],
+    "link_hit": [
+     "tests/test_rounds.py"
+    ],
+    "link_adds": [
+     "tests/test_rounds.py"
+    ]
+   },
+   "T015": {
+    "held_out": false,
+    "changed": [
+     "tests/test_http.py"
+    ],
+    "in_top5": [],
+    "linked": [
+     "tests/test_agents.py",
+     "tests/test_fix_d.py",
+     "tests/test_rounds.py"
+    ],
+    "link_hit": [],
+    "link_adds": []
+   },
+   "T019": {
+    "held_out": false,
+    "changed": [
+     "tests/test_compute_cluster.py"
+    ],
+    "in_top5": [
+     "tests/test_compute_cluster.py"
+    ],
+    "linked": [
+     "tests/test_agents.py",
+     "tests/test_board.py"
+    ],
+    "link_hit": [],
+    "link_adds": []
+   },
+   "T018": {
+    "held_out": false,
+    "changed": [
+     "tests/test_team.py"
+    ],
+    "in_top5": [],
+    "linked": [
+     "tests/test_agents.py",
+     "tests/test_board.py"
+    ],
+    "link_hit": [],
+    "link_adds": []
+   },
+   "T022": {
+    "held_out": false,
+    "changed": [
+     "tests/test_board.py"
+    ],
+    "in_top5": [],
+    "linked": [
+     "tests/test_agents.py",
+     "tests/test_board.py"
+    ],
+    "link_hit": [
+     "tests/test_board.py"
+    ],
+    "link_adds": [
+     "tests/test_board.py"
+    ]
+   },
+   "T021": {
+    "held_out": false,
+    "changed": [
+     "tests/test_board.py"
+    ],
+    "in_top5": [],
+    "linked": [
+     "tests/test_agents.py",
+     "tests/test_rounds.py"
+    ],
+    "link_hit": [],
+    "link_adds": []
+   },
+   "T025": {
+    "held_out": false,
+    "changed": [
+     "tests/test_agents.py"
+    ],
+    "in_top5": [],
+    "linked": [
+     "tests/test_agents.py",
+     "tests/test_rounds.py"
+    ],
+    "link_hit": [
+     "tests/test_agents.py"
+    ],
+    "link_adds": [
+     "tests/test_agents.py"
+    ]
+   },
+   "T017": {
+    "held_out": false,
+    "changed": [
+     "tests/test_compute_cluster.py"
+    ],
+    "in_top5": [
+     "tests/test_compute_cluster.py"
+    ],
+    "linked": [
+     "tests/test_agents.py",
+     "tests/test_compute_cluster.py",
+     "tests/test_fix_a.py"
+    ],
+    "link_hit": [
+     "tests/test_compute_cluster.py"
+    ],
+    "link_adds": []
+   },
+   "T027": {
+    "held_out": false,
+    "changed": [
+     "tests/test_team.py"
+    ],
+    "in_top5": [
+     "tests/test_team.py"
+    ],
+    "linked": [
+     "tests/test_board.py"
+    ],
+    "link_hit": [],
+    "link_adds": []
+   },
+   "T013": {
+    "held_out": false,
+    "changed": [
+     "tests/test_compute_cluster.py"
+    ],
+    "in_top5": [],
+    "linked": [],
+    "link_hit": [],
+    "link_adds": []
+   },
+   "T020": {
+    "held_out": false,
+    "changed": [
+     "tests/test_handoffs.py",
+     "tests/test_prompts.py"
+    ],
+    "in_top5": [],
+    "linked": [
+     "tests/test_board.py",
+     "tests/test_fix_e.py"
+    ],
+    "link_hit": [],
+    "link_adds": []
+   },
+   "T041": {
+    "held_out": false,
+    "changed": [
+     "tests/test_compute_cluster.py"
+    ],
+    "in_top5": [
+     "tests/test_compute_cluster.py"
+    ],
+    "linked": [
+     "tests/test_board.py",
+     "tests/test_compute_cluster.py"
+    ],
+    "link_hit": [
+     "tests/test_compute_cluster.py"
+    ],
+    "link_adds": []
+   },
+   "T034": {
+    "held_out": false,
+    "changed": [
+     "tests/test_board_more.py"
+    ],
+    "in_top5": [
+     "tests/test_board_more.py"
+    ],
+    "linked": [
+     "tests/test_board.py",
+     "tests/test_rounds.py"
+    ],
+    "link_hit": [],
+    "link_adds": []
+   },
+   "T036": {
+    "held_out": false,
+    "changed": [
+     "tests/test_board_more.py"
+    ],
+    "in_top5": [],
+    "linked": [
+     "tests/test_board.py",
+     "tests/test_board_more.py"
+    ],
+    "link_hit": [
+     "tests/test_board_more.py"
+    ],
+    "link_adds": [
+     "tests/test_board_more.py"
+    ]
+   },
+   "T044": {
+    "held_out": false,
+    "changed": [
+     "tests/test_team.py"
+    ],
+    "in_top5": [],
+    "linked": [
+     "tests/test_agents.py",
+     "tests/test_rounds.py"
+    ],
+    "link_hit": [],
+    "link_adds": []
+   },
+   "T037": {
+    "held_out": false,
+    "changed": [
+     "tests/fake_agent.py",
+     "tests/test_board.py",
+     "tests/test_team.py"
+    ],
+    "in_top5": [],
+    "linked": [
+     "tests/test_board.py",
+     "tests/test_board_more.py"
+    ],
+    "link_hit": [
+     "tests/test_board.py"
+    ],
+    "link_adds": [
+     "tests/test_board.py"
+    ]
+   },
+   "T048": {
+    "held_out": false,
+    "changed": [
+     "tests/test_agents.py",
+     "tests/test_progress.py",
+     "tests/test_stream.py"
+    ],
+    "in_top5": [],
+    "linked": [
+     "tests/test_agents.py",
+     "tests/test_board.py"
+    ],
+    "link_hit": [
+     "tests/test_agents.py"
+    ],
+    "link_adds": [
+     "tests/test_agents.py"
+    ]
+   },
+   "T057": {
+    "held_out": false,
+    "changed": [
+     "tests/test_team.py"
+    ],
+    "in_top5": [],
+    "linked": [
+     "tests/test_agents.py",
+     "tests/test_board.py"
+    ],
+    "link_hit": [],
+    "link_adds": []
+   },
+   "T060": {
+    "held_out": false,
+    "changed": [
+     "tests/test_seed.py"
+    ],
+    "in_top5": [],
+    "linked": [
+     "tests/test_board.py",
+     "tests/test_fix_e.py",
+     "tests/test_rounds.py",
+     "tests/test_seed.py"
+    ],
+    "link_hit": [
+     "tests/test_seed.py"
+    ],
+    "link_adds": [
+     "tests/test_seed.py"
+    ]
+   },
+   "T058": {
+    "held_out": false,
+    "changed": [
+     "tests/test_agents.py"
+    ],
+    "in_top5": [
+     "tests/test_agents.py"
+    ],
+    "linked": [
+     "tests/test_agents.py",
+     "tests/test_board.py",
+     "tests/test_team.py"
+    ],
+    "link_hit": [
+     "tests/test_agents.py"
+    ],
+    "link_adds": []
+   },
+   "T063": {
+    "held_out": false,
+    "changed": [
+     "tests/test_stream.py"
+    ],
+    "in_top5": [
+     "tests/test_stream.py"
+    ],
+    "linked": [
+     "tests/test_board.py",
+     "tests/test_fix_e.py",
+     "tests/test_stream.py"
+    ],
+    "link_hit": [
+     "tests/test_stream.py"
+    ],
+    "link_adds": []
+   },
+   "T064": {
+    "held_out": false,
+    "changed": [
+     "tests/test_stream.py"
+    ],
+    "in_top5": [
+     "tests/test_stream.py"
+    ],
+    "linked": [
+     "tests/test_agents.py",
+     "tests/test_board.py",
+     "tests/test_stream.py",
+     "tests/test_team.py"
+    ],
+    "link_hit": [
+     "tests/test_stream.py"
+    ],
+    "link_adds": []
+   },
+   "T074": {
+    "held_out": true,
+    "changed": [
+     "tests/test_stream.py"
+    ],
+    "in_top5": [
+     "tests/test_stream.py"
+    ],
+    "linked": [
+     "tests/test_board.py",
+     "tests/test_stream.py",
+     "tests/test_team.py"
+    ],
+    "link_hit": [
+     "tests/test_stream.py"
+    ],
+    "link_adds": []
+   },
+   "T077": {
+    "held_out": true,
+    "changed": [
+     "tests/test_metrics.py"
+    ],
+    "in_top5": [
+     "tests/test_metrics.py"
+    ],
+    "linked": [
+     "tests/test_board.py",
+     "tests/test_metrics.py"
+    ],
+    "link_hit": [
+     "tests/test_metrics.py"
+    ],
+    "link_adds": []
+   },
+   "T078": {
+    "held_out": true,
+    "changed": [
+     "tests/test_metrics.py"
+    ],
+    "in_top5": [
+     "tests/test_metrics.py"
+    ],
+    "linked": [
+     "tests/test_board.py",
+     "tests/test_metrics.py",
+     "tests/test_stream.py"
+    ],
+    "link_hit": [
+     "tests/test_metrics.py"
+    ],
+    "link_adds": []
+   },
+   "T075": {
+    "held_out": true,
+    "changed": [
+     "tests/test_stream.py"
+    ],
+    "in_top5": [
+     "tests/test_stream.py"
+    ],
+    "linked": [
+     "tests/test_board.py",
+     "tests/test_stream.py",
+     "tests/test_team.py"
+    ],
+    "link_hit": [
+     "tests/test_stream.py"
+    ],
+    "link_adds": []
+   },
+   "T076": {
+    "held_out": true,
+    "changed": [
+     "tests/test_stream.py"
+    ],
+    "in_top5": [
+     "tests/test_stream.py"
+    ],
+    "linked": [
+     "tests/test_fix_e.py",
+     "tests/test_stream.py"
+    ],
+    "link_hit": [
+     "tests/test_stream.py"
+    ],
+    "link_adds": []
+   },
+   "T082": {
+    "held_out": true,
+    "changed": [
+     "tests/test_node_update.py"
+    ],
+    "in_top5": [
+     "tests/test_node_update.py"
+    ],
+    "linked": [
+     "tests/test_agents.py",
+     "tests/test_board.py",
+     "tests/test_fix_a.py",
+     "tests/test_node_update.py"
+    ],
+    "link_hit": [
+     "tests/test_node_update.py"
+    ],
+    "link_adds": []
+   },
+   "T087": {
+    "held_out": true,
+    "changed": [
+     "tests/test_codemap.py"
+    ],
+    "in_top5": [
+     "tests/test_codemap.py"
+    ],
+    "linked": [
+     "tests/test_agents.py",
+     "tests/test_board.py",
+     "tests/test_codemap.py"
+    ],
+    "link_hit": [
+     "tests/test_codemap.py"
+    ],
+    "link_adds": []
+   },
+   "T088": {
+    "held_out": true,
+    "changed": [
+     "tests/test_seed.py"
+    ],
+    "in_top5": [
+     "tests/test_seed.py"
+    ],
+    "linked": [
+     "tests/test_agents.py",
+     "tests/test_board.py",
+     "tests/test_fix_d.py",
+     "tests/test_seed.py"
+    ],
+    "link_hit": [
+     "tests/test_seed.py"
+    ],
+    "link_adds": []
+   },
+   "T089": {
+    "held_out": true,
+    "changed": [
+     "tests/test_seed.py"
+    ],
+    "in_top5": [],
+    "linked": [
+     "tests/test_board.py",
+     "tests/test_fix_d.py",
+     "tests/test_metrics.py",
+     "tests/test_rounds.py"
+    ],
+    "link_hit": [],
+    "link_adds": []
+   },
+   "T083": {
+    "held_out": true,
+    "changed": [
+     "tests/test_node_update.py"
+    ],
+    "in_top5": [
+     "tests/test_node_update.py"
+    ],
+    "linked": [
+     "tests/test_agents.py",
+     "tests/test_node_update.py",
+     "tests/test_team.py"
+    ],
+    "link_hit": [
+     "tests/test_node_update.py"
+    ],
+    "link_adds": []
+   },
+   "T085": {
+    "held_out": true,
+    "changed": [
+     "tests/test_node_update.py"
+    ],
+    "in_top5": [
+     "tests/test_node_update.py"
+    ],
+    "linked": [
+     "tests/test_agents.py",
+     "tests/test_board.py",
+     "tests/test_node_update.py"
+    ],
+    "link_hit": [
+     "tests/test_node_update.py"
+    ],
+    "link_adds": []
+   },
+   "T084": {
+    "held_out": true,
+    "changed": [
+     "tests/test_node_update.py"
+    ],
+    "in_top5": [
+     "tests/test_node_update.py"
+    ],
+    "linked": [
+     "tests/test_board.py",
+     "tests/test_fix_e.py",
+     "tests/test_team.py"
+    ],
+    "link_hit": [],
+    "link_adds": []
+   }
+  },
+  "held_out": {
+   "n": 12,
+   "top5": 11,
+   "link": 10,
+   "link_adds": 0
+  },
+  "all": {
+   "n": 37,
+   "top5": 20,
+   "link": 22,
+   "link_adds": 7,
+   "either": 27
+  }
+ }
+}

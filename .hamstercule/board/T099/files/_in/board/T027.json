@@ -1,0 +1,10 @@
+{
+ "id": "T027",
+ "title": "clean up the remote github repo, there are so many branches. allow for the merging +deletion of task branches once the tasks are completely done",
+ "body": "",
+ "kind": "do",
+ "check": null,
+ "deps": [],
+ "posted_by": "human",
+ "posted": 1796138320
+}

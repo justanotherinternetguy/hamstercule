@@ -1,0 +1,20 @@
+[
+  {
+    "title": "A class span makes 'hunk inside a named symbol' look like localization",
+    "sentence": "When scoring whether a seed or pack points at the changed code, count hits inside functions and methods only, not classes.",
+    "content": "seed.index gives `Node` the span 195-1618 of node.py and `Hub` most of hub.py, so 'inside a symbol the seed names' was 0.588 of held-out hunks. Counted over functions only, the first 3 named functions hold 0.216 (T099 files/out/stats.md).",
+    "pitfall": true
+  },
+  {
+    "title": "Claude agents batch 3-6 reads into one Bash call, so score pre-edit reads per segment and per call",
+    "sentence": "Split each Bash call into its sed/cat/head/grep/rg segments, and count a call as saved only if every segment is answered.",
+    "content": "In the saved logs (T057-T077) and T084, 71 read and search units sat in 34 pre-edit calls, and every saved log made its first edit after 6 calls. A pack answered 2 units and 0 whole calls at 6 KB. Per-unit shares overstate the calls a context change can save. T099 files/pack_eval.py has a parser (shlex with punctuation_chars, BRE-to-Python grep patterns).",
+    "pitfall": false
+  },
+  {
+    "title": "Only 5 saved Claude do-task logs with tool calls are on this machine",
+    "sentence": "Before planning a log-based measurement here, count the logs: only T057, T060, T061, T074 and T077 (in board/T075/files/corpus/) have tool calls.",
+    "content": "T038, T046 and T047's logs hold no tool calls. T080's 61-log corpus lives under /home/thinkies/NewGit/hamstercule-agents/*/.ham-node/logs/ on the hub owner's machine, with only its manifest here. Live agent_activity events keep just the last 6 calls per heartbeat, cut at about 100 characters.",
+    "pitfall": false
+  }
+]
