@@ -565,3 +565,4 @@
 {"t": 1796138969, "event": "checked", "task": "T028", "name": "tests", "ok": true, "seconds": 38.0}
 {"t": 1796138969, "event": "task_completed", "task": "T028", "by": "codex-laptop-7104f128", "commit": "692bcf7e63abd855cb9d688a15d42410930f939e"}
 {"t": 1796138987, "event": "compute_job", "job": "Jc0cf29316bef", "by": "codex-laptop-7104f128", "gpu": false, "heavy": false, "task": "T029.do"}
+{"t": 1796138996, "event": "compute_done", "job": "Jc0cf29316bef", "executor": "pve2-cpu", "exit": 128}
