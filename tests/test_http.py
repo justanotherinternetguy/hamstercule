@@ -67,6 +67,26 @@ class BadInput(unittest.TestCase):
         self.assertEqual(status, 303)
         self.assertEqual(headers["Set-Cookie"], f"ham_token={self.token}; HttpOnly; SameSite=Strict; Path=/")
 
+    def test_the_status_and_index_pages_ship_a_dark_theme_toggle_allowed_by_csp(self):
+        import base64
+        import hashlib
+        import re
+        from hamstercule import hubs
+        status, headers, body = self.call("GET", "/")
+        self.assertEqual(status, 200)
+        page = body.decode()
+        csp = headers["Content-Security-Policy"]
+        scripts = re.findall(r"<script>(.*?)</script>", page, re.S)
+        self.assertEqual(len(scripts), 1)
+        digest = base64.b64encode(hashlib.sha256(scripts[0].encode()).digest()).decode("ascii")
+        self.assertIn(f"script-src 'sha256-{digest}'", csp)
+        self.assertNotIn("script-src 'unsafe-inline'", csp)
+        for html_page in (page, hubs.index_html([], "box.example.ts.net")):
+            self.assertIn("id=theme-toggle", html_page)
+            self.assertIn(":root[data-theme=dark]", html_page)
+            self.assertIn("prefers-color-scheme:dark", html_page)
+            self.assertIn(f"<script>{scripts[0]}</script>", html_page)
+
 
 class Evaluator(unittest.TestCase):
     def test_a_timeout_ends_everything_the_evaluator_started(self):

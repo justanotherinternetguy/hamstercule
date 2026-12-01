@@ -5,6 +5,8 @@ reverse proxy with TLS) rather than on the open internet. Every API call needs a
 """
 from __future__ import annotations
 
+import base64
+import hashlib
 import html
 import json
 import os
@@ -42,10 +44,54 @@ exec "${{HAM_HOME:-$HOME/hamstercule}}/bin/ham" join {quoted} "$@"
 # The address /join.sh puts in the script it serves, in a shell line: nothing in it a shell would read as code.
 SAFE_BASE = re.compile(r"https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9_.~-]+)*/?")
 JOIN_PATH = re.compile(r"(/[A-Za-z0-9_.~-]+)*/join\.sh")      # at the root, or under the path a proxy serves it at
+# Theme variables, toggle button and small script shared by the hub's status page and the multi-run index page.
+# The script is allowed by its exact SHA-256 hash in Content-Security-Policy rather than 'unsafe-inline'.
+_DARK_VARS = (
+    "color-scheme:dark;--bg:#0d1117;--fg:#e6edf3;--muted:#8b949e;--surface:#161b22;"
+    "--surface-hover:#21262d;--border:#30363d;--rule:#21262d;--link:#58a6ff;--accent:#6a8cff;"
+    "--note-bg:#6a8cff24;--code-bg:#161b22;--busy:#3fb950;--idle:#d29922;--bad:#f85149"
+)
+THEME_CSS = (
+    ":root{color-scheme:light;--bg:#fff;--fg:#1f2328;--muted:#59636e;--surface:#f6f8fa;"
+    "--surface-hover:#eaeef2;--border:#d0d7de;--rule:#d8dee4;--link:#0969da;--accent:#4c6ef5;"
+    "--note-bg:#6a8cff1a;--code-bg:#f6f8fa;--busy:#1a7f37;--idle:#9a6700;--bad:#cf222e}"
+    f":root[data-theme=dark]{{{_DARK_VARS}}}"
+    f"@media (prefers-color-scheme:dark){{:root:not([data-theme=light]){{{_DARK_VARS}}}}}"
+    "html,body{background:var(--bg);color:var(--fg)}"
+    "a{color:var(--link)}"
+    "code{background:var(--code-bg);padding:.1em .3em;border-radius:4px}"
+    ".top{display:flex;align-items:center;justify-content:space-between;gap:1em;flex-wrap:wrap;margin-bottom:.6em}"
+    ".top h1{margin:0}"
+    ".theme-toggle{font:inherit;font-size:.85em;line-height:1.2;padding:.35em .75em;border-radius:6px;"
+    "border:1px solid var(--border);background:var(--surface);color:var(--fg);cursor:pointer}"
+    ".theme-toggle:hover{background:var(--surface-hover)}"
+    ".theme-toggle:focus-visible{outline:2px solid var(--link);outline-offset:2px}"
+)
+THEME_JS = (
+    '(function(){var k="ham_theme",r=document.documentElement,'
+    'mq=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)");'
+    'function get(){try{var v=localStorage.getItem(k);if(v==="dark"||v==="light")return v}catch(e){}return null}'
+    'function current(){var v=r.dataset.theme||get();return v==="dark"||v==="light"?v:(mq&&mq.matches?"dark":"light")}'
+    'function apply(v){if(v)r.dataset.theme=v;else delete r.dataset.theme}'
+    'function paint(){var b=document.getElementById("theme-toggle");if(!b)return;var d=current()==="dark";'
+    'b.textContent=d?"Light mode":"Dark mode";b.setAttribute("aria-pressed",d?"true":"false");'
+    'b.title=d?"Switch to light mode":"Switch to dark mode"}'
+    'apply(get());'
+    'document.addEventListener("DOMContentLoaded",function(){paint();var b=document.getElementById("theme-toggle");'
+    'if(b)b.addEventListener("click",function(){var n=current()==="dark"?"light":"dark";'
+    'try{localStorage.setItem(k,n)}catch(e){}apply(n);paint()})});'
+    'if(mq&&mq.addEventListener)mq.addEventListener("change",paint);'
+    'window.addEventListener("storage",function(e){if(e.key===k||e.key===null){apply(get());paint()}})})();'
+)
+THEME_SCRIPT = f"<script>{THEME_JS}</script>"
+THEME_SCRIPT_HASH = base64.b64encode(hashlib.sha256(THEME_JS.encode()).digest()).decode("ascii")
+THEME_TOGGLE = '<button type=button id=theme-toggle class=theme-toggle aria-pressed=false>Dark mode</button>'
+
 # Sent with every answer: no page here is framed, sniffed, or told where the browser came from (a ?token= link).
 SECURITY_HEADERS = (("X-Content-Type-Options", "nosniff"), ("X-Frame-Options", "DENY"),
                     ("Referrer-Policy", "no-referrer"),
-                    ("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; "
+                    ("Content-Security-Policy", f"default-src 'none'; style-src 'unsafe-inline'; "
+                                                f"script-src 'sha256-{THEME_SCRIPT_HASH}'; "
                                                 "frame-ancestors 'none'; base-uri 'none'; form-action 'none'"))
 
 MAX_BODY = 1_000_000
@@ -190,18 +236,22 @@ def status_html(hub) -> str:
     champ = s["champion"] or {}
     members = [{"name": n, **m, "roles": ", ".join(m["roles"])} for n, m in s["members"].items()]
     parts = [
-        "<!doctype html><meta charset=utf-8><meta http-equiv=refresh content=10>",
+        "<!doctype html><meta charset=utf-8><meta name=color-scheme content='light dark'>"
+        "<meta http-equiv=refresh content=10>",
         f"<title>{esc(s['name'])}: round {s['round']}</title>",
-        "<style>body{font:14px/1.45 system-ui,sans-serif;max-width:1000px;margin:2em auto;padding:0 1em}"
-        "table{border-collapse:collapse;margin:.5em 0 1.5em;width:100%}td,th{border-bottom:1px solid #8884;"
-        "padding:.25em .6em;text-align:left;vertical-align:top}h2{font-size:1.05em;margin-top:1.6em}"
+        f"<style>{THEME_CSS}body{{font:14px/1.45 system-ui,sans-serif;max-width:1000px;margin:2em auto;padding:0 1em}}"
+        "table{border-collapse:collapse;margin:.5em 0 1.5em;width:100%}td,th{border-bottom:1px solid var(--rule);"
+        "padding:.25em .6em;text-align:left;vertical-align:top}th{color:var(--muted);font-weight:600}"
+        "h2{font-size:1.05em;margin-top:1.6em}"
         ".agents{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:.8em}"
-        ".agent{border:1px solid #8886;border-radius:6px;padding:.6em .8em}.agent h3{margin:0 0 .3em;font-size:1em}"
-        ".dim{opacity:.65;font-size:.9em}.note{margin:.3em 0;padding:.3em .5em;border-left:3px solid #6a8cff;"
-        "background:#6a8cff14}.calls{margin:.3em 0;padding-left:1.2em;font:12px/1.4 ui-monospace,monospace}"
-        ".busy{color:#1a7f37;font-weight:600}.idle{color:#9a6700;font-weight:600}.bad{color:#cf222e}"
-        ".feed td:first-child{white-space:nowrap;opacity:.65}</style>",
-        f"<h1>{esc(s['name'])}</h1>",
+        ".agent{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:.6em .8em}"
+        ".agent h3{margin:0 0 .3em;font-size:1em}"
+        ".dim{color:var(--muted);font-size:.9em}.note{margin:.3em 0;padding:.3em .5em;border-left:3px solid var(--accent);"
+        "background:var(--note-bg)}.calls{margin:.3em 0;padding-left:1.2em;font:12px/1.4 ui-monospace,monospace}"
+        ".busy{color:var(--busy);font-weight:600}.idle{color:var(--idle);font-weight:600}.bad{color:var(--bad)}"
+        ".feed td:first-child{white-space:nowrap;color:var(--muted)}</style>",
+        THEME_SCRIPT,
+        f"<header class=top><h1>{esc(s['name'])}</h1>{THEME_TOGGLE}</header>",
         f"<p><b>{esc(s['status'])}</b>, round {s['round']} of {s['budget']['rounds']}, phase {esc(s['phase'])}, "
         f"{s['calls']} of {s['budget']['calls']} agent calls. {esc(s['note'])}</p>",
         f"<p>Champion: <b>{esc(champ.get('score'))}</b> from {esc(champ.get('source'))}"
@@ -412,8 +462,12 @@ def make_handler(hub):
             if member and login and (hub.login_of(member) or "").lower() not in ("", login.lower()):  # carried to another person
                 member = None
             if not (hub.cfg("public_status") or member or hub.admits(login)[0]):
-                return self.reply(401, "<!doctype html><title>Hamstercule</title><p>This page is for members of "
-                                       "the run. Open it once as <code>…/?token=YOUR_TOKEN</code>.</p>",
+                return self.reply(401, "<!doctype html><meta charset=utf-8><meta name=color-scheme content='light dark'>"
+                                       f"<title>Hamstercule</title><style>{THEME_CSS}body{{font:14px/1.45 system-ui,"
+                                       f"sans-serif;max-width:1000px;margin:2em auto;padding:0 1em}}</style>"
+                                       f"{THEME_SCRIPT}<header class=top><h1>Hamstercule</h1>{THEME_TOGGLE}</header>"
+                                       "<p>This page is for members of the run. Open it once as "
+                                       "<code>…/?token=YOUR_TOKEN</code>.</p>",
                                   "text/html; charset=utf-8")
             if given and member and TOKEN_SHAPE.fullmatch(given):
                 here = "/" + url.path.lstrip("/\\")   # never //host or /\host: a browser goes to another site

@@ -282,9 +282,15 @@ def index_html(items, host=None) -> str:
     body = ("<table><tr><th>Run</th><th>Rounds</th><th>Agents</th><th>Board</th><th>Plan</th>"
             "<th>Executors online</th><th>GitHub</th></tr>"
             + "".join(rows) + "</table>") if rows else "<p>No runs here yet: <code>ham hub new &lt;repo&gt;</code>.</p>"
-    return ("<!doctype html><meta charset=utf-8><title>Hamstercule</title><style>body{font:15px system-ui;margin:2em}"
-            "td,th{padding:.3em .8em;text-align:left;border-bottom:1px solid #ddd}code{font-size:12px}</style>"
-            f"<h1>Hamstercule{' on ' + html.escape(host) if host else ''}</h1>{body}"
+    from .httpd import THEME_CSS, THEME_SCRIPT, THEME_TOGGLE
+    return ("<!doctype html><meta charset=utf-8><meta name=color-scheme content='light dark'>"
+            f"<title>Hamstercule</title><style>{THEME_CSS}body{{font:15px/1.45 system-ui,sans-serif;"
+            "max-width:1000px;margin:2em auto;padding:0 1em}table{border-collapse:collapse;margin:.5em 0 1.5em;"
+            "width:100%}td,th{padding:.3em .8em;text-align:left;border-bottom:1px solid var(--rule)}"
+            "th{color:var(--muted);font-weight:600}code{font-size:12px}</style>"
+            f"{THEME_SCRIPT}"
+            f"<header class=top><h1>Hamstercule{' on ' + html.escape(host) if host else ''}</h1>"
+            f"{THEME_TOGGLE}</header>{body}"
             "<p>To take part in a run, ask its owner for an invite: it shares this machine with you on Tailscale and "
             "comes with the one line to paste.</p>")
 
