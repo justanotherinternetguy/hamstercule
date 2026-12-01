@@ -1,0 +1,26 @@
+{
+ "id": "K141",
+ "kind": "paper",
+ "title": "Improving Code Localization with Repository Memory (RepoMem, Wang et al., arXiv:2510.01003)",
+ "summary": "Read method, Table 1 and per-repo Table 2. BM25 over past commit messages plus LLM summaries of hot files, added to LocAgent: file Acc@5 71.6 -> 76.5 on SWE-bench Verified, using 7,000 prior commits. Gains go with rich history; repos under 10K commits get worse ('sparse history can be more distracting'). Bears on pack-select (T126): this repo has 221 non-merge commits, so history signals at function level are sparse; the T126 pilot found no robust gain from co-change or churn.",
+ "tags": [],
+ "links": [
+  "https://arxiv.org/html/2510.01003v1"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796166497,
+ "status": "open",
+ "chars": 0,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": null,
+  "commit": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf"
+ },
+ "attachments": []
+}

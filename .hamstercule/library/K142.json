@@ -1,0 +1,26 @@
+{
+ "id": "K142",
+ "kind": "paper",
+ "title": "Mining Version Histories to Guide Software Changes (ROSE, Zimmermann et al., ICSE 2004)",
+ "summary": "Read evaluation 6.2-6.8. Function-level association rules from CVS history of 8 projects (10,761 transactions): given one changed entity, recall 0.15, precision 0.26, top-3 holds a correct location 64%; file level raises recall to 0.26 because 'most functions are rarely changed'. Bears on pack-select (T126): function co-change needs long histories; in the T126 pilot, ROSE-style rules on 221 commits did not beat the pack's BM25 order.",
+ "tags": [],
+ "links": [
+  "https://www.st.uni-trier.de/diehl/pubs/icse04.pdf"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796166497,
+ "status": "open",
+ "chars": 0,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": null,
+  "commit": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf"
+ },
+ "attachments": []
+}
