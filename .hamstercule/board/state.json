@@ -392,12 +392,12 @@
    "not_before": 1796131318
   },
   "T020.do": {
-   "state": "leased",
+   "state": "open",
    "attempt": 1,
    "try": 1,
    "for": 1,
    "item": "T020",
-   "node": "claude-laptop-3dcff640",
+   "node": null,
    "lease": "2b168b90",
    "until": 1796135184,
    "expiries": 0,
@@ -405,7 +405,7 @@
    "sub": null,
    "opened": 1796129784,
    "errors": [],
-   "last_node": null,
+   "last_node": "claude-laptop-3dcff640",
    "role": "worker",
    "cap": "build",
    "judges": [],
@@ -422,7 +422,9 @@
     "K010",
     "K011"
    ],
-   "self_check": false
+   "self_check": false,
+   "expired_in_a_row": 1,
+   "not_before": 1796131378
   },
   "T021.do": {
    "state": "open",
