@@ -1,0 +1,26 @@
+{
+ "id": "K100",
+ "kind": "paper",
+ "title": "A Connection Between Covariate Adjustment and Stratified Randomization in Randomized Clinical Trials (Zhang, 2024)",
+ "summary": "Read in full by a T097 subagent (proofs skimmed). Stratifying on a factor and optimally adjusting for it afterwards are asymptotically equivalent; after stratifying, adjusting again for the same factor adds nothing; simulations at n=200. For live-ab: use the difficulty label as an analysis stratum rather than regression at n=12-24; no guidance at that n.",
+ "tags": [],
+ "links": [
+  "https://arxiv.org/abs/2401.11352v3"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796155987,
+ "status": "open",
+ "chars": 0,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": null,
+  "commit": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064"
+ },
+ "attachments": []
+}

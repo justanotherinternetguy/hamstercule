@@ -1,0 +1,26 @@
+{
+ "id": "K101",
+ "kind": "paper",
+ "title": "Improving the Sensitivity of Online Controlled Experiments by Utilizing Pre-Experiment Data (CUPED; Deng, Xu, Kohavi, Walker, WSDM 2013)",
+ "summary": "Read in full by a T097 subagent. Variance reduction by a pre-experiment covariate; warns never to use a covariate the treatment can affect (an example flips an effect's sign). For live-ab: landed diff lines track first edit (rho +0.69) but are post-treatment and missing for sent-back tasks, so they must not adjust the A/B; difficulty (pre-treatment) can.",
+ "tags": [],
+ "links": [
+  "https://www.exp-platform.com/Documents/2013-02-CUPED-ImprovingSensitivityOfControlledExperiments.pdf"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796155987,
+ "status": "open",
+ "chars": 0,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": null,
+  "commit": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064"
+ },
+ "attachments": []
+}
