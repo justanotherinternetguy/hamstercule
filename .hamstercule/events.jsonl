@@ -832,3 +832,4 @@
 {"t": 1796142231, "event": "agent_activity", "task": "T046.do", "node": "claude-laptop-3dcff640", "calls": 1, "recent": ["Bash: cat > .hamstercule/board/T046/files/shots.sh <<'EOF' #!/bin/sh # Screenshots need a headless …"]}
 {"t": 1796142251, "event": "compute_done", "job": "J049c6658483f", "executor": "pve2-cpu", "exit": 0}
 {"t": 1796142259, "event": "compute_job", "job": "J37caa908fa7c", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": true, "task": "T046.do"}
+{"t": 1796142272, "event": "compute_done", "job": "J37caa908fa7c", "executor": "pve2-cpu", "exit": 0}
