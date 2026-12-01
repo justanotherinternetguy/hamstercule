@@ -205,8 +205,14 @@ class Cluster(unittest.TestCase):
         self.assertEqual((status["executors"]["pve1-gpu"]["slots"],
                           status["executors"]["pve1-gpu"]["slots_used"]), (2, 2))
         said = io.StringIO()
+        def http(method, path):
+            self.assertEqual(method, "GET")
+            if path == "/v1/compute/status":
+                return status
+            self.assertTrue(path.startswith("/v1/compute/jobs/"), path)
+            return broker.get(path.rsplit("/", 1)[1])
         with patch("hamstercule.node.find_node"), patch("hamstercule.node.Node") as node, contextlib.redirect_stdout(said):
-            node.return_value.http.return_value = status
+            node.return_value.http.side_effect = http
             self.assertEqual(cli.cmd_compute(SimpleNamespace(C=None, action="status")), 0)
         self.assertIn("slots: 2/2 used", said.getvalue())
         for job in jobs:
