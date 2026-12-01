@@ -1,0 +1,20 @@
+{
+ "id": "T108.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T108/report.md"
+ },
+ "ctx": {
+  "item": "T108",
+  "part": "do",
+  "kind": "do",
+  "title": "Render hub `ham status` member code through Hub.code_view without logging node_stale events and print stale_why",
+  "difficulty": "easy",
+  "loop": {
+   "n": 3,
+   "track": "node-fixes",
+   "stage": "build"
+  }
+ }
+}
