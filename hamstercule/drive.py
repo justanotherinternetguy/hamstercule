@@ -460,6 +460,10 @@ def probe_sandbox(fresh=False) -> Probe:
                 got = Probe(name, drop)
                 break
             first = first or (p.stderr.strip().splitlines() or [f"exit {p.returncode}"])[-1][:300]
+        if not got and "uid map" in first and Path("/proc/sys/kernel/apparmor_restrict_unprivileged_userns") \
+                .exists() and Path("/proc/sys/kernel/apparmor_restrict_unprivileged_userns").read_text().strip() == "1":
+            first += (" (AppArmor allows no user namespaces here, as on Ubuntu 24.04: an AppArmor profile for "
+                      "/usr/bin/bwrap with `userns,` in it lets bubblewrap make them; see deploy/README.md)")
         got = got or Probe(error=f"bubblewrap is installed but cannot make a sandbox here: {first}")
     _probed[:] = [got]
     return got

@@ -212,7 +212,7 @@ def cmd_adopt(args):
     for k, v in found["dropped"].items():
         say(f"  not a check: `{v['cmd']}`: it {v['reason']}")
     if not found["kept"]:
-        say("  no automated check: every change goes to a reviewer (add one later with --check NAME=COMMAND in a fresh "
+        say("  no automated check: a change lands once it merges (add one later with --check NAME=COMMAND in a fresh "
             "adoption, or in .hamstercule/config.toml followed by `ham freeze`)")
     if found["links"]:
         say(f"  linked into every task: {', '.join(found['links'])}")

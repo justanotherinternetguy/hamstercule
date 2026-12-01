@@ -267,8 +267,8 @@ def adopt(root, name=None, trust=False, extra_checks=None, links=None, out=print
     probe = drive.probe_sandbox()
     sandbox = bool(probe.level) and not trust
     if not probe.level and not trust:
-        out(f"no sandbox for checks here ({probe.error}), so the hub runs none, and every change goes to a "
-            "reviewer instead. Install bubblewrap and run `ham adopt` in a fresh clone, or pass --trust-checks to "
+        out(f"no sandbox for checks here ({probe.error}), so the hub runs none, and a change lands once it "
+            "merges. Install bubblewrap and run `ham adopt` in a fresh clone, or pass --trust-checks to "
             "run them unsandboxed")
     wrap = (wrap_for(root, found["links"], checks) if sandbox else TRUSTING if trust else "")
     kept, dropped = {}, {}
@@ -304,7 +304,7 @@ def adopt(root, name=None, trust=False, extra_checks=None, links=None, out=print
     lines = [f"- Check `{k}` (`{v}`): passed when the run was set up; the hub runs it on every change." for k, v in kept.items()]
     lines += [f"- `{v['cmd']}` was not made a check: it {v['reason']}." for v in dropped.values()]
     if not kept:
-        lines.append("- No automated check: every change goes to a reviewer, who checks it by hand.")
+        lines.append("- No automated check yet: a change lands once it merges cleanly.")
     ws.p("problem.md").write_text(PROBLEM.format(
         name=found["name"], summary=found["summary"] or "(The project's README says nothing a script could quote: "
                                                         "the intake agent's overview describes it.)",

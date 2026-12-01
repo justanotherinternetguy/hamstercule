@@ -30,6 +30,25 @@ and their members. Without a token, `ham hub invite` still makes the code and th
 machine by hand in the admin console; `ham hub remove` still shuts the person out of the run, and says to revoke
 the share by hand.
 
+On Ubuntu 24.04 and later, AppArmor stops bubblewrap from making a sandbox (`bwrap: setting up uid map: Permission
+denied`), so the hub would run no check. A profile for bubblewrap allows it, and nothing else:
+
+```sh
+sudo tee /etc/apparmor.d/bwrap <<'EOF'
+abi <abi/4.0>,
+include <tunables/global>
+profile bwrap /usr/bin/bwrap flags=(unconfined) {
+  userns,
+  include if exists <local/bwrap>
+}
+EOF
+sudo apparmor_parser -r /etc/apparmor.d/bwrap
+```
+
+Checks see the system's own directories and no home directory, so what they import (for a Python project,
+its packages) has to be installed outside `/home`: a virtual environment in `/opt`, put first in the `PATH` of the
+run's `.env` file (step 2), will do.
+
 Setup also prints an access rule to add, so that the people you share the machine with reach the hubs' port and
 nothing else on it (by default a share lets them try any port, SSH included).
 
