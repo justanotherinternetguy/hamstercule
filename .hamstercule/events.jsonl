@@ -2947,3 +2947,5 @@
 {"t": 1796168037, "event": "leased", "task": "T139.do", "node": "claude-laptop-3dcff640"}
 {"t": 1796168056, "event": "node_stale", "node": "claude-laptop-3dcff640", "commit": "58b005ddc639bea1d8f48d1e32258036b173b306", "offer": "8cccd0800ada529794da99d7771354d9ea796670", "why": "running 58b005ddc6, hub runs 8cccd0800a"}
 {"t": 1796168056, "event": "node_stale", "node": "CrippledJevil-fe6bf337", "commit": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064", "offer": "8cccd0800ada529794da99d7771354d9ea796670", "why": "running 53bc0b3c6c, hub runs 8cccd0800a"}
+{"t": 1796168063, "event": "node_stale", "node": "Pommedeterre08314-dc730941", "commit": null, "offer": "8cccd0800ada529794da99d7771354d9ea796670", "why": "no code commit reported (pre-update node)"}
+{"t": 1796168063, "event": "node_stale", "node": "CrippledJevil-59c78958", "commit": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf", "offer": "8cccd0800ada529794da99d7771354d9ea796670", "why": "running 1667ea0ab5, hub runs 8cccd0800a"}
