@@ -1827,3 +1827,6 @@
 {"t": 1796154823, "event": "task_completed", "task": "T091", "by": "claude-laptop-3dcff640"}
 {"t": 1796154823, "event": "lesson", "id": "K089", "what": "lesson", "title": "An end-to-end self-update test fits in one compute job from two git-archive tarballs", "summary": "To test node self-update live, ship `git archive` tarballs of the needed commits in files/in/, rebuild a repo in the job, and drive hub + `ham agent` processes with timestamped logs (see T091 files/rolling.py).", "node": "claude-laptop-3dcff640"}
 {"t": 1796154823, "event": "lesson", "id": "K090", "what": "lesson", "title": "Sibling ham agent processes wait on each other's tasks even when HEAD is already moved", "summary": "When measuring rolling-upgrade latency, expect the second node on a shared code clone to idle until its sibling's current task ends: Node.move asks for the exclusive Active lock before a restart that needs no move.", "node": "claude-laptop-3dcff640"}
+{"t": 1796154823, "event": "task_posted", "task": "T094", "by": "hub", "approved": true}
+{"t": 1796154823, "event": "task_open", "task": "T094.do", "cap": "plan"}
+{"t": 1796154823, "event": "leased", "task": "T094.do", "node": "agy-laptop-d7271a4f"}
