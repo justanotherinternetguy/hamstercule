@@ -531,3 +531,5 @@
 {"t": 1796138749, "event": "leased", "task": "T020.do", "node": "agy-laptop-d7271a4f"}
 {"t": 1796138749, "event": "leased", "task": "T026.do", "node": "codex-laptop-7104f128"}
 {"t": 1796138787, "event": "progress", "node": "codex-laptop-7104f128", "owner": "justanotherinternetguy@github", "task": "T026.do", "role": "worker", "title": "remove off, round 1 of 6, phase survey, 0 of 150 agent calls. Champion: from ; baseline . Ledger: 0 verified entries. from dashboard", "text": "Reapplied the prior dashboard change while preserving the new hub-code status line from T017.", "milestone": true}
+{"t": 1796138793, "event": "compute_job", "job": "J80cbec2bcd61", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": true, "task": "T013.do"}
+{"t": 1796138793, "event": "compute_job", "job": "J6123219cc5e3", "by": "claude-laptop-3dcff640", "gpu": true, "heavy": false, "task": "T013.do"}
