@@ -121,13 +121,19 @@
    "maintainer": false,
    "remote": null,
    "owner": "drewshulman63@gmail.com",
-   "qualified": false,
+   "qualified": true,
    "uuid": "8d23b86b-e7a9-4e5c-bef3-7886ac09d4a5",
    "label": "CrippledJevil",
    "joined": 1796140944,
    "login": "drewshulman63@gmail.com",
    "verified": true,
-   "person": "drewshulman63"
+   "person": "drewshulman63",
+   "agent": "claude",
+   "family": "claude",
+   "hardware": {
+    "cpus": 16,
+    "gpus": []
+   }
   }
  },
  "serves_code": true,
