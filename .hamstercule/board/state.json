@@ -215,6 +215,14 @@
    "done": 1796128755,
    "by": "claude-laptop-3dcff640",
    "made": []
+  },
+  "T017": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "d4f044fee8b82417",
+   "auto": true
   }
  },
  "blocked": "",
@@ -278,6 +286,39 @@
    ],
    "code": true,
    "minutes": 90,
+   "lessons": [
+    "K010",
+    "K011"
+   ],
+   "self_check": false
+  },
+  "T017.do": {
+   "state": "leased",
+   "attempt": 1,
+   "try": 1,
+   "for": 1,
+   "item": "T017",
+   "node": "agy-laptop-d7271a4f",
+   "lease": "cd591285",
+   "until": 1796134713,
+   "expiries": 0,
+   "base": "e9175342143a120e8e9499939bfed6420be44f29",
+   "sub": null,
+   "opened": 1796129313,
+   "errors": [],
+   "last_node": null,
+   "role": "worker",
+   "cap": "build",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T017/report.md",
+    ".hamstercule/board/T017/lessons.json"
+   ],
+   "prefixes": [
+    ".hamstercule/board/T017/files/"
+   ],
+   "code": true,
+   "minutes": 45,
    "lessons": [
     "K010",
     "K011"
