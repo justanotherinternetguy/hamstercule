@@ -1,0 +1,9 @@
+{"metrics": {"A_logs_kinds_sum_ok": 61, "A_logs": 61, "A_sha_identical": 61,
+  "A_calls_claude": 886, "A_calls_codex": 352, "A_calls_agy": 606, "A_census_gap_max_pct": 0.0,
+  "A_unknown_share_claude": 0.182, "A_unknown_share_codex": 0.023, "A_unknown_share_agy": 0.036,
+  "A_audit_codebook_claude": 1.0, "A_audit_codebook_codex": 1.0, "A_audit_codebook_agy": 1.0,
+  "A_audit_actual_claude": 0.70, "A_audit_actual_codex": 0.933, "A_audit_actual_agy": 0.967,
+  "B_T017_replay_shipped_diff_ms": 35645, "B_T046_replay_shipped_diff_ms": 113303,
+  "B_T017_rooted_diff_ms": -485, "B_T046_rooted_diff_ms": -115,
+  "C_measured_runs_after_landing": 0, "C_share_with_ended_measure": 0.0,
+  "claude_do_logs_without_first_edit": 7}, "passed": false}

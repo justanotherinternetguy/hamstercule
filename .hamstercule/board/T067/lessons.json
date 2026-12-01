@@ -1,0 +1,12 @@
+[{"title": "stream replay has no root, so Claude's absolute-path edits are not project edits",
+  "sentence": "When timing a first edit from a saved Claude log, give the task's worktree root (as node.py does with Activity(ws.root)); `python3 -m hamstercule.stream replay` passes none.",
+  "content": "Activity.project_edit skips absolute paths when root is None, and Claude's Write/Edit always use absolute paths. In T067, replay put T017's first edit 35.6 s late and T046's 113 s late; with the root the gaps were -0.49 s and -0.12 s.",
+  "pitfall": true},
+ {"title": "compute-out/ in a worktree holds tracked files",
+  "sentence": "Do not rm -rf compute-out/ after a job; delete only compute-out/<your job id>.",
+  "content": "The repository tracks compute-out/J0aa738d7a21d/probe.log and compute-out/Jf63de1400ddb/probe.log. Removing the whole folder changes project files, which a test task must not do (I restored them with git checkout).",
+  "pitfall": true},
+ {"title": "Worker nodes ran T045 code, so no run after the measure builds had a measure",
+  "sentence": "Before a test that needs live node telemetry, check the node processes' PYTHONPATH checkout (/proc/<pid>/environ) and its git log.",
+  "content": "On 2026-12-01 all three worker nodes ran /home/thinkies/NewGit/hamstercule at 9e96d04 (T045), which has no measure code, so T067's part C had 0 measured runs. This gives K047 another case: worker nodes do not take landed code until restarted.",
+  "amends": "K047", "pitfall": false}]

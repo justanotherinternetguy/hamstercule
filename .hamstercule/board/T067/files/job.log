@@ -1,0 +1,78 @@
+== host pve2-cpu  commit n/a  python Python 3.12.3
+== classifier version: 1
+== replay lines: 61
+== sha256: 61/61 identical to T051's manifest; differing: []
+== replay: 61 lines, 0 errors; kinds != calls on 0 logs []
+== measure consistency failures: 39
+    {'program': 'codex', 'log': 'T004.do.1.2.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'codex', 'log': 'T004.do.1.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'codex', 'log': 'T004.do.2.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'codex', 'log': 'T005.do.1.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'codex', 'log': 'T006.do.1.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'codex', 'log': 'T011.do.1.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'codex', 'log': 'T012.do.1.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'codex', 'log': 'T013.do.1.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'codex', 'log': 'T018.do.1.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'codex', 'log': 'T019.do.1.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'codex', 'log': 'T021.do.2.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'codex', 'log': 'T022.do.1.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'codex', 'log': 'T023.do.1.2.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'codex', 'log': 'T023.do.1.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'codex', 'log': 'T025.do.1.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'codex', 'log': 'T026.do.2.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'codex', 'log': 'T027.do.1.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'codex', 'log': 'T028.do.1.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'codex', 'log': 'T029.do.1.2.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'codex', 'log': 'T029.do.1.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'codex', 'log': 'T029.do.2.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'codex', 'log': 'T031.do.1.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'codex', 'log': 'T034.do.1.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'codex', 'log': 'T034.do.2.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'codex', 'log': 'T044.do.1.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'codex', 'log': 'T049.do.1.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'agy', 'log': 'T003.do.1.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'agy', 'log': 'T007.do.1.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'agy', 'log': 'T009.do.1.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'agy', 'log': 'T015.do.1.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'agy', 'log': 'T017.do.1.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'agy', 'log': 'T020.do.2.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'agy', 'log': 'T021.do.1.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'agy', 'log': 'T024.do.1.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'agy', 'log': 'T026.do.1.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'agy', 'log': 'T035.do.1.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'agy', 'log': 'T042.do.1.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'agy', 'log': 'T043.do.1.json', 'problems': ['elapsed_ms=None']}
+    {'program': 'agy', 'log': 'T048.do.2.json', 'problems': ['elapsed_ms=None']}
+== per program (replay vs T051 census)
+  claude: logs 22 calls 886 (T051 886, gap +0.0%), unknown 18.2% (T051 research 25%), mixed 29.8%, kinds {'read': 172, 'search': 160, 'edit': 98, 'run': 18, 'other': 13, 'unknown': 161, 'mixed': 264}
+     unknown by rule: [('shell.inline-script', 103), ('shell.substitution', 28), ('shell.control-flow', 19), ('shell.unrecognised:ssh', 6), ('shell.too-long', 5)]
+  codex: logs 26 calls 352 (T051 352, gap +0.0%), unknown 2.3% (T051 research 8%), mixed 38.1%, kinds {'read': 69, 'search': 22, 'edit': 60, 'run': 23, 'other': 36, 'unknown': 8, 'mixed': 134}
+     unknown by rule: [('shell.inline-script', 6), ('shell.substitution', 2)]
+  agy: logs 13 calls 606 (T051 606, gap +0.0%), unknown 3.6% (T051 research 4%), mixed 2.3%, kinds {'read': 321, 'search': 118, 'edit': 106, 'run': 5, 'other': 20, 'unknown': 22, 'mixed': 14}
+     unknown by rule: [('shell.parse-error', 16), ('shell.substitution', 3), ('shell.control-flow', 3)]
+== logs whose replayed calls differ from T051's count
+== audit pool claude: 886 calls, 758 shell; sampled 30 (28 shell)
+== audit pool codex: 352 calls, 291 shell; sampled 30 (27 shell)
+== audit pool agy: 606 calls, 210 shell; sampled 30 (16 shell)
+== capture replay traces differing from the blueprint replay: []
+== (B) first edit, claude
+  T017.do.1.json: replay (no root) attempt 427551 (+35645 ms), success 427769; with root /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T017.do: attempt 391421 (-485 ms), success 393261, first edit call {'ordinal': 23, 'line': 'Write: hamstercule/selfupdate.py', 'rule': 'claude.Write'}
+  T046.do.1.2.json: replay (no root) attempt 227604 (+113303 ms), success 227873; with root /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T046.do: attempt 114186 (-115 ms), success 114436, first edit call {'ordinal': 13, 'line': 'Edit: hamstercule/httpd.py', 'rule': 'claude.Edit'}
+== logs without a first edit attempt: replay as shipped 52/61, with root 52/61
+== hand audit (labels in audit_labels.json)
+  claude: codebook 30/30 (100%), actual 21/30 (70%), classifier named a wrong kind 0/30; disagreements on actual: ['claude-08: classifier unknown, hand read', 'claude-13: classifier unknown, hand mixed', 'claude-15: classifier unknown, hand edit', 'claude-17: classifier unknown, hand read', 'claude-19: classifier unknown, hand read', 'claude-22: classifier unknown, hand edit', 'claude-26: classifier unknown, hand edit', 'claude-27: classifier unknown, hand mixed', 'claude-29: classifier unknown, hand mixed']
+  codex: codebook 30/30 (100%), actual 28/30 (93%), classifier named a wrong kind 0/30; disagreements on actual: ['codex-18: classifier unknown, hand mixed', 'codex-19: classifier unknown, hand edit']
+  agy: codebook 30/30 (100%), actual 29/30 (97%), classifier named a wrong kind 0/30; disagreements on actual: ['agy-03: classifier unknown, hand mixed']
+== landed ham metrics, Agents block:
+Agents told: of a change landed on their files 10, of another agent changing their files 7, of two waiting changes that conflict 0, changes outside their declared scope 12.
+1 check(s) flagged as wrong by the agent doing the task.
+Proposals: 3 replaced by a later one, 0 not added as duplicates; 0 deferral(s). Scouts: 0 after completed work, 0 on the timer.
+Rounds: 0 attempts, 0 accepted, 0 became champion. Verifiers disagreed on 0 of 0 drafts (n/a).
+Spread: 0 method families in all; 0 attempt(s) repeated an earlier approach (n/a). 0 attempt(s) started away from the champion; 0 of 0 champions came that way (n/a).
+Ledger: 0 entries (none), 0 superseded, 0 verified as a self-check (n/a).
+  justanotherinternetguy@github: messages 7, tasks handed in 62
+  wintersnowman140@gmail.com: tasks handed in 4
+Agents (per run, measured on the node):
+  no measured runs yet
+  Without measures (older nodes, not put down to a program): 58 task(s), 2171 call(s).
+== done

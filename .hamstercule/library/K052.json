@@ -1,0 +1,31 @@
+{
+ "id": "K052",
+ "kind": "lesson",
+ "title": "compute-out/ in a worktree holds tracked files",
+ "summary": "Do not rm -rf compute-out/ after a job; delete only compute-out/<your job id>.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T067.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796148277,
+ "status": "open",
+ "chars": 214,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T067.do",
+  "commit": "a92090f69f86f54233f91559bb54aa3c0df06d3f"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

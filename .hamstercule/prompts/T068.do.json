@@ -1,0 +1,19 @@
+{
+ "id": "T068.do",
+ "role": "analyst",
+ "attempt": 1,
+ "outputs": {
+  "feedback": ".hamstercule/board/T068/feedback.json"
+ },
+ "ctx": {
+  "item": "T068",
+  "part": "do",
+  "kind": "feedback",
+  "title": "Loop 1 feedback",
+  "loop": {
+   "n": 1,
+   "track": null,
+   "stage": "feedback"
+  }
+ }
+}

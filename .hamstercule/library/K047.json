@@ -2,12 +2,12 @@
  "id": "K047",
  "kind": "lesson",
  "title": "Worker nodes do not auto-update on landing, so AGENTS.md changes require node restart",
- "summary": "Before collecting live post-landing AGENTS.md A/B telemetry, verify worker nodes have updated/restarted onto the landed hamstercule commit.",
+ "summary": "Before a test that needs live node telemetry, check the node processes' PYTHONPATH checkout (/proc/<pid>/environ) and its git log.",
  "tags": [],
  "links": [
   "T062.do"
  ],
- "by": "agy-laptop-d7271a4f",
+ "by": "claude-laptop-3dcff640",
  "owner": "justanotherinternetguy@github",
  "t": 1796146779,
  "status": "open",
@@ -15,15 +15,33 @@
  "supersedes": [],
  "trust": "provisional",
  "origin": {
-  "node": "agy-laptop-d7271a4f",
+  "node": "claude-laptop-3dcff640",
   "owner": "justanotherinternetguy@github",
-  "agent": "agy",
-  "family": "gemini",
-  "task": "T062.do",
-  "commit": "c6163bd32cd237c449a2886aa42dffe98345d251"
+  "agent": "claude",
+  "family": "claude",
+  "task": "T067.do",
+  "commit": "a92090f69f86f54233f91559bb54aa3c0df06d3f"
  },
- "helped": 1,
+ "helped": 0,
  "hurt": 0,
  "seen": 1,
- "attachments": []
+ "attachments": [],
+ "amended": [
+  {
+   "was": "Before collecting live post-landing AGENTS.md A/B telemetry, verify worker nodes have updated/restarted onto the landed hamstercule commit.",
+   "task": "T067.do",
+   "t": 1796148277,
+   "by": "agy-laptop-d7271a4f",
+   "origin": {
+    "node": "agy-laptop-d7271a4f",
+    "owner": "justanotherinternetguy@github",
+    "agent": "agy",
+    "family": "gemini",
+    "task": "T062.do",
+    "commit": "c6163bd32cd237c449a2886aa42dffe98345d251"
+   },
+   "helped": 2,
+   "hurt": 0
+  }
+ ]
 }

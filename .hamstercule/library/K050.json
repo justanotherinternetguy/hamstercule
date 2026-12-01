@@ -1,0 +1,28 @@
+{
+ "id": "K050",
+ "kind": "finding",
+ "title": "Loop 1 measure: test",
+ "summary": "Answer to T067. Tested from this worktree at `a92090f` (ham/main with T063 `5a5c680`, T065 `c6163bd` and T064 `a92090f` all landed). I changed no code. **What I ran.** I put the whole test in one script, `files/test.sh` (it calls `files/analyze.py` and `files/audit.py`), and ran it as one job: `ham compute run --heavy --include F --output F/... -- sh -c \"sh F/test.sh > F/job.log 2>&1\"`. The final run was job `Ja6ec217eefbe` on **pve2-cpu** (Python 3.12.3). An earlier job, `Jad7e07d5c856`, ran the same script without the audit step and gave the same numbers. Step (A) uses the blueprint's comman",
+ "tags": [
+  "answer"
+ ],
+ "links": [
+  "T067"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796148277,
+ "status": "open",
+ "chars": 10906,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T067.do",
+  "commit": "a92090f69f86f54233f91559bb54aa3c0df06d3f"
+ },
+ "attachments": []
+}

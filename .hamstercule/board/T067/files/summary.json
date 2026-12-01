@@ -1,0 +1,2155 @@
+{
+ "replay_lines": 61,
+ "replay_errors": [],
+ "kinds_sum_failures": [],
+ "measure_consistency_failures": [
+  {
+   "program": "codex",
+   "log": "T004.do.1.2.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "codex",
+   "log": "T004.do.1.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "codex",
+   "log": "T004.do.2.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "codex",
+   "log": "T005.do.1.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "codex",
+   "log": "T006.do.1.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "codex",
+   "log": "T011.do.1.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "codex",
+   "log": "T012.do.1.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "codex",
+   "log": "T013.do.1.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "codex",
+   "log": "T018.do.1.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "codex",
+   "log": "T019.do.1.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "codex",
+   "log": "T021.do.2.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "codex",
+   "log": "T022.do.1.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "codex",
+   "log": "T023.do.1.2.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "codex",
+   "log": "T023.do.1.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "codex",
+   "log": "T025.do.1.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "codex",
+   "log": "T026.do.2.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "codex",
+   "log": "T027.do.1.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "codex",
+   "log": "T028.do.1.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "codex",
+   "log": "T029.do.1.2.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "codex",
+   "log": "T029.do.1.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "codex",
+   "log": "T029.do.2.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "codex",
+   "log": "T031.do.1.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "codex",
+   "log": "T034.do.1.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "codex",
+   "log": "T034.do.2.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "codex",
+   "log": "T044.do.1.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "codex",
+   "log": "T049.do.1.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "agy",
+   "log": "T003.do.1.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "agy",
+   "log": "T007.do.1.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "agy",
+   "log": "T009.do.1.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "agy",
+   "log": "T015.do.1.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "agy",
+   "log": "T017.do.1.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "agy",
+   "log": "T020.do.2.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "agy",
+   "log": "T021.do.1.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "agy",
+   "log": "T024.do.1.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "agy",
+   "log": "T026.do.1.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "agy",
+   "log": "T035.do.1.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "agy",
+   "log": "T042.do.1.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "agy",
+   "log": "T043.do.1.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  },
+  {
+   "program": "agy",
+   "log": "T048.do.2.json",
+   "problems": [
+    "elapsed_ms=None"
+   ]
+  }
+ ],
+ "programs": {
+  "claude": {
+   "logs": 22,
+   "calls": 886,
+   "t051_census": 886,
+   "gap": 0.0,
+   "kinds": {
+    "read": 172,
+    "search": 160,
+    "edit": 98,
+    "run": 18,
+    "other": 13,
+    "unknown": 161,
+    "mixed": 264
+   },
+   "contains": {
+    "read": 395,
+    "search": 365,
+    "edit": 185,
+    "run": 67
+   },
+   "unknown_share": 0.18171557562076748,
+   "t051_research_unknown_share": 0.24943566591422123,
+   "mixed_share": 0.2979683972911964,
+   "rules": {
+    "search|shell.grep": 138,
+    "unknown|shell.inline-script": 103,
+    "read|shell.sed": 70,
+    "mixed|shell.sed+shell.grep": 59,
+    "edit|claude.Edit": 58,
+    "edit|claude.Write": 36,
+    "unknown|shell.substitution": 28,
+    "read|claude.Read": 27,
+    "mixed|shell.grep+shell.sed": 26,
+    "unknown|shell.control-flow": 19,
+    "run|shell.ham-compute-run": 13,
+    "read|shell.cat": 12,
+    "search|shell.grep+shell.ls": 11,
+    "read|shell.git-show": 7,
+    "mixed|shell.grep+shell.cat": 6,
+    "read|shell.git-diff": 6,
+    "unknown|shell.unrecognised:ssh": 6,
+    "read|shell.sed+shell.git-show": 5,
+    "unknown|shell.too-long": 5,
+    "search|shell.ls+shell.grep": 5,
+    "mixed|shell.cat+shell.grep": 5,
+    "read|shell.ham-notes": 4,
+    "edit|shell.redirect": 4,
+    "mixed|shell.redirect+shell.ham-notes": 4,
+    "mixed|shell.mkdir+shell.redirect+shell.ham-notes": 4,
+    "mixed|shell.ham-compute-run+shell.tee": 4,
+    "mixed|shell.sed-i+shell.grep": 4,
+    "mixed|shell.ham-compute-run+shell.redirect+shell.grep": 4,
+    "read|shell.git-log": 3,
+    "mixed|shell.cat+shell.ls+shell.git-log+\u2026": 3,
+    "run|shell.python3": 3,
+    "mixed|shell.mkdir+shell.redirect+shell.chmod+\u2026": 3,
+    "mixed|shell.wc+shell.grep": 3,
+    "other|claude.Agent": 2,
+    "mixed|shell.git-show+shell.grep": 2,
+    "mixed|shell.grep+shell.git-status+shell.ls": 2,
+    "mixed|shell.redirect+shell.sed-i+shell.ham-compute-run": 2,
+    "mixed|shell.python3+shell.redirect+shell.redirect": 2,
+    "mixed|shell.rm+shell.redirect+shell.ham-compute-run+shell.redirect+\u2026": 2,
+    "read|shell.tail": 2,
+    "other|claude.ToolSearch": 2,
+    "mixed|shell.tail+shell.grep": 2,
+    "mixed|shell.ls+shell.cat": 2,
+    "other|claude.WebFetch": 2,
+    "read|shell.git-status+shell.git-diff": 2,
+    "mixed|shell.sed-i+shell.grep+shell.ham-compute-run": 2,
+    "mixed|shell.cat+shell.ls+shell.grep": 2,
+    "read|shell.cat+shell.sed": 2,
+    "mixed|shell.ham-recall+shell.ham-notes": 2,
+    "read|shell.sed+shell.cat": 2,
+    "mixed|shell.redirect+shell.perl-i+shell.git-diff+\u2026": 2,
+    "mixed|shell.perl-i+shell.git-diff": 2,
+    "read|shell.git-status": 2,
+    "read|shell.git-cat-file+shell.git-show": 2,
+    "mixed|shell.sed-i+shell.sed": 2,
+    "read|shell.awk": 2,
+    "search|shell.grep+shell.ls+shell.find": 2,
+    "mixed|shell.grep+shell.git-log": 2,
+    "mixed|shell.ham-read+shell.ls+shell.wc+\u2026": 2,
+    "mixed|shell.cat+shell.ls+shell.git-log": 1,
+    "mixed|shell.cat+shell.find+shell.wc": 1,
+    "mixed|shell.ham-recall+shell.cat+shell.ls": 1,
+    "mixed|shell.cat+shell.ls+shell.python3+shell.redirect+\u2026": 1,
+    "mixed|shell.git-grep+shell.git-log+shell.ls": 1,
+    "mixed|shell.git-ls-files+shell.git-show": 1,
+    "mixed|shell.git-log+shell.ls+shell.wc": 1,
+    "read|shell.sed+shell.tail": 1,
+    "read|shell.wc+shell.sed": 1,
+    "mixed|shell.ls+shell.uv+shell.tail": 1,
+    "run|shell.uv": 1,
+    "mixed|shell.sed+shell.git-log+shell.python3.12-m+\u2026": 1,
+    "other|shell.env": 1,
+    "mixed|shell.tail+shell.ham-recall": 1,
+    "mixed|shell.ls+shell.git-ls-tree+shell.git-log": 1,
+    "mixed|shell.rm+shell.mkdir+shell.tar+\u2026": 1,
+    "other|shell.ham-msg+shell.ham-progress": 1,
+    "mixed|shell.awk+shell.grep": 1,
+    "read|shell.cat+shell.git-show": 1,
+    "mixed|shell.redirect+shell.python3": 1,
+    "mixed|shell.sed-i+shell.python3+shell.ls": 1,
+    "mixed|shell.sed+shell.python3": 1,
+    "run|shell.python3-m": 1,
+    "mixed|shell.sed+shell.grep+shell.git-log": 1,
+    "mixed|shell.ham-recall+shell.ham-compute-run": 1,
+    "mixed|shell.redirect+shell.python3+shell.grep": 1,
+    "mixed|shell.ham-compute-run+shell.redirect+shell.tail": 1,
+    "mixed|shell.cp+shell.git-status+shell.git-diff+\u2026": 1,
+    "mixed|shell.ham-read+shell.git-show+shell.grep+\u2026": 1,
+    "mixed|shell.grep+shell.git-log+shell.git-show": 1,
+    "mixed|shell.sed+shell.cat+shell.grep+\u2026": 1,
+    "mixed|shell.ls+shell.sed+shell.grep": 1,
+    "mixed|shell.head+shell.ham-compute-run": 1,
+    "mixed|shell.cat+shell.ls+shell.wc": 1,
+    "mixed|shell.grep+shell.ham-notes+shell.ham-recall": 1,
+    "read|shell.sed+shell.ham-read": 1,
+    "mixed|shell.ham-compute-run+shell.cat": 1,
+    "mixed|shell.sed-i+shell.sed+shell.git-diff": 1,
+    "mixed|shell.grep+shell.sed-i+shell.git-diff": 1,
+    "mixed|shell.mkdir+shell.redirect+shell.ham-compute-run": 1,
+    "read|shell.git-log+shell.git-show": 1,
+    "mixed|shell.git-rev-parse+shell.ham-compute-run+shell.tee": 1,
+    "mixed|shell.cp+shell.ham-compute-run+shell.tee": 1,
+    "read|shell.ham-notes+shell.git-status": 1,
+    "read|shell.git-log+shell.git-show+shell.cat": 1,
+    "mixed|shell.ls+shell.cat+shell.git-show": 1,
+    "mixed|shell.cat+shell.ls+shell.tail": 1,
+    "read|shell.cat+shell.head": 1,
+    "mixed|shell.mkdir+shell.ham-compute-run+shell.redirect+shell.cat": 1,
+    "read|shell.cat+shell.tail": 1,
+    "other|claude.Monitor": 1,
+    "mixed|shell.sed+shell.git-diff+shell.redirect+shell.wc+\u2026": 1,
+    "read|shell.git-log+shell.git-merge-base": 1,
+    "mixed|shell.cp+shell.git-mv+shell.mv+\u2026": 1,
+    "mixed|shell.ls+shell.sed": 1,
+    "mixed|shell.sed+shell.grep+shell.ls+\u2026": 1,
+    "mixed|shell.grep+shell.wc": 1,
+    "mixed|shell.git-count-objects+shell.grep+shell.sed": 1,
+    "mixed|shell.perl-i+shell.grep": 1,
+    "mixed|shell.grep+shell.perl-i": 1,
+    "mixed|shell.sed+shell.grep+shell.tail": 1,
+    "read|shell.git-rev-parse+shell.git-cat-file": 1,
+    "mixed|shell.mkdir+shell.mv+shell.redirect+\u2026": 1,
+    "mixed|shell.rm+shell.git-status+shell.ls": 1,
+    "other|shell.ham-progress": 1,
+    "mixed|shell.git-status+shell.git-log+shell.ls+\u2026": 1,
+    "mixed|shell.grep+shell.cat+shell.wc": 1,
+    "mixed|shell.cp+shell.ham-compute-run": 1,
+    "mixed|shell.git-status+shell.mkdir+shell.mv+\u2026": 1,
+    "mixed|shell.sed-i+shell.grep+shell.git-diff": 1,
+    "other|shell.ham-task": 1,
+    "mixed|shell.redirect+shell.sed-i+shell.grep+\u2026": 1,
+    "other|shell.git-remote+shell.git-branch+shell.ham": 1,
+    "read|shell.git-cat-file+shell.git-log": 1,
+    "read|shell.jq": 1,
+    "read|shell.git-log+shell.git-diff+shell.git-show": 1,
+    "mixed|shell.rm+shell.mkdir+shell.mv+\u2026": 1,
+    "mixed|shell.cat+shell.ls+shell.wc+\u2026": 1,
+    "mixed|shell.ls+shell.wc": 1,
+    "search|shell.grep+shell.ls+shell.du": 1,
+    "mixed|shell.mkdir+shell.tar+shell.cp+\u2026": 1,
+    "search|shell.ls": 1,
+    "mixed|shell.mkdir+shell.ham-compute-run+shell.redirect+shell.grep": 1,
+    "read|shell.cat+shell.ham-notes": 1,
+    "read|shell.git-status+shell.git-log+shell.git-diff": 1,
+    "search|shell.ham-recall+shell.grep+shell.ls": 1,
+    "mixed|shell.grep+shell.cat+shell.ls": 1,
+    "mixed|shell.ls+shell.head": 1,
+    "mixed|shell.cat+shell.ls": 1,
+    "mixed|shell.cat+shell.git-log+shell.grep": 1,
+    "mixed|shell.grep+shell.ls+shell.tail": 1,
+    "mixed|shell.git-status+shell.git-rev-parse+shell.grep": 1,
+    "mixed|shell.sed+shell.grep+shell.git-show": 1,
+    "mixed|shell.ham-notes+shell.grep": 1,
+    "mixed|shell.sed+shell.ls+shell.grep": 1,
+    "mixed|shell.ham-recall+shell.ls+shell.grep+\u2026": 1,
+    "mixed|shell.sed-i+shell.git-diff": 1,
+    "read|shell.head": 1,
+    "mixed|shell.sed-i+shell.mkdir+shell.redirect+\u2026": 1,
+    "mixed|shell.sed-i+shell.rm+shell.ham-compute-run": 1,
+    "mixed|shell.mkdir+shell.cp+shell.git-status+\u2026": 1,
+    "mixed|shell.ls+shell.rm+shell.git-status+\u2026": 1,
+    "mixed|shell.ham-notes+shell.git-log+shell.grep": 1,
+    "mixed|shell.sed+shell.cat+shell.ls": 1,
+    "read|shell.sed+shell.git-show+shell.git-log": 1,
+    "mixed|shell.mkdir+shell.redirect+shell.cp+\u2026": 1,
+    "read|shell.git-show+shell.git-log": 1,
+    "mixed|shell.git-show+shell.redirect+shell.mkdir+shell.cp+\u2026": 1,
+    "mixed|shell.rm+shell.redirect+shell.sed-i+\u2026": 1,
+    "mixed|shell.redirect+shell.git-status": 1,
+    "mixed|shell.ham-read+shell.grep+shell.wc": 1,
+    "read|shell.git-show+shell.wc+shell.sed": 1,
+    "mixed|shell.ham-read+shell.grep": 1,
+    "search|shell.git-ls-files+shell.grep": 1,
+    "mixed|shell.grep+shell.git-diff": 1,
+    "mixed|shell.ls+shell.grep+shell.wc": 1,
+    "mixed|shell.head+shell.wc+shell.grep": 1,
+    "mixed|shell.grep+shell.sed+shell.ls": 1,
+    "read|shell.sed+shell.head": 1,
+    "mixed|shell.mkdir+shell.redirect+shell.cat+\u2026": 1,
+    "mixed|shell.mkdir+shell.cp+shell.sed-i+\u2026": 1,
+    "mixed|shell.redirect+shell.ham-compute-run+shell.tee": 1,
+    "mixed|shell.rm+shell.redirect+shell.ham-notes+\u2026": 1,
+    "mixed|shell.ls+shell.cat+shell.git-ls-files": 1,
+    "mixed|shell.ls+shell.grep+shell.cat": 1,
+    "mixed|shell.sed+shell.grep+shell.ls": 1,
+    "mixed|shell.cp+shell.grep+shell.git-status+\u2026": 1,
+    "mixed|shell.rm+shell.git-status": 1,
+    "other|shell.ham-check": 1,
+    "mixed|shell.cat+shell.ls+shell.git-ls-files": 1,
+    "mixed|shell.ls+shell.wc+shell.git-log": 1,
+    "mixed|shell.git-show+shell.git-ls-files+shell.grep": 1,
+    "read|shell.git-log+shell.git-diff": 1,
+    "mixed|shell.cat+shell.ham-compute-run": 1,
+    "mixed|shell.mkdir+shell.git-show+shell.redirect+shell.sed": 1,
+    "mixed|shell.mkdir+shell.git-show+shell.redirect+shell.redirect+\u2026": 1,
+    "mixed|shell.mkdir+shell.tar+shell.ls+\u2026": 1,
+    "mixed|shell.sed-i+shell.cat+shell.ham-compute-run": 1,
+    "mixed|shell.mkdir+shell.tar+shell.ls": 1,
+    "mixed|shell.sed-i+shell.sed+shell.rm+\u2026": 1,
+    "mixed|shell.git-show+shell.redirect+shell.grep+shell.ham-compute-run": 1,
+    "read|shell.git-log+shell.wc+shell.git-show": 1,
+    "mixed|shell.ls+shell.cat+shell.ham-notes": 1,
+    "mixed|shell.mkdir+shell.ham-compute-run+shell.redirect+shell.tail": 1,
+    "mixed|shell.sed-i+shell.sed+shell.ham-compute-run+shell.redirect+\u2026": 1,
+    "read|shell.git-log+shell.git-rev-parse": 1
+   }
+  },
+  "codex": {
+   "logs": 26,
+   "calls": 352,
+   "t051_census": 352,
+   "gap": 0.0,
+   "kinds": {
+    "read": 69,
+    "search": 22,
+    "edit": 60,
+    "run": 23,
+    "other": 36,
+    "unknown": 8,
+    "mixed": 134
+   },
+   "contains": {
+    "read": 201,
+    "search": 152,
+    "edit": 61,
+    "run": 35
+   },
+   "unknown_share": 0.022727272727272728,
+   "t051_research_unknown_share": 0.07670454545454546,
+   "mixed_share": 0.3806818181818182,
+   "rules": {
+    "edit|codex.file_change": 54,
+    "run|shell.ham-compute-run": 22,
+    "mixed|shell.cat+shell.rg": 15,
+    "mixed|shell.sed+shell.rg": 15,
+    "read|shell.ham-notes": 13,
+    "search|shell.ham-recall": 11,
+    "other|shell.ham-check": 10,
+    "read|shell.cat": 9,
+    "mixed|shell.rg+shell.sed": 9,
+    "search|shell.rg": 8,
+    "other|shell.ham-task": 7,
+    "read|shell.ham-notes+shell.git-diff": 7,
+    "other|codex.web_search": 7,
+    "unknown|shell.inline-script": 6,
+    "other|shell.ham-work": 5,
+    "read|shell.sed": 5,
+    "read|shell.ham-read": 5,
+    "mixed|shell.cat+shell.rg+shell.git-status": 4,
+    "read|shell.git-diff+shell.ham-notes": 4,
+    "mixed|shell.rg+shell.sed+shell.git-diff": 4,
+    "mixed|shell.sed+shell.rg+shell.cat": 4,
+    "other|shell.ham-progress": 4,
+    "mixed|shell.ham-recall+shell.cat": 3,
+    "edit|shell.mkdir+shell.redirect": 3,
+    "mixed|shell.cat+shell.sed+shell.rg": 3,
+    "mixed|shell.ham-read+shell.sed+shell.rg": 3,
+    "mixed|shell.cat+shell.sed+shell.rg+\u2026": 3,
+    "mixed|shell.git-diff+shell.rg+shell.ham-notes": 2,
+    "read|shell.cat+shell.git-status": 2,
+    "mixed|shell.cat+shell.git-status+shell.git-show+\u2026": 2,
+    "mixed|shell.sed+shell.rg+shell.git-diff": 2,
+    "read|shell.cat+shell.sed": 2,
+    "mixed|shell.rg+shell.sed+shell.cat": 2,
+    "mixed|shell.ham-recall+shell.rg+shell.cat": 2,
+    "read|shell.sed+shell.cat": 2,
+    "mixed|shell.cat+shell.ham-recall+shell.rg": 2,
+    "mixed|shell.rg+shell.sed+shell.ham-notes": 2,
+    "mixed|shell.sed+shell.cat+shell.rg": 2,
+    "mixed|shell.sed+shell.ham-compute-run": 2,
+    "read|shell.git-diff+shell.git-status": 2,
+    "read|shell.sed+shell.git-diff+shell.ham-notes": 2,
+    "unknown|shell.substitution": 2,
+    "search|shell.ls+shell.rg": 2,
+    "mixed|shell.sed+shell.rg+shell.ham-compute-run": 2,
+    "read|shell.git-status": 2,
+    "mixed|shell.cat+shell.git-status+shell.rg": 2,
+    "mixed|shell.cat+shell.rg+shell.sed": 2,
+    "mixed|shell.rg+shell.git-show": 1,
+    "mixed|shell.sed+shell.rg+shell.ham-notes": 1,
+    "mixed|shell.sed+shell.rg+shell.ls+\u2026": 1,
+    "mixed|shell.ham-recall+shell.cat+shell.git-show": 1,
+    "mixed|shell.ham-read+shell.rg+shell.ham-compute-run": 1,
+    "read|shell.git-diff+shell.ham-notes+shell.git-status": 1,
+    "read|shell.git-show+shell.git-merge-base+shell.ham-notes": 1,
+    "mixed|shell.ham-read+shell.ham-recall": 1,
+    "mixed|shell.ham-read+shell.uv+shell.rg+\u2026": 1,
+    "read|shell.cat+shell.sed+shell.git-status": 1,
+    "run|shell.python3.11-m": 1,
+    "search|shell.ham-recall+shell.rg": 1,
+    "mixed|shell.cat+shell.ham-read+shell.sed+\u2026": 1,
+    "mixed|shell.mkdir+shell.redirect+shell.ham-compute-run": 1,
+    "mixed|shell.git-diff+shell.ham-notes+shell.sed+\u2026": 1,
+    "edit|shell.cp+shell.redirect": 1,
+    "mixed|shell.rg+shell.cat": 1,
+    "read|shell.ham-read+shell.sed": 1,
+    "read|shell.git-diff+shell.sed+shell.ham-notes": 1,
+    "mixed|shell.rg+shell.cat+shell.git-ls-files": 1,
+    "other|shell.ham-compute": 1,
+    "mixed|shell.rg+shell.sed+shell.ls": 1,
+    "mixed|shell.cat+shell.ham-recall+shell.git-status+\u2026": 1,
+    "mixed|shell.ham-read+shell.rg+shell.ham-notes": 1,
+    "read|shell.sed+shell.git-diff": 1,
+    "mixed|shell.cat+shell.git-status+shell.rg+\u2026": 1,
+    "mixed|shell.ham-recall+shell.git-show+shell.cat+\u2026": 1,
+    "mixed|shell.ham-read+shell.sed+shell.cat+\u2026": 1,
+    "mixed|shell.ls+shell.sed+shell.rg": 1,
+    "read|shell.git-diff": 1,
+    "mixed|shell.sed+shell.rg+shell.cat+\u2026": 1,
+    "mixed|shell.sed+shell.rg+shell.head": 1,
+    "mixed|shell.ham-recall+shell.ham-compute-run": 1,
+    "mixed|shell.ham-recall+shell.ham-notes": 1,
+    "read|shell.sed+shell.cat+shell.head+\u2026": 1,
+    "mixed|shell.sed+shell.rg+shell.head+\u2026": 1,
+    "mixed|shell.sed+shell.head+shell.rg+\u2026": 1,
+    "mixed|shell.rg+shell.git-diff+shell.ham-notes": 1,
+    "mixed|shell.cat+shell.git-show+shell.ham-recall": 1,
+    "mixed|shell.ham-read+shell.sed+shell.rg+\u2026": 1,
+    "mixed|shell.ham-recall+shell.cat+shell.rg": 1,
+    "mixed|shell.ham-read+shell.rg+shell.cat+\u2026": 1,
+    "edit|shell.cp": 1,
+    "read|shell.git-show": 1,
+    "mixed|shell.ham-read+shell.rg+shell.cat": 1,
+    "mixed|shell.sed+shell.ham-compute-run+shell.ham-notes+\u2026": 1,
+    "other|shell.ham-check+shell.ham-work": 1,
+    "read|shell.cat+shell.git-log": 1,
+    "mixed|shell.sed+shell.rg+shell.git-status": 1,
+    "read|shell.cat+shell.ham-read": 1,
+    "mixed|shell.git-status+shell.rg+shell.cat": 1,
+    "mixed|shell.sed+shell.cat+shell.ham-recall": 1,
+    "read|shell.sed+shell.ham-read": 1,
+    "read|shell.git-status+shell.git-diff": 1,
+    "mixed|shell.git-status+shell.rg+shell.git-show": 1,
+    "read|shell.cat+shell.git-show": 1,
+    "mixed|shell.git-show+shell.rg+shell.ls": 1,
+    "other|shell.git-cherry-pick": 1,
+    "mixed|shell.sed+shell.git-diff+shell.ls+\u2026": 1,
+    "mixed|shell.git-diff+shell.rg+shell.ls": 1,
+    "mixed|shell.ham-read+shell.rg+shell.git-status": 1,
+    "mixed|shell.git-diff+shell.rg+shell.git-status": 1,
+    "edit|shell.mkdir+shell.mv+shell.rmdir": 1,
+    "mixed|shell.git-status+shell.ls+shell.cat": 1,
+    "mixed|shell.ham-read+shell.rg+shell.sed": 1,
+    "mixed|shell.rg+shell.sed+shell.ls+\u2026": 1,
+    "mixed|shell.rg+shell.sed+shell.ham-compute-run": 1,
+    "mixed|shell.rg+shell.git-diff": 1,
+    "mixed|shell.sed+shell.ls": 1
+   }
+  },
+  "agy": {
+   "logs": 13,
+   "calls": 606,
+   "t051_census": 606,
+   "gap": 0.0,
+   "kinds": {
+    "read": 321,
+    "search": 118,
+    "edit": 106,
+    "run": 5,
+    "other": 20,
+    "unknown": 22,
+    "mixed": 14
+   },
+   "contains": {
+    "read": 334,
+    "search": 131,
+    "edit": 107,
+    "run": 6
+   },
+   "unknown_share": 0.036303630363036306,
+   "t051_research_unknown_share": 0.0429042904290429,
+   "mixed_share": 0.0231023102310231,
+   "rules": {
+    "read|agy.read_file": 275,
+    "edit|agy.edit_file": 90,
+    "search|shell.grep": 86,
+    "unknown|shell.parse-error": 16,
+    "edit|agy.write_file": 16,
+    "search|shell.git-grep": 13,
+    "read|shell.git-show": 11,
+    "other|agy.search_web": 11,
+    "read|shell.ham-notes": 10,
+    "search|shell.ls": 8,
+    "search|shell.ham-recall": 5,
+    "read|shell.git-log": 5,
+    "read|shell.ham-notes+shell.git-status": 4,
+    "read|shell.ham-read": 4,
+    "other|agy.update_steps": 4,
+    "unknown|shell.substitution": 3,
+    "run|shell.ham-compute-run": 3,
+    "other|shell.ham-check": 3,
+    "unknown|shell.control-flow": 3,
+    "mixed|shell.ls+shell.ham-notes": 3,
+    "search|shell.ls+shell.grep": 2,
+    "read|shell.git-status": 2,
+    "run|shell.python3-m": 2,
+    "read|shell.git-diff": 2,
+    "read|shell.git-status+shell.git-diff": 2,
+    "mixed|shell.ham-read+shell.ham-notes+shell.ls": 1,
+    "mixed|shell.git-status+shell.find": 1,
+    "search|shell.find+shell.grep": 1,
+    "read|shell.ham-read+shell.ham-notes": 1,
+    "mixed|shell.python3-m+shell.git-diff+shell.ham-notes": 1,
+    "mixed|shell.ls+shell.ham-notes+shell.ham-recall": 1,
+    "search|shell.ham-recall+shell.ls": 1,
+    "mixed|shell.ham-read+shell.ls": 1,
+    "search|shell.find": 1,
+    "mixed|shell.git-log+shell.grep": 1,
+    "mixed|shell.ls+shell.git-status+shell.git-log": 1,
+    "mixed|shell.ham-notes+shell.ham-recall": 1,
+    "read|shell.git-status+shell.git-log": 1,
+    "read|shell.ham-notes+shell.git-status+shell.git-diff": 1,
+    "search|shell.ls+shell.ham-recall": 1,
+    "mixed|shell.grep+shell.cat+shell.ls": 1,
+    "mixed|shell.git-log+shell.ls": 1,
+    "other|shell.ham-board": 1,
+    "other|shell.ham-task": 1,
+    "read|shell.git-status+shell.git-diff+shell.ham-notes": 1,
+    "read|shell.git-blame": 1,
+    "read|shell.git-status+shell.git-log+shell.git-show": 1,
+    "mixed|shell.ls+shell.cp": 1
+   }
+  }
+ },
+ "logs": [
+  {
+   "program": "claude",
+   "log": "T001.do.1.json",
+   "replay_calls": 115,
+   "t051_calls": 115,
+   "diff": 0,
+   "unknown": 25,
+   "mixed": 30,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": 362317,
+   "before_edit": null
+  },
+  {
+   "program": "claude",
+   "log": "T002.do.1.json",
+   "replay_calls": 60,
+   "t051_calls": 60,
+   "diff": 0,
+   "unknown": 8,
+   "mixed": 25,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": 542211,
+   "before_edit": null
+  },
+  {
+   "program": "claude",
+   "log": "T008.do.1.json",
+   "replay_calls": 10,
+   "t051_calls": 10,
+   "diff": 0,
+   "unknown": 2,
+   "mixed": 3,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": 112494,
+   "before_edit": null
+  },
+  {
+   "program": "claude",
+   "log": "T010.do.1.json",
+   "replay_calls": 8,
+   "t051_calls": 8,
+   "diff": 0,
+   "unknown": 3,
+   "mixed": 4,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": 60951,
+   "before_edit": null
+  },
+  {
+   "program": "claude",
+   "log": "T013.do.1.json",
+   "replay_calls": 59,
+   "t051_calls": 59,
+   "diff": 0,
+   "unknown": 8,
+   "mixed": 19,
+   "first_edit_attempt_ms": 269980,
+   "first_edit_ms": 270168,
+   "elapsed_ms": 1245285,
+   "before_edit": {
+    "calls": 17,
+    "read": 13,
+    "search": 10,
+    "run": 2
+   }
+  },
+  {
+   "program": "claude",
+   "log": "T013.do.2.json",
+   "replay_calls": 31,
+   "t051_calls": 31,
+   "diff": 0,
+   "unknown": 8,
+   "mixed": 8,
+   "first_edit_attempt_ms": 227623,
+   "first_edit_ms": 227931,
+   "elapsed_ms": 245934,
+   "before_edit": {
+    "calls": 28,
+    "read": 16,
+    "search": 7,
+    "run": 2
+   }
+  },
+  {
+   "program": "claude",
+   "log": "T014.do.1.json",
+   "replay_calls": 11,
+   "t051_calls": 11,
+   "diff": 0,
+   "unknown": 2,
+   "mixed": 5,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": 87345,
+   "before_edit": null
+  },
+  {
+   "program": "claude",
+   "log": "T016.do.1.json",
+   "replay_calls": 6,
+   "t051_calls": 6,
+   "diff": 0,
+   "unknown": 1,
+   "mixed": 2,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": 32229,
+   "before_edit": null
+  },
+  {
+   "program": "claude",
+   "log": "T017.do.1.json",
+   "replay_calls": 80,
+   "t051_calls": 80,
+   "diff": 0,
+   "unknown": 5,
+   "mixed": 24,
+   "first_edit_attempt_ms": 427551,
+   "first_edit_ms": 427769,
+   "elapsed_ms": 897767,
+   "before_edit": {
+    "calls": 28,
+    "read": 18,
+    "search": 15,
+    "run": 0
+   }
+  },
+  {
+   "program": "claude",
+   "log": "T020.do.1.2.json",
+   "replay_calls": 83,
+   "t051_calls": 83,
+   "diff": 0,
+   "unknown": 25,
+   "mixed": 12,
+   "first_edit_attempt_ms": 134156,
+   "first_edit_ms": 134634,
+   "elapsed_ms": 943996,
+   "before_edit": {
+    "calls": 21,
+    "read": 9,
+    "search": 12,
+    "run": 1
+   }
+  },
+  {
+   "program": "claude",
+   "log": "T020.do.1.json",
+   "replay_calls": 89,
+   "t051_calls": 89,
+   "diff": 0,
+   "unknown": 5,
+   "mixed": 15,
+   "first_edit_attempt_ms": 224290,
+   "first_edit_ms": 224467,
+   "elapsed_ms": 695731,
+   "before_edit": {
+    "calls": 29,
+    "read": 9,
+    "search": 15,
+    "run": 0
+   }
+  },
+  {
+   "program": "claude",
+   "log": "T030.do.1.json",
+   "replay_calls": 12,
+   "t051_calls": 12,
+   "diff": 0,
+   "unknown": 4,
+   "mixed": 2,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": 62297,
+   "before_edit": null
+  },
+  {
+   "program": "claude",
+   "log": "T032.do.1.json",
+   "replay_calls": 27,
+   "t051_calls": 27,
+   "diff": 0,
+   "unknown": 5,
+   "mixed": 10,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": 158549,
+   "before_edit": null
+  },
+  {
+   "program": "claude",
+   "log": "T033.do.1.json",
+   "replay_calls": 14,
+   "t051_calls": 14,
+   "diff": 0,
+   "unknown": 2,
+   "mixed": 5,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": 114579,
+   "before_edit": null
+  },
+  {
+   "program": "claude",
+   "log": "T036.do.1.json",
+   "replay_calls": 36,
+   "t051_calls": 36,
+   "diff": 0,
+   "unknown": 7,
+   "mixed": 13,
+   "first_edit_attempt_ms": 96561,
+   "first_edit_ms": 96793,
+   "elapsed_ms": 286223,
+   "before_edit": {
+    "calls": 14,
+    "read": 9,
+    "search": 8,
+    "run": 0
+   }
+  },
+  {
+   "program": "claude",
+   "log": "T037.do.1.json",
+   "replay_calls": 64,
+   "t051_calls": 64,
+   "diff": 0,
+   "unknown": 21,
+   "mixed": 16,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": 496320,
+   "before_edit": null
+  },
+  {
+   "program": "claude",
+   "log": "T038.do.1.json",
+   "replay_calls": 17,
+   "t051_calls": 17,
+   "diff": 0,
+   "unknown": 3,
+   "mixed": 10,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": 92638,
+   "before_edit": null
+  },
+  {
+   "program": "claude",
+   "log": "T041.do.1.json",
+   "replay_calls": 5,
+   "t051_calls": 5,
+   "diff": 0,
+   "unknown": 1,
+   "mixed": 2,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": 33953,
+   "before_edit": null
+  },
+  {
+   "program": "claude",
+   "log": "T045.do.1.json",
+   "replay_calls": 23,
+   "t051_calls": 23,
+   "diff": 0,
+   "unknown": 4,
+   "mixed": 12,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": 173924,
+   "before_edit": null
+  },
+  {
+   "program": "claude",
+   "log": "T046.do.1.2.json",
+   "replay_calls": 38,
+   "t051_calls": 38,
+   "diff": 0,
+   "unknown": 1,
+   "mixed": 13,
+   "first_edit_attempt_ms": 227604,
+   "first_edit_ms": 227873,
+   "elapsed_ms": 429001,
+   "before_edit": {
+    "calls": 22,
+    "read": 9,
+    "search": 15,
+    "run": 0
+   }
+  },
+  {
+   "program": "claude",
+   "log": "T046.do.1.json",
+   "replay_calls": 53,
+   "t051_calls": 53,
+   "diff": 0,
+   "unknown": 11,
+   "mixed": 19,
+   "first_edit_attempt_ms": 602914,
+   "first_edit_ms": 620814,
+   "elapsed_ms": 635540,
+   "before_edit": {
+    "calls": 47,
+    "read": 23,
+    "search": 18,
+    "run": 4
+   }
+  },
+  {
+   "program": "claude",
+   "log": "T048.do.1.json",
+   "replay_calls": 45,
+   "t051_calls": 45,
+   "diff": 0,
+   "unknown": 10,
+   "mixed": 15,
+   "first_edit_attempt_ms": 204729,
+   "first_edit_ms": 204884,
+   "elapsed_ms": 430878,
+   "before_edit": {
+    "calls": 25,
+    "read": 17,
+    "search": 12,
+    "run": 0
+   }
+  },
+  {
+   "program": "codex",
+   "log": "T004.do.1.2.json",
+   "replay_calls": 11,
+   "t051_calls": 11,
+   "diff": 0,
+   "unknown": 3,
+   "mixed": 5,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "codex",
+   "log": "T004.do.1.json",
+   "replay_calls": 9,
+   "t051_calls": 9,
+   "diff": 0,
+   "unknown": 0,
+   "mixed": 4,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "codex",
+   "log": "T004.do.2.json",
+   "replay_calls": 9,
+   "t051_calls": 9,
+   "diff": 0,
+   "unknown": 2,
+   "mixed": 4,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "codex",
+   "log": "T005.do.1.json",
+   "replay_calls": 13,
+   "t051_calls": 13,
+   "diff": 0,
+   "unknown": 0,
+   "mixed": 0,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "codex",
+   "log": "T006.do.1.json",
+   "replay_calls": 10,
+   "t051_calls": 10,
+   "diff": 0,
+   "unknown": 1,
+   "mixed": 3,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "codex",
+   "log": "T011.do.1.json",
+   "replay_calls": 6,
+   "t051_calls": 6,
+   "diff": 0,
+   "unknown": 0,
+   "mixed": 4,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "codex",
+   "log": "T012.do.1.json",
+   "replay_calls": 12,
+   "t051_calls": 12,
+   "diff": 0,
+   "unknown": 0,
+   "mixed": 9,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "codex",
+   "log": "T013.do.1.json",
+   "replay_calls": 16,
+   "t051_calls": 16,
+   "diff": 0,
+   "unknown": 0,
+   "mixed": 6,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "codex",
+   "log": "T018.do.1.json",
+   "replay_calls": 27,
+   "t051_calls": 27,
+   "diff": 0,
+   "unknown": 2,
+   "mixed": 10,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "codex",
+   "log": "T019.do.1.json",
+   "replay_calls": 9,
+   "t051_calls": 9,
+   "diff": 0,
+   "unknown": 0,
+   "mixed": 3,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "codex",
+   "log": "T021.do.2.json",
+   "replay_calls": 17,
+   "t051_calls": 17,
+   "diff": 0,
+   "unknown": 0,
+   "mixed": 5,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "codex",
+   "log": "T022.do.1.json",
+   "replay_calls": 17,
+   "t051_calls": 17,
+   "diff": 0,
+   "unknown": 0,
+   "mixed": 11,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "codex",
+   "log": "T023.do.1.2.json",
+   "replay_calls": 3,
+   "t051_calls": 3,
+   "diff": 0,
+   "unknown": 0,
+   "mixed": 3,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "codex",
+   "log": "T023.do.1.json",
+   "replay_calls": 6,
+   "t051_calls": 6,
+   "diff": 0,
+   "unknown": 0,
+   "mixed": 3,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "codex",
+   "log": "T025.do.1.json",
+   "replay_calls": 16,
+   "t051_calls": 16,
+   "diff": 0,
+   "unknown": 0,
+   "mixed": 5,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "codex",
+   "log": "T026.do.2.json",
+   "replay_calls": 10,
+   "t051_calls": 10,
+   "diff": 0,
+   "unknown": 0,
+   "mixed": 4,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "codex",
+   "log": "T027.do.1.json",
+   "replay_calls": 15,
+   "t051_calls": 15,
+   "diff": 0,
+   "unknown": 0,
+   "mixed": 7,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "codex",
+   "log": "T028.do.1.json",
+   "replay_calls": 13,
+   "t051_calls": 13,
+   "diff": 0,
+   "unknown": 0,
+   "mixed": 5,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "codex",
+   "log": "T029.do.1.2.json",
+   "replay_calls": 11,
+   "t051_calls": 11,
+   "diff": 0,
+   "unknown": 0,
+   "mixed": 0,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "codex",
+   "log": "T029.do.1.json",
+   "replay_calls": 11,
+   "t051_calls": 11,
+   "diff": 0,
+   "unknown": 0,
+   "mixed": 5,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "codex",
+   "log": "T029.do.2.json",
+   "replay_calls": 10,
+   "t051_calls": 10,
+   "diff": 0,
+   "unknown": 0,
+   "mixed": 2,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "codex",
+   "log": "T031.do.1.json",
+   "replay_calls": 18,
+   "t051_calls": 18,
+   "diff": 0,
+   "unknown": 0,
+   "mixed": 4,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "codex",
+   "log": "T034.do.1.json",
+   "replay_calls": 22,
+   "t051_calls": 22,
+   "diff": 0,
+   "unknown": 0,
+   "mixed": 7,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "codex",
+   "log": "T034.do.2.json",
+   "replay_calls": 24,
+   "t051_calls": 24,
+   "diff": 0,
+   "unknown": 0,
+   "mixed": 7,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "codex",
+   "log": "T044.do.1.json",
+   "replay_calls": 19,
+   "t051_calls": 19,
+   "diff": 0,
+   "unknown": 0,
+   "mixed": 9,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": {
+    "calls": 16,
+    "read": 12,
+    "search": 9,
+    "run": 3
+   }
+  },
+  {
+   "program": "codex",
+   "log": "T049.do.1.json",
+   "replay_calls": 18,
+   "t051_calls": 18,
+   "diff": 0,
+   "unknown": 0,
+   "mixed": 9,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "agy",
+   "log": "T003.do.1.json",
+   "replay_calls": 22,
+   "t051_calls": 22,
+   "diff": 0,
+   "unknown": 0,
+   "mixed": 0,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "agy",
+   "log": "T007.do.1.json",
+   "replay_calls": 67,
+   "t051_calls": 67,
+   "diff": 0,
+   "unknown": 4,
+   "mixed": 2,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "agy",
+   "log": "T009.do.1.json",
+   "replay_calls": 31,
+   "t051_calls": 31,
+   "diff": 0,
+   "unknown": 0,
+   "mixed": 1,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "agy",
+   "log": "T015.do.1.json",
+   "replay_calls": 37,
+   "t051_calls": 37,
+   "diff": 0,
+   "unknown": 2,
+   "mixed": 3,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "agy",
+   "log": "T017.do.1.json",
+   "replay_calls": 91,
+   "t051_calls": 91,
+   "diff": 0,
+   "unknown": 0,
+   "mixed": 2,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "agy",
+   "log": "T020.do.2.json",
+   "replay_calls": 85,
+   "t051_calls": 85,
+   "diff": 0,
+   "unknown": 5,
+   "mixed": 0,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "agy",
+   "log": "T021.do.1.json",
+   "replay_calls": 44,
+   "t051_calls": 44,
+   "diff": 0,
+   "unknown": 0,
+   "mixed": 0,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "agy",
+   "log": "T024.do.1.json",
+   "replay_calls": 34,
+   "t051_calls": 34,
+   "diff": 0,
+   "unknown": 2,
+   "mixed": 1,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "agy",
+   "log": "T026.do.1.json",
+   "replay_calls": 35,
+   "t051_calls": 35,
+   "diff": 0,
+   "unknown": 1,
+   "mixed": 2,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "agy",
+   "log": "T035.do.1.json",
+   "replay_calls": 27,
+   "t051_calls": 27,
+   "diff": 0,
+   "unknown": 3,
+   "mixed": 0,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "agy",
+   "log": "T042.do.1.json",
+   "replay_calls": 51,
+   "t051_calls": 51,
+   "diff": 0,
+   "unknown": 5,
+   "mixed": 0,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "agy",
+   "log": "T043.do.1.json",
+   "replay_calls": 11,
+   "t051_calls": 11,
+   "diff": 0,
+   "unknown": 0,
+   "mixed": 1,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  },
+  {
+   "program": "agy",
+   "log": "T048.do.2.json",
+   "replay_calls": 71,
+   "t051_calls": 71,
+   "diff": 0,
+   "unknown": 0,
+   "mixed": 2,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "before_edit": null
+  }
+ ],
+ "B": {
+  "T017.do.1.json": {
+   "target_ms": 391906,
+   "replay": {
+    "first_edit_attempt_ms": 427551,
+    "first_edit_ms": 427769,
+    "elapsed_ms": 897767,
+    "before_edit": {
+     "calls": 28,
+     "read": 18,
+     "search": 15,
+     "run": 0
+    }
+   },
+   "rooted": {
+    "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T017.do",
+    "first_edit_attempt_ms": 391421,
+    "first_edit_ms": 393261,
+    "elapsed_ms": 897767,
+    "calls": 80,
+    "first_edit_call": {
+     "ordinal": 23,
+     "line": "Write: hamstercule/selfupdate.py",
+     "rule": "claude.Write"
+    }
+   }
+  },
+  "T046.do.1.2.json": {
+   "target_ms": 114301,
+   "replay": {
+    "first_edit_attempt_ms": 227604,
+    "first_edit_ms": 227873,
+    "elapsed_ms": 429001,
+    "before_edit": {
+     "calls": 22,
+     "read": 9,
+     "search": 15,
+     "run": 0
+    }
+   },
+   "rooted": {
+    "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T046.do",
+    "first_edit_attempt_ms": 114186,
+    "first_edit_ms": 114436,
+    "elapsed_ms": 429001,
+    "calls": 38,
+    "first_edit_call": {
+     "ordinal": 13,
+     "line": "Edit: hamstercule/httpd.py",
+     "rule": "claude.Edit"
+    }
+   }
+  }
+ },
+ "rooted": {
+  "claude/T001.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T001.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": 362317,
+   "calls": 115,
+   "first_edit_call": null
+  },
+  "claude/T002.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T002.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": 542211,
+   "calls": 60,
+   "first_edit_call": null
+  },
+  "claude/T008.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T008.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": 112494,
+   "calls": 10,
+   "first_edit_call": null
+  },
+  "claude/T010.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T010.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": 60951,
+   "calls": 8,
+   "first_edit_call": null
+  },
+  "claude/T013.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T013.do",
+   "first_edit_attempt_ms": 269980,
+   "first_edit_ms": 270168,
+   "elapsed_ms": 1245285,
+   "calls": 59,
+   "first_edit_call": {
+    "ordinal": 17,
+    "line": "Bash: sed -i '56s/.*/ \"runner\": {\"wrap\": \"\"},\\n \"compute\": {\"dockerfile\": \"\", \"image\": \"\"},/' hamst\u2026",
+    "rule": "shell.sed-i+shell.sed+shell.git-diff"
+   }
+  },
+  "claude/T013.do.2.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T013.do",
+   "first_edit_attempt_ms": 227623,
+   "first_edit_ms": 227931,
+   "elapsed_ms": 245934,
+   "calls": 31,
+   "first_edit_call": {
+    "ordinal": 28,
+    "line": "Bash: cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T013.do/.hamstercule/board/T0\u2026",
+    "rule": "shell.cp+shell.git-mv+shell.mv+\u2026"
+   }
+  },
+  "claude/T014.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T014.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": 87345,
+   "calls": 11,
+   "first_edit_call": null
+  },
+  "claude/T016.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T016.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": 32229,
+   "calls": 6,
+   "first_edit_call": null
+  },
+  "claude/T017.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T017.do",
+   "first_edit_attempt_ms": 391421,
+   "first_edit_ms": 393261,
+   "elapsed_ms": 897767,
+   "calls": 80,
+   "first_edit_call": {
+    "ordinal": 23,
+    "line": "Write: hamstercule/selfupdate.py",
+    "rule": "claude.Write"
+   }
+  },
+  "claude/T020.do.1.2.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T020.do",
+   "first_edit_attempt_ms": 134156,
+   "first_edit_ms": 134634,
+   "elapsed_ms": 943996,
+   "calls": 83,
+   "first_edit_call": {
+    "ordinal": 21,
+    "line": "Bash: git status --short; mkdir -p .hamstercule/board/T020/files/before && mv compute-out/Jfdc77eb1\u2026",
+    "rule": "shell.git-status+shell.mkdir+shell.mv+\u2026"
+   }
+  },
+  "claude/T020.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T020.do",
+   "first_edit_attempt_ms": 150807,
+   "first_edit_ms": 150965,
+   "elapsed_ms": 695731,
+   "calls": 89,
+   "first_edit_call": {
+    "ordinal": 16,
+    "line": "Write: hamstercule/prompts/board_frame.md",
+    "rule": "claude.Write"
+   }
+  },
+  "claude/T030.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T030.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": 62297,
+   "calls": 12,
+   "first_edit_call": null
+  },
+  "claude/T032.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T032.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": 158549,
+   "calls": 27,
+   "first_edit_call": null
+  },
+  "claude/T033.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T033.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": 114579,
+   "calls": 14,
+   "first_edit_call": null
+  },
+  "claude/T036.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T036.do",
+   "first_edit_attempt_ms": 96561,
+   "first_edit_ms": 96793,
+   "elapsed_ms": 286223,
+   "calls": 36,
+   "first_edit_call": {
+    "ordinal": 14,
+    "line": "Bash: sed -i 's/def check_tail(ws, item_id, item):/def check_tail(ws, item_id):/; s/tail = check_ta\u2026",
+    "rule": "shell.sed-i+shell.git-diff"
+   }
+  },
+  "claude/T037.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T037.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": 496320,
+   "calls": 64,
+   "first_edit_call": null
+  },
+  "claude/T038.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T038.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": 92638,
+   "calls": 17,
+   "first_edit_call": null
+  },
+  "claude/T041.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T041.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": 33953,
+   "calls": 5,
+   "first_edit_call": null
+  },
+  "claude/T045.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T045.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": 173924,
+   "calls": 23,
+   "first_edit_call": null
+  },
+  "claude/T046.do.1.2.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T046.do",
+   "first_edit_attempt_ms": 114186,
+   "first_edit_ms": 114436,
+   "elapsed_ms": 429001,
+   "calls": 38,
+   "first_edit_call": {
+    "ordinal": 13,
+    "line": "Edit: hamstercule/httpd.py",
+    "rule": "claude.Edit"
+   }
+  },
+  "claude/T046.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T046.do",
+   "first_edit_attempt_ms": 176417,
+   "first_edit_ms": 176719,
+   "elapsed_ms": 635540,
+   "calls": 53,
+   "first_edit_call": {
+    "ordinal": 21,
+    "line": "Edit: hamstercule/httpd.py",
+    "rule": "claude.Edit"
+   }
+  },
+  "claude/T048.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T048.do",
+   "first_edit_attempt_ms": 204729,
+   "first_edit_ms": 204884,
+   "elapsed_ms": 430878,
+   "calls": 45,
+   "first_edit_call": {
+    "ordinal": 25,
+    "line": "Bash: sed -i 's/^GIVE_BACKS = 3 # unexplained give-backs of one task in a row by one node before ea\u2026",
+    "rule": "shell.sed-i+shell.sed"
+   }
+  },
+  "codex/T004.do.1.2.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T004.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 11,
+   "first_edit_call": null
+  },
+  "codex/T004.do.1.json": {
+   "root": null,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 9,
+   "first_edit_call": null
+  },
+  "codex/T004.do.2.json": {
+   "root": null,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 9,
+   "first_edit_call": null
+  },
+  "codex/T005.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T005.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 13,
+   "first_edit_call": null
+  },
+  "codex/T006.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T006.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 10,
+   "first_edit_call": null
+  },
+  "codex/T011.do.1.json": {
+   "root": null,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 6,
+   "first_edit_call": null
+  },
+  "codex/T012.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T012.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 12,
+   "first_edit_call": null
+  },
+  "codex/T013.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T013.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 16,
+   "first_edit_call": null
+  },
+  "codex/T018.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T018.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 27,
+   "first_edit_call": null
+  },
+  "codex/T019.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T019.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 9,
+   "first_edit_call": null
+  },
+  "codex/T021.do.2.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T021.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 17,
+   "first_edit_call": null
+  },
+  "codex/T022.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T022.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 17,
+   "first_edit_call": null
+  },
+  "codex/T023.do.1.2.json": {
+   "root": null,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 3,
+   "first_edit_call": null
+  },
+  "codex/T023.do.1.json": {
+   "root": null,
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 6,
+   "first_edit_call": null
+  },
+  "codex/T025.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T025.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 16,
+   "first_edit_call": null
+  },
+  "codex/T026.do.2.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T026.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 10,
+   "first_edit_call": null
+  },
+  "codex/T027.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T027.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 15,
+   "first_edit_call": null
+  },
+  "codex/T028.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T028.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 13,
+   "first_edit_call": null
+  },
+  "codex/T029.do.1.2.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T029.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 11,
+   "first_edit_call": null
+  },
+  "codex/T029.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T029.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 11,
+   "first_edit_call": null
+  },
+  "codex/T029.do.2.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T029.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 10,
+   "first_edit_call": null
+  },
+  "codex/T031.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T031.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 18,
+   "first_edit_call": null
+  },
+  "codex/T034.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T034.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 22,
+   "first_edit_call": null
+  },
+  "codex/T034.do.2.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T034.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 24,
+   "first_edit_call": null
+  },
+  "codex/T044.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T044.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 19,
+   "first_edit_call": null
+  },
+  "codex/T049.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T049.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 18,
+   "first_edit_call": null
+  },
+  "agy/T003.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T003.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 22,
+   "first_edit_call": null
+  },
+  "agy/T007.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T007.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 67,
+   "first_edit_call": null
+  },
+  "agy/T009.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T009.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 31,
+   "first_edit_call": null
+  },
+  "agy/T015.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T015.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 37,
+   "first_edit_call": null
+  },
+  "agy/T017.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T017.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 91,
+   "first_edit_call": null
+  },
+  "agy/T020.do.2.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T020.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 85,
+   "first_edit_call": null
+  },
+  "agy/T021.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T021.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 44,
+   "first_edit_call": null
+  },
+  "agy/T024.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T024.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 34,
+   "first_edit_call": null
+  },
+  "agy/T026.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T026.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 35,
+   "first_edit_call": null
+  },
+  "agy/T035.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T035.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 27,
+   "first_edit_call": null
+  },
+  "agy/T042.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T042.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 51,
+   "first_edit_call": null
+  },
+  "agy/T043.do.1.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T043.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 11,
+   "first_edit_call": null
+  },
+  "agy/T048.do.2.json": {
+   "root": "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T048.do",
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "calls": 71,
+   "first_edit_call": null
+  }
+ },
+ "capture_mismatch": []
+}

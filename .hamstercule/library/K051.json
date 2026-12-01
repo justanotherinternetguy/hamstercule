@@ -1,0 +1,31 @@
+{
+ "id": "K051",
+ "kind": "lesson",
+ "title": "stream replay has no root, so Claude's absolute-path edits are not project edits",
+ "summary": "When timing a first edit from a saved Claude log, give the task's worktree root (as node.py does with Activity(ws.root)); `python3 -m hamstercule.stream replay` passes none.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T067.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796148277,
+ "status": "open",
+ "chars": 234,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T067.do",
+  "commit": "a92090f69f86f54233f91559bb54aa3c0df06d3f"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

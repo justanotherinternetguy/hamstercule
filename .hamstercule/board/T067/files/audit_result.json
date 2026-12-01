@@ -1,0 +1,65 @@
+{
+ "claude": {
+  "codebook": {
+   "agree": 30,
+   "n": 30,
+   "rate": 1.0,
+   "wrong_kind": 0,
+   "disagreements": []
+  },
+  "actual": {
+   "agree": 21,
+   "n": 30,
+   "rate": 0.7,
+   "wrong_kind": 0,
+   "disagreements": [
+    "claude-08: classifier unknown, hand read",
+    "claude-13: classifier unknown, hand mixed",
+    "claude-15: classifier unknown, hand edit",
+    "claude-17: classifier unknown, hand read",
+    "claude-19: classifier unknown, hand read",
+    "claude-22: classifier unknown, hand edit",
+    "claude-26: classifier unknown, hand edit",
+    "claude-27: classifier unknown, hand mixed",
+    "claude-29: classifier unknown, hand mixed"
+   ]
+  }
+ },
+ "codex": {
+  "codebook": {
+   "agree": 30,
+   "n": 30,
+   "rate": 1.0,
+   "wrong_kind": 0,
+   "disagreements": []
+  },
+  "actual": {
+   "agree": 28,
+   "n": 30,
+   "rate": 0.9333333333333333,
+   "wrong_kind": 0,
+   "disagreements": [
+    "codex-18: classifier unknown, hand mixed",
+    "codex-19: classifier unknown, hand edit"
+   ]
+  }
+ },
+ "agy": {
+  "codebook": {
+   "agree": 30,
+   "n": 30,
+   "rate": 1.0,
+   "wrong_kind": 0,
+   "disagreements": []
+  },
+  "actual": {
+   "agree": 29,
+   "n": 30,
+   "rate": 0.9666666666666667,
+   "wrong_kind": 0,
+   "disagreements": [
+    "agy-03: classifier unknown, hand mixed"
+   ]
+  }
+ }
+}
