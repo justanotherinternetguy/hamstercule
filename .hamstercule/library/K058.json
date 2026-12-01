@@ -1,0 +1,28 @@
+{
+ "id": "K058",
+ "kind": "finding",
+ "title": "Loop 2 measure-v2: research",
+ "summary": "Answer to T071. Build **CLASSIFIER=2 as a static, parse-only refinement of CLASSIFIER=1**, plus a **versioned, arm-aware report in `metrics.py`**: 1. **Root.** `stream replay` takes `--root DIR`. Without one, it takes the root from the log: Claude's first `system`/`init` event carries `cwd` (checked: all 175 Claude runs in this node's `.ham-node/logs` have one, and it is the task worktree). If that is missing, it falls back to the longest `…/.ham-node/wt/<task>` prefix found in the log, as T067's `analyze.py` did. Each replay line reports `root` and `root_source` (`arg|init|path|none`). Live t",
+ "tags": [
+  "answer"
+ ],
+ "links": [
+  "T071"
+ ],
+ "by": "Pommedeterre08314-dc730941",
+ "owner": "wintersnowman140@gmail.com",
+ "t": 1796149114,
+ "status": "open",
+ "chars": 22671,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "Pommedeterre08314-dc730941",
+  "owner": "wintersnowman140@gmail.com",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T071.do",
+  "commit": "a92090f69f86f54233f91559bb54aa3c0df06d3f"
+ },
+ "attachments": []
+}

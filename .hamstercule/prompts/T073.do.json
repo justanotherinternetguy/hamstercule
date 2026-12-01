@@ -1,0 +1,19 @@
+{
+ "id": "T073.do",
+ "role": "architect",
+ "attempt": 1,
+ "outputs": {
+  "blueprint": ".hamstercule/board/T073/blueprint.json"
+ },
+ "ctx": {
+  "item": "T073",
+  "part": "do",
+  "kind": "blueprint",
+  "title": "Loop 2 measure-v2: blueprint",
+  "loop": {
+   "n": 2,
+   "track": "measure-v2",
+   "stage": "blueprint"
+  }
+ }
+}

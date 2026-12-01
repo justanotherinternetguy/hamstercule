@@ -1,0 +1,31 @@
+{
+ "id": "K060",
+ "kind": "lesson",
+ "title": "The seed A/B arm is lost for tasks that do not land",
+ "summary": "Do not recover A/B arms from st['tasks'] or task parity in metrics; record the arm in an event at issue.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T071.do"
+ ],
+ "by": "Pommedeterre08314-dc730941",
+ "owner": "wintersnowman140@gmail.com",
+ "t": 1796149114,
+ "status": "open",
+ "chars": 231,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "Pommedeterre08314-dc730941",
+  "owner": "wintersnowman140@gmail.com",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T071.do",
+  "commit": "a92090f69f86f54233f91559bb54aa3c0df06d3f"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}
