@@ -121,6 +121,43 @@ class Seed(unittest.TestCase):
         self.assertEqual(["c.py"], res["tasks"][0]["gold"])
         self.assertEqual(2, res["n"])
 
+    def test_a_file_the_title_names_stays_first_over_a_busy_body(self):
+        # T061: the title named the file, the body named many others that word match and history favoured
+        noisy = {f"x/o{i}.py": f'"""Board hub queue {i}: leases, nodes and the dashboard."""\n\n\n'
+                 f'def lease_{i}(board, hub, queue):\n    """Lease board tasks from the hub queue."""\n'
+                 f'    return [board, hub, queue, "lease board hub queue dashboard nodes"]\n' for i in range(10)}
+        src = {"x/target.py": '"""Target: the prompt a node writes."""\n\n\ndef write(prompt):\n'
+                              '    return prompt\n', **noisy}
+        files = {p: seed.symbols(p, t) for p, t in src.items()}
+        body = "The board, hub and queue lease nodes: " + ", ".join(noisy) + \
+            ". Each of them leases board tasks from the hub queue and shows them on the dashboard."
+        earlier = [{"id": f"T00{i}", "title": "lease board tasks from the hub queue", "body": "nodes, dashboard",
+                    "changed": [f"x/o{i}.py", f"x/o{i + 1}.py"], "note": ""} for i in range(0, 9, 2)]
+        s = seed.rank("Shorten the prompt in x/target.py", body, files, earlier)
+        self.assertEqual("x/target.py", s["ranked"][0])
+        self.assertEqual("x/target.py", s["named"][0])
+        self.assertEqual(11, len(s["named"]))
+        self.assertEqual("named in the task", s["files"][0]["why"])
+
+    def test_a_task_naming_no_file_finds_the_module_its_docstring_and_history_match(self):
+        # T049: prose only; word match and the most similar tasks favour short files that repeat the task's words,
+        # while the right module is a long one whose docstring says what it is
+        src = {f"n{i}.py": f'"""Store number {i}."""\n\n\ndef keep_{i}(items):\n'
+                           + (f'    return ["remove badge queue dashboard"] * 3 + [items]\n' if i < 4 else
+                              '    return sorted(items)\n') for i in range(10)}
+        src["web.py"] = '"""The dashboard: the badge and the queue panel."""\n' + "".join(
+            f'\n\ndef render_part_{i}(html, style, layout):\n    return html + style + "markup grid {i}"\n'
+            for i in range(40))
+        files = {p: seed.symbols(p, t) for p, t in src.items()}
+        earlier = [{"id": "T001", "title": "add a badge to the dashboard", "body": "Show the queue on the page.",
+                    "changed": ["web.py"], "note": ""}] + \
+                  [{"id": f"T00{i + 2}", "title": "remove the queue badge from the dashboard store",
+                    "body": "Remove badge items from the queue.", "changed": [f"n{i}.py"], "note": ""}
+                   for i in range(3)]
+        s = seed.rank("Remove the queue badge from the dashboard", "It clutters the view.", files, earlier)
+        self.assertEqual([], s["named"])
+        self.assertIn("web.py", s["ranked"][:3])
+
 
 class BoardSeed(unittest.TestCase):
     """The seed the hub chooses at issue, shown in a do task's prompt and scored when the task lands."""

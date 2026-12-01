@@ -3,7 +3,10 @@ tasks on those files left behind. Model-free and stdlib only (T053's recommendat
 
 Files are ranked by reciprocal rank fusion (k=10) of three lists: files the text names (by path, or by an identifier
 they define; weight 2), whole-file BM25 of the text over the tree (weight 1), and the files changed by the most
-similar earlier tasks (weight 1). Measure it on landed tasks with
+similar earlier tasks (weight 1). Files named by path then get an additive prior on top of the fused score (Rivet's
+code-mention prior, arXiv:2610.34967 section 3.2): more for a file the title names, decaying with its place among the
+named files. A task that names no file fuses a fourth list instead, BM25 over each module's docstring and top-level
+terms, and weighs history more (T072's measurement). Measure it on landed tasks with
 
     python3 -m hamstercule.seed replay --repo REPO_OR_BUNDLE --board DIR [--out FILE.json]
 """
@@ -30,6 +33,11 @@ SKIP = (".hamstercule/", "compute-out/")
 MAX_BYTES = 200_000
 K = 10                              # RRF constant
 WEIGHTS = [2, 1, 1]                 # mentions, whole-file BM25, history
+PROSE_WEIGHTS = [2.0, 1.0, 1.5, 0.5]    # the same, plus module-summary BM25, when the task names no file by path
+PRIOR_TITLE = 0.25                  # added to the fused score of a file the title names by path
+PRIOR_BODY = 0.14                   # ... or only the body names
+PRIOR_DECAY = 0.5                   # the prior of the rk-th named file is divided by 1 + PRIOR_DECAY * rk
+MODULE_SYMS = ("<module>", "<top>", "<file>")
 NOTE_CHARS = 240
 
 # --------------------------------------------------------------------------- words
@@ -238,12 +246,18 @@ MENTION_PATH = re.compile(r"[\w./-]+\.(?:py|md|toml|sh|service|yml|json|html)\b"
 MENTION_SYM = re.compile(r"`([A-Za-z_][\w.]*)(?:\(\))?`|\b([a-z_]+\.[a-z_][a-z0-9_]+)\b|\b([a-z]+_[a-z0-9_]+)\b")
 
 
-def rrf(*rankings, k=K, weights=None):
+def _rrf_scores(rankings, weights=None, k=K):
+    """{file: fused score}, in the order files were first met (which sorting keeps for ties)."""
     s = defaultdict(float)
     for i, r in enumerate(rankings):
         w = (weights or [1] * len(rankings))[i]
         for rank_, f in enumerate(r):
             s[f] += w / (k + rank_ + 1)
+    return s
+
+
+def rrf(*rankings, k=K, weights=None):
+    s = _rrf_scores(rankings, weights, k)
     return [f for f, _ in sorted(s.items(), key=lambda x: -x[1])]
 
 
@@ -256,22 +270,50 @@ def _indexes(files):
         return hit[1:]
     paths = list(files)
     flat = [(f, s) for f in paths for s in files[f]]
+    mods = []                           # a file's summary: the terms of its first <module>/<top>/<file> symbol
+    for f in paths:
+        m = next((s["terms"] for s in files[f] if s["q"] in MODULE_SYMS), None)
+        mods.append(m if m is not None else words(f))
     res = (paths, BM25([[w for s in files[f] for w in s["terms"]] for f in paths]),
-           flat, BM25([s["terms"] for _, s in flat]))
+           flat, BM25([s["terms"] for _, s in flat]), BM25(mods))
     _BM["v"] = (files, *res)
     return res
 
 
-def mentions(text, files):
-    """Files the text names by path (also by basename), and then files that define an identifier it names."""
+def _bases(files):
     base = defaultdict(list)
     for f in files:
         base[Path(f).name].append(f)
-    named = []
+    return base
+
+
+def _path_hits(text, files, base):
+    """Every file a path in the text resolves to, once per mention, in order of appearance."""
+    out = []
     for m in MENTION_PATH.finditer(text):
         p = m.group(0).lstrip("./")
-        hits = [p] if p in files else [f for f in files if f.endswith("/" + p)] or base.get(Path(p).name, [])
-        named += [h for h in hits if h not in named]
+        out += [p] if p in files else [f for f in files if f.endswith("/" + p)] or base.get(Path(p).name, [])
+    return out
+
+
+def _named_priority(title, body, files):
+    """(files named by path in priority order, those of them the title names): the title's in order of appearance,
+    then the body-only ones by (-count, first position)."""
+    base = _bases(files)
+    t_hits = list(dict.fromkeys(_path_hits(title, files, base)))
+    every = t_hits + _path_hits(body, files, base)
+    counts, first = Counter(every), {}
+    for i, f in enumerate(every):
+        first.setdefault(f, i)
+    in_title = set(t_hits)
+    body_only = sorted((f for f in first if f not in in_title), key=lambda f: (-counts[f], first[f]))
+    return t_hits + body_only, in_title
+
+
+def mentions(text, files):
+    """Files the text names by path (also by basename), and then files that define an identifier it names."""
+    base = _bases(files)
+    named = list(dict.fromkeys(_path_hits(text, files, base)))
     mentioned = list(named)
     symnames = defaultdict(set)
     for f, syms in files.items():
@@ -298,10 +340,11 @@ def rank(title, body, files, earlier, n_files=5, n_syms=3) -> dict:
     {"id", "title", "body", "changed": [paths], "note"}."""
     text = f"{title}\n{title}\n{body}"
     q = words(text)
-    paths, file_bm, flat, sym_bm = _indexes(files)
+    paths, file_bm, flat, sym_bm, mod_bm = _indexes(files)
     fs = file_bm.scores(q)
     by_file = [paths[i] for i in sorted(range(len(paths)), key=lambda i: -fs[i]) if fs[i] > 0]
-    named, mentioned = mentions(text, files)
+    _, mentioned = mentions(text, files)
+    named, in_title = _named_priority(title, body, files)
     hist, similar = [], []
     if earlier:
         hs = BM25([words(f"{e['title']} {e['title']} {e.get('body') or ''}") for e in earlier]).scores(q)
@@ -314,7 +357,16 @@ def rank(title, body, files, earlier, n_files=5, n_syms=3) -> dict:
                 if f in files:
                     agg[f] += hs[i]
         hist = [f for f, _ in sorted(agg.items(), key=lambda x: -x[1])]
-    ranked = rrf(mentioned, by_file, hist, weights=WEIGHTS)
+    by_mod = []
+    if named:
+        score = _rrf_scores((mentioned, by_file, hist), WEIGHTS)
+        for rk, f in enumerate(named):
+            score[f] += (PRIOR_TITLE if f in in_title else PRIOR_BODY) / (1 + PRIOR_DECAY * rk)
+    else:
+        ms = mod_bm.scores(q)
+        by_mod = [paths[i] for i in sorted(range(len(paths)), key=lambda i: -ms[i]) if ms[i] > 0]
+        score = _rrf_scores((mentioned, by_file, hist, by_mod), PROSE_WEIGHTS)
+    ranked = [f for f, _ in sorted(score.items(), key=lambda x: -x[1])]
     chosen = ranked[:max(0, n_files)]
     want = set(chosen)
     ss = sym_bm.scores(q) if chosen else []
@@ -329,7 +381,8 @@ def rank(title, body, files, earlier, n_files=5, n_syms=3) -> dict:
     for f in chosen:
         why = ("named in the task" if f in named else
                "a name in the task is defined here" if f in mentioned else
-               "changed by similar tasks" if f in hist[:5] else "word match")
+               "changed by similar tasks" if f in hist[:5] else
+               "module summary match" if f in by_mod[:5] else "word match")
         out.append({"path": f, "why": why, "syms": best.get(f, [])})
     notes = []
     for i in similar:
