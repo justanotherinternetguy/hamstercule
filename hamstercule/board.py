@@ -10,6 +10,12 @@ Item states: proposed -> open -> checking -> review -> integrating -> completed,
 check, a merge conflict or a rejecting review, and input-required, failed, canceled on the side. An open item can
 be deferred to a date, before which nobody is given it.
 
+`board.pace` sets what stands between a change and ham/main. "fast" (the default): its merge and its check, nothing
+else; no agent reviews it, a written answer is kept as handed in, a task sent back may be taken again at once, and
+a plan.md run puts every milestone past the first on the board at once. "careful": changes no check vouches for,
+hard tasks, changes to `board.hot` or `board.guarded` files and written answers go to another owner's agent for
+review first, and the plan is worked one milestone at a time.
+
 While `board.orchestrate` is on (the default), nothing waits for a person: an item that goes to input-required is put
 to an orchestrator agent (a `steer` item, see `steering`), which answers it or cancels it, and the board goes on.
 """
@@ -162,6 +168,11 @@ def changed(root, a, b) -> list:
 def within(paths, files) -> list:
     """Those of `files` that `paths` (scopes, hot paths: folders, files or globs) cover."""
     return [f for f in files if any(covers(p, f) for p in paths or [])]
+
+
+def fast(ws) -> bool:
+    """`board.pace = "fast"`: a change lands on its merge and its check alone, with no agent review (module doc)."""
+    return ws.cfg["board"].get("pace", "fast") != "careful"
 
 
 def alone(item) -> bool:
@@ -1281,52 +1292,75 @@ def plans(ws, st, now):
             p["phase"] = "active"
             ws.event("plan_ready", commit=main, milestones=len(parsed["milestones"]))
     parsed = planmod.read_json(ws)
-    # The milestone worked on: the first plan.md does not show done. What landed counts once the sync after it
-    # has ticked it off; a milestone synced and still open is closed (below), so the plan always moves on.
-    m = next((m for m in parsed["milestones"] if m["id"] not in p["closed"] and not all(t["done"] for t in m["tasks"])),
-             None)
-    if m is None:
+    # The milestones still open: plan.md does not show them done, and no sync closed them. What landed counts once
+    # a sync has ticked it off; a milestone synced and still open is closed (below), so the plan always moves on.
+    opens = [m for m in parsed["milestones"] if m["id"] not in p["closed"] and not all(t["done"] for t in m["tasks"])]
+    if not opens:
         new = post(ws, st, "Check the run against plan.md", plan_body(ws, "final"), "research", None, (), "hub", True,
                    now, plan_role="final")
         st["items"][new]["auto"], p["phase"] = True, "verifying"
         return
-    for t in m["tasks"]:                    # the current milestone's tasks, on the board once each
-        if t["done"] or t["id"] in p["posted"]:
-            continue
-        body = (t["text"] + "".join(f"\n- It shows: {b}" for b in t["behaviours"])
-                + f"\n\nThis is task {t['id']} of plan.md, milestone {m['id']}: {m['title']}. Read plan.md first: "
-                  "its Architecture & Key Decisions section is the design to follow.")
-        try:
-            p["posted"][t["id"]] = post(
-                ws, st, f"{t['id']}: {t['text']}"[:MAX_TITLE], body, t["kind"] if t["kind"] in POSTABLE else "do",
-                t["check"] if t["check"] in ws.cfg["board"]["checks"] and t["kind"] == "do" else None,
-                [p["posted"][x] for x in t["deps"] if p["posted"].get(x) in st["items"]], "hub", True, now,
-                t["scope"], plan_task=t["id"])
-            st["items"][p["posted"][t["id"]]]["auto"] = True
-        except HamError as e:
-            p["posted"][t["id"]] = None
-            ws.event("plan_task_refused", task=t["id"], error=str(e)[:300])
-    mine = [p["posted"].get(t["id"]) for t in m["tasks"] if not t["done"]]
-    if all(i is None or st["items"][i]["state"] in SETTLED for i in mine):
-        if m["id"] in p["synced"]:          # synced, and plan.md still shows it open: it is over all the same
+
+    def unsettled(m):
+        return [t for t in m["tasks"] if not t["done"] and (t["id"] not in p["posted"] or (
+            p["posted"][t["id"]] and st["items"][p["posted"][t["id"]]]["state"] not in SETTLED))]
+
+    # Careful: one milestone at a time, each followed by a sync. Fast: the first milestone sets the project up, so
+    # it goes alone; once it is settled and the checks it named are tried, every other milestone's tasks are on the
+    # board at once (their deps still order them), and one sync at the end brings plan.md up to date.
+    group = opens[:1]
+    if fast(ws) and not (opens[0]["id"] == parsed["milestones"][0]["id"] and unsettled(opens[0])):
+        if not p.get("checks_tried"):
+            p["checks_tried"] = True
+            p["pending_checks"] = {k: v for k, v in parsed["checks"].items() if k not in ws.cfg["board"]["checks"]}
+        if not p.get("pending_checks"):     # tasks posted before their check is registered would land unchecked
+            group = opens
+    for m in group:                         # the milestones' tasks, on the board once each
+        for t in m["tasks"]:
+            if t["done"] or t["id"] in p["posted"]:
+                continue
+            body = (t["text"] + "".join(f"\n- It shows: {b}" for b in t["behaviours"])
+                    + f"\n\nThis is task {t['id']} of plan.md, milestone {m['id']}: {m['title']}. Read plan.md first: "
+                      "its Architecture & Key Decisions section is the design to follow.")
+            try:
+                p["posted"][t["id"]] = post(
+                    ws, st, f"{t['id']}: {t['text']}"[:MAX_TITLE], body, t["kind"] if t["kind"] in POSTABLE else "do",
+                    t["check"] if t["check"] in ws.cfg["board"]["checks"] and t["kind"] == "do" else None,
+                    [p["posted"][x] for x in t["deps"] if p["posted"].get(x) in st["items"]], "hub", True, now,
+                    t["scope"], plan_task=t["id"])
+                st["items"][p["posted"][t["id"]]]["auto"] = True
+            except HamError as e:
+                p["posted"][t["id"]] = None
+                ws.event("plan_task_refused", task=t["id"], error=str(e)[:300])
+    if any(unsettled(m) for m in group) or fast(ws) and len(group) < len(opens):
+        return                              # fast: past the first milestone, the sync waits for them all
+    for m in group:                         # synced, and plan.md still shows it open: it is over all the same
+        if m["id"] in p["synced"] and m["id"] not in p["closed"]:
             p["closed"].append(m["id"])
-            return
+    group = [m for m in group if m["id"] not in p["synced"]]
+    if not group:
+        return
+    lines = []
+    for m in group:
         p["synced"].append(m["id"])
+        mine = [p["posted"].get(t["id"]) for t in m["tasks"] if not t["done"]]
         ws.event("milestone_done", milestone=m["id"], title=m["title"],
                  landed=sum(1 for i in mine if i and st["items"][i]["state"] == "completed"), tasks=len(mine))
-        if len(p["synced"]) == 1:           # the first milestone set the project up: try the checks it named
-            p["pending_checks"] = {k: v for k, v in parsed["checks"].items() if k not in ws.cfg["board"]["checks"]}
-        lines = []
         for t in m["tasks"]:
             i = p["posted"].get(t["id"])
             x = st["items"].get(i or "", {})
             lines.append(f"- {t['id']}: " + ("done already" if t["done"] else "not posted (refused)" if not i else
                                              f"{x['state']} as {i}" + (f", landed at `{str(x['landed'])[:12]}`"
                                                                        if x.get("landed") else "")))
-        new = post(ws, st, f"Update plan.md after {m['id']}", plan_body(ws, "sync", milestone=f"{m['id']}: {m['title']}",
-                                                                       outcome="\n".join(lines)),
-                   "do", None, (), "hub", True, now, ["plan.md"], plan_role="sync")
-        st["items"][new]["auto"] = True
+    if not p.get("checks_tried"):           # the first milestone set the project up: try the checks it named
+        p["checks_tried"] = True
+        p["pending_checks"] = {k: v for k, v in parsed["checks"].items() if k not in ws.cfg["board"]["checks"]}
+    names = ", ".join(m["id"] for m in group)
+    new = post(ws, st, f"Update plan.md after {names}", plan_body(
+        ws, "sync", milestone=("Milestone " if len(group) == 1 else "Milestones ")
+        + "; ".join(f"{m['id']}: {m['title']}" for m in group), outcome="\n".join(lines)),
+               "do", None, (), "hub", True, now, ["plan.md"], plan_role="sync")
+    st["items"][new]["auto"] = True
 
 
 def held_research(ws, st, now):
@@ -1498,6 +1532,11 @@ def advance(ws, st, item_id, now, retries):
                         state="checking" if d["kind"] == "do" else "review")
             if d["kind"] == "do":
                 touches(ws, st, item_id, item, d, now)
+            elif fast(ws):                  # a written answer is kept as handed in: nobody reviews it
+                item.update(state="completed", done=now)
+                keep_answer(ws, item_id, item, d, None, now)
+                ws.event("task_completed", task=item_id, by=item.get("by"))
+                learned(ws, item_id, item, d, now, True)
         else:
             rec["state"] = "done"
             read_verdict(ws, st, item_id, item, d, rec, t, now)
@@ -1525,14 +1564,16 @@ def touches(ws, st, item_id, item, d, now):
                         f"The change touches {len(outside)} file(s) outside the scope the task declared "
                         f"({', '.join(scope[:6])}): {', '.join(outside[:12])}. Its reviewer is told.", now)
         ws.event("task_outside_scope", task=item_id, files=outside[:20])
+    then = "It is checked on its own." if fast(ws) else \
+        "It is checked on its own, and another owner's agent reviews it before it lands."
     if hot:
         messages.append(ws, item_id, "hub", "hot",
                         f"The change touches code every input passes through (board.hot): {', '.join(hot[:12])}. "
-                        "It is checked on its own, and another owner's agent reviews it before it lands.", now)
+                        + then, now)
     if guarded:
         messages.append(ws, item_id, "hub", "guarded",
                         f"The change touches files that decide how checks run (board.guarded): {', '.join(guarded[:12])}. "
-                        "It is checked on its own, and another owner's agent reviews it before it lands.", now)
+                        + then, now)
 
 
 def adopt(ws, st, now):
@@ -1638,7 +1679,8 @@ def keep_answer(ws, item_id, item, d, reviewer, now):
     by, team = item.get("by") or "hub", ws.team() or {}
     try:
         entry = library.share(ws, "finding", d["title"], text=text[:library.MAX_BODY],
-                              summary=f"Answer to {item_id}, accepted in review by {reviewer}. {said}"[:600],
+                              summary=((f"Answer to {item_id}, accepted in review by {reviewer}. " if reviewer else
+                                        f"Answer to {item_id}, kept as handed in (board.pace fast). ") + said)[:600],
                               links=[item_id], by=by, owner=messages.owner(team, by),
                               now=now, tags=["answer"], origin=library.origin(ws, team, by, f"{item_id}.do"),
                               reviewed_by=reviewer,
@@ -2121,10 +2163,10 @@ def judge(hub, item_id, item) -> dict:
                 if check else more
         git(root, "update-ref", tryref, cand)
     if item["state"] == "checking":     # a change its check vouches for lands without waiting for a reviewer,
-        vouched = bool(check and check.get("ok")) and ws.cfg["board"]["review"] != "always" \
+        vouched = fast(ws) or bool(check and check.get("ok")) and ws.cfg["board"]["review"] != "always" \
             and not alone(item) and d.get("difficulty") != "hard"                 # unless told otherwise
         return {"state": "integrating" if vouched else "review", "cand": cand, "main_at": main, "check": check}
-    if moved:
+    if moved and not fast(ws):          # fast: it merged and passed its check again, which is all it answers to
         # The reviewer accepted this change on an older branch. It merges and (if it has a check) passes on the
         # new one, but that only vouches for what the check covers. If the branch changed the same files, or
         # nothing mechanical ran, what would land is not what was reviewed: it is reviewed again.
@@ -2344,8 +2386,9 @@ def work(hub, now) -> bool:
         # An accepted change waiting to land goes first: a batch landed ahead of it would send it round again.
         first = next((w for w in waiting if w[1]["state"] == "integrating"), None)
         queue = [] if first else [(i, x) for i, x in waiting if x["state"] == "checking" and not alone(x)
-                                  and (descriptor(ws, i) or {}).get("check") and ws.cfg["board"]["review"] != "always"
-                                  and (descriptor(ws, i) or {}).get("difficulty") != "hard"][:size]
+                                  and (descriptor(ws, i) or {}).get("check") and (fast(ws) or (
+                                      ws.cfg["board"]["review"] != "always"
+                                      and (descriptor(ws, i) or {}).get("difficulty") != "hard"))][:size]
         results = batch(hub, queue) if size > 1 and len(queue) > 1 else None
         if results is None:                             # one at a time
             item_id, snap = first or waiting[0]

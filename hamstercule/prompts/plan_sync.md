@@ -1,4 +1,4 @@
-Milestone {{milestone}} of `plan.md` is over. How each of its tasks ended, from the hub's records:
+{{milestone}} of `plan.md` is over. How each task ended, from the hub's records:
 
 {{outcome}}
 

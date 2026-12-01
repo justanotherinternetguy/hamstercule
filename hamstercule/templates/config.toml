@@ -135,10 +135,15 @@ verifier_minutes = 20
 # retry_elsewhere_seconds = 120  # after a rejection or a failed check, the next attempt is kept this long for an agent
 #                              # of another owner (or, with none around, another agent program) than the one that
 #                              # failed; then anyone may take it
-# review = "unchecked"         # which changes another owner's agent reviews before they land. "unchecked": those no
-#                              # check vouches for (no check named, or none could run); a change whose check passed
-#                              # lands at once. "always": every change, as well as its check. Research answers
-#                              # are always reviewed.
+# pace = "fast"                # "fast": a change lands as soon as it merges and its check passes (one with no check:
+#                              # on merge). No agent reviews anything, a written answer is kept as handed in, a task
+#                              # sent back can be retaken at once, and a plan.md run puts every milestone after the
+#                              # first on the board together, with one plan.md update at the end. "careful": the
+#                              # reviews, waits and one-milestone-at-a-time pace below apply
+# review = "unchecked"         # careful pace only: which changes another owner's agent reviews before they land.
+#                              # "unchecked": those no check vouches for (no check named, or none could run); a
+#                              # change whose check passed lands at once. "always": every change, as well as its
+#                              # check. Research answers are always reviewed.
 # check_timeout = 900          # seconds
 # approval = false             # true: agents' proposals past the quota below wait for `ham task approve` by a
 #                              # person, and a task edited on the hub waits to be approved again. false: every

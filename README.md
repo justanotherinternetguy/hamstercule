@@ -19,7 +19,8 @@ Three things make it more than a queue:
   produced and verified it. Nothing in it is deleted.
 
 On top of that sit two workflows. The **task board** is the general one: post a piece of work, an agent does it,
-the hub checks it, and it lands; what no check vouches for is reviewed by another owner's agent first. **Rounds**
+the hub checks it, and it lands (with `board.pace = "careful"`, what no check vouches for is reviewed by another
+owner's agent first). **Rounds**
 are the specialised one, for research and hill-climbing, where progress is a sequence of claims: an orchestrator
 spreads independent provers over distinct directions and keeps them from copying each other, a frozen evaluator
 scores what they produce, and an adversarial verifier checks whatever would change the result. The two run side
@@ -304,9 +305,15 @@ Sharing a run publishes its whole workspace to everyone who can read the remote.
 ## The task board
 
 Rounds are one way to use a shared run. The board is the general one: any piece of work, posted by a person or
-proposed by an agent, taken by one agent, and checked by the hub before it lands. A change its check vouches for
-lands at once; anything else is reviewed by another owner's agent first (`board.review = "always"` reviews
-every change as well).
+proposed by an agent, taken by one agent, and checked by the hub before it lands.
+
+`board.pace` sets how much stands in the way. **`fast`** (the default): a change lands as soon as it merges onto
+`ham/main` and its check passes, or on the merge alone when it names no check. No agent reviews anything, a
+written answer goes into the library as handed in, a task that failed its check can be taken again at once, and a
+plan.md run puts every milestone after the first on the board together, with a single plan.md update at the end.
+**`careful`**: a change its check vouches for lands at once; anything else is reviewed by another owner's agent
+first (`board.review = "always"` reviews every change as well), and a plan goes one milestone at a time. The rest
+of this section describes the careful pace where it talks about reviews.
 
 There is one table of tasks. A round does not keep its own: when a round needs a plan, drafts, verifications or
 an audit, it issues them into the same table the board's tasks are in. So `ham task list` shows a running round
@@ -1200,7 +1207,9 @@ and run each setup several times: single runs differ from each other by as much 
 - A round has one verifier, and only for a draft that could change something. A wrong claim that verifier
   passes is in the ledger, and a candidate that does not beat the champion is never looked at by an agent. What
   protects the score is the evaluator; where the evaluator is weak, raise `round.solo_verifiers`.
-- A change whose check passes lands on `ham/main` unreviewed unless `board.review = "always"`.
+- A change whose check passes lands on `ham/main` unreviewed unless `board.review = "always"`. At the default
+  `board.pace = "fast"`, nothing is reviewed at all, and a change with no check lands on its merge alone: what
+  protects `ham/main` is the checks, so name one on every task that can have one.
 - Whether two approaches are the same is decided by the words their labels share. A prover that words a
   repeated approach differently is not caught, and one that reuses a family's words for something new is asked
   to say how it differs.

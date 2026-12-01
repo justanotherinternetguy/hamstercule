@@ -62,9 +62,10 @@ def board_project(tmp, wrap="sh -c {cmd}", board=None, scout=None, autonomy=None
                     ("[runner]\n", "[runner]\nwrap = " + json.dumps(wrap) + "\n")):
         assert off in cfg
         cfg = cfg.replace(off, on, 1)
-    # Most tests here are about the review, and about what a person does when a task waits or is proposed
-    # (orchestrate off, approval on).
-    for key, value in {"review": "always", "orchestrate": False, "approval": True, **(board or {})}.items():
+    # Most tests here are about the review (careful pace), and about what a person does when a task waits or is
+    # proposed (orchestrate off, approval on).
+    for key, value in {"pace": "careful", "review": "always", "orchestrate": False, "approval": True,
+                       **(board or {})}.items():
         cfg = cfg.replace("[board]\n", f"[board]\n{key} = {json.dumps(value)}\n", 1)
     for key, value in (scout or {}).items():
         cfg = cfg.replace("[scout]\n", f"[scout]\n{key} = {json.dumps(value)}\n", 1)
@@ -712,6 +713,45 @@ class Board(unittest.TestCase):
         self.assertEqual(st["plan"]["phase"], "active")
         fresh = [board.descriptor(t.ws, i) for i in st["plan"]["posted"].values()]
         self.assertEqual(sorted(d["plan_task"] for d in fresh), ["M1.1", "M1.2"])
+
+    def test_at_the_fast_pace_nothing_is_reviewed_and_the_plan_goes_out_after_its_first_milestone(self):
+        t = self.team(names=("alice", "bob"), board={"pace": "fast"})
+        t.human(lambda ws, st: st.update(plan={"phase": "planning"}))
+        plan = ("# Calc\n\n## Goal & Non-Goals\n\nA calculator.\n\n## Architecture & Key Decisions\n\ncalc.py.\n\n"
+                "## Compute & Verification Strategy\n\n- check: smoke = python3 check.py\n\n## Milestones\n\n"
+                "### M1: Basics\n\n- [{a}] **M1.1** Add mul to calc.py · do · `calc.py`\n\n### M2: More\n\n"
+                "- [{a}] **M2.1** Add pow to calc.py · do · smoke\n\n### M3: Questions\n\n"
+                "- [{a}] **M3.1** Say whether div by zero needs handling · research\n\n"
+                "## Done Criteria\n\n- [{a}] all of it works\n")
+        writes = [plan.format(a=" "), plan.format(a="x")]       # the architect's plan, then the one sync's
+        seen = []
+
+        def everyone(until, passes=60):
+            for _ in range(passes):
+                t.hub.cycle(now=t.clock)
+                if until():
+                    return
+                for n in t.nodes.values():
+                    for task in n.next(1)["tasks"]:
+                        item = task["id"].split(".")[0]
+                        d = board.descriptor(t.ws, item)
+                        seen.append((task["role"], d.get("plan")))
+                        sc = {"worker": {item: {"write": {"plan.md": writes.pop(0)}}}} \
+                            if d.get("plan") in ("architect", "sync") else {}
+                        fake_agent.act(task["prompt_file"][:-3] + ".json", sc)
+                        self.assertTrue(n.submit(task["id"]).get("ok"))
+            raise AssertionError(board.text(t.ws, t.board()))
+        everyone(lambda: "M2.1" in t.board()["plan"]["posted"])
+        st = t.board()
+        self.assertIn("M3.1", st["plan"]["posted"])                     # every milestone past the first at once,
+        self.assertEqual(board.descriptor(t.ws, st["plan"]["posted"]["M2.1"])["check"], "smoke")  # once checks are in
+        everyone(lambda: t.board()["plan"]["phase"] == "completed")
+        st = t.board()
+        self.assertEqual([r for _, r in seen if r], ["architect", "sync", "final"])     # one sync, at the end
+        self.assertEqual([e["milestone"] for e in t.events("milestone_done")], ["M1", "M2", "M3"])
+        self.assertNotIn("board_reviewer", [r for r, _ in seen])
+        self.assertTrue(all(x["state"] == "completed" and not x.get("reviews") for x in st["items"].values()))
+        self.assertTrue(st["items"][st["plan"]["posted"]["M3.1"]].get("finding"))     # the answer kept as handed in
 
     def test_a_lone_owner_reviews_in_a_fresh_context_and_it_is_on_the_record(self):
         t = self.team(names=("alice",))

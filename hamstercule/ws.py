@@ -46,7 +46,7 @@ DEFAULTS = {
              "progress_per_hour": 40, "allow_unverified": False, "trust_tailscale_headers": False},
     "board": {"do_minutes": 45, "research_minutes": 30, "review_minutes": 20, "retries": 2,
               "check_timeout": 900, "checks": {}, "proposals_per_day": 6, "max_open": 8, "triage": True,
-              "min_ready": 2, "triage_minutes": 30, "triage_max": 5, "max_rework": 3, "review": "unchecked",
+              "min_ready": 2, "triage_minutes": 30, "triage_max": 5, "max_rework": 3, "review": "unchecked", "pace": "fast",
               "intake": False, "intake_max": 10, "approval": False, "orchestrate": True, "steer_max": 3, "batch": 8, "hot": [], "hot_check": "", "max_proposed": 20,
               "guarded": ["**/conftest.py", "**/pytest.ini", "**/tox.ini", "**/noxfile.py", "**/setup.cfg",
                           "**/jest.config.*", "**/vitest.config.*", "**/vitest.workspace.*", "**/.mocharc*",

@@ -1015,7 +1015,8 @@ class Hub:
                 # agent, or, with none of those around, another agent program. The same agent tends to miss its
                 # own mistake again, and to work round a check it has already failed. For a while, then anyone.
                 failed = [n for n in rec.get("failed_by", []) if n]
-                if failed and now - rec.get("opened", now) < self.ws.cfg["board"]["retry_elsewhere_seconds"]:
+                hold = 0 if board.fast(self.ws) else self.ws.cfg["board"]["retry_elsewhere_seconds"]
+                if failed and now - rec.get("opened", now) < hold:
                     whose = {self.owner(turn.team, n) for n in failed}
                     kind = lambda n: ((members.get(n) or {}).get("agent"), family(n))
                     kinds = {kind(n) for n in failed}

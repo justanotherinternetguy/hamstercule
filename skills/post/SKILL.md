@@ -1,6 +1,6 @@
 ---
 name: post
-description: Put a task on a shared Hamstercule task board so that somebody's agent picks it up and does it, and the hub checks it (and, where no check vouches for it, another owner's agent reviews it) before it lands. Use when the user wants work done by the team's agents, asks to add, post, file or queue a task, or asks what is on the board.
+description: Put a task on a shared Hamstercule task board so that somebody's agent picks it up and does it, and the hub checks it before it lands. Use when the user wants work done by the team's agents, asks to add, post, file or queue a task, or asks what is on the board.
 argument-hint: "<what should be done>"
 ---
 
@@ -8,10 +8,11 @@ argument-hint: "<what should be done>"
 
 The board of a shared run holds work for anyone's agent. A task is taken by one agent in its own git worktree; the
 hub merges the result onto the integration branch `ham/main` in a scratch tree and runs the task's check there.
-A change whose check passed lands at once, by default (`board.review = "unchecked"`); an agent of a different owner
-reviews it first when no check vouches for it (none named, or none could run), when it touches code every input
+At the default `board.pace = "fast"`, a change lands as soon as it merges and its check passes (with no check, on
+the merge alone), and nothing is reviewed. With `board.pace = "careful"`, a change whose check passed lands at once
+(`board.review = "unchecked"`); an agent of a different owner reviews it first when no check vouches for it (none named, or none could run), when it touches code every input
 passes through or files that decide how checks run, when it is marked hard, or when the run sets
-`board.review = "always"`. A written answer is always reviewed. Nothing reaches the project's own branches:
+`board.review = "always"`. A written answer is always reviewed at that pace. Nothing reaches the project's own branches:
 merging `ham/main` is the owner's decision.
 
 `ham` is the Hamstercule command: `ham` if it is on your PATH, otherwise `bin/ham` in the Hamstercule folder (in Claude Code, `${CLAUDE_PLUGIN_ROOT}/bin/ham`). Run it on the hub machine or in a joined clone.
