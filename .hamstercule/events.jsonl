@@ -505,3 +505,4 @@
 {"t": 1796138474, "event": "submitted", "task": "T026.do", "node": "agy-laptop-d7271a4f", "sha": "254e3afee090f5e5fcaf6e60df7f2f6a8f214b9d"}
 {"t": 1796138487, "event": "agent_activity", "task": "T017.do", "node": "claude-laptop-3dcff640", "calls": 3, "recent": ["Read: hamstercule/selfupdate.py", "Edit: hamstercule/selfupdate.py", "Bash: idx=$(mktemp); GIT_INDEX_FILE=$idx git read-tree HEAD && GIT_INDEX_FILE=$idx git add -A -- . …"], "files": ["hamstercule/selfupdate.py"]}
 {"t": 1796138487, "event": "agent_activity", "task": "T020.do", "node": "claude-laptop-3dcff640", "calls": 2, "recent": ["Bash: git checkout -- compute-out/Jf63de1400ddb/probe.log && mkdir -p .hamstercule/board/T020/files…", "Bash: sed -i \"s/ v\\[\\\"check_line\\\"\\] = (f\\\"{ran}, but not the whole check \\`{d\\['check'\\]}\\`: the h…"]}
+{"t": 1796138495, "event": "compute_job", "job": "J25b6b9dab423", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": true, "task": "T020.do"}
