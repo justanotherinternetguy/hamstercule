@@ -367,3 +367,5 @@
 {"t": 1796130457, "event": "compute_job", "job": "J44d3bd2a42ea", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T020.do"}
 {"t": 1796130457, "event": "agent_activity", "task": "T020.do", "node": "claude-laptop-3dcff640", "calls": 11, "recent": ["Bash: timeout 590 /home/thinkies/NewGit/hamstercule-agents/claude/bin/ham compute run -- sh -c 'pyt…", "Write: hamstercule/prompts/board_do.md", "Edit: hamstercule/prompts/board_frame.md", "Edit: hamstercule/render.py", "Edit: hamstercule/render.py", "Bash: timeout 590 /home/thinkies/NewGit/hamstercule-agents/claude/bin/ham compute run -- sh -c 'pyt…"], "files": ["hamstercule/prompts/board_frame.md", "hamstercule/prompts/board_research.md", "hamstercule/board.py", "hamstercule/prompts/board_do.md", "hamstercule/render.py"]}
 {"t": 1796130464, "event": "compute_done", "job": "J44d3bd2a42ea", "executor": "pve1-gpu", "exit": 0}
+{"t": 1796130491, "event": "compute_done", "job": "J2536e067825b", "executor": "pve2-cpu", "exit": 1}
+{"t": 1796130491, "event": "compute_job", "job": "J1633a0581428", "by": "hub", "gpu": false, "heavy": true, "task": null}
