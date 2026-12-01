@@ -1314,3 +1314,5 @@
 {"t": 1796147791, "event": "agent_activity", "task": "T064.do", "node": "claude-laptop-3dcff640", "calls": 1, "recent": ["Bash: /home/thinkies/NewGit/hamstercule/bin/ham compute run -- python3 tests/run.py -j 16 test_stre…"]}
 {"t": 1796147825, "event": "compute_job", "job": "J47fab0c0c03e", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T064.do"}
 {"t": 1796147830, "event": "compute_done", "job": "J47fab0c0c03e", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796147838, "event": "submitted", "task": "T064.do", "node": "claude-laptop-3dcff640", "sha": "f2c5d025fa84b998f50e085aa25b2a25cbd7c1c3"}
+{"t": 1796147838, "event": "compute_job", "job": "Jc588f0f2d2af", "by": "hub", "gpu": false, "heavy": true, "task": null}
