@@ -2966,3 +2966,4 @@
 {"t": 1796168207, "event": "seed_scored", "task": "T139", "files": ["hamstercule/metrics.py", "tests/test_metrics.py", "tests/run.py", "hamstercule/gitio.py", "hamstercule/seed.py"], "changed": ["hamstercule/metrics.py", "tests/test_metrics.py"], "recall5": 1.0, "hit": true, "off": true}
 {"t": 1796168207, "event": "task_open", "task": "T140.do", "cap": "build", "arms": {"seed": true, "map": true}}
 {"t": 1796168207, "event": "leased", "task": "T140.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796168212, "event": "node_stale", "node": "claude-laptop-3dcff640", "commit": "8cccd0800ada529794da99d7771354d9ea796670", "offer": "007cd47ec6b5786d3a1f146bfe29763c8fc142ef", "why": "running 8cccd0800a, hub runs 007cd47ec6"}
