@@ -1175,3 +1175,4 @@
 {"t": 1796146222, "event": "compute_done", "job": "J2c38e959fc0e", "executor": "pve2-cpu", "exit": 0}
 {"t": 1796146243, "event": "submitted", "task": "T061.do", "node": "Pommedeterre08314-dc730941", "sha": "29b9d40ebac5abf61f6f58468a95b288265dddf0"}
 {"t": 1796146243, "event": "compute_job", "job": "Je2486d813c40", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796146255, "event": "agent_activity", "task": "T058.do", "node": "agy-laptop-d7271a4f", "calls": 8, "recent": ["edit_file", "edit_file", "edit_file", "edit_file", "edit_file", "edit_file"]}
