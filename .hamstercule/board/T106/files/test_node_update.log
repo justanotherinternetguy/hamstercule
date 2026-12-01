@@ -1,0 +1,7 @@
+$ ham compute run --heavy -- python3 tests/run.py -j 16 test_node_update
+J2b96ad12a342: queued, next to start
+J2b96ad12a342: placed on pve2-cpu
+.....
+...........................
+32 tests in 4s on 16 workers; slowest: test_a_sibling_start_older_than_the_grace_falls_ba 4s, test_a_running_task_ends_then_the_node_moves_resta 3s, test_a_sibling_still_starting_the_moved_clone_is_w 3s, test_a_dirty_or_project_clone_stays_and_says_why_i 3s, test_a_stop_while_starting_does_not_go_back 2s
+OK

@@ -1,0 +1,4 @@
+[{"title": "Test a sibling on a moved shared clone with a second Keep and a bundle-reading fetch",
+  "sentence": "Read n.keep.commit before the clone moves, then move it with selfupdate.Keep(tmp/'sibling', code).take(c2, lambda: bundle.read_bytes()) under a patched exec_again, plus boot (and healthy for ok).",
+  "content": "Keep.commit is lazy, so a node built before the move but never asked its commit would take the new HEAD as its own and wants() turns False. Using the node's own get_code for the sibling's fetch adds /v1/code to the StubHub's gets and breaks 'never fetched' assertions. Edit 'at' in <git-common>/ham-selfupdate-commits.json for a stale trying record (T106).",
+  "pitfall": false, "amends": "K090"}]
