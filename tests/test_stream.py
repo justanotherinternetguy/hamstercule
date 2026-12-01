@@ -482,6 +482,41 @@ class Measure(unittest.TestCase):
                          (None, None, None))                    # not known: never 0
         self.assertEqual(untimed["before_edit"], timed["before_edit"])
 
+    def test_replay_finds_each_logs_root_from_claudes_init_or_a_worktree_path(self):
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        wt = "/x/.ham-node/wt/T9.do"
+        at = lambda e, ts: {**e, "timestamp": ts}
+        init = {"type": "system", "subtype": "init", "session_id": "S1", "cwd": wt}
+        body = [at(use("r1", "Read", {"file_path": wt + "/pkg/b.py"}), "2026-01-01T10:00:02Z"),
+                at(got("r1", "x"), "2026-01-01T10:00:03Z"),
+                at(use("e1", "Edit", {"file_path": wt + "/pkg/a.py", "old_string": "a", "new_string": "b"}),
+                   "2026-01-01T10:00:05Z"),
+                at(got("e1", "ok"), "2026-01-01T10:00:06Z")]
+        (d / "init.json").write_text(J(at(init, "2026-01-01T10:00:00Z"), *body))
+        (d / "path.json").write_text(J(at({"type": "system", "subtype": "init", "session_id": "S1"},
+                                          "2026-01-01T10:00:00Z"), *body))
+        (d / "none.json").write_text(J(use("e1", "Edit", {"file_path": "/elsewhere/a.py"}), got("e1", "ok")))
+
+        def run(*logs, **kw):
+            out = io.StringIO()
+            stream.replay("claude", [d / n for n in logs], out=out, **kw)
+            return [json.loads(x) for x in out.getvalue().splitlines()]
+
+        found, path, none = run("init.json", "path.json", "none.json")
+        given, = run("init.json", root=wt)
+        self.assertEqual((found["root"], found["root_source"], given["root_source"]), (wt, "init", "arg"))
+        self.assertIsNotNone(found["first_edit_ms"])
+        self.assertEqual(found["first_edit_ms"], given["first_edit_ms"])
+        self.assertEqual((path["root"], path["root_source"], path["first_edit_ms"]), (wt, "path", 6000))
+        self.assertEqual((none["root"], none["root_source"]), (None, "none"))
+        self.assertTrue(all(x["rules_digest"] == stream.RULES_DIGEST for x in (found, path, none, given)))
+
+    def test_the_classifiers_rules_are_pinned(self):
+        PINNED = {1: "09e030b15ddeb55b"}
+        self.assertEqual(stream.RULES_DIGEST, PINNED[stream.CLASSIFIER],
+                         "a classifier rule changed: bump stream.CLASSIFIER and add a pin for it here")
+
 
 class Running(unittest.TestCase):
     def setUp(self):

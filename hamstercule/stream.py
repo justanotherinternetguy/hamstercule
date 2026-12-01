@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import inspect
 import json
 import os
 import re
@@ -601,6 +602,27 @@ def shell_kinds(command, depth=0) -> Kind:
     return Kind(kinds or frozenset({"other"}), rule, paths)
 
 
+def _rules_digest() -> str:
+    """The first 16 hex characters of a sha256 over the classifier's tables and the source of its functions: any
+    change to a rule changes it. Pinned per CLASSIFIER in the tests."""
+    tables = [TOOLS, SHELL_TOOLS, PATH_KEYS, SHELL_MAX, sorted(_READERS), _GREPS, _AWKS, _SEARCHERS, _EDITORS,
+              _RUNNERS, _OTHERS, _STRUCTURAL, _CONTROL, _SHELLS, _GIT, _HAM, _VALUED]
+    names = ["_classify", "_scan", "_commands", "_program", "_stage", "_merge", "shell_kinds"]
+    if "_python_effects" in globals():
+        names.append("_python_effects")
+    sources = []
+    for name in names:
+        try:
+            sources.append(inspect.getsource(globals()[name]))
+        except (OSError, TypeError, KeyError):
+            sources.append("")
+    text = json.dumps([tables, sources], sort_keys=True, default=sorted)
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
+RULES_DIGEST = _rules_digest()
+
+
 class Activity:
     """What one agent did since the node last told the hub: calls started and how many failed, the last few of
     them, the files it changed, API retries and refused calls. The node takes it with every heartbeat, so the hub
@@ -862,6 +884,10 @@ class Stream:
                     self.activity.finished(not b.get("is_error"), kind, before)
                     if own:
                         self.step(name, args, b.get("content"), line)
+        elif t == "system" and sub == "init":
+            cwd = e.get("cwd")      # the worktree the agent works in: a replay's root when it was given none
+            if isinstance(cwd, str) and os.path.isabs(cwd) and self.activity.root is None:
+                self.activity.root = self.root = cwd
         elif t == "system" and sub == "api_retry":
             self.activity.retried(e.get("error") or e.get("error_status"))
         elif t == "system" and sub == "permission_denied":
@@ -1010,10 +1036,21 @@ def when(e):
     return None
 
 
-def replay(program, logs, calls=False, out=sys.stdout):
+WORKTREE = re.compile(r"(/[^\"\s\\]*?/\.ham-node/wt/T\d+\.\w+(?:\.\d+)?)")
+
+
+def worktree(data: bytes):
+    """The longest task worktree path a log's text names, or None."""
+    found = WORKTREE.findall(data.decode("utf-8", "replace"))
+    return max(found, key=len) if found else None
+
+
+def replay(program, logs, calls=False, out=sys.stdout, root=None):
     """Each saved log of `program` read again as the node read it: one JSON line of its call counts and its run's
     measure. The clock is the latest `timestamp` of the events read so far: the times are the log's own, from its
-    first timestamped event, and unknown (null) in a log without them."""
+    first timestamped event, and unknown (null) in a log without them. The root that tells an edit of the project
+    from any other is `root` when given ("arg"), else Claude's init event's `cwd` ("init"), else the longest task
+    worktree path the log names ("path"), else none, and then an absolute path is no project edit ("none")."""
     for log in logs:
         try:
             data = Path(log).read_bytes()
@@ -1021,8 +1058,24 @@ def replay(program, logs, calls=False, out=sys.stdout):
             print(json.dumps({"log": Path(log).name, "error": str(e)}), file=out)
             continue
         now = [None]
-        act = Activity(trace=[] if calls else None, clock=lambda: now[0])
-        s = Stream(program, act, repeats=0)
+        found, source = (str(root), "arg") if root is not None else (None, None)
+        if found is None and program == "claude":
+            for raw in data.split(b"\n"):
+                if b'"init"' not in raw:
+                    continue
+                try:
+                    e = flat(json.loads(raw))
+                except (ValueError, TypeError, AttributeError):
+                    continue
+                if isinstance(e, dict) and e.get("type") == "system" and e.get("subtype") == "init":
+                    if isinstance(e.get("cwd"), str) and os.path.isabs(e["cwd"]):
+                        source = "init"     # Stream.on_claude sets it from that event itself
+                    break
+        if found is None and source is None:
+            found = worktree(data)
+            source = "path" if found else "none"
+        act = Activity(root=found, trace=[] if calls else None, clock=lambda: now[0])
+        s = Stream(program, act, repeats=0, root=found)
         for raw in data.split(b"\n"):
             try:
                 ts = when(json.loads(raw))
@@ -1034,7 +1087,10 @@ def replay(program, logs, calls=False, out=sys.stdout):
                     act.t0 = ts
             s.feed(raw + b"\n")
         s.close()
-        said = {"log": Path(log).name, "program": program, "classifier": CLASSIFIER, **act.counts(), **act.measure()}
+        if source == "init" and act.root is None:       # the init event came too late or was never read
+            source = "none"
+        said = {"log": Path(log).name, "program": program, "classifier": CLASSIFIER, "root": act.root,
+                "root_source": source, "rules_digest": RULES_DIGEST, **act.counts(), **act.measure()}
         if calls:
             said["trace"] = act.trace
         print(json.dumps(said), file=out)
@@ -1048,8 +1104,10 @@ def main(argv=None) -> int:
     r.add_argument("program", choices=("claude", "agy", "codex"))
     r.add_argument("logs", nargs="+", metavar="LOG")
     r.add_argument("--calls", action="store_true", help="add each call: its line, label and rule")
+    r.add_argument("--root", metavar="DIR", help="the worktree every log ran in (default: each log's own, from "
+                                                 "Claude's init event or a task worktree path it names)")
     a = p.parse_args(argv)
-    replay(a.program, a.logs, a.calls)
+    replay(a.program, a.logs, a.calls, root=a.root)
     return 0
 
 
