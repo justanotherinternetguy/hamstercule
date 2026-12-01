@@ -55,7 +55,7 @@ case "${1:-}" in
     if [ -x /home/ham/hamstercule/bin/ham ]; then
       su - ham -c "git -C ~/hamstercule pull -q --ff-only" && say "hamstercule: updated"
     else
-      su - ham -c "git clone -q $(git -C "$here" remote get-url origin 2>/dev/null || echo https://github.com/justanotherinternetguy/hamstercule) ~/hamstercule" \
+      su - ham -c "git clone -q $(git -C "$here" remote get-url origin 2>/dev/null || echo https://github.com/rodentresearch/hamstercule) ~/hamstercule" \
         && say "hamstercule: installed for ham"
     fi
     if command -v nvidia-smi >/dev/null; then

@@ -26,7 +26,7 @@ from .hub import CODE, Turn
 from .ws import HamError
 
 
-INSTALL_SH = "https://raw.githubusercontent.com/justanotherinternetguy/hamstercule/main/install.sh"
+INSTALL_SH = "https://raw.githubusercontent.com/rodentresearch/hamstercule/main/install.sh"
 JOIN_SH = """#!/bin/sh
 # Join the Hamstercule run served at {url}: installs (or updates) Hamstercule with its install.sh, which keeps it in
 # ~/hamstercule and links `ham` into ~/.local/bin, then runs `ham join`, which logs in (with your invite code, the

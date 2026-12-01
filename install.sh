@@ -1,7 +1,7 @@
 #!/bin/sh
 # Install or update Hamstercule, and put `ham` on your PATH.
 #
-#   curl -fsSL https://raw.githubusercontent.com/justanotherinternetguy/hamstercule/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/rodentresearch/hamstercule/main/install.sh | sh
 #   sh install.sh            # from a clone you already have: that clone is the one linked
 #   sh install.sh --quiet    # only the install itself (what a run's join.sh does before `ham join`)
 #   … | sh -s -- join <hub address> --invite <code>     # the line a run's owner sends: install, then join the run
@@ -16,7 +16,7 @@
 # HAM_PYTHON names the Python to use (default python3), here and every time `ham` runs.
 set -eu
 
-REPO=${HAM_REPO:-https://github.com/justanotherinternetguy/hamstercule}
+REPO=${HAM_REPO:-https://github.com/rodentresearch/hamstercule}
 HOME_DIR=${HAM_HOME:-$HOME/hamstercule}
 BIN_DIR=${HAM_BIN_DIR:-$HOME/.local/bin}
 QUIET=""
@@ -159,6 +159,6 @@ say "  join a run:     paste the line the run's owner sent you (ham join <hub ad
 say "  host runs:      ham hub setup, then ham hub new <owner/repo>  (this machine becomes their hub)"
 say "  one machine:    cd <project> && ham adopt"
 case "$agents" in
-  *claude*) say "  Claude Code:    claude plugin marketplace add justanotherinternetguy/hamstercule && claude plugin install hamstercule@hamstercule" ;;
+  *claude*) say "  Claude Code:    claude plugin marketplace add rodentresearch/hamstercule && claude plugin install hamstercule@hamstercule" ;;
 esac
 [ -z "$others" ] || say "  other programs: ham skills install && ham hooks install"

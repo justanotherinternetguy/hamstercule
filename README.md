@@ -37,7 +37,7 @@ Needs Python 3.11 or newer (standard library only), git, and one coding agent: C
 (`agy`), Gemini CLI, OpenCode, or another command that takes a prompt. Install it, or update it, with:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/justanotherinternetguy/hamstercule/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/rodentresearch/hamstercule/main/install.sh | sh
 ```
 
 That clones this repository into `~/hamstercule` (`HAM_HOME` to change it), links `ham` into `~/.local/bin`, says if
@@ -60,7 +60,7 @@ ham hooks install         # Codex and Gemini CLI: notes left on a task reach the
 In Claude Code, install the plugin instead, which has the skills and the hook:
 
 ```sh
-claude plugin marketplace add justanotherinternetguy/hamstercule
+claude plugin marketplace add rodentresearch/hamstercule
 claude plugin install hamstercule@hamstercule
 ```
 

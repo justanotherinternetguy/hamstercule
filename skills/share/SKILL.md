@@ -61,7 +61,7 @@ Each person gets an invite of their own. `ham hub invite` makes a code good for 
 Tailscale access token set up (`ham hub setup`), shares this machine with them on Tailscale. It prints a message
 for the user to send them privately, with the one line they paste
 (`curl -fsSL …/install.sh | sh -s -- join <address> --invite <code>`), and
-https://github.com/justanotherinternetguy/hamstercule/blob/main/ONBOARDING.md is there for their agent. Never paste
+https://github.com/rodentresearch/hamstercule/blob/main/ONBOARDING.md is there for their agent. Never paste
 a code into anything committed or shared.
 
 - **Who is who.** The first Tailscale login that uses a code is bound to it: the run then admits that login and no

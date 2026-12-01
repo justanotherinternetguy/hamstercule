@@ -9,7 +9,7 @@ Any always-on machine will do: a small VM, a home server, a workstation that sta
 ## The quick way
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/justanotherinternetguy/hamstercule/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/rodentresearch/hamstercule/main/install.sh | sh
 ham hub setup                    # checks the machine, offers to do what is missing (asks first; some need sudo)
 ham hub new <owner/repo>         # one run: clone, adopt, service, `tailscale serve` path, GitHub mirror
 cd ~/ham-hub/<repo> && ham hub invite friend@example.com    # one person: a Tailscale share and their line
@@ -57,7 +57,7 @@ The rest of this guide is the same by hand, one step at a time.
 ## 1. Put the run on the machine
 
 ```sh
-git clone https://github.com/justanotherinternetguy/hamstercule ~/hamstercule
+git clone https://github.com/rodentresearch/hamstercule ~/hamstercule
 mkdir -p ~/ham-hub && git clone <project url> ~/ham-hub/<run>
 cd ~/ham-hub/<run>
 # get the project's data and builds in place, then either set the run up here (`ham init`, …, `ham baseline`)

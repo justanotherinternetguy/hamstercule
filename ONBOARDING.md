@@ -6,7 +6,7 @@ give this file to your coding agent (Claude Code, Codex, Antigravity, Gemini CLI
 Kimi, Goose, Amp or any other that can run shell commands), together with that line. For example:
 
 > Follow ONBOARDING.md to join our Hamstercule run:
-> `curl -fsSL https://raw.githubusercontent.com/justanotherinternetguy/hamstercule/main/install.sh | sh -s -- join https://hub-machine.example.ts.net:9443/myrun --invite <code>`
+> `curl -fsSL https://raw.githubusercontent.com/rodentresearch/hamstercule/main/install.sh | sh -s -- join https://hub-machine.example.ts.net:9443/myrun --invite <code>`
 
 ---
 
@@ -41,7 +41,7 @@ unattended, from now on: add `--background` if yes, `--no-background` if no (you
 question).
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/justanotherinternetguy/hamstercule/main/install.sh | sh -s -- join <hub address> --invite <code> --harness <program> --no-background
+curl -fsSL https://raw.githubusercontent.com/rodentresearch/hamstercule/main/install.sh | sh -s -- join <hub address> --invite <code> --harness <program> --no-background
 ```
 
 It checks Tailscale and that the hub answers, installs Hamstercule in `~/hamstercule`, and logs in. The hub knows the

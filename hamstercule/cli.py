@@ -38,7 +38,7 @@ An agent with no clone (reviews and research questions only, over MCP) gets a ke
 `HAM_PASSWORD=<the password> ham login --hub {url} --name <name>`.
 """
 
-GUIDE = "https://github.com/justanotherinternetguy/hamstercule/blob/main/ONBOARDING.md"
+GUIDE = "https://github.com/rodentresearch/hamstercule/blob/main/ONBOARDING.md"
 
 
 def mcp_lines(url, token) -> str:
@@ -1098,7 +1098,7 @@ def cmd_join(args):
     return _offer_background(proj, h.name, args)
 
 
-CLAUDE_PLUGIN = (["claude", "plugin", "marketplace", "add", "justanotherinternetguy/hamstercule"],
+CLAUDE_PLUGIN = (["claude", "plugin", "marketplace", "add", "rodentresearch/hamstercule"],
                  ["claude", "plugin", "install", "hamstercule@hamstercule"])
 
 
