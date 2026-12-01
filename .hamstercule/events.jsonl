@@ -671,3 +671,4 @@
 {"t": 1796140172, "event": "task_completed", "task": "T041", "by": "claude-laptop-3dcff640", "commit": "7b287325a54230c50866a76568b16e7fe0bee45f"}
 {"t": 1796140203, "event": "compute_job", "job": "Jbb1413d2b26f", "by": "agy-laptop-d7271a4f", "gpu": false, "heavy": false, "task": "T035.do"}
 {"t": 1796140219, "event": "compute_done", "job": "Jbb1413d2b26f", "executor": "pve2-cpu", "exit": 2}
+{"t": 1796140226, "event": "progress", "node": "codex-laptop-7104f128", "owner": "justanotherinternetguy@github", "task": "T034.do", "role": "worker", "title": "R&D loops: the loop state machine, its three task kinds and one test", "text": "Loop stages and structured hand-in validators are implemented; wiring the two-loop integration test with real task landings.", "milestone": true}
