@@ -1,0 +1,15 @@
+{
+ "id": "T038.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T038/report.md"
+ },
+ "ctx": {
+  "item": "T038",
+  "part": "do",
+  "kind": "do",
+  "title": "R&D loops: INFO.md and README describe the loop instead of plan.md-first",
+  "difficulty": "easy"
+ }
+}

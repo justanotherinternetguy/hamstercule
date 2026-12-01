@@ -786,3 +786,8 @@
 {"t": 1796141515, "event": "task_posted", "task": "T045", "by": "human", "approved": true}
 {"t": 1796141516, "event": "task_open", "task": "T045.do", "cap": "build"}
 {"t": 1796141516, "event": "leased", "task": "T045.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796141550, "event": "compute_done", "job": "J8684444b1c17", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796141551, "event": "checked", "task": "T037", "name": "tests", "ok": true, "seconds": 49.1}
+{"t": 1796141551, "event": "task_completed", "task": "T037", "by": "claude-laptop-3dcff640", "commit": "d94714b8c31d42b53d2fd70615f84f7a2aa5482a"}
+{"t": 1796141551, "event": "task_open", "task": "T038.do", "cap": "build"}
+{"t": 1796141551, "event": "leased", "task": "T038.do", "node": "Pommedeterre08314-bfbf1c9f"}

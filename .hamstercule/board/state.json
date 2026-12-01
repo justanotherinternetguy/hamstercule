@@ -576,17 +576,12 @@
    "done": 1796140956
   },
   "T037": {
-   "state": "checking",
+   "state": "completed",
    "attempt": 1,
    "why": [],
    "reviews": [],
    "approved": "a9ac4d9c1a3876d6",
    "auto": true,
-   "briefed": [
-    "K010",
-    "K017",
-    "K013"
-   ],
    "sub": "b1ae7181f969017674e44de644c5f21c7748fb9b",
    "base": "b230074114d5260364b185b7a19453db35691b4f",
    "by": "claude-laptop-3dcff640",
@@ -602,11 +597,21 @@
     "hamstercule/prompts/plan_ingest.md",
     "hamstercule/prompts/plan_sync.md",
     "hamstercule/templates/config.toml"
-   ]
+   ],
+   "cand": "d94714b8c31d42b53d2fd70615f84f7a2aa5482a",
+   "main_at": "83ab5f64cf16bd6eb123774c56b54dd850803f77",
+   "check": {
+    "ok": true,
+    "name": "tests",
+    "unchecked": null,
+    "exit": 0
+   },
+   "landed": "d94714b8c31d42b53d2fd70615f84f7a2aa5482a",
+   "done": 1796141502
   },
   "T038": {
    "state": "open",
-   "attempt": 0,
+   "attempt": 1,
    "why": [],
    "reviews": [],
    "approved": "f75a10a176480545",
@@ -702,41 +707,6 @@
  },
  "blocked": "",
  "tasks": {
-  "T037.do": {
-   "state": "done",
-   "attempt": 1,
-   "try": 1,
-   "for": 1,
-   "item": "T037",
-   "node": "claude-laptop-3dcff640",
-   "lease": "9b75d277",
-   "until": 0,
-   "expiries": 0,
-   "base": "b230074114d5260364b185b7a19453db35691b4f",
-   "sub": "b1ae7181f969017674e44de644c5f21c7748fb9b",
-   "opened": 1796140664,
-   "errors": [],
-   "last_node": null,
-   "role": "worker",
-   "cap": "build",
-   "judges": [],
-   "files": [
-    ".hamstercule/board/T037/report.md",
-    ".hamstercule/board/T037/lessons.json"
-   ],
-   "prefixes": [
-    ".hamstercule/board/T037/files/"
-   ],
-   "code": true,
-   "minutes": 90,
-   "lessons": [
-    "K010",
-    "K017",
-    "K013"
-   ],
-   "self_check": false,
-   "expired_in_a_row": 0
-  },
   "T045.do": {
    "state": "leased",
    "attempt": 1,
@@ -768,6 +738,40 @@
     "K013",
     "K017",
     "K010"
+   ],
+   "self_check": false
+  },
+  "T038.do": {
+   "state": "leased",
+   "attempt": 1,
+   "try": 1,
+   "for": 1,
+   "item": "T038",
+   "node": "Pommedeterre08314-bfbf1c9f",
+   "lease": "40861589",
+   "until": 1796146951,
+   "expiries": 0,
+   "base": "d94714b8c31d42b53d2fd70615f84f7a2aa5482a",
+   "sub": null,
+   "opened": 1796141551,
+   "errors": [],
+   "last_node": null,
+   "role": "worker",
+   "cap": "build",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T038/report.md",
+    ".hamstercule/board/T038/lessons.json"
+   ],
+   "prefixes": [
+    ".hamstercule/board/T038/files/"
+   ],
+   "code": true,
+   "minutes": 45,
+   "lessons": [
+    "K010",
+    "K017",
+    "K013"
    ],
    "self_check": false
   }
