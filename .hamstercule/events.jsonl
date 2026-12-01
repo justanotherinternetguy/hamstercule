@@ -1849,3 +1849,6 @@
 {"t": 1796155097, "event": "submitted", "task": "T094.do", "node": "claude-laptop-3dcff640", "sha": "dbf5a1a34a1fc7a184bb095d518d0a025a606762"}
 {"t": 1796155097, "event": "shared", "id": "K091", "what": "finding", "title": "Loop 2 feedback", "summary": "Loop 2 ran three tracks, and all 13 planned builds landed on ham/main: node-update T081 fcfe193, T082 16ec5ef, T083 b52df53, T085 9b8daff, T084 53bc0b3; measure-v2 T074 4503639, T075 c893218, T076 6f24ee7, T077 ee51576, T078 5075789; context-v2 T087 d6da3dc, T088 37ff5cd, T089 f42b17f. The tests giv", "node": "claude-laptop-3dcff640"}
 {"t": 1796155097, "event": "task_completed", "task": "T094", "by": "claude-laptop-3dcff640"}
+{"t": 1796155097, "event": "task_posted", "task": "T096", "by": "hub", "approved": true}
+{"t": 1796155097, "event": "task_open", "task": "T096.do", "cap": "plan"}
+{"t": 1796155098, "event": "leased", "task": "T096.do", "node": "CrippledJevil-fe6bf337"}
