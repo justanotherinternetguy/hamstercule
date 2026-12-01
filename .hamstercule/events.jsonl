@@ -703,3 +703,4 @@
 {"t": 1796140476, "event": "leased", "task": "T034.do", "node": "codex-laptop-7104f128"}
 {"t": 1796140528, "event": "task_posted", "task": "T043", "by": "claude-laptop-3dcff640", "approved": true}
 {"t": 1796140528, "event": "task_open", "task": "T043.do", "cap": "build"}
+{"t": 1796140528, "event": "progress", "node": "codex-laptop-7104f128", "owner": "justanotherinternetguy@github", "task": "T034.do", "role": "worker", "title": "R&D loops: the loop state machine, its three task kinds and one test", "text": "Restored the previous loop implementation; traced the rejection to git() truncating stale-lease diagnostics before Hub.push_mirror classifies them.", "milestone": true}
