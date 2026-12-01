@@ -165,6 +165,13 @@ class Parsing(unittest.TestCase):
         self.assertIsNone(run([same, *[(f"c{i}", "", None) for i in range(4)], same, same]))   # spread out: not
         self.assertIsNone(run([("pytest -q", "1 failed", "sub")] * 4))      # a subagent's calls are its own
         self.assertIsNone(run([same] * 4, repeats=0))                       # turned off
+        s = stream.Stream("agy", repeats=3, window=5)       # Antigravity: a step ends with no args and no result
+        for i in range(4):                                  # four edits of one file are work, not a loop
+            for state, info in (("ACTIVE", {"name": "edit_file", "parameters": {"Path": "app.js", "n": i}}), ("DONE", {})):
+                s.feed(json.dumps({"event": "step_update", "step_update": {
+                    "step_index": i, "state": state, "step_type": "tool", "tool_name": "edit_file",
+                    **({"tool_info": info} if info else {})}}).encode() + b"\n")
+        self.assertIsNone(s.loop)
 
 
 class Running(unittest.TestCase):

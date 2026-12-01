@@ -261,10 +261,16 @@ class Stream:
                 idx = str(info.get("id") or digest(name, args))
             if self.mark(("started", idx)):
                 self.activity.started(brief(name, args, self.root))
+                self.opened(("agy", idx), name, args)
             state = str(e.get("state")).upper()
             if state in self.AGY_ENDED and self.mark(("done", idx)):
                 self.activity.finished(state == "DONE" and not info.get("error"))
-                self.step(name, args, [info.get("output"), info.get("error"), state])
+                was = self.pending.pop(("agy", idx), None)
+                said = [info.get("output"), info.get("error")]
+                # Antigravity 1.5 ends a step with neither what it was given nor what came of it: four different
+                # edits of one file would look like one call repeated. With no result there is no loop to tell.
+                if any(x not in (None, "", {}, []) for x in said):
+                    self.step(name, args or (was[1] if was else {}), [*said, state])
         elif t == "result":
             self.results += 1
             self.status = e.get("status") or self.status
