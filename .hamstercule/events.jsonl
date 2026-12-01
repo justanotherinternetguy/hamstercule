@@ -1027,3 +1027,4 @@
 {"t": 1796145299, "event": "agent_activity", "task": "T051.do", "node": "codex-laptop-7104f128", "calls": 4, "recent": ["shell: /bedrock/cross/bin/zsh -lc \"/home/thinkies/NewGit/hamstercule/bin/ham fetch 'https://news.yc…", "shell: /bedrock/cross/bin/zsh -lc \"command -v rsrc; git status --short; sed -n '1,15p' .hamstercule…", "shell: /bedrock/cross/bin/zsh -lc \"/home/thinkies/NewGit/hamstercule/bin/ham fetch 'https://news.yc…", "shell: /bedrock/cross/bin/zsh -lc \"sed -n '65,95p' .hamstercule/board/T051/files/returned/.hamsterc…"]}
 {"t": 1796145301, "event": "compute_done", "job": "Jd015ff5892e2", "executor": "pve2-cpu", "exit": 1}
 {"t": 1796145309, "event": "compute_job", "job": "J666a8fab2286", "by": "agy-laptop-d7271a4f", "gpu": false, "heavy": false, "task": "T052.do"}
+{"t": 1796145311, "event": "compute_done", "job": "J666a8fab2286", "executor": "pve2-cpu", "exit": 1}
