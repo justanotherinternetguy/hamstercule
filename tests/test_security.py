@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import types
 import unittest
 import unittest.mock
@@ -15,11 +16,12 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 
-from hamstercule import adopt, board, drive, gate  # noqa: E402
+from hamstercule import adopt, board, drive, gate, hub as hubmod  # noqa: E402
 from hamstercule.gitio import rev  # noqa: E402
-from hamstercule.ws import Workspace  # noqa: E402
-from test_board import board_project  # noqa: E402
+from hamstercule.ws import HamError, Workspace  # noqa: E402
+from test_board import BoardTeam, board_project  # noqa: E402
 from test_rounds import make_repo  # noqa: E402
+from test_team import GIT  # noqa: E402
 
 BWRAP = shutil.which("bwrap") and subprocess.run(["bwrap", "--ro-bind", "/", "/", "true"], capture_output=True).returncode == 0
 SECRET = "pw-7f3a9c"
@@ -171,6 +173,180 @@ class Guards(unittest.TestCase):
         words = drive.own_project(base, "/" + "x" * 250)
         m = str(base / "-a-b" / "memory")
         self.assertEqual(words, ["--ro-bind", m, m])
+
+
+class Logins(unittest.TestCase):
+    def setUp(self):
+        self.t = BoardTeam(tmpdir(self), names=("alice",))
+        self.addCleanup(self.t.close)
+        self.hub = self.t.hub
+
+    def test_every_key_the_hub_gives_runs_out_and_a_standing_node_renews_its_own(self):
+        days = self.hub.cfg("token_days")
+        pw = self.hub.password()
+        got = self.hub.enroll(pw, "laptop")
+        rec = self.hub.tokens()[__import__("hashlib").sha256(got["key"].encode()).hexdigest()]
+        self.assertEqual(rec["expires"], self.t.clock + days * 86400)
+        made = self.hub.issue("server")["key"]
+        self.assertIsNotNone(self.hub.renew(made)["expires"])
+        node = self.t.nodes["alice"]
+        old = node.cfg["token"]
+        self.assertFalse(node.renew())                                  # not due yet: nothing changes
+        self.t.clock += (days - 5) * 86400
+        self.assertTrue(node.renew())
+        new = node.cfg["token"]
+        self.assertNotEqual(new, old)
+        self.assertEqual(json.loads((node.dir / "node.json").read_text())["token"], new)
+        self.assertEqual(self.hub.token_member(old)[0], "alice")      # requests on their way still go through
+        self.t.clock += hubmod.RENEW_GRACE + 1
+        self.assertIsNone(self.hub.token_member(old)[0])
+        self.assertEqual(self.hub.token_member(new)[0], "alice")
+        self.assertIsInstance(node.http("GET", "/v1/status"), dict)      # the node uses its new key
+        with self.assertRaises(HamError):
+            self.hub.renew(old)                                         # a key that ran out renews nothing
+
+    def test_an_invite_used_without_a_tailscale_login_lets_in_one_agent(self):
+        _, code, _ = self.hub.add_person("carol")
+        self.assertTrue(self.hub.enroll(None, "a", invite=code)["key"])
+        with self.assertRaisesRegex(HamError, "used already"):
+            self.hub.enroll(None, "b", invite=code)                     # forwarded, or pasted on a second machine
+
+    def test_removing_a_person_finds_their_agents_whatever_the_case_of_their_name(self):
+        self.hub.invite("Dave-1", ["build"], owner="Dave")
+        self.hub.save_people({"dave": {"name": "dave", "login": None}})
+        _, _, agents = self.hub.remove_person("dave")
+        self.assertEqual(agents, ["Dave-1"])
+
+
+class Submissions(unittest.TestCase):
+    def test_a_path_a_case_blind_filesystem_takes_for_git_or_the_workspace_is_refused(self):
+        t = BoardTeam(tmpdir(self), names=("alice",))
+        self.addCleanup(t.close)
+
+        def git(*a, stdin=None):
+            return subprocess.run([*GIT, *a], cwd=t.ws.root, input=stdin, text=True, capture_output=True,
+                                  check=True).stdout.strip()
+        base = git("rev-parse", "HEAD")
+        blob = git("hash-object", "-w", "--stdin", stdin="x")
+        inner = git("mktree", stdin="100644 blob " + blob + "\tx\n")
+        for top in (".GIT", ".git.", ".g\u200cit", "GIT~1", ".Hamstercule", "HAMSTE~1"):
+            tree = git("mktree", stdin="040000 tree " + inner + "\t" + top + "\n")
+            sha = git("commit-tree", tree, "-p", base, "-m", "crafted")
+            errors, take = t.hub.scan(base, sha, set(), [], True, "X")
+            self.assertTrue(any("not a path a submission may carry" in e for e in errors), (top, errors))
+            self.assertEqual(take, [])
+
+
+class Root(unittest.TestCase):
+    def test_claude_without_permission_prompts_is_refused_as_root_before_any_task(self):
+        h = drive.harness("claude")
+        with unittest.mock.patch.object(drive.os, "geteuid", return_value=0):
+            with self.assertRaisesRegex(HamError, "ordinary user"):
+                drive.refuse_root(h, drive.bypassing([], h))
+            drive.refuse_root(h, ["--permission-mode", "acceptEdits"])         # prompts on: Claude Code runs
+            drive.refuse_root(drive.harness("codex"), drive.bypassing([], drive.harness("codex")))
+        with unittest.mock.patch.object(drive.os, "geteuid", return_value=1000):
+            drive.refuse_root(h, drive.bypassing([], h))
+
+
+class SandboxLevels(unittest.TestCase):
+    def tearDown(self):
+        drive._probed.clear()
+
+    def test_a_machine_that_cannot_mount_a_proc_of_the_sandboxs_own_gets_the_line_without_it(self):
+        def run(cmd, **kw):
+            ok = "--proc" not in cmd
+            return subprocess.CompletedProcess(cmd, 0 if ok else 1, "", "" if ok else "bwrap: Can't mount proc on /newroot/proc: Operation not permitted")
+        with unittest.mock.patch.object(drive.shutil, "which", return_value="/usr/bin/bwrap"), \
+                unittest.mock.patch.object(drive.subprocess, "run", side_effect=run), \
+                unittest.mock.patch.object(drive.sys, "platform", "linux"):
+            got = drive.probe_sandbox(fresh=True)
+            self.assertEqual((got.level, got.drop), ("no own /proc", ("--proc",)))
+            line = drive.confine()
+            self.assertNotIn("--proc", line)
+            self.assertIn("--unshare-pid", line)
+            self.assertNotIn("--proc", adopt.strict())
+        with unittest.mock.patch.object(drive.shutil, "which", return_value="/usr/bin/bwrap"), \
+                unittest.mock.patch.object(drive.subprocess, "run",
+                                           return_value=subprocess.CompletedProcess([], 1, "", "bwrap: No permissions")), \
+                unittest.mock.patch.object(drive.sys, "platform", "linux"):
+            got = drive.probe_sandbox(fresh=True)
+            self.assertEqual(got.level, "")
+            self.assertIn("No permissions", got.error)
+            with self.assertRaisesRegex(HamError, "No permissions"):
+                drive.sandbox(tmpdir(self))
+
+    @unittest.skipUnless(BWRAP, "needs a working bubblewrap")
+    def test_without_a_proc_of_its_own_a_sandbox_cannot_look_through_a_guarded_process(self):
+        secret = Path.home() / f".ham-test-{os.getpid()}"       # under the home directory the sandbox hides
+        secret.write_text(SECRET)
+        self.addCleanup(secret.unlink)
+        reduced = drive.confine(drop=("--proc", "--unshare-pid"))
+        child = ("import os, subprocess, sys, time; sys.path.insert(0, %r); from hamstercule import drive; %s; "
+                 "subprocess.run(['true'], check=True); print(1, flush=True); time.sleep(30)")
+        for guard, owner in (("pass", os.getuid()), ("drive.guard_self()", 0)):
+            p = subprocess.Popen([sys.executable, "-c", child % (str(HERE.parent), guard)], stdout=subprocess.PIPE)
+            self.addCleanup(p.kill)
+            self.assertEqual(p.stdout.readline().strip(), b"1")         # it still starts programs
+            self.assertEqual(os.stat(f"/proc/{p.pid}/environ").st_uid, owner)   # root's alone to look into
+            if owner == 0:
+                got = subprocess.run([*reduced, "cat", f"/proc/{p.pid}/root{secret}"], capture_output=True, text=True)
+                self.assertNotIn(SECRET, got.stdout)
+            p.kill()
+            p.wait()
+            p.stdout.close()
+        full = subprocess.run([*drive.confine(drop=()), "sh", "-c", "ls /proc | grep -c '^[0-9]'"],
+                              capture_output=True, text=True)
+        self.assertLess(int(full.stdout or 99), 5)                      # in full, the sandbox's processes only
+
+class Gpu(unittest.TestCase):
+    def test_only_a_task_tagged_gpu_gets_the_gpu_devices(self):
+        with unittest.mock.patch("glob.glob", side_effect=lambda pat: ["/dev/nvidia0", "/dev/nvidiactl"]
+                                 if pat == "/dev/nvidia*" else []):
+            self.assertEqual(drive.gpu_devices(), ["--dev-bind", "/dev/nvidia0", "/dev/nvidia0",
+                                                   "--dev-bind", "/dev/nvidiactl", "/dev/nvidiactl"])
+            self.assertIn("/dev/nvidia0", drive.confine(gpu=True))
+            self.assertNotIn("/dev/nvidia0", drive.confine())
+            self.assertIn("/dev/nvidia0", adopt.strict(gpu=True))
+            self.assertNotIn("/dev/nvidia0", adopt.strict())
+        t = BoardTeam(tmpdir(self), names=("alice",))
+        self.addCleanup(t.close)
+        with self.assertRaisesRegex(HamError, "compute: cpu-light or cpu-heavy or gpu"):
+            t.post("train", compute="tpu")
+        gpu, cpu = t.post("train the model", compute="gpu"), t.post("tidy the readme")
+        t.hub.cycle(now=t.clock)
+        got = {x["id"].split(".")[0]: x for x in t.nodes["alice"].next(2)["tasks"]}
+        self.assertEqual(got[gpu].get("compute"), "gpu")
+        self.assertNotIn("compute", got[cpu])
+
+    @unittest.skipUnless(BWRAP and any(os.path.exists(p) for p in ("/dev/dri", "/dev/kfd", "/dev/nvidiactl")),
+                         "needs a working bubblewrap and a GPU")
+    def test_in_the_sandbox_the_gpu_is_there_only_when_asked_for(self):
+        dev = next(p for p in ("/dev/nvidiactl", "/dev/kfd", "/dev/dri") if os.path.exists(p))
+        look = lambda gpu: subprocess.run([*drive.confine(gpu=gpu), "test", "-e", dev]).returncode == 0
+        self.assertTrue(look(True))
+        self.assertFalse(look(False))
+
+
+class Caches(unittest.TestCase):
+    def test_each_task_has_caches_of_its_own_which_its_retries_reuse_and_which_go_when_unused(self):
+        keep = tmpdir(self)
+        a, b = drive.task_cache(keep, "T001.do"), drive.task_cache(keep, "T002.do")
+        self.assertNotEqual(a, b)
+        (a / "cache").mkdir()
+        (a / "cache" / "wheel").write_text("left by T001")
+        self.assertEqual(drive.task_cache(keep, "T001.do"), a)             # its next attempt finds it
+        self.assertEqual(drive.task_cache(keep, "../x"), keep / "caches" / "_x")
+        old = time.time() - (drive.CACHE_DAYS + 1) * 86400
+        os.utime(b, (old, old))
+        drive.task_cache(keep, "T003.do")
+        self.assertFalse(b.exists())
+        self.assertTrue(a.exists())
+        with unittest.mock.patch.dict(os.environ, {"HOME": str(keep / "home")}):
+            words = drive.sandbox(keep, h=drive.harness("claude"), cache=drive.task_cache(keep, "T004.do"))
+        binds = [words[i + 1] for i, w in enumerate(words) if w == "--bind"]
+        self.assertIn(str(keep / "caches" / "T004.do" / "cache"), binds)
+        self.assertNotIn(str(a / "cache"), binds)
 
 
 if __name__ == "__main__":

@@ -107,7 +107,7 @@ def cmd_init(args):
 def cmd_adopt(args):
     """Add a run to the project in this directory and start working it: the checks found and tried, the intake
     turned on, then (unless --no-start) `ham up`."""
-    from . import adopt
+    from . import adopt, service
     root = Path(args.C or ".").resolve()
     say = lambda line: print(line, flush=True)
     found = adopt.adopt(root, args.name, args.trust_checks, args.check, args.link, out=say)
@@ -131,7 +131,7 @@ def cmd_adopt(args):
             "`ham hub password --url <address>`, `ham hub serve`.")
         return 0
     say("")
-    args.sandbox = args.sandbox or (bool(shutil.which("bwrap")) and not args.no_sandbox)
+    args.sandbox = args.sandbox or (service.sandboxed() and not args.no_sandbox)
     args.bind = args.bind or []
     args.C, args._ws = str(root), None
     return cmd_up(args)
@@ -176,15 +176,26 @@ def cmd_doctor(args):
         say("OK", f"{len(ws.protected_files())} protected file(s) match the frozen baseline")
     for name, cmd in cfg["board"]["checks"].items():
         say("OK", f"board check `{name}`: {cmd}")
+    from . import drive
+    probe = drive.probe_sandbox()
+    if probe.level == "full":
+        say("OK", "sandbox: bubblewrap, in full (agents and checks see none of this machine's other processes)")
+    elif probe.level:
+        say("WARN", f"sandbox: bubblewrap with {probe.level} (an unprivileged container, such as an LXC guest, "
+            "allows no more): a sandboxed agent or check sees this machine's other processes, and through /proc "
+            "can read what those running as this user can. `ham` keeps its own processes out of reach; run "
+            "nothing else as this user here (a dedicated user on a dedicated guest)")
+    else:
+        say("WARN", f"no sandbox: {probe.error}")
     if cfg["board"]["checks"] and not cfg["runner"]["wrap"]:
-        hint = (" bwrap is installed: see the [runner] example in config.toml" if shutil.which("bwrap") else "")
+        hint = (" bubblewrap works here: see the [runner] example in config.toml" if probe.level else "")
         say("WARN", "[runner] wrap is not set, so the hub will not run board checks itself; reviewers are told to."
             + hint)
-    from . import adopt
+    from . import adopt, service
     wrap = cfg["runner"]["wrap"]
     if not wrap and ws.team() is not None and cfg["problem"]["mode"] != "none":
         say("FAIL", "[runner] wrap is not set, so this hub scores no candidate: they are code its members' agents "
-            "wrote. " + (f"A sandbox for it: wrap = {json.dumps(adopt.strict())}" if shutil.which("bwrap") else
+            "wrote. " + (f"A sandbox for it: wrap = {json.dumps(adopt.strict())}" if probe.level else
                          "Install bubblewrap for a sandbox") + '; or wrap = "sh -c {cmd}" if every member is trusted')
     elif wrap.lstrip().startswith("bwrap ") and "{hide}" not in wrap:
         say("WARN", "[runner] wrap has no {hide}: a check or evaluator in it can read the run's local/ directory "
@@ -1144,13 +1155,14 @@ def cmd_task(args):
     if a == "add":
         if not args.title:
             raise HamError("usage: ham task add --title TEXT [--body TEXT | --body-file FILE] [--kind do|research] "
-                           "[--check NAME] [--after T001,T002] [--scope PATH] [--difficulty easy|medium|hard] "
+                           "[--check NAME] [--after T001,T002] [--scope PATH] [--difficulty easy|medium|hard] [--compute gpu] "
                            "[--behaviour TEXT ...] [--supersedes TASK | --duplicates TASK]")
         body = _read(args.body_file) if args.body_file else args.body or ""
         deps = [d for d in (args.after or "").split(",") if d]
         links = (args.behaviour or [], args.supersedes, args.duplicates)
         if where == "node":
-            reply = x.post(args.title, body, args.kind, args.check, deps, args.scope or [], args.difficulty, *links)
+            reply = x.post(args.title, body, args.kind, args.check, deps, args.scope or [], args.difficulty, *links,
+                           compute=args.compute)
             if not reply.get("ok"):
                 raise HamError(reply.get("error", "the hub refused the task"))
             tid, state, near = reply["id"], reply["state"], reply.get("similar", [])
@@ -1160,7 +1172,7 @@ def cmd_task(args):
                 near = board.similar(ws, st, args.title)
                 try:
                     tid = board.post(ws, st, args.title, body, args.kind, args.check, deps, "human", True, x.clock(),
-                                     args.scope or [], args.difficulty, *links)
+                                     args.scope or [], args.difficulty, *links, compute=args.compute)
                     state = st["items"][tid]["state"]
                 except board.Duplicate as e:
                     tid, state = e.of, "duplicate"
@@ -1537,8 +1549,9 @@ def cmd_agent(args):
             print(service.stop(proj))
             return 0
         if args.sandbox and not service.sandboxed():
-            raise HamError("--sandbox needs bubblewrap (bwrap), which is not here; a background agent runs in it "
-                           "whenever it is installed")
+            from . import drive
+            raise HamError(f"--sandbox needs a bubblewrap sandbox: {drive.probe_sandbox().error}; a background "
+                           "agent runs in one whenever it works here")
         warn = _unattended(proj, args.harness or "")
         if warn:
             print(f"WARNING: {warn}", flush=True)
@@ -2001,6 +2014,8 @@ def main(argv=None) -> int:
                    "two tasks whose scopes overlap are not worked on at once")
     p.add_argument("--difficulty", choices=board.DIFFICULTY, help="add: how hard it is. It sets the agent's effort "
                    "([board] effort); a hard task also gets twice the time and is always reviewed")
+    p.add_argument("--compute", choices=board.COMPUTE, help="add: what the work runs on. A `gpu` task's agent gets "
+                   "the machine's GPU devices in its sandbox; the others get none")
     p.add_argument("--behaviour", action="append", metavar="TEXT", help="add: a behaviour the result must show, "
                    "one per flag; the reviewer judges the result against each")
     p.add_argument("--supersedes", metavar="TASK", help="add: a task this one replaces, if nobody has taken it and "

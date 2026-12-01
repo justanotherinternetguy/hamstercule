@@ -43,6 +43,7 @@ FIND_KINDS = ("idea", "paper", "problem", "note")       # what a scout may bring
 LIVE = ("open", "checking", "review", "integrating", "input-required")
 SETTLED = ("completed", "failed", "canceled")
 DIFFICULTY = ("easy", "medium", "hard")                 # how hard a task is: what it gets (effort, lease, review)
+COMPUTE = ("cpu-light", "cpu-heavy", "gpu")             # what it runs on: a `gpu` task's sandbox has the GPU devices
 HERE = Path(__file__).resolve().parent
 MAX_TITLE, MAX_TEXT = 200, 20000
 
@@ -263,7 +264,7 @@ def replace(ws, st, old, new, by, now):
 
 
 def post(ws, st, title, body="", kind="do", check=None, deps=(), by="human", approved=True, now=0, scope=(),
-         difficulty=None, behaviours=(), supersedes=None, duplicates=None, target=None) -> str:
+         difficulty=None, behaviours=(), supersedes=None, duplicates=None, target=None, compute=None) -> str:
     """Put a task on the board. A proposal may name a live task it `duplicates`: then it is not added, the task it
     names is told, and `Duplicate` says which task stands for it. A proposal that `supersedes` a task replaces it
     once it is on the board, if nobody has taken that task and it is not done. A proposal that duplicates a task
@@ -271,7 +272,7 @@ def post(ws, st, title, body="", kind="do", check=None, deps=(), by="human", app
     behaviours = [behaviours] if isinstance(behaviours, str) else behaviours      # one, as a person types it
     errs = shape({"title": title, "body": body, "kind": kind, "check": check, "after": deps, "scope": scope,
                   "difficulty": difficulty, "behaviours": behaviours, "supersedes": supersedes,
-                  "duplicates": duplicates}, "")
+                  "duplicates": duplicates, "compute": compute}, "")
     if errs:
         raise HamError("; ".join(errs))
     title, body, deps = " ".join((title or "").split()), body or "", list(deps or [])
@@ -319,7 +320,8 @@ def post(ws, st, title, body="", kind="do", check=None, deps=(), by="human", app
          "posted_by": by, "posted": now, **({"owner": owner} if owner else {}),
          **({"scope": norm_scope(scope)} if norm_scope(scope) else {}),
          **({"difficulty": difficulty} if difficulty else {}), **({"behaviours": behaviours} if behaviours else {}),
-         **({"supersedes": supersedes} if supersedes else {}), **({"target": target} if target else {})}
+         **({"supersedes": supersedes} if supersedes else {}), **({"target": target} if target else {}),
+         **({"compute": compute} if compute and compute != "cpu-light" else {})}
     ws.write_json(ws.p("board", f"{item_id}.json"), d)
     st["items"][item_id] = {"state": "open" if approved else "proposed", "attempt": 0, "why": [], "reviews": [],
                             "approved": digest(d) if approved else None}
@@ -341,7 +343,7 @@ def shape(x, w) -> list:
     an intake alike, run before anything looks a field up, so an odd value is refused with a reason and never
     breaks the board's step."""
     errs, text = [], lambda v: isinstance(v, str)
-    for k in ("title", "body", "kind", "check", "difficulty", "supersedes", "duplicates"):
+    for k in ("title", "body", "kind", "check", "difficulty", "supersedes", "duplicates", "compute"):
         v = x.get(k)
         if v is not None and not text(v):
             errs.append(f"{w}{k}: text, or leave it out")
@@ -351,6 +353,8 @@ def shape(x, w) -> list:
             errs.append(f"{w}body: at most {MAX_TEXT} characters; put long material in the repository and name it")
         elif k == "difficulty" and v not in (None, "", *DIFFICULTY):
             errs.append(f"{w}difficulty: {' or '.join(DIFFICULTY)}")
+        elif k == "compute" and v not in (None, "", *COMPUTE):
+            errs.append(f"{w}compute: {' or '.join(COMPUTE)}")
     for k in ("scope", "behaviours"):
         v = x.get(k)
         if v is not None and not (isinstance(v, (list, tuple)) and all(text(g) for g in v)):
@@ -635,7 +639,7 @@ def proposed(ws, st, x, by, approved, now, after) -> str:
     """Post one task an agent's plan proposed, with what the plan says of it."""
     return post(ws, st, x["title"], x.get("body", ""), x.get("kind", "do"), x.get("check"), after, by, approved, now,
                 x.get("scope") if isinstance(x.get("scope"), list) else (), x.get("difficulty"),
-                x.get("behaviours") or (), x.get("supersedes"), x.get("duplicates"))
+                x.get("behaviours") or (), x.get("supersedes"), x.get("duplicates"), compute=x.get("compute"))
 
 
 def apply_triage(ws, st, item_id, item, rec, t, now):
@@ -1047,7 +1051,8 @@ def task(ws, st, tid):
         return None
     out = ws.abs(rec["files"][0])
     ctx = {"item": item_id, "part": part, "kind": d["kind"], "title": d["title"],
-           **({"difficulty": d["difficulty"]} if d.get("difficulty") else {})}
+           **({"difficulty": d["difficulty"]} if d.get("difficulty") else {}),
+           **({"compute": d["compute"]} if d.get("compute") in COMPUTE else {})}
     if d["kind"] == "triage":
         return Task(tid, "steward", {"plan": out}, check_triage, ctx)
     if d["kind"] == "scout":

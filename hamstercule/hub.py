@@ -123,8 +123,16 @@ class Events:
 
 
 HEX40 = re.compile(r"[0-9a-f]{40}")
+IGNORED = re.compile("[\u200c-\u200f\u202a-\u202e\u206a-\u206f\ufeff]")
+
+
+def folded(name) -> str:
+    """A path part as a filesystem that ignores case may take it: macOS also skips some invisible characters and
+    Windows trailing dots and spaces. `.GIT`, `.git.` and `.Hamstercule` are then `.git` and the workspace."""
+    return IGNORED.sub("", name).lower().rstrip(". ")
 LOGIN_TRIES, LOGIN_WINDOW = 20, 600     # wrong logins one caller may make in ten minutes
 SEEN_FLUSH = 10                         # seconds between writes of seen.json: a request only notes the time
+RENEW_GRACE = 86400                     # seconds an old key still works after an agent got a new one
 
 
 def private_dir(path):
@@ -423,7 +431,7 @@ class Hub:
             team, login = self.team(), (p.get("login") or "").lower()
             agents = [a for a, m in team["members"].items()
                       if m.get("person") == pid or (login and (m.get("login") or "").lower() == login)
-                      or (not m.get("login") and (m.get("owner") or a) == p.get("name"))]
+                      or (not m.get("login") and (m.get("owner") or a).lower() == str(p.get("name") or "").lower())]
             for a in agents:
                 self.revoke(a)
         self.ws.event("removed", who=pid, agents=agents)
@@ -498,6 +506,9 @@ class Hub:
                            "of your own")
                 if person.get("expires") and person["expires"] < now and not person.get("login"):
                     refuse("this invite has expired: ask the run's owner for a new one (`ham hub invite`)")
+                if person.get("redeemed") and not person.get("login"):     # nothing ties a second use to the first
+                    refuse("this invite was used already, by an agent with no Tailscale login: such an invite lets in "
+                           "one agent. Ask the run's owner for a new one (`ham hub invite`) for each other machine")
                 person.update(login=person.get("login") or login or None, redeemed=person.get("redeemed") or now)
                 people[pid] = person
                 self.save_people(people)
@@ -527,7 +538,7 @@ class Hub:
                 refuse("the run's owner removed you from this run")
             ident = uuid.uuid4()
             agent = f"{name}-{ident.hex[:8]}"
-            key = self.invite(agent, roles, owner=owner, days=0)
+            key = self.invite(agent, roles, owner=owner)
             team = self.team()
             team["members"][agent].update(uuid=str(ident), label=name, joined=now, login=login or None,
                                           verified=bool(login), **({"person": pid} if pid else {}))
@@ -551,7 +562,7 @@ class Hub:
         agent = f"{name}-{ident.hex[:8]}"
         roles = roles or WORK_ROLES.split(",")
         with self.ws.lock():
-            key = self.invite(agent, roles, owner=owner, days=0)
+            key = self.invite(agent, roles, owner=owner)
             team = self.team()
             team["members"][agent].update(uuid=str(ident), label=name, joined=self.clock(), issued=True)
             self.save_team(team)
@@ -579,6 +590,30 @@ class Hub:
 
     def tokens(self) -> dict:
         return self.ws.read_json(self.ws.p("local", "tokens.json"), {})
+
+    def renew(self, token, now=None) -> dict:
+        """A new key for an agent whose key has less than half of `team.token_days` left (or, made before keys ran
+        out, none): {"key": the new key or None, "expires": when the key it should use runs out}. The old key keeps
+        working for RENEW_GRACE more seconds, so that requests already on their way with it are not refused."""
+        now = self.clock() if now is None else now
+        days = self.cfg("token_days")
+        h = hashlib.sha256((token or "").encode()).hexdigest()
+        with self.ws.lock():
+            tokens = self.tokens()
+            rec = tokens.get(h)
+            if rec is None or rec.get("expires") and rec["expires"] < now:
+                raise HamError("missing or expired key")
+            if not days or rec.get("expires") and rec["expires"] - now > days * 86400 / 2:
+                return {"key": None, "expires": rec.get("expires")}
+            key = secrets.token_urlsafe(24)
+            while key.startswith("-"):
+                key = secrets.token_urlsafe(24)
+            new = {"member": rec["member"], "created": now, "expires": now + days * 86400}
+            tokens[hashlib.sha256(key.encode()).hexdigest()] = new
+            rec["expires"] = min(rec.get("expires") or now + RENEW_GRACE, now + RENEW_GRACE)
+            self.save_tokens(tokens)
+        self.ws.event("renewed", node=rec["member"])
+        return {"key": key, "expires": new["expires"]}
 
     def reachable(self, now) -> set:
         """Members who still hold a token that works: only they can turn up for a task."""
@@ -1031,7 +1066,8 @@ class Hub:
                              body.get("check"), body.get("deps") or [], node, approved or auto, now,
                              body.get("scope") if isinstance(body.get("scope"), list) else (),
                              body.get("difficulty") or None, body.get("behaviours") or (),
-                             body.get("supersedes") or None, body.get("duplicates") or None)
+                             body.get("supersedes") or None, body.get("duplicates") or None,
+                             compute=body.get("compute") or None)
         except board.Duplicate as e:            # not added: the task it duplicates is told
             return {"ok": True, "id": e.of, "state": "duplicate", "note": str(e)}
         except HamError as e:
@@ -1246,7 +1282,9 @@ class Hub:
             _, mode, _, blob, status = meta.lstrip(":").split()
             inside = path.startswith(WS + "/")
             parts = path.split("/")
-            if ".." in parts or "." in parts or "" in parts or ".git" in parts or path.startswith("/"):
+            if ".." in parts or "." in parts or "" in parts or path.startswith("/") or any(
+                    folded(p) in (".git", "git~1") for p in parts) or not inside and (
+                    folded(parts[0]) == WS or folded(parts[0]).startswith("hamste~")):
                 errors.append(f"{path!r}: not a path a submission may carry")      # git itself never makes one
             elif mode in ("120000", "160000"):
                 errors.append(f"{path}: symlinks and submodules are not accepted")

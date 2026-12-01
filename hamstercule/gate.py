@@ -137,7 +137,13 @@ def hide(tree, root, data=False) -> str:
 
 
 def fill(wrap, **values) -> str:
-    """A [runner] wrap with its places filled in one pass, so no value is read again as a place."""
+    """A [runner] wrap with its places filled in one pass, so no value is read again as a place. A bubblewrap line
+    with no /proc of its own (made on a machine that cannot give one) could look into this process through the
+    machine's /proc: this process is kept out of its reach first (drive.guard_self)."""
+    words = wrap.split()
+    if words[:1] == ["bwrap"] and "--proc" not in words:
+        from . import drive
+        drive.guard_self()
     return re.sub(r"\{(dir|tmp|cmd|hide)\}", lambda m: values.get(m.group(1), ""), wrap)
 
 

@@ -79,6 +79,7 @@ TOOLS = [
      need(S(title=STR, body=STR, kind={"type": "string", "enum": list(board.POSTABLE)}, check=STR,
             after={"type": "array", "items": STR}, scope={"type": "array", "items": STR},
             difficulty={"type": "string", "enum": list(board.DIFFICULTY)},
+            compute={"type": "string", "enum": list(board.COMPUTE)},
             behaviours={"type": "array", "items": STR}, supersedes=STR, duplicates=STR, idempotency_key=KEY),
           "title")),
     ("message_send", "Leave a note on a board task (`to`: its id), or for an owner, `maintainers` or `team`. "
@@ -437,8 +438,8 @@ def tool_task_flag(hub, member, task, reason):
 
 
 def tool_task_post(hub, member, title, body="", kind="do", check=None, after=None, scope=None, difficulty=None,
-                   behaviours=None, supersedes=None, duplicates=None):
-    r = _send(hub, member, "post", {"title": title, "body": body, "kind": kind, "check": check, "deps": after or [],
+                   behaviours=None, supersedes=None, duplicates=None, compute=None):
+    r = _send(hub, member, "post", {"compute": compute, "title": title, "body": body, "kind": kind, "check": check, "deps": after or [],
                                     "scope": scope or [], "difficulty": difficulty, "behaviours": behaviours or [],
                                     "supersedes": supersedes, "duplicates": duplicates})
     note = {"open": "", "duplicate": r.get("note", "")}.get(

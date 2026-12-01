@@ -26,12 +26,13 @@ TRUSTING = "sh -c {cmd}"
 CHECK_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,39}")
 
 
-def strict(binds="") -> str:
+def strict(binds="", gpu=False) -> str:
     """The hub's sandbox for checks, as a [runner] wrap line: the agents' sandbox (drive.confine: the system
     read-only, /tmp, /run and the home directories empty, no other process in sight), with `binds`, the check's
     home in its scratch directory and its checkout writable, what `gate.hide` names hidden, and no network. The
-    rest of the scratch directory is the hub's: the check's output is written there, out of the check's reach."""
-    return (" ".join(shlex.quote(w) for w in drive.confine()) + " " + binds
+    rest of the scratch directory is the hub's: the check's output is written there, out of the check's reach.
+    With `gpu`, the machine's GPU devices are in it too (a line for GPU checks and jobs)."""
+    return (" ".join(shlex.quote(w) for w in drive.confine(gpu=gpu)) + " " + binds
             + "--bind {tmp}/home {tmp}/home --bind {dir} {dir} {hide} --unshare-net --chdir {dir} sh -c {cmd}")
 
 
@@ -215,11 +216,12 @@ def adopt(root, name=None, trust=False, extra_checks=None, links=None, out=print
                            "--check lint='ruff check .'")
         checks[k] = v
     found["links"] = list(dict.fromkeys([*found["links"], *(links or [])]))
-    sandbox = bool(shutil.which("bwrap")) and not trust
-    if not shutil.which("bwrap") and not trust:
-        out("bubblewrap (bwrap) is not installed, so the hub cannot run checks in a sandbox: none is used, and "
-            "every change goes to a reviewer instead. Install bwrap and run `ham adopt` in a fresh clone, or "
-            "pass --trust-checks to run them unsandboxed")
+    probe = drive.probe_sandbox()
+    sandbox = bool(probe.level) and not trust
+    if not probe.level and not trust:
+        out(f"no sandbox for checks here ({probe.error}), so the hub runs none, and every change goes to a "
+            "reviewer instead. Install bubblewrap and run `ham adopt` in a fresh clone, or pass --trust-checks to "
+            "run them unsandboxed")
     wrap = (wrap_for(root, found["links"], checks) if sandbox else TRUSTING if trust else "")
     kept, dropped = {}, {}
     for k, cmd in checks.items():

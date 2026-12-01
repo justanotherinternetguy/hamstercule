@@ -18,6 +18,7 @@ import shlex
 import signal
 import shutil
 import subprocess
+import sys
 import threading
 import time
 import uuid
@@ -242,7 +243,8 @@ SCRIPTS = (".sh", ".bash", ".zsh", ".py", ".js", ".mjs", ".cjs", ".ts", ".rb", "
 TOOLCHAINS = ("~/.local/bin", "~/.local/lib", "~/.local/share/uv/tools", "~/.local/share/uv/python", "~/.nvm",
               "~/.bun", "~/.deno", "~/.cargo/bin", "~/.rustup", "~/.pyenv", "~/go/bin", "~/.npm-global", "~/.volta",
               "~/.local/share/pnpm", "~/.local/share/fnm", "~/.cache/ms-playwright", "~/.cache/puppeteer")
-CACHES = ("~/.cache", "~/.npm")       # writable, but the node's own: downloads made by one task serve the next
+CACHES = ("~/.cache", "~/.npm")       # writable, but the task's own (task_cache): nothing one task leaves there
+CACHE_DAYS = 3                        # reaches another; its later attempts reuse it, and it goes once unused this long
 
 
 def installed_default() -> str:
@@ -408,12 +410,85 @@ RUN_KEEP = ("/run/systemd/resolve", "/run/current-system", "/run/booted-system",
 SHARED = ("/home/linuxbrew/.linuxbrew",)        # programs installed for everyone under /home
 
 
-def confine(home=None) -> list:
+# What a machine's bubblewrap can do, best first: (name, what it leaves out of `confine`). An unprivileged container
+# (an LXC guest whose /proc has LXCFS files mounted over it) may not mount a /proc of the sandbox's own, and some
+# do not give it process numbers of its own either: then it sees the machine's processes, and through /proc what
+# they can reach (see guard_self).
+LEVELS = (("full", ()), ("no own /proc", ("--proc",)), ("no own /proc or process numbers", ("--proc", "--unshare-pid")))
+
+
+@dataclass(frozen=True)
+class Probe:
+    level: str = ""         # one of LEVELS' names; "" when no sandbox can be had here
+    drop: tuple = ()
+    error: str = ""         # why not, when not
+
+
+_probed: list = []
+
+
+def probe_sandbox(fresh=False) -> Probe:
+    """Which of LEVELS this machine's bubblewrap runs, tried once per process: each is started with `true` until
+    one works. Not Linux, or no bwrap: none, and why."""
+    if _probed and not fresh:
+        return _probed[0]
+    if not sys.platform.startswith("linux"):
+        got = Probe(error="bubblewrap sandboxes run on Linux only")
+    elif not shutil.which("bwrap"):
+        got = Probe(error="bubblewrap (the `bwrap` command) is not installed here")
+    else:
+        got, first = None, ""
+        for name, drop in LEVELS:
+            try:
+                p = subprocess.run([*confine(drop=drop), "true"], capture_output=True, text=True, timeout=20)
+            except (OSError, subprocess.TimeoutExpired) as e:
+                first = first or str(e)
+                continue
+            if p.returncode == 0:
+                got = Probe(name, drop)
+                break
+            first = first or (p.stderr.strip().splitlines() or [f"exit {p.returncode}"])[-1][:300]
+        got = got or Probe(error=f"bubblewrap is installed but cannot make a sandbox here: {first}")
+    _probed[:] = [got]
+    return got
+
+
+def guard_self():
+    """Keep this process out of reach of a sandbox that has no /proc of its own: there, a program in it could
+    read files through /proc/<this process>/root as this process sees them, outside the sandbox. A process that
+    is not dumpable can be looked into only by root. It applies to this process only; programs it starts are
+    ordinary again (each sandbox is started anew from it)."""
+    if sys.platform.startswith("linux"):
+        with contextlib.suppress(Exception):
+            import ctypes
+            ctypes.CDLL(None, use_errno=True).prctl(4, 0, 0, 0, 0)     # PR_SET_DUMPABLE, 0
+
+
+GPU_DEVICES = ("/dev/nvidia*", "/dev/nvidia-caps", "/dev/dri", "/dev/kfd")    # NVIDIA, and AMD's ROCm
+
+
+def gpu_devices() -> list:
+    """bubblewrap words that put this machine's GPU devices in a sandbox, which otherwise has none (`--dev`)."""
+    import glob
+    return [w for pat in GPU_DEVICES for p in sorted(glob.glob(pat)) for w in ("--dev-bind", p, p)]
+
+
+def confine(home=None, drop=None, gpu=False) -> list:
     """The start of every bubblewrap command here, the agents' sandbox and the hub's checks' alike: the system
     read-only; /tmp, /run and every home directory empty; its own process numbers (it sees and can signal none of
-    the machine's other processes), shared memory, host name and terminal session; and it ends with its parent."""
+    the machine's other processes), shared memory, host name and terminal session; and it ends with its parent.
+    `drop` are the parts this machine cannot give (see LEVELS); by default, what probe_sandbox() found. With
+    `gpu`, the machine's GPU devices are there too (a task or job tagged `compute = "gpu"`); without, none is."""
+    drop = probe_sandbox().drop if drop is None else drop
     out = ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--unshare-pid", "--unshare-ipc", "--unshare-uts",
            "--new-session", "--die-with-parent", "--proc", "/proc", "--tmpfs", "/tmp", "--tmpfs", "/run"]
+    if "--unshare-pid" in drop:
+        out.remove("--unshare-pid")
+    if "--proc" in drop:
+        i = out.index("--proc")
+        del out[i:i + 2]
+    if gpu:
+        out += gpu_devices()
     if os.path.isdir("/var/run") and not os.path.islink("/var/run"):    # mostly a link to /run, emptied with it
         out += ["--tmpfs", "/var/run"]
     resolv = os.path.realpath("/etc/resolv.conf")       # systemd-resolved: /etc/resolv.conf is a link into /run
@@ -451,7 +526,7 @@ def scripts_in(state, skip=(), depth=4, budget=5000, most=300) -> list:
     return out[:most]
 
 
-def sandbox(cwd, read=(), write=(), pins=(), config=None, h: Harness | None = None, cache=None) -> list:
+def sandbox(cwd, read=(), write=(), pins=(), config=None, h: Harness | None = None, cache=None, gpu=False) -> list:
     """The command prefix that runs an agent inside bubblewrap (see `confine`: the system read-only, /tmp, /run and
     the home directories empty, no other process in sight), the network as it is. Readable besides: `read`.
     Writable: `cwd` (the task's worktree) and `write`. `pins` stay read-only inside what is writable. The agent
@@ -460,13 +535,16 @@ def sandbox(cwd, read=(), write=(), pins=(), config=None, h: Harness | None = No
     are missing; a file it rewrites as it runs is a private copy at `config`.
     What this does not keep in: whatever the agent can read (the clone, the node's token, its own login) can
     leave over the network, and it can still write transcripts and new files into its program's directory."""
-    if not shutil.which("bwrap"):
-        raise HamError("--sandbox needs bubblewrap (the `bwrap` command), which is not installed here")
+    probe = probe_sandbox()
+    if not probe.level:
+        raise HamError(f"--sandbox needs a bubblewrap sandbox: {probe.error}")
+    if probe.drop:
+        guard_self()
     h = h or HARNESSES["claude"]
     home = Path.home()
     ro = lambda path: ["--ro-bind", str(path), str(path)] if Path(path).exists() else []
     rw = lambda path: ["--bind", str(path), str(path)] if Path(path).exists() else []
-    out = confine(home)
+    out = confine(home, gpu=gpu)
     if cache:                           # caches first: the toolchains under ~/.cache are mounted inside them
         for spec in CACHES:
             mine = Path(cache) / Path(spec).name.lstrip(".")
@@ -510,6 +588,27 @@ def sandbox(cwd, read=(), write=(), pins=(), config=None, h: Harness | None = No
     for path in pins:
         out += ro(path)
     return [*out, "--chdir", str(cwd)]
+
+
+def task_cache(keep, tid) -> Path:
+    """The directory for one task's caches, under the node's `keep` (no agent can write there): its own, so that
+    a package one task's agent leaves in a cache is never installed by another's. A later attempt of the same task
+    finds what the first downloaded; the caches of tasks not run for CACHE_DAYS days are removed here."""
+    root = Path(keep) / "caches"
+    if root.is_symlink() or root.exists() and not root.is_dir():
+        root.unlink()
+    root.mkdir(parents=True, exist_ok=True)
+    now = time.time()
+    for d in os.scandir(root):
+        with contextlib.suppress(OSError):
+            if d.is_dir(follow_symlinks=False) and now - d.stat(follow_symlinks=False).st_mtime > CACHE_DAYS * 86400:
+                shutil.rmtree(d.path, ignore_errors=True)
+    mine = root / (re.sub(r"[^A-Za-z0-9._-]", "_", str(tid))[:80].lstrip(".") or "task")
+    if mine.is_symlink():
+        mine.unlink()
+    mine.mkdir(exist_ok=True)
+    os.utime(mine)
+    return mine
 
 
 def own_project(base, cwd) -> list:
@@ -687,6 +786,15 @@ def bypassing(args, h: Harness) -> list:
     return [w for u in units(h.bypass) if u not in have for w in u]
 
 
+def refuse_root(h: Harness, args):
+    """Claude Code will not skip its permission prompts for root, so an agent started as root with them skipped
+    ends at once with nothing done, task after task: say so before any task is taken."""
+    if h.name == "claude" and not h.custom and hasattr(os, "geteuid") and os.geteuid() == 0 and (
+            "bypassPermissions" in map(str, args) or "--dangerously-skip-permissions" in map(str, args)):
+        raise HamError("Claude Code refuses to run without permission prompts as root, which is how agents run "
+                       "in the sandbox: run `ham` as an ordinary user (on a server, make one: `useradd -m ham`)")
+
+
 STEER_MAX = 5           # notes given to one running agent; any more reach it the ordinary way, after a tool call
 
 
@@ -719,10 +827,12 @@ def run_task(ws, task, logs=None, box=None, stop=None, h: Harness | None = None,
         keep = box.get("host") or (box["write"][0] if box.get("write") else None)
         if keep and h.copies:
             copy = Path(keep) / f"{h.name}.{task['id']}.{task['attempt']}.json"
-        cache = Path(keep) / "home-cache" if keep else None
-        base = [*sandbox(ws.root, [*box.get("read", []), *seen], box.get("write", []), pins, copy, h, cache), *base]
+        cache = task_cache(keep, task["id"]) if keep else None
+        base = [*sandbox(ws.root, [*box.get("read", []), *seen], box.get("write", []), pins, copy, h, cache,
+                         gpu=task.get("compute") == "gpu"), *base]
         args += bypassing(args, h)
         write = ()
+    refuse_root(h, args)
     model, effort = task_model(h, task)
     resumed = bool(streaming and resume and h.resume)
     line = h.resume if resumed else (h.streamed or h.run) if streaming else h.run

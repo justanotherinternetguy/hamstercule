@@ -534,6 +534,12 @@ def make_handler(hub):
                     return
                 if api.startswith("/git/"):
                     return self.git(node)
+                if api == "/v1/token":                  # a standing node renews its key before it runs out
+                    auth = self.headers.get("Authorization", "")
+                    try:
+                        return self.reply(200, hub.renew(auth[7:] if auth.startswith("Bearer ") else ""))
+                    except HamError as e:
+                        return self.reply(401, {"error": str(e)})
                 if api == "/v1/blob":                   # as large as a submitted file: streamed to disk, not memory
                     f, n = self.body_file(hub.cfg("max_file_mb") * 1024 * 1024, "an attachment")
                     with f:

@@ -85,11 +85,13 @@ class Roster(unittest.TestCase):
         with self.assertRaisesRegex(HamError, "too many"):
             self.hub.enroll(None, "x", login="mallory@github", invite=code)
 
-    def test_an_invite_used_without_a_login_runs_out_on_its_date(self):
+    def test_an_invite_used_without_a_login_lets_in_one_agent_and_an_unused_one_runs_out(self):
         _, code, _ = self.hub.add_person("carol", days=1)
         now = self.hub.clock()
         self.hub.enroll(None, "a", invite=code, now=now)                 # redeemed, but bound to no login
-        self.hub.enroll(None, "b", invite=code, now=now + 3600)          # the same line again, the same day
+        with self.assertRaisesRegex(HamError, "used already"):
+            self.hub.enroll(None, "b", invite=code, now=now + 3600)      # nothing shows it is the same person
+        _, code, _ = self.hub.add_person("dan", days=1)
         with self.assertRaisesRegex(HamError, "expired"):
             self.hub.enroll(None, "c", invite=code, now=now + 2 * 86400)
 

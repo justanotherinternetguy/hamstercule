@@ -441,6 +441,26 @@ class Node:
         except (urllib.error.URLError, OSError) as e:
             raise HamError(f"cannot reach the hub at {self.cfg['hub']}: {e}")
 
+    RENEW_EVERY = 6 * 3600      # seconds between asking the hub for a new key (it answers with one when due)
+
+    def renew(self) -> bool:
+        """Swap this node's key for a new one when the hub says it is due (`team.token_days`): a node that stays
+        up keeps working past its key's date. Only node.json holds the key, written here, outside the sandbox. A
+        hub from before keys were renewed says no, and nothing changes."""
+        try:
+            got = self.http("POST", "/v1/token", {}, timeout=30)
+        except Refused:
+            return False
+        key = got.get("key") if isinstance(got, dict) else None
+        if not isinstance(key, str) or not key or key.startswith("-") or not key.isprintable():
+            return False
+        with self.edit() as cfg:
+            who = json.loads((self.dir / "node.json").read_text())
+            who["token"] = key
+            write_private(self.dir / "node.json", json.dumps(who, indent=1))
+            cfg["token"] = key
+        return True
+
     def push_remote(self):
         return self.cfg.get("push") or self.cfg["remote"]
 
@@ -694,7 +714,8 @@ class Node:
         return {"id": tid, "role": task.role, "attempt": lease["attempt"], "worktree": str(wt), "prompt_file": str(path),
                 "prompt": f"Read {path} and follow it exactly.", "model": hint.get("model"), "effort": effort,
                 **{k: v for k, v in hint.items() if k.endswith("_model")},
-                "until": lease["until"], "lease": lease["lease"]}
+                "until": lease["until"], "lease": lease["lease"],
+                **({"compute": task.ctx["compute"]} if task.ctx.get("compute") else {})}
 
     @staticmethod
     def prompt(ws, st, task, rec, errors) -> str:
@@ -873,12 +894,16 @@ class Node:
                     done[0] += 1
                 self.done_with(t["id"])
 
-        beat_at, quiet_since = 0.0, time.time()
+        beat_at, quiet_since, renew_at = 0.0, time.time(), 0.0
         try:
             while not stop.is_set() and not getattr(self, "closing", False):
                 with guard:
                     busy = set(running)
                 try:
+                    if time.time() - renew_at >= self.RENEW_EVERY:
+                        renew_at = time.time()
+                        with contextlib.suppress(Exception):    # out of reach now: the work below says so, and
+                            self.renew()                        # the key is asked for again next time round
                     if busy and time.time() - beat_at >= self.beat_every:
                         replies = self.beat()
                         for tid, reply in replies.items():
@@ -1034,6 +1059,7 @@ class Node:
         if sandbox:
             from .render import HERE
             drive.sandbox(self.proj, h=self.harness)    # fails here, with the reason, when bubblewrap is missing
+            drive.refuse_root(self.harness, drive.bypassing([], self.harness))
             self.box = {"read": [self.proj, HERE.parent, *read], "write": [self.var], "host": self.host}
             return None
         return drive.unattended_warning(Workspace(self.dir / "state"), self.harness)
@@ -1267,8 +1293,8 @@ class Node:
         return reply
 
     def post(self, title, body="", kind="do", check=None, deps=(), scope=(), difficulty=None, behaviours=(),
-             supersedes=None, duplicates=None) -> dict:
-        return self.send("post", {"title": title, "body": body, "kind": kind, "check": check, "deps": list(deps),
+             supersedes=None, duplicates=None, compute=None) -> dict:
+        return self.send("post", {**({"compute": compute} if compute else {}),"title": title, "body": body, "kind": kind, "check": check, "deps": list(deps),
                                   "scope": list(scope), **({"difficulty": difficulty} if difficulty else {}),
                                   **({"behaviours": list(behaviours)} if behaviours else {}),
                                   **({"supersedes": supersedes} if supersedes else {}),

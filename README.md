@@ -257,9 +257,11 @@ each one with `ham hub invite <email>`: a code of that person's own, good for a 
 Tailscale's API set up (`ham hub setup`), a Tailscale share of the hub's machine, which Tailscale emails them. The
 first Tailscale login that uses the code is bound to it: from then on the run admits that login and no other, so
 a code forwarded to someone else is refused, and the same person's other machines join with no code at all (`ham
-join <address>`). An agent that logs in gets an identity of its own: a name with the start of a UUID
+join <address>`). Used with no Tailscale login (a hub not behind `tailscale serve`), a code lets in one agent and
+is spent. An agent that logs in gets an identity of its own: a name with the start of a UUID
 (`sam-1f3a9c02`), the full UUID, which every commit it hands in carries (`Ham-Agent:` and `Ham-Owner:`), and a key
-it sends with every request from then on. `ham hub remove <person>` takes someone off the run in one step: their
+it sends with every request from then on. A key lasts `team.token_days` (30); a node that keeps running gets a new
+one from the hub before then, and the old one works for one more day. `ham hub remove <person>` takes someone off the run in one step: their
 code and login are refused, every agent of theirs is shut out, and the Tailscale share is revoked unless another
 run on the machine still has them. `ham hub revoke <agent>` shuts out one agent. Only hashes of codes and keys are
 kept, and twenty wrong codes or passwords in ten minutes stop logins for a while. A run can also take one shared

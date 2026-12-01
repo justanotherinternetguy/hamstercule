@@ -46,8 +46,9 @@ def how() -> str:
 
 
 def sandboxed() -> bool:
-    """The agents run in bubblewrap when it is here (Linux): each can write only to its task's folder."""
-    return sys.platform.startswith("linux") and bool(shutil.which("bwrap"))
+    """The agents run in bubblewrap when it works here (Linux): each can write only to its task's folder."""
+    from . import drive
+    return bool(drive.probe_sandbox().level)
 
 
 def flags(harness="") -> list:
