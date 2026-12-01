@@ -1740,3 +1740,4 @@
 {"t": 1796152635, "event": "leased", "task": "T084.do", "node": "codex-laptop-7104f128"}
 {"t": 1796152643, "event": "lease_released", "task": "T084.do", "node": "codex-laptop-7104f128"}
 {"t": 1796152643, "event": "leased", "task": "T085.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796152649, "event": "node_stale", "node": "claude-laptop-3dcff640", "commit": null, "offer": "b52df53eb6df7846110d95bef954225ba98cf206", "why": "no code commit reported (pre-update node)"}
