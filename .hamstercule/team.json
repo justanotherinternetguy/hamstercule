@@ -212,7 +212,8 @@
    "hardware": {
     "cpus": 16,
     "gpus": []
-   }
+   },
+   "load": 0.75
   }
  },
  "serves_code": true,
