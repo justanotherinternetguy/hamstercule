@@ -2426,3 +2426,4 @@
 {"t": 1796161400, "event": "agent_activity", "task": "T093.do", "node": "agy-laptop-d7271a4f", "calls": 2, "recent": ["edit_file", "read_file"], "measure": {"v": 2, "run": "6830ed373cf5", "seq": 2, "program": "agy", "elapsed_ms": 122414, "ended": false, "status": "", "calls": 11, "child": 0, "failed": 0, "kinds": {"read": 7, "search": 3, "edit": 1, "run": 0, "other": 0, "unknown": 0, "mixed": 0}, "contains": {"read": 7, "search": 3, "edit": 1, "run": 0}, "first_edit_attempt_ms": 112563, "first_edit_ms": 113564, "before_edit": {"calls": 9, "read": 6, "search": 3, "run": 0}}}
 {"t": 1796161430, "event": "compute_job", "job": "J2933b74aef82", "by": "CrippledJevil-59c78958", "gpu": false, "heavy": false, "task": "T103.do"}
 {"t": 1796161448, "event": "compute_job", "job": "Jfca5bc39cd11", "by": "agy-laptop-d7271a4f", "gpu": false, "heavy": false, "task": "T093.do"}
+{"t": 1796161453, "event": "compute_done", "job": "Jfca5bc39cd11", "executor": "pve1-gpu", "exit": 0}
