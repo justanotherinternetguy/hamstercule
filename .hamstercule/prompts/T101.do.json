@@ -1,0 +1,15 @@
+{
+ "id": "T101.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T101/report.md"
+ },
+ "ctx": {
+  "item": "T101",
+  "part": "do",
+  "kind": "do",
+  "title": "ham join finds the agent program running it and picks the project folder itself, so an agent never has to ask which harness or which folder",
+  "difficulty": "medium"
+ }
+}
