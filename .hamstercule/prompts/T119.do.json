@@ -1,0 +1,15 @@
+{
+ "id": "T119.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T119/report.md"
+ },
+ "ctx": {
+  "item": "T119",
+  "part": "do",
+  "kind": "do",
+  "title": "Sandbox headless agents by default and bypass permission checks inside the sandbox",
+  "difficulty": "hard"
+ }
+}

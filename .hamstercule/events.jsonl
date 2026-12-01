@@ -2270,3 +2270,6 @@
 {"t": 1796158968, "event": "node_stale", "node": "CrippledJevil-fe6bf337", "commit": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064", "offer": "3769b17c71e61abb1b44b3c7f5f96bd917842f2d", "why": "running 53bc0b3c6c, hub runs 3769b17c71"}
 {"t": 1796158968, "event": "node_stale", "node": "CrippledJevil-59c78958", "commit": "6fe3a923b0742c9ba808873019d8161eeb6a5c97", "offer": "3769b17c71e61abb1b44b3c7f5f96bd917842f2d", "why": "running 6fe3a923b0, hub runs 3769b17c71"}
 {"t": 1796158976, "event": "compute_done", "job": "Jece45775b05e", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796158989, "event": "task_posted", "task": "T119", "by": "CrippledJevil-59c78958", "approved": true}
+{"t": 1796158989, "event": "task_superseded", "task": "T118", "by": "CrippledJevil-59c78958", "replacement": "T119"}
+{"t": 1796158990, "event": "task_open", "task": "T119.do", "cap": "build", "arms": {"seed": false, "map": false}}
