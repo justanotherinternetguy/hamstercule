@@ -236,6 +236,9 @@ class Submissions(unittest.TestCase):
         base = git("rev-parse", "HEAD")
         blob = git("hash-object", "-w", "--stdin", stdin="x")
         inner = git("mktree", stdin="100644 blob " + blob + "\tx\n")
+        link = git("hash-object", "-w", "--stdin", stdin="/etc/passwd")      # a node that sends a link anyway
+        sha = git("commit-tree", git("mktree", stdin="120000 blob " + link + "\tsecret\n"), "-p", base, "-m", "l")
+        self.assertIn("secret: symlinks and submodules are not accepted", t.hub.scan(base, sha, set(), [], True, "X")[0])
         for top in (".GIT", ".git.", ".g\u200cit", "GIT~1", ".Hamstercule", "HAMSTE~1"):
             tree = git("mktree", stdin="040000 tree " + inner + "\t" + top + "\n")
             sha = git("commit-tree", tree, "-p", base, "-m", "crafted")

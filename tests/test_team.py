@@ -208,8 +208,9 @@ class Shared(unittest.TestCase):
         local.write_text(honest)
         self.assertFalse(res["ok"])
         text = " ".join(res["problems"])
-        for needle in ("score.py: protected file", "symlinks and submodules", "ledger.md: outside what"):
+        for needle in ("score.py: protected file", "ledger.md: outside what"):
             self.assertIn(needle, text)
+        self.assertNotIn("symlinks", text)          # a link in its own folder is left out of the hand-in, not sent
         self.assertNotIn("trust me", t.ws.p("ledger.md").read_text())           # nothing was copied in
         self.assertEqual(t.ws.state()["tasks"][task["id"]]["state"], "leased")  # the lease stands: fix and resubmit
         sh(wt, "checkout", "-q", "--", "score.py")

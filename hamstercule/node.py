@@ -790,6 +790,13 @@ class Node:
             git(wt, "add", "-f", "-A", "--", *keep, *[f":(exclude){x}" for x in scratch], *mine, env=env)
         if also and (wt / also).exists():
             git(wt, "add", "-f", "-A", "--", also, env=env)
+        # A link an agent left in its own folders (a scratch folder linking the run's data to try something) is
+        # working material, not output: the hub takes no link, so it would refuse the whole hand-in for it.
+        prefixes = tuple(p for p in rec.get("prefixes", []))
+        for line in git(wt, "ls-files", "-s", "-z", env=env).split("\0"):
+            meta, _, path = line.partition("\t")
+            if meta.startswith("120000 ") and prefixes and path.startswith(prefixes):
+                git(wt, "update-index", "--force-remove", "--", path, env=env)
         instructions.keep_out(wt, lease["base"], env)      # the harness's section never lands
         return git(wt, "write-tree", env=env)
 
