@@ -1151,3 +1151,4 @@
 {"t": 1796146062, "event": "progress", "node": "codex-laptop-7104f128", "owner": "justanotherinternetguy@github", "task": "T056.do", "role": "architect", "title": "Loop 1 measure: blueprint", "text": "Read T051 report in full and confirmed scope blocker: hub.activity allowlists fields and heartbeat records are capped; node.beat resets Activity before delivery; process lifecycle is outside allowed files. Requesting minimal scope expansion before producing build tasks.", "milestone": true}
 {"t": 1796146082, "event": "lease_released", "task": "T056.do", "node": "codex-laptop-7104f128", "given_back": 3}
 {"t": 1796146082, "event": "leased", "task": "T056.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796146101, "event": "compute_job", "job": "J85cfea2a7562", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T059.do"}
