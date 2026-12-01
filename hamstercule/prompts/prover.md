@@ -40,7 +40,8 @@ working, ask `approach` again with the new label.
 
 You have about {{prover_minutes}} minutes of wall-clock time, compute included. Prefer the smallest experiment that
 can confirm or refute the claim. If the work needs compute that outlasts you, start it so that it survives your
-exit (`nohup`, `setsid` or the repository's job queue, with logs in your directory), and file your draft with status
+exit (`nohup`, `setsid` or the repository's job queue, with logs in your directory; where the run has a compute
+cluster, a `ham compute run` job), and file your draft with status
 `in_progress`: say exactly what is running, where its output will land, when it should finish, and how to collect
 and judge it. A later round collects it. Never report a result you have not seen.
 
@@ -53,7 +54,8 @@ the ledger. So if what you found is a claim worth keeping (a bound, a dead end, 
 a better candidate, file it with `candidate` set to `null`. Either way:
 
 - Give every claim as a falsifiable statement with the exact command that reproduces it. Write each command so it
-  runs as given from the repository root, with paths relative to the root, and run it that way once yourself. Save the raw output
+  runs as given from the repository root, with paths relative to the root, and run it that way once yourself
+  (where the run has a compute cluster, through `ham compute run`: no run happens on this machine). Save the raw output
   you rely on under `{{slot_dir}}/evidence/` (keep that directory small; bulky files stay in your work directory).
 - Measure the baseline yourself, under the same conditions as your change: same data, seeds, time budget, machine.
   Never compare against a number from memory, from a report, or from a run with different conditions.

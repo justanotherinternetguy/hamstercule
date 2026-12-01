@@ -282,7 +282,8 @@ class Cluster(unittest.TestCase):
         self.assertEqual(task["id"], f"{g}.do")
         said = Path(task["prompt_file"]).read_text()
         self.assertIn("compute run --gpu", said)
-        self.assertIn("Never run a whole test suite here", said)      # every agent runs its code on the cluster
+        self.assertIn("No run happens on this machine", said)         # every agent runs its code on the cluster
+        self.assertNotIn("really minor", said)
         # an agent at work gets a second task only when no idle agent is around for it
         x = t.post("tidy calc.py")
         t.hub.cycle(now=t.clock)

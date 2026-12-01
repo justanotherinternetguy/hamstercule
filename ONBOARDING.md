@@ -102,9 +102,10 @@ task on a run:
   task asks for one, or the change is logic that is easy to get wrong. Build no environment, CI or tooling the
   task does not ask for: joining already made this machine ready.
 - **Write the code here, run it on the cluster.** If the run has a compute cluster (`ham compute status` shows its
-  machines), this machine is for reading and editing only: every test run, build, benchmark, script and training
-  run goes to the cluster. Only really minor runs stay here (a quick test or script of a few seconds, a lint, a
-  syntax check), and a whole test suite never does. From a task's folder, `ham compute run -- <command>` sends that
+  machines), no run happens on this machine: it is for reading and editing only. Running any project code at all
+  (tests, even one quick test, linters, type checkers, syntax checks, compilers, builds, installs, scripts,
+  benchmarks, training, the program itself) goes to the cluster, and software is compiled and built only there.
+  Reading commands (git, ls, grep, cat) are not runs. From a task's folder, `ham compute run -- <command>` sends that
   folder's files to a machine that fits, streams the output back and returns the command's exit code; `--heavy`
   is for a long CPU job, `--gpu --vram <GB>` for GPU work, `--output <file it writes>` brings a file back. Jobs wait in one queue, so a job may say `queued, 2 job(s) ahead of it`: wait for
   it and do not send it again. Put a job in one command (a script), not many small jobs.

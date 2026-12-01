@@ -52,17 +52,19 @@ def compute_text(ws) -> str:
                    f"{m['ram_gb']:g} GB RAM" + (" (the hub's own machine: light jobs only)" if m.get("hub") else "")
                    + (f". {m['note']}" if m.get("note") else ""))
     return ("## Compute: run code on the cluster, not on this machine\n\nThis run has a compute cluster, and every "
-            "agent may use all of it:\n\n" + "\n".join(out) + "\n\nThis machine is for reading and editing code. Run "
-            "and test it on the cluster: every test run, build, benchmark, script, training run or heavy install "
-            "goes there, from your worktree. Only really minor runs stay here: one quick test or script that "
-            "finishes in a few seconds, a lint, a syntax check, `--help`. Never run a whole test suite here.\n\n"
+            "agent may use all of it:\n\n" + "\n".join(out) + "\n\nNo run "
+            "happens on this machine: it is for reading and editing code only. Running any of the project's code at "
+            "all goes through `ham compute run`, from your worktree: tests (even one quick test), linters, type "
+            "checkers, syntax checks, compilers and builds, installs, scripts, benchmarks, training and the program "
+            "itself. Software is compiled and built only on the cluster. Reading commands (git, ls, grep, cat) "
+            "are not runs and stay here.\n\n"
             "`ham compute run -- <command>` runs a short CPU job; add `--heavy` for a long CPU job, or `--gpu "
             "--vram <GB>` for GPU work. It sends the worktree's files to a machine that fits, streams the output "
             "back, returns the command's exit code, and brings `--output <path>` back under `compute-out/<job>/`. "
             "Jobs wait in one queue, so a job may say `queued` for a while: wait for it, and do not send it twice. "
             "Put a long piece of work in one command (a script), not many small jobs. `ham compute status` shows "
-            "what is running and what waits. If the cluster cannot be reached, say so in your report and run only "
-            "what the task cannot do without.\n")
+            "what is running and what waits. If the cluster cannot be reached, do not run the code here instead: "
+            "say so in your report and leave the run undone.\n")
 
 
 def fill(text, values):
