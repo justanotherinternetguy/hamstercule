@@ -2574,3 +2574,4 @@
 {"t": 1796164369, "event": "node_stale", "node": "codex-laptop-7104f128", "commit": "733548419be7875748d6e1940eb62727d34ba7a7", "offer": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf", "why": "running 733548419b, hub runs 1667ea0ab5"}
 {"t": 1796164369, "event": "node_stale", "node": "claude-laptop-3dcff640", "commit": "733548419be7875748d6e1940eb62727d34ba7a7", "offer": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf", "why": "running 733548419b, hub runs 1667ea0ab5"}
 {"t": 1796164369, "event": "node_stale", "node": "agy-laptop-d7271a4f", "commit": "733548419be7875748d6e1940eb62727d34ba7a7", "offer": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf", "why": "running 733548419b, hub runs 1667ea0ab5"}
+{"t": 1796165155, "event": "lease_expired", "task": "T122.do", "node": "CrippledJevil-fe6bf337", "lapsed": true}
