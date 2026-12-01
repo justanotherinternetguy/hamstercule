@@ -268,3 +268,5 @@
 {"t": 1796129726, "event": "compute_done", "job": "J2b6abd242377", "executor": "pve2-cpu", "exit": 0}
 {"t": 1796129740, "event": "progress", "node": "codex-laptop-7104f128", "owner": "justanotherinternetguy@github", "task": "T019.do", "role": "worker", "title": "test_two_light_jobs_overlap_and_status_shows_slots passes again", "text": "Fixed endpoint-aware status mock; all 5 test_compute_cluster tests passed on pve2-cpu (J2b6abd242377).", "milestone": true}
 {"t": 1796129740, "event": "agent_activity", "task": "T013.do", "node": "claude-laptop-3dcff640", "calls": 2, "recent": ["Edit: .hamstercule/board/T013/files/e2e/e2e.py", "Bash: timeout 2400 /home/thinkies/NewGit/hamstercule-agents/claude/bin/ham compute run --gpu --vram…"], "files": [".hamstercule/board/T013/files/e2e/e2e.py"]}
+{"t": 1796129744, "event": "submitted", "task": "T019.do", "node": "codex-laptop-7104f128", "sha": "913a7b6d10cd6056296aece931fa17761608c0f4"}
+{"t": 1796129744, "event": "compute_job", "job": "Jc998ff6f25d1", "by": "hub", "gpu": false, "heavy": true, "task": null}
