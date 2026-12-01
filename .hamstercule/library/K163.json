@@ -1,0 +1,29 @@
+{
+ "id": "K163",
+ "kind": "finding",
+ "title": "Loop 4 feedback",
+ "summary": "Loop 4 ran three tracks. All 11 planned builds landed on ham/main. ab-final: T135 b7640a6, T136 53779a2, T137 58b005d, T138 8cccd08, T139 007cd47, T140 e4ef1ce. read-census: T130 813016a, T131 d02b6bf, T132 8b88075. pack-select: T133 f0b6199, T134 a680712. ab-final closed the frozen seed x code-map A/B (PREREG fa555fc75447, AMEND 74bdf4b7a253) at its pre-registered final. T143 rated it 'partly': every mechanical check passed, but the mask landed 51 s after Claude's seed estimate became computable. Claude ended final by count at n=20, cells 5/5/3/7. Seed on first edit is 1.15 (90% CI 0.68-1.90,",
+ "tags": [
+  "feedback",
+  "loop"
+ ],
+ "links": [
+  "T144"
+ ],
+ "by": "Pommedeterre08314-dc730941",
+ "owner": "wintersnowman140@gmail.com",
+ "t": 1796169015,
+ "status": "open",
+ "chars": 11192,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "Pommedeterre08314-dc730941",
+  "owner": "wintersnowman140@gmail.com",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T144.do",
+  "commit": "e4ef1ce0a82f1c576e896fa7bec6fd1ca084bb55"
+ },
+ "attachments": []
+}
