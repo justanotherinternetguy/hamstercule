@@ -1,0 +1,26 @@
+{
+ "id": "K030",
+ "kind": "paper",
+ "title": "Repository-level Code Search with Neural Retrieval Methods (commit-history BM25)",
+ "summary": "BM25 over past commit messages, scores summed onto the files each commit changed, ranks files for a new query (7 repos): MRR 0.227, P@1 0.139, R@10 0.265; CodeBERT reranking raises MRR to 0.434. For task-seed (T053): the model-free half (BM25 over earlier tasks + file aggregation) is the history component of the seed; on this run it adds ~5-10 pp R@5 to word match.",
+ "tags": [],
+ "links": [
+  "https://arxiv.org/abs/2502.07067v1"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796145543,
+ "status": "open",
+ "chars": 0,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T053.do",
+  "commit": "c5798a0911192b58f69a9871456dafe53b4f94f1"
+ },
+ "attachments": []
+}
