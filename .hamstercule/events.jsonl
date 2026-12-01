@@ -2292,3 +2292,4 @@
 {"t": 1796159152, "event": "checked", "task": "T110", "name": "tests", "ok": true, "seconds": 48.1}
 {"t": 1796159152, "event": "task_completed", "task": "T110", "by": "CrippledJevil-59c78958", "commit": "f020c0d458d1f83c8bd4bb6d196b47a77b35ad8c"}
 {"t": 1796159152, "event": "seed_scored", "task": "T110", "files": ["hamstercule/metrics.py", "tests/test_metrics.py", "hamstercule/stream.py", "hamstercule/hub.py", "tests/run.py"], "changed": ["hamstercule/metrics.py", "tests/test_metrics.py"], "recall5": 1.0, "hit": true, "off": false}
+{"t": 1796159160, "event": "progress", "node": "CrippledJevil-fe6bf337", "owner": "drewshulman63@gmail.com", "task": "T117.do", "role": "worker", "title": "Loop 3 evidence-pack: test", "text": "Test done: all criteria pass at 53bc0b3 (held-out cov 0.329, hit@1 8/13, 444/444 AST-exact, seed text 53/53 identical, 531 tests OK), but the 7 fresh post-T089 tasks give 0.097 coverage at 6 KB", "milestone": true}
