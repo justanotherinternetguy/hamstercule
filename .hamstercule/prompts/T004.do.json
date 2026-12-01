@@ -1,0 +1,15 @@
+{
+ "id": "T004.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T004/report.md"
+ },
+ "ctx": {
+  "item": "T004",
+  "part": "do",
+  "kind": "do",
+  "title": "Executors run several light jobs at once",
+  "difficulty": "medium"
+ }
+}

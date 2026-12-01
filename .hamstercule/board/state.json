@@ -15,6 +15,20 @@
    "why": [],
    "reviews": [],
    "approved": "7831c789399e4c79"
+  },
+  "T003": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "e94ef1febe36d0b0"
+  },
+  "T004": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "66f9b8fe6eac2497"
   }
  },
  "blocked": "",
@@ -69,6 +83,66 @@
    ],
    "prefixes": [
     ".hamstercule/board/T002/files/"
+   ],
+   "code": true,
+   "minutes": 45,
+   "lessons": [],
+   "self_check": false
+  },
+  "T003.do": {
+   "state": "leased",
+   "attempt": 1,
+   "try": 1,
+   "for": 1,
+   "item": "T003",
+   "node": "agy-laptop-d7271a4f",
+   "lease": "2ccc7e62",
+   "until": 1796133386,
+   "expiries": 0,
+   "base": "bd614e9ef6528d9aad0ed85bc456297ffb47f34b",
+   "sub": null,
+   "opened": 1796127986,
+   "errors": [],
+   "last_node": null,
+   "role": "worker",
+   "cap": "build",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T003/report.md",
+    ".hamstercule/board/T003/lessons.json"
+   ],
+   "prefixes": [
+    ".hamstercule/board/T003/files/"
+   ],
+   "code": true,
+   "minutes": 45,
+   "lessons": [],
+   "self_check": false
+  },
+  "T004.do": {
+   "state": "leased",
+   "attempt": 1,
+   "try": 1,
+   "for": 1,
+   "item": "T004",
+   "node": "codex-laptop-7104f128",
+   "lease": "9391ed6e",
+   "until": 1796133386,
+   "expiries": 0,
+   "base": "bd614e9ef6528d9aad0ed85bc456297ffb47f34b",
+   "sub": null,
+   "opened": 1796127986,
+   "errors": [],
+   "last_node": null,
+   "role": "worker",
+   "cap": "build",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T004/report.md",
+    ".hamstercule/board/T004/lessons.json"
+   ],
+   "prefixes": [
+    ".hamstercule/board/T004/files/"
    ],
    "code": true,
    "minutes": 45,

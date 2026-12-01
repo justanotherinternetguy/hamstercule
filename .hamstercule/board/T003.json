@@ -1,0 +1,15 @@
+{
+ "id": "T003",
+ "title": "With a cluster, agents run every command beyond reading and editing on it",
+ "body": "Today render.compute_text tells agents to use the cluster only for training, GPU work and anything over a few minutes of CPU. So they run tests, builds and scripts on the member's own computer, which a full test run overloads, while the cluster sits idle. Change the text (and board_do.md / prover.md where they say how to run tests) so that, when the run has a cluster, the member's machine is for reading and editing only: every test run, build, benchmark, install or script goes through ham compute run (no flag for a short job, --heavy for a long one), from the task's worktree. Without a cluster, nothing changes. Done when the prompt of a board do task on a run with cluster.json says this, and a run without one says nothing about it.",
+ "kind": "do",
+ "check": null,
+ "deps": [],
+ "posted_by": "human",
+ "posted": 1796127986,
+ "scope": [
+  "hamstercule/render.py",
+  "hamstercule/prompts"
+ ],
+ "difficulty": "easy"
+}
