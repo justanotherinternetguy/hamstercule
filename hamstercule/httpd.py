@@ -47,25 +47,64 @@ JOIN_PATH = re.compile(r"(/[A-Za-z0-9_.~-]+)*/join\.sh")      # at the root, or 
 # Theme variables, toggle button and small script shared by the hub's status page and the multi-run index page.
 # The script is allowed by its exact SHA-256 hash in Content-Security-Policy rather than 'unsafe-inline'.
 _DARK_VARS = (
-    "color-scheme:dark;--bg:#0d1117;--fg:#e6edf3;--muted:#8b949e;--surface:#161b22;"
-    "--surface-hover:#21262d;--border:#30363d;--rule:#21262d;--link:#58a6ff;--accent:#6a8cff;"
-    "--note-bg:#6a8cff24;--code-bg:#161b22;--busy:#3fb950;--idle:#d29922;--bad:#f85149"
+    "color-scheme:dark;--bg:#0d1117;--card:#161b22;--fg:#e6edf3;--muted:#8b949e;--surface:#1c2129;"
+    "--surface-hover:#262c36;--border:#30363d;--rule:#21262d;--link:#58a6ff;--accent:#6a8cff;"
+    "--note-bg:#6a8cff1f;--code-bg:#262c36;--busy:#3fb950;--idle:#d29922;--bad:#f85149;--shadow:none"
 )
+MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"
+# The look every page here shares: a light and a dark palette, cards, tables, state pills and number tiles.
 THEME_CSS = (
-    ":root{color-scheme:light;--bg:#fff;--fg:#1f2328;--muted:#59636e;--surface:#f6f8fa;"
-    "--surface-hover:#eaeef2;--border:#d0d7de;--rule:#d8dee4;--link:#0969da;--accent:#4c6ef5;"
-    "--note-bg:#6a8cff1a;--code-bg:#f6f8fa;--busy:#1a7f37;--idle:#9a6700;--bad:#cf222e}"
+    ":root{color-scheme:light;--bg:#f4f6f8;--card:#fff;--fg:#1f2328;--muted:#59636e;--surface:#f6f8fa;"
+    "--surface-hover:#eaeef2;--border:#d8dee4;--rule:#eaeef2;--link:#0969da;--accent:#4c6ef5;"
+    "--note-bg:#4c6ef512;--code-bg:#eff1f3;--busy:#1a7f37;--idle:#9a6700;--bad:#cf222e;"
+    "--shadow:0 1px 2px #1f23280f}"
     f":root[data-theme=dark]{{{_DARK_VARS}}}"
     f"@media (prefers-color-scheme:dark){{:root:not([data-theme=light]){{{_DARK_VARS}}}}}"
+    "*{box-sizing:border-box}"
     "html,body{background:var(--bg);color:var(--fg)}"
-    "a{color:var(--link)}"
-    "code{background:var(--code-bg);padding:.1em .3em;border-radius:4px}"
-    ".top{display:flex;align-items:center;justify-content:space-between;gap:1em;flex-wrap:wrap;margin-bottom:.6em}"
-    ".top h1{margin:0}"
-    ".theme-toggle{font:inherit;font-size:.85em;line-height:1.2;padding:.35em .75em;border-radius:6px;"
-    "border:1px solid var(--border);background:var(--surface);color:var(--fg);cursor:pointer}"
+    "body{font:14px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;max-width:1240px;margin:0 auto;"
+    "padding:1.4em 1.25em 3em}"
+    "a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}"
+    f"code,.mono{{font-family:{MONO};font-size:.92em}}"
+    "code{background:var(--code-bg);padding:.1em .35em;border-radius:4px}"
+    ".top{display:flex;align-items:center;justify-content:space-between;gap:1em;flex-wrap:wrap;margin-bottom:.9em}"
+    ".top h1{margin:0;font-size:1.55em;font-weight:650;letter-spacing:-.01em}"
+    ".sub{color:var(--muted);font-size:.9em;margin:.2em 0 0}"
+    ".theme-toggle{font:inherit;font-size:.85em;line-height:1.2;padding:.4em .8em;border-radius:999px;"
+    "border:1px solid var(--border);background:var(--card);color:var(--fg);cursor:pointer}"
     ".theme-toggle:hover{background:var(--surface-hover)}"
     ".theme-toggle:focus-visible{outline:2px solid var(--link);outline-offset:2px}"
+    ".card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:1em 1.15em;"
+    "margin:0 0 1.1em;box-shadow:var(--shadow);min-width:0}.card>p:first-child{margin-top:0}"
+    ".card>p:last-child{margin-bottom:0}"
+    ".head{display:flex;align-items:center;gap:.55em;margin:0 0 .7em}"
+    ".head h2,.card>h2{margin:0;font-size:1.02em;font-weight:650}"
+    ".count{color:var(--muted);font-size:.8em;font-weight:600;background:var(--surface);border:1px solid var(--border);"
+    "border-radius:999px;padding:0 .6em}"
+    ".scroll{overflow-x:auto}"
+    "table{border-collapse:collapse;width:100%}"
+    "td,th{padding:.45em .7em;text-align:left;vertical-align:top;border-bottom:1px solid var(--rule)}"
+    "th{color:var(--muted);font-weight:600;font-size:.76em;text-transform:uppercase;letter-spacing:.04em;"
+    "white-space:nowrap;border-bottom-color:var(--border)}"
+    "tr:last-child td{border-bottom:0}tr:hover td{background:var(--surface)}"
+    ".num{text-align:right;font-variant-numeric:tabular-nums}"
+    ".pill{display:inline-block;padding:0 .6em;border-radius:999px;font-size:.8em;font-weight:600;line-height:1.7;"
+    "white-space:nowrap;color:var(--muted);background:var(--surface);border:1px solid var(--border)}"
+    + "".join(f".p-{k}{{color:var(--{v});background:color-mix(in srgb,var(--{v}) 12%,transparent);"
+              f"border-color:color-mix(in srgb,var(--{v}) 35%,transparent)}}"
+              for k, v in (("ok", "busy"), ("warn", "idle"), ("bad", "bad"), ("info", "link")))
+    + ".p-mute{opacity:.75}"
+    ".dot{display:inline-block;width:.55em;height:.55em;border-radius:50%;background:var(--border);"
+    "margin-right:.4em;vertical-align:.05em}.dot.ok{background:var(--busy)}.dot.warn{background:var(--idle)}"
+    ".dim{color:var(--muted);font-size:.9em}.empty{color:var(--muted);margin:0}"
+    ".stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:.75em;margin:0 0 1.1em}"
+    ".stat{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:.7em 1em;"
+    "box-shadow:var(--shadow)}"
+    ".stat b{display:block;font-size:1.55em;font-weight:650;line-height:1.25;font-variant-numeric:tabular-nums}"
+    ".stat span{color:var(--muted);font-size:.8em;text-transform:uppercase;letter-spacing:.04em}"
+    ".stat.ok b{color:var(--busy)}.stat.warn b{color:var(--idle)}.stat.bad b{color:var(--bad)}"
+    ".banner{border:1px solid color-mix(in srgb,var(--idle) 40%,transparent);"
+    "background:color-mix(in srgb,var(--idle) 10%,transparent);border-radius:8px;padding:.6em .9em;margin:0 0 1.1em}"
 )
 THEME_JS = (
     '(function(){var k="ham_theme",r=document.documentElement,'
@@ -239,79 +278,200 @@ def loop_line(ws) -> str:
     return loop.line(board.load(ws))
 
 
+# What the status page adds to the shared look: section links, agent cards, the event feed.
+STATUS_CSS = (
+    "nav.jump{display:flex;flex-wrap:wrap;gap:.4em;margin:0 0 1.1em}"
+    "nav.jump a{font-size:.85em;padding:.25em .8em;border-radius:999px;border:1px solid var(--border);"
+    "background:var(--card);color:var(--fg)}nav.jump a:hover{background:var(--surface-hover);text-decoration:none}"
+    "section{scroll-margin-top:1em}"
+    ".agents{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:.8em}"
+    ".agent{background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--idle);"
+    "border-radius:8px;padding:.7em .9em;min-width:0;overflow-wrap:anywhere}.agent.on{border-left-color:var(--busy)}"
+    ".agent h3{margin:0 0 .45em;font-size:1em;display:flex;align-items:baseline;flex-wrap:wrap;gap:.2em .5em}"
+    ".agent h3 .dim{font-weight:400}.agent>div{margin:.25em 0}.ttl{font-weight:600}"
+    ".note{padding:.35em .6em;border-left:3px solid var(--accent);background:var(--note-bg);border-radius:0 6px 6px 0}"
+    f".calls{{margin:.35em 0 0;padding:.4em .6em .4em 1.7em;font:12px/1.45 {MONO};background:var(--code-bg);"
+    "border-radius:6px}"
+    ".busy{color:var(--busy);font-weight:600}.idle{color:var(--idle);font-weight:600}.bad{color:var(--bad)}"
+    ".feedbox{max-height:30em;overflow-y:auto}"
+    f".feed td:first-child{{white-space:nowrap;color:var(--muted);font:12px/1.8 {MONO}}}"
+    f".id{{font-family:{MONO};font-size:.88em;white-space:nowrap}}"
+    ".clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}"
+    "details>summary{cursor:pointer;margin-top:.8em}"
+)
+ONLINE_MINUTES = 10         # a member heard from this recently shows as online
+
+
+def esc(x) -> str:
+    return html.escape(str(x if x is not None else ""))
+
+
+def ago(m, what="") -> str:
+    """Minutes ago, in words: "just now", "5 min ago", "3 h ago", "2 d ago"; "" when never."""
+    if m is None:
+        return ""
+    if m <= 0:
+        return f"{what}just now"
+    return f"{what}{m} min ago" if m < 60 else f"{what}{m // 60} h ago" if m < 1440 else f"{what}{m // 1440} d ago"
+
+
+def tone(state) -> str:
+    """The colour a state is shown in: ok, warn, bad, info, mute, or "" for none."""
+    s = str(state or "")
+    if s in ("completed", "done", "accepted", "confirmed", "verified", "online"):
+        return "ok"
+    if s in ("failed", "rejected", "offline", "expired"):
+        return "bad"
+    if s in ("leased", "checking", "running", "working"):
+        return "info"
+    if s == "input-required" or s.startswith(("rework", "waiting on", "deferred")):
+        return "warn"
+    return "mute" if s in ("canceled", "superseded", "withdrawn") else ""
+
+
+def pill(state) -> str:
+    if state is None or state == "":
+        return ""
+    t = tone(state)
+    return f"<span class='pill{' p-' + t if t else ''}'>{esc(state)}</span>"
+
+
+def grid(items, cols, cls="") -> str:
+    """A table. `cols` are (heading, cell) or (heading, cell, numeric): `cell` is a key of each item, shown escaped,
+    or a function of the item giving its HTML."""
+    num = lambda c: " class=num" if len(c) > 2 and c[2] else ""
+    cell = lambda i, c: c[1](i) if callable(c[1]) else esc(i.get(c[1]))
+    th = "".join(f"<th{num(c)}>{esc(c[0])}</th>" for c in cols)
+    trs = "".join("<tr>" + "".join(f"<td{num(c)}>{cell(i, c)}</td>" for c in cols) + "</tr>" for i in items)
+    return f"<div class=scroll><table{' class=' + cls if cls else ''}><tr>{th}</tr>{trs}</table></div>"
+
+
+def section(sid, title, body, count=None) -> str:
+    n = f"<span class=count>{esc(count)}</span>" if count is not None else ""
+    return f"<section class=card id={sid}><div class=head><h2>{title}</h2>{n}</div>{body}</section>"
+
+
+def board_counts(items) -> dict:
+    """The board's tasks by where they stand, for the tiles at the top of the status page."""
+    c = {"open": 0, "working": 0, "input": 0, "done": 0, "failed": 0}
+    for r in items:
+        s = str(r.get("state") or "")
+        k = ("done" if s == "completed" else "failed" if s == "failed" else None if s == "canceled"
+             else "working" if s in ("leased", "checking") else "input" if s == "input-required" else "open")
+        if k:
+            c[k] += 1
+    return c
+
+
 def status_html(hub) -> str:
     s = status_json(hub)
-    esc = lambda x: html.escape(str(x if x is not None else ""))
-    rows = lambda items, cols: "".join(
-        "<tr>" + "".join(f"<td>{esc(i.get(c))}</td>" for c in cols) + "</tr>" for i in items)
-    head = lambda cols: "<tr>" + "".join(f"<th>{esc(c)}</th>" for c in cols) + "</tr>"
     champ = s["champion"] or {}
-    members = [{"name": n, **m, "roles": ", ".join(m["roles"])} for n, m in s["members"].items()]
     rounds_on = s["status"] != "off"
     shown, older = board_split(s["board"])
-    board_head = head(["task", "kind", "state", "title", "held by", "done by", "attempt", "notes"])
-    board_cols = ["id", "kind", "state", "title", "holder", "by", "attempt", "flags"]
+    agents = sorted(s["agents"], key=lambda a: (not a["doing"], a["last_seen_minutes"] is None,
+                                                 a["last_seen_minutes"] or 0))
+    busy, n = sum(1 for a in agents if a["doing"]), board_counts(s["board"])
     title = f"{esc(s['name'])}: round {s['round']}" if rounds_on else esc(s["name"])
-    summary = (
-        [f"<p><b>{esc(s['status'])}</b>, round {s['round']} of {s['budget']['rounds']}, phase {esc(s['phase'])}, "
-         f"{s['calls']} of {s['budget']['calls']} agent calls. {esc(s['note'])}</p>",
-         f"<p>Champion: <b>{esc(champ.get('score'))}</b> from {esc(champ.get('source'))}"
-         f"{' by ' + esc(champ.get('node')) if champ.get('node') else ''}; baseline {esc(s['baseline'])}. "
-         f"Ledger: {s['ledger']} verified entries.</p>"]
-        if rounds_on else ([f"<p>{esc(s['note'])}</p>"] if s["note"] else []))
-    parts = [
+
+    tiles = [(f"{busy}/{len(agents)}", "agents working", "ok" if busy else ""),
+             (n["open"], "open tasks", ""), (n["working"], "in progress", ""),
+             (n["input"], "need input", "warn" if n["input"] else ""), (n["done"], "done", "")]
+    if n["failed"]:
+        tiles.append((n["failed"], "failed", "bad"))
+    if rounds_on:
+        tiles += [(f"{s['round']}/{s['budget']['rounds']}", f"round, {s['phase']}", ""),
+                  (f"{s['calls']}/{s['budget']['calls']}", "agent calls", ""),
+                  (champ.get("score") if champ.get("score") is not None else "none", "champion", "ok"),
+                  (s["baseline"] if s["baseline"] is not None else "none", "baseline", ""),
+                  (s["ledger"], "ledger entries", "")]
+    stats = "<div class=stats>" + "".join(f"<div class='stat {c}'><b>{esc(v)}</b><span>{esc(label)}</span></div>"
+                                          for v, label, c in tiles) + "</div>"
+
+    sub = [code_line(s["code"])]
+    if rounds_on:
+        sub.append(f"<p class=sub>{esc(s['status'])}; champion from {esc(champ.get('source') or 'none yet')}"
+                   + (f" by {esc(champ['node'])}" if champ.get("node") else "") + "</p>")
+    if s["loop"]:
+        sub.append(f"<p class=sub>{esc(s['loop'])}</p>")
+    sub.append(f"<p class=sub>Updated {time.strftime('%H:%M:%S')}; the page refreshes every 10 seconds.</p>")
+
+    cards = []
+    cards.append(section("agents", "Agents now",
+                         "<div class=agents>" + "".join(map(agent_card, agents)) + "</div>" if agents
+                         else "<p class=empty>No members yet.</p>", f"{busy} working of {len(agents)}"))
+    feed = "".join(f"<tr><td>{esc(f['time'])} <span class=dim>{esc(ago(f['minutes']))}</span></td>"
+                   f"<td>{esc(f['text'])}</td></tr>" for f in s["feed"][:25])
+    cards.append(section("feed", "What happened",
+                         f"<div class=feedbox><table class=feed>{feed}</table></div>" if feed
+                         else "<p class=empty>Nothing yet.</p>"))
+    board_cols = [("task", lambda r: f"<span class=id>{esc(r['id'])}</span>"),
+                  ("kind", lambda r: f"<span class=pill>{esc(r['kind'])}</span>" if r.get("kind") else ""),
+                  ("state", lambda r: pill(r.get("state"))),
+                  ("title", lambda r: esc(r.get("title"))
+                   + (f"<div class=dim>{esc(r['flags'])}</div>" if r.get("flags") else "")),
+                  ("agent", lambda r: f"<span class='dot ok'></span>{esc(r['holder'])}" if r.get("holder")
+                   else esc(r.get("by"))),
+                  ("try", "attempt", True)]
+    board_body = (grid(shown, board_cols) if shown else "<p class=empty>No tasks on the board.</p>") + (
+        f"<details><summary class=dim>{len(older)} older finished task{'s' * (len(older) != 1)}</summary>"
+        + grid(older, board_cols) + "</details>" if older else "")
+    cards.append(section("board", "Board", board_body, f"{len(s['board'])} tasks"))
+    if s["cluster"]:
+        cards.append(section("cluster", "Compute cluster", grid(s["cluster"], [
+            ("executor", lambda e: f"<b>{esc(e['executor'])}</b>"), ("host", "host"),
+            ("online", lambda e: pill("online" if e.get("online") else "offline")), ("GPUs", "gpus"),
+            ("load", "load", True), ("free RAM (GB)", "free_ram_gb", True), ("jobs", "jobs"),
+            ("code", lambda e: f"<span class=id>{esc(e.get('code'))}</span>")]),
+            f"{sum(1 for e in s['cluster'] if e.get('online'))} of {len(s['cluster'])} online"))
+    if rounds_on or s["tasks"]:
+        cards.append(section("rounds", "Round tasks in this phase", grid(s["tasks"], [
+            ("task", lambda t: f"<span class=id>{esc(t['id'])}</span>"), ("role", "role"),
+            ("state", lambda t: pill(t.get("state"))), ("node", "node"), ("minutes left", "minutes_left", True)])
+            if s["tasks"] else "<p class=empty>None in this phase.</p>"))
+    if rounds_on or s["attempts"]:
+        cards.append(section("attempts", "Recent attempts", grid(reversed(s["attempts"]), [
+            ("round", "round", True), ("slot", "slot"), ("direction", "direction"),
+            ("status", lambda e: pill(e.get("status"))), ("gate score", "gate_score", True), ("node", "node"),
+            ("", lambda e: "<span class='pill p-ok'>champion</span>" if e.get("champion") else "")])
+            if s["attempts"] else "<p class=empty>None yet.</p>"))
+    if rounds_on or s["directions"]:
+        cards.append(section("directions", "Directions", grid(s["directions"], [
+            ("id", lambda d: f"<span class=id>{esc(d.get('id'))}</span>"), ("status", lambda d: pill(d.get("status"))),
+            ("title", "title"), ("claim", "claim"), ("source", "source")])
+            if s["directions"] else "<p class=empty>None yet.</p>", len(s["directions"])))
+    members = [{"name": k, **m, "roles": ", ".join(m["roles"])} for k, m in s["members"].items()]
+    online = lambda m: m["last_seen_minutes"] is not None and m["last_seen_minutes"] <= ONLINE_MINUTES
+    cards.append(section("members", "Members", grid(members, [
+        ("node", lambda m: f"<span class='dot{' ok' if online(m) else ''}'></span><b>{esc(m['name'])}</b>"),
+        ("owner", "owner"), ("roles", "roles"), ("agent", "agent"), ("model family", "family"),
+        ("last seen", lambda m: esc(ago(m["last_seen_minutes"]) or "never")),
+        ("qualified", lambda m: "yes" if m.get("qualified") else "<span class=dim>no</span>"),
+        ("drafts", "drafts", True), ("accepted", "accepted", True), ("champions", "champions", True)]),
+        f"{sum(map(online, members))} online of {len(members)}"))
+    cards.append(section("library", "Library", grid(reversed(s["library"]), [
+        ("id", lambda e: f"<span class=id>{esc(e.get('id'))}</span>"), ("from", "from"),
+        ("trust", lambda e: pill(e.get("trust"))), ("kind", lambda e: f"<span class=pill>{esc(e.get('kind'))}</span>"),
+        ("entry", lambda e: f"<div class=ttl>{esc(e.get('title'))}</div>"
+                            f"<div class='dim clamp'>{esc(e.get('summary'))}</div>")])
+        if s["library"] else "<p class=empty>Nothing shared yet.</p>", len(s["library"])))
+    nav = "<nav class=jump>" + "".join(f"<a href=#{sid}>{label}</a>" for sid, label in re.findall(
+        r"<section class=card id=(\w+)><div class=head><h2>([^<]*)</h2>", "".join(cards))) + "</nav>"
+
+    return "".join([
         "<!doctype html><meta charset=utf-8><meta name=color-scheme content='light dark'>"
-        "<meta http-equiv=refresh content=10>",
+        "<meta name=viewport content='width=device-width,initial-scale=1'><meta http-equiv=refresh content=10>",
         f"<title>{title}</title>",
-        f"<style>{THEME_CSS}body{{font:14px/1.45 system-ui,sans-serif;max-width:1000px;margin:2em auto;padding:0 1em}}"
-        "table{border-collapse:collapse;margin:.5em 0 1.5em;width:100%}td,th{border-bottom:1px solid var(--rule);"
-        "padding:.25em .6em;text-align:left;vertical-align:top}th{color:var(--muted);font-weight:600}"
-        "h2{font-size:1.05em;margin-top:1.6em}"
-        ".agents{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:.8em}"
-        ".agent{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:.6em .8em}"
-        ".agent h3{margin:0 0 .3em;font-size:1em}"
-        ".dim{color:var(--muted);font-size:.9em}.note{margin:.3em 0;padding:.3em .5em;border-left:3px solid var(--accent);"
-        "background:var(--note-bg)}.calls{margin:.3em 0;padding-left:1.2em;font:12px/1.4 ui-monospace,monospace}"
-        ".busy{color:var(--busy);font-weight:600}.idle{color:var(--idle);font-weight:600}.bad{color:var(--bad)}"
-        ".feed td:first-child{white-space:nowrap;color:var(--muted)}</style>",
+        f"<style>{THEME_CSS}{STATUS_CSS}</style>",
         THEME_SCRIPT,
-        f"<header class=top><h1>{esc(s['name'])}</h1>{THEME_TOGGLE}</header>",
-        *summary,
-        code_line(s["code"]),
-        "<h2>Agents now</h2><div class=agents>", *map(agent_card, s["agents"]), "</div>",
-        "<h2>What happened</h2><table class=feed>",
-        "".join(f"<tr><td>{esc(f['time'])} ({esc(f['minutes'])} min ago)</td><td>{esc(f['text'])}</td></tr>"
-                for f in s["feed"][:25]), "</table>",
-        *([f"<p>{esc(s['loop'])}</p>"] if s["loop"] else []),
-        *(["<h2>Compute cluster</h2><table>", head(["executor", "host", "online", "GPUs", "load", "free RAM (GB)",
-                                                   "jobs", "code"]),
-           rows(s["cluster"], ["executor", "host", "online", "gpus", "load", "free_ram_gb", "jobs", "code"]), "</table>"]
-          if s["cluster"] else []),
-        "<h2>Board</h2><table>", board_head, rows(shown, board_cols), "</table>",
-        *([f"<details><summary class=dim>{len(older)} older finished task{'s' * (len(older) != 1)}</summary><table>",
-           board_head, rows(older, board_cols), "</table></details>"] if older else []),
-        "<h2>Round tasks in this phase</h2><table>", head(["task", "role", "state", "node", "minutes left"]),
-        rows(s["tasks"], ["id", "role", "state", "node", "minutes_left"]), "</table>",
-        "<h2>Members</h2><table>",
-        head(["node", "owner", "roles", "qualified", "agent", "model family", "last seen (min)", "drafts", "accepted",
-              "champions"]),
-        rows(members, ["name", "owner", "roles", "qualified", "agent", "family", "last_seen_minutes", "drafts",
-                       "accepted", "champions"]),
-        "</table><h2>Directions</h2><table>", head(["id", "status", "title", "claim", "source"]),
-        rows(s["directions"], ["id", "status", "title", "claim", "source"]), "</table>",
-        "<h2>Recent attempts</h2><table>", head(["round", "slot", "direction", "status", "gate score", "node"]),
-        rows(reversed(s["attempts"]), ["round", "slot", "direction", "status", "gate_score", "node"]), "</table>",
-        "<h2>Library</h2><table>", head(["id", "from", "trust", "kind", "title", "summary"]),
-        rows(reversed(s["library"]), ["id", "from", "trust", "kind", "title", "summary"]), "</table>",
-    ]
-    return "".join(parts)
+        f"<header class=top><div><h1>{esc(s['name'])}</h1>{''.join(sub)}</div>{THEME_TOGGLE}</header>",
+        f"<div class=banner>{esc(s['note'])}</div>" if s["note"] else "",
+        stats, nav, *cards])
 
 
 def code_line(c) -> str:
     """Which commit of Hamstercule the hub runs, and, on the run that develops it, whether landed work reaches it."""
-    esc = lambda x: html.escape(str(x if x is not None else ""))
-    out = [f"<p>Hub code: <b>{esc((c.get('commit') or 'not a git clone')[:10])}</b> <span class=dim>"
-           f"({esc(c.get('dir'))})</span>"]
+    out = [f"<p class=sub>Hub code <b class=id>{esc((c.get('commit') or '')[:10] or 'not a git clone')}</b> "
+           f"<span class=dim>({esc(c.get('dir'))})</span>"]
     if c.get("follows"):
         out.append(" follows ham/main" + (f"; restarts onto {esc(c['ready'][:10])} once no check is running"
                                           if c.get("ready") else ""))
@@ -324,33 +484,34 @@ def code_line(c) -> str:
 
 def agent_card(a) -> str:
     """One agent on the status page: what it holds and what its node last said about it, or that it is idle."""
-    esc = lambda x: html.escape(str(x if x is not None else ""))
-    mins = lambda m, what="": "" if m is None else (f"{what}just now" if m <= 0 else f"{what}{m} min ago")
-    out = [f"<div class=agent><h3>{esc(a['name'])} <span class=dim>{esc(a['agent'])}, "
-           f"{esc(mins(a['last_seen_minutes'], 'seen ') or 'never seen')}</span></h3>"]
+    said = ", ".join(x for x in (a.get("agent"), ago(a["last_seen_minutes"], "seen ") or "never seen") if x)
+    out = [f"<div class='agent{' on' if a['doing'] else ''}'><h3>{esc(a['name'])} <span class=dim>{esc(said)}</span>"
+           "</h3>"]
     for d in a["doing"]:
-        out.append(f"<div><span class=busy>working</span> on <b>{esc(d['task'])}</b> ({esc(d['role'])}"
-                   + (f", try {esc(d['attempt'])}" if (d.get("attempt") or 1) > 1 else "") + ")"
-                   + (f": {esc(d['title'])}" if d["title"] else "") + "</div>")
+        out.append(f"<div><span class='pill p-info'>working</span> <span class=id>{esc(d['task'])}</span> "
+                   f"<span class=dim>{esc(d['role'])}"
+                   + (f", try {esc(d['attempt'])}" if (d.get("attempt") or 1) > 1 else "") + "</span></div>")
+        if d["title"]:
+            out.append(f"<div class=ttl>{esc(d['title'])}</div>")
         out.append("<div class=dim>" + ", ".join(x for x in (
             d["held_minutes"] is not None and f"for {d['held_minutes']} min",
             d["minutes_left"] is not None and f"{d['minutes_left']} min left on its lease",
-            d["beat_minutes"] is not None and f"last heartbeat {mins(d['beat_minutes'])}") if x) + "</div>")
+            d["beat_minutes"] is not None and f"last heartbeat {ago(d['beat_minutes'])}") if x) + "</div>")
         if d["note"]:
-            out.append(f"<div class=note>{esc(d['note'])} <span class=dim>{esc(mins(d['note_minutes']))}</span></div>")
+            out.append(f"<div class=note>{esc(d['note'])} <span class=dim>{esc(ago(d['note_minutes']))}</span></div>")
         if d["recent"]:
             out.append(f"<div class=dim>{esc(d['calls'])} tool calls"
                        + (f", <span class=bad>{esc(d['failed'])} failed</span>" if d["failed"] else "")
-                       + f"; latest {esc(mins(d['activity_minutes']))}:</div><ul class=calls>"
+                       + f"; latest {esc(ago(d['activity_minutes']))}:</div><ul class=calls>"
                        + "".join(f"<li>{esc(c)}</li>" for c in d["recent"]) + "</ul>")
         if d["denied"]:
             out.append("<div class=bad>refused: " + esc("; ".join(d["denied"])) + "</div>")
         if d["files"]:
             out.append("<div class=dim>files: " + esc(", ".join(d["files"])) + "</div>")
     if not a["doing"]:
-        out.append("<div><span class=idle>idle</span>, waiting for a task it can take</div>")
+        out.append("<div><span class='pill p-warn'>idle</span> <span class=dim>waiting for a task it can take</span></div>")
         if a["last"]:
-            out.append(f"<div class=dim>last: {esc(a['last'])} ({esc(mins(a['last_minutes']))})</div>")
+            out.append(f"<div class=dim>last: {esc(a['last'])} ({esc(ago(a['last_minutes']))})</div>")
     return "".join(out) + "</div>"
 
 
@@ -497,11 +658,11 @@ def make_handler(hub):
                 member = None
             if not (hub.cfg("public_status") or member or hub.admits(login)[0]):
                 return self.reply(401, "<!doctype html><meta charset=utf-8><meta name=color-scheme content='light dark'>"
-                                       f"<title>Hamstercule</title><style>{THEME_CSS}body{{font:14px/1.45 system-ui,"
-                                       f"sans-serif;max-width:1000px;margin:2em auto;padding:0 1em}}</style>"
+                                       "<meta name=viewport content='width=device-width,initial-scale=1'>"
+                                       f"<title>Hamstercule</title><style>{THEME_CSS}body{{max-width:720px}}</style>"
                                        f"{THEME_SCRIPT}<header class=top><h1>Hamstercule</h1>{THEME_TOGGLE}</header>"
-                                       "<p>This page is for members of the run. Open it once as "
-                                       "<code>…/?token=YOUR_TOKEN</code>.</p>",
+                                       "<div class=card><p>This page is for members of the run. "
+                                       "Open it once as <code>…/?token=YOUR_TOKEN</code>.</p></div>",
                                   "text/html; charset=utf-8")
             if given and member and TOKEN_SHAPE.fullmatch(given):
                 here = "/" + url.path.lstrip("/\\")   # never //host or /\host: a browser goes to another site

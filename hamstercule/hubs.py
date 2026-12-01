@@ -274,25 +274,27 @@ def index_html(items, host=None) -> str:
         pr = f'<a href="{html.escape(pr)}">pull request</a>' if pr else ""
         name = (f"<a href='{html.escape(url.rstrip('/'))}/'>{html.escape(r['name'])}</a>" if url
                 else html.escape(r["name"]))
-        rows.append(f"<tr><td>{name}</td>"
-                    f"<td>{html.escape(str(r['status'] or ''))}</td><td>{r['members']}</td>"
-                    f"<td>{r['open']} open, {r['working']} in progress, {r['done']} done</td>"
-                    f"<td>{html.escape(r.get('loop') or '')}</td><td>{r.get('executors') or ''}</td>"
+        status = html.escape(str(r['status'] or ''))
+        rows.append(f"<tr><td><b>{name}</b></td>"
+                    f"<td>{f'<span class=pill>{status}</span>' if status else ''}</td>"
+                    f"<td class=num>{r['members']}</td>"
+                    f"<td>{r['open']} open, <span class=busy>{r['working']} in progress</span>, "
+                    f"<span class=dim>{r['done']} done</span></td>"
+                    f"<td>{html.escape(r.get('loop') or '')}</td><td class=num>{r.get('executors') or ''}</td>"
                     f"<td>{html.escape(r.get('upstream') or '')} {pr}</td></tr>")
-    body = ("<table><tr><th>Run</th><th>Rounds</th><th>Agents</th><th>Board</th><th>R&amp;D loop</th>"
-            "<th>Executors online</th><th>GitHub</th></tr>"
-            + "".join(rows) + "</table>") if rows else "<p>No runs here yet: <code>ham hub new &lt;repo&gt;</code>.</p>"
+    body = ("<section class=card><div class=scroll><table><tr><th>Run</th><th>Rounds</th><th class=num>Agents</th>"
+            "<th>Board</th><th>R&amp;D loop</th><th class=num>Executors online</th><th>GitHub</th></tr>"
+            + "".join(rows) + "</table></div></section>") if rows else \
+        "<section class=card><p>No runs here yet: <code>ham hub new &lt;repo&gt;</code>.</p></section>"
     from .httpd import THEME_CSS, THEME_SCRIPT, THEME_TOGGLE
     return ("<!doctype html><meta charset=utf-8><meta name=color-scheme content='light dark'>"
-            f"<title>Hamstercule</title><style>{THEME_CSS}body{{font:15px/1.45 system-ui,sans-serif;"
-            "max-width:1000px;margin:2em auto;padding:0 1em}table{border-collapse:collapse;margin:.5em 0 1.5em;"
-            "width:100%}td,th{padding:.3em .8em;text-align:left;border-bottom:1px solid var(--rule)}"
-            "th{color:var(--muted);font-weight:600}code{font-size:12px}</style>"
+            "<meta name=viewport content='width=device-width,initial-scale=1'>"
+            f"<title>Hamstercule</title><style>{THEME_CSS}.busy{{color:var(--busy)}}</style>"
             f"{THEME_SCRIPT}"
             f"<header class=top><h1>Hamstercule{' on ' + html.escape(host) if host else ''}</h1>"
             f"{THEME_TOGGLE}</header>{body}"
-            "<p>To take part in a run, ask its owner for an invite: it shares this machine with you on Tailscale and "
-            "comes with the one line to paste.</p>")
+            "<p class=dim>To take part in a run, ask its owner for an invite: it shares this machine with you on "
+            "Tailscale and comes with the one line to paste.</p>")
 
 
 def logins(run_dir) -> set:
