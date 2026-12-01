@@ -506,13 +506,16 @@ class Adopt(unittest.TestCase):
                      "tests/test_calc.py": "import unittest\nimport calc\n\nclass T(unittest.TestCase):\n"
                                            "    def test_add(self):\n        self.assertEqual(calc.add(2, 3), 5)\n"})
         lines = []
-        found = adopt.adopt(self.root, extra_checks=["broken=python3 -c 'raise SystemExit(3)'"], out=lines.append)
+        (self.root / "data").mkdir()
+        found = adopt.adopt(self.root, extra_checks=["broken=python3 -c 'raise SystemExit(3)'"], links=["data"],
+                            out=lines.append)
         self.assertEqual(found["kept"], {"tests": "python3 -m unittest discover -q -s tests"})
         self.assertIn("fails in the sandbox", found["dropped"]["broken"]["reason"])     # never run again outside it
         self.assertIn("--trust-checks", " ".join(lines))
         ws = Workspace(self.root)
         self.assertEqual(ws.cfg["board"]["checks"], found["kept"])
         self.assertTrue(ws.cfg["board"]["intake"])
+        self.assertEqual(ws.cfg["round"]["link"], ["data"])     # the template's own line, given the paths
         self.assertIn("--unshare-net", ws.cfg["runner"]["wrap"])
         self.assertIn("A tiny calculator", ws.p("problem.md").read_text())
         self.assertFalse(ws.tampered())                          # frozen as written

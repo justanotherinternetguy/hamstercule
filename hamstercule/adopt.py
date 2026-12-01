@@ -298,8 +298,8 @@ def adopt(root, name=None, trust=False, extra_checks=None, links=None, out=print
     cfg = cfg.replace("[board]\n", "[board]\nintake = true\n", 1)
     if wrap:
         cfg = cfg.replace("[runner]\n", "[runner]\nwrap = " + json.dumps(wrap) + "\n", 1)
-    if found["links"]:
-        cfg = cfg.replace("[round]\n", "[round]\nlink = " + json.dumps(found["links"]) + "\n", 1)
+    if found["links"]:                  # the template's own `link = []`, given the paths (two would not parse)
+        cfg = re.sub(r"^link = \[\]", lambda m: "link = " + json.dumps(found["links"]), cfg, count=1, flags=re.M)
     ws.p("config.toml").write_text(cfg)
     lines = [f"- Check `{k}` (`{v}`): passed when the run was set up; the hub runs it on every change." for k, v in kept.items()]
     lines += [f"- `{v['cmd']}` was not made a check: it {v['reason']}." for v in dropped.values()]
