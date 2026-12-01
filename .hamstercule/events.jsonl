@@ -242,3 +242,4 @@
 {"t": 1796129369, "event": "agent_activity", "task": "T013.do", "node": "claude-laptop-3dcff640", "calls": 4, "recent": ["Edit: deploy/README.md", "Bash: sed -n 1,40p tests/run.py | head -40", "Bash: timeout 1500 /home/thinkies/NewGit/hamstercule-agents/claude/bin/ham compute run --timeout 90…", "Bash: mkdir -p .hamstercule/board/T013/files/e2e && cat > .hamstercule/board/T013/files/e2e/podman-…"], "files": ["deploy/README.md"]}
 {"t": 1796129387, "event": "compute_job", "job": "Je7a97d99a2d4", "by": "claude-laptop-3dcff640", "gpu": true, "heavy": false, "task": "T013.do"}
 {"t": 1796129391, "event": "agent_activity", "task": "T017.do", "node": "agy-laptop-d7271a4f", "calls": 16, "recent": ["read_file", "read_file", "read_file", "read_file", "read_file", "read_file"]}
+{"t": 1796129399, "event": "compute_done", "job": "Je7a97d99a2d4", "executor": "pve1-gpu", "exit": 0}
