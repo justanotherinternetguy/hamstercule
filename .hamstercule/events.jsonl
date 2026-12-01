@@ -1856,3 +1856,5 @@
 {"t": 1796155103, "event": "leased", "task": "T096.do", "node": "CrippledJevil-fe6bf337"}
 {"t": 1796155106, "event": "lease_released", "task": "T096.do", "node": "CrippledJevil-fe6bf337"}
 {"t": 1796155108, "event": "leased", "task": "T096.do", "node": "CrippledJevil-fe6bf337"}
+{"t": 1796155110, "event": "lease_released", "task": "T096.do", "node": "CrippledJevil-fe6bf337", "given_back": 3}
+{"t": 1796155111, "event": "leased", "task": "T096.do", "node": "claude-laptop-3dcff640"}
