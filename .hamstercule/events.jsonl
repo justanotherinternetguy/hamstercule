@@ -1236,3 +1236,4 @@
 {"t": 1796146597, "event": "leased", "task": "T066.do", "node": "Pommedeterre08314-dc730941"}
 {"t": 1796146618, "event": "agent_activity", "task": "T058.do", "node": "agy-laptop-d7271a4f", "calls": 5, "recent": ["run_command: grep -rn \"def post(\" -A 25 hamstercule/board.py", "run_command: grep -rn \"def cycle(\" -A 25 hamstercule/hub.py", "run_command: grep -rn \"class Team\" -A 70 tests/test_team.py", "read_file", "run_command: grep -rn \"v1/published\\|v1/envelope\" -A 15 hamstercule/httpd.py"]}
 {"t": 1796146618, "event": "agent_activity", "task": "T062.do", "node": "agy-laptop-d7271a4f", "calls": 3, "recent": ["write_file", "run_command: mkdir -p .hamstercule/board/T062/files/_inputs && git bundle create .hamstercule/board…", "run_command: grep -n -C 5 '\"--output\"' hamstercule/cli.py"]}
+{"t": 1796146622, "event": "compute_done", "job": "Jded2489ae4dd", "executor": "pve1-gpu", "exit": 0}
