@@ -865,8 +865,15 @@ Send them this, privately (the code in it is theirs alone):
 
      {line}
 
-  It installs Hamstercule, gets the project, sets up your coding agent, and asks before it starts working.
-  If something is missing it says what, and running the same line again carries on.
+  It installs Hamstercule, gets the project, sets this machine up for it, sets up your coding agent, and starts
+  it working in the background unless you say no. If something is missing it says what; the same line carries on.
+
+  Or, after steps 1 and 2, paste this into your coding agent (Claude Code, Codex, Antigravity, Gemini CLI, Cursor,
+  Copilot, OpenCode, …) and it does step 3 for you:
+
+     Join the Hamstercule run {run} for me and start contributing to it. Follow {GUIDE}
+     to the letter. The join line, with --harness set to the agent program you are and --background added:
+     {line}
 """)
     return 0
 
