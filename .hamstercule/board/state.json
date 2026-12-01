@@ -137,13 +137,14 @@
    "done": 1796128567
   },
   "T011": {
-   "state": "input-required",
-   "attempt": 1,
+   "state": "open",
+   "attempt": 2,
    "why": [],
    "reviews": [],
    "approved": "4615c2dfdf0d5937",
    "asked_by": "codex-laptop-7104f128",
-   "steered": 1
+   "steered": 1,
+   "bounces": 0
   },
   "T012": {
    "state": "open",
@@ -160,12 +161,15 @@
    "approved": "af5810da2058574c"
   },
   "T014": {
-   "state": "open",
+   "state": "completed",
    "attempt": 1,
    "why": [],
    "reviews": [],
    "approved": "7cd150c0ee3609d3",
-   "auto": true
+   "auto": true,
+   "done": 1796128667,
+   "by": "claude-laptop-3dcff640",
+   "made": []
   },
   "T015": {
    "state": "open",
@@ -273,43 +277,17 @@
    ],
    "self_check": false
   },
-  "T014.do": {
+  "T015.do": {
    "state": "leased",
    "attempt": 1,
    "try": 1,
    "for": 1,
-   "item": "T014",
-   "node": "claude-laptop-3dcff640",
-   "lease": "c0ff65ec",
-   "until": 1796132176,
+   "item": "T015",
+   "node": "agy-laptop-d7271a4f",
+   "lease": "8e0bdd9a",
+   "until": 1796134067,
    "expiries": 0,
    "base": "e37dc677a564b22a2e4e4460cdf732a8cc1c3e94",
-   "sub": null,
-   "opened": 1796128559,
-   "errors": [],
-   "last_node": null,
-   "role": "orchestrator",
-   "cap": "plan",
-   "judges": [],
-   "files": [
-    ".hamstercule/board/T014/decision.json"
-   ],
-   "prefixes": [],
-   "code": false,
-   "minutes": 30,
-   "self_check": false
-  },
-  "T015.do": {
-   "state": "open",
-   "attempt": 1,
-   "try": 1,
-   "for": 1,
-   "item": "T015",
-   "node": null,
-   "lease": null,
-   "until": 0,
-   "expiries": 0,
-   "base": null,
    "sub": null,
    "opened": 1796128607,
    "errors": [],
@@ -323,6 +301,39 @@
    ],
    "prefixes": [
     ".hamstercule/board/T015/files/"
+   ],
+   "code": true,
+   "minutes": 45,
+   "lessons": [
+    "K010",
+    "K011"
+   ],
+   "self_check": false
+  },
+  "T011.do": {
+   "state": "open",
+   "attempt": 1,
+   "try": 1,
+   "for": 2,
+   "item": "T011",
+   "node": null,
+   "lease": null,
+   "until": 0,
+   "expiries": 0,
+   "base": null,
+   "sub": null,
+   "opened": 1796128667,
+   "errors": [],
+   "last_node": null,
+   "role": "worker",
+   "cap": "build",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T011/report.md",
+    ".hamstercule/board/T011/lessons.json"
+   ],
+   "prefixes": [
+    ".hamstercule/board/T011/files/"
    ],
    "code": true,
    "minutes": 45,

@@ -176,3 +176,8 @@
 {"t": 1796128649, "event": "compute_job", "job": "J4848d3f8378b", "by": "codex-laptop-7104f128", "gpu": false, "heavy": false, "task": "T013.do"}
 {"t": 1796128650, "event": "progress", "node": "codex-laptop-7104f128", "owner": "justanotherinternetguy@github", "task": "T013.do", "role": "worker", "title": "Jobs run in the project's container, built on the cluster, for reproducible runs", "text": "Container execution can use the existing queued wrapper; CLI image display requires cli.py outside declared scope. Checking available guest runtime before implementation.", "milestone": true}
 {"t": 1796128659, "event": "compute_done", "job": "J4848d3f8378b", "executor": "pve1-cpu", "exit": 0}
+{"t": 1796128667, "event": "submitted", "task": "T014.do", "node": "claude-laptop-3dcff640", "sha": "a383f0bb4b8cdcd7646f9704403811314d115189"}
+{"t": 1796128667, "event": "task_answered", "task": "T011", "by": "claude-laptop-3dcff640"}
+{"t": 1796128667, "event": "steered", "task": "T014", "node": "claude-laptop-3dcff640", "target": "T011", "action": "answer"}
+{"t": 1796128667, "event": "task_open", "task": "T011.do", "cap": "build"}
+{"t": 1796128667, "event": "leased", "task": "T015.do", "node": "agy-laptop-d7271a4f"}
