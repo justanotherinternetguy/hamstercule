@@ -1,0 +1,19 @@
+{
+ "id": "T097.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T097/report.md"
+ },
+ "ctx": {
+  "item": "T097",
+  "part": "do",
+  "kind": "research",
+  "title": "Loop 3 live-ab: research",
+  "loop": {
+   "n": 3,
+   "track": "live-ab",
+   "stage": "research"
+  }
+ }
+}

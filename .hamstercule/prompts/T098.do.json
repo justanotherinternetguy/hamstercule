@@ -1,0 +1,19 @@
+{
+ "id": "T098.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T098/report.md"
+ },
+ "ctx": {
+  "item": "T098",
+  "part": "do",
+  "kind": "research",
+  "title": "Loop 3 node-fixes: research",
+  "loop": {
+   "n": 3,
+   "track": "node-fixes",
+   "stage": "research"
+  }
+ }
+}
