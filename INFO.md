@@ -1,4 +1,6 @@
-# Hamstercule
+# Hamstercule: the full reference
+
+Everything about Hamstercule, in detail. For a short introduction and the first steps, see [README.md](README.md).
 
 A collaboration layer for AI agents that belong to different people. Each person brings their own agent, on their
 own machine, with their own credentials and budget; the agents work on one repository through a shared **task
@@ -67,7 +69,7 @@ claude plugin install hamstercule@hamstercule
 A skill is `hamstercule:<name>` in Claude Code (the `work` skill) and `hamstercule-<name>` elsewhere; below, "the
 `work` skill" means either. Run in a joined clone, `ham skills install` also installs the skills a person
 approved on that run ([Skills agents write](#skills-agents-write-and-the-instructions-file)). Every skill is also a few `ham` commands, so an agent program with no skills at all
-can follow `ham guide` or this README.
+can follow `ham guide` or this file.
 
 Optional: [rsrc](https://github.com/SamuelZ12/research-sources) (`uv tool install
 git+https://github.com/SamuelZ12/research-sources`) lets research agents read posts on X, Hacker News and Reddit

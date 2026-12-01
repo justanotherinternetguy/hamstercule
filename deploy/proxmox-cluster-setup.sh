@@ -2,7 +2,7 @@
 # Set up the compute cluster of a Hamstercule run. Safe to run again: each step checks first and only does what
 # is missing.
 #
-# 1. On the hub machine, once cluster.toml is written (README: A compute cluster; in ~/.config/hamstercule/ it
+# 1. On the hub machine, once cluster.toml is written (INFO.md: A compute cluster; in ~/.config/hamstercule/ it
 #    serves every run on the machine):
 #      sh deploy/proxmox-cluster-setup.sh hub
 #    gives each executor of cluster.toml a key and prints the line to run on it.

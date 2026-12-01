@@ -107,7 +107,7 @@ def give_keys(ws, out=print) -> list:
     if path is None:
         raise HamError(f"no cluster.toml: write {HOME_INVENTORY} (for every run on this machine)"
                        + (f" or {ws.p('local', 'cluster.toml')} (for this run)" if ws else "")
-                       + " first (README: A compute cluster)")
+                       + " first (INFO.md: A compute cluster)")
     text = path.read_text()
     raw = tomllib.loads(text)
     made = []
@@ -145,7 +145,7 @@ def doctor(ws, broker, now=None) -> list:
     now = now or broker.clock()
     out = []
     if not inv["executors"]:
-        return [("FAIL", "no executors: write cluster.toml (README: A compute cluster), then `ham cluster keys`")]
+        return [("FAIL", "no executors: write cluster.toml (INFO.md: A compute cluster), then `ham cluster keys`")]
     queued = sum(1 for j in st["jobs"].values() if j["state"] == "queued")
     for name, e in inv["executors"].items():
         seen = st["executors"].get(name) or {}

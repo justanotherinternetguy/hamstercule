@@ -187,7 +187,7 @@ and the next start picks up from `.hamstercule/`.
 
 ## A compute cluster
 
-Machines with GPUs or fast CPUs can run the jobs a run's agents and checks need (the main README's "A compute
+Machines with GPUs or fast CPUs can run the jobs a run's agents and checks need (INFO.md's "A compute
 cluster" says what jobs are and how they are placed). The hub places them itself: there is no broker service to
 run beside it. Each executor runs `ham-executor.service`.
 
