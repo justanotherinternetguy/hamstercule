@@ -4,6 +4,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 os.environ.setdefault("HAM_NO_ASK", "1")
@@ -228,6 +229,96 @@ class Arms(unittest.TestCase):
         self.assertIn("claude v2 A/B cells (ended do runs): seed_on/map_on 3, seed_on/map_off 2", out)
         self.assertIn("delta -30s, exploratory p=", out)
         json.dumps(m)
+
+
+def replayed(n, classifier=2, calls=40, unknown=4, fe=50000, read=6, digest="d1g3st", root_source="init"):
+    """A line of `python3 -m hamstercule.stream replay` output."""
+    return {"log": f"T{n:03d}.log", "program": "claude", "classifier": classifier, "rules_digest": digest,
+            "root": "/wt/x", "root_source": root_source, "calls": calls, "child": 0,
+            "kinds": {**{k: 0 for k in KINDS}, "read": calls - unknown, "unknown": unknown},
+            "first_edit_ms": fe, "elapsed_ms": 200000,
+            "before_edit": None if read is None else {"calls": read + 2, "read": read, "search": 1, "run": 1}}
+
+
+class Baseline(unittest.TestCase):
+    """Live runs against a frozen replay baseline in .hamstercule/measure/baseline.jsonl, and drift lines."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.ws, _ = board_project(Path(tmp.name), board={"triage": False})
+        # two v2 claude runs: first edit 60 s, 7 reads before it, 40 calls, unknown 2 of 40 (5%)
+        ev = Arms.run_(self, 1, "T101") + Arms.run_(self, 2, "T102", land=False)
+        self.ws.p("events.jsonl").write_text("".join(json.dumps({"t": 1, **x}) + "\n" for x in ev))
+        for k, v in (("CLASSIFIER", 2), ("RULES_DIGEST", "d1g3st")):
+            patch = mock.patch.object(metrics.stream, k, v)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def base(self, *rows, bad=()):
+        self.ws.p("measure").mkdir(exist_ok=True)
+        self.ws.p("measure", "baseline.jsonl").write_text("".join(list(bad) + [json.dumps(r) + "\n" for r in rows]))
+        m = metrics.compute(self.ws)
+        json.dumps(m)
+        return m, metrics.text(m)
+
+    def test_same_classifier_gives_after_minus_before(self):
+        m, out = self.base(replayed(1, calls=30, unknown=3, fe=40000, read=5),
+                           replayed(2, calls=40, unknown=4, fe=50000, read=6, root_source="path"),
+                           replayed(3, calls=50, unknown=6, fe=None, read=7))
+        b = m["agents"]["baseline"]["programs"]["claude"]
+        self.assertEqual({k: b[k] for k in ("classifier", "rules_digest", "logs", "first_edit_ms", "before_edit_read",
+                                            "calls", "unknown_share", "no_first_edit", "root_sources")},
+                         {"classifier": 2, "rules_digest": "d1g3st", "logs": 3, "first_edit_ms": 45000,
+                          "before_edit_read": 6, "calls": 40, "unknown_share": 0.1, "no_first_edit": 1,
+                          "root_sources": {"init": 2, "path": 1}})
+        c = m["agents"]["baseline"]["before_after"]["claude"]["v2"]
+        self.assertTrue(c["compared"])
+        self.assertEqual(c["delta"], {"first_edit_ms": 15000, "before_edit_read": 1, "calls": 0,
+                                      "unknown_share": -0.05})
+        self.assertEqual((c["rework_rate"], c["baseline_rework"]), (0.5, metrics.BASELINE_REWORK))
+        self.assertIn("claude v2 (3 logs before, 2 ended runs after): first edit median +15s (60s vs 45s), reads "
+                      "before edit +1 (7 vs 6), calls 0 (40 vs 40), unknown share -5 points (5% vs 10%); sent back "
+                      "50% (loop 1 board 14% to 16%)", out)
+        self.assertIn("claude runs by version: v2 2", out)
+        self.assertIn("claude v2 unknown share 5% vs baseline v2 10%: gap -5 points\n", out)   # 5 is not past 5
+        self.assertIn("claude rules digest: baseline d1g3st, running d1g3st (same)", out)
+        self.assertIn("claude roots guessed from paths or none: 1 of 3 baseline logs (path 1)", out)
+        self.assertNotIn("DRIFT", out)
+        self.assertNotIn("MISMATCH", out)
+
+    def test_another_classifier_is_not_compared(self):
+        m, out = self.base(*(replayed(i, classifier=1) for i in range(3)))
+        self.assertEqual(m["agents"]["baseline"]["before_after"]["claude"]["v2"],
+                         {"compared": False, "why": "baseline is v1, runs are v2"})
+        self.assertIn("claude v2: not compared (baseline is v1, runs are v2)", out)
+        self.assertIn("claude rules digest: not compared (baseline v1, running v2)", out)
+
+    def test_an_unknown_share_gap_of_ten_points_is_drift(self):
+        _, out = self.base(*(replayed(i, unknown=6) for i in range(3)))
+        self.assertIn("claude v2 unknown share 5% vs baseline v2 15%: gap -10 points DRIFT", out)
+
+    def test_a_different_rules_digest_is_flagged(self):
+        _, out = self.base(*(replayed(i, digest="0ld") for i in range(3)))
+        self.assertIn("claude rules digest: baseline 0ld, running d1g3st MISMATCH", out)
+
+    def test_a_malformed_line_is_skipped(self):
+        m, out = self.base(*(replayed(i) for i in range(3)),
+                           bad=["not json\n", json.dumps({"log": "x.log", "error": "gone"}) + "\n",
+                                json.dumps({**replayed(9), "calls": "many"}) + "\n"])
+        self.assertEqual((m["agents"]["baseline"]["lines"], m["agents"]["baseline"]["skipped"]), (3, 3))
+        self.assertEqual(m["agents"]["baseline"]["programs"]["claude"]["logs"], 3)
+        self.assertIn("3 log(s), 3 bad line(s) skipped", out)
+
+    def test_no_baseline_changes_nothing_but_one_line(self):
+        m = metrics.compute(self.ws)
+        self.assertIsNone(m["agents"]["baseline"])
+        out = metrics.text(m).splitlines()
+        said = [x for x in out if "no baseline" in x]
+        self.assertEqual(len(said), 1)
+        with mock.patch.object(metrics, "baseline_lines", lambda a: []):
+            self.assertEqual([x for x in out if x not in said], metrics.text(m).splitlines())
+        self.assertNotIn("Drift", "\n".join(out))
 
 
 if __name__ == "__main__":

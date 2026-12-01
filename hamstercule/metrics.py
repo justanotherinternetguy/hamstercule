@@ -13,7 +13,7 @@ import random
 import statistics
 from collections import Counter
 
-from . import board
+from . import board, stream
 from .engine import family, superseded
 from .hub import MEASURE_KINDS, measure
 
@@ -230,6 +230,106 @@ def ab_block(rs, p_values=False) -> dict:
     return {"cells": cells, "effects": effects}
 
 
+BASELINE_REWORK = (0.14, 0.16)  # share of settled board tasks sent back in loop 1, before any intervention
+DRIFT_POINTS = 5                # an unknown-share gap past this many percentage points is drift
+COMPARED = ("first_edit_ms", "before_edit_read", "calls", "unknown_share")
+
+
+def _int(x) -> bool:
+    return isinstance(x, int) and not isinstance(x, bool)
+
+
+def _num(x) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+def baseline_line(r) -> bool:
+    """A line of `python3 -m hamstercule.stream replay` worth reading: a log's counts, not an error line."""
+    return (isinstance(r, dict) and isinstance(r.get("program"), str) and _int(r.get("classifier"))
+            and _int(r.get("calls")) and r["calls"] >= 0 and isinstance(r.get("kinds"), dict))
+
+
+def baseline(ws, by_program=None) -> dict | None:
+    """The frozen 'before': replay output of archived logs (`stream replay PROGRAM LOG... >
+    .hamstercule/measure/baseline.jsonl`), summed up per program, and each live version of a program compared with
+    it (after minus before) when both come from the same classifier. None when there is no such file.
+    A job on the cluster gets only its task's own files/ folder of the workspace (K039): one that needs the
+    baseline must copy it into .hamstercule/board/<id>/files/ and point a workspace there."""
+    path = ws.p("measure", "baseline.jsonl")
+    if not path.is_file():
+        return None
+    raw = ws.read_jsonl(path)
+    rows = [r for r in raw if baseline_line(r)]
+    skipped = sum(1 for line in path.read_text(errors="replace").splitlines() if line.strip()) - len(rows)
+    med = lambda xs: statistics.median(xs) if xs else None
+    programs = {}
+    for prog in sorted({r["program"] for r in rows}):
+        mine = [r for r in rows if r["program"] == prog]
+        # One classifier per program: the newest the file holds. Versions are never pooled.
+        cls = max(r["classifier"] for r in mine)
+        other = sum(r["classifier"] != cls for r in mine)
+        mine = [r for r in mine if r["classifier"] == cls]
+        digests = Counter(r.get("rules_digest") for r in mine if isinstance(r.get("rules_digest"), str))
+        fe = [r.get("first_edit_ms") for r in mine]
+        programs[prog] = {
+            "classifier": cls, "rules_digest": digests.most_common(1)[0][0] if digests else None,
+            "rules_digests": len(digests), "logs": len(mine), "other_classifier_logs": other,
+            "first_edit_ms": med([x for x in fe if _num(x)]),
+            "before_edit_read": med([r["before_edit"]["read"] for r in mine if isinstance(r.get("before_edit"), dict)
+                                     and _num(r["before_edit"].get("read"))]),
+            "calls": med([r["calls"] for r in mine]),
+            "unknown_share": med([r["kinds"].get("unknown", 0) / r["calls"] for r in mine
+                                  if r["calls"] and _num(r["kinds"].get("unknown", 0))]),
+            "no_first_edit": sum(not _num(x) for x in fe),
+            "root_sources": Counter(r.get("root_source") if isinstance(r.get("root_source"), str) else "missing"
+                                    for r in mine)}
+    return {"path": ws.rel(path), "lines": len(rows), "skipped": skipped,
+            "programs": programs, "before_after": before_after(programs, by_program or {})}
+
+
+def live_versions(p) -> dict:
+    """A program's live tallies by version: `by_program[prog]` as split by classifier version ({"v2": tally, ...,
+    "versions": ...}), or a plain tally, whose version is then unknown ("v?")."""
+    if not isinstance(p, dict):
+        return {}
+    split = {k: t for k, t in p.items() if k[:1] == "v" and k[1:].isdigit() and isinstance(t, dict)}
+    return split or ({"v?": p} if "runs" in p else {})
+
+
+def live_medians(t) -> dict:
+    med = lambda x: x.get("median") if isinstance(x, dict) else x if _num(x) else None
+    be = t.get("before_edit")
+    return {"first_edit_ms": med(t.get("first_edit_ms")), "calls": med(t.get("calls")),
+            "before_edit_read": be.get("read") if isinstance(be, dict) else None,
+            "unknown_share": t.get("unknown_share") if _num(t.get("unknown_share")) else None}
+
+
+def before_after(programs, by_program) -> dict:
+    """For each live program and version: after minus before of the four medians, only when the baseline's
+    classifier is the runs' version. Rework has no 'before' in a replay: the live rate is given beside loop 1's
+    board rate (BASELINE_REWORK)."""
+    out = {}
+    for prog, p in sorted(by_program.items()):
+        for v, t in live_versions(p).items():
+            b = programs.get(prog)
+            if b is None:
+                out.setdefault(prog, {})[v] = {"compared": False, "why": f"no baseline logs of {prog}"}
+                continue
+            if v != f"v{b['classifier']}":
+                out.setdefault(prog, {})[v] = {"compared": False,
+                                               "why": f"baseline is v{b['classifier']}, runs are {v}"}
+                continue
+            after = live_medians(t)
+            before = {k: b[k] for k in COMPARED}
+            out.setdefault(prog, {})[v] = {
+                "compared": True, "before": before, "after": after,
+                "delta": {k: None if after[k] is None or before[k] is None else round(after[k] - before[k], 3)
+                          for k in COMPARED},
+                "n_before": b["logs"], "n_after": t.get("ended", t.get("runs")),
+                "rework_rate": t.get("rework_rate"), "baseline_rework": BASELINE_REWORK}
+    return out
+
+
 def compute(ws) -> dict:
     ev = [e for e in ws.read_jsonl(ws.p("events.jsonl")) if isinstance(e, dict) and isinstance(e.get("event"), str)]
     n = Counter(e["event"] for e in ev)
@@ -353,6 +453,7 @@ def compute(ws) -> dict:
             who.setdefault(owner(e["node"]), Counter())["tasks_handed_in"] += 1
     out["owners"] = {o: dict(c) for o, c in sorted(who.items())}
     out["agents"] = agents(ws, ev)
+    out["agents"]["baseline"] = baseline(ws, out["agents"]["by_program"])
     out["not_measured"] = NOT_MEASURED
     return out
 
@@ -464,4 +565,71 @@ def agent_lines(a) -> list:
     lg = a["legacy"]
     lines.append(f"  Without measures (older nodes, not put down to a program): {lg['tasks']} task(s), "
                  f"{lg['calls']} call(s).")
+    return lines + baseline_lines(a)
+
+
+def baseline_lines(a) -> list:
+    """Live runs against the frozen replay baseline, then the checks that the instrument itself has not moved:
+    (a) runs by version, (b) unknown share against the baseline, (c) the classifier's rules digest, (d) baseline
+    roots guessed from paths or missing."""
+    b = a.get("baseline")
+    if not b:
+        return ["  Baseline: no baseline (.hamstercule/measure/baseline.jsonl: `python3 -m hamstercule.stream "
+                "replay PROGRAM LOG... > FILE`)"]
+    num = lambda x: "n/a" if x is None else f"{x:.0f}" if float(x).is_integer() else f"{x:.1f}"
+    sec = lambda ms: "n/a" if ms is None else f"{ms / 1000:.0f}"
+    pct = lambda x: "n/a" if x is None else f"{100 * x:.0f}%"
+    sign = lambda x, f: "n/a" if x is None else ("+" if x > 0 else "") + f(x)
+    pts = lambda x: sign(None if x is None else round(100 * x, 1), num) + " points"
+    lines = [f"  Baseline ({b['path']}: {b['lines']} log(s), {b['skipped']} bad line(s) skipped), after - before:"]
+    for prog, vs in b["before_after"].items():
+        for v, c in vs.items():
+            if not c["compared"]:
+                lines.append(f"    {prog} {v}: not compared ({c['why']})")
+                continue
+            d, be, af = c["delta"], c["before"], c["after"]
+            lo, hi = c["baseline_rework"]
+            lines.append(
+                f"    {prog} {v} ({c['n_before']} logs before, {c['n_after']} ended runs after): first edit median "
+                f"{sign(d['first_edit_ms'], sec)}s ({sec(af['first_edit_ms'])}s vs {sec(be['first_edit_ms'])}s), "
+                f"reads before edit {sign(d['before_edit_read'], num)} ({num(af['before_edit_read'])} vs "
+                f"{num(be['before_edit_read'])}), calls {sign(d['calls'], num)} ({num(af['calls'])} vs "
+                f"{num(be['calls'])}), unknown share {pts(d['unknown_share'])} ({pct(af['unknown_share'])} vs "
+                f"{pct(be['unknown_share'])}); sent back {pct(c['rework_rate'])} (loop 1 board {pct(lo)} to "
+                f"{pct(hi)})")
+    lines.append("  Drift checks:")
+    running = getattr(stream, "RULES_DIGEST", None)
+    classifier = getattr(stream, "CLASSIFIER", None)
+    for prog in sorted(set(a.get("by_program") or {}) | set(b["programs"])):
+        vs = live_versions((a.get("by_program") or {}).get(prog))
+        base = b["programs"].get(prog)
+        lines.append(f"    {prog} runs by version: "
+                     + (", ".join(f"{v} {t.get('runs', 0)}" for v, t in vs.items()) or "none"))
+        if base is None:
+            lines.append(f"    {prog}: no baseline logs")
+            continue
+        for v, t in vs.items():
+            live = live_medians(t)["unknown_share"]
+            if live is None or base["unknown_share"] is None:
+                lines.append(f"    {prog} {v} unknown share: n/a")
+                continue
+            gap = live - base["unknown_share"]
+            lines.append(f"    {prog} {v} unknown share {pct(live)} vs baseline v{base['classifier']} "
+                         f"{pct(base['unknown_share'])}: gap {pts(gap)}"
+                         + (" DRIFT" if abs(gap) * 100 > DRIFT_POINTS + 1e-9 else ""))
+        if base["classifier"] != classifier:
+            lines.append(f"    {prog} rules digest: not compared (baseline v{base['classifier']}, running "
+                         f"v{classifier})")
+        elif running is None or base["rules_digest"] is None:
+            lines.append(f"    {prog} rules digest: unknown (baseline {base['rules_digest']}, running {running})")
+        else:
+            lines.append(f"    {prog} rules digest: baseline {base['rules_digest']}, running {running}"
+                         + (" MISMATCH: the classifier's rules changed since the replay" if base["rules_digest"]
+                            != running else " (same)")
+                         + (f"; the baseline holds {base['rules_digests']} digests" if base["rules_digests"] > 1
+                            else ""))
+        guessed = {k: n for k, n in base["root_sources"].items() if k not in ("arg", "init")}
+        lines.append(f"    {prog} roots guessed from paths or none: {sum(guessed.values())} of {base['logs']} "
+                     "baseline logs" + (f" ({', '.join(f'{k} {n}' for k, n in sorted(guessed.items()))})"
+                                        if guessed else ""))
     return lines
