@@ -927,12 +927,20 @@
    "auto": true
   },
   "T061": {
-   "state": "open",
+   "state": "checking",
    "attempt": 1,
    "why": [],
    "reviews": [],
    "approved": "d1a52ba01ce879d3",
-   "auto": true
+   "auto": true,
+   "briefed": [
+    "K037",
+    "K039",
+    "K010"
+   ],
+   "sub": "29b9d40ebac5abf61f6f58468a95b288265dddf0",
+   "base": "f4179fb456aae90671633ef7c30a4ebcea077d1a",
+   "by": "Pommedeterre08314-dc730941"
   }
  },
  "blocked": "",
@@ -1007,17 +1015,17 @@
    "self_check": false
   },
   "T061.do": {
-   "state": "leased",
+   "state": "done",
    "attempt": 1,
    "try": 1,
    "for": 1,
    "item": "T061",
    "node": "Pommedeterre08314-dc730941",
    "lease": "b21d2dc0",
-   "until": 1796151356,
+   "until": 0,
    "expiries": 0,
    "base": "f4179fb456aae90671633ef7c30a4ebcea077d1a",
-   "sub": null,
+   "sub": "29b9d40ebac5abf61f6f58468a95b288265dddf0",
    "opened": 1796145956,
    "errors": [],
    "last_node": null,
@@ -1038,7 +1046,11 @@
     "K039",
     "K010"
    ],
-   "self_check": false
+   "self_check": false,
+   "expired_in_a_row": 0,
+   "given_back": {},
+   "node_not_before": {},
+   "not_before_node": null
   },
   "T060.do": {
    "state": "leased",
