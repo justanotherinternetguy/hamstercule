@@ -290,6 +290,43 @@ class Arms(unittest.TestCase):
         self.assertIsInstance(metrics.prereg_commit(), str)
         self.assertTrue(len(metrics.prereg_commit()) > 0)
 
+    def test_amend_digest_is_pinned(self):
+        # AMEND_DIGEST pins the one declared amendment of PREREG (T135); it may not change once landed.
+        self.assertEqual(metrics.AMEND_DIGEST, "74bdf4b7a253")
+        self.assertEqual(metrics.PREREG_DIGEST, "fa555fc75447")
+        self.assertEqual(metrics.AMEND["amends"], metrics.PREREG_DIGEST)
+        self.assertIsInstance(metrics.amend_commit(), str)
+        self.assertTrue(len(metrics.amend_commit()) > 0)
+
+    def test_frozen_fixture_estimator_and_final_blocks_unmasked(self):
+        # T124 computed these through ab_block at 1667ea0 (board/T124/files/out/fixture.json, analysis.txt §6).
+        fx, diffs, k = [], ("easy", "medium", "hard"), 0
+        for c in metrics.CELLS:
+            s, m = c.split("/")
+            for j in range(5):
+                k += 1
+                base = {"easy": 60000, "medium": 150000, "hard": 300000}[diffs[j % 3]]
+                fe = int(base * (0.7 if s == "seed_on" else 1.0) * (1.1 if m == "map_on" else 1.0)
+                         * (1 + 0.13 * ((k * 7) % 5)))
+                fx.append({"item": f"T{900 + k}", "program": "claude", "v": 2, "kind": "do", "started": True,
+                           "attempt": 1, "outcome": "landed", "difficulty": diffs[j % 3],
+                           "arms": {"seed": s.split("_")[1], "map": m.split("_")[1]}, "first_edit_ms": fe,
+                           "elapsed_ms": fe * 3, "calls": 20 + k, "before_edit": {"read": 5 + k % 4, "search": 3 + k % 3}})
+        b = metrics.ab_block(fx)
+        self.assertEqual(b["status"], "final")
+        seed, mp = b["effects"]["seed"]["first_edit_ms"], b["effects"]["map"]["first_edit_ms"]
+        self.assertEqual((seed["ratio"], seed["ci"], seed["p"]), (0.7, [0.6208, 0.7892], 0.0004))
+        self.assertEqual((mp["ratio"], mp["ci"], mp["p"]), (1.1, [0.9188, 1.3169], 0.3818))
+        self.assertEqual(b["verdict"], {"seed": "success", "map": "not shown"})
+        a = {"ab": {"claude": {"v2": {**b, "units": [r["item"] for r in fx], "excluded": {}, "prereg": True}}},
+             "ab_pooled": {}}
+        m = metrics.mask(a)
+        mb = m["ab"]["claude"]["v2"]
+        self.assertFalse(mb["masked"])
+        self.assertEqual(mb["effects"], b["effects"])
+        self.assertEqual(mb["verdict"], {"seed": "success", "map": "not shown"})
+        self.assertNotIn("masked", a["ab"]["claude"]["v2"])         # a deep copy: the input is untouched
+
     def test_agents_json_is_deterministic_across_hash_seeds(self):
         ev = []
         diffs = ("easy", "medium", "hard")
@@ -356,9 +393,24 @@ class Arms(unittest.TestCase):
         self.assertIn("claude v2 A/B cells (first settled attempts): seed_on/map_on 3, seed_on/map_off 2", out)
         self.assertIn("    excluded: never started 0, arms unknown 0, attempt > 1 0, not handed in 0, pending 0, "
                       "duplicate 0", out)
-        self.assertIn("    seed first_edit_ms: ratio ", out)
-        self.assertIn("(model-based: the arms follow task-number bits)", out)
-        json.dumps(m)
+        # AMEND: the interim per-program block and the pooled block print no ratio, p or verdict.
+        self.assertIn(f"    seed first_edit_ms: masked until final (AMEND {metrics.AMEND_DIGEST}) (on n=5, off n=5)",
+                      out)
+        self.assertIn(f"    seed verdict (first edit): masked until final (AMEND {metrics.AMEND_DIGEST})", out)
+        self.assertNotIn(": ratio ", out)
+        self.assertNotIn("(model-based: the arms follow task-number bits)", out)
+        self.assertIn(f"  A/B amended: AMEND {metrics.AMEND_DIGEST} (landed in ", out)
+        self.assertIn("    status: exploratory (n=10; unmasked when the A/B window ends)", out)
+        self.assertNotIn("status: final", out)
+
+        def no_ratio(x):
+            return (all(k != "ratio" and no_ratio(v) for k, v in x.items()) if isinstance(x, dict)
+                    else all(map(no_ratio, x)) if isinstance(x, list) else True)
+        j = json.loads(json.dumps(m))
+        self.assertTrue(no_ratio(j["agents"]["ab"]) and no_ratio(j["agents"]["ab_pooled"]))
+        self.assertTrue(j["agents"]["ab"]["claude"]["v2"]["masked"] and j["agents"]["ab_pooled"]["v2"]["masked"])
+        self.assertTrue(0.45 < metrics.agents(self.ws, ev_for(5))["ab"]["claude"]["v2"]["effects"]["seed"]
+                        ["first_edit_ms"]["ratio"] < 0.55)       # agents() itself still gives every number
 
 
 class ABTrust(unittest.TestCase):
@@ -488,8 +540,8 @@ class ABTrust(unittest.TestCase):
         self.assertEqual(b16["verdict"]["seed"], "success")
         self.assertEqual(b16["verdict"]["map"], "not shown")
         out = "\n".join(metrics.agent_lines(a16))
-        self.assertIn("    status: final (n=16; final at n>=16 with >=3 in every cell, "
-                      "or at the loop-3 test stage; one look)", out)
+        self.assertIn(f"    status: final (n=16; AMEND {metrics.AMEND_DIGEST}: final at n>=16 with >=3 in every cell, "
+                      "or when the loop-4 ab-final test task opens; one look)", out)
         self.assertIn("    units: first edit median ", out)
         self.assertIn("before first edit 8 reads 1 searches; sent back 0 of 16 (0%)", out)
         self.assertIn("    sample ratio (seed_on/map_on, seed_on/map_off, seed_off/map_on, seed_off/map_off): "

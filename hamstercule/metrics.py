@@ -7,6 +7,7 @@ collaboration between agents of different owners, so a run has to measure itself
 from __future__ import annotations
 
 import bisect
+import copy
 import functools
 import hashlib
 import itertools
@@ -242,6 +243,37 @@ PREREG = {
                    "interval are model-based"),
 }
 PREREG_DIGEST = hashlib.sha256(json.dumps(PREREG, sort_keys=True).encode()).hexdigest()[:12]
+# The one declared amendment of PREREG (T124 report, (a) and Recommendation 1). Its digest is pinned: never edit it.
+AMEND = {
+    "amends": "fa555fc75447",
+    "type": "sample size / stopping rule",
+    "reason": ("the loop-3 test stage (T120) ended the PREREG window with every pre-registered verdict at n too "
+               "small; MIN_SIDE was not met, so no estimate was computed and no alpha was spent; the window is "
+               "extended once, on unit counts only"),
+    "timing": "after the data were accessed, before any pre-registered estimate existed",
+    "exposures": [
+        "(i) the T120 report printed per-unit first-edit times of every window unit by cell",
+        "(ii) ham metrics printed the effects of the exploratory pooled block, with status final (n=18)",
+        "(iii) T124 saw those pooled numbers in its job output and masked them in what it handed in",
+        "(iv) the loop-3 feedback and the loop-4 brainstorm decided the extension because n was too small, "
+        "not on an effect",
+        "(v) the latest-runs table of ham metrics prints per-run first-edit times and is not masked",
+    ],
+    "final_at": ("per program: n >= 16 settled units with >= 3 in every cell, or the first task_open of the loop-4 "
+                 "ab-final test task, whichever is first; one look"),
+    "window_end": ("do items whose first task_open precedes the first task_open of the loop-4 ab-final test task; "
+                   "later items are excluded as after window, and units still pending at the snapshot as pending"),
+    "masked": ("while a block is interim, ham metrics (text and --json) prints no effect, ratio, interval, p or "
+               "verdict for it, for the pre-registered and the pooled blocks; the pooled block is exploratory and "
+               "is unmasked only when the window has ended"),
+    "sensitivity": ("the primary and secondary effects again with strata period x difficulty, period = before or "
+                    "after t 1796163266 (T119, commit 1667ea0, landed) by the first leased event of the item; "
+                    "reported beside the primary result, never replacing it"),
+    "unchanged": ("PREREG, CLASSIFIER 2, RULES_DIGEST, the task-number bit rule, MIN_SIDE, the estimator and the "
+                  "verdict rule"),
+}
+AMEND_DIGEST = hashlib.sha256(json.dumps(AMEND, sort_keys=True).encode()).hexdigest()[:12]
+MASKED = f"masked until final (AMEND {AMEND_DIGEST})"
 
 
 @functools.lru_cache(maxsize=1)
@@ -254,6 +286,37 @@ def prereg_commit() -> str:
         return "unknown"
     lines = [line.strip() for line in out.splitlines() if line.strip()]
     return lines[-1] if rc == 0 and lines else "unknown"
+
+
+@functools.lru_cache(maxsize=1)
+def amend_commit() -> str:
+    """Short sha of the commit that added `AMEND = {` to hamstercule/metrics.py, computed once per process."""
+    try:
+        rc, out, _ = gitio.git_rc(Path(__file__).resolve().parent, "log", "--format=%h", "-SAMEND = {", "--",
+                                  Path(__file__).resolve().name)
+    except OSError:
+        return "unknown"
+    lines = [line.strip() for line in out.splitlines() if line.strip()]
+    return lines[-1] if rc == 0 and lines else "unknown"
+
+
+def mask(a: dict) -> dict:
+    """A deep copy of `agents()` with every interim per-program A/B block and every pooled (exploratory) block
+    masked under AMEND: each effect with a ratio becomes a `why` with its n_on and n_off, and every verdict reads
+    MASKED. Cells, counts, SRM, balance, the unit summary and the guardrail stay as they are."""
+    out = copy.deepcopy(a)
+    blocks = [(b, b.get("status") != "final") for vs in (out.get("ab") or {}).values() for b in vs.values()]
+    blocks += [(b, True) for b in (out.get("ab_pooled") or {}).values()]
+    for b, masked in blocks:
+        b["masked"] = masked
+        if not masked:
+            continue
+        for f, ms in b.get("effects", {}).items():
+            for m, e in ms.items():
+                if "ratio" in e:
+                    ms[m] = {"why": MASKED, "n_on": e.get("n_on"), "n_off": e.get("n_off")}
+        b["verdict"] = {f: MASKED for f in b.get("verdict", {})}
+    return out
 
 
 def arms_of(opened, scored, task, upto) -> dict:
@@ -925,6 +988,7 @@ def compute(ws) -> dict:
     out["owners"] = {o: dict(c) for o, c in sorted(who.items())}
     out["agents"] = agents(ws, ev)
     out["agents"]["baseline"] = baseline(ws, out["agents"])
+    out["agents"] = mask(out["agents"])     # last: baseline read the unmasked blocks; text and --json see these
     out["not_measured"] = NOT_MEASURED
     return out
 
@@ -1022,8 +1086,11 @@ def agent_lines(a) -> list:
         out += [effect_line(f, m, b["effects"][f][m]) for f in ARMS for m in METRICS]
         s = b["summary"]
         be = s["before_edit"]
-        out.append(f"    status: {b['status']} (n={s['n']}; final at n>=16 with >=3 in every cell, "
-                   "or at the loop-3 test stage; one look)")
+        if b.get("label") == "exploratory":
+            out.append(f"    status: exploratory (n={s['n']}; unmasked when the A/B window ends)")
+        else:
+            out.append(f"    status: {b['status']} (n={s['n']}; AMEND {AMEND_DIGEST}: final at n>=16 with >=3 in "
+                       "every cell, or when the loop-4 ab-final test task opens; one look)")
         out.append(f"    units: first edit median {sec_s(s['first_edit_ms']['median'])}, "
                    f"elapsed median {sec_s(s['elapsed_ms']['median'])}, calls median {num(s['calls']['median'])}, "
                    f"before first edit {num(be['read'])} reads {num(be['search'])} searches; "
@@ -1055,6 +1122,7 @@ def agent_lines(a) -> list:
     if a.get("ab") or a.get("ab_pooled"):
         lines.append(f"  A/B pre-registered: PREREG {PREREG_DIGEST} (landed in {prereg_commit()}); "
                      f"primary: {PREREG['primary']}")
+        lines.append(f"  A/B amended: AMEND {AMEND_DIGEST} (landed in {amend_commit()}); final_at: {AMEND['final_at']}")
     for prog, vs in a.get("ab", {}).items():
         if not any(b.get("units") for b in vs.values()):
             has_window = any(sum(b["srm"]["opened"].values()) > 0 for b in vs.values())
