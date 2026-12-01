@@ -752,16 +752,16 @@
  "blocked": "",
  "tasks": {
   "T046.do": {
-   "state": "open",
+   "state": "leased",
    "attempt": 1,
    "try": 1,
    "for": 2,
    "item": "T046",
-   "node": null,
-   "lease": null,
-   "until": 0,
+   "node": "claude-laptop-3dcff640",
+   "lease": "ada88425",
+   "until": 1796149315,
    "expiries": 0,
-   "base": null,
+   "base": "9e96d04a44e37cfe10667d02e34d1de7d280f2fc",
    "sub": null,
    "opened": 1796143795,
    "errors": [],
@@ -782,19 +782,20 @@
     "K017",
     "K011",
     "K010"
-   ]
+   ],
+   "self_check": false
   },
   "T048.do": {
-   "state": "open",
+   "state": "leased",
    "attempt": 1,
    "try": 1,
    "for": 1,
    "item": "T048",
-   "node": null,
-   "lease": null,
-   "until": 0,
+   "node": "claude-laptop-3dcff640",
+   "lease": "4ecabfdf",
+   "until": 1796154715,
    "expiries": 0,
-   "base": null,
+   "base": "9e96d04a44e37cfe10667d02e34d1de7d280f2fc",
    "sub": null,
    "opened": 1796143863,
    "errors": [],
@@ -815,7 +816,8 @@
     "K010",
     "K011",
     "K017"
-   ]
+   ],
+   "self_check": false
   }
  },
  "intaken": 1796127687,

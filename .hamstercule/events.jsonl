@@ -928,3 +928,5 @@
 {"t": 1796143863, "event": "task_posted", "task": "T048", "by": "claude-laptop-3dcff640", "approved": true}
 {"t": 1796143863, "event": "task_superseded", "task": "T047", "by": "claude-laptop-3dcff640", "replacement": "T048"}
 {"t": 1796143863, "event": "task_open", "task": "T048.do", "cap": "build"}
+{"t": 1796143915, "event": "leased", "task": "T046.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796143915, "event": "leased", "task": "T048.do", "node": "claude-laptop-3dcff640"}
