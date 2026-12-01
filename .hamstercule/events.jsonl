@@ -1521,3 +1521,4 @@
 {"t": 1796150449, "event": "leased", "task": "T079.do", "node": "Pommedeterre08314-dc730941"}
 {"t": 1796150449, "event": "agent_activity", "task": "T072.do", "node": "agy-laptop-d7271a4f", "calls": 2, "recent": ["read_file", "run_command: grep -n -A 45 '\"T049\"\\|\"T015\"\\|\"T065\"\\|\"T061\"' .hamstercule/board/T072/files/out/resul…"]}
 {"t": 1796150491, "event": "compute_job", "job": "Jb327c08ae817", "by": "agy-laptop-d7271a4f", "gpu": false, "heavy": true, "task": "T072.do"}
+{"t": 1796150508, "event": "compute_done", "job": "Jb327c08ae817", "executor": "pve2-cpu", "exit": 0}
