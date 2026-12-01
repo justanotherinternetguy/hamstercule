@@ -1260,27 +1260,29 @@ class Node:
             raise HamError(f"could not fetch {sha[:12]} from the hub: {getattr(e, 'reason', e)}")
 
     def compute_run(self, tid, cmd, opts, out=print, poll=2.0) -> int:
-        """Run one command on the hub's cluster for a task this node holds (`ham compute run`): the task's
-        worktree (its tracked and untracked files, not those git ignores, nor the workspace) goes up as a tar, the
+        """Run one command on the hub's cluster (`ham compute run`): the task's worktree, or the selected
+        folder without a task (tracked and untracked files, not git-ignored files or the workspace), goes up as a tar, the
         job's output streams back here as it runs, and the files it named come back into `opts["out"]`. Returns
         the job's exit code (124 when it ran out of time, 1 when it never ran)."""
         from . import compute
         lease = self.cfg["leases"].get(tid)
-        if not lease:
+        if tid and not lease:
             raise HamError(f"this node holds no lease on {tid}: a job runs for a task it holds")
-        wt = self.dir / "wt" / tid
+        wt = self.dir / "wt" / tid if tid else Path(opts.get("folder") or self.proj).resolve()
+        if not tid and not wt.is_relative_to(self.proj.resolve()):
+            raise HamError("the job's folder must be inside this joined clone")
         files = [f for f in git(wt, "ls-files", "-co", "--exclude-standard", "-z").split("\0")
-                 if f and not f.startswith(WS + "/")] + list(opts.get("include") or [])
-        own = wt / WS / "board" / tid.split(".")[0] / "files"      # where the task keeps its scripts and results:
+                 if f and not f.startswith((WS + "/", DIR + "/"))] + list(opts.get("include") or [])
+        own = wt / WS / "board" / tid.split(".")[0] / "files" if tid else None
         files += [x.relative_to(wt).as_posix() for x in sorted(own.rglob("*"))      # they go with every job
-                  if x.is_file() and not x.is_symlink()] if own.is_dir() else []
+                  if x.is_file() and not x.is_symlink()] if own and own.is_dir() else []
         tar = compute.tar_files(wt, files)
         cap = 20 << 20
         if len(tar) > cap:
-            raise HamError(f"the task's files come to {len(tar) >> 20} MB packed, more than a job takes: keep large "
+            raise HamError(f"the job's files come to {len(tar) >> 20} MB packed, more than a job takes: keep large "
                            "data out of the worktree (git-ignored, or linked: round.link) and let the job read it on "
                            "the executor")
-        body = {"task": tid, "lease": lease["lease"], "tar": self.put_blob(tar), "cmd": cmd,
+        body = {**({"task": tid, "lease": lease["lease"]} if tid else {}), "tar": self.put_blob(tar), "cmd": cmd,
                 **{k: opts[k] for k in ("gpu", "vram_gb", "heavy", "arch", "timeout", "outputs", "network", "ram_gb")
                    if opts.get(k) not in (None, False, [])}}
         jid = self.http("POST", "/v1/compute/jobs", body)["job"]

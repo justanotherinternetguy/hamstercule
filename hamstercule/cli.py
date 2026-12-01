@@ -106,7 +106,7 @@ def cmd_init(args):
 
 
 def cmd_compute(args):
-    """The hub's compute cluster, from a joined clone: run a command there for a task this node holds, see what the
+    """The hub's compute cluster, from a joined clone: run a command there, see what the
     cluster is doing, or cancel a job of yours."""
     from . import node as nodemod
     n = nodemod.Node(nodemod.find_node(args.C))
@@ -123,6 +123,11 @@ def cmd_compute(args):
                   f"{seen.get('free_ram_gb', '?')} GB RAM free, {gpus}; "
                   f"slots: {e.get('slots_used', '?')}/{e.get('slots', '?')} used; jobs: {', '.join(e['jobs']) or 'none'}")
         print(f"queued: {', '.join(st['queued']) or 'none'}")
+        jobs = dict.fromkeys([*st["queued"], *(j for e in st["executors"].values() for j in e["jobs"])])
+        for jid in jobs:
+            job = n.http("GET", f"/v1/compute/jobs/{jid}")
+            print(f"{jid}: {job['state']}, by {job['by']}, task {job.get('task') or 'none'}, "
+                  f"priority {job['priority']}, timeout {job['timeout']}s")
         return 0
     if args.action == "cancel":
         if not args.words:
@@ -134,14 +139,15 @@ def cmd_compute(args):
         raise HamError("usage: ham compute run [--gpu] [--vram N] [--heavy] [--timeout S] [--output PATH] [--out DIR] "
                        "-- COMMAND ...")
     tid = args.task
+    folder = Path(args.C or ".").resolve()
     if not tid:                                  # run from inside a task's worktree: that task
         try:
-            tid = Path.cwd().resolve().relative_to((n.dir / "wt").resolve()).parts[0]
+            tid = folder.relative_to((n.dir / "wt").resolve()).parts[0]
         except (ValueError, IndexError):
-            raise HamError("--task TASK: the task this job is for (or run it inside the task's worktree)")
+            pass
     opts = {"gpu": args.gpu, "vram_gb": args.vram, "heavy": args.heavy, "arch": args.arch, "timeout": args.timeout,
             "ram_gb": args.ram, "outputs": args.output or [], "network": args.network, "out": args.out,
-            "include": args.include or []}
+            "include": args.include or [], "folder": folder}
     # One word is a line of shell, as typed. Several are a command and its arguments, kept apart as they were
     # given: joined with bare spaces, `python -c "print(1)"` reached the executor's shell without its quotes.
     return n.compute_run(tid, shlex.join(args.words) if len(args.words) > 1 else args.words[0], opts,
@@ -1947,11 +1953,11 @@ def main(argv=None) -> int:
     p.add_argument("--until-done", action="store_true", help="stop once the plan is done (default: keep serving)")
     p.add_argument("--port", type=int, default=0)
     harness_flags(p)
-    p = add("compute", cmd_compute, "the hub's compute cluster: run -- COMMAND (for a task you hold) | status | "
+    p = add("compute", cmd_compute, "the hub's compute cluster: run -- COMMAND (from any joined folder) | status | "
                                     "cancel JOB")
     p.add_argument("action", choices=("run", "status", "cancel"))
     p.add_argument("words", nargs="*", help="run: the command, after --; cancel: the job")
-    p.add_argument("--task", help="run: the task it is for (default: the worktree it is run in)")
+    p.add_argument("--task", help="run: the task it is for (default: current task worktree, otherwise no task)")
     p.add_argument("--gpu", action="store_true", help="run: on a GPU")
     p.add_argument("--vram", type=float, help="run: GB of GPU memory it needs")
     p.add_argument("--heavy", action="store_true", help="run: a long or large job (the large GPU, the fast CPU)")

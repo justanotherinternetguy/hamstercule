@@ -1887,8 +1887,8 @@ class Hub:
         return self._compute
 
     def on_compute(self, node, api, raw) -> tuple:
-        """The compute API (compute.py): executors beat and send their jobs' logs; a member holding a lease puts a
-        job to the cluster for that task, and cancels it. Answers (HTTP status, body)."""
+        """The compute API (compute.py): executors beat and send logs; members submit jobs with an optional
+        task lease, and cancel their own jobs. Answers (HTTP status, body)."""
         import re as _re
         from . import compute
         tasks = board.load(self.ws)["tasks"]
@@ -1915,7 +1915,7 @@ class Hub:
             return 400, {"error": "a job is a JSON object"}
         tid, lease = str(body.get("task") or ""), str(body.get("lease") or "")
         rec = tasks.get(tid) or {}
-        if rec.get("state") != "leased" or rec.get("node") != node or rec.get("lease") != lease:
+        if (tid or lease) and (rec.get("state") != "leased" or rec.get("node") != node or rec.get("lease") != lease):
             return 403, {"error": f"{node} holds no lease {lease or '?'} on {tid or '?'}: a job runs for a task it "
                                   "holds"}
         if not library.blob_path(self.ws, str(body.get("tar"))).is_file():
@@ -1923,7 +1923,7 @@ class Hub:
         role = rec.get("role")
         priority = ("verify" if role == "verifier" else
                     "train" if role in ("worker", "prover") else "speculative")
-        job = self.compute.submit(node, body, priority, tid, lease)
+        job = self.compute.submit(node, body, priority, tid or None, lease or None)
         return 200, {"ok": True, "job": job["id"]}
 
     def offload_eval(self, cmd, artifact) -> dict | None:
