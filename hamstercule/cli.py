@@ -2108,10 +2108,10 @@ def main(argv=None) -> int:
     p.add_argument("--scope", action="append", metavar="PATH", help="add: a file or folder the change will touch; "
                    "two tasks whose scopes overlap are not worked on at once")
     p.add_argument("--difficulty", choices=board.DIFFICULTY, help="add: how hard it is. It sets the agent's effort "
-                   "([board] effort); a hard task also gets twice the time and is always reviewed")
+                   "([board] effort); a hard task also gets twice the time")
     p.add_argument("--compute", choices=board.COMPUTE, help="add: what the work runs on")
     p.add_argument("--behaviour", action="append", metavar="TEXT", help="add: a behaviour the result must show, "
-                   "one per flag; the reviewer judges the result against each")
+                   "one per flag; listed in the task's instructions")
     p.add_argument("--supersedes", metavar="TASK", help="add: a task this one replaces, if nobody has taken it and "
                    "it is not done")
     p.add_argument("--duplicates", metavar="TASK", help="add: a live task this one repeats: it is noted there "

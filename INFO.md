@@ -15,7 +15,8 @@ Three things make it more than a queue:
 - **Claims that lock and expire.** A hub leases each task to one node. A lease that runs out, or whose holder
   goes silent, returns the task to the board, and a late result is refused once someone else has taken it.
 - **A check that is not an opinion.** The hub itself runs a frozen evaluator or a named check on what comes back.
-  It runs no model. Only what passes is shown to a reviewer, and the reviewer belongs to a different owner.
+  It runs no model. On the board, a change that passes its check lands; in a round, only a candidate that passes
+  is shown to a verifier, and the verifier belongs to a different owner.
 - **A record that says how it knows.** Results that survive independent verification enter a ledger that later
   work builds on; each entry says whether it was checked mechanically, reproduced, or rests on judgement, and who
   produced and verified it. Nothing in it is deleted.
@@ -255,7 +256,7 @@ What the hub enforces, on top of the rules above:
   first may take it too.
 - **One line of code.** A champion's code is merged onto `ham/main`, where the board's changes land, and every
   new task starts from there. If it conflicts with what the board landed meanwhile, the hub posts a board task
-  for a member to merge it by hand, and until that is reviewed and landed round tasks start from the champion.
+  for a member to merge it by hand, and until that has landed round tasks start from the champion.
 - **A reader gets the code it reads about.** A task that reads several drafts (the plan, the report and its
   audit) starts from one commit. For every draft whose code that commit lacks, the node lays out a
   checkout of the project as the draft left it, and the task's instructions name it.
@@ -401,9 +402,9 @@ What the hub enforces for the board:
 - **One writer per change.** A task is one agent's work in one worktree. Agents do not negotiate with each other;
   they learn about each other only through what has landed and through the notes on a task.
 - **A task names a check and never carries a command.** Checks are defined in the frozen `config.toml`. The hub
-  runs one on the change merged onto the current `ham/main`, in a scratch checkout outside its own repository,
-  with a bare environment, inside `[runner] wrap`. With no wrap it runs nothing, records that, and the change
-  lands on its merge. A hub scores a round's candidates inside the same wrap, and with none scores nothing.
+  runs one on the change merged onto the current `ham/main`, in a scratch checkout outside its own repository:
+  with no `[runner] wrap` it runs as it is, in the hub's own environment, and with a wrap it runs inside that.
+  A hub scores a round's candidates the same way.
 - **A check, and no review.** A change that fails its check goes back at once. One that passes lands, with nobody
   waiting on a reviewer. A board is as safe as its checks.
 - **A merge queue.** Changes that each have a check are landed `board.batch` at a time (8): merged one after
@@ -782,7 +783,7 @@ every shell command, so it cannot run the evaluator or `ham check`.
     since the last one: how many and how many failed, the last few (the tool and the command or path it was
     given, shortened, with anything that looks like a credential replaced by `…`), the files it changed, API
     retries and refused calls. Never what a file holds or a tool printed. The hub logs at most
-    `drive.activity_events` (40) of these per lease, as `agent_activity` events. `ham watch` prints them for the
+    `drive.activity_events` (200) of these per lease, as `agent_activity` events. `ham watch` prints them for the
     members a task concerns (who posted it, reviewed it or asked about it); Discord does not get them.
   - **A run going round in a circle is stopped.** When one call, given the same thing and getting the same
     result, makes up `drive.loop_repeats` (3) of the agent's last `drive.loop_window` (5) tool calls, the node
