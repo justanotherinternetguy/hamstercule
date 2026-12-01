@@ -1,0 +1,19 @@
+{
+ "id": "T129.do",
+ "role": "architect",
+ "attempt": 1,
+ "outputs": {
+  "blueprint": ".hamstercule/board/T129/blueprint.json"
+ },
+ "ctx": {
+  "item": "T129",
+  "part": "do",
+  "kind": "blueprint",
+  "title": "Loop 4 pack-select: blueprint",
+  "loop": {
+   "n": 4,
+   "track": "pack-select",
+   "stage": "blueprint"
+  }
+ }
+}

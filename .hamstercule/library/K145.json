@@ -1,0 +1,31 @@
+{
+ "id": "K145",
+ "kind": "lesson",
+ "title": "Tie order in set iteration moves offline pack scores by about 10 hunks between runs",
+ "summary": "Break ties by (score, path, line) in any candidate ranking built from sets or dicts of (path, q), or two runs of the same code give different coverage.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T126.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796166507,
+ "status": "open",
+ "chars": 181,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T126.do",
+  "commit": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

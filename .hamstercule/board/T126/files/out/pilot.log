@@ -1,0 +1,51 @@
+[   0.1s] clone 1667ea0ab548f2ca232db09af5ff2ab04be0fecf
+[   0.2s] tasks 71 dev 60 eval 11
+[  14.0s] commit map 221
+[  20.7s] contexts 71
+[  21.0s] baseline {"4500": {"dev_all": {"n": 59, "hunks": 985, "cov": 130, "pooled": 0.132, "mean_task": 0.164, "h1": 29, "h3": 42, "mean_bytes": 4473, "max_bytes": 4500}, "dev_gt72": {"n": 20, "hunks": 399, "cov": 79, "pooled": 0.198, "mean_task": 0.209, "h1": 12, "h3": 18, "mean_bytes": 4471, "max_bytes": 4500}, "dev_post89": {"n": 7, "hunks": 144, "cov": 14, "pooled": 0.097, "mean_task": 0.11, "h1": 4, "h3": 6, "mean_bytes": 4480, "max_bytes": 4500}, "reads": {"n": 37, "answered": 2, "touched": 14}, "EVAL_frozen_baseline": {"n": 11, "hunks": 198, "cov": 44, "pooled": 0.222, "mean_task": 0.283, "h1": 5, "h3": 7, "mean_bytes": 4472, "max_bytes": 4497}}, "6000": {"dev_all": {"n": 59, "hunks": 985, "cov": 173, "pooled": 0.176, "mean_task": 0.208, "h1": 29, "h3": 42, "mean_bytes": 5973, "max_bytes": 6000}, "dev_gt72": {"n": 20, "hunks": 399, "cov": 98, "pooled": 0.246, "mean_task": 0.253, "h1": 12, "h3": 18, "mean_bytes": 5977, "max_bytes": 6000}, "dev_post89": {"n": 7, "hunks": 144, "cov": 14, "pooled": 0.097, "mean_task": 0.11, "h1": 4, "h3": 6, "mean_bytes": 5974, "max_bytes": 5996}, "reads": {"n": 37, "answered": 2, "touched": 11}, "EVAL_frozen_baseline": {"n": 11, "hunks": 198, "cov": 47, "pooled": 0.237, "mean_task": 0.3, "h1": 5, "h3": 7, "mean_bytes": 5976, "max_bytes": 5998}}}
+[  24.0s] diag {"targets": 131, "tasks_with_targets": 35, "reach_any": {"line": 20, "call": 38, "cochange": 40, "filecochange": 68, "hot": 81, "simtask": 30}, "reach_top6": {"line": 14, "call": 11, "cochange": 13, "filecochange": 18, "hot": 18, "simtask": 20}, "proposed_mean": {"line": 6.9, "call": 16.1, "cochange": 21.7, "filecochange": 58.7, "hot": 121.5, "simtask": 9.1}, "proposed_hit_top6": {"line": 14, "call": 11, "cochange": 13, "filecochange": 18, "hot": 18, "simtask": 20}, "by_split": {}}
+[  24.2s] base 4500: all 0.132 gt72 0.198 p89 0.097 reads 2/37 | 6000: all 0.176 gt72 0.246 p89 0.097 reads 2/37
+[  24.5s] line_after1 4500: all 0.134 gt72 0.198 p89 0.097 reads 2/37 | 6000: all 0.164 gt72 0.243 p89 0.097 reads 2/37
+[  32.3s] line_after3 4500: all 0.131 gt72 0.198 p89 0.097 reads 2/37 | 6000: all 0.173 gt72 0.248 p89 0.104 reads 2/37
+[  32.5s] line_rrf 4500: all 0.134 gt72 0.198 p89 0.09 reads 2/37 | 6000: all 0.177 gt72 0.253 p89 0.097 reads 2/37
+[  32.8s] call_after1 4500: all 0.132 gt72 0.198 p89 0.097 reads 2/37 | 6000: all 0.159 gt72 0.241 p89 0.097 reads 2/37
+[  40.7s] call_after3 4500: all 0.133 gt72 0.198 p89 0.097 reads 2/37 | 6000: all 0.174 gt72 0.248 p89 0.104 reads 2/37
+[  41.0s] call_rrf 4500: all 0.131 gt72 0.198 p89 0.097 reads 2/37 | 6000: all 0.166 gt72 0.256 p89 0.104 reads 2/37
+[  41.2s] cochange_after1 4500: all 0.132 gt72 0.198 p89 0.097 reads 2/37 | 6000: all 0.162 gt72 0.241 p89 0.097 reads 2/37
+[  49.1s] cochange_after3 4500: all 0.132 gt72 0.198 p89 0.097 reads 2/37 | 6000: all 0.175 gt72 0.246 p89 0.097 reads 2/37
+[  49.4s] cochange_rrf 4500: all 0.129 gt72 0.195 p89 0.09 reads 2/37 | 6000: all 0.177 gt72 0.248 p89 0.118 reads 2/37
+[  49.7s] filecochange_after1 4500: all 0.132 gt72 0.198 p89 0.097 reads 2/37 | 6000: all 0.158 gt72 0.238 p89 0.097 reads 2/37
+[  57.4s] filecochange_after3 4500: all 0.133 gt72 0.198 p89 0.097 reads 2/37 | 6000: all 0.176 gt72 0.246 p89 0.097 reads 2/37
+[  57.7s] filecochange_rrf 4500: all 0.129 gt72 0.195 p89 0.09 reads 2/37 | 6000: all 0.176 gt72 0.253 p89 0.139 reads 2/37
+[  58.0s] hot_after1 4500: all 0.132 gt72 0.198 p89 0.097 reads 2/37 | 6000: all 0.158 gt72 0.238 p89 0.097 reads 2/37
+[  65.9s] hot_after3 4500: all 0.133 gt72 0.198 p89 0.097 reads 2/37 | 6000: all 0.175 gt72 0.246 p89 0.097 reads 2/37
+[  66.2s] hot_rrf 4500: all 0.137 gt72 0.213 p89 0.139 reads 2/37 | 6000: all 0.19 gt72 0.281 p89 0.215 reads 2/37
+[  66.4s] simtask_after1 4500: all 0.134 gt72 0.198 p89 0.097 reads 2/37 | 6000: all 0.161 gt72 0.241 p89 0.097 reads 2/37
+[  74.2s] simtask_after3 4500: all 0.133 gt72 0.198 p89 0.097 reads 2/37 | 6000: all 0.175 gt72 0.246 p89 0.097 reads 2/37
+[  74.5s] simtask_rrf 4500: all 0.144 gt72 0.208 p89 0.125 reads 2/37 | 6000: all 0.185 gt72 0.271 p89 0.181 reads 2/37
+[  74.8s] line+call_after1 4500: all 0.132 gt72 0.198 p89 0.097 reads 2/37 | 6000: all 0.159 gt72 0.241 p89 0.097 reads 2/37
+[  75.0s] simtask+call_after1 4500: all 0.135 gt72 0.198 p89 0.097 reads 2/37 | 6000: all 0.161 gt72 0.238 p89 0.097 reads 2/37
+[  75.3s] cochange+line_after1 4500: all 0.131 gt72 0.198 p89 0.097 reads 2/37 | 6000: all 0.161 gt72 0.243 p89 0.097 reads 2/37
+[  75.9s] hot_h10_w0.5_rrf 4500: all 0.138 gt72 0.198 p89 0.097 reads 2/37 | 6000: all 0.174 gt72 0.246 p89 0.097 reads 2/37
+[  76.6s] hot_h10_w1.0_rrf 4500: all 0.136 gt72 0.213 p89 0.139 reads 2/37 | 6000: all 0.165 gt72 0.246 p89 0.111 reads 2/37
+[  77.3s] hot_h10_w2.0_rrf 4500: all 0.134 gt72 0.216 p89 0.146 reads 2/37 | 6000: all 0.162 gt72 0.246 p89 0.118 reads 2/37
+[  77.9s] hot_h20_w0.5_rrf 4500: all 0.137 gt72 0.198 p89 0.097 reads 2/37 | 6000: all 0.175 gt72 0.248 p89 0.104 reads 2/37
+[  78.6s] hot_h20_w1.0_rrf 4500: all 0.137 gt72 0.213 p89 0.139 reads 2/37 | 6000: all 0.17 gt72 0.261 p89 0.16 reads 2/37
+[  79.3s] hot_h20_w2.0_rrf 4500: all 0.134 gt72 0.216 p89 0.146 reads 2/37 | 6000: all 0.169 gt72 0.256 p89 0.146 reads 2/37
+[  79.9s] hot_h40_w0.5_rrf 4500: all 0.135 gt72 0.198 p89 0.097 reads 2/37 | 6000: all 0.175 gt72 0.246 p89 0.104 reads 2/37
+[  80.6s] hot_h40_w1.0_rrf 4500: all 0.137 gt72 0.213 p89 0.139 reads 2/37 | 6000: all 0.19 gt72 0.281 p89 0.215 reads 2/37
+[  81.3s] hot_h40_w2.0_rrf 4500: all 0.133 gt72 0.213 p89 0.139 reads 2/37 | 6000: all 0.166 gt72 0.253 p89 0.139 reads 2/37
+[  81.9s] hot_h80_w0.5_rrf 4500: all 0.134 gt72 0.198 p89 0.097 reads 2/37 | 6000: all 0.175 gt72 0.246 p89 0.104 reads 2/37
+[  82.6s] hot_h80_w1.0_rrf 4500: all 0.134 gt72 0.208 p89 0.125 reads 2/37 | 6000: all 0.18 gt72 0.258 p89 0.153 reads 2/37
+[  83.3s] hot_h80_w2.0_rrf 4500: all 0.133 gt72 0.211 p89 0.132 reads 2/37 | 6000: all 0.164 gt72 0.253 p89 0.139 reads 2/37
+[  83.9s] hot_h1000000000_w0.5_rrf 4500: all 0.133 gt72 0.198 p89 0.097 reads 2/37 | 6000: all 0.174 gt72 0.246 p89 0.104 reads 2/37
+[  84.6s] hot_h1000000000_w1.0_rrf 4500: all 0.129 gt72 0.195 p89 0.09 reads 2/37 | 6000: all 0.173 gt72 0.238 p89 0.097 reads 2/37
+[  85.3s] hot_h1000000000_w2.0_rrf 4500: all 0.129 gt72 0.198 p89 0.097 reads 2/37 | 6000: all 0.155 gt72 0.236 p89 0.09 reads 2/37
+[  85.6s] hot_rrf_k20 4500: all 0.147 gt72 0.238 p89 0.208 reads 2/37 | 6000: all 0.182 gt72 0.258 p89 0.153 reads 2/37
+[  85.9s] hot+simtask_rrf 4500: all 0.135 gt72 0.213 p89 0.139 reads 2/37 | 6000: all 0.183 gt72 0.268 p89 0.174 reads 2/37
+[  86.2s] short_rrf 4500: all 0.131 gt72 0.198 p89 0.097 reads 2/37 | 6000: all 0.169 gt72 0.246 p89 0.104 reads 2/37
+[  86.5s] short_rrf_w0.5 4500: all 0.132 gt72 0.198 p89 0.097 reads 2/37 | 6000: all 0.174 gt72 0.246 p89 0.097 reads 2/37
+[  86.8s] round_robin 4500: all 0.133 gt72 0.203 p89 0.104 reads 2/37 | 6000: all 0.166 gt72 0.248 p89 0.111 reads 2/37
+[  86.9s] positions {"bm25_rank": {"rank 11-30": 43, "rank 31+": 58, "rank 1-10": 25, "not in order (no word match)": 5}, "file": {"other seeded file": 86, "same file as top function": 45}}
+[  87.2s] REF_gold_first 4500: all 0.236 gt72 0.283 p89 0.201 reads 3/37 | 6000: all 0.294 gt72 0.373 p89 0.236 reads 4/37
+[  87.2s] done

@@ -1,0 +1,31 @@
+{
+ "id": "K144",
+ "kind": "lesson",
+ "title": "The pack's frozen fresh baseline 0.097 is not on the tasks after T113",
+ "summary": "Compare a pack change on tasks landed after 85058f3 (by commit, not task number) against today's pack on those same tasks: 0.222 (44/198) at 4500 B and 0.237 (47/198) at 6000 B, not against 0.097.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T126.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796166507,
+ "status": "open",
+ "chars": 243,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T126.do",
+  "commit": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

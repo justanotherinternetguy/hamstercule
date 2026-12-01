@@ -1,0 +1,15 @@
+[
+ {"title": "The pack's frozen fresh baseline 0.097 is not on the tasks after T113",
+  "sentence": "Compare a pack change on tasks landed after 85058f3 (by commit, not task number) against today's pack on those same tasks: 0.222 (44/198) at 4500 B and 0.237 (47/198) at 6000 B, not against 0.097.",
+  "content": "0.097 (14/144) is T117's post-T089 slice (T090-T113), now development data. T126 files/out/pilot.json baseline.*.EVAL_*: 11 tasks T107 T115 T110 T111 T116 T106 T102 T093 T103 T108 T119; hit@1 5/11, hit@3 7/11; T119 alone holds 74 of 198 hunks.",
+  "pitfall": true},
+ {"title": "Same-file neighbours and function co-change do not raise pack coverage on this repository",
+  "sentence": "Avoid neighbour (line or call) and ROSE-style co-change reordering of the evidence pack; on 60 dev tasks none beat the BM25 order once its single best task is removed.",
+  "content": "T126 pilot: 66% of missed short functions lie in another seeded file than the top hit, and each signal's top 6 hits 3-6% of targets. Churn's +14 hunks at 6 KB is T092 alone. The gold order would add +117, so selection has headroom but these signals do not find it. With 221 commits, history is short (RepoMem loses below 10K commits). Files: T126 files/pilot.py, out/pilot.json.",
+  "pitfall": false,
+  "amends": "K117"},
+ {"title": "Tie order in set iteration moves offline pack scores by about 10 hunks between runs",
+  "sentence": "Break ties by (score, path, line) in any candidate ranking built from sets or dicts of (path, q), or two runs of the same code give different coverage.",
+  "content": "T126: the same pilot.py gave simtask_rrf 171 and 182 of 985 hunks at 6000 B in two jobs (PYTHONHASHSEED differs per process), while the baseline was identical across all three runs.",
+  "pitfall": true}
+]

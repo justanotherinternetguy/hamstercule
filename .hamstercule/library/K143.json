@@ -1,0 +1,28 @@
+{
+ "id": "K143",
+ "kind": "finding",
+ "title": "Loop 4 pack-select: research",
+ "summary": "Answer to T126. **Do not build same-file neighbours or co-change selection into the pack.** In an offline pilot on development tasks only, none of the candidates raised hunk coverage. The pilot covered 26 selection variants plus a gold reference, on the 60 tasks landed at or before 85058f3. The literature explains why: function-level co-change needs long histories, and this repository has 221 non-merge commits. **Build only a small, offline scoring change in `seed.py` `replay`, and score one candidate with it.** - The scoring change is an eval slice by commit (`--after 85058f3`), paired per-ta",
+ "tags": [
+  "answer"
+ ],
+ "links": [
+  "T126"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796166507,
+ "status": "open",
+ "chars": 17172,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T126.do",
+  "commit": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf"
+ },
+ "attachments": []
+}

@@ -1,0 +1,95 @@
+{"task": "T057", "call": 0, "cls": "code", "kind": "search", "what": "(?:def cmd_join)", "matches": 1, "files": 1, "hit": false, "pointer": true}
+{"task": "T057", "call": 0, "cls": "nav", "what": "ls"}
+{"task": "T057", "call": 1, "cls": "code", "kind": "search", "what": "(?:HAM_KEY|\"--key\"|'--key'|hub key)", "matches": 1, "files": 1, "hit": false, "pointer": false}
+{"task": "T057", "call": 1, "cls": "code", "kind": "search", "what": "(?:def _secret)", "matches": 1, "files": 1, "hit": false, "pointer": true}
+{"task": "T057", "call": 2, "cls": "code", "kind": "search", "what": "(?:cmd_join|\"join\")", "matches": 4, "files": 1, "hit": false, "pointer": false}
+{"task": "T057", "call": 2, "cls": "code", "kind": "search", "what": "(?:def join|def find_node|bearer)", "matches": 2, "files": 1, "hit": false, "pointer": true}
+{"task": "T057", "call": 3, "cls": "code", "kind": "read", "what": "tests/test_team.py:1030-1110", "lines": 81, "full": false, "hit": false, "pointer": false}
+{"task": "T057", "call": 3, "cls": "code", "kind": "read", "what": "tests/test_team.py:1280-1330", "lines": 51, "full": false, "hit": false, "pointer": false}
+{"task": "T057", "call": 3, "cls": "code", "kind": "search", "what": "(?:def cmd_hub|\"key\")", "matches": 5, "files": 1, "hit": false, "pointer": true}
+{"task": "T057", "call": 4, "cls": "code", "kind": "read", "what": "hamstercule/cli.py:815-845", "lines": 31, "full": false, "hit": false, "pointer": true}
+{"task": "T057", "call": 4, "cls": "code", "kind": "search", "what": "(?:def ham\\b|def ham\\()", "matches": 2, "files": 1, "hit": false, "pointer": false}
+{"task": "T057", "call": 4, "cls": "code", "kind": "read", "what": "tests/test_team.py:1000-1030", "lines": 31, "full": false, "hit": false, "pointer": false}
+{"task": "T057", "call": 5, "cls": "code", "kind": "search", "what": "(?:mock)", "matches": 82, "files": 13, "hit": false, "pointer": false}
+{"task": "T057", "call": 5, "cls": "code", "kind": "search", "what": "(?:cli\\.(cmd_|main))", "matches": 6, "files": 5, "hit": false, "pointer": false}
+{"task": "T060", "call": 0, "cls": "code", "kind": "search", "what": "(?:lessons|render.closing|briefed|nearby|learned\\(|res\\[\"sta", "matches": 45, "files": 1, "hit": false, "pointer": true}
+{"task": "T060", "call": 0, "cls": "code", "kind": "search", "what": "(?:def closing)", "matches": 1, "files": 1, "hit": false, "pointer": true}
+{"task": "T060", "call": 0, "cls": "code", "kind": "search", "what": "(?:^def |^import|^from)", "matches": 41, "files": 1, "hit": false, "pointer": true}
+{"task": "T060", "call": 1, "cls": "code", "kind": "read", "what": "hamstercule/board.py:1151-1215", "lines": 65, "full": false, "hit": false, "pointer": true}
+{"task": "T060", "call": 1, "cls": "other", "what": "echo"}
+{"task": "T060", "call": 1, "cls": "code", "kind": "read", "what": "hamstercule/board.py:1360-1395", "lines": 36, "full": false, "hit": false, "pointer": true}
+{"task": "T060", "call": 1, "cls": "other", "what": "echo"}
+{"task": "T060", "call": 1, "cls": "code", "kind": "read", "what": "hamstercule/board.py:1547-1580", "lines": 34, "full": false, "hit": false, "pointer": true}
+{"task": "T060", "call": 1, "cls": "other", "what": "echo"}
+{"task": "T060", "call": 1, "cls": "code", "kind": "read", "what": "hamstercule/board.py:1655-1680", "lines": 26, "full": false, "hit": false, "pointer": true}
+{"task": "T060", "call": 1, "cls": "other", "what": "echo"}
+{"task": "T060", "call": 1, "cls": "code", "kind": "read", "what": "hamstercule/board.py:1940-2010", "lines": 71, "full": false, "hit": false, "pointer": true}
+{"task": "T060", "call": 1, "cls": "other", "what": "echo"}
+{"task": "T060", "call": 1, "cls": "code", "kind": "read", "what": "hamstercule/seed.py:355-460", "lines": 106, "full": false, "hit": false, "pointer": true}
+{"task": "T060", "call": 2, "cls": "code", "kind": "search", "what": "(?:class BoardHandoffs)", "matches": 1, "files": 1, "hit": false, "pointer": true}
+{"task": "T060", "call": 2, "cls": "code", "kind": "read", "what": "tests/test_handoffs.py:1-30", "lines": 30, "full": false, "hit": false, "pointer": true}
+{"task": "T060", "call": 2, "cls": "nav", "what": "ls"}
+{"task": "T060", "call": 2, "cls": "code", "kind": "search", "what": "(?:SKIP\\s*=|MAIN\\s*=)", "matches": 2, "files": 1, "hit": false, "pointer": true}
+{"task": "T060", "call": 3, "cls": "code", "kind": "read", "what": "tests/test_seed.py:1-40", "lines": 40, "full": false, "hit": false, "pointer": false}
+{"task": "T060", "call": 3, "cls": "code", "kind": "search", "what": "(?:^class|    def )", "matches": 7, "files": 1, "hit": false, "pointer": false}
+{"task": "T060", "call": 3, "cls": "code", "kind": "search", "what": "(?:class BoardTeam)", "matches": 1, "files": 1, "hit": false, "pointer": false}
+{"task": "T060", "call": 3, "cls": "code", "kind": "search", "what": "(?:^MUL|^CALC)", "matches": 2, "files": 1, "hit": false, "pointer": false}
+{"task": "T060", "call": 4, "cls": "code", "kind": "search", "what": "(?:^MAIN|self.root =|def changed)", "matches": 3, "files": 2, "hit": false, "pointer": false}
+{"task": "T060", "call": 4, "cls": "code", "kind": "search", "what": "(?:seed)", "matches": 21, "files": 1, "hit": false, "pointer": true}
+{"task": "T060", "call": 4, "cls": "other", "what": "grep-v"}
+{"task": "T060", "call": 4, "cls": "code", "kind": "search", "what": "(?:number|def num)", "matches": 1, "files": 1, "hit": false, "pointer": true}
+{"task": "T060", "call": 5, "cls": "other", "what": "python3"}
+{"task": "T061", "call": 0, "cls": "code", "kind": "read", "what": "hamstercule/instructions.py:1-220", "lines": 220, "full": false, "hit": false, "pointer": true}
+{"task": "T061", "call": 0, "cls": "nav", "what": "ls"}
+{"task": "T061", "call": 0, "cls": "nav", "what": "ls"}
+{"task": "T061", "call": 0, "cls": "other", "what": "ham"}
+{"task": "T061", "call": 1, "cls": "nav", "what": "wc"}
+{"task": "T061", "call": 1, "cls": "workspace", "what": ".hamstercule/board/T052/files/measure_tiered.py"}
+{"task": "T061", "call": 1, "cls": "workspace", "what": ".hamstercule/board/T052/files/measurements_tiered.txt"}
+{"task": "T061", "call": 2, "cls": "code", "kind": "read", "what": "tests/run.py:1-80", "lines": 80, "full": false, "hit": false, "pointer": false}
+{"task": "T061", "call": 2, "cls": "code", "kind": "read", "what": "tests/test_skills.py:1-40", "lines": 40, "full": false, "hit": false, "pointer": false}
+{"task": "T061", "call": 2, "cls": "code", "kind": "search", "what": "(?:instructions\\.|def test|^class|^import|^from)", "matches": 57, "files": 1, "hit": false, "pointer": false}
+{"task": "T061", "call": 3, "cls": "code", "kind": "read", "what": "tests/test_fix_d.py:216-282", "lines": 67, "full": false, "hit": false, "pointer": false}
+{"task": "T061", "call": 3, "cls": "code", "kind": "search", "what": "(?:instructions\\.(write|section))", "matches": 3, "files": 2, "hit": false, "pointer": false}
+{"task": "T061", "call": 3, "cls": "other", "what": "grep-v"}
+{"task": "T061", "call": 4, "cls": "code", "kind": "search", "what": "(?:AGENTS.md|CLAUDE.md|GEMINI.md)", "matches": 33, "files": 2, "hit": false, "pointer": false}
+{"task": "T061", "call": 4, "cls": "other", "what": "grep-v"}
+{"task": "T061", "call": 5, "cls": "code", "kind": "read", "what": "tests/test_skills.py:200-280", "lines": 81, "full": false, "hit": false, "pointer": false}
+{"task": "T061", "call": 5, "cls": "nav", "what": "ls"}
+{"task": "T061", "call": 5, "cls": "nav", "what": "ls"}
+{"task": "T074", "call": 0, "cls": "code", "kind": "search", "what": "(?:^def |^class |^[A-Z_]* = |^_[A-Z_]* = |def on_claude|def ", "matches": 88, "files": 1, "hit": false, "pointer": true}
+{"task": "T074", "call": 1, "cls": "code", "kind": "read", "what": "hamstercule/stream.py:1-30", "lines": 30, "full": false, "hit": false, "pointer": true}
+{"task": "T074", "call": 1, "cls": "code", "kind": "read", "what": "hamstercule/stream.py:560-620", "lines": 61, "full": false, "hit": false, "pointer": true}
+{"task": "T074", "call": 1, "cls": "code", "kind": "read", "what": "hamstercule/stream.py:760-860", "lines": 101, "full": false, "hit": false, "pointer": true}
+{"task": "T074", "call": 1, "cls": "code", "kind": "read", "what": "hamstercule/stream.py:985-1057", "lines": 73, "full": false, "hit": false, "pointer": true}
+{"task": "T074", "call": 1, "cls": "code", "kind": "search", "what": "(?:_python_effects)", "matches": 0, "hit": false, "pointer": false, "nomatch": true}
+{"task": "T074", "call": 2, "cls": "code", "kind": "search", "what": "(?:replay|^class|^import|^from|def test|^    def (setUp|_))", "matches": 56, "files": 1, "hit": false, "pointer": true}
+{"task": "T074", "call": 3, "cls": "code", "kind": "read", "what": "tests/test_stream.py:455-485", "lines": 31, "full": false, "hit": false, "pointer": true}
+{"task": "T074", "call": 3, "cls": "code", "kind": "read", "what": "hamstercule/stream.py:836-845", "lines": 10, "full": false, "hit": false, "pointer": true}
+{"task": "T074", "call": 3, "cls": "code", "kind": "read", "what": "hamstercule/stream.py:650-675", "lines": 26, "full": false, "hit": false, "pointer": true}
+{"task": "T074", "call": 4, "cls": "code", "kind": "read", "what": "hamstercule/stream.py:860-885", "lines": 26, "full": false, "hit": false, "pointer": true}
+{"task": "T074", "call": 4, "cls": "code", "kind": "read", "what": "hamstercule/stream.py:225-240", "lines": 16, "full": false, "hit": false, "pointer": true}
+{"task": "T074", "call": 5, "cls": "code", "kind": "read", "what": "hamstercule/stream.py:104-124", "lines": 21, "full": false, "hit": false, "pointer": true}
+{"task": "T074", "call": 5, "cls": "code", "kind": "read", "what": "hamstercule/stream.py:205-218", "lines": 14, "full": false, "hit": false, "pointer": true}
+{"task": "T077", "call": 0, "cls": "code", "kind": "read", "what": "hamstercule/metrics.py:1-344", "lines": 344, "full": false, "hit": false, "pointer": true}
+{"task": "T077", "call": 0, "cls": "code", "kind": "read", "what": "tests/test_metrics.py:1-153", "lines": 153, "full": false, "hit": false, "pointer": true}
+{"task": "T077", "call": 0, "cls": "other", "what": "ham"}
+{"task": "T077", "call": 1, "cls": "code", "kind": "read", "what": "hamstercule/metrics.py:1-344", "lines": 344, "full": false, "hit": false, "pointer": true}
+{"task": "T077", "call": 2, "cls": "code", "kind": "read", "what": "tests/test_metrics.py:1-153", "lines": 153, "full": false, "hit": false, "pointer": true}
+{"task": "T077", "call": 2, "cls": "other", "what": "ham"}
+{"task": "T077", "call": 2, "cls": "code", "kind": "search", "what": "(?:def measure|MEASURE_KINDS)", "matches": 3, "files": 1, "hit": false, "pointer": true}
+{"task": "T077", "call": 3, "cls": "code", "kind": "search", "what": "(?:by_program|agent_lines|\\[\"agents\"\\]|seed_scored|\"arms\"|ar", "matches": 18, "files": 6, "hit": false, "pointer": false}
+{"task": "T077", "call": 3, "cls": "other", "what": "grep-v"}
+{"task": "T077", "call": 3, "cls": "other", "what": "grep-v"}
+{"task": "T077", "call": 4, "cls": "code", "kind": "search", "what": "(?:by_program|agent_lines|seed_scored|arms)", "matches": 14, "files": 5, "hit": false, "pointer": false}
+{"task": "T077", "call": 4, "cls": "other", "what": "grep-v"}
+{"task": "T077", "call": 5, "cls": "code", "kind": "read", "what": "hamstercule/board.py:1995-2020", "lines": 26, "full": false, "hit": false, "pointer": true}
+{"task": "T077", "call": 5, "cls": "code", "kind": "search", "what": "(?:\"task_open\"|task_open)", "matches": 4, "files": 4, "hit": false, "pointer": false}
+{"task": "T084", "call": 0, "cls": "code", "kind": "read", "what": "tests/test_node_update.py:1-20", "lines": 20, "full": false, "hit": false, "pointer": true}
+{"task": "T084", "call": 0, "cls": "code", "kind": "read", "what": "tests/test_node_update.py:177-560", "lines": 384, "full": false, "hit": false, "pointer": true}
+{"task": "T084", "call": 1, "cls": "code", "kind": "search", "what": "(?:class Team|def |self.nodes|Node\\()", "matches": 71, "files": 1, "hit": false, "pointer": false}
+{"task": "T084", "call": 2, "cls": "code", "kind": "read", "what": "tests/test_team.py:51-118", "lines": 68, "full": false, "hit": false, "pointer": false}
+{"task": "T084", "call": 2, "cls": "code", "kind": "read", "what": "tests/test_node_update.py:554-590", "lines": 37, "full": false, "hit": false, "pointer": true}
+{"task": "T084", "call": 3, "cls": "code", "kind": "search", "what": "(?:class BoardTeam)", "matches": 1, "files": 1, "hit": false, "pointer": false}
+{"task": "T084", "call": 4, "cls": "code", "kind": "search", "what": "(?:\\{root\\}|\\{ham\\})", "matches": 9, "files": 5, "hit": false, "pointer": false}
+{"task": "T084", "call": 5, "cls": "code", "kind": "search", "what": "(?:def read_plain)", "matches": 1, "files": 1, "hit": false, "pointer": true}
