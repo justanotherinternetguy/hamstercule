@@ -1,0 +1,29 @@
+{
+ "id": "K165",
+ "kind": "lesson",
+ "title": "A count-rule freeze can move the sensitivity split even when primary verdicts hold",
+ "summary": "When checking that a stopping-rule change does not move verdicts, compare the sensitivity split as well as the primary verdicts.",
+ "tags": [],
+ "links": [
+  "T146.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796169543,
+ "status": "open",
+ "chars": 234,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T146.do",
+  "commit": "97b71affbab725d74fd1f4565472e604aed7425c"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}
