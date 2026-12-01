@@ -1,0 +1,31 @@
+{
+ "id": "K122",
+ "kind": "lesson",
+ "title": "board.py already has a tracked(root, rel) helper",
+ "summary": "Grep board.py for a name before adding a module-level function to it.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T116.do"
+ ],
+ "by": "CrippledJevil-fe6bf337",
+ "owner": "drewshulman63@gmail.com",
+ "t": 1796160170,
+ "status": "open",
+ "chars": 193,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "CrippledJevil-fe6bf337",
+  "owner": "drewshulman63@gmail.com",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T116.do",
+  "commit": "e06d05b373e7c0912adbf08461935ba7ecf6bcce"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}
