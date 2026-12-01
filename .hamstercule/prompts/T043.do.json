@@ -1,0 +1,15 @@
+{
+ "id": "T043.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T043/report.md"
+ },
+ "ctx": {
+  "item": "T043",
+  "part": "do",
+  "kind": "do",
+  "title": "A refused mirror push is recognised whatever the length of git's error",
+  "difficulty": "easy"
+ }
+}
