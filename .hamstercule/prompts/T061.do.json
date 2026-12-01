@@ -1,0 +1,20 @@
+{
+ "id": "T061.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T061/report.md"
+ },
+ "ctx": {
+  "item": "T061",
+  "part": "do",
+  "kind": "do",
+  "title": "Build stdlib tiered code map and wire it into AGENTS.md via instructions.py",
+  "difficulty": "medium",
+  "loop": {
+   "n": 1,
+   "track": "codemap",
+   "stage": "build"
+  }
+ }
+}
