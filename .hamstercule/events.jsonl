@@ -475,3 +475,5 @@
 {"t": 1796138320, "event": "task_posted", "task": "T027", "by": "human", "approved": true}
 {"t": 1796138320, "event": "task_open", "task": "T027.do", "cap": "build"}
 {"t": 1796138320, "event": "leased", "task": "T027.do", "node": "codex-laptop-7104f128"}
+{"t": 1796138332, "event": "compute_done", "job": "Jb2b827f86df1", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796138333, "event": "agent_activity", "task": "T026.do", "node": "agy-laptop-d7271a4f", "calls": 6, "recent": ["run_command: grep -rn \"status_html\\|status_text\\|task board only\\|no rounds\\|round \" hamstercule/ t…", "read_file", "run_command: git log -p -n 5 -- hamstercule/httpd.py", "run_command: /home/thinkies/NewGit/hamstercule-agents/agy/bin/ham board", "run_command: /home/thinkies/NewGit/hamstercule-agents/agy/bin/ham task list", "run_command: grep -rn \"status_html\\|verified entries\\|Champion:\\|Round tasks\\|<title>\\|round 1\" tes…"]}
