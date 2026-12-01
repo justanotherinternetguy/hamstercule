@@ -962,3 +962,4 @@
 {"t": 1796144398, "event": "lesson", "id": "K018", "what": "lesson", "title": "The hub never gives one task to two nodes or loops it on one node, and a revoke frees what the node held: failed its ch…", "summary": "The check `tests` failed (exit 1) on the change merged onto the integration branch.", "node": "hub"}
 {"t": 1796144398, "event": "task_open", "task": "T048.do", "cap": "build"}
 {"t": 1796144398, "event": "leased", "task": "T048.do", "node": "agy-laptop-d7271a4f"}
+{"t": 1796144462, "event": "agent_activity", "task": "T048.do", "node": "agy-laptop-d7271a4f", "calls": 11, "recent": ["read_file", "run_command: ls -la .hamstercule/ .hamstercule/board/T048/ && /home/thinkies/NewGit/hamstercule/bin…", "read_file", "read_file", "read_file", "run_command: grep -E 'T046|T047|Pommedeterre|T044' .hamstercule/events.jsonl | head -n 100"]}
