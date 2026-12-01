@@ -760,3 +760,6 @@
 {"t": 1796140986, "event": "agent_activity", "task": "T044.do", "node": "codex-laptop-7104f128", "calls": 5, "failed": 2, "recent": ["shell: /bedrock/cross/bin/zsh -lc \"/home/thinkies/NewGit/hamstercule-agents/codex/bin/ham compute r…", "shell: /bedrock/cross/bin/zsh -lc \"/home/thinkies/NewGit/hamstercule-agents/codex/bin/ham progress …", "shell: /bedrock/cross/bin/zsh -lc \"sed -n '1035,1080p' hamstercule/hub.py; sed -n '1,120p' tests/ru…", "shell: /bedrock/cross/bin/zsh -lc \"sed -n '275,330p' tests/test_team.py; sed -n '101,125p' tests/te…", "shell: /bedrock/cross/bin/zsh -lc \"sed -n '50,85p' tests/test_board.py; rg -n 'def open|def state' …"], "files": ["INFO.md", "hamstercule/hub.py", "tests/test_team.py"]}
 {"t": 1796141000, "event": "compute_job", "job": "Jae69079544b2", "by": "codex-laptop-7104f128", "gpu": false, "heavy": false, "task": "T044.do"}
 {"t": 1796141000, "event": "compute_done", "job": "J0c1841cf7149", "executor": "pve1-gpu", "exit": 0}
+{"t": 1796141001, "event": "checked", "task": "T036", "name": "tests", "ok": true, "seconds": 44.0}
+{"t": 1796141001, "event": "task_completed", "task": "T036", "by": "claude-laptop-3dcff640", "commit": "b230074114d5260364b185b7a19453db35691b4f"}
+{"t": 1796141001, "event": "leased", "task": "T037.do", "node": "claude-laptop-3dcff640"}

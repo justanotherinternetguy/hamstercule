@@ -552,23 +552,28 @@
    "done": 1796140361
   },
   "T036": {
-   "state": "checking",
+   "state": "completed",
    "attempt": 1,
    "why": [],
    "reviews": [],
    "approved": "c022190b832ad3db",
    "auto": true,
-   "briefed": [
-    "K010",
-    "K017",
-    "K013"
-   ],
    "sub": "c00efbf7bb427114ce1fcb0499c13199a9ff5e4c",
    "base": "0528a5e5f7cfb1cb1a63782f6fb92fd73f35c861",
    "by": "claude-laptop-3dcff640",
    "outside": [
     "tests/test_board_more.py"
-   ]
+   ],
+   "cand": "b230074114d5260364b185b7a19453db35691b4f",
+   "main_at": "e8b7837aec61340888647a09fefbc0cf49aee50f",
+   "check": {
+    "ok": true,
+    "name": "tests",
+    "unchecked": null,
+    "exit": 0
+   },
+   "landed": "b230074114d5260364b185b7a19453db35691b4f",
+   "done": 1796140956
   },
   "T037": {
    "state": "open",
@@ -662,52 +667,17 @@
  },
  "blocked": "",
  "tasks": {
-  "T036.do": {
-   "state": "done",
-   "attempt": 1,
-   "try": 1,
-   "for": 1,
-   "item": "T036",
-   "node": "claude-laptop-3dcff640",
-   "lease": "8782e677",
-   "until": 0,
-   "expiries": 0,
-   "base": "0528a5e5f7cfb1cb1a63782f6fb92fd73f35c861",
-   "sub": "c00efbf7bb427114ce1fcb0499c13199a9ff5e4c",
-   "opened": 1796140664,
-   "errors": [],
-   "last_node": null,
-   "role": "worker",
-   "cap": "build",
-   "judges": [],
-   "files": [
-    ".hamstercule/board/T036/report.md",
-    ".hamstercule/board/T036/lessons.json"
-   ],
-   "prefixes": [
-    ".hamstercule/board/T036/files/"
-   ],
-   "code": true,
-   "minutes": 45,
-   "lessons": [
-    "K010",
-    "K017",
-    "K013"
-   ],
-   "self_check": false,
-   "expired_in_a_row": 0
-  },
   "T037.do": {
-   "state": "open",
+   "state": "leased",
    "attempt": 1,
    "try": 1,
    "for": 1,
    "item": "T037",
-   "node": null,
-   "lease": null,
-   "until": 0,
+   "node": "claude-laptop-3dcff640",
+   "lease": "9b75d277",
+   "until": 1796151801,
    "expiries": 0,
-   "base": null,
+   "base": "b230074114d5260364b185b7a19453db35691b4f",
    "sub": null,
    "opened": 1796140664,
    "errors": [],
@@ -728,7 +698,8 @@
     "K010",
     "K017",
     "K013"
-   ]
+   ],
+   "self_check": false
   },
   "T044.do": {
    "state": "leased",
