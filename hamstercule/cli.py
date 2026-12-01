@@ -1489,8 +1489,26 @@ def _housekeeping_lines(ws, d, item) -> list:
 
 
 def cmd_task(args):
-    where, x, ws = _board_view(args)
     a = args.action
+    if a == "scope":
+        if not (args.task and args.scope):
+            raise HamError("usage: ham task scope TASK --scope PATH [--scope PATH ...]")
+        where, x = _place(args)
+        if where == "node":
+            reply = x.http("POST", "/v1/task/scope", {"task": args.task, "scope": args.scope})
+            if not reply.get("ok"):
+                raise HamError(reply.get("error", "the hub refused the scope change"))
+            new = reply["scope"]
+        else:
+            ws = x.ws
+            with ws.lock():
+                st = board.load(ws)
+                _, new = board.set_scope(ws, st, args.task, args.scope, by="human", now=x.clock())
+                board.save(ws, st)
+            x.handle([])
+        print(f"{args.task} scope: {', '.join(new)}")
+        return 0
+    where, x, ws = _board_view(args)
     if a == "add":
         if not args.title:
             raise HamError("usage: ham task add --title TEXT [--body TEXT | --body-file FILE] [--kind do|research] "
@@ -2473,10 +2491,10 @@ def main(argv=None) -> int:
     p.add_argument("--wait", type=float, default=0, metavar="MINUTES",
                    help="next: wait this long for a task to open up before giving up (default: do not wait)")
     p.add_argument("--json", action="store_true")
-    p = add("task", cmd_task, "the shared task board: add | list | show TASK | approve TASK | answer TASK | "
+    p = add("task", cmd_task, "the shared task board: add | list | show TASK | scope TASK | approve TASK | answer TASK | "
                               "cancel TASK | reopen TASK | defer TASK (approve, answer, cancel, reopen, defer: on the "
                               "hub machine)")
-    p.add_argument("action", choices=("add", "list", "show", "approve", "answer", "cancel", "reopen", "defer"))
+    p.add_argument("action", choices=("add", "list", "show", "scope", "approve", "answer", "cancel", "reopen", "defer"))
     p.add_argument("task", nargs="?")
     p.add_argument("--title")
     p.add_argument("--body", help="add: what is wanted, and how one would tell it is done")
@@ -2485,7 +2503,7 @@ def main(argv=None) -> int:
                    help="do: a change to the repository.  research: a written answer")
     p.add_argument("--check", help="add: a check from [board.checks] the hub runs on the change")
     p.add_argument("--after", help="add: tasks that must be completed first, comma-separated")
-    p.add_argument("--scope", action="append", metavar="PATH", help="add: a file or folder the change will touch; "
+    p.add_argument("--scope", action="append", metavar="PATH", help="add, scope: a file or folder the change will touch; "
                    "two tasks whose scopes overlap are not worked on at once")
     p.add_argument("--difficulty", choices=board.DIFFICULTY, help="add: how hard it is. It sets the agent's effort "
                    "([board] effort); a hard task also gets twice the time")

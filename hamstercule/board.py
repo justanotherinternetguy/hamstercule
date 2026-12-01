@@ -147,6 +147,19 @@ def overlaps(a, b) -> bool:
     return any(covers(x, y) or covers(y, x) for x in a for y in b)
 
 
+def covered_by(old, new) -> list:
+    """Paths in `new` that `old` does not cover. A new glob is covered only by itself or a plain folder above it."""
+    bad = []
+    for p in new:
+        if any(c in p for c in "*?["):
+            ok = p in old or any(not any(c in o for c in "*?[") and p.startswith(o.rstrip("/") + "/") for o in old)
+        else:
+            ok = any(covers(o, p) for o in old)
+        if not ok:
+            bad.append(p)
+    return bad
+
+
 def busy_scopes(ws, st, but=None) -> list:
     """The scopes of the changes still in flight: taken, being checked, waiting for review or to land. Each one is
     what it blocks now (`blocking`): a folder or glob it named narrows to the files it has changed under it."""
@@ -641,6 +654,49 @@ def reopen(ws, st, item_id, by="human"):
         item["approved"] = digest(d)
     item.update(state="open", why=item.get("why", []))
     ws.event("task_reopened", task=item_id, by=by)
+
+
+def set_scope(ws, st, item_id, scope, by="human", now=0) -> tuple[list, list]:
+    """Replace a task's declared scope. A person on the hub machine, a maintainer, or the task's poster may set any
+    valid scope; the agent holding the task may only narrow it (every new path must be covered by the old scope)."""
+    if item_id not in st["items"] and item_id.endswith(".do") and item_id[:-3] in st["items"]:
+        item_id = item_id[:-3]
+    item, d = st["items"].get(item_id), descriptor(ws, item_id)
+    if item is None or d is None:
+        raise HamError(f"no such task: {item_id}")
+    if item["state"] in SETTLED:
+        raise HamError(f"{item_id} is {item['state']}; its scope can no longer be changed")
+    errs = shape({"scope": scope}, "")
+    if errs:
+        raise HamError("; ".join(errs))
+    new = norm_scope(scope)
+    if not new:
+        raise HamError("scope: give at least one repository-relative path")
+    old = list(d.get("scope") or [])
+    if by not in ("human", "hub"):
+        team = ws.team()
+        me = (team.get("members") or {}).get(by) or {}
+        is_maintainer = bool(me.get("maintainer"))
+        is_poster = (d.get("posted_by") not in (None, "human", "hub")
+                     and (d.get("posted_by") == by
+                          or proposer(d, lambda n: messages.owner(team, n)) == messages.owner(team, by)))
+        is_holder = any(r.get("item") == item_id and r.get("state") == "leased" and r.get("node") == by
+                        for r in st["tasks"].values())
+        if not (is_maintainer or is_poster or is_holder):
+            raise HamError(f"{item_id}: only the task's poster, a maintainer, or the agent holding it may change its scope")
+        if is_holder and not (is_maintainer or is_poster):
+            if not old:
+                raise HamError(f"{item_id} has no declared scope; a holder cannot widen or add a scope")
+            outside = covered_by(old, new)
+            if outside:
+                raise HamError(f"{item_id}: a holder may only narrow the scope, not widen it "
+                               f"({', '.join(outside[:6])} not covered by {', '.join(old[:6])})")
+    d["scope"] = new
+    ws.write_json(ws.p("board", f"{item_id}.json"), d)
+    was = ", ".join(old) if old else "(none)"
+    messages.append(ws, item_id, by, "scope", f"scope changed from {was} to {', '.join(new)}", now)
+    ws.event("task_scope", task=item_id, by=by, old=old, new=new)
+    return old, new
 
 
 # --------------------------------------------------------------------------- leased tasks

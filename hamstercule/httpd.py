@@ -1063,6 +1063,25 @@ def make_handler(hub):
                         return self.reply(*hub.on_compute(node, api, raw))
                     except HamError as e:
                         return self.reply(400, {"error": str(e)})
+                if api == "/v1/task/scope":
+                    body = json.loads(raw)
+                    if not isinstance(body, dict):
+                        return self.reply(400, {"error": "a scope change is a JSON object"})
+                    tid = body.get("task")
+                    if not isinstance(tid, str) or not tid:
+                        return self.reply(400, {"error": "task: a task id is required"})
+                    with hub.ws.lock():
+                        st = board.load(hub.ws)
+                        old, new = board.set_scope(hub.ws, st, tid, body.get("scope"), by=node, now=hub.clock())
+                        board.save(hub.ws, st)
+                    if hub.deferred:
+                        hub.stale.set()
+                        with hub.changed:
+                            hub.version += 1
+                            hub.changed.notify_all()
+                    else:
+                        hub.handle([])
+                    return self.reply(200, {"ok": True, "task": tid, "old": old, "scope": new})
                 if api != "/v1/envelope":
                     return self.reply(404, {"error": "not found"})
                 env = json.loads(raw)

@@ -95,6 +95,7 @@ arrive through the same loop and `ham task list` shows both. The board's own tas
 `T007.do` (make a change, or answer a question). After a `do` task is submitted the hub merges it onto the
 integration branch and runs its check; a change that passes (or names no check) lands, with no review, and a
 written answer is kept as handed in. A task that comes back as `rework` carries the reason in its prompt. `ham task list` shows the board.
+If your task's declared scope is a whole folder and you change only a few files in it, narrow it with `ham task scope TASK --scope PATH ...` so other tasks in that folder are not held back.
 
 ## What you may not do
 
