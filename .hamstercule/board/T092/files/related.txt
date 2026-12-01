@@ -1,0 +1,12 @@
+J596e41236572: queued, next to start
+J596e41236572: placed on pve2-cpu
+J596e41236572: running on pve2-cpu
+.................................................................................................
+97 tests in 10s on 16 workers; slowest: test_one_executor_runs_the_jobs_of_both_runs_and_a 7s, test_a_heavy_cpu_job_of_one_run_and_a_gpu_job_of_a 6s, test_checks_evaluations_gpu_tasks_and_mcp_agents_u 5s, test_two_light_jobs_overlap_and_status_shows_slots 3s, test_one_agent_works_several_projects_within_one_l 2s
+OK
+.................................................................................................
+97 tests in 10s on 16 workers; slowest: test_one_executor_runs_the_jobs_of_both_runs_and_a 7s, test_a_heavy_cpu_job_of_one_run_and_a_gpu_job_of_a 5s, test_checks_evaluations_gpu_tasks_and_mcp_agents_u 5s, test_two_light_jobs_overlap_and_status_shows_slots 3s, test_one_agent_works_several_projects_within_one_l 2s
+OK
+.................................................................................................
+97 tests in 10s on 16 workers; slowest: test_one_executor_runs_the_jobs_of_both_runs_and_a 7s, test_a_heavy_cpu_job_of_one_run_and_a_gpu_job_of_a 6s, test_checks_evaluations_gpu_tasks_and_mcp_agents_u 5s, test_two_light_jobs_overlap_and_status_shows_slots 3s, test_one_agent_works_several_projects_within_one_l 2s
+OK

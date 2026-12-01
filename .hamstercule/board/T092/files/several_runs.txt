@@ -1,0 +1,13 @@
+J5f7f83fe627d: queued, next to start
+J5f7f83fe627d: placed on pve2-cpu
+J5f7f83fe627d: running on pve2-cpu
+test_rules_and_priority_hold_across_runs (tests.test_compute_cluster.SharedPlacement.test_rules_and_priority_hold_across_runs) ... ok
+test_a_heavy_cpu_job_of_one_run_and_a_gpu_job_of_another_never_share_the_host (tests.test_compute_cluster.SeveralRuns.test_a_heavy_cpu_job_of_one_run_and_a_gpu_job_of_another_never_share_the_host) ... 
+ok
+test_one_executor_runs_the_jobs_of_both_runs_and_a_down_hub_holds_nobody_up (tests.test_compute_cluster.SeveralRuns.test_one_executor_runs_the_jobs_of_both_runs_and_a_down_hub_holds_nobody_up) ... 
+ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 11.846s
+
+OK

@@ -1,0 +1,16 @@
+J8ff8072e5aa7: queued, next to start
+J8ff8072e5aa7: placed on pve2-cpu
+test_a_project_image_is_cached_by_its_inputs_and_runs_only_where_a_runtime_is (tests.test_compute_cluster.Placement.test_a_project_image_is_cached_by_its_inputs_and_runs_only_where_a_runtime_is) ... ok
+test_each_job_goes_where_the_rules_say (tests.test_compute_cluster.Placement.test_each_job_goes_where_the_rules_say) ... ok
+test_light_slots_host_exclusion_and_one_job_per_card (tests.test_compute_cluster.Placement.test_light_slots_host_exclusion_and_one_job_per_card) ... ok
+test_a_job_runs_on_an_executor_for_a_task_its_node_holds_and_its_files_come_back (tests.test_compute_cluster.Cluster.test_a_job_runs_on_an_executor_for_a_task_its_node_holds_and_its_files_come_back) ... ok
+test_checks_evaluations_gpu_tasks_and_mcp_agents_use_the_cluster (tests.test_compute_cluster.Cluster.test_checks_evaluations_gpu_tasks_and_mcp_agents_use_the_cluster) ... 
+J8ff8072e5aa7: running on pve2-cpu
+ok
+test_two_light_jobs_overlap_and_status_shows_slots (tests.test_compute_cluster.Cluster.test_two_light_jobs_overlap_and_status_shows_slots) ... Overlap executor uses: /usr/bin/tsp
+ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 9.241s
+
+OK

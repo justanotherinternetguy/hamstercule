@@ -1,0 +1,9 @@
+Jd50f25f13c4a: queued, next to start
+Jd50f25f13c4a: placed on pve2-cpu
+Jd50f25f13c4a: running on pve2-cpu
+........
+.
+..
+11 tests in 8s on 4 workers; slowest: test_one_executor_runs_the_jobs_of_both_runs_and_a 7s, test_a_heavy_cpu_job_of_one_run_and_a_gpu_job_of_a 5s, test_checks_evaluations_gpu_tasks_and_mcp_agents_u 5s, test_two_light_jobs_overlap_and_status_shows_slots 3s, test_a_job_runs_on_an_executor_for_a_task_its_node 2s
+OK
+exit=0
