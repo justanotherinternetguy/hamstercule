@@ -1,0 +1,19 @@
+{
+ "id": "T120.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T120/report.md"
+ },
+ "ctx": {
+  "item": "T120",
+  "part": "do",
+  "kind": "research",
+  "title": "Loop 3 live-ab: test",
+  "loop": {
+   "n": 3,
+   "track": "live-ab",
+   "stage": "test"
+  }
+ }
+}

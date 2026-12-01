@@ -2319,3 +2319,11 @@
 {"t": 1796159532, "event": "agent_measure", "task": "T111.do", "node": "CrippledJevil-fe6bf337", "v": 2, "run": "8437da2347eb", "seq": 7, "program": "claude", "elapsed_ms": 359832, "ended": true, "status": "success", "calls": 34, "child": 0, "failed": 1, "kinds": {"read": 7, "search": 10, "edit": 3, "run": 2, "other": 0, "unknown": 1, "mixed": 11}, "contains": {"read": 16, "search": 19, "edit": 8, "run": 2}, "first_edit_attempt_ms": 118606, "first_edit_ms": 118607, "before_edit": {"calls": 17, "read": 11, "search": 12, "run": 0}}
 {"t": 1796159533, "event": "submitted", "task": "T111.do", "node": "CrippledJevil-fe6bf337", "sha": "c97325d4d3bb4258310d0db4671cb6f1915ad089"}
 {"t": 1796159533, "event": "compute_job", "job": "Ja3c6f4219a29", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796159582, "event": "compute_done", "job": "Ja3c6f4219a29", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796159582, "event": "checked", "task": "T111", "name": "tests", "ok": true, "seconds": 49.1}
+{"t": 1796159582, "event": "task_completed", "task": "T111", "by": "CrippledJevil-fe6bf337", "commit": "0b10234c699b3cd3110be75794ee919cc0cd15f4"}
+{"t": 1796159582, "event": "seed_scored", "task": "T111", "files": ["hamstercule/stream.py", "hamstercule/metrics.py", "tests/test_metrics.py", "tests/test_stream.py", "hamstercule/hub.py"], "changed": ["hamstercule/metrics.py", "hamstercule/stream.py", "tests/test_metrics.py", "tests/test_stream.py"], "recall5": 1.0, "hit": true, "off": true}
+{"t": 1796159582, "event": "lesson", "id": "K118", "what": "lesson", "title": "Check a metrics.baseline change against T080's real replay in one job", "summary": "Ship replay-v2.jsonl with its traces stripped (61 lines, about 200K) and the board's T0xx.json descriptors in files/in/, and drive metrics.baseline() with a stub ws whose p() maps ('measure','baseline.jsonl') to that file.", "node": "CrippledJevil-fe6bf337"}
+{"t": 1796159582, "event": "task_posted", "task": "T120", "by": "hub", "approved": true}
+{"t": 1796159582, "event": "task_open", "task": "T120.do", "cap": "research"}
+{"t": 1796159582, "event": "leased", "task": "T120.do", "node": "CrippledJevil-59c78958"}
