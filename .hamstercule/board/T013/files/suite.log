@@ -1,6 +1,24 @@
-J97bf6c6c00bb: queued, next to start
-J97bf6c6c00bb: placed on pve2-cpu
-J97bf6c6c00bb: running on pve2-cpu
-.........................................................................................................................................................................................................................................................................................................................................................................................................................................
-425 tests in 36s on 16 workers; slowest: test_one_command_serves_a_run_and_works_it_with_lo 36s, test_any_agent_program_that_takes_a_prompt_can_wor 34s, test_standing_agents_work_the_board_with_nobody_dr 26s, test_an_existing_project_is_adopted_and_its_first_ 24s, test_from_the_password_to_a_finished_run 13s
-OK
+J80cbec2bcd61: queued, next to start
+J80cbec2bcd61: placed on pve2-cpu
+J80cbec2bcd61: running on pve2-cpu
+...
+....F..........................................................................................................................................................................................................................................................................................................................................................................................................................................
+434 tests in 36s on 16 workers; slowest: test_one_command_serves_a_run_and_works_it_with_lo 36s, test_any_agent_program_that_takes_a_prompt_can_wor 34s, test_standing_agents_work_the_board_with_nobody_dr 26s, test_an_existing_project_is_adopted_and_its_first_ 24s, test_from_the_password_to_a_finished_run 13s
+
+==== FAILED test_team.ServedCode.test_joining_with_an_address_and_a_password_and_working_through_the_hub_alone
+---- its errors
+F
+======================================================================
+FAIL: test_joining_with_an_address_and_a_password_and_working_through_the_hub_alone (test_team.ServedCode.test_joining_with_an_address_and_a_password_and_working_through_the_hub_alone)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/ham/.cache/hamstercule/executor/ham-job-J80cbec2bcd61-bx8e90r_/files/tests/test_team.py", line 1243, in test_joining_with_an_address_and_a_password_and_working_through_the_hub_alone
+    self.assertIn("moved while this hub was pushing", theirs.mirror_error)
+AssertionError: 'moved while this hub was pushing' not found in "git push -q --atomic failed: e info)\nerror: failed to push some refs to '/home/ham/.cache/hamstercule/executor/ham-job-J80cbec2bcd61-bx8e90r_/home/tmpgtg29mot/remote.git'\nhint: Updates were rejected because a pushed branch tip is behind its remote\nhint: counterpart. If you want to integrate the remote changes, use 'git pull'\nhint: before pushing again.\nhint: See the 'Note about fast-forwards' in 'git push --help' for details."
+
+----------------------------------------------------------------------
+Ran 1 test in 0.517s
+
+FAILED (failures=1)
+
+FAILED (1)

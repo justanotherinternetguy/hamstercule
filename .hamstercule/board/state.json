@@ -171,25 +171,26 @@
    "done": 1796128786
   },
   "T013": {
-   "state": "open",
+   "state": "completed",
    "attempt": 3,
-   "why": [
-    "it no longer merges onto the integration branch, which moved while you worked: conflicts in hamstercule/compute.py, hamstercule/executor.py"
-   ],
+   "why": [],
    "reviews": [],
    "approved": "af5810da2058574c",
    "asked_by": "codex-laptop-7104f128",
    "steered": 1,
    "bounces": 0,
-   "sub": "63c970f2efcb41016360b22f66692fd64fd871a4",
-   "base": "e37dc677a564b22a2e4e4460cdf732a8cc1c3e94",
+   "sub": "9ac837194653da70afbbf599e37d1a37f2db3036",
+   "base": "08b194d65309fda428c49341ddc7f97b396d0cee",
    "by": "claude-laptop-3dcff640",
    "outside": [
     "hamstercule/cli.py",
     "hamstercule/ws.py",
     "tests/test_compute_cluster.py"
    ],
-   "conflicts": 1
+   "cand": "3c95073b4a92c48d3d7e4925f82b72331e7ee1ed",
+   "main_at": "692bcf7e63abd855cb9d688a15d42410930f939e",
+   "landed": "3c95073b4a92c48d3d7e4925f82b72331e7ee1ed",
+   "done": 1796138999
   },
   "T014": {
    "state": "completed",
@@ -449,42 +450,6 @@
  },
  "blocked": "",
  "tasks": {
-  "T013.do": {
-   "state": "leased",
-   "attempt": 2,
-   "try": 1,
-   "for": 3,
-   "item": "T013",
-   "node": "claude-laptop-3dcff640",
-   "lease": "9a56538e",
-   "until": 1796149549,
-   "expiries": 0,
-   "base": "08b194d65309fda428c49341ddc7f97b396d0cee",
-   "sub": null,
-   "opened": 1796138749,
-   "errors": [
-    "it no longer merges onto the integration branch, which moved while you worked: conflicts in hamstercule/compute.py, hamstercule/executor.py"
-   ],
-   "last_node": "claude-laptop-3dcff640",
-   "role": "worker",
-   "cap": "build",
-   "judges": [],
-   "files": [
-    ".hamstercule/board/T013/report.md",
-    ".hamstercule/board/T013/lessons.json"
-   ],
-   "prefixes": [
-    ".hamstercule/board/T013/files/"
-   ],
-   "code": true,
-   "minutes": 90,
-   "lessons": [
-    "K010",
-    "K011",
-    "K013"
-   ],
-   "self_check": false
-  },
   "T020.do": {
    "state": "leased",
    "attempt": 2,

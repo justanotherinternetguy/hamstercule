@@ -1,0 +1,671 @@
+diff --git a/deploy/README.md b/deploy/README.md
+index ef102ef..d2349a1 100644
+--- a/deploy/README.md
++++ b/deploy/README.md
+@@ -242,6 +242,37 @@ Jobs run as `ham`, so what they need is installed where `ham` can use it: a Pyth
+ `/opt/ham-py`, owned by `ham`, named in each executor's `note`. On a guest, `sudo -u ham tsp -l` shows the job that
+ runs and the ones that wait there.
+ 
++### Jobs in the project's container
++
++The guests differ (Ubuntu VMs, Debian LXC guests), so a project can declare the one environment its jobs run in:
++a `Dockerfile` at the root of the repository, or in the run's `.hamstercule/config.toml`:
++
++```toml
++[compute]
++dockerfile = "docker/Dockerfile"    # another Dockerfile; the build context is still the repository's root
++# image = "docker.io/library/python:3.12-slim"   # or a ready image, pulled on the guest: no build
++```
++
++Without either, jobs run as before. With one, every job of the run goes only to an executor that has a container
++runtime, and runs there in the image: the executor builds it on its own guest (never on a member's machine), as
++the first part of the job's own command in the guest's task-spooler queue, so the build waits its turn and its
++output starts the job's log. The image is tagged `ham-env:<hash>`, the hash of the Dockerfile, the
++`.dockerignore` and every file its COPY and ADD lines take, so the next job with the same inputs starts at once.
++The job's files are mounted at the same path as on the guest and its working directory is there; the run's linked
++data is mounted where its links lead. A GPU job gets its card: `--device nvidia.com/gpu=<index>` (CDI) with
++Podman, `--gpus device=<index>` with Docker. The job's result (`GET /v1/compute/jobs/<job>`) has `image`: its tag,
++id and digest, and the log says it too; `ham compute status` lists the images each executor keeps.
++
++Step 3 installs the runtime: rootless Podman, from the distribution (`--no-containers` skips it). Rootless Podman
++has no daemon and runs nothing as root, where Docker's daemon is root and its group gives root to whoever is in
++it; it runs in an unprivileged LXC guest with `nesting=1` as it does in a VM. In such a guest the script also gives
++`ham` subordinate ids inside the 65536 the guest maps (useradd's 100000 and up lie outside it, and Podman then
++fails), and lets images whose files belong to ids past those unpack as root's. On a guest with `nvidia-smi` it
++installs NVIDIA's container toolkit from NVIDIA's apt repository and writes the CDI spec of the card. Rerun the
++script after a driver update (toolkit 1.18 and later refresh the spec themselves). Check a guest by hand:
++`sudo -u ham podman info` and, on a GPU guest, `nvidia-ctk cdi list`. An executor where Docker is installed and
++Podman is not uses Docker.
++
+ ### A first live test
+ 
+ Run by a person, once the steps above pass, from a member's joined clone holding a task (any task: `ham task add
+diff --git a/deploy/proxmox-cluster-setup.sh b/deploy/proxmox-cluster-setup.sh
+index c47f551..84a99ac 100755
+--- a/deploy/proxmox-cluster-setup.sh
++++ b/deploy/proxmox-cluster-setup.sh
+@@ -9,8 +9,10 @@
+ # 2. On each executor guest, as root, from a clone of Hamstercule:
+ #      HAM_KEY=<its key> sh deploy/proxmox-cluster-setup.sh executor --hub <the hub's address> [--data DIR]
+ #    makes the user `ham`, installs Hamstercule for it and task-spooler (the machine's job queue), checks the
+-#    NVIDIA driver and CUDA, writes /etc/hamstercule/executor.env (root's, 0600) and starts ham-executor.service.
+-#    Run again with only --hub, it points the executor at another address and keeps its key.
++#    NVIDIA driver and CUDA, installs rootless Podman (with CDI for the GPU) so that a project with a Dockerfile
++#    runs its jobs in its own image (--no-containers: not), writes /etc/hamstercule/executor.env (root's, 0600)
++#    and starts ham-executor.service. Run again with only --hub, it points the executor at another address and
++#    keeps its key.
+ # 3. Back on the hub machine, in a run's folder:
+ #      sh deploy/proxmox-cluster-setup.sh doctor        (the same as `ham cluster doctor`)
+ set -eu
+@@ -29,12 +31,13 @@ case "${1:-}" in
+     ;;
+   executor)
+     shift
+-    hub="" data=""
++    hub="" data="" containers=1
+     while [ $# -gt 0 ]; do
+       case "$1" in
+         --hub) hub=${2:-}; shift 2 ;;
+         --data) data=${2:-}; shift 2 ;;
+-        *) die "unknown option $1 (executor --hub <address> [--data DIR], with HAM_KEY set)" ;;
++        --no-containers) containers=0; shift ;;
++        *) die "unknown option $1 (executor --hub <address> [--data DIR] [--no-containers], with HAM_KEY set)" ;;
+       esac
+     done
+     [ -n "$hub" ] || die "executor needs --hub <the run's address>"
+@@ -71,6 +74,85 @@ case "${1:-}" in
+     else
+       say "no nvidia-smi: this executor takes CPU jobs only, unless cluster.toml gives it GPUs (then fix the driver)"
+     fi
++    # Containers. A project with a Dockerfile runs every job in its image, built here by the executor (see
++    # hamstercule/executor.py). Rootless Podman: no daemon and nothing that runs as root (Docker's daemon is root,
++    # and its group is root to whoever is in it); it runs in an unprivileged LXC guest with nesting=1 as in a VM,
++    # and gives a job the GPU through CDI, which needs no hook or runtime of NVIDIA's in the container's path.
++    if [ "$containers" = 1 ]; then
++      if command -v podman >/dev/null; then say "podman: there ($(podman --version))"
++      elif command -v apt-get >/dev/null && { apt-get install -y -q podman uidmap >/dev/null 2>&1 \
++          || { apt-get update -q >/dev/null 2>&1 && apt-get install -y -q podman uidmap >/dev/null 2>&1; }; }; then
++        say "podman: installed ($(podman --version))"
++      else say "WARNING: podman could not be installed: jobs of a project with a Dockerfile do not come here"; fi
++    fi
++    if [ "$containers" = 1 ] && command -v podman >/dev/null; then
++      # ham's subordinate ids (the users inside a container) must lie within the ids this guest maps. An
++      # unprivileged LXC guest maps 65536 (0-65535), and useradd gives ham 100000 and up, outside it: then ham
++      # gets 10000-65533 instead, and images whose files belong to ids past that are unpacked as root's.
++      short=0
++      for f in uid gid; do
++        extent=$(awk '{n += $3} END {print n}' /proc/self/${f}_map)
++        range=$(grep "^ham:" /etc/sub$f | head -n 1 | cut -d: -f2,3)
++        if [ -z "$range" ] || [ $(( ${range%:*} + ${range#*:} )) -gt "$extent" ]; then
++          [ "$extent" -gt 165536 ] && start=165536 count=65536 || start=10000 count=$(( extent - 10002 ))
++          sed -i '/^ham:/d' /etc/sub$f
++          echo "ham:$start:$count" >> /etc/sub$f
++          say "sub${f}s of ham: $start-$(( start + count - 1 )) (this guest maps $extent ids)"
++        fi
++        [ "$extent" -gt 165536 ] || short=1
++      done
++      ham_home=$(getent passwd ham | cut -d: -f6)
++      su - ham -c 'mkdir -p ~/.config/containers'
++      if [ ! -f "$ham_home/.config/containers/containers.conf" ]; then
++        # The executor is a system service, with no login session of ham's: no systemd cgroups or journal for it.
++        su - ham -c 'printf "[engine]\ncgroup_manager = \"cgroupfs\"\nevents_logger = \"file\"\n" > ~/.config/containers/containers.conf'
++        say "podman: ~ham/.config/containers/containers.conf written"
++      fi
++      if [ "$short" = 1 ] && [ ! -f "$ham_home/.config/containers/storage.conf" ]; then
++        su - ham -c 'printf "[storage]\ndriver = \"overlay\"\n\n[storage.options.overlay]\nignore_chown_errors = \"true\"\n" > ~/.config/containers/storage.conf'
++        say "podman: ~ham/.config/containers/storage.conf written (fewer than 65536 ids: chown errors ignored)"
++      fi
++      if ! grep -rqs '^ *unqualified-search-registries' /etc/containers/registries.conf /etc/containers/registries.conf.d; then
++        mkdir -p /etc/containers/registries.conf.d       # `FROM python:3.12` means Docker Hub, as Docker reads it
++        echo 'unqualified-search-registries = ["docker.io"]' > /etc/containers/registries.conf.d/50-hamstercule.conf
++        say "podman: short image names are looked up on docker.io"
++      fi
++      command -v loginctl >/dev/null && loginctl enable-linger ham 2>/dev/null || true    # /run/user/<ham's id>
++      su - ham -c 'podman system migrate' >/dev/null 2>&1 || true                        # the new subordinate ids
++      if got=$(su - ham -c 'podman unshare cat /proc/self/uid_map && podman info --format "{{.Store.GraphDriverName}}"' 2>&1); then
++        say "podman for ham: works, storage $(echo "$got" | tail -n 1)"
++      else
++        say "WARNING: rootless podman fails for ham: $(echo "$got" | tail -n 3 | tr '\n' ' ')"
++        say "         in an LXC guest: turn on nesting (pct set <id> -features nesting=1) and restart it"
++      fi
++      if command -v nvidia-smi >/dev/null; then
++        if ! command -v nvidia-ctk >/dev/null && command -v apt-get >/dev/null; then
++          apt-get install -y -q --no-install-recommends ca-certificates curl gnupg >/dev/null 2>&1 || true
++          curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey \
++            | gpg --dearmor --yes -o /usr/share/keyrings/nvidia-container-toolkit-keyring.gpg \
++            && curl -fsSL https://nvidia.github.io/libnvidia-container/stable/deb/nvidia-container-toolkit.list \
++            | sed 's#deb https://#deb [signed-by=/usr/share/keyrings/nvidia-container-toolkit-keyring.gpg] https://#g' \
++              > /etc/apt/sources.list.d/nvidia-container-toolkit.list \
++            && apt-get update -q >/dev/null 2>&1 && apt-get install -y -q nvidia-container-toolkit >/dev/null 2>&1 \
++            && say "nvidia-container-toolkit: installed" \
++            || say "WARNING: nvidia-container-toolkit could not be installed: GPU jobs in a container get no card"
++        fi
++        if command -v nvidia-ctk >/dev/null; then
++          rm -f /usr/share/containers/oci/hooks.d/oci-nvidia-hook.json   # the old hook clashes with CDI
++          # The CDI spec names the devices and the driver's libraries: made again on each run of this script,
++          # after a driver update too. Toolkit 1.18 and later keeps it fresh itself (nvidia-cdi-refresh).
++          if systemctl list-unit-files nvidia-cdi-refresh.service >/dev/null 2>&1; then
++            systemctl enable -q nvidia-cdi-refresh.path 2>/dev/null || true
++            systemctl restart nvidia-cdi-refresh.service 2>/dev/null || nvidia-ctk cdi generate --output=/var/run/cdi/nvidia.yaml >/dev/null 2>&1
++          else
++            mkdir -p /etc/cdi && nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml >/dev/null 2>&1
++          fi
++          if nvidia-ctk cdi list 2>/dev/null | grep -q 'nvidia.com/gpu=0'; then
++            say "CDI: $(nvidia-ctk cdi list 2>/dev/null | grep -c '^nvidia.com/gpu=') GPU device names (nvidia.com/gpu=0, =all)"
++          else say "WARNING: no CDI device nvidia.com/gpu=0 (nvidia-ctk --debug cdi list): GPU jobs in a container get no card"; fi
++        fi
++      fi
++    fi
+     mkdir -p /etc/hamstercule
+     umask 077
+     if [ -n "${HAM_KEY:-}" ]; then
+@@ -92,7 +174,7 @@ case "${1:-}" in
+     else die "ham-executor did not start: journalctl -u ham-executor -n 50"; fi
+     ;;
+   *)
+-    sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
++    sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
+     exit 2
+     ;;
+ esac
+diff --git a/hamstercule/cli.py b/hamstercule/cli.py
+index 4c0ae43..91b8536 100644
+--- a/hamstercule/cli.py
++++ b/hamstercule/cli.py
+@@ -122,6 +122,9 @@ def cmd_compute(args):
+             print(f"{name} ({e['host']}): {'online' if e['online'] else 'not heard from'}, load {seen.get('load', '?')}, "
+                   f"{seen.get('free_ram_gb', '?')} GB RAM free, {gpus}; "
+                   f"slots: {e.get('slots_used', '?')}/{e.get('slots', '?')} used; jobs: {', '.join(e['jobs']) or 'none'}")
++            if "images" in seen:                # an executor with a container runtime: the images it keeps
++                from .compute import images_text
++                print(f"  images ({seen.get('runtime') or 'runtime'}): {images_text(seen['images'])}")
+         print(f"queued: {', '.join(st['queued']) or 'none'}")
+         jobs = dict.fromkeys([*st["queued"], *(j for e in st["executors"].values() for j in e["jobs"])])
+         for jid in jobs:
+diff --git a/hamstercule/compute.py b/hamstercule/compute.py
+index 1600ec9..434c85f 100644
+--- a/hamstercule/compute.py
++++ b/hamstercule/compute.py
+@@ -23,6 +23,12 @@ On the executor's machine a job runs through task-spooler (`tsp`) where it is in
+ with as many jobs at once as cluster.toml gives the executor `slots` (cores/4, at least one, unless told).
+ So the hub decides which machine a job goes to and when, and the machine never runs more at once than it should, whatever else was put in
+ its queue by hand.
++
++A project that declares its environment runs every job in it (`container`): a Dockerfile at the root of the job's
++files, or the one `[compute] dockerfile` names, or a ready image, `[compute] image`. Such a job goes only to an
++executor whose beat says it has a container runtime (executor.py builds the image there, in the job's own queue
++slot, and runs the job inside it); without one, jobs run as they are. Each job's result names the image it ran in
++by its digest, and each beat lists the images the executor keeps.
+ """
+ from __future__ import annotations
+ 
+@@ -208,6 +214,32 @@ def request(body, ws) -> dict:
+             "links": [str(x) for x in ws.cfg["round"]["link"]]}
+ 
+ 
++def tar_names(ws, sha) -> set:
++    """The paths in a job's tar, as the hub keeps it; an empty set when it has no such blob or cannot read it."""
++    import tarfile
++    from . import library
++    try:
++        with tarfile.open(library.blob_path(ws, sha), mode="r:*") as tf:
++            return {n.removeprefix("./") for n in tf.getnames()}
++    except (OSError, tarfile.TarError, HamError):
++        return set()
++
++
++def container(ws, names) -> dict:
++    """The environment a job runs in, from the run's [compute] section and the job's files (`names`):
++    {"image": ref}, {"dockerfile": path in the files}, or {} (none: the job runs as it is)."""
++    cfg = ws.cfg.get("compute") or {}
++    image, dockerfile = str(cfg.get("image") or "").strip(), str(cfg.get("dockerfile") or "").strip()
++    if image:
++        return {"image": image}
++    if dockerfile:
++        dockerfile = dockerfile.removeprefix("./")
++        if dockerfile not in names:
++            raise HamError(f"[compute] dockerfile = {dockerfile!r} is not among the job's files")
++        return {"dockerfile": dockerfile}
++    return {"dockerfile": "Dockerfile"} if "Dockerfile" in names else {}
++
++
+ def fits(job, inv) -> str:
+     """Why no executor of the inventory could ever take this job, or ""."""
+     exes = inv["executors"].values()
+@@ -256,6 +288,8 @@ def place(jobs, inv, live, now) -> list:
+                 continue                                # the guest's own memory, as well as its host's
+             if "heavy" in kinds[ex["host"]] or (job["heavy"] and not job["gpu"] and kinds[ex["host"]]):
+                 continue
++            if job.get("container") and not beat.get("runtime"):
++                continue                                # its image is built and run only where a runtime is
+             if job["gpu"]:
+                 seen = {g.get("index"): g for g in beat.get("gpus") or [] if isinstance(g, dict)}
+                 for i, g in enumerate(ex["gpus"]):
+@@ -337,6 +371,11 @@ class Broker:
+         why = fits(job, inventory(self.ws))
+         if why:
+             raise HamError(why)
++        job["container"] = container(self.ws, tar_names(self.ws, job["tar"]))
++        if job["container"] and not any(e.get("runtime") for e in self.load()["executors"].values()):
++            raise HamError(f"this project runs its jobs in a container ({job['container']}), and no executor of the "
++                           "cluster has a container runtime yet: install one on a guest with `sh "
++                           "deploy/proxmox-cluster-setup.sh executor --hub <address>` (deploy/README.md)")
+         job.update(id="J" + secrets.token_hex(6), by=by, task=task, lease=lease, state="queued",
+                    priority=priority if priority in PRIORITY else "train", t=self.clock(), executor=None,
+                    gpu_index=None, exit=None, outputs={}, error="")
+@@ -353,7 +392,8 @@ class Broker:
+         now = self.clock()
+         with self.ws.lock():
+             st = self.load()
+-            st["executors"][name] = {**{k: seen.get(k) for k in ("load", "free_ram_gb", "gpus", "cpus", "code", "draining")
++            st["executors"][name] = {**{k: seen.get(k) for k in ("load", "free_ram_gb", "gpus", "cpus", "code", "draining",
++                                                                  "runtime", "images")
+                                         if k in seen}, "t": now}
+             for f in finished or ():
+                 j = st["jobs"].get(str(f.get("id")))
+@@ -388,6 +428,9 @@ class Broker:
+         j.update(state="done" if f.get("exit") == 0 else "failed", exit=f.get("exit"), ended=now,
+                  outputs={str(k): str(v) for k, v in outs.items() if re.fullmatch(r"[0-9a-f]{64}", str(v))},
+                  error=str(f.get("error") or "")[:500], timed_out=bool(f.get("timed_out")))
++        image = f.get("image") if isinstance(f.get("image"), dict) else None
++        if image:                                       # what it ran in, by digest
++            j["image"] = {k: str(image[k])[:200] for k in ("ref", "id", "digest", "hash", "runtime") if image.get(k)}
+         self.ws.event("compute_done", job=j["id"], executor=j.get("executor"), exit=j["exit"])
+ 
+     def append_log(self, name, jid, data: bytes) -> bool:
+@@ -455,6 +498,7 @@ class Broker:
+             gpus = seen.get("gpus") or [{"name": g["name"], "vram_gb": g["vram_gb"]} for g in e["gpus"]]
+             rows.append({"executor": n, "host": e["host"], "online": e["online"], "load": seen.get("load"),
+                          "free_ram_gb": seen.get("free_ram_gb"), "jobs": ", ".join(e["jobs"]), "code": code_of(seen),
++                         "images": images_text(seen.get("images")),
+                          "gpus": "; ".join(f"{g.get('name')}: {g.get('free_vram_gb', '?')}/{g.get('vram_gb')} GB free, "
+                                            f"{g.get('temp_c', '?')}C, {g.get('util', '?')}%" for g in gpus) or "none"})
+         return rows
+@@ -476,6 +520,14 @@ class Broker:
+         return {j["tar"] for j in st["jobs"].values()} | {s for j in st["jobs"].values() for s in j["outputs"].values()}
+ 
+ 
++def images_text(images) -> str:
++    """An executor's images in one line: the tag and the start of the digest of each."""
++    if not isinstance(images, list):
++        return ""
++    return ", ".join(f"{i.get('ref')} {str(i.get('digest') or i.get('id') or '?')[:19]}"
++                     for i in images if isinstance(i, dict)) or "none"
++
++
+ def dumps(x) -> str:
+     return json.dumps(x, indent=1)
+ 
+diff --git a/hamstercule/executor.py b/hamstercule/executor.py
+index 6033376..c7f30fa 100644
+--- a/hamstercule/executor.py
++++ b/hamstercule/executor.py
+@@ -8,12 +8,22 @@ gives it slots and no more, and `tsp -l` on the machine lists them; a job's time
+ not from when it joins the queue. Its whole process group is ended at its time limit or when the hub says stop.
+ Its output streams to the hub as it comes; the files it declared come back as blobs. The executor logs in with a
+ key of its own (`ham cluster keys`), whose sha256 the hub's cluster.toml keeps.
++
++A job the hub gives a `container` runs in the project's image (compute.py: `container`). The image is built here,
++on this machine, never on a member's: inside the job's own queued command, so the build waits its turn in the
++queue like the job, and its output is the start of the job's log. It is tagged by a hash of the Dockerfile and of
++the files its COPY and ADD lines take (`context_hash`), so a second job with the same inputs uses it as it is. The
++job then runs in it with its files mounted at the same path as here, as `ham` (rootless Podman: the container's
++root is `ham`; Docker: --user), a GPU job with its card (Podman: CDI, `nvidia.com/gpu=<index>`; Docker: --gpus).
++The result names the image by its digest; each beat lists the images this machine keeps (`images`).
+ """
+ from __future__ import annotations
+ 
+ import contextlib
++import hashlib
+ import json
+ import os
++import re
+ import shlex
+ import shutil
+ import signal
+@@ -29,10 +39,91 @@ from . import compute, gate, selfupdate
+ from .ws import HamError
+ 
+ OUTPUT_FILES = 200        # files one --output folder brings back at most
++RUNTIMES = ("podman", "docker")     # the container runtime, the first found: rootless Podman where it is installed
++IMAGE_REPO = "ham-env"              # the images built here: ham-env:<the start of their inputs' hash>
++IMAGES_EVERY = 60                   # seconds between two listings of the images, unless a job ended
++
++
++def copied(dockerfile: str) -> list:
++    """The sources of a Dockerfile's COPY and ADD lines that come from the build context: not those of another
++    stage or image (--from), a URL, or a here-document, whose content is in the Dockerfile itself."""
++    lines, cur = [], ""
++    for raw in dockerfile.splitlines():
++        st = raw.strip()
++        if st.startswith("#") or (not st and not cur):
++            continue
++        if st.endswith("\\"):
++            cur += st[:-1] + " "
++            continue
++        lines.append(cur + st)
++        cur = ""
++    if cur:
++        lines.append(cur)
++    out = []
++    for line in lines:
++        parts = line.split(None, 1)
++        if len(parts) < 2 or parts[0].upper() not in ("COPY", "ADD"):
++            continue
++        m = re.match(r"((?:--\S+\s+)*)(.*)", parts[1], re.S)
++        if re.search(r"(^|\s)--from=", m.group(1)):
++            continue
++        rest = m.group(2).strip()
++        try:
++            words = json.loads(rest) if rest.startswith("[") else rest.split()
++        except ValueError:
++            words = rest.split()
++        out += [w for w in words[:-1] if isinstance(w, str) and not w.startswith("<<") and "://" not in w
++                and not w.startswith("git@")]
++    return out
++
++
++def context_hash(root, dockerfile) -> str:
++    """The sha256 an image is cached by: the Dockerfile, the .dockerignore, and every file its COPY and ADD lines
++    take from `root` (a folder: all the files in it; a link: where it points, not followed). It takes in more
++    than the build may use (.dockerignore is not applied), so a change can only cause a build, never miss one."""
++    root = Path(root).resolve()
++    text = (root / dockerfile).read_bytes()
++    h = hashlib.sha256(b"ham-env 1\0" + text + b"\0")
++    ignore = root / ".dockerignore"
++    h.update(ignore.read_bytes() if ignore.is_file() else b"")
++    files = set()
++    for src in copied(text.decode(errors="replace")):
++        src = src.strip("/") or "."
++        found = sorted(root.glob(src)) if any(c in src for c in "*?[") else [root / src]
++        for f in found:
++            if not os.path.lexists(f) or not Path(os.path.abspath(f)).is_relative_to(root):
++                continue
++            if f.is_dir() and not f.is_symlink():
++                for d, dirs, names in os.walk(f):
++                    files.update(Path(d, n) for n in names + [x for x in dirs if Path(d, x).is_symlink()])
++            else:
++                files.add(f)
++    for f in sorted(files):
++        rel = Path(os.path.abspath(f)).relative_to(root).as_posix()
++        body = ("-> " + os.readlink(f)).encode() if f.is_symlink() else hashlib.sha256(f.read_bytes()).digest()
++        h.update(rel.encode() + b"\0" + body + b"\0")
++    return h.hexdigest()
++
++
++def image_of(info, runtime) -> dict:
++    """What a job's result and a beat say of an image, from `<runtime> image inspect`: its tag, id, digest (the
++    manifest's where the runtime has one, else the id, itself the sha256 of the image's config), the hash of
++    its inputs, size and when it was built."""
++    iid = str(info.get("Id") or "")
++    iid = iid if not iid or iid.startswith("sha256:") else "sha256:" + iid
++    repo = [d.split("@", 1)[1] for d in info.get("RepoDigests") or [] if "@" in d]
++    digest = str(info.get("Digest") or "") or (repo[0] if repo else iid)
++    labels = (info.get("Config") or {}).get("Labels") or info.get("Labels") or {}
++    tags = info.get("RepoTags") or []
++    ref = next((t for t in tags if IMAGE_REPO + ":" in t), tags[0] if tags else iid[:19])
++    size = info.get("Size")
++    return {"ref": ref, "id": iid, "digest": digest, "hash": str(labels.get("ham.hash") or ""), "runtime": runtime,
++            "size_mb": round(size / 1e6) if isinstance(size, (int, float)) else None,
++            "built": str(info.get("Created") or "")[:19]}
+ 
+ 
+ class Executor:
+-    def __init__(self, hub, key, workdir=None, wrap=None, out=print, data=None):
++    def __init__(self, hub, key, workdir=None, wrap=None, out=print, data=None, runtime=None):
+         self.hub, self.key = hub.rstrip("/"), key
+         self.dir = Path(workdir or Path.home() / ".cache" / "hamstercule" / "executor")
+         self.dir.mkdir(parents=True, exist_ok=True)
+@@ -49,6 +140,22 @@ class Executor:
+         self.keep = selfupdate.Keep(self.dir, out=out)     # the code the hub runs, which this one follows
+         self.draining, self.tried = False, 0.0  # on other code than the hub: no new job, then move to its code
+         self.well = False
++        # The container runtime: given, else the first of RUNTIMES installed (none under a test's wrap).
++        found = runtime if runtime is not None else "" if wrap else next(filter(None, map(shutil.which, RUNTIMES)), "")
++        self.runtime = found or None
++        self.docker = bool(found) and "docker" in Path(found).name
++        self.version, self.images_seen, self.images_t, self.pulled = None, [], 0.0, set()
++        if self.runtime:
++            run_dir = Path(f"/run/user/{os.getuid()}")        # rootless Podman's own, where linger made it
++            if not self.env.get("XDG_RUNTIME_DIR") and run_dir.is_dir() and os.access(run_dir, os.W_OK):
++                self.env["XDG_RUNTIME_DIR"] = str(run_dir)
++            with contextlib.suppress(OSError, subprocess.SubprocessError):
++                got = subprocess.run([self.runtime, "--version"], capture_output=True, text=True, timeout=30,
++                                     env=self.env)
++                self.version = got.stdout.strip() or None if got.returncode == 0 else None
++            if not self.version:
++                self.out(f"{self.runtime} does not answer `--version`: jobs here run without containers")
++                self.runtime = None
+ 
+     # ---- the hub -----------------------------------------------------------
+     def http(self, method, path, body=None, raw=None, timeout=60):
+@@ -72,7 +179,9 @@ class Executor:
+             running = list(self.running)
+         try:
+             return self.http("POST", "/v1/compute/beat", {**compute.here(), "running": running, "finished": done,
+-                                                            "code": self.keep.report(), "draining": self.draining})
++                                                           "code": self.keep.report(), "draining": self.draining,
++                                                           **({"runtime": self.version, "images": self.images()}
++                                                              if self.runtime else {})})
+         except HamError:
+             with self.mu:                       # told again next time
+                 self.finished = done + self.finished
+@@ -140,7 +249,7 @@ class Executor:
+             if r:
+                 r["stopped"] = True
+                 if r["proc"] is not None:
+-                    self.kill(r["proc"], r.get("kids") or ())
++                    self.kill(r["proc"], r.get("kids") or (), jid if r.get("container") else None)
+ 
+     @staticmethod
+     def kids(p) -> list:
+@@ -152,21 +261,101 @@ class Executor:
+             got = subprocess.run(["pgrep", "-P", str(p.pid)], capture_output=True, text=True).stdout.split()
+             return [int(x) for x in got if x.isdigit()]
+ 
+-    def kill(self, p, kids=()):
+-        """End everything of one job: its process group, and the groups of what it started (see `kids`)."""
++    def kill(self, p, kids=(), jid=None):
++        """End everything of one job: its process group, the groups of what it started (see `kids`), and its
++        container (`jid`), which runs under the runtime's own processes, not under the job's. The container goes
++        first, while the runtime's client still runs: killed first, it can leave the container locked."""
++        if jid and self.runtime:
++            rm = [self.runtime, "rm", "-f", *([] if self.docker else ["-t", "0"]), f"ham-{jid}"]
++            with contextlib.suppress(OSError, subprocess.SubprocessError, ValueError):
++                got = subprocess.run(rm, capture_output=True, text=True, timeout=60, env=self.env)
++                if got.returncode and "no such container" not in got.stderr.lower():
++                    # The runtime could not stop it: its first process is ham's (rootless), so ended here, by
++                    # its pid, and the container removed again.
++                    pid = subprocess.run([self.runtime, "inspect", "--format", "{{.State.Pid}}", f"ham-{jid}"],
++                                         capture_output=True, text=True, timeout=60, env=self.env).stdout.strip()
++                    if pid.isdigit() and int(pid) > 1:
++                        with contextlib.suppress(OSError):
++                            os.kill(int(pid), signal.SIGKILL)
++                        time.sleep(1)
++                    got = subprocess.run(rm, capture_output=True, text=True, timeout=60, env=self.env)
++                    if got.returncode and "no such container" not in got.stderr.lower():
++                        self.out(f"{jid}: its container was not removed: {got.stderr.strip()[-300:]}")
+         for pid in {*kids, *self.kids(p), p.pid}:
+             with contextlib.suppress(OSError):
+                 os.killpg(pid, signal.SIGKILL)
+ 
++    # ---- images ------------------------------------------------------------
++    def images(self) -> list:
++        """The images this machine keeps for jobs: those built here (label ham.hash) and those pulled for one;
++        listed again at most every IMAGES_EVERY seconds, and after each job that ran in one."""
++        if time.time() - self.images_t < IMAGES_EVERY:
++            return self.images_seen
++        self.images_t = time.time()
++        try:
++            ids = subprocess.run([self.runtime, "images", "-q", "--no-trunc", "--filter", "label=ham.hash"],
++                                 capture_output=True, text=True, timeout=60, env=self.env).stdout.split()
++            got = subprocess.run([self.runtime, "image", "inspect", *dict.fromkeys(ids + sorted(self.pulled))],
++                                 capture_output=True, text=True, timeout=60, env=self.env) if ids or self.pulled else None
++            infos = json.loads(got.stdout or "[]") if got else []
++        except (OSError, subprocess.SubprocessError, ValueError):
++            return self.images_seen
++        name = Path(self.runtime).name
++        self.images_seen = [image_of(i, name) for i in infos if isinstance(i, dict)][:50]
++        return self.images_seen
++
++    def in_container(self, job, wt, tmp, data) -> str:
++        """The shell lines that make the job's image here (build it, or pull it, unless this machine has it) and
++        run its command in it. The image's `inspect` is left in tmp/image.json for the result."""
++        c, rt, jid, wt = job["container"], self.runtime, job["id"], wt.resolve()
++        q = shlex.quote
++        if c.get("image"):
++            ref = c["image"]
++            self.pulled.add(ref)
++            make = f"{q(rt)} pull {q(ref)}"
++        else:
++            df = (wt / c["dockerfile"]).resolve()
++            if not df.is_file() or not df.is_relative_to(wt):
++                raise HamError(f"no Dockerfile {c['dockerfile']} in the job's files")
++            h = context_hash(wt, c["dockerfile"])
++            ref = f"{IMAGE_REPO}:{h[:24]}"
++            say = f"[ham] building {ref} from {c['dockerfile']} here: no job on this machine has used it yet"
++            build = [rt, "build", "--network", "host", "--tag", ref, "--label", f"ham.hash={h}", "-f", str(df), str(wt)]
++            make = f"echo {q(say)} && {shlex.join(build)}"
++        have = f"{q(rt)} image inspect {q(ref)} >/dev/null 2>&1"
++        make = f"{have} || {{ {make}; }}"
++        if shutil.which("flock"):                       # one build of an image at a time; the others wait for it
++            (self.dir / "images").mkdir(exist_ok=True)
++            lock = self.dir / "images" / (hashlib.sha256(ref.encode()).hexdigest()[:24] + ".lock")
++            make = f"flock {q(str(lock))} sh -c {q(make)}"
++        run = [rt, "run", "--rm", "--name", f"ham-{jid}", "--pull", "never", "--network", "host",
++               "-v", f"{wt}:{wt}", "-w", str(wt), "-e", f"HAM_JOB={jid}", "-e", "TMPDIR=/tmp"]
++        if data and data.is_dir():                     # where the links to the run's data lead, as they name it
++            run += ["-v", f"{os.path.abspath(data)}:{os.path.abspath(data)}"]
++        if self.docker:                                 # files it writes stay ham's
++            run += ["--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp"]
++        if job.get("gpu"):
++            i = job.get("gpu_index")
++            run += (["--gpus", f"device={i}" if i is not None else "all"] if self.docker else
++                    ["--device", f"nvidia.com/gpu={i if i is not None else 'all'}", "--security-opt", "label=disable"])
++        fmt = "{{.Id}}" if self.docker else "{{.Digest}}"
++        return "\n".join([
++            f"{make} || {{ echo {q(f'[ham] the image {ref} could not be made here')} >&2; exit 125; }}",
++            f"{q(rt)} image inspect {q(ref)} > {q(str(tmp / 'image.json'))} || exit 125",
++            f"echo \"[ham] runs in {ref}, $({q(rt)} image inspect --format {q(fmt)} {q(ref)})\"",
++            f"exec {shlex.join([*run, ref, 'sh', '-c', job['cmd']])}"])
++
+     # ---- one job -----------------------------------------------------------
+-    def line(self, job, wt, tmp) -> list | str:
+-        """The command line a job runs: its command in its files' folder, through the machine's task-spooler queue
+-        where there is one (`-f`: we wait for it; `-n`: its output comes to us, not to a file of tsp's). The first
+-        thing it does is leave `started`, which is when its time starts to count."""
++    def line(self, job, wt, tmp, data=None) -> list | str:
++        """The command line a job runs: its command in its files' folder (or in its image: `in_container`),
++        through the machine's task-spooler queue where there is one (`-f`: we wait for it; `-n`: its output comes
++        to us, not to a file of tsp's). The first thing it does is leave `started`, which is when its time starts
++        to count, the image's build included."""
+         if self.wrap:
+             return gate.fill(self.wrap, dir=shlex.quote(str(wt)), tmp=shlex.quote(str(tmp)),
+                              cmd=shlex.quote(job["cmd"]))
+-        sh = ["sh", "-c", f": > {shlex.quote(str(tmp / 'started'))}\n{job['cmd']}"]
++        cmd = self.in_container(job, wt, tmp, data) if job.get("container") else job["cmd"]
++        sh = ["sh", "-c", f": > {shlex.quote(str(tmp / 'started'))}\n{cmd}"]
+         return [self.tsp, "-n", "-f", "-L", job["id"], *sh] if self.tsp else sh
+ 
+     def run(self, job):
+@@ -184,15 +373,21 @@ class Executor:
+                     (wt / name).parent.mkdir(parents=True, exist_ok=True)
+                     (wt / name).symlink_to(src)
+             env = {**self.env, "TMPDIR": str(tmp / "home"), "HAM_JOB": jid}
++            boxed = bool(job.get("container")) and not self.wrap
++            if boxed and not self.runtime:
++                raise HamError("the job runs in its project's container, and this machine has no container runtime "
++                               "(deploy/proxmox-cluster-setup.sh installs one)")
++            with self.mu:
++                self.running[jid]["container"] = boxed
+             with open(tmp / "log", "x+b") as log, open(tmp / "log", "rb") as tail:
+-                cmd = self.line(job, wt, tmp)
++                cmd = self.line(job, wt, tmp, data)
+                 p = subprocess.Popen(cmd, shell=isinstance(cmd, str), cwd=wt, env=env, stdout=log,
+                                      stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
+                 with self.mu:
+                     self.running[jid]["proc"] = p
+                     stopped = self.running[jid]["stopped"]
+                 if stopped:
+-                    self.kill(p)
++                    self.kill(p, (), jid if boxed else None)
+                 end, sent, kids = None, time.time(), ()
+                 while p.poll() is None:
+                     if end is None and (self.wrap or (tmp / "started").exists()):     # out of the queue: it runs
+@@ -200,7 +395,7 @@ class Executor:
+                         with self.mu:
+                             self.running[jid]["kids"] = kids
+                     if end and time.time() > end:
+-                        self.kill(p, kids)
++                        self.kill(p, kids, jid if boxed else None)
+                         result["timed_out"] = True
+                         break
+                     time.sleep(0.2)
+@@ -208,9 +403,17 @@ class Executor:
+                         self.send_log(jid, tail)
+                         sent = time.time()
+                 p.wait()
+-                self.kill(p, kids)                      # what it left running ends with it
++                self.kill(p, kids, jid if boxed else None)      # what it left running ends with it
+                 self.send_log(jid, tail)
+                 result["exit"] = None if result.get("timed_out") else p.returncode
++            if boxed:
++                self.images_t = 0                       # listed again at the next beat
++                try:
++                    result["image"] = image_of(json.loads((tmp / "image.json").read_text())[0],
++                                               Path(self.runtime).name)
++                except (OSError, ValueError, IndexError, KeyError, TypeError):
++                    result["error"] = (f"its image ({job['container']}) was not built or pulled here: the job's log "
++                                       "says why")
+             if self.running.get(jid, {}).get("stopped"):
+                 result["error"] = "stopped by the hub"
+             outs = {}
+diff --git a/hamstercule/ws.py b/hamstercule/ws.py
+index 979ea04..debfc89 100644
+--- a/hamstercule/ws.py
++++ b/hamstercule/ws.py
+@@ -56,6 +56,7 @@ DEFAULTS = {
+               "effort": {"easy": "medium", "hard": "high"},
+               "acceptance_after": 5, "acceptance_range": [0.5, 2.0]},
+     "runner": {"wrap": ""},
++    "compute": {"dockerfile": "", "image": ""},
+     "autonomy": {"mode": "full", "review_online_window_seconds": 180, "plan_tries": 3},
+     "scout": {"every_hours": 24, "after_tasks": 10, "topics": [], "x_accounts": [], "subreddits": [], "max_finds": 5,
+               "since_days": 14},
+diff --git a/tests/test_compute_cluster.py b/tests/test_compute_cluster.py
+index 96d3fae..13fbc20 100644
+--- a/tests/test_compute_cluster.py
++++ b/tests/test_compute_cluster.py
+@@ -122,6 +122,32 @@ class Placement(unittest.TestCase):
+         self.assertEqual(len(got), 2)                                   # one slot each: the third waits
+         self.assertIn("no GPU of the cluster has 16 GB", compute.fits({**self.job(11, gpu=True, vram_gb=16)}, inv))
+ 
++    def test_a_project_image_is_cached_by_its_inputs_and_runs_only_where_a_runtime_is(self):
++        d = tmpdir(self)
++        (d / "Dockerfile").write_text('FROM python:3.12\n# COPY notes.txt /\nCOPY --chown=1:1 req.txt \\\n'
++                                      '  src/ /app/\nCOPY --from=build /x /y\nADD ["conf/*.toml", "/etc/"]\n')
++        for rel, text in {"req.txt": "numpy", "src/a.py": "1", "conf/a.toml": "a", "notes.txt": "n", "x": "x"}.items():
++            (d / rel).parent.mkdir(exist_ok=True)
++            (d / rel).write_text(text)
++        self.assertEqual(executor.copied((d / "Dockerfile").read_text()), ["req.txt", "src/", "conf/*.toml"])
++        first = executor.context_hash(d, "Dockerfile")
++        (d / "notes.txt").write_text("not copied")
++        (d / "x").write_text("not from this context")
++        self.assertEqual(executor.context_hash(d, "Dockerfile"), first)
++        for rel in ("src/a.py", "conf/b.toml", "req.txt"):                 # a copied file, a new one a glob takes
++            (d / rel).write_text("changed")
++            self.assertNotEqual(executor.context_hash(d, "Dockerfile"), first, rel)
++            first = executor.context_hash(d, "Dockerfile")
++        ws = SimpleNamespace(cfg={"compute": {"dockerfile": "", "image": ""}})
++        self.assertEqual(compute.container(ws, {"Dockerfile", "a.py"}), {"dockerfile": "Dockerfile"})
++        self.assertEqual(compute.container(ws, {"a.py"}), {})
++        inv, now = self.inv(), 1000
++        live = {n: {"t": now} for n in NAMES.values()}
++        boxed = self.job(1, container={"dockerfile": "Dockerfile"})
++        self.assertEqual(compute.place({boxed["id"]: boxed}, inv, live, now), [])
++        live["pve1-gpu"]["runtime"] = "podman version 5.4.2"
++        self.assertEqual(compute.place({boxed["id"]: boxed}, inv, live, now), [(boxed["id"], "pve1-gpu", None)])
++
+ 
+     def test_light_slots_host_exclusion_and_one_job_per_card(self):
+         inv, now = self.inv(), 1000
