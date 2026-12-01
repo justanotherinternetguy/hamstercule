@@ -1872,3 +1872,6 @@
 {"t": 1796155312, "event": "task_open", "task": "T097.do", "cap": "research"}
 {"t": 1796155312, "event": "task_open", "task": "T098.do", "cap": "research"}
 {"t": 1796155312, "event": "task_open", "task": "T099.do", "cap": "research"}
+{"t": 1796155312, "event": "leased", "task": "T097.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796155312, "event": "leased", "task": "T098.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796155312, "event": "leased", "task": "T099.do", "node": "CrippledJevil-fe6bf337"}
