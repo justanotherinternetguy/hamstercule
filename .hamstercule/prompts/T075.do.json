@@ -1,0 +1,20 @@
+{
+ "id": "T075.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T075/report.md"
+ },
+ "ctx": {
+  "item": "T075",
+  "part": "do",
+  "kind": "do",
+  "title": "CLASSIFIER=2: inline Python scripts (here-doc, -, -c) are parsed with ast and their literal file writes count as edits",
+  "difficulty": "hard",
+  "loop": {
+   "n": 2,
+   "track": "measure-v2",
+   "stage": "build"
+  }
+ }
+}

@@ -1,0 +1,31 @@
+{
+ "id": "K061",
+ "kind": "lesson",
+ "title": "RULES_DIGEST pins stream's classifier",
+ "summary": "When you change any classifier table or function in hamstercule/stream.py, bump CLASSIFIER and add its new RULES_DIGEST to PINNED in tests/test_stream.py.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T074.do"
+ ],
+ "by": "Pommedeterre08314-dc730941",
+ "owner": "wintersnowman140@gmail.com",
+ "t": 1796149451,
+ "status": "open",
+ "chars": 191,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "Pommedeterre08314-dc730941",
+  "owner": "wintersnowman140@gmail.com",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T074.do",
+  "commit": "450363981fad24d430bf21d52d8905e6bc8a0fd3"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}
