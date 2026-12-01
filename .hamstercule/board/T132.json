@@ -1,0 +1,26 @@
+{
+ "id": "T132",
+ "title": "The census reads agy logs and reports contains counts and heartbeat coverage per program from events.jsonl",
+ "body": "hamstercule/census.py already exists from an earlier task. It holds Unit, units(name, args, root), target(), targets(), pre_edit(log, root=None), row(), LIGHT, summary() and a CLI `python3 -m hamstercule.census LOG...`. Another task may also have added --prompts/--repo/--state/--events (arms) by the time you start. Read the module and tests/test_census.py first, and keep every existing flag and output field. Close the research's two open gaps for programs other than Claude: see .hamstercule/board/T125/report.md, section 'agy, and Claude on other nodes'. agy's targets are unmeasured: no agy log is on the hub's machine, and agy's heartbeat lines drop read_file's path. Do NOT change hamstercule/stream.py: its classifier, brief() and RULES_DIGEST are frozen (K061). Use its parsing read-only. Stdlib only.\n\n1. agy saved logs. `pre_edit(log, root=None, program='claude')` also takes program='agy'.\n   - The calls are the tool steps that stream.Stream.on_agy counts: JSON lines with type/event 'step_update' and step_type 'tool', keyed by step_index. Use the first update that carries parameters, or the ended one. Name and args come from tool_info.name/parameters; the call failed unless its state is DONE with no error.\n   - Read hamstercule/stream.py `on_agy` and follow it exactly, so the trust check against `stream.replay('agy', [log], out=StringIO(), root=root)` holds. Raise CensusError when before_edit.calls differs.\n   - root: `--root`, else the longest task worktree path in the log (stream.worktree).\n   - `units()` maps agy tools: view_file/read_file are reads. Their path key is any of AbsolutePath, path, file_path, TargetFile; lines come from StartLine/EndLine when present. grep_search/codebase_search are searches (SearchPath or path, pattern from Query or query). list_dir/find_by_name are lists. run_command goes through the same Bash segment splitter on CommandLine or command. Anything else is other.\n   - CLI: `--program claude|agy` (default claude).\n2. `--events PATH` adds sections to the CLI's last line. Port them from the prototype .hamstercule/board/T125/files/census.py: `load_events`, `beat_census`, `beat_units`, and the 'measures_before_edit' and 'heartbeats' parts of `main`.\n   - measures_before_edit: per program, from `agent_measure` events with v == 2, ended, and a before_edit, first per (task, node). It gives the spread of calls, read, search and read+search, and the same for window tasks only (tasks whose task_open has arms).\n   - heartbeats: per program, for measured runs. Count pre-edit calls, the pre-edit calls visible in `agent_activity` 'recent' lines (each beat's last 6 calls, placed by its running 'calls' count), lines cut with an ellipsis, reads/searches with no path, unit kinds, and targets.\n   - Label every heartbeat figure as a lower-bound view, never as a census.\n   - If an earlier task already added --events for arms, reuse that flag and its parsing.\n\ntests/test_census.py adds:\n- a synthetic agy log (step_update lines: a view_file of tests/test_x.py, a grep_search in hamstercule/, then a write_to_file or replace_file_content of hamstercule/a.py), whose pre_edit index equals stream.replay('agy')'s before_edit.calls, with units in classes tests and module;\n- a synthetic events.jsonl with two agent_measure v2 events (one claude, one agy) and agent_activity beats, including a bare 'read_file' line, which gives the expected per-program spreads and one pathless read.\n\nDone when python3 tests/run.py -j 16 passes.",
+ "kind": "do",
+ "check": "tests",
+ "deps": [
+  "T130"
+ ],
+ "posted_by": "hub",
+ "posted": 1796166622,
+ "scope": [
+  "hamstercule/census.py",
+  "tests/test_census.py"
+ ],
+ "difficulty": "medium",
+ "behaviours": [
+  "python3 -m hamstercule.census --program agy LOG... takes saved agy logs, finds the first edit as stream.replay('agy') does, and gives their units target classes.",
+  "With --events PATH the summary line adds, per program, the spread of before_edit calls and read+search contains, and heartbeat coverage: visible pre-edit calls, cut lines and reads with no path."
+ ],
+ "loop": {
+  "n": 4,
+  "track": "read-census",
+  "stage": "build"
+ }
+}

@@ -1,0 +1,26 @@
+{
+ "id": "T131",
+ "title": "The census checks module reads against each task's seed and code map, and counts read bytes at the task's base commit",
+ "body": "hamstercule/census.py already exists from an earlier task. It holds Unit, units(), target(), targets(), pre_edit(), row(), LIGHT, summary() and a CLI `python3 -m hamstercule.census LOG... [--root DIR]`. Read it and tests/test_census.py first. Extend it so the census can tell whether the hub had already named what an agent read, and what the reads cost. Port the logic from the research prototype .hamstercule/board/T125/files/census.py: `seed_of`, `seed_index`, `map_index`, `code_map`, `file_lines`, and the module/bytes parts of `census` and `summarise`. Read its method in .hamstercule/board/T125/report.md, sections 'Data and method' and 'Modules: what is read'. Do NOT change hamstercule/stream.py (K061). Stdlib only, plus `git` as a subprocess.\n\nWhat to add:\n\n1. `seed_index(prompt_text) -> {path: [lines]}`. It reads the prompt's `## Where to start` section up to the next `## ` heading, in the format hamstercule/seed.py `text()` writes: lines like - `path` (why): `sym` :12, `other` :40.\n2. `map_index(map_text) -> {path: [lines]}`. It reads the format of hamstercule/codemap.py `build()`: a line - `path` (NL) — doc, followed by indented lines of `name:line` items.\n3. `named(unit, seed_idx, map_idx) -> dict` for a module read, with:\n   - seed_file / map_file: the path is in the index;\n   - seed_sym / map_sym: a named line of that path falls inside the read's line range.\n4. Base commits. `--repo DIR` is a git repository, or a bundle file to clone into a temp dir, that holds every task's base. `--state PATH` is a board state.json, where items[tid]['base'] is the task's base commit.\n   - `file_lines(base, path)` comes from `git show base:path`, cached.\n   - A read gets 'lines' [lo, hi] clamped to the file (a negative lo counts from the end) and 'bytes', the bytes of those lines.\n   - A search, list, ham or git unit gets its call's out_bytes shared evenly over the call's read/search/list/ham/git units.\n5. The code map a task saw. Build it at the base commit with that commit's own hamstercule/codemap.py: a detached `git worktree add` in a temp dir, then a subprocess `python3 -c` that calls codemap.build(Path('.'), instructions.MAP_BUDGET or 5000). There is no map when that commit had no codemap.py.\n   - The map is on when the task's arms (from --events) say map=true.\n   - Before the A/B window (no arms), the map is on wherever codemap.py existed at the base.\n   - Clean up the worktrees.\n6. `--prompts DIR`: the task's prompt is DIR/<tid>.do.md. seed_on means it has a non-empty Where to start section.\n7. `--events PATH`: an events.jsonl. Read the `task_open` events' `arms` ({seed, map}) per task id. A task with arms is in the window.\n8. Summary additions:\n   - module_reads {n, in_seeded_task, seed_named_file, seed_named_symbol_in_range, in_map_task, map_named_file, map_named_symbol_in_range, neither_named_file};\n   - module_reads_seeded_tasks;\n   - bytes_per_task per class;\n   - distinct_read_bytes_per_task for module and tests: each line counted once per task, line bytes + 1;\n   - module_read_shape and tests_read_shape: whole_file, from_line_1_partial, range_lines spread, distinct_files_per_task;\n   - harness bytes per task.\n   LIGHT must use the clamped 'lines' when present: a Read of a short test file then counts as a test head.\n   The CLI's last line gets `splits`: {all, window, prewindow, seed_on, seed_off, map_on, map_off}, each a summary().\n9. Each row says whether the first-edited file was read before the edit (first_edit_file_read_before).\n\nEverything without --repo/--state/--prompts/--events must still work as before: fields that need them are absent or null, never guessed. Output stays byte-identical across two runs.\n\ntests/test_census.py adds:\n- seed_index on a fixed Where-to-start string in seed.text's format;\n- map_index on a fixed string in codemap.build's format;\n- named() for a read whose range covers a seed line and one whose range does not;\n- bytes and distinct bytes on a tiny git repo built in a temp dir. Two overlapping reads of one file count their shared lines once.\n\nDone when python3 tests/run.py -j 16 passes.",
+ "kind": "do",
+ "check": "tests",
+ "deps": [
+  "T130"
+ ],
+ "posted_by": "hub",
+ "posted": 1796166622,
+ "scope": [
+  "hamstercule/census.py",
+  "tests/test_census.py"
+ ],
+ "difficulty": "medium",
+ "behaviours": [
+  "python3 -m hamstercule.census LOG... --prompts DIR --repo DIR --state PATH --events PATH marks each module read with seed_file, seed_sym, map_file and map_sym, and gives each read its bytes at the task's base commit.",
+  "The summary has module_reads, module_reads_seeded_tasks, distinct_read_bytes_per_task and splits for the window, pre-window, seed on/off and map on/off."
+ ],
+ "loop": {
+  "n": 4,
+  "track": "read-census",
+  "stage": "build"
+ }
+}
