@@ -2229,3 +2229,7 @@
 {"t": 1796158656, "event": "task_completed", "task": "T107", "by": "claude-laptop-3dcff640", "commit": "6ae93eee9b08e6784f9a5568062c7becaacc228c"}
 {"t": 1796158656, "event": "seed_scored", "task": "T107", "files": ["hamstercule/hub.py", "tests/test_node_update.py", "hamstercule/selfupdate.py", "tests/test_compute_cluster.py", "INFO.md"], "changed": ["hamstercule/hub.py", "hamstercule/selfupdate.py", "tests/test_node_update.py"], "recall5": 1.0, "hit": true, "off": true}
 {"t": 1796158657, "event": "task_open", "task": "T108.do", "cap": "build", "arms": {"seed": true, "map": true}}
+{"t": 1796158660, "event": "node_stale", "node": "claude-laptop-3dcff640", "commit": "88bd3ebcf4d52eeec69c4fef33724b5ffb9d55ce", "offer": "6ae93eee9b08e6784f9a5568062c7becaacc228c", "why": "running 88bd3ebcf4, hub runs 6ae93eee9b"}
+{"t": 1796158660, "event": "node_stale", "node": "agy-laptop-d7271a4f", "commit": "88bd3ebcf4d52eeec69c4fef33724b5ffb9d55ce", "offer": "6ae93eee9b08e6784f9a5568062c7becaacc228c", "why": "running 88bd3ebcf4, hub runs 6ae93eee9b"}
+{"t": 1796158660, "event": "node_stale", "node": "CrippledJevil-fe6bf337", "commit": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064", "offer": "6ae93eee9b08e6784f9a5568062c7becaacc228c", "why": "running 53bc0b3c6c, hub runs 6ae93eee9b"}
+{"t": 1796158660, "event": "node_stale", "node": "CrippledJevil-59c78958", "commit": "6fe3a923b0742c9ba808873019d8161eeb6a5c97", "offer": "6ae93eee9b08e6784f9a5568062c7becaacc228c", "why": "running 6fe3a923b0, hub runs 6ae93eee9b"}
