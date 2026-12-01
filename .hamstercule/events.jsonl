@@ -1437,3 +1437,7 @@
 {"t": 1796149646, "event": "seed_scored", "task": "T077", "files": ["hamstercule/metrics.py", "hamstercule/hub.py", "tests/test_metrics.py", "hamstercule/board.py", "hamstercule/engine.py"], "changed": ["hamstercule/metrics.py", "tests/test_metrics.py"], "recall5": 1.0, "hit": true, "off": false}
 {"t": 1796149646, "event": "task_open", "task": "T078.do", "cap": "build"}
 {"t": 1796149654, "event": "compute_job", "job": "J219c2b80e4a5", "by": "Pommedeterre08314-dc730941", "gpu": false, "heavy": false, "task": "T075.do"}
+{"t": 1796149661, "event": "compute_done", "job": "J219c2b80e4a5", "executor": "pve2-cpu", "exit": 1}
+{"t": 1796149662, "event": "agent_activity", "task": "T070.do", "node": "agy-laptop-d7271a4f", "calls": 5, "recent": ["read_file", "read_file", "read_file", "read_file", "run_command: ls -la && ls -la hamstercule/ tests/ && /home/thinkies/NewGit/hamstercule/bin/ham note…"]}
+{"t": 1796149662, "event": "leased", "task": "T072.do", "node": "agy-laptop-d7271a4f"}
+{"t": 1796149662, "event": "leased", "task": "T078.do", "node": "claude-laptop-3dcff640"}
