@@ -492,9 +492,45 @@
    "by": "claude-laptop-3dcff640",
    "done": 1796139448,
    "finding": "K015"
+  },
+  "T033": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "ab8f8ffc74021ae3",
+   "auto": true
   }
  },
  "blocked": "",
- "tasks": {},
- "intaken": 1796127687
+ "tasks": {
+  "T033.do": {
+   "state": "leased",
+   "attempt": 1,
+   "try": 1,
+   "for": 1,
+   "item": "T033",
+   "node": "claude-laptop-3dcff640",
+   "lease": "51648d59",
+   "until": 1796143580,
+   "expiries": 0,
+   "base": "02d22631721a578c1d83bdf9afe266ac7dc1da5a",
+   "sub": null,
+   "opened": 1796139980,
+   "errors": [],
+   "last_node": null,
+   "role": "steward",
+   "cap": "plan",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T033/plan.json"
+   ],
+   "prefixes": [],
+   "code": false,
+   "minutes": 30,
+   "self_check": false
+  }
+ },
+ "intaken": 1796127687,
+ "triaged": 1796139980
 }

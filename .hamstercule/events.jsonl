@@ -631,3 +631,7 @@
 {"t": 1796139711, "event": "compute_done", "job": "Jf6bde737b3b5", "executor": "pve2-cpu", "exit": 0}
 {"t": 1796139711, "event": "checked", "task": "T020", "name": "tests", "ok": true, "seconds": 46.1}
 {"t": 1796139711, "event": "task_completed", "task": "T020", "by": "agy-laptop-d7271a4f", "commit": "02d22631721a578c1d83bdf9afe266ac7dc1da5a"}
+{"t": 1796139980, "event": "shared", "id": "K016", "what": "idea", "title": "R&D loops: design (brainstorm, research, plan, implement, test, feedback)", "summary": "Design for repeating R&D loops: each stage a board task, several tracks per loop, feedback seeds the next brainstorm; replaces the plan.md-first flow. Tasks A-E build it.", "node": "claude-laptop-3dcff640"}
+{"t": 1796139980, "event": "task_posted", "task": "T033", "by": "hub", "approved": true}
+{"t": 1796139980, "event": "task_open", "task": "T033.do", "cap": "plan"}
+{"t": 1796139980, "event": "leased", "task": "T033.do", "node": "claude-laptop-3dcff640"}

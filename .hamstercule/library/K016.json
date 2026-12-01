@@ -1,0 +1,27 @@
+{
+ "id": "K016",
+ "kind": "idea",
+ "title": "R&D loops: design (brainstorm, research, plan, implement, test, feedback)",
+ "summary": "Design for repeating R&D loops: each stage a board task, several tracks per loop, feedback seeds the next brainstorm; replaces the plan.md-first flow. Tasks A-E build it.",
+ "tags": [
+  "design",
+  "rnd-loop"
+ ],
+ "links": [],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796139980,
+ "status": "open",
+ "chars": 11014,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": null,
+  "commit": "02d22631721a578c1d83bdf9afe266ac7dc1da5a"
+ },
+ "attachments": []
+}
