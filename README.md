@@ -100,7 +100,8 @@ For `rodentresearch/hamstercule` itself, `.github/workflows/land-tasks.yml` adva
 on an integration push, with a scheduled retry every 15 minutes and a manual dispatch option. It only
 fast-forwards: divergent history or branch protection stops it. GitHub may delay scheduled runs. The hub
 then removes completed task branches whose recorded landing is on `main`, normally after its next upstream
-poll (once a minute) and mirror push, keeping original submissions locally. This workflow is disabled in forks.
+poll (once a minute) and mirror push, keeping original submissions locally. It also removes their failed-attempt
+branches and completed answer-task branches; answers are preserved on `ham/state`. This workflow is disabled in forks.
 The hub must run the updated code for cleanup; the workflow must reach `main` for scheduled retries to start.
 Repository rules must permit the workflow's `contents: write` token to advance `main`; failures are visible
 in Actions and do not remove task branches. Other repositories retain the manual merge workflow above.

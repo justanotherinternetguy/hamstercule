@@ -1110,6 +1110,44 @@ class ServedCode(unittest.TestCase):
     """The hub serves the project itself: members need its address and the password, and nothing on GitHub. The
     project's own remote (here a bare repository standing in for GitHub) is a mirror the hub keeps up to date."""
 
+    def test_completed_answers_and_landed_retries_retire_but_keep_local_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ws, remote = project(Path(tmp), rounds=1)
+            h = hubmod.init(ws.root, mirror="origin")
+            team = h.team()
+            team["pull_request"] = False
+            h.save_team(team)
+            base = sh(ws.root, "rev-parse", board.MAIN)
+            st = board.load(ws)
+            st["items"] = {"T001": {"state": "completed", "landed": base},
+                           "T002": {"state": "completed"}, "T003": {"state": "open"},
+                           "T004": {"state": "completed"}}
+            ws.write_json(ws.p("board", "T002.json"), {"kind": "research"})
+            ws.write_json(ws.p("board", "T004.json"), {"kind": "do"})
+            board.save(ws, st)
+            names = ["T001.1", "T002-answer", "T003-open", "T004-unlanded", "T999-unknown", "R001-P1"]
+            for name in names:
+                for prefix in ("refs/ham/kept/", "refs/heads/ham/try/"):
+                    sh(ws.root, "update-ref", prefix + name, base)
+            h.push()
+            self.assertFalse(h.mirror_error)
+            self.assertIn("T001.1", sh(remote, "for-each-ref", "--format=%(refname)"))
+            self.assertNotIn("T002-answer", sh(remote, "for-each-ref", "--format=%(refname)"))
+            sh(remote, "update-ref", "refs/heads/main", base)  # the project's branch accepts the landed work
+            h.track_upstream(now=1000)
+            h.push()
+            self.assertFalse(h.mirror_error)
+            for prefix in ("refs/heads/ham/tasks/", "refs/heads/ham/try/"):
+                public = sh(remote, "for-each-ref", "--format=%(refname)", prefix).split()
+                self.assertEqual(public, sorted(prefix + name for name in names[2:]))
+            for name in names:
+                for prefix in ("refs/ham/kept/", "refs/heads/ham/try/"):
+                    self.assertEqual(sh(ws.root, "rev-parse", prefix + name), base)
+            h.pushed = None
+            h.push()
+            self.assertFalse(h.mirror_error)
+            self.assertNotIn("T001.1", sh(remote, "for-each-ref", "--format=%(refname)"))
+
     def test_completed_task_branches_retire_only_after_their_landing_reaches_upstream(self):
         with tempfile.TemporaryDirectory() as tmp:
             ws, remote = project(Path(tmp), rounds=1)

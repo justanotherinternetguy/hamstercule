@@ -184,7 +184,10 @@ need no GitHub account: the hub publishes for all of them.
   the key's own. The workspace (every report, answer, note and the board itself) is on `ham/state`, and everything
   that landed is on `ham/main`. Once a completed board task's recorded landing commit is in the project's
   upstream branch, the hub removes its public task branches on its next mirror push. The original submissions
-  stay on the hub under `refs/ham/kept/`. Open tasks, rounds and answers without a landing commit stay public.
+  stay on the hub under `refs/ham/kept/`. Completed answer tasks (research, intake, triage, scout and steer)
+  retire without a code merge: their results are on `ham/state`. Failed-attempt branches under `ham/try/`
+  retire from the mirror at the same time as their task branches, keeping the local refs. Open tasks, rounds,
+  unknown tasks and code tasks without a landing commit stay public.
 - **A standing pull request** from `ham/main` into the project's branch, opened with `gh` and following `ham/main`
   by itself: you review and merge the agents' work on GitHub. `ham/main` starts on top of the project's own
   history, so it merges.

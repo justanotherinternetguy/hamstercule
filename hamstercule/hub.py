@@ -1727,6 +1727,8 @@ class Hub:
             specs = [f"{STATE}:{STATE}" if s == f"+{STATE}:{STATE}" else s for s in specs]
             try:
                 self.mirror_tasks()
+                specs = ["+refs/ham/mirror-tries/*:refs/heads/ham/try/*"
+                         if s == "+refs/heads/ham/try/*:refs/heads/ham/try/*" else s for s in specs]
                 git(self.root, "push", "-q", "--atomic", "--prune", f"--force-with-lease={STATE}:{seen}", mirror,
                     *specs, "+refs/ham/mirror-tasks/*:refs/heads/ham/tasks/*", env={"GIT_TERMINAL_PROMPT": "0"},
                     timeout=NET)
@@ -1745,26 +1747,34 @@ class Hub:
     def mirror_tasks(self):
         """Keep submissions locally, but retire a board task's public branches once its landing is upstream.
         Submission commits include reports and are rewritten when they land, so ancestry of the submission
-        itself cannot prove completion. Open tasks and rounds keep their branches."""
+        itself cannot prove completion. Completed answers live on ham/state and need no code merge.
+        Open tasks, unknown tasks and rounds keep their branches, as do code tasks not yet upstream."""
         upstream = rev(self.root, "refs/ham/upstream")
         with self.ws.lock():
             items = board.load(self.ws)["items"]
-        retired = {tid for tid, item in items.items()
-                   if upstream and item.get("state") == "completed" and item.get("landed")
-                   and git_rc(self.root, "merge-base", "--is-ancestor", item["landed"], upstream)[0] == 0}
-        prefix = "refs/ham/mirror-tasks/"
-        wanted = {}
-        for line in git(self.root, "for-each-ref", "--format=%(refname) %(objectname)", "refs/ham/kept/").splitlines():
-            ref, sha = line.split()
-            name = ref.removeprefix("refs/ham/kept/")
-            match = re.match(r"^(T[0-9]+)(?:[-.]|$)", name)
-            if not match or match[1] not in retired:
-                wanted[prefix + name] = sha
-        for ref in git(self.root, "for-each-ref", "--format=%(refname)", prefix).splitlines():
-            if ref not in wanted:
-                git(self.root, "update-ref", "-d", ref)
-        for ref, sha in wanted.items():
-            git(self.root, "update-ref", ref, sha)
+            retired = set()
+            for tid, item in items.items():
+                if item.get("state") != "completed":
+                    continue
+                if item.get("landed"):
+                    if upstream and git_rc(self.root, "merge-base", "--is-ancestor", item["landed"], upstream)[0] == 0:
+                        retired.add(tid)
+                elif (board.descriptor(self.ws, tid) or {}).get("kind") in board.KINDS.keys() - {"do"}:
+                    retired.add(tid)
+        for source, prefix in (("refs/ham/kept/", "refs/ham/mirror-tasks/"),
+                               ("refs/heads/ham/try/", "refs/ham/mirror-tries/")):
+            wanted = {}
+            for line in git(self.root, "for-each-ref", "--format=%(refname) %(objectname)", source).splitlines():
+                ref, sha = line.split()
+                name = ref.removeprefix(source)
+                match = re.match(r"^(T[0-9]+)(?:[-.]|$)", name)
+                if not match or match[1] not in retired:
+                    wanted[prefix + name] = sha
+            for ref in git(self.root, "for-each-ref", "--format=%(refname)", prefix).splitlines():
+                if ref not in wanted:
+                    git(self.root, "update-ref", "-d", ref)
+            for ref, sha in wanted.items():
+                git(self.root, "update-ref", ref, sha)
 
     def pull_request(self, team):
         """One pull request on GitHub from ham/main into the project's branch, open for as long as the run is: it
