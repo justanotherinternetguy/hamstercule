@@ -147,11 +147,21 @@
    "bounces": 0
   },
   "T012": {
-   "state": "open",
+   "state": "completed",
    "attempt": 1,
    "why": [],
    "reviews": [],
-   "approved": "e064ae638677c532"
+   "approved": "e064ae638677c532",
+   "sub": "9f5c7f3cb4b913dca2a91942db6c451bc8b4845c",
+   "base": "e37dc677a564b22a2e4e4460cdf732a8cc1c3e94",
+   "by": "codex-laptop-7104f128",
+   "outside": [
+    "compute-out/Jf63de1400ddb/probe.log"
+   ],
+   "cand": "f7a07917c5ce443e877b3054bd8c5950ae8a5a51",
+   "main_at": "e37dc677a564b22a2e4e4460cdf732a8cc1c3e94",
+   "landed": "f7a07917c5ce443e877b3054bd8c5950ae8a5a51",
+   "done": 1796128786
   },
   "T013": {
    "state": "open",
@@ -223,39 +233,6 @@
    "code": true,
    "minutes": 45,
    "lessons": [],
-   "self_check": false
-  },
-  "T012.do": {
-   "state": "leased",
-   "attempt": 1,
-   "try": 1,
-   "for": 1,
-   "item": "T012",
-   "node": "codex-laptop-7104f128",
-   "lease": "8e3ba3e8",
-   "until": 1796133975,
-   "expiries": 0,
-   "base": "e37dc677a564b22a2e4e4460cdf732a8cc1c3e94",
-   "sub": null,
-   "opened": 1796128502,
-   "errors": [],
-   "last_node": null,
-   "role": "worker",
-   "cap": "build",
-   "judges": [],
-   "files": [
-    ".hamstercule/board/T012/report.md",
-    ".hamstercule/board/T012/lessons.json"
-   ],
-   "prefixes": [
-    ".hamstercule/board/T012/files/"
-   ],
-   "code": true,
-   "minutes": 45,
-   "lessons": [
-    "K010",
-    "K011"
-   ],
    "self_check": false
   },
   "T015.do": {

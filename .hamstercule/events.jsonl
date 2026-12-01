@@ -200,3 +200,7 @@
 {"t": 1796128755, "event": "task_open", "task": "T013.do", "cap": "build"}
 {"t": 1796128755, "event": "leased", "task": "T013.do", "node": "claude-laptop-3dcff640"}
 {"t": 1796128775, "event": "agent_activity", "task": "T012.do", "node": "codex-laptop-7104f128", "calls": 1, "recent": ["shell: /bedrock/cross/bin/zsh -lc \"cp compute-out/Jf63de1400ddb/probe.log .hamstercule/board/T012/f…"]}
+{"t": 1796128785, "event": "submitted", "task": "T012.do", "node": "codex-laptop-7104f128", "sha": "9f5c7f3cb4b913dca2a91942db6c451bc8b4845c"}
+{"t": 1796128786, "event": "task_outside_scope", "task": "T012", "files": ["compute-out/Jf63de1400ddb/probe.log"]}
+{"t": 1796128786, "event": "task_completed", "task": "T012", "by": "codex-laptop-7104f128", "commit": "f7a07917c5ce443e877b3054bd8c5950ae8a5a51"}
+{"t": 1796128786, "event": "agent_activity", "task": "T013.do", "node": "claude-laptop-3dcff640", "calls": 6, "recent": ["Bash: cat .hamstercule/problem.md | head -80 && ls && ls deploy hamstercule tests && wc -l hamsterc…", "Bash: ls .hamstercule/board/T013 2>/dev/null; cat .hamstercule/board/T013/* 2>/dev/null | head -100", "Bash: cat hamstercule/executor.py deploy/proxmox-cluster-setup.sh", "Bash: cat hamstercule/compute.py", "Bash: grep -n \"compute\" hamstercule/cli.py | head -60; grep -rn \"submit(\\|tar_files\\|\\\"tar\\\"\" hamst…", "Bash: sed -n 100,200p hamstercule/cli.py; sed -n 1255,1340p hamstercule/node.py; sed -n 1800,1840p …"]}
