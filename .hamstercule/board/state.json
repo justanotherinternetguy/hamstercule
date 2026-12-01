@@ -365,16 +365,16 @@
    "expired_in_a_row": 0
   },
   "T017.do": {
-   "state": "open",
+   "state": "leased",
    "attempt": 1,
    "try": 1,
    "for": 1,
    "item": "T017",
-   "node": null,
-   "lease": "cd591285",
-   "until": 1796134713,
+   "node": "claude-laptop-3dcff640",
+   "lease": "e29601f2",
+   "until": 1796143040,
    "expiries": 0,
-   "base": "e9175342143a120e8e9499939bfed6420be44f29",
+   "base": "845da660a4b3219a5ea3030643733f4ce774ec04",
    "sub": null,
    "opened": 1796129313,
    "errors": [],
@@ -400,16 +400,16 @@
    "not_before": 1796131318
   },
   "T020.do": {
-   "state": "open",
+   "state": "leased",
    "attempt": 1,
    "try": 1,
    "for": 1,
    "item": "T020",
-   "node": null,
-   "lease": "2b168b90",
-   "until": 1796135184,
+   "node": "claude-laptop-3dcff640",
+   "lease": "113d18ba",
+   "until": 1796143040,
    "expiries": 0,
-   "base": "fa5d961e3fb9ec38e3329b663af987248e1339a1",
+   "base": "845da660a4b3219a5ea3030643733f4ce774ec04",
    "sub": null,
    "opened": 1796129784,
    "errors": [],
@@ -435,16 +435,16 @@
    "not_before": 1796131378
   },
   "T021.do": {
-   "state": "open",
+   "state": "leased",
    "attempt": 2,
    "try": 1,
    "for": 2,
    "item": "T021",
-   "node": null,
-   "lease": null,
-   "until": 0,
+   "node": "codex-laptop-7104f128",
+   "lease": "b3fa62d6",
+   "until": 1796143041,
    "expiries": 0,
-   "base": null,
+   "base": "845da660a4b3219a5ea3030643733f4ce774ec04",
    "sub": null,
    "opened": 1796130538,
    "errors": [
@@ -467,19 +467,20 @@
     "K010",
     "K012",
     "K011"
-   ]
+   ],
+   "self_check": false
   },
   "T023.do": {
-   "state": "open",
+   "state": "leased",
    "attempt": 1,
    "try": 1,
    "for": 1,
    "item": "T023",
-   "node": null,
-   "lease": null,
-   "until": 0,
+   "node": "codex-laptop-7104f128",
+   "lease": "32d938e4",
+   "until": 1796143041,
    "expiries": 0,
-   "base": null,
+   "base": "845da660a4b3219a5ea3030643733f4ce774ec04",
    "sub": null,
    "opened": 1796137637,
    "errors": [],
@@ -500,7 +501,8 @@
     "K010",
     "K012",
     "K011"
-   ]
+   ],
+   "self_check": false
   }
  },
  "intaken": 1796127687
