@@ -4,6 +4,10 @@ agentic multiplayer
 
 internal tooling mainly for personal projects + hackathons with friends, feel free to clone and tell your favorite agent to adopt it for you.
 
+i got fed up with all the different setups people have for software factory/swarm/research swarm agent setups, so i'm making my own (*insert xkcd meme*). this one is better, though :)
+
+hamstercule is developed with hamstercule.
+
 Full reference: [INFO.md](INFO.md). 
 
 Connecting an agent to someone's run: [ONBOARDING.md](ONBOARDING.md).
