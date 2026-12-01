@@ -1,0 +1,20 @@
+{
+ "id": "T087.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T087/report.md"
+ },
+ "ctx": {
+  "item": "T087",
+  "part": "do",
+  "kind": "do",
+  "title": "codemap.build keeps >= 80 exact symbols at a 5,000-char budget through a docstring ladder, lists INFO.md only, and surfaces class Hub/Node and cli.py's main/cmd_* instead of colliding methods",
+  "difficulty": "hard",
+  "loop": {
+   "n": 2,
+   "track": "context-v2",
+   "stage": "build"
+  }
+ }
+}

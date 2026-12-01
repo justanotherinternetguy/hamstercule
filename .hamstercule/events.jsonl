@@ -1627,3 +1627,13 @@
 {"t": 1796151249, "event": "lesson", "id": "K081", "what": "lesson", "title": "Count null first edits only over runs that changed project files", "summary": "When a target counts runs with no first edit, first remove the runs that never edited the project (answers, plans, reports under .hamstercule/).", "node": "claude-laptop-3dcff640"}
 {"t": 1796151310, "event": "agent_activity", "task": "T086.do", "node": "claude-laptop-3dcff640", "calls": 2, "recent": ["Bash: grep -n \"^def \\|^[A-Z_]* = \" .hamstercule/board/T072/files/proto_eval.py | head -30; grep -n …", "Bash: sed -n 125,142p tests/test_seed.py; grep -n \"def team\\|def __init__\" tests/test_board.py | he…"]}
 {"t": 1796151311, "event": "agent_activity", "task": "T082.do", "node": "claude-laptop-3dcff640", "calls": 18, "recent": ["Bash: grep -n \"def handle\\b\\|def handle(\" -A60 hamstercule/hub.py | head -90; grep -n \"def event\" -…", "Bash: grep -rn \"follow\\b\\|\\.follow =\\|compute/code\\|SimpleNamespace(offer\" tests/*.py | head -20; g…", "Bash: sed -n 1,90p tests/test_http.py; grep -n \"^def \\|^class \" tests/test_team.py | head -60", "Bash: sed -n 33,118p tests/test_team.py; grep -n \"def send\\|def env\\|\\\"proto\\\"\" hamstercule/node.py…", "Bash: sed -n 385,440p hamstercule/node.py; grep -n \"status_json\\|/v1/status\\|def cmd_status\" hamste…", "Bash: sed -n 600,720p hamstercule/cli.py; sed -n 1045,1070p hamstercule/cli.py"]}
+{"t": 1796151347, "event": "submitted", "task": "T086.do", "node": "claude-laptop-3dcff640", "sha": "31c36b9f2599a3616fd5835a1c163c44ad81cb50"}
+{"t": 1796151347, "event": "task_completed", "task": "T086", "by": "claude-laptop-3dcff640"}
+{"t": 1796151347, "event": "task_posted", "task": "T087", "by": "hub", "approved": true}
+{"t": 1796151347, "event": "task_posted", "task": "T088", "by": "hub", "approved": true}
+{"t": 1796151347, "event": "task_posted", "task": "T089", "by": "hub", "approved": true}
+{"t": 1796151347, "event": "task_open", "task": "T087.do", "cap": "build"}
+{"t": 1796151347, "event": "task_open", "task": "T088.do", "cap": "build"}
+{"t": 1796151348, "event": "task_open", "task": "T089.do", "cap": "build"}
+{"t": 1796151348, "event": "leased", "task": "T087.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796151348, "event": "leased", "task": "T088.do", "node": "claude-laptop-3dcff640"}
