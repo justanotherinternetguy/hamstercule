@@ -753,3 +753,6 @@
 {"t": 1796140923, "event": "agent_activity", "task": "T036.do", "node": "claude-laptop-3dcff640", "calls": 2, "recent": ["Bash: sed -i 's/\"brainstorm\": \"Propose at most 2 tracks\"/\"brainstorm\": \"tracks, each a distinct dir…", "Bash: cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T036.do/compute-out/Jd694f44c…"]}
 {"t": 1796140934, "event": "progress", "node": "codex-laptop-7104f128", "owner": "justanotherinternetguy@github", "task": "T044.do", "role": "worker", "title": "make sure all worker agents are always busy as possible", "text": "Found surplus tasks unnecessarily held for idle nodes; changed allocation to reserve their share and fill remaining slots. Cluster regression checks queued.", "milestone": true}
 {"t": 1796140944, "event": "joined", "node": "CrippledJevil-8d23b86b", "owner": "drewshulman63@gmail.com", "uuid": "8d23b86b-e7a9-4e5c-bef3-7886ac09d4a5", "verified": true}
+{"t": 1796140956, "event": "submitted", "task": "T036.do", "node": "claude-laptop-3dcff640", "sha": "c00efbf7bb427114ce1fcb0499c13199a9ff5e4c"}
+{"t": 1796140956, "event": "task_outside_scope", "task": "T036", "files": ["tests/test_board_more.py"]}
+{"t": 1796140957, "event": "compute_job", "job": "J0c1841cf7149", "by": "hub", "gpu": false, "heavy": true, "task": null}
