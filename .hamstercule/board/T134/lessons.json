@@ -1,0 +1,8 @@
+[{"title": "BM25.scores is not bit-stable across PYTHONHASHSEED",
+  "sentence": "Round BM25 scores (e.g. round(h, 9)) before ranking or summing them in any offline candidate that must be deterministic.",
+  "content": "seed.BM25.scores sums per-term contributions in set(query) order, so the last bits of a score follow the hash seed; exact ties stay ties but near ties can flip between processes. T134's simtask selector rounds hs; rank() itself was left as is.",
+  "pitfall": true},
+ {"title": "simtask selector is net negative on the eval slice at 4500 B",
+  "sentence": "Do not promote seed replay --select simtask to the live pack on T126's development gain alone.",
+  "content": "T134 on f0b6199 history, --pack 4500 --after 85058f3: all 182 vs 174 of 1200 hunks (+8/-4 tasks, +6 from T012), eval 40 vs 44 of 215 (+3/-2; T103 6->1).",
+  "pitfall": false}]

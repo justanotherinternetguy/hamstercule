@@ -1,0 +1,198 @@
+{
+ "n": 71,
+ "fused": {
+  "R@5": 0.779,
+  "hit@5": 0.986,
+  "P@5": 0.448,
+  "MRR": 0.854
+ },
+ "named": {
+  "R@5": 0.626,
+  "hit@5": 0.817,
+  "P@5": 0.346,
+  "MRR": 0.725
+ },
+ "max_text_bytes": 1485,
+ "after": "85058f3f462bbd656ec8aea9e561eab66c604bf6",
+ "eval_ids": [
+  "T107",
+  "T115",
+  "T110",
+  "T111",
+  "T116",
+  "T106",
+  "T102",
+  "T093",
+  "T103",
+  "T108",
+  "T119",
+  "T133"
+ ],
+ "eval": {
+  "n": 12,
+  "fused": {
+   "R@5": 0.799,
+   "hit@5": 1.0,
+   "P@5": 0.533,
+   "MRR": 0.944
+  },
+  "named": {
+   "R@5": 0.703,
+   "hit@5": 0.917,
+   "P@5": 0.467,
+   "MRR": 0.917
+  }
+ },
+ "pack": {
+  "budget": 4500,
+  "all": {
+   "n": 71,
+   "hunks": 1200,
+   "hunks_covered": 174,
+   "pooled_hunk_coverage": 0.145,
+   "mean_pack_bytes": 4472.6,
+   "max_pack_bytes": 4500,
+   "func_hit_at_1": 34,
+   "func_hit_at_1_rate": 0.479,
+   "func_hit_at_3": 49,
+   "func_hit_at_3_rate": 0.69
+  },
+  "held_out": {
+   "n": 32,
+   "hunks": 614,
+   "hunks_covered": 123,
+   "pooled_hunk_coverage": 0.2,
+   "mean_pack_bytes": 4471.8,
+   "max_pack_bytes": 4500,
+   "func_hit_at_1": 17,
+   "func_hit_at_1_rate": 0.531,
+   "func_hit_at_3": 25,
+   "func_hit_at_3_rate": 0.781
+  },
+  "post_t089": {
+   "n": 19,
+   "hunks": 359,
+   "hunks_covered": 58,
+   "pooled_hunk_coverage": 0.162,
+   "mean_pack_bytes": 4475.6,
+   "max_pack_bytes": 4500,
+   "func_hit_at_1": 9,
+   "func_hit_at_1_rate": 0.474,
+   "func_hit_at_3": 13,
+   "func_hit_at_3_rate": 0.684
+  },
+  "eval": {
+   "n": 12,
+   "hunks": 215,
+   "hunks_covered": 44,
+   "pooled_hunk_coverage": 0.205,
+   "mean_pack_bytes": 4473.1,
+   "max_pack_bytes": 4497,
+   "func_hit_at_1": 5,
+   "func_hit_at_1_rate": 0.417,
+   "func_hit_at_3": 7,
+   "func_hit_at_3_rate": 0.583
+  },
+  "select": "simtask",
+  "cand": {
+   "all": {
+    "n": 71,
+    "hunks": 1200,
+    "hunks_covered": 182,
+    "pooled_hunk_coverage": 0.152,
+    "mean_pack_bytes": 4472.3,
+    "max_pack_bytes": 4500,
+    "func_hit_at_1": 36,
+    "func_hit_at_1_rate": 0.507,
+    "func_hit_at_3": 49,
+    "func_hit_at_3_rate": 0.69
+   },
+   "held_out": {
+    "n": 32,
+    "hunks": 614,
+    "hunks_covered": 124,
+    "pooled_hunk_coverage": 0.202,
+    "mean_pack_bytes": 4470.8,
+    "max_pack_bytes": 4500,
+    "func_hit_at_1": 18,
+    "func_hit_at_1_rate": 0.562,
+    "func_hit_at_3": 24,
+    "func_hit_at_3_rate": 0.75
+   },
+   "post_t089": {
+    "n": 19,
+    "hunks": 359,
+    "hunks_covered": 59,
+    "pooled_hunk_coverage": 0.164,
+    "mean_pack_bytes": 4469.1,
+    "max_pack_bytes": 4500,
+    "func_hit_at_1": 10,
+    "func_hit_at_1_rate": 0.526,
+    "func_hit_at_3": 12,
+    "func_hit_at_3_rate": 0.632
+   },
+   "eval": {
+    "n": 12,
+    "hunks": 215,
+    "hunks_covered": 40,
+    "pooled_hunk_coverage": 0.186,
+    "mean_pack_bytes": 4466.8,
+    "max_pack_bytes": 4487,
+    "func_hit_at_1": 6,
+    "func_hit_at_1_rate": 0.5,
+    "func_hit_at_3": 7,
+    "func_hit_at_3_rate": 0.583
+   }
+  },
+  "paired": {
+   "all": {
+    "n": 71,
+    "up": 8,
+    "down": 4,
+    "net_hunks": 8,
+    "largest_gain_task": "T012",
+    "net_without_largest_gain": 2,
+    "largest_task": "T119",
+    "net_without_largest_task": 8,
+    "base_pooled_without_largest_task": 0.154,
+    "cand_pooled_without_largest_task": 0.161
+   },
+   "held_out": {
+    "n": 32,
+    "up": 4,
+    "down": 2,
+    "net_hunks": 1,
+    "largest_gain_task": "T092",
+    "net_without_largest_gain": -4,
+    "largest_task": "T119",
+    "net_without_largest_task": 1,
+    "base_pooled_without_largest_task": 0.226,
+    "cand_pooled_without_largest_task": 0.228
+   },
+   "post_t089": {
+    "n": 19,
+    "up": 4,
+    "down": 2,
+    "net_hunks": 1,
+    "largest_gain_task": "T092",
+    "net_without_largest_gain": -4,
+    "largest_task": "T119",
+    "net_without_largest_task": 1,
+    "base_pooled_without_largest_task": 0.2,
+    "cand_pooled_without_largest_task": 0.204
+   },
+   "eval": {
+    "n": 12,
+    "up": 3,
+    "down": 2,
+    "net_hunks": -4,
+    "largest_gain_task": "T115",
+    "net_without_largest_gain": -5,
+    "largest_task": "T119",
+    "net_without_largest_task": -4,
+    "base_pooled_without_largest_task": 0.305,
+    "cand_pooled_without_largest_task": 0.277
+   }
+  }
+ }
+}
