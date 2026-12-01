@@ -1,0 +1,31 @@
+{
+ "id": "K083",
+ "kind": "lesson",
+ "title": "A seed test must make the old fusion fail",
+ "summary": "Run new seed.rank tests against the previous seed.py too (copy it into files/) and confirm they fail there.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T088.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796151523,
+ "status": "open",
+ "chars": 362,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T088.do",
+  "commit": "37ff5cd4417dcc4fc3121831b112c55d5ece6b73"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}
