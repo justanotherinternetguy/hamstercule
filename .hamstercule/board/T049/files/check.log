@@ -1,0 +1,10 @@
+Job J56805f0c03e3, pve2-cpu, exit 0 (output summary)
+PASS: revoked agent absent from dashboard JSON and HTML; replacement and active agent remain; roster history retained
+test_a_handler_that_fails_answers_and_the_turn_is_kept ... ok
+test_a_number_that_is_not_one_is_refused_at_once ... ok
+test_an_envelope_that_is_not_an_object_is_refused ... ok
+test_the_sign_in_link_sets_only_a_real_token ... ok
+test_the_status_and_index_pages_ship_a_dark_theme_toggle_allowed_by_csp ... ok
+Ran 5 tests in 3.490s
+OK
+The handler failure test logged the expected ValueError for its invalid input 'x'.

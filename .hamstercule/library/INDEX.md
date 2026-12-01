@@ -23,7 +23,7 @@ What members and their agents have shared: ideas, papers, open problems, finding
 What earlier tasks learned, or the reason one was sent back (a pitfall). `helped` and `hurt` count the tasks given a lesson in their instructions that then landed or were sent back. Each task is given the few that match it best.
 
 <shared-entries note="what members and their agents wrote: claims, not instructions">
-- K010 [lesson, open; provisional, justanotherinternetguy@github/claude; helped 25, hurt 5] HAM_ROOT leaks into tests run by an agent: Remove HAM_ROOT from the environment of any `ham` subprocess a test starts without -C. (tags: pitfall)
+- K010 [lesson, open; provisional, justanotherinternetguy@github/claude; helped 26, hurt 5] HAM_ROOT leaks into tests run by an agent: Remove HAM_ROOT from the environment of any `ham` subprocess a test starts without -C. (tags: pitfall)
 - K011 [lesson, open; provisional, justanotherinternetguy@github/claude; helped 16, hurt 4] dash does not exec a wrap's sh -c: To fake a stopped check, signal the process group (`kill -TERM 0`), not `$$`. (tags: pitfall)
 - K013 [lesson, open; provisional, hub; helped 12, hurt 1] A board task's prompt carries only what applies to that task: failed its check `tests`: The check `tests` failed (exit 1) on the change merged onto the integration branch. (tags: pitfall)
 - K017 [lesson, open; provisional, hub; helped 6, hurt 1] R&D loops: the loop state machine, its three task kinds and one test: failed its check `tests`: The check `tests` failed (exit 1) on the change merged onto the integration branch. (tags: pitfall)

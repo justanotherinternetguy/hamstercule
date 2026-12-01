@@ -976,3 +976,5 @@
 {"t": 1796144708, "event": "compute_job", "job": "J56805f0c03e3", "by": "codex-laptop-7104f128", "gpu": false, "heavy": false, "task": "T049.do"}
 {"t": 1796144720, "event": "compute_done", "job": "J56805f0c03e3", "executor": "pve2-cpu", "exit": 0}
 {"t": 1796144741, "event": "agent_activity", "task": "T048.do", "node": "agy-laptop-d7271a4f", "calls": 12, "recent": ["read_file", "read_file", "read_file", "read_file", "read_file", "read_file"]}
+{"t": 1796144746, "event": "submitted", "task": "T049.do", "node": "codex-laptop-7104f128", "sha": "322405e4698bf921bfdcdceeae172f017bd3b59e"}
+{"t": 1796144746, "event": "task_completed", "task": "T049", "by": "codex-laptop-7104f128", "commit": "6cad19a5a8b8d698872cace284be976a4db5059c"}

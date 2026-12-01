@@ -773,11 +773,18 @@
    "bounces": 1
   },
   "T049": {
-   "state": "open",
+   "state": "completed",
    "attempt": 1,
    "why": [],
    "reviews": [],
-   "approved": "01966fd117987147"
+   "approved": "01966fd117987147",
+   "sub": "322405e4698bf921bfdcdceeae172f017bd3b59e",
+   "base": "691dbef8955cefa727ed773b8c12a9c262e8f994",
+   "by": "codex-laptop-7104f128",
+   "cand": "6cad19a5a8b8d698872cace284be976a4db5059c",
+   "main_at": "691dbef8955cefa727ed773b8c12a9c262e8f994",
+   "landed": "6cad19a5a8b8d698872cace284be976a4db5059c",
+   "done": 1796144746
   }
  },
  "blocked": "",
@@ -815,38 +822,6 @@
     "K010",
     "K018",
     "K011"
-   ],
-   "self_check": false
-  },
-  "T049.do": {
-   "state": "leased",
-   "attempt": 1,
-   "try": 1,
-   "for": 1,
-   "item": "T049",
-   "node": "codex-laptop-7104f128",
-   "lease": "9fda386d",
-   "until": 1796150021,
-   "expiries": 0,
-   "base": "691dbef8955cefa727ed773b8c12a9c262e8f994",
-   "sub": null,
-   "opened": 1796144621,
-   "errors": [],
-   "last_node": null,
-   "role": "worker",
-   "cap": "build",
-   "judges": [],
-   "files": [
-    ".hamstercule/board/T049/report.md",
-    ".hamstercule/board/T049/lessons.json"
-   ],
-   "prefixes": [
-    ".hamstercule/board/T049/files/"
-   ],
-   "code": true,
-   "minutes": 45,
-   "lessons": [
-    "K010"
    ],
    "self_check": false
   }
