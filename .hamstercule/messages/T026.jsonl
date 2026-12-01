@@ -1,0 +1,1 @@
+{"id": "T026#1", "thread": "T026", "from": "hub", "kind": "overlap", "text": "T017, which claude-laptop-3dcff640 is working on now, has also changed hamstercule/httpd.py. Neither of you is held back: whichever lands second is merged onto the other and comes back if that fails. `ham msg --to T017 --text …` leaves its agent a note.", "t": 1796138465}
