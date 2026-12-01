@@ -2930,3 +2930,4 @@
 {"t": 1796167918, "event": "node_stale", "node": "codex-laptop-7104f128", "commit": "53779a28363b79c9d10f4e3a26b9e7f0f3dce9a6", "offer": "58b005ddc639bea1d8f48d1e32258036b173b306", "why": "running 53779a2836, hub runs 58b005ddc6"}
 {"t": 1796167918, "event": "node_stale", "node": "Pommedeterre08314-dc730941", "commit": null, "offer": "58b005ddc639bea1d8f48d1e32258036b173b306", "why": "no code commit reported (pre-update node)"}
 {"t": 1796167918, "event": "node_stale", "node": "CrippledJevil-59c78958", "commit": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf", "offer": "58b005ddc639bea1d8f48d1e32258036b173b306", "why": "running 1667ea0ab5, hub runs 58b005ddc6"}
+{"t": 1796167927, "event": "compute_job", "job": "Jcbf934770268", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T138.do"}
