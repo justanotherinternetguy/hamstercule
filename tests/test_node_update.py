@@ -792,6 +792,44 @@ class StaleNodeGating(unittest.TestCase):
         self.assertEqual(r["leases"], [])
         self.assertEqual(len(self.want("alice", self.UP)["leases"]), 1)
 
+    def test_e_a_dirty_node_on_the_offer_is_stale_and_waits_for_a_clean_one(self):
+        dirty_at = {"commit": self.OFFER, "failed": None, "unmovable": "/x has uncommitted changes (hamstercule/gitio.py)"}
+        self.t.add("carol")
+        self.send("ping", {"code": self.UP}, "alice")
+        self.send("ping", {"code": self.UP}, "bob")
+        self.open_task("add mul")
+        self.assertEqual(self.want("carol", dirty_at)["leases"], [])     # 53bc0b3 nodes send no `dirty`
+        self.assertEqual(len(self.want("alice", self.UP)["leases"]), 1)
+        self.open_task("add div")
+        self.assertEqual(self.want("carol", {**self.UP, "dirty": True})["leases"], [])
+        self.assertEqual(len(self.want("bob", self.UP)["leases"]), 1)
+        code = self.json.loads(self.call("/v1/status")[1])["members"]["carol"]["code"]
+        self.assertEqual((code["stale"], code["dirty"], code["stale_why"]),
+                         (True, True, f"uncommitted changes on {self.OFFER[:10]}"))
+        self.t.clock += 200                             # no clean idle node online: carol works, never refused
+        self.open_task("add sub")
+        self.assertEqual(len(self.want("carol", dirty_at)["leases"]), 1)
+        got = [e for e in self.t.events("node_stale") if e.get("node") == "carol" and e.get("commit") == self.OFFER]
+        self.assertEqual([(e["offer"], e["why"]) for e in got], [(self.OFFER, f"uncommitted changes on {self.OFFER[:10]}")])
+
+    def test_f_a_clean_joined_project_clone_on_the_offer_is_not_stale(self):
+        self.send("ping", {"code": {"commit": self.OFFER, "failed": None, "dirty": False,
+                                    "unmovable": "/x is the joined project clone itself"}}, "bob")
+        code = self.json.loads(self.call("/v1/status")[1])["members"]["bob"]["code"]
+        self.assertEqual((code["stale"], code["dirty"]), (False, False))
+
+    def test_g_keep_reports_dirty_only_for_uncommitted_tracked_changes(self):
+        d = tmpdir(self)
+        proj, land = hamstercule_project(d)
+        land("X = 1\n")
+        (proj / "untracked.txt").write_text("x\n")
+        self.assertFalse(selfupdate.Keep(d / "w", proj, out=QUIET).report()["dirty"])
+        joined = selfupdate.Keep(d / "w", proj, out=QUIET, proj=proj).report()
+        self.assertEqual((joined["dirty"], "joined project clone" in joined["unmovable"]), (False, True))
+        (proj / "hamstercule" / "hub.py").write_text("X = 2\n")
+        got = selfupdate.Keep(d / "w", proj, out=QUIET).report()
+        self.assertEqual((got["dirty"], "uncommitted changes" in got["unmovable"]), (True, True))
+
     def test_d_require_code_resolves_a_short_sha_and_refuses_an_unknown_one(self):
         full = sh(self.t.ws.root, "rev-parse", "HEAD")
         self.assertEqual(self.require(), (0, "no code floor: a node on any code takes new work (a clean node behind "

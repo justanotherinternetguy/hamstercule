@@ -172,6 +172,13 @@ def hardware(x) -> dict:
     return {"cpus": int(num(x.get("cpus")) or 0), "gpus": gpus}
 
 
+def _is_dirty(rec) -> bool:
+    """Does a node's code record say it runs uncommitted edits? `dirty` from a node that reports it; else the
+    text of `unmovable` (older nodes and records), which a clean joined-project clone never matches."""
+    unmovable = rec.get("unmovable")
+    return rec.get("dirty") is True or (isinstance(unmovable, str) and "uncommitted changes" in unmovable)
+
+
 def register_check(ws, name, cmd) -> bool:
     """Add one check to [board.checks] in config.toml, and to its frozen fingerprint: config.toml is a protected
     file, and this is the hub's own change to it. Not when the protected files differ already (that stays for a
@@ -1102,8 +1109,9 @@ class Hub:
                 wrote = ({family(turn.tasks[j].get("node")) for j in rec.get("judges", []) if j in turn.tasks}
                          | {rec.get("avoid_family")}) - {None}
                 better = [lambda n: self.owner(turn.team, n) != mine] if group in twins else []
-                # A node on stale code (dirty, failed to update, or from before code reports) leaves a task, for a
-                # moment, to an idle node on the hub's code that could take it. With none around it takes it.
+                # A node on stale code (behind the hub, dirty even on the hub's own commit, failed to update, or
+                # from before code reports) leaves a task for spread_seconds to an idle, clean node on the hub's
+                # code that could take it. With no such node around it takes the task itself.
                 if lagging:
                     around = self.seen() if around is None else around
                     busy = {r["node"] for r in turn.tasks.values() if r["state"] == "leased"}
@@ -1515,7 +1523,7 @@ class Hub:
         # Only a node that follows the hub's code (selfupdate.Keep.report says whether it can move: `unmovable`)
         # is told to update; one that never moves (`ham work`, `ham agent` with self-update off) would wait forever.
         if (offer and isinstance(code, dict) and "unmovable" in code and rec.get("commit") and not rec.get("unmovable")
-                and failed.get("commit") != offer and self.node_stale(node, now=now)[0]):
+                and not _is_dirty(rec) and failed.get("commit") != offer and self.node_stale(node, now=now)[0]):
             return f"updating to the hub's code {offer[:10]}"
         floor = self.code_floor()
         if floor and not (rec.get("commit") and self.ahead_of(floor, rec["commit"])):
@@ -1554,10 +1562,10 @@ class Hub:
         else:
             failed = None
         unmovable = code.get("unmovable")
-        rec = {"commit": sha(code.get("commit")), "draining": draining is True,
-               "unmovable": unmovable[:300] if isinstance(unmovable, str) and unmovable else None,
-               "failed": failed, "t": now}
-        key = lambda r: (r.get("commit"), r.get("draining"), r.get("unmovable"), r.get("failed"))
+        unmovable = unmovable[:300] if isinstance(unmovable, str) and unmovable else None
+        rec = {"commit": sha(code.get("commit")), "draining": draining is True, "unmovable": unmovable,
+               "dirty": _is_dirty({"dirty": code.get("dirty"), "unmovable": unmovable}), "failed": failed, "t": now}
+        key = lambda r: (r.get("commit"), r.get("draining"), r.get("unmovable"), r.get("dirty"), r.get("failed"))
         self.node_codes()                           # loaded once
         with self._code_guard:
             old = self._code.get(node)
@@ -1583,13 +1591,16 @@ class Hub:
         want = self.code_offer() or self.code_floor()
         if not want:
             return False, ""
-        commit = (self.node_codes().get(node) or {}).get("commit")
+        rec = self.node_codes().get(node) or {}
+        commit = rec.get("commit")
         if not commit:
             why = "no code commit reported (pre-update node)"
-        elif self.ahead_of(want, commit):
-            return False, ""
-        else:
+        elif not self.ahead_of(want, commit):
             why = f"running {commit[:10]}, hub runs {want[:10]}"
+        elif _is_dirty(rec):                # its own edits on top: what it runs is not the commit it names
+            why = f"uncommitted changes on {commit[:10]}"
+        else:
+            return False, ""
         now = self.clock() if now is None else now
         heard = (self.seen() if seen is None else seen).get(node)
         told = (node, commit, want)
@@ -1604,7 +1615,7 @@ class Hub:
         stale, why = self.node_stale(node, seen, now)
         return {"commit": r.get("commit"), "short": (r.get("commit") or "")[:10] or None,
                 "draining": bool(r.get("draining")), "unmovable": r.get("unmovable"), "failed": r.get("failed"),
-                "stale": stale, "stale_why": why}
+                "dirty": _is_dirty(r), "stale": stale, "stale_why": why}
 
     # ---- submissions -------------------------------------------------------
     def scan(self, base, sha, files, prefixes, code, who, deny=()) -> tuple[list, list]:

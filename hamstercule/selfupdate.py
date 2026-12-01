@@ -85,18 +85,25 @@ def head(d=HERE) -> str | None:
     return rev(d, "HEAD")
 
 
-def unmovable(d=HERE) -> str:
-    """Why the code in `d` cannot be moved to another commit, or ''."""
+def _dirty_status(d=HERE) -> tuple[list[str], str]:
+    """The tracked paths with uncommitted changes in `d`, and why git could not tell ('' when it could)."""
     if head(d) is None:
-        return f"{d} is not a git clone of its own"
+        return [], f"{d} is not a git clone of its own"
     rc, out, err = git_rc(d, "status", "--porcelain", "--untracked-files=no")
     if rc:
-        return f"git status in {d} failed: {err[-200:]}"
-    if out:
-        # git_rc strips its output, so the first line may have lost the leading space of its status columns
-        # (" M path" reads "M path"): take what follows the status word, not a fixed three characters
-        paths = [ln.split(None, 1)[-1] for ln in out.splitlines()[:5]]
-        return f"{d} has uncommitted changes ({', '.join(paths)})"
+        return [], f"git status in {d} failed: {err[-200:]}"
+    # git_rc strips its output, so the first line may have lost the leading space of its status columns
+    # (" M path" reads "M path"): take what follows the status word, not a fixed three characters
+    return [ln.split(None, 1)[-1] for ln in out.splitlines() if ln.strip()], ""
+
+
+def unmovable(d=HERE, status=None) -> str:
+    """Why the code in `d` cannot be moved to another commit, or ''. `status`: what _dirty_status(d) gave."""
+    paths, why = status if status is not None else _dirty_status(d)
+    if why:
+        return why
+    if paths:
+        return f"{d} has uncommitted changes ({', '.join(paths[:5])})"
     return ""
 
 
@@ -598,17 +605,18 @@ class Keep:
             self._commit = head(self.d) or ""
         return self._commit
 
-    def why_unmovable(self) -> str:
-        """Why this process's code cannot be moved, or ''."""
-        why = unmovable(self.d)
+    def why_unmovable(self, status=None) -> str:
+        """Why this process's code cannot be moved, or ''. `status`: what _dirty_status(self.d) gave."""
+        why = unmovable(self.d, status)
         if not why and self.proj is not None and self.d.resolve() == Path(self.proj).resolve():
             why = f"{self.d} is the joined project clone itself"
         return why
 
     def report(self) -> dict:
         failed = read(self.path).get("failed") or {}
+        status = _dirty_status(self.d)              # one git status gives both what follows
         return {"commit": self.commit or None, "failed": failed if shown(failed, self.commit) else None,
-                "unmovable": self.why_unmovable() or None}
+                "unmovable": self.why_unmovable(status) or None, "dirty": bool(status[0])}
 
     def wants(self, want) -> bool:
         """Should this executor move to the commit `want` its hub runs?"""
