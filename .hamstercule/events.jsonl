@@ -2893,3 +2893,5 @@
 {"t": 1796167744, "event": "agent_measure", "task": "T132.do", "node": "claude-laptop-3dcff640", "v": 2, "run": "2e417ac4bf6c", "seq": 5, "program": "claude", "elapsed_ms": 299131, "ended": true, "status": "success", "calls": 27, "child": 0, "failed": 0, "kinds": {"read": 6, "search": 4, "edit": 6, "run": 2, "other": 0, "unknown": 0, "mixed": 9}, "contains": {"read": 11, "search": 9, "edit": 13, "run": 4}, "first_edit_attempt_ms": 93928, "first_edit_ms": 93928, "before_edit": {"calls": 9, "read": 6, "search": 4, "run": 0}}
 {"t": 1796167744, "event": "submitted", "task": "T132.do", "node": "claude-laptop-3dcff640", "sha": "12efb1b8ef4a8fe63c169ab68aec9ebbd0924a0a"}
 {"t": 1796167744, "event": "compute_job", "job": "J627c1a793afd", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796167760, "event": "lease_released", "task": "T137.do", "node": "CrippledJevil-fe6bf337", "why": "it could not be set up on this node: base commit d02b6bfcff412a7212f7249eaf2664f7a491bc1f of T137.do is not on the remote yet; run `ham work next` again"}
+{"t": 1796167760, "event": "leased", "task": "T137.do", "node": "claude-laptop-3dcff640"}
