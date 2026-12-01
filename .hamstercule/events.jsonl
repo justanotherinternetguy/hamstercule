@@ -295,3 +295,5 @@
 {"t": 1796129888, "event": "agent_activity", "task": "T018.do", "node": "codex-laptop-7104f128", "calls": 4, "recent": ["shell: /bedrock/cross/bin/zsh -lc \"/home/thinkies/NewGit/hamstercule-agents/codex/bin/ham progress …", "shell: /bedrock/cross/bin/zsh -lc \"git diff --stat; sed -n '1,80p' hamstercule/gitio.py; /home/thin…", "shell: /bedrock/cross/bin/zsh -lc \"/home/thinkies/NewGit/hamstercule-agents/codex/bin/ham compute r…", "shell: /bedrock/cross/bin/zsh -lc 'git diff --check; git status --short; git diff -- hamstercule/hu…"], "files": ["INFO.md", "README.md", "tests/test_team.py"]}
 {"t": 1796129888, "event": "compute_done", "job": "Jf2b192446fc4", "executor": "pve1-cpu", "exit": 1}
 {"t": 1796129894, "event": "compute_done", "job": "J90b0f4a5acf9", "executor": "pve1-gpu", "exit": 0}
+{"t": 1796129906, "event": "compute_job", "job": "J97bf6c6c00bb", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": true, "task": "T013.do"}
+{"t": 1796129907, "event": "agent_activity", "task": "T017.do", "node": "agy-laptop-d7271a4f", "calls": 1, "recent": ["read_file"]}
