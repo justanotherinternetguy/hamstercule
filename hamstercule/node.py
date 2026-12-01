@@ -689,7 +689,8 @@ class Node:
         wt = self.dir / "wt" / tid
         if rev(self.proj, lease["base"] or "none") is None:
             raise HamError(f"base commit {lease['base']} of {tid} is not on the remote yet; run `ham work next` again")
-        if held and (wt / WS / "state.json").exists() and self.genuine(wt):
+        fresh = not (held and (wt / WS / "state.json").exists() and self.genuine(wt))
+        if not fresh:
             ws = Workspace(wt)
         else:
             ws0 = Workspace(self.dir / "state")
@@ -701,7 +702,7 @@ class Node:
         if task is None:
             raise HamError(f"{tid} is not a current task on the hub any more; release it with `ham work release {tid}`")
         path = ws.p("prompts", f"{tid}.md")
-        if not held or not path.exists():
+        if fresh or not path.exists():         # a new worktree has the hub's copy, with the hub's own paths
             if "item" in rec:                       # the prompt shows the notes so far: later ones are news
                 self.notes(tid)
             elif task.role == "prover":             # the results its slot starts from, and no others
@@ -1082,6 +1083,11 @@ class Node:
 
     def unattended(self, sandbox=False, read=()) -> str | None:
         """Set how this node's headless agents run. Returns a warning when they could not run a command."""
+        try:            # the run's settings as the hub has them now, not as of this node's last new lease: an edit
+            self.sync(wait=15)      # on the hub ([drive] flags) reaches a restarted node, and the tasks it resumes
+            self.materialise(self.dir / "state", clean=True)
+        except HamError:                        # the hub out of reach: what this node has
+            pass
         if sandbox:
             from .render import HERE
             drive.sandbox(self.proj, h=self.harness)    # fails here, with the reason, when bubblewrap is missing
