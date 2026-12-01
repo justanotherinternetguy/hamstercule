@@ -192,11 +192,18 @@
    "made": []
   },
   "T015": {
-   "state": "open",
+   "state": "completed",
    "attempt": 1,
    "why": [],
    "reviews": [],
-   "approved": "ae3750df43c5c331"
+   "approved": "ae3750df43c5c331",
+   "sub": "5f9b37cd03a6d4c81408733f5d9df9c3b399c346",
+   "base": "e37dc677a564b22a2e4e4460cdf732a8cc1c3e94",
+   "by": "agy-laptop-d7271a4f",
+   "cand": "e9175342143a120e8e9499939bfed6420be44f29",
+   "main_at": "71cf9494b65caa37ac9f3dba9025e732d86751f2",
+   "landed": "e9175342143a120e8e9499939bfed6420be44f29",
+   "done": 1796129055
   },
   "T016": {
    "state": "completed",
@@ -212,39 +219,6 @@
  },
  "blocked": "",
  "tasks": {
-  "T015.do": {
-   "state": "leased",
-   "attempt": 1,
-   "try": 1,
-   "for": 1,
-   "item": "T015",
-   "node": "agy-laptop-d7271a4f",
-   "lease": "8e0bdd9a",
-   "until": 1796134067,
-   "expiries": 0,
-   "base": "e37dc677a564b22a2e4e4460cdf732a8cc1c3e94",
-   "sub": null,
-   "opened": 1796128607,
-   "errors": [],
-   "last_node": null,
-   "role": "worker",
-   "cap": "build",
-   "judges": [],
-   "files": [
-    ".hamstercule/board/T015/report.md",
-    ".hamstercule/board/T015/lessons.json"
-   ],
-   "prefixes": [
-    ".hamstercule/board/T015/files/"
-   ],
-   "code": true,
-   "minutes": 45,
-   "lessons": [
-    "K010",
-    "K011"
-   ],
-   "self_check": false
-  },
   "T011.do": {
    "state": "open",
    "attempt": 1,
