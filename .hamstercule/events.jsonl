@@ -345,3 +345,5 @@
 {"t": 1796130276, "event": "agent_activity", "task": "T017.do", "node": "agy-laptop-d7271a4f", "calls": 13, "recent": ["edit_file", "edit_file", "update_steps", "edit_file", "edit_file", "edit_file"]}
 {"t": 1796130276, "event": "agent_activity", "task": "T021.do", "node": "agy-laptop-d7271a4f", "calls": 4, "recent": ["run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T021.do && grep -rn \"DEFA…", "read_file", "read_file", "read_file"]}
 {"t": 1796130308, "event": "compute_job", "job": "Jd6c8bb4ada90", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T020.do"}
+{"t": 1796130316, "event": "compute_job", "job": "Jc1f0996330d0", "by": "agy-laptop-d7271a4f", "gpu": false, "heavy": true, "task": "T021.do"}
+{"t": 1796130316, "event": "compute_done", "job": "Jd6c8bb4ada90", "executor": "pve2-cpu", "exit": 0}
