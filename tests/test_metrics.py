@@ -161,7 +161,8 @@ class Arms(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.ws, _ = board_project(Path(tmp.name), board={"triage": False})
 
-    def run_(self, n, task, arms=None, v=2, fe=60000, el=100000, read=7, land=True, calls=None, difficulty=None, **kw):
+    def run_(self, n, task, arms=None, v=2, fe=60000, el=100000, read=7, land=True, calls=None, difficulty=None,
+             t=1, **kw):
         tid = f"{task}.do"
         if difficulty is not None:
             self.ws.write_json(self.ws.p("board", f"{task}.json"),
@@ -169,7 +170,7 @@ class Arms(unittest.TestCase):
         if calls is not None:
             kw["calls"] = calls
         ev = [{"event": "task_open", "task": tid, **({"arms": arms} if arms is not None else {})},
-              {"event": "leased", "task": tid, "node": "n1"}]
+              {"event": "leased", "task": tid, "node": "n1", **({"t": t} if t is not None else {})}]
         ev.append({"event": "agent_measure", "task": tid, "node": "n1",
                    **M(run=f"{n:012x}", v=v, seq=1, ended=True, first_edit_ms=fe, elapsed_ms=el,
                        before_edit={"calls": 9, "read": read, "search": 1, "run": 0}, **kw)})
@@ -371,6 +372,68 @@ class Arms(unittest.TestCase):
         self.assertEqual(mb["effects"], b["effects"])
         self.assertEqual(mb["verdict"], {"seed": "success", "map": "not shown"})
         self.assertNotIn("masked", a["ab"]["claude"]["v2"])         # a deep copy: the input is untouched
+
+    def test_sensitivity_split_by_period_beside_each_block(self):
+        # (a) The period of a run comes from its item's first leased t, split at T119's landing (AMEND sensitivity).
+        T = metrics.AMEND_SPLIT_T
+        self.assertEqual(T, 1796163266)
+        self.assertEqual([metrics.period({"leased_t": T - 1}), metrics.period({"leased_t": T}),
+                          metrics.period({"leased_t": None}), metrics.period({})], ["before", "after", "unknown", "unknown"])
+        ev = self.run_(1, "T101", t=T - 1) + [{"event": "leased", "task": "T101.do", "node": "n2", "t": T + 5}]
+        ev += self.run_(2, "T102", t=None)
+        self.assertEqual({r["item"]: r["leased_t"] for r in metrics.agents(self.ws, ev)["runs"]},
+                         {"T101": T - 1, "T102": None})
+        # (b) 20 final units, 10 before and 10 after, 5 per cell, seed on 30s and off 60s.
+        cells = [{"seed": c.startswith("seed_on"), "map": "map_on" in c} for c in metrics.CELLS]
+        ev = []
+        for k in range(20):
+            arms = cells[k % 4]
+            ev += self.run_(k + 1, f"T{200 + k}", arms=arms, fe=(30000 if arms["seed"] else 60000) + 500 * k,
+                            difficulty="medium", t=T - 100 + k if k < 10 else T + k)
+        a = metrics.agents(self.ws, ev)
+        b = a["ab"]["claude"]["v2"]
+        self.assertEqual(b["status"], "final")
+        sens = b["sensitivity"]
+        self.assertEqual(sens["label"], "sensitivity (AMEND)")
+        self.assertEqual(sens["periods"], {"before": 10, "after": 10, "unknown": 0})
+        e = sens["effects"]["seed"]["first_edit_ms"]
+        self.assertIn("ratio", e)
+        self.assertEqual((e["n_on"], e["n_off"], e["dropped"]), (10, 10, []))
+        self.assertNotIn("sensitivity", a["ab_pooled"]["v2"])
+        # (d) The block's own effects and verdict are ab_block's, and the split is ab_block with period x difficulty.
+        us, _ = metrics.units(a["runs"], "claude", 2)
+        own = metrics.ab_block(us, opened=b["srm"]["opened"], not_settled=b["srm"]["not_settled"])
+        self.assertEqual((b["effects"], b["verdict"]), (own["effects"], own["verdict"]))
+        split = metrics.ab_block(us, strata_of=lambda r: f"{metrics.period(r)}/{r['difficulty']}")
+        self.assertEqual((sens["effects"], sens["verdict"]), (split["effects"], split["verdict"]))
+        out = "\n".join(metrics.agent_lines(metrics.mask(a)))
+        self.assertIn(f"    sensitivity (AMEND {metrics.AMEND_DIGEST}), strata period x difficulty "
+                      "(before n=10, after n=10, unknown n=0):", out)
+        self.assertIn("      seed first_edit_ms: ratio ", out)
+        self.assertIn(f"      seed verdict (first edit): {sens['verdict']['seed']}", out)
+        self.assertIn(f"      map verdict (first edit): {sens['verdict']['map']}", out)
+        lines = out.splitlines()
+        i = lines.index(f"    map verdict (first edit): {b['verdict']['map']}")
+        self.assertTrue(lines[i + 1].startswith("    sensitivity (AMEND "))
+        self.assertEqual(sum(x.startswith("      ") and "first_edit_ms" in x for x in lines[i + 2:i + 12]), 2)
+        # (c) An interim block masks its sensitivity split in compute() too; agents() still has the numbers.
+        ev = []
+        for k in range(10):
+            ev += self.run_(k + 1, f"T{400 + k}", arms={"seed": k % 2 == 0, "map": k % 4 < 2},
+                            fe=30000 if k % 2 == 0 else 60000 + 1000 * k, t=T + k if k < 6 else T - k)
+        self.assertIn("ratio", metrics.agents(self.ws, ev)["ab"]["claude"]["v2"]["sensitivity"]["effects"]["seed"]
+                      ["first_edit_ms"])
+        self.ws.p("events.jsonl").write_text("".join(json.dumps(x) + "\n" for x in ev))
+        m = metrics.compute(self.ws)
+        mb = m["agents"]["ab"]["claude"]["v2"]
+        self.assertEqual((mb["status"], mb["masked"]), ("interim", True))
+        self.assertEqual(mb["sensitivity"]["effects"]["seed"]["first_edit_ms"],
+                         {"why": metrics.MASKED, "n_on": 5, "n_off": 5})
+        self.assertEqual(mb["sensitivity"]["verdict"], {"seed": metrics.MASKED, "map": metrics.MASKED})
+        out = metrics.text(m)
+        self.assertIn(f"      seed first_edit_ms: {metrics.MASKED} (on n=5, off n=5)", out)
+        self.assertIn(f"      seed verdict (first edit): {metrics.MASKED}", out)
+        self.assertNotIn(": ratio ", out)
 
     def test_agents_json_is_deterministic_across_hash_seeds(self):
         ev = []

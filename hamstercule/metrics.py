@@ -91,8 +91,10 @@ def agents(ws, ev) -> dict:
             verdicts.setdefault(e.get("task"), []).append(i)
             if e["event"] == "task_sent_back":
                 sent_back.setdefault(e.get("task"), []).append(i)
-    opened, scored = {}, {}
+    opened, scored, leased_t = {}, {}, {}
     for i, e in enumerate(ev):
+        if e["event"] == "leased" and _num(e.get("t")) and math.isfinite(e["t"]):
+            leased_t.setdefault(str(e.get("task")).split(".")[0], e["t"])
         if e["event"] == "task_open" or (e["event"] == "leased" and isinstance(e.get("arms"), dict)):
             opened.setdefault(e.get("task"), []).append((i, e.get("arms")))
         elif e["event"] == "seed_scored" and isinstance(e.get("off"), bool):
@@ -105,6 +107,7 @@ def agents(ws, ev) -> dict:
         r["v"] = r["v"] if isinstance(r["v"], int) and not isinstance(r["v"], bool) else 0
         item = str(r["task"]).split(".")[0]
         r["item"] = item
+        r["leased_t"] = leased_t.get(item)
         r["started"] = r["calls"] > 0
         diff = (board.descriptor(ws, item) or {}).get("difficulty")
         r["difficulty"] = diff if diff in DIFFICULTIES else "unlabelled"
@@ -200,6 +203,7 @@ def agents(ws, ev) -> dict:
             ab.setdefault(prog, {})[f"v{v}"] = {
                 **ab_block(us, opened=opened_counts, not_settled=not_settled_counts,
                            prereg=(v == stream.CLASSIFIER), window_ended=wend is not None),
+                "sensitivity": sensitivity(us, prereg=(v == stream.CLASSIFIER), window_ended=wend is not None),
                 "units": [r["item"] for r in us],
                 "excluded": dict(excl),
                 "prereg": v == stream.CLASSIFIER,
@@ -286,6 +290,8 @@ AMEND = {
 }
 AMEND_DIGEST = hashlib.sha256(json.dumps(AMEND, sort_keys=True).encode()).hexdigest()[:12]
 MASKED = f"masked until final (AMEND {AMEND_DIGEST})"
+AMEND_SPLIT_T = 1796163266      # AMEND sensitivity: T119 (commit 1667ea0, sandboxed agents) landed at this t
+PERIODS = ("before", "after", "unknown")
 AB_FINAL_TEST = {"n": 4, "track": "ab-final", "stage": "test"}     # loop.tag()'s `loop` on the task that ends it
 
 
@@ -338,7 +344,7 @@ def mask(a: dict) -> dict:
     """A deep copy of `agents()` with every interim per-program A/B block and every pooled (exploratory) block
     masked under AMEND: each effect with a ratio becomes a `why` with its n_on and n_off, and every verdict reads
     MASKED. Cells, counts, SRM, balance, the unit summary and the guardrail stay as they are. The pooled blocks are
-    unmasked once the A/B window has ended (`ab_window_ended`)."""
+    unmasked once the A/B window has ended (`ab_window_ended`). A block's `sensitivity` is masked with it."""
     out = copy.deepcopy(a)
     blocks = [(b, b.get("status") != "final") for vs in (out.get("ab") or {}).values() for b in vs.values()]
     blocks += [(b, not out.get("ab_window_ended")) for b in (out.get("ab_pooled") or {}).values()]
@@ -346,12 +352,35 @@ def mask(a: dict) -> dict:
         b["masked"] = masked
         if not masked:
             continue
-        for f, ms in b.get("effects", {}).items():
-            for m, e in ms.items():
-                if "ratio" in e:
-                    ms[m] = {"why": MASKED, "n_on": e.get("n_on"), "n_off": e.get("n_off")}
-        b["verdict"] = {f: MASKED for f in b.get("verdict", {})}
+        # A block's AMEND sensitivity split is masked exactly when the block is.
+        for x in (b, b.get("sensitivity")):
+            if not isinstance(x, dict):
+                continue
+            for f, ms in x.get("effects", {}).items():
+                for m, e in ms.items():
+                    if "ratio" in e:
+                        ms[m] = {"why": MASKED, "n_on": e.get("n_on"), "n_off": e.get("n_off")}
+            x["verdict"] = {f: MASKED for f in x.get("verdict", {})}
     return out
+
+
+def period(r) -> str:
+    """AMEND sensitivity period of a run: `before` or `after` AMEND_SPLIT_T by the `t` of its item's first `leased`
+    event (`leased_t`), `unknown` when there is none."""
+    t = r.get("leased_t")
+    if not _num(t):
+        return "unknown"
+    return "before" if t < AMEND_SPLIT_T else "after"
+
+
+def sensitivity(us, prereg=True, window_ended=False) -> dict:
+    """AMEND's pre-specified sensitivity analysis of a per-program block: the same units through `ab_block`, with
+    strata period x difficulty in place of difficulty alone. Reported beside the block's own result, never in its
+    place."""
+    b = ab_block(us, strata_of=lambda r: f"{period(r)}/{r.get('difficulty', 'unlabelled')}", prereg=prereg,
+                 window_ended=window_ended)
+    return {"label": "sensitivity (AMEND)", "periods": {p: sum(1 for r in us if period(r) == p) for p in PERIODS},
+            "effects": b["effects"], "verdict": b["verdict"]}
 
 
 def arms_of(opened, scored, task, upto) -> dict:
@@ -1153,6 +1182,13 @@ def agent_lines(a) -> list:
                        f"off {off_g['sent_back']} of {off_g['n']} ({pct(off_g['rate'])}): "
                        f"{'ok' if g['ok'] else 'failed'}")
             out.append(f"    {f} verdict (first edit): {b['verdict'][f]}")
+        sens = b.get("sensitivity")
+        if sens:
+            n = sens["periods"]
+            out.append(f"    sensitivity (AMEND {AMEND_DIGEST}), strata period x difficulty "
+                       f"(before n={n.get('before', 0)}, after n={n.get('after', 0)}, unknown n={n.get('unknown', 0)}):")
+            out += ["  " + effect_line(f, m, sens["effects"][f][m]) for f in ARMS for m in METRICS]
+            out += [f"      {f} verdict (first edit): {sens['verdict'][f]}" for f in ARMS]
         return out
 
     lines = ["Agents (per run, measured on the node):"]
