@@ -1479,3 +1479,4 @@
 {"t": 1796150132, "event": "compute_done", "job": "Jb9b9932fe615", "executor": "pve2-cpu", "exit": 0}
 {"t": 1796150145, "event": "compute_job", "job": "J1f6dfc132719", "by": "Pommedeterre08314-dc730941", "gpu": false, "heavy": false, "task": "T075.do"}
 {"t": 1796150147, "event": "agent_activity", "task": "T072.do", "node": "agy-laptop-d7271a4f", "calls": 1, "recent": ["run_command: ls -la *.md echo \"=== Tnnn commits on HEAD ===\" git log --reverse --format=\"%h %P %s\" …"]}
+{"t": 1796150153, "event": "compute_done", "job": "J1f6dfc132719", "executor": "pve2-cpu", "exit": 0}
