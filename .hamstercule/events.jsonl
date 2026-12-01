@@ -421,3 +421,10 @@
 {"t": 1796138004, "event": "agent_activity", "task": "T017.do", "node": "claude-laptop-3dcff640", "calls": 1, "recent": ["Bash: sed -n 205,275p hamstercule/hub.py; sed -n 471,500p hamstercule/compute.py; grep -n \"def here…"]}
 {"t": 1796138004, "event": "agent_activity", "task": "T020.do", "node": "claude-laptop-3dcff640", "calls": 2, "recent": ["Bash: grep -rn \"render.HAM\\b\\|quote(str(render.HAM\\|HAMCMD\" tests | head; grep -rn \"ham check\\|work…", "Bash: sed -n 30,80p tests/test_board_more.py"]}
 {"t": 1796138004, "event": "agent_activity", "task": "T024.do", "node": "agy-laptop-d7271a4f", "calls": 3, "recent": ["run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T024.do && grep -n \"MAX_T…", "write_file", "run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T024.do && /home/thinkies…"]}
+{"t": 1796138011, "event": "submitted", "task": "T024.do", "node": "agy-laptop-d7271a4f", "sha": "4533b615dc8ec171ce9cf5deff0a6f4c850640b7"}
+{"t": 1796138011, "event": "task_posted", "task": "T025", "by": "hub", "approved": true}
+{"t": 1796138011, "event": "task_superseded", "task": "T023", "by": "agy-laptop-d7271a4f", "replacement": "T025"}
+{"t": 1796138011, "event": "task_split", "task": "T023", "into": ["T025"], "by": "agy-laptop-d7271a4f"}
+{"t": 1796138011, "event": "steered", "task": "T024", "node": "agy-laptop-d7271a4f", "target": "T023", "action": "split"}
+{"t": 1796138012, "event": "task_open", "task": "T025.do", "cap": "build"}
+{"t": 1796138012, "event": "leased", "task": "T025.do", "node": "codex-laptop-7104f128"}
