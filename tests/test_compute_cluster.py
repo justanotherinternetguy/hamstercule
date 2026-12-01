@@ -203,8 +203,8 @@ class Cluster(unittest.TestCase):
         self.assertEqual(t.hub.team()["members"][agent]["roles"], [])
         self.assertEqual(compute.give_keys(ws, lambda n: self.fail("a key again"), out=lambda *a: None), [])
         said = compute.doctor(ws, t.hub.compute)
-        self.assertIn(("WARN", "pve1-gpu: online, sandbox wrap"), [(lv, ln.split(",")[0] + "," + ln.split(",")[1])
-                                                                   for lv, ln in said if ln.startswith("pve1-gpu:")])
+        self.assertIn(("OK", "pve1-gpu: online"), [(lv, ln.split(",")[0]) for lv, ln in said
+                                                   if ln.startswith("pve1-gpu:")])
         self.assertTrue([1 for lv, ln in said if lv == "FAIL" and ln.startswith("pve2-gpu: not heard from")])
         from hamstercule import httpd
         page = httpd.status_html(t.hub)

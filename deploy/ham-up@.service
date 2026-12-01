@@ -12,10 +12,8 @@
 # Logs:     journalctl --user -u "ham-up@$(systemd-escape --path ~/projects/myproj)" -f   (the hub's address and
 #           token are on its first lines)
 #
-# Each task runs as its own headless agent: the program found first, or HAM_UP_FLAGS="--sandbox --harness codex".
-# With --sandbox (the default here) each agent runs inside bubblewrap with no permission prompts: it can write only
-# to its task's worktree and sees an empty home directory, but it has the network. Agent programs installed under
-# your home directory must be on PATH below. Stopping the service ends the agents at work and hands their tasks
+# Each task runs as its own headless agent: the program found first, or HAM_UP_FLAGS="--harness codex", as this
+# user, with no permission prompts. Agent programs installed under your home directory must be on PATH below. Stopping the service ends the agents at work and hands their tasks
 # back to the board.
 
 [Unit]
@@ -25,7 +23,7 @@ Wants=network-online.target
 
 [Service]
 WorkingDirectory=%f
-Environment=HAM_AGENTS=2 HAM_PORT=0 HAM_BIN=%h/hamstercule/bin/ham HAM_UP_FLAGS=--sandbox
+Environment=HAM_AGENTS=2 HAM_PORT=0 HAM_BIN=%h/hamstercule/bin/ham HAM_UP_FLAGS=
 Environment=PATH=%h/.local/bin:%h/.bun/bin:%h/.cargo/bin:/usr/local/bin:/usr/bin:/bin
 EnvironmentFile=-%f/.hamstercule/local/up.env
 # set -f: the flags are split into words at spaces, but a * or ? in them is not matched against file names

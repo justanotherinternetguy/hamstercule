@@ -141,17 +141,10 @@ else
   say "no agent program here (Claude Code, Codex, ...): enough for a hub, which runs no model; a member needs one"
 fi
 missing=""
-tools="gh tailscale"
-[ "$(uname -s)" != Linux ] || tools="bwrap $tools"      # bubblewrap is Linux only: no use telling a Mac it is missing
-for t in $tools; do
+for t in gh tailscale; do
   have "$t" || missing="$missing $t"
 done
-case "$tools" in
-  bwrap*) why="a hub uses bwrap to sandbox checks, gh for GitHub, tailscale to be reached;
-  members use bwrap for \`ham agent --sandbox\`" ;;
-  *) why="a hub uses gh for GitHub and tailscale to be reached" ;;
-esac
-[ -z "$missing" ] || say "not installed:$missing  ($why)"
+[ -z "$missing" ] || say "not installed:$missing  (a hub uses gh for GitHub and tailscale to be reached)"
 
 say ""
 say "next:"

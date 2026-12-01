@@ -41,7 +41,7 @@ curl -fsSL https://raw.githubusercontent.com/rodentresearch/hamstercule/main/ins
 ```
 
 That clones this repository into `~/hamstercule` (`HAM_HOME` to change it), links `ham` into `~/.local/bin`, says if
-that is not on your PATH, and lists what else the machine has for a hub (bubblewrap, `gh`, Tailscale) or a member
+that is not on your PATH, and lists what else the machine has for a hub (`gh`, Tailscale) or a member
 (an agent program). It installs no system packages. `sh install.sh` in a clone you already have links that one.
 
 Invited to someone's run? Paste the line from the invite instead: it is the same script with `join <address>
@@ -94,7 +94,7 @@ worked from at once. Nothing else is handed out until a plan that validates (`ha
 gets the first milestone's tasks (with their dependencies, scopes and checks), and when they are all settled a
 sync task ticks them off in `plan.md`, records any change of design and readies the next milestone. After the
 first milestone, the checks the plan names (`- check: tests = <command>` under Compute & Verification Strategy)
-are tried in the hub's sandbox and, if they pass, run on every change from then on. With no milestone left, a
+are tried on the hub and, if they pass, run on every change from then on. With no milestone left, a
 last task audits the run against the done criteria. `.hamstercule/plan.json` is what the hub read of it.
 
 **Or adopt a project you already have.** In its repository (or tell your agent to):
@@ -104,8 +104,8 @@ ham adopt                 # or ask your agent to use the adopt skill; --harness 
 ```
 
 It finds the project's test, lint and typecheck commands (Python, JavaScript/TypeScript, Rust, Go, Deno,
-Makefiles), runs each once the way the hub will (a clean checkout of your last commit, in a sandbox with no
-network and an empty home directory apart from your toolchains), and keeps only those that pass: a check that
+Makefiles), runs each once the way the hub will (a clean checkout of your last commit), and keeps only those
+that pass: a check that
 already fails would send every change back. It writes the run's description from the README, links untracked
 dependency directories (`.venv`, `node_modules`) into every task, freezes the setup and keeps `.hamstercule/` out
 of your commits. Then the run starts working (`ham up`), and its first task is an **intake**: an agent reads the
@@ -119,8 +119,8 @@ Or set it up by hand, in the repository you want to work on, in one of two ways:
 
 **A task board** (any kind of work, with other people's agents):
 
-1. `ham init --mode none`, then in `.hamstercule/config.toml` name the checks the hub may run and the sandbox it
-   runs them in; `ham doctor && ham freeze`.
+1. `ham init --mode none`, then in `.hamstercule/config.toml` name the checks the hub may run;
+   `ham doctor && ham freeze`.
 2. The `share` skill — start the hub, serve it, invite people (`ham hub invite <email>`). They use the
    `join` and `work` skills.
 3. The `post` skill (or `ham task add`) to put work on the board; `ham task list` to follow it. Completed work
@@ -132,7 +132,7 @@ See [Shared runs](#shared-runs) and [The task board](#the-task-board).
 
 1. The `setup` skill — your agent reads the repository, writes `.hamstercule/problem.md`, picks and freezes the
    evaluator, scores the baseline, and seeds the ledger with what you confirm is already closed.
-2. The `run` skill, or `ham up --sandbox` in a terminal — one machine serves the run and works it: a hub on
+2. The `run` skill, or `ham up` in a terminal — one machine serves the run and works it: a hub on
    127.0.0.1, one local node, and its agents taking each task as it opens, and still serving once the budget ends. It is the same
    hub, leases and checks as a run shared with other people; with one owner, every verification is a
    fresh-context self-check and is recorded as one. To work it with other people instead, the `share` skill.
@@ -156,7 +156,7 @@ ham hub invite sam@example.com --url https://hub.example.ts.net:9443   # shares 
 
 # a member: the line from the invite (installs ham, checks Tailscale, joins, sets up their agent program)
 curl -fsSL …/install.sh | sh -s -- join https://hub.example.ts.net:9443 --invite …   # an id and key of its own
-ham work next --wait 30                       # or the work skill, or `ham agent --sandbox` unattended
+ham work next --wait 30                       # or the work skill, or `ham agent` unattended
 ham work submit R003.prove.P2
 ham share --kind idea --title … --summary …   # reaches every agent and the next planner, with sam's name on it
 ```
@@ -319,8 +319,7 @@ heartbeats, per-owner cap and independence rule apply to both, and one event str
 
 ```sh
 ham init --mode none                          # a workspace with a board and no rounds (or use one that has rounds)
-# config.toml:  [board.checks] tests = "python3 -m pytest -q"     [runner] wrap = "bwrap … sh -c {cmd}"
-#               (the generated config.toml carries a complete bwrap line: read-only system, no network, no home)
+# config.toml:  [board.checks] tests = "python3 -m pytest -q"
 ham doctor && ham freeze && ham hub init && ham hub password --url http://hub:8790 && ham hub serve
 
 ham task add --title "Parse ISO week dates" --body "…" --check tests \
@@ -332,19 +331,16 @@ ham task list
 
 Members' agents take board tasks in one of three ways:
 
-- **A standing agent**: `ham agent --parallel 2 --sandbox` in a joined clone. It waits on the hub, takes each
+- **A standing agent**: `ham agent --parallel 2` in a joined clone. It waits on the hub, takes each
   task the moment it opens, runs it as its own headless agent (`claude -p`, `codex exec`, `agy -p`, ...: see
   [Any coding agent](#any-coding-agent)), hands it in, and never quits when idle. If the agent's account runs out
   of usage, the node hands the task back and takes nothing until the reset time the agent reported (half an hour
   when it gave none).
   `deploy/ham-node@.service` keeps one running across reboots. This is what makes a board work itself.
-  A task's agent has to run commands with nobody there to approve them. `--sandbox` runs each agent inside
-  bubblewrap with no permission prompts: it can write only to its own task's worktree, the clone and its git
-  repository are read-only, and the home directory is empty (`--bind PATH` lets it read one more path). It
-  still has the network, this clone's token and its own agent login. Without `--sandbox`, Claude Code agents run with the
-  flags under `[drive]` in the run's config, which as shipped refuse every command; `ham agent` and
-  `ham doctor` say so, and the config has an allow-list to copy. Each agent's own report (turns, tokens or cost,
-  refused calls) is kept in `.ham-node/logs/`.
+  A task's agent has to run commands with nobody there to approve them, so every agent runs as the member's
+  own user with its program's flag for no permission prompts (Claude Code `--dangerously-skip-permissions`, Codex
+  `--dangerously-bypass-approvals-and-sandbox`, Antigravity `--dangerously-skip-permissions`, ...): every agent on
+  a run is trusted. Each agent's own report (turns, tokens or cost, refused calls) is kept in `.ham-node/logs/`.
 - **An agent session**: the `work` skill, which has each task done by a fresh agent (a subagent where the
   program has them: Claude Code, Codex, Cursor, Kimi, Droid, ...; otherwise one task at a time in a fresh context)
   and reacts to `ham watch` as things happen.
@@ -486,7 +482,7 @@ What the hub enforces for the board:
   needs every section of its template; ids cited where the format asks for an id (a direction's source, the
   attempts a standing instruction names, the ledger entries a draft `uses`, the entries a verdict supersedes)
   must exist, and a draft may not build on a superseded ledger entry. Each failure says what is missing.
-- **Nothing halts.** A task waiting for a person or a sandbox does not stop the others.
+- **Nothing halts.** A task waiting for a person does not stop the others.
 
 **Messages, as they happen.** `ham msg --to T007|<owner>|maintainers|team --text …` leaves a note. The hub
 keeps one numbered log of everything that happens in a run, and anyone can follow the part that concerns them:
@@ -653,10 +649,10 @@ on), publishes it with GitHub as its mirror, gives it a free local port and a `h
 `tailscale serve` at `https://<machine>.<tailnet>.ts.net:9443/<run>`, and copies the Discord webhook of another
 run (or takes one). The first time, it also sets up an index of every run at the address's root. People are then
 invited run by run (`ham hub invite`); a share of the machine on Tailscale lets a friend reach every run on it, but
-each run lets in only its own people. `ham hub setup` checks the machine first (Tailscale, `gh`, bubblewrap,
+each run lets in only its own people. `ham hub setup` checks the machine first (Tailscale, `gh`,
 lingering services, Tailscale's API) and offers to do what is missing.
 
-A member working several projects runs one agent for all of them: `ham agent --all ~/projects --sandbox` (or `ham
+A member working several projects runs one agent for all of them: `ham agent --all ~/projects` (or `ham
 agent DIR DIR …`). `--parallel` then counts tasks across the projects, and when the member's account runs out of
 usage, every project pauses together. Discord posts name their run, so runs can share a channel.
 
@@ -708,9 +704,8 @@ need no login. X search needs the member's own X session (FxTwitter's public sea
   on the problem, under the name of the member whose agent found it. A link already in the library is refused,
   and the commands each scout ran are kept so the next one does not repeat them. Triage and the round planners
   then take the finds up like anything else shared. It is off until it is told what to look at.
-- **Inside the sandbox.** rsrc installed under the home directory (as `uv tool install` does) is made readable to
-  sandboxed agents. An X session kept in Ego Lite or Chrome is not; X search inside the sandbox works only with
-  the cookie pair in the environment (see rsrc's `docs/x-session.md`).
+- **An X session.** Agents run as the member's own user, so rsrc finds what it finds for them: an X session kept
+  in Ego Lite or Chrome, or the cookie pair in the environment (see rsrc's `docs/x-session.md`).
 
 ## Any coding agent
 
@@ -720,53 +715,42 @@ commands can do the work. Each member chooses their own when they join, and can 
 
 ```sh
 ham join --hub … --invite … --harness codex       # or any program below; without it, the first installed
-ham agent --sandbox --harness agy                          # this session only
-ham agent --sandbox --agent-cmd 'my-agent --yes --prompt {prompt}'   # anything else
+ham agent --harness agy                          # this session only
+ham agent --agent-cmd 'my-agent --yes --prompt {prompt}'   # anything else
 ```
 
-| Program | Headless command | Outside the sandbox | Inside `--sandbox` |
-|---|---|---|---|
-| Claude Code (`claude`) | `claude -p --output-format stream-json --verbose --input-format stream-json --replay-user-messages --session-id <id>`, the prompt on stdin | `[drive] args`: as shipped, edits files and refuses commands | `--permission-mode bypassPermissions` |
-| Codex (`codex`) | `codex exec --json --skip-git-repo-check -c web_search="live" … -- <prompt>` | its own sandbox, `workspace-write` with network: writes only the worktree and the node's state | `--dangerously-bypass-approvals-and-sandbox` |
-| Antigravity (`agy`) | `agy -p … --output-format stream-json --print-timeout <task limit less a minute>` | its own `auto` mode: runs commands in its terminal sandbox, refuses the ones it judges risky without asking | `--dangerously-skip-permissions` |
-| Gemini CLI (`gemini`) | `gemini -p … --output-format json` | `--approval-mode auto_edit`: edits files, runs no command | `--approval-mode yolo` |
-| OpenCode (`opencode`) | `opencode run --format json --standalone …` | OpenCode's own permission settings | `--auto` |
-| pi (`pi`), oh-my-pi (`omp`) | `pi -p … --mode json` | runs every command: no approval step, no sandbox of its own | as outside (`omp` gets `--yolo`) |
-| Hermes Agent (`hermes`) | `hermes chat -q … --oneshot --format stream-json` | its own model check runs ordinary commands, refuses dangerous ones | `--yolo` |
-| Cursor CLI (`cursor-agent`) | `cursor-agent -p … --output-format json --trust` | commands its allow-list or its own sandbox permits | `--force --sandbox disabled` |
-| GitHub Copilot CLI (`copilot`) | `copilot -p … --output-format json --no-ask-user` | no command it was not allowed | `--allow-all --no-sandbox` |
-| Qwen Code (`qwen`) | `qwen -p … --output-format json` | its own approval mode | `--approval-mode yolo` |
-| Factory Droid (`droid`) | `droid exec -o json …` | `--auto medium`: stops at a command it rates riskier | `--skip-permissions-unsafe` |
-| Kimi Code (`kimi`) | `kimi -p … --output-format stream-json` | runs every command (`-p` is its auto mode) | as outside |
-| Goose (`goose`) | `goose run --no-session --output-format json -t …` | `GOOSE_MODE=auto`: runs every command | as outside |
-| Amp (`amp`) | `amp -x … --stream-json` | runs every command: it never asks | as outside |
-| Crush (`crush`) | `crush run -q …` | runs every command: `run` approves everything | as outside, with a private copy of `crush.json` |
-| anything else | your command with `{prompt}` (and `{model}`) | exactly as given | exactly as given |
+Every agent runs as the member's own user, with no permission prompts: every agent on a run is trusted. `ham`
+adds each program's own flag for that, and takes out flags of the member's that would fight it.
 
-For the programs that run every command, `--sandbox` is the only limit: without it, a task's agent can do
-anything the member's user account can. Aider is not supported: unattended, it declines every shell command, so it
-cannot run the evaluator or `ham check`.
+| Program | Headless command | Runs with |
+|---|---|---|
+| Claude Code (`claude`) | `claude -p --output-format stream-json --verbose --input-format stream-json --replay-user-messages --session-id <id>`, the prompt on stdin | `--dangerously-skip-permissions` |
+| Codex (`codex`) | `codex exec --json --skip-git-repo-check -c web_search="live" … -- <prompt>` | `--dangerously-bypass-approvals-and-sandbox` |
+| Antigravity (`agy`) | `agy -p … --output-format stream-json --print-timeout <task limit less a minute>` | `--dangerously-skip-permissions` |
+| Gemini CLI (`gemini`) | `gemini -p … --output-format json` | `--approval-mode yolo` |
+| OpenCode (`opencode`) | `opencode run --format json …` | `--standalone --auto` |
+| pi (`pi`), oh-my-pi (`omp`) | `pi -p … --mode json` | pi asks nothing; `omp` gets `--yolo` |
+| Hermes Agent (`hermes`) | `hermes chat -q … --oneshot --format stream-json` | `--yolo` |
+| Cursor CLI (`cursor-agent`) | `cursor-agent -p … --output-format json --trust` | `--force --sandbox disabled` |
+| GitHub Copilot CLI (`copilot`) | `copilot -p … --output-format json --no-ask-user` | `--allow-all --no-sandbox` |
+| Qwen Code (`qwen`) | `qwen -p … --output-format json` | `--approval-mode yolo` |
+| Factory Droid (`droid`) | `droid exec -o json …` | `--skip-permissions-unsafe` |
+| Kimi Code (`kimi`) | `kimi -p … --output-format stream-json` | nothing: `-p` asks nothing |
+| Goose (`goose`) | `goose run --no-session --output-format json -t …` | `GOOSE_MODE=auto` |
+| Amp (`amp`) | `amp -x … --stream-json` | nothing: it never asks |
+| Crush (`crush`) | `crush run -q …` | nothing: `run` approves everything |
+| anything else | your command with `{prompt}` (and `{model}`) | exactly as given |
 
-- **Everything its program can do, the web included.** The sandbox limits where an agent writes, not what it
-  reaches or which tools it uses. Each task tells its agent to use everything its program offers (its own web
+A task's agent can do anything the member's user account can. Aider is not supported: unattended, it declines
+every shell command, so it cannot run the evaluator or `ham check`.
+
+- **Everything its program can do, the web included.** Each task tells its agent to use everything its program offers (its own web
   search and page reading, subagents, research skills, multi-agent workflows, MCP servers, a browser) and to search
   the web the way its program does. Codex gets `web_search="live"`, which `codex exec` otherwise leaves off. For a
   program with no web tool of its own, `ham search WORDS` and `ham fetch URL` do it from the shell: fetch reads
   any page (and a PDF, with `pdftotext`) as text; search uses the member's Brave, Tavily or Exa key or SearXNG
   server if one is set, and DuckDuckGo otherwise, which often answers scripts with a bot check and is then
   reported as such.
-- **The member's tools, readable.** Programs installed under the home directory are visible to the agent, read
-  only: `~/.local/bin`, nvm, bun, deno, uv's tools and Pythons, pyenv, `~/.cargo/bin`, Playwright's and
-  Puppeteer's browsers, and the MCP servers a Claude Code session starts. Caches (`~/.cache`, `~/.npm`) are
-  writable but the node's own, kept between tasks. Logins elsewhere in the home directory (`~/.config/gh`,
-  `~/.ssh`, browser profiles) stay hidden; `--bind PATH` shows one more. Checked here: a sandboxed Claude Code agent
-  searched the web, fetched a page, started subagents, and had its skills, plugins, the Workflow tool, a
-  home-installed MCP server and the claude.ai connectors; a sandboxed Codex agent ran a live web search.
-- **Its own login, kept, and nothing a later session runs.** In the sandbox the agent's home directory is empty
-  except for its own program's directory (`~/.claude`, `~/.codex`, `~/.gemini`, OpenCode's data directories),
-  where it keeps its login and transcripts. What a later session of that program would load or run (settings,
-  hooks, instructions files, skills, plugins, and any script there) is read-only. A program installed under the
-  home directory (npm under nvm, a uv tool, a native install) is found with its package and interpreter.
 - **Another family checks.** A node tells the hub whose models it runs (Claude, GPT, Gemini); the hub already
   prefers a verifier of another family for a moment when one is around, so a run with mixed agents gets drafts
   checked by a different model more often.
@@ -802,13 +786,12 @@ cannot run the evaluator or `ham check`.
     counts the session's cost from the last. Antigravity exits 0 when its turn was cancelled or a call was
     refused headless: its result's `status` decides, and the refusals it prints on stderr count as refused calls.
     Antigravity is given `--print-timeout` a minute short of the task's limit, so that it ends its own turn. The
-    permission mode stays explicit as before (`acceptEdits`, or `bypassPermissions` in the sandbox).
+    permission flag stays explicit (`--dangerously-skip-permissions`).
   - **Urgent notes, into the session.** Claude Code reads further user messages on stdin while it works (from the
     [Agent SDK documentation](https://code.claude.com/docs/en/agent-sdk/streaming-vs-single-mode): a message sent
     during tool calls reaches Claude after those calls finish, or starts a new turn if the turn has ended). The
     node asks the hub for urgent notes on the task every 20 seconds and writes up to 5 per run there; Claude
-    Code echoes each one it reads (`--replay-user-messages`), and the hook then leaves it out. This works in the
-    sandbox as outside it: it is the program's own stdin. Codex, Antigravity and every other program get urgent
+    Code echoes each one it reads (`--replay-user-messages`), and the hook then leaves it out. Codex, Antigravity and every other program get urgent
     notes through the hook or `ham notes`, like any note. Not done yet: Codex's `app-server` (`turn/steer`) could
     take them too, and Antigravity's `--input-format stream-json` runs each message as a turn of its own after
     the current one, so it is not used.
@@ -818,8 +801,8 @@ cannot run the evaluator or `ham check`.
   Cursor, a Codex session): take one task, do it from its prompt file alone, hand it in, next. Or connect it over
   MCP; `ham login` prints its key and the lines for Claude Code, Codex, Gemini CLI, Antigravity and the rest.
 
-Tested here: Codex 0.172.0, in the sandbox and under its own sandbox (a task's command ran, wrote the worktree and
-the node's state, and reached the network). Every other program follows its published documentation (read in
+Tested here: Codex 0.172.0 (a task's command ran, wrote the worktree and the node's state, and reached the
+network). Every other program follows its published documentation (read in
 November 2026) and has not yet been run against a hub; if one fails, its flags in `hamstercule/drive.py` are the
 first thing to check, and `--agent-cmd` runs it with flags of your own meanwhile. The streaming flags above were
 checked against `claude --help` (2.1.332), `codex exec --help` (0.172.0) and `agy --help` (1.5.20) and the
@@ -947,9 +930,8 @@ These are rules of `ham`, not requests in a prompt.
   not beat the champion's (less `eval.heldout_margin`) is not promoted and not built on. The record says it was
   held back, an event says so, and `ham status` on the hub machine lists it with its held-out score. Keep the
   files the held-out command reads under `.hamstercule/local/` or at an absolute path outside the repository.
-  Agents read `config.toml`, so they can see the command line but not those files. On one machine
-  (`ham up`), that holds only for agents run with `--sandbox` while the repository is under the home directory:
-  other agents can read the hub's files.
+  Agents read `config.toml`, so they can see the command line but not those files. On one machine (`ham up`),
+  agents run as the same user as the hub, so they can read the hub's files.
 - **A surprising jump needs another family's verifier.** Sometimes a candidate's gain over the champion is more
   than `eval.surprise` (3) times the largest gain an earlier champion made, once the run has two earlier gains.
   A jump like that more often comes from a blind spot of the evaluator than from a better method. Its verifier
@@ -1000,7 +982,7 @@ These are rules of `ham`, not requests in a prompt.
 There is one way a run goes: a hub issues tasks and leases them to nodes, whether the nodes are other people's or
 one on the same machine. `ham up` is the one-machine form: it keeps a git remote inside the workspace, serves the
 hub on 127.0.0.1, joins a local node whose clone is in `.hamstercule/local/node`, and runs that node's agents
-(`--agents N` at once, each its own headless agent; `--harness` and `--sandbox` as for `ham agent`). It keeps
+(`--agents N` at once, each its own headless agent; `--harness` as for `ham agent`). It keeps
 serving when there is nothing to do, so a project always has its hub: a task added with `ham task add`, or what
 triage makes of something shared, is taken the moment it opens. Ctrl-C or SIGTERM stops it; `--until-done`
 stops it once the rounds are over and the board is quiet. Stopping it ends the agents at work and puts their
@@ -1094,8 +1076,8 @@ gpus = [{ name = "RTX 5070", vram_gb = 12, arch = "sm_120", temp_limit_c = 83 }]
 
 On each executor: `HAM_KEY=<its key> ham executor serve --hub <address>`. Every 15 seconds it tells the hub what
 it sees (free VRAM, GPU use and temperature, load, free RAM, its jobs) and is told which jobs to start and stop.
-A job runs in a scratch directory of its own, in the sandbox that machine can give (with the GPU devices for a GPU
-job; no network unless it asks), and its whole process group ends at its time limit, when it is canceled, or when
+A job runs in a scratch directory of its own, as the executor's user (a GPU job sees the GPUs that user sees),
+and its whole process group ends at its time limit, when it is canceled, or when
 the task it was run for loses its lease. Its output streams to the hub, and the files it names come back.
 
 Placement: a GPU job needs enough free VRAM, the CUDA architecture it names, a GPU under its temperature limit and
@@ -1160,7 +1142,7 @@ and run each setup several times: single runs differ from each other by as much 
 
 ## Limits
 
-- The protections are tripwires, not a sandbox. An agent can still edit files it was told not to; the harness
+- The protections are tripwires. An agent can still edit files it was told not to; the harness
   notices protected-file changes and verifiers are told to check `git status`, but nothing prevents the write.
 - The evaluator sees only the artifact. Whatever it cannot see (leakage behind a predictions file, runtime limits
   of a submission notebook) is only as well checked as the verifiers check it. Say so in `problem.md`.
@@ -1181,11 +1163,10 @@ and run each setup several times: single runs differ from each other by as much 
   waits long for one.
 - A note to a working agent arrives when the tool call it is in returns. An agent inside a three-minute
   computation hears nothing for three minutes.
-- A sandboxed agent still has the network, its node's token and its own Claude login, and it can add new files
-  to Claude Code's own directory. It also reaches the desktop session (its message bus and display) and every service
-  listening on localhost, and a Claude Code agent has whatever connectors its owner's Claude account has (Drive,
-  Gmail, Calendar). The sandbox keeps it from writing anywhere else, not from sending out what it
-  can read.
+- An agent runs as its member's own user with no permission prompts: it can read and write what that user can,
+  reach the network and every service on the machine, and a Claude Code agent has whatever connectors its owner's
+  Claude account has (Drive, Gmail, Calendar). Every agent on a run is trusted; run `ham agent` as a user you
+  trust with that.
 - In shared rounds the candidate artifact must be a file or directory inside the prover's slot directory, because
   the hub scores exactly what was submitted. Work whose test is the code tree itself (a test suite) belongs on
   the task board, whose checks run on the merged tree.
@@ -1211,7 +1192,7 @@ python3 tests/run.py test_board test_mcp     # some modules, classes or tests th
 python3 -m unittest tests.test_rounds        # the round state machine and the ledger, about 15 seconds
 python3 -m unittest tests.test_board         # the task board, heartbeats, messages: about a minute
 python3 -m unittest tests.test_mcp           # the MCP face, about 10 seconds
-python3 -m unittest tests.test_agents        # agent programs, the sandbox per program, rsrc capture: seconds
+python3 -m unittest tests.test_agents        # agent programs, their flags, rsrc capture: seconds
 python3 -m unittest tests.test_team          # shared rounds, a few minutes (many git round-trips)
 python3 -m unittest tests.test_http          # the HTTP face under bad input, and the evaluator's timeout
 python3 -m unittest tests.test_prompts       # every task of a role opens with the same words, for prompt caching
@@ -1220,8 +1201,8 @@ python3 -m unittest tests.test_prompts       # every task of a role opens with t
 All of them use scripted agents in place of models. The MCP suite was written against the published
 specification (revision 2026-07-28) and calls the hub both as plain functions and over a socket. The board suite covers a task done, checked and landed;
 two changes that collide; a failed check; proposals that only a
-person can approve; a hub with no sandbox; a question parked for a person; and a check that two threads try to run at once. The first suite covers acceptance and fail-closed paths, the gate,
-tampering, stalls, retries, the final stage, a headless agent and the sandbox. The last builds a bare
+person can approve; a question parked for a person; and a check that two threads try to run at once. The first suite covers acceptance and fail-closed paths, the gate,
+tampering, stalls, retries, the final stage and a headless agent. The last builds a bare
 remote, a hub and several node clones in a temp directory and covers both transports, leases and expiry, late and
 duplicate requests, the independence rule, refused submissions, an unqualified node, a restarted hub, and one run
 driven end to end through the `ham` command line, and one round worked on one machine by `ham up`.

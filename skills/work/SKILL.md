@@ -21,15 +21,13 @@ program cannot start subagents).
 Run `ham status`. If it says this is not a joined project, use the `hamstercule:join` skill. If the run is `done` or
 `halted`, tell the user what it says and stop.
 
-## Hand the work to the sandboxed runner first
+## Hand the work to the runner first
 
-Where this machine can sandbox agents (Linux with bubblewrap), the work goes to Hamstercule's own runner, not to
-this session: run `ham agent --background --sandbox`. It takes tasks as they open and runs each as a fresh
-headless agent of this clone's program, inside a sandbox that can write only to that task's worktree, with no
-permission prompts and nobody to ask. Tell the user it is running and on whose usage, then follow it with
-`ham watch` (or `ham status` now and then) and relay what concerns them; do not also dispatch tasks yourself.
-`ham agent --stop` ends it. If the command says no sandbox can be had here (macOS, Windows, bubblewrap missing),
-or the user asks for this session to do the work, use the loop below instead.
+The work goes to Hamstercule's own runner, not to this session: run `ham agent --background`. It takes tasks as
+they open and runs each as a fresh headless agent of this clone's program, as this user, with no permission
+prompts and nobody to ask. Tell the user it is running and on whose usage, then follow it with `ham watch` (or
+`ham status` now and then) and relay what concerns them; do not also dispatch tasks yourself. `ham agent --stop`
+ends it. If the user asks for this session to do the work, use the loop below instead.
 
 ## The loop
 
@@ -114,11 +112,9 @@ The run's guarantees depend on these, on every node.
 
 ## Unattended
 
-`ham agent --parallel 2 --sandbox` is the same loop without a session, and it does not stop: it waits on the hub,
+`ham agent --parallel 2` is the same loop without a session, and it does not stop: it waits on the hub,
 takes each task as it opens, and runs it as its own headless agent of the program this clone joined with
-(`--harness codex`, `agy`, `pi`, ... to use another). With `--sandbox` (it needs bubblewrap) each
-agent runs with no permission prompts inside a sandbox that can write only to this clone and sees an empty home
-directory; say that to the user before starting it, and that the agents still have the network. Without it the
-agents use the flags under `[drive]` in the run's `config.toml`, which as shipped refuse every command.
+(`--harness codex`, `agy`, `pi`, ... to use another), with no permission prompts; say that to the user before
+starting it.
 Offer it when the user wants the board worked while they are away (`deploy/ham-node@.service` keeps it running).
 `ham agent --parallel 1 --idle 60` is the one-at-a-time version that stops when nothing has opened for an hour.

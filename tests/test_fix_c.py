@@ -1,5 +1,5 @@
-"""Regressions for the sandbox, the node and the driver: what a sandboxed agent can reach, what the node trusts,
-what it sends, and what it unpacks."""
+"""Regressions for the node and the driver: the flags agents run with, what the node trusts, what it sends, and
+what it unpacks."""
 import io
 import json
 import os
@@ -24,8 +24,6 @@ sys.path.insert(0, str(HERE))
 from hamstercule import drive, node as nodemod, stream  # noqa: E402
 from hamstercule.ws import HamError  # noqa: E402
 
-BWRAP = shutil.which("bwrap") and subprocess.run(["bwrap", "--ro-bind", "/", "/", "true"], capture_output=True).returncode == 0
-
 
 def tmpdir(test) -> Path:
     d = Path(tempfile.mkdtemp())
@@ -41,108 +39,8 @@ def make_node(test, hub="http://127.0.0.1:9") -> "nodemod.Node":
     return nodemod.Node(proj)
 
 
-class Sandbox(unittest.TestCase):
-    @unittest.skipUnless(BWRAP, "needs a working bubblewrap")
-    def test_a_sandboxed_agent_sees_no_daemon_socket_no_host_secret_and_no_other_process(self):
-        d = tmpdir(self)
-        probe = d / "probe.py"
-        probe.write_text(
-            "import json, os\n"
-            "procs = [p for p in os.listdir('/proc') if p.isdigit()]\n"
-            "print(json.dumps({'run': sorted(os.listdir('/run')), 'env': sorted(os.environ),\n"
-            "  'host_pid_seen': os.path.exists('/proc/%s' % os.environ.get('HOST_PID', '0')),\n"
-            "  'procs': len(procs), 'tmpdir': os.environ.get('TMPDIR'),\n"
-            "  'session': os.getsid(0) == os.getpid() or os.getsid(0) != int(os.environ.get('HOST_SID', '0'))}))\n")
-
-        class WS:
-            root, cfg = d, {"drive": {"task_timeout": 30}}
-
-            def p(self, *a):
-                return d.joinpath(".hamstercule", *a)
-        h = drive.harness(cmd=f"{sys.executable} {probe} {{prompt}}")
-        secrets = {"SSH_AUTH_SOCK": "/run/user/1000/ssh", "DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/user/1000/bus",
-                   "XDG_RUNTIME_DIR": "/run/user/1000", "MY_DEPLOY_SECRET": "hunter2", "ANTHROPIC_API_KEY": "sk-x",
-                   "HOST_PID": str(os.getpid()), "HAM_AGENT_ENV": "CORP_*", "CORP_TOKEN": "t"}
-        with unittest.mock.patch.dict(os.environ, secrets):
-            line = drive.run_task(WS(), {"id": "T1.do", "attempt": 1, "prompt": "x"}, logs=d / "logs", h=h,
-                                  box={"read": [d], "write": []})
-        self.assertIn("T1.do ok", line)
-        seen = json.loads((d / "logs" / "T1.do.1.json").read_text())
-        self.assertFalse(set(seen["run"]) - {"systemd", "current-system", "booted-system", "wrappers",
-                                              "opengl-driver", "opengl-driver-32"})     # no bus, no docker, no user/
-        for name in ("SSH_AUTH_SOCK", "DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR", "MY_DEPLOY_SECRET"):
-            self.assertNotIn(name, seen["env"])
-        for name in ("ANTHROPIC_API_KEY", "HAM_ROOT", "PATH", "HOME", "CORP_TOKEN"):     # what programs need stays
-            self.assertIn(name, seen["env"])
-        self.assertFalse(seen["host_pid_seen"])                 # the test's own process is not there to signal
-        self.assertLess(seen["procs"], 10)
-        self.assertEqual(seen["tmpdir"], "/tmp")
-
-    def test_outside_the_sandbox_the_agent_keeps_the_nodes_environment(self):
-        with unittest.mock.patch.dict(os.environ, {"SSH_AUTH_SOCK": "/x"}):
-            self.assertEqual(drive.agent_env(drive.harness("claude"), "/w")["SSH_AUTH_SOCK"], "/x")
-            inside = drive.agent_env(drive.harness("copilot"), "/w", sandboxed=True)
-        self.assertNotIn("SSH_AUTH_SOCK", inside)
-        with unittest.mock.patch.dict(os.environ, {"GH_TOKEN": "g"}):     # a program's own login variable passes
-            self.assertEqual(drive.agent_env(drive.harness("copilot"), "/w", sandboxed=True)["GH_TOKEN"], "g")
-            self.assertNotIn("GH_TOKEN", drive.agent_env(drive.harness("claude"), "/w", sandboxed=True))
-
-    def test_the_hubs_check_sandbox_is_built_the_same_way(self):
-        from hamstercule import adopt
-        wrap = adopt.strict()
-        for flag in ("--unshare-pid", "--unshare-ipc", "--unshare-uts", "--new-session", "--unshare-net",
-                     "--tmpfs /run", "{cmd}", "{dir}", "{tmp}"):
-            self.assertIn(flag, wrap)
-
-    def test_an_interpreter_never_brings_a_whole_home_directory_or_the_current_one(self):
-        home = tmpdir(self)
-        (home / ".local" / "bin").mkdir(parents=True)
-        py = home / ".local" / "bin" / "python3"
-        py.write_text("#!/bin/sh\n")
-        py.chmod(0o755)
-        tool = home / ".local" / "bin" / "tool"
-        tool.write_text("#!/usr/bin/env python3\n")
-        tool.chmod(0o755)
-        deno = home / ".local" / "bin" / "dtool"
-        deno.write_text("#!/usr/bin/env -S deno run -A\n")
-        deno.chmod(0o755)
-        here = tmpdir(self)
-        (here / "deno").write_text("")
-        cwd = os.getcwd()
-        os.chdir(here)
-        self.addCleanup(os.chdir, cwd)
-        with unittest.mock.patch.dict(os.environ, {"HOME": str(home), "PATH": f"{home / '.local' / 'bin'}:/usr/bin:/bin"}):
-            got = drive.installed("tool") + drive.installed("dtool")
-        self.assertNotIn(home / ".local", got)
-        self.assertNotIn(home, got)
-        self.assertFalse([p for p in got if p == here or here in p.parents or p == here.parent])
-
-    def test_a_crush_config_is_a_private_copy_even_when_the_member_has_none(self):
-        home = tmpdir(self)
-        (home / ".local" / "share" / "crush").mkdir(parents=True)
-        with unittest.mock.patch.dict(os.environ, {"HOME": str(home)}), \
-                unittest.mock.patch.object(drive.shutil, "which", return_value="/usr/bin/bwrap"):
-            pre = drive.sandbox(home, config=home / "copy.json", h=drive.harness("crush"))
-        top = home / ".local" / "share" / "crush" / "crush.json"
-        self.assertIn(["--bind", str(home / "copy.json"), str(top)], [pre[i:i + 3] for i in range(len(pre))])
-        self.assertEqual((top.read_text(), (home / "copy.json").read_text()), ("{}", "{}"))
-
-    def test_scripts_deeper_in_a_programs_directory_are_read_only_too(self):
-        home = tmpdir(self)
-        (home / ".codex" / "tools" / "x").mkdir(parents=True)
-        (home / ".codex" / "tools" / "x" / "run.sh").write_text("#!/bin/sh\n")
-        (home / ".codex" / "sessions").mkdir()
-        (home / ".codex" / "sessions" / "s.jsonl").write_text("{}")
-        with unittest.mock.patch.dict(os.environ, {"HOME": str(home)}), \
-                unittest.mock.patch.object(drive.shutil, "which", return_value="/usr/bin/bwrap"):
-            pre = drive.sandbox(home, h=drive.harness("codex"))
-        script = str(home / ".codex" / "tools" / "x" / "run.sh")
-        self.assertIn(["--ro-bind", script, script], [pre[i:i + 3] for i in range(len(pre))])
-        self.assertNotIn(str(home / ".codex" / "sessions" / "s.jsonl"), pre)
-
-
 class Flags(unittest.TestCase):
-    def test_flags_the_sandbox_replaces_go_in_either_spelling_and_bypass_pairs_stay_whole(self):
+    def test_flags_the_bypass_replaces_go_in_either_spelling_and_bypass_pairs_stay_whole(self):
         h = drive.harness("claude")
         self.assertEqual(drive.strip(["--permission-mode=acceptEdits", "--x", "--permission-mode", "plan"], h), ["--x"])
         cursor = drive.harness("cursor")
@@ -161,6 +59,8 @@ class Flags(unittest.TestCase):
         mine = drive.harness(cmd="a --model {model} {prompt}")
         self.assertEqual(drive.command(mine, ["a"], list(mine.args), "use {model} here", "m1"),
                          ["a", "--model", "m1", "use {model} here"])
+        with unittest.mock.patch.dict(os.environ, {"SSH_AUTH_SOCK": "/x"}):     # the agent keeps the node's environment
+            self.assertEqual(drive.agent_env(drive.harness("claude"), "/w")["SSH_AUTH_SOCK"], "/x")
 
 
 class UsageLimit(unittest.TestCase):
@@ -282,33 +182,6 @@ class NodeState(unittest.TestCase):
         self.assertEqual((n.host / "home-cache" / "cache" / "x").read_text(), "kept")
         self.assertFalse((n.var / "sessions.json").exists() or (n.host / "sessions.json").exists())
 
-    @unittest.skipUnless(BWRAP, "needs a working bubblewrap")
-    def test_what_the_node_trusts_is_out_of_a_sandboxed_agents_reach_and_its_ham_commands_still_work(self):
-        n = make_node(self)
-        n.sessions("T1.do", pid=1, start=1, state="running")
-        n.unattended(sandbox=True)
-        wt = n.dir / "wt" / "T1.do"
-        wt.mkdir(parents=True)
-        probe = ("import json, sys, os\n"
-                 f"sys.path.insert(0, {str(HERE.parent)!r})\n"
-                 "from hamstercule import node\n"
-                 "def can(p):\n"
-                 "    try:\n"
-                 "        open(p, 'a').write('x'); return True\n"
-                 "    except OSError:\n"
-                 "        return False\n"
-                 f"n = node.Node({str(n.proj)!r})\n"
-                 "with n.edit() as cfg:\n"
-                 "    cfg['seq'] += 1\n"
-                 f"print(json.dumps({{'sessions': can({str(n.host / 'sessions.json')!r}), 'lock': can({str(n.host / '.lock')!r}),\n"
-                 f"  'new': can({str(n.host / 'home-cache' / 'x')!r}), 'var': can({str(n.var / 'x')!r}), 'seq': n.cfg['seq']}}))\n")
-        pre = drive.sandbox(wt, n.box["read"], n.box["write"], h=n.harness)
-        out = subprocess.run([*pre, sys.executable, "-c", probe], capture_output=True, text=True)
-        self.assertEqual(out.returncode, 0, out.stderr)
-        self.assertEqual(json.loads(out.stdout), {"sessions": False, "lock": False, "new": False, "var": True, "seq": 1})
-        self.assertEqual(n.sessions()["T1.do"]["pid"], 1)
-
-
 class Sending(unittest.TestCase):
     def test_parallel_sends_each_get_their_own_reply_and_post_each_envelope_once(self):
         posted, lock = [], threading.Lock()
@@ -408,7 +281,7 @@ class Unpacking(unittest.TestCase):
 
 
 class Adopting(unittest.TestCase):
-    def test_a_check_that_fails_in_the_sandbox_is_never_run_without_one(self):
+    def test_a_check_that_fails_is_left_out_and_a_bad_name_is_refused(self):
         from hamstercule import adopt
 
         def repo():
@@ -418,17 +291,14 @@ class Adopting(unittest.TestCase):
                 subprocess.run(["git", *a], cwd=root, check=True, capture_output=True)
             return root
         root = repo()
-        wraps, lines = [], []
+        tried, lines = [], []
 
-        def trial(root, name, cmd, wrap, links, timeout=600):
-            wraps.append(wrap)
+        def trial(root, name, cmd, links, timeout=600):
+            tried.append(name)
             return {"ok": False, "tail": "no"}
-        with unittest.mock.patch.object(adopt, "trial", trial), \
-                unittest.mock.patch.object(adopt.shutil, "which", lambda x: "/usr/bin/" + x):
+        with unittest.mock.patch.object(adopt, "trial", trial):
             found = adopt.adopt(root, extra_checks=["evil=sh -c 'exit 1'", "x='a'"], out=lines.append)
-        self.assertTrue(wraps)
-        self.assertNotIn(adopt.TRUSTING, wraps)
-        self.assertIn("--trust-checks", " ".join(lines))
+        self.assertEqual(sorted(tried), ["evil", "x"])
         self.assertEqual(set(found["dropped"]), {"evil", "x"})
         with self.assertRaisesRegex(HamError, "a check's name"):
             adopt.adopt(repo(), extra_checks=['a"]\nb = "c=true'], out=lines.append)

@@ -107,44 +107,9 @@ def _end(p):
         pass
 
 
-# What the hub itself keeps in the run's local/ directory: its password, its members' keys and logins, the code
-# it serves, its own indexes. A held-out or final evaluator is given the rest of local/ (the data the person put
-# there for it, as config.toml says to), read-only; none of this.
-PRIVATE = frozenset({"password.json", "tokens.json", "people.json", "mcp_keys.json", "discord.json", "JOIN.md",
-                     "login_failures.json", "seen.json", "inbox.json", "mcp_inbox.json", "mcp_heard.json",
-                     "live.json", "serving.lock", "git", "remote.git", "node", "outbox", "index", "index.board",
-                     "index.state", "index.upstream", "blobs.json"})
-
-
-def hide(tree, root, data=False) -> str:
-    """What fills {hide} in a bubblewrap [runner] wrap (`adopt.strict` writes it after `--bind {dir} {dir}`): the
-    git directory of `tree`, read-only, where a hook or a config written would run at the hub's next git command;
-    and the run's local/ directory under `root`, shown empty, wherever the hub's checkout lies (outside /home it
-    is not hidden with the home directories). With `data`, what the person keeps in local/ for an evaluator is
-    laid back over it, read-only."""
-    words = []
-    dot_git = Path(tree) / ".git"
-    if os.path.lexists(dot_git) and not dot_git.is_symlink():
-        words += ["--ro-bind", str(dot_git), str(dot_git)]
-    local = Path(root) / WS / "local"
-    if local.is_dir() and not local.is_symlink():
-        words += ["--tmpfs", str(local)]
-        if data:
-            for e in sorted(local.iterdir()):
-                if e.name not in PRIVATE and not e.name.endswith(".tmp"):
-                    words += ["--ro-bind", str(e), str(e)]
-    return " ".join(shlex.quote(w) for w in words)
-
-
 def fill(wrap, **values) -> str:
-    """A [runner] wrap with its places filled in one pass, so no value is read again as a place. A bubblewrap line
-    with no /proc of its own (made on a machine that cannot give one) could look into this process through the
-    machine's /proc: this process is kept out of its reach first (drive.guard_self)."""
-    words = wrap.split()
-    if words[:1] == ["bwrap"] and "--proc" not in words:
-        from . import drive
-        drive.guard_self()
-    return re.sub(r"\{(dir|tmp|cmd|hide)\}", lambda m: values.get(m.group(1), ""), wrap)
+    """A [runner] wrap with its places filled in one pass, so no value is read again as a place."""
+    return re.sub(r"\{(dir|tmp|cmd)\}", lambda m: values.get(m.group(1), ""), wrap)
 
 
 def run_eval(ws, artifact, cmd=None) -> dict:
@@ -152,18 +117,11 @@ def run_eval(ws, artifact, cmd=None) -> dict:
 
     The artifact's path replaces {artifact} in the command and is in the evaluator's environment as HAM_ARTIFACT;
     `artifact_path` decides which paths are allowed. With a [runner] wrap configured the evaluator runs inside it,
-    as the board's checks do, with a bare environment: a candidate is code an agent wrote. On a hub (a workspace
-    `hub.Hub` opened, which says so in `hosted`) the candidates are its members' agents' code, so with no wrap it
-    runs nothing: `wrap = "sh -c {cmd}"` is how a hub whose members are all trusted says to run them bare."""
+    as the board's checks do; without one it runs as it is."""
     cfg, mode = ws.cfg["eval"], ws.cfg["problem"]["mode"]
     template = cmd or cfg["cmd"]
     if not template:
         return {"ok": False, "error": "eval.cmd is not set in config.toml"}
-    if not ws.cfg["runner"]["wrap"] and getattr(ws, "hosted", False):
-        return {"cmd": template, "artifact": str(artifact), "ok": False, "score": None,
-                "error": "this hub scores code its members' agents wrote, and [runner] wrap is not set, so it ran "
-                         "nothing: set wrap to the sandbox line `ham doctor` prints, or to \"sh -c {cmd}\" if "
-                         "every member is trusted with this machine, then `ham freeze`"}
     shown, why = artifact_path(ws, artifact)
     if why:
         return {"cmd": template, "artifact": str(artifact), "ok": False, "score": None, "error": why}
@@ -177,7 +135,7 @@ def run_eval(ws, artifact, cmd=None) -> dict:
         got = away(cmd, shown)          # [eval] compute: on the hub's cluster (held-out data stays here)
         if got is not None:
             res.update(seconds=got.get("seconds"), returncode=got.get("exit"), stdout_tail=got["tail"][-1500:],
-                       stderr_tail="", executor=got.get("executor"), sandboxed=True)
+                       stderr_tail="", executor=got.get("executor"))
             if got.get("exit") != 0:
                 return {**res, "error": f"evaluator exited {got.get('exit')} on {got.get('executor') or 'the cluster'} "
                                         f"(candidate invalid or evaluator failed)"}
@@ -193,13 +151,7 @@ def run_eval(ws, artifact, cmd=None) -> dict:
         if "{cmd}" not in wrap:
             return {**res, "error": "[runner] wrap has no {cmd} placeholder"}
         tmp = Path(tempfile.mkdtemp(prefix="ham-eval-"))
-        (tmp / "home").mkdir()
-        env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(tmp / "home"), "LANG": "C.UTF-8",
-               "TMPDIR": str(tmp / "home"), "HAM_ARTIFACT": shown}
-        data = cmd is not None and template in (cfg["heldout_cmd"], cfg["final_cmd"])   # told to read local/
-        full = fill(wrap, dir=shlex.quote(str(ws.root)), tmp=shlex.quote(str(tmp)), cmd=shlex.quote(cmd),
-                    hide=hide(ws.root, ws.root, data=data))
-        res["sandboxed"] = True
+        full = fill(wrap, dir=shlex.quote(str(ws.root)), tmp=shlex.quote(str(tmp)), cmd=shlex.quote(cmd))
     t0 = time.time()
     try:
         p = subprocess.Popen(full, shell=True, cwd=ws.root, env=env, stdin=subprocess.DEVNULL,

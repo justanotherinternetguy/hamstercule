@@ -83,8 +83,8 @@ class NoPersonInTheLoop(unittest.TestCase):
                                                                  root / "skills" / "run" / "SKILL.md"]}
         texts.update({f"MCP tool {name}": text for name, text, _ in mcp.TOOLS})
         self.assertEqual({k: told(v) for k, v in texts.items() if told(v)}, {})
-        for skill in ("work", "run"):           # the work goes to the sandboxed runner where there is one
-            self.assertIn("Hand the work to the sandboxed runner first", texts[f"skills/{skill}/SKILL.md"])
+        for skill in ("work", "run"):           # the work goes to the runner first
+            self.assertIn("Hand the work to the runner first", texts[f"skills/{skill}/SKILL.md"])
         out = io.StringIO()
         with redirect_stdout(out):              # a join that asks nothing runs none of the run's commands
             self.assertFalse(Node.consent("make setup", "", False))

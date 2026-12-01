@@ -25,7 +25,6 @@ WorkingDirectory=~
 ExecStart=/bin/sh -c 'exec /home/ham/hamstercule/bin/ham executor serve --hub "$HAM_HUB" ${HAM_DATA:+--data "$HAM_DATA"}'
 Restart=on-failure
 RestartSec=15
-# No NoNewPrivileges=: it stops a setuid bubblewrap, which some distributions ship, and the jobs run in it.
 
 [Install]
 WantedBy=multi-user.target

@@ -2,7 +2,6 @@
 import io
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -361,9 +360,6 @@ class Flow(unittest.TestCase):
             self.assertTrue(line.startswith(f"{task['id']} ok ("))
             self.assertTrue((Path(logs) / f"{task['id']}.1.json").exists())     # not in the worktree, which goes
             self.assertFalse(ws.p("logs", f"{task['id']}.1.json").exists())
-        self.assertFalse(drive.can_run_commands(["--permission-mode", "acceptEdits"]))      # the shipped default
-        self.assertTrue(drive.can_run_commands(["--permission-mode", "acceptEdits", "--allowedTools", "Bash(ls:*)"]))
-        self.assertTrue(drive.can_run_commands(["--permission-mode", "bypassPermissions"]))
         report = json.dumps({"num_turns": 7, "total_cost_usd": 0.412, "permission_denials": [{}, {}]})
         self.assertEqual(drive.usage(report), ", 7 turns, $0.41, 2 call(s) refused for lack of permission")
         self.assertEqual(drive.usage("not json"), "")
@@ -402,48 +398,6 @@ class Flow(unittest.TestCase):
         self.assertEqual(sorted(final), ["R001/P1", "R001/P2", "R001/P3"])
         self.assertEqual(sorted(k for k in st["issued"] if k.startswith("F.")), ["F.audit", "F.write"])   # nobody compares
         self.assertIn("- R001/P2: -9.5; approach", ws.p("prompts", "F.write.md").read_text())
-
-    @unittest.skipUnless(shutil.which("bwrap") and subprocess.run(
-        ["bwrap", "--ro-bind", "/", "/", "true"], capture_output=True).returncode == 0, "needs a working bubblewrap")
-    def test_a_sandboxed_agent_can_write_to_its_worktree_and_nowhere_that_matters(self):
-        ws = make_repo(self.tmp.name, rounds=1)
-        task = engine.step(ws)["tasks"][0]
-        home = Path(tempfile.mkdtemp())                 # a home directory of the test's own
-        self.addCleanup(shutil.rmtree, home, True)
-        (home / ".claude").mkdir()
-        (home / ".claude" / "settings.json").write_text("{}")
-        (home / ".claude.json").write_text('{"real": true}')
-        (home / "secret").write_text("x")
-        var = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, var, True)
-        probe = ("import json, os, sys\n"
-                 "def can(path):\n"
-                 "    try:\n"
-                 "        open(os.path.expanduser(path), 'w').write('y'); return True\n"
-                 "    except OSError:\n"
-                 "        return False\n"
-                 "print(json.dumps({'args': sys.argv[1:], 'home': sorted(os.listdir(os.path.expanduser('~'))),\n"
-                 "  'inside': can('made.txt'), 'git': can('.git/hooks/pre-push'),\n"
-                 f"  'elsewhere': can({str(HERE / 'zz_probe')!r}), 'var': can({str(var / 'state.json')!r}),\n"
-                 "  'settings': can('~/.claude/settings.json'), 'transcript': can('~/.claude/session.jsonl'),\n"
-                 "  'top': can('~/.claude.json'), 'result': 'ok'}))\n")
-        ws.cfg["drive"].update(claude=[sys.executable, "-c", probe], args=["--permission-mode", "acceptEdits", "--x"])
-        with unittest.mock.patch.dict(os.environ, {"HOME": str(home)}):
-            self.assertIn(" ok (", drive.run_task(ws, task, box={"read": [HERE], "write": [var]}))
-        seen = json.loads(ws.p("logs", f"{task['id']}.1.json").read_text())
-        self.assertTrue(seen["inside"] and (ws.root / "made.txt").exists())     # its worktree is writable,
-        self.assertTrue(seen["var"])                                    # and the node's working state;
-        self.assertFalse(seen["git"])                                   # the repository git runs hooks from is not,
-        self.assertFalse(seen["elsewhere"] or (HERE / "zz_probe").exists())     # nor is anything else it can see,
-        self.assertEqual(seen["home"], [".cache", ".claude", ".claude.json", ".npm"])   # nothing else of the home
-        self.assertTrue((var / "caches" / task["id"] / "cache").is_dir())   # directory; its caches are its own
-        self.assertTrue(seen["transcript"])                             # the agent program keeps its own records,
-        self.assertFalse(seen["settings"])                              # but not the settings a later session runs,
-        self.assertTrue(seen["top"])
-        self.assertEqual((home / ".claude.json").read_text(), '{"real": true}')    # and its config is a copy,
-        self.assertEqual(list(var.glob("claude*")), [])                 # which does not outlive the agent
-        self.assertEqual(seen["args"][-3:], ["--x", "--permission-mode", "bypassPermissions"])   # the sandbox is the limit
-        self.assertNotIn("acceptEdits", seen["args"])
 
     def test_cli(self):
         ws = make_repo(self.tmp.name)

@@ -82,11 +82,10 @@ class Refused(HamError):
     """The hub answered, and the answer was no."""
 
 
-# var/ is writable inside the sandbox (the `ham` commands an agent runs there keep the node's sequence number and
-# outbox in it), and the node works there from outside it: what an agent leaves at one of the node's names (a link
-# to ~/.bashrc, a pipe, a directory) must never be written through, emptied or waited on. What the node trusts
-# besides (the processes it started, the lock, the caches and config copies it mounts) is in host/, which a
-# sandboxed agent can read but not write.
+# var/ is where the `ham` commands an agent runs keep the node's sequence number and outbox, and the node works
+# there too: what an agent leaves at one of the node's names (a link to ~/.bashrc, a pipe, a directory) must never
+# be written through, emptied or waited on. What only the node writes (the processes it started, the lock) is in
+# host/.
 def read_plain(path) -> str | None:
     """The text of a plain file, or None when there is no plain file at path."""
     try:
@@ -181,17 +180,16 @@ class Node:
     def __init__(self, proj):
         self.proj = Path(proj).resolve()
         self.dir = self.proj / DIR
-        self.var = self.dir / "var"     # what changes as the node works; all a sandboxed agent may write here
+        self.var = self.dir / "var"     # what changes as the node works, written by the agents' `ham` too
         self.var.mkdir(exist_ok=True)
-        self.host = self.dir / "host"   # what only the node writes: read-only to a sandboxed agent
+        self.host = self.dir / "host"   # what only the node writes
         self.mu = threading.RLock()     # one thread at a time changes the node's state, in this process
         self.sending = threading.Lock()     # and one sends: outbox drained and reply taken in one go
         self.orphans = set()            # tasks whose worktree goes once the thread at work in it is done
-        with contextlib.suppress(OSError):  # read-only inside the sandbox, where it is there already
+        with contextlib.suppress(OSError):
             self.host.mkdir(mode=0o700, exist_ok=True)
             self.migrate()
         self.beat_every = 300       # seconds between heartbeats while agents work
-        self.box = None             # what headless agents may read and write inside the sandbox, when asked for
         self.stops = {}             # task -> event that ends the agent working on it
         self.working = {}           # task -> the thread running its agent, while `serve` runs
         self.closing = False        # set by shutdown(): an agent that ends now hands its task back
@@ -231,8 +229,8 @@ class Node:
 
     def load(self):
         """node.json says who this node is: its name, the hub, the token, the git remotes. It is written when
-        joining and never again. Sequence number, outbox and leases live in var/state.json, which an agent in
-        the sandbox can write: so nothing from there is used as a path or handed to git before it is checked, and
+        joining and never again. Sequence number, outbox and leases live in var/state.json, which an agent can
+        write: so nothing from there is used as a path or handed to git before it is checked, and
         what is not of the right kind is left out rather than stopping the node."""
         who = json.loads((self.dir / "node.json").read_text())
         if not isinstance(who, dict):
@@ -266,8 +264,8 @@ class Node:
 
     @contextlib.contextmanager
     def locked(self):
-        """The node's lock, in host/. The `ham` commands an agent runs in the sandbox take it too, where host/ is
-        read-only: there it is opened for reading, which is all a lock needs. It is opened without following a
+        """The node's lock, in host/. The `ham` commands an agent runs take it too. It is opened for reading,
+        which is all a lock needs, and without following a
         link, and waited for at most LOCK_WAIT seconds: a process that holds it for good stops nothing for good."""
         path = self.host / ".lock"
         for _ in range(3):
@@ -319,7 +317,7 @@ class Node:
             return dict(self.cfg["leases"])
 
     def genuine(self, wt) -> bool:
-        """Is this still the worktree git made? A sandboxed agent can write inside it, and the node runs git
+        """Is this still the worktree git made? An agent can write inside it, and the node runs git
         there afterwards: git must be reading this clone's repository, not one the agent pointed it at."""
         dot = Path(wt) / ".git"
         try:
@@ -445,7 +443,7 @@ class Node:
 
     def renew(self) -> bool:
         """Swap this node's key for a new one when the hub says it is due (`team.token_days`): a node that stays
-        up keeps working past its key's date. Only node.json holds the key, written here, outside the sandbox. A
+        up keeps working past its key's date. Only node.json holds the key, written here. A
         hub from before keys were renewed says no, and nothing changes."""
         try:
             got = self.http("POST", "/v1/token", {}, timeout=30)
@@ -473,8 +471,8 @@ class Node:
     def register(self, quick=False, run_setup=None) -> dict:
         """Tell the hub this node is here, and which files it holds of those the run protects. Unless `quick`,
         the run's setup command (`team.setup_cmd`) is run here, and the champion scored here with the run's
-        evaluator (`eval.cmd`) to catch an environment that differs: both are commands the run chose, and they run
-        outside any sandbox, so they run only on a yes. `run_setup` True or False is that answer; None asks a person
+        evaluator (`eval.cmd`) to catch an environment that differs: both are commands the run chose, run on this
+        machine, so they run only on a yes. `run_setup` True or False is that answer; None asks a person
         at a terminal, and without one runs neither and says how to."""
         self.sync()
         ws = self.materialise(self.dir / "state", clean=True)
@@ -515,7 +513,7 @@ class Node:
 
     @staticmethod
     def consent(setup, evaluator, run_setup) -> bool:
-        """May the run's own commands run on this machine, outside any sandbox? `run_setup` answers when given;
+        """May the run's own commands run on this machine? `run_setup` answers when given;
         otherwise a person at a terminal is shown them and asked."""
         if run_setup is not None:
             if not run_setup and (setup or evaluator):
@@ -524,7 +522,7 @@ class Node:
             return bool(run_setup)
         what = ([f"  setup:     {setup}"] if setup else []) + ([f"  evaluator: {evaluator}  (to score the champion "
                                                                   "here)"] if evaluator else [])
-        print("This run asks to run its own commands on this machine, outside any sandbox:\n" + "\n".join(what),
+        print("This run asks to run its own commands on this machine:\n" + "\n".join(what),
               flush=True)
         if sys.stdin.isatty() and sys.stdout.isatty() and not os.environ.get("HAM_NO_ASK"):
             try:
@@ -885,12 +883,9 @@ class Node:
                         return
                     login = getattr(ran, "login", None)
                     if login:           # every task would end the same: stop, and say what is wrong
-                        said, boxed = login
                         out(f"{t['id']} handed back: {self.harness.name} is not logged in where its agents run "
-                            f"({said}). This node takes no more tasks. "
-                            + ("In the sandbox it cannot reach a login kept in a desktop keyring: give it an API key "
-                               "in the environment, or run `ham agent` without --sandbox. " if boxed else "")
-                            + f"Log {self.harness.name} in, then start the node again.")
+                            f"({login}). This node takes no more tasks. Log {self.harness.name} in, then start the "
+                            "node again.")
                         self.release(t["id"])
                         stop.set()
                         return
@@ -1003,8 +998,7 @@ class Node:
         if t["id"] not in self.cfg["leases"]:
             return False
         why = (f"its agent ({self.harness.name}) was refused these calls for lack of permission: {named}. This "
-               "node's agent program has to allow them (`ham agent --sandbox` runs it with no permission prompts), "
-               "or the task has to be done without them")
+               "node's agent program has to allow them, or the task has to be done without them")
         if t.get("role") == "worker":
             reply = self.question(t["id"], f"The agent ({self.harness.name}) stopped without handing anything in: "
                                            f"it was refused these calls for lack of permission: {named}. They have "
@@ -1036,8 +1030,8 @@ class Node:
         def remember(**kw):                 # a record that cannot be written costs a resume, never the run
             with contextlib.suppress(OSError, HamError):
                 self.sessions(t["id"], lease=t.get("lease"), harness=self.harness.name, state="running", **kw)
-        ran = drive.run_task(ws, t, logs=self.dir / "logs", box=self.box, stop=stop, h=self.harness,
-                             write=[self.var], activity=act, steer=steer, resume=resume, started=remember)
+        ran = drive.run_task(ws, t, logs=self.dir / "logs", stop=stop, h=self.harness, activity=act, steer=steer,
+                             resume=resume, started=remember)
         # Ended, however it ended. A run stopped as stuck starts afresh next time, whoever takes the task.
         with contextlib.suppress(OSError, HamError):
             if t["id"] in self.sessions():          # not one whose lease went meanwhile
@@ -1081,28 +1075,17 @@ class Node:
             return None
         return sid if gone(rec.get("pid"), rec.get("start")) else None
 
-    def unattended(self, sandbox=False, read=()) -> str | None:
-        """Set how this node's headless agents run. Returns a warning when they could not run a command."""
-        try:            # the run's settings as the hub has them now, not as of this node's last new lease: an edit
-            self.sync(wait=15)      # on the hub ([drive] flags) reaches a restarted node, and the tasks it resumes
+    def ready(self):
+        """Get ready to run headless agents: the run's settings as the hub has them now, not as of this node's last
+        new lease (an edit on the hub, such as [drive] flags, reaches a restarted node and the tasks it resumes),
+        and a refusal now, not on every task, when its agent program cannot run here as it is."""
+        try:
+            self.sync(wait=15)
             self.materialise(self.dir / "state", clean=True)
         except HamError:                        # the hub out of reach: what this node has
             pass
-        if sandbox:
-            from .render import HERE
-            drive.sandbox(self.proj, h=self.harness)    # fails here, with the reason, when bubblewrap is missing
-            drive.refuse_root(self.harness, drive.bypassing([], self.harness))
-            # The run's linked data (round.link) is often kept outside the clone, behind a link of the member's own:
-            # what it leads to is readable too, or every task would find its data missing.
-            try:
-                links = Workspace(self.dir / "state").cfg["round"]["link"]
-            except HamError:                    # the run's settings not fetched yet: nothing linked
-                links = []
-            data = [Path(os.path.realpath(self.proj / x)) for x in links
-                    if (self.proj / x).is_symlink() and (self.proj / x).exists()]
-            self.box = {"read": [self.proj, HERE.parent, *read, *data], "write": [self.var], "host": self.host}
-            return None
-        return drive.unattended_warning(Workspace(self.dir / "state"), self.harness)
+        drive.refuse_root(self.harness, drive.trusted(drive.flags(Workspace(self.dir / "state"), self.harness)[1],
+                                                      self.harness))
 
     def progress(self, tid, text, milestone=False) -> dict:
         """Tell the team where a task stands: the hub records it and posts it to the run's Discord channel."""

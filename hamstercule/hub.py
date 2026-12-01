@@ -216,7 +216,7 @@ def log_line(e) -> str | None:
                           f"{e.get('tasks')} tasks landed; plan.md is being brought up to date",
         "plan_completed": "every milestone of plan.md is over, and the final audit is in: the plan is done",
         "plan_failed": f"no plan.md the run can work from after {e.get('tries')} tries: a person should look",
-        "check_registered": f"the check `{e.get('check')}` passed in the hub's sandbox and now runs on every change",
+        "check_registered": f"the check `{e.get('check')}` passed on the hub and now runs on every change",
         "task_split": f"the orchestrator split {e.get('task')} into {', '.join(e.get('into') or [])}",
         "unclaimed": f"nobody has taken {e.get('task')} for {e.get('hours')} hours: it waits for an agent with the "
                      f"role {e.get('cap')}",
@@ -285,7 +285,6 @@ class Hub:
 
     def __init__(self, root):
         self.ws = Workspace(root)
-        self.ws.hosted = True           # its evaluator scores members' code: never without a [runner] wrap
         self.ws.offload = self.offload_eval     # [eval] compute: scored on the cluster
         self.root = self.ws.root
         self.version = 0
@@ -1902,18 +1901,15 @@ class Hub:
         return {**got, "seconds": round(time.time() - t0, 1)}
 
     def plan_checks(self) -> bool:
-        """Try the checks a plan.md names, once its first milestone has landed (board.plans), each in the hub's
-        sandbox on ham/main, and register those that pass in [board.checks]: from then on every change runs them.
+        """Try the checks a plan.md names, once its first milestone has landed (board.plans), each on ham/main,
+        and register those that pass in [board.checks]: from then on every change runs them.
         One that fails is left out, and said."""
         st = board.load(self.ws)
         want = (st.get("plan") or {}).get("pending_checks")
         if not want:
             return False
-        wrap, main, got = self.ws.cfg["runner"]["wrap"], rev(self.root, board.MAIN), {}
+        main, got = rev(self.root, board.MAIN), {}
         for name, cmd in want.items():
-            if not wrap:
-                got[name] = {"ok": False, "tail": "no [runner] wrap: the hub runs no check"}
-                continue
             cfg = {k: dict(v) for k, v in self.ws.cfg.items()}
             cfg["board"]["checks"] = {name: cmd}
             got[name] = board.run_check(types.SimpleNamespace(root=self.root, ws=types.SimpleNamespace(cfg=cfg)),

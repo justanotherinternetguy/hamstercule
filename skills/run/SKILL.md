@@ -27,16 +27,14 @@ Run `ham status`.
   `ham extend --rounds N`.
 - If the user gave `rounds N`, and the run needs more budget for that, use `ham extend`.
 
-## Hand the work to the sandboxed runner first
+## Hand the work to the runner first
 
-Where this machine can sandbox agents (Linux with bubblewrap), the rounds are worked by Hamstercule's own runner,
-not dispatched from this session: run `ham up --sandbox` as a background command (add `--until-done` if the run
-should end with its budget; otherwise it keeps serving). Each task then runs as its own headless agent (Claude
-Code by default; `--harness codex`, `agy`, `pi`, ... for another program) inside a sandbox that can write only to
-that task's worktree, with no permission prompts and nobody to ask; say that to the user first, and that those
-agents still have the network. Then report from `ham status` and `ham record` after each round, as in step 3
-below. If `ham up --sandbox` says no sandbox can be had here, or the user asks for this session to do the work,
-use the loop below.
+The rounds are worked by Hamstercule's own runner, not dispatched from this session: run `ham up` as a background
+command (add `--until-done` if the run should end with its budget; otherwise it keeps serving). Each task then
+runs as its own headless agent (Claude Code by default; `--harness codex`, `agy`, `pi`, ... for another program),
+as this user, with no permission prompts and nobody to ask; say that to the user first. Then report from
+`ham status` and `ham record` after each round, as in step 3 below. If the user asks for this session to do the
+work, use the loop below.
 
 ## The loop
 
@@ -51,9 +49,6 @@ use the loop below.
 3. After each round, give the user one or two lines: the champion, what was accepted, what the ledger gained
    (`ham status`, `ham record`).
 4. Stop when `ham status` says `done` or `halted`, then stop the background hub.
-
-Without bubblewrap, `ham up` runs agents with their program's own flags, which for Claude Code as shipped refuse
-every command: that is why this loop, dispatched from this session, is the way there.
 
 ## When the run ends
 

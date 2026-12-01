@@ -445,7 +445,7 @@ class Units(unittest.TestCase):
             self.assertIn(f"ExecStart=/bin/sh -c 'set -f; exec ", text, unit)
             self.assertIn(f" ${var}'", text, unit)
 
-    def test_the_hub_unit_trusts_tailscale_only_on_loopback_and_keeps_bubblewrap_working(self):
+    def test_the_hub_unit_trusts_tailscale_only_on_loopback(self):
         text = (HERE.parent / "deploy" / "ham-hub@.service").read_text()
         script = next(ln for ln in text.splitlines() if ln.startswith("ExecStart="))
         script = script.split("-c '", 1)[1].rstrip("'")

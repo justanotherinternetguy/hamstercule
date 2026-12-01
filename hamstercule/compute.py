@@ -1,5 +1,5 @@
 """The compute broker: jobs that need hardware the machine running a task does not have (a GPU, a fast CPU) go to
-executors, machines that run them in a sandbox and send the result back.
+executors, machines that run them and send the result back.
 
 The hub is the only scheduler of tasks; this only places jobs, on the executors its inventory names. The inventory
 is `cluster.toml`, kept on the hub machine (`.hamstercule/local/cluster.toml`, else
@@ -99,7 +99,7 @@ def give_keys(ws, issue, out=print) -> list:
 
 
 def doctor(ws, broker, now=None) -> list:
-    """`ham cluster doctor`: for each executor, (level, line): online, its sandbox, and the GPUs it reports
+    """`ham cluster doctor`: for each executor, (level, line): online, and the GPUs it reports
     against what cluster.toml says it has."""
     inv, st = inventory(ws), broker.load()
     now = now or broker.clock()
@@ -113,9 +113,7 @@ def doctor(ws, broker, now=None) -> list:
                                                             else " yet") + f" (on it: `ham executor serve`, as "
                                                                           f"agent {e['agent']})"))
             continue
-        out.append(("OK" if seen.get("sandbox") == "full" else "WARN",
-                    f"{name}: online, sandbox {seen.get('sandbox') or 'unknown'}, load {seen.get('load')}, "
-                    f"{seen.get('free_ram_gb')} GB RAM free"))
+        out.append(("OK", f"{name}: online, load {seen.get('load')}, {seen.get('free_ram_gb')} GB RAM free"))
         got = seen.get("gpus") or []
         if len(got) != len(e["gpus"]):
             out.append(("FAIL", f"{name}: cluster.toml lists {len(e['gpus'])} GPU(s), it reports {len(got)}"
@@ -298,7 +296,7 @@ class Broker:
         now = self.clock()
         with self.ws.lock():
             st = self.load()
-            st["executors"][name] = {**{k: seen.get(k) for k in ("load", "free_ram_gb", "gpus", "cpus", "sandbox")
+            st["executors"][name] = {**{k: seen.get(k) for k in ("load", "free_ram_gb", "gpus", "cpus")
                                         if k in seen}, "t": now}
             for f in finished or ():
                 j = st["jobs"].get(str(f.get("id")))

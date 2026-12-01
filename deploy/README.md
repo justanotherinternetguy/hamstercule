@@ -18,7 +18,7 @@ ham hub remove friend            # takes them off the run and revokes the share
 ```
 
 `ham hub setup` checks: Tailscale installed and signed in, `tailscale serve` allowed without sudo, `gh` signed in,
-services kept running after you log out (linger), bubblewrap for sandboxed checks, and a Tailscale access token so
+services kept running after you log out (linger), and a Tailscale access token so
 that invites share the machine themselves. Make the token at
 https://login.tailscale.com/admin/settings/keys ("Generate access token"). It has to be your own, unscoped one:
 Tailscale refuses to share a machine for a scoped token or an OAuth client ("API access token must be user-owned").
@@ -30,24 +30,9 @@ and their members. Without a token, `ham hub invite` still makes the code and th
 machine by hand in the admin console; `ham hub remove` still shuts the person out of the run, and says to revoke
 the share by hand.
 
-On Ubuntu 24.04 and later, AppArmor stops bubblewrap from making a sandbox (`bwrap: setting up uid map: Permission
-denied`), so the hub would run no check. A profile for bubblewrap allows it, and nothing else:
-
-```sh
-sudo tee /etc/apparmor.d/bwrap <<'EOF'
-abi <abi/4.0>,
-include <tunables/global>
-profile bwrap /usr/bin/bwrap flags=(unconfined) {
-  userns,
-  include if exists <local/bwrap>
-}
-EOF
-sudo apparmor_parser -r /etc/apparmor.d/bwrap
-```
-
-Checks see the system's own directories and no home directory, so what they import (for a Python project,
-its packages) has to be installed outside `/home`: a virtual environment in `/opt`, put first in the `PATH` of the
-run's `.env` file (step 2), will do.
+The hub runs each check and evaluator as its own user, with its own environment: every member's agent is
+trusted. What a check imports (for a Python project, its packages) has to be on the `PATH` of the run's `.env`
+file (step 2).
 
 Setup also prints an access rule to add, so that the people you share the machine with reach the hubs' port and
 nothing else on it (by default a share lets them try any port, SSH included).
@@ -159,13 +144,10 @@ with `ham-node@<run>` as well, two services would work the same clone. (A run th
 of invites: put it in `HAM_PASSWORD` in place of `--invite`.) If you said yes to that offer already, you need no `ham-node@` service: the
 `ham-agent@…` one is the same thing (`ham agent --stop` takes it away).
 
-It takes tasks as they open and runs each as an unattended headless agent of the program the clone joined with (`claude -p`, `codex exec`, `agy -p`, ...). The unit starts it with
-`--sandbox`, which needs bubblewrap (`bwrap`): each agent runs with no permission prompts inside a sandbox that
-can write only to this clone and sees an empty home directory. It still has the network, the clone's token and
-the service user's agent program credentials (Claude Code's, Codex's, Gemini's, ...), so give the service a user you
-are willing to give them. `HAM_PARALLEL` in
-`~/ham-node/<run>.env` sets how many tasks it works on at once; `HAM_AGENT_FLAGS=` there turns the sandbox off,
-and the agents then run with the flags under `[drive]` in the run's `config.toml`. `PATH` there must reach your
+It takes tasks as they open and runs each as an unattended headless agent of the program the clone joined with
+(`claude -p`, `codex exec`, `agy -p`, ...), as the service's user, with no permission prompts: each agent can do
+what that user can, so give the service a user you trust with that. `HAM_PARALLEL` in `~/ham-node/<run>.env` sets
+how many tasks it works on at once, and `HAM_AGENT_FLAGS` other flags (`--harness codex`). `PATH` there must reach your
 agent program if it is installed somewhere other than `~/.local/bin`, `~/.bun/bin`, `~/.cargo/bin` or the system's
 directories. Each agent's own report is
 kept in `.ham-node/logs/`.
@@ -183,10 +165,9 @@ systemctl --user enable --now "ham-up@$(systemd-escape --path ~/projects/myproj)
 journalctl --user -u "ham-up@$(systemd-escape --path ~/projects/myproj)" -f    # the status page's address is near the top
 ```
 
-Then `ham task add` in the project puts work on the board and the service takes it. The unit runs the agents with
-`--sandbox`, so it needs bubblewrap. `.hamstercule/local/up.env` in the project (never published) can set `HAM_AGENTS` (tasks at
-once), `HAM_PORT` (a fixed port, for a status page that stays at one address), `HAM_UP_FLAGS` (for example
-`--sandbox --harness codex`) and `PATH`, which must reach your agent program if it is installed under your home
+Then `ham task add` in the project puts work on the board and the service takes it. `.hamstercule/local/up.env`
+in the project (never published) can set `HAM_AGENTS` (tasks at once), `HAM_PORT` (a fixed port, for a status page
+that stays at one address), `HAM_UP_FLAGS` (for example `--harness codex`) and `PATH`, which must reach your agent program if it is installed under your home
 directory. Stopping the service ends the agents at work and puts their tasks back on the board; nothing is lost,
 and the next start picks up from `.hamstercule/`.
 
@@ -220,10 +201,9 @@ run beside it. Each executor runs `ham-executor.service`.
    `HAM_KEY=<its key> sh deploy/proxmox-cluster-setup.sh executor --hub <the run's address> [--data /srv/ham-data]`.
    It makes the user `ham` (in the `video` and `render` groups), installs Hamstercule for it, checks that
    `nvidia-smi` works for that user (in an unprivileged LXC guest: the `/dev/nvidia*` devices passed through, and
-   the host's driver version installed without its kernel module) and that bubblewrap can make a sandbox there (an
-   LXC guest may allow only the reduced one: `ham doctor` there says which), writes
+   the host's driver version installed without its kernel module), writes
    `/etc/hamstercule/executor.env` (root's, mode 0600) and starts `ham-executor.service`.
-4. On the hub machine: `ham cluster doctor`. Each executor should be online, with a sandbox, and report the GPUs
+4. On the hub machine: `ham cluster doctor`. Each executor should be online and report the GPUs
    cluster.toml gives it, with their memory and architecture. `ham compute status` from any member shows the
    same, and so does the hub's status page.
 

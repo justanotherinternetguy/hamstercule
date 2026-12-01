@@ -54,6 +54,6 @@ The run's guarantees depend on these, on every member's machine.
 
 ## Unattended instead
 
-`ham agent --sandbox` does this loop with nobody in a session: it runs each task as its own headless agent
+`ham agent` does this loop with nobody in a session: it runs each task as its own headless agent
 (`--harness codex`, `agy`, `pi`, `hermes`, `cursor` and others, or Claude Code by default) and never stops on its own. Offer it to
 the user when they want the run worked while they are away.

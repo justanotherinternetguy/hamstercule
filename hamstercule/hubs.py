@@ -30,10 +30,6 @@ from urllib.parse import urlparse
 from .ws import WS, HamError
 
 
-def _sandbox_level() -> str:
-    from . import drive
-    return drive.probe_sandbox().level
-
 ROOT = Path(os.environ.get("HAM_HUB_ROOT") or "~/ham-hub").expanduser()
 SERVE_PORT = 9443          # an HTTPS port Tailscale Funnel cannot open: the hubs stay on the tailnet
 FIRST_PORT = 8790          # the first run's hub, as `ham hub serve` and ham-hub@.service default to
@@ -400,11 +396,6 @@ def setup_steps() -> list:
         operator = json.loads(_run(["tailscale", "debug", "prefs"])[1] or "{}").get("OperatorUser") == user if running else False
     except ValueError:
         operator = False
-    pkg = next((["sudo", *m.split(), "bubblewrap"] for exe, m in (("apt-get", "apt-get install -y"),
-                                                                  ("dnf", "dnf install -y"),
-                                                                  ("pacman", "pacman -S --noconfirm"),
-                                                                  ("zypper", "zypper -n install"))
-                if shutil.which(exe)), None)
     linger = _run(["loginctl", "show-user", user, "-p", "Linger"])[1].strip() == "Linger=yes" if shutil.which("loginctl") else None
     return [
         ("Tailscale installed", have_ts, ["sh", "-c", "curl -fsSL https://tailscale.com/install.sh | sh"]),
@@ -414,8 +405,6 @@ def setup_steps() -> list:
         ("GitHub CLI signed in", bool(shutil.which("gh")) and _run(["gh", "auth", "status"])[0] == 0,
          ["gh", "auth", "login"]),
         ("hubs keep running after you log out", linger, ["sudo", "loginctl", "enable-linger", user]),
-        ("bubblewrap, to run checks in a sandbox", bool(_sandbox_level()),
-         pkg or "install bubblewrap with your package manager"),
         ("Tailscale's API, so invites share this machine", tailscale.configured() and not tailscale.expired(),
          "credentials"),
     ]

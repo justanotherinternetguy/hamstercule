@@ -190,9 +190,11 @@ say({{'type': 'result', 'subtype': 'success', 'num_turns': 2, 'total_cost_usd': 
         seen = json.loads((self.d / "seen.json").read_text())
         argv = seen["argv"]
         for pair in (["--output-format", "stream-json"], ["--input-format", "stream-json"],
-                     ["--permission-mode", "acceptEdits"], ["--session-id", ran.session]):
+                     ["--session-id", ran.session]):
             self.assertIn(pair, [argv[i:i + 2] for i in range(len(argv))], argv)
         self.assertIn("--verbose", argv)
+        self.assertIn("--dangerously-skip-permissions", argv)                # the member's mode gives way to it
+        self.assertNotIn("acceptEdits", argv)
         self.assertNotIn("Read /w/p.md and follow it exactly.", argv)        # the prompt came on stdin
         self.assertEqual(seen["first"]["message"], {"role": "user", "content": "Read /w/p.md and follow it exactly."})
         self.assertIn("T1.do ok, 2 turns, $0.03", ran)        # the last result counts, not the first
@@ -204,7 +206,8 @@ say({{'type': 'result', 'subtype': 'success', 'num_turns': 2, 'total_cost_usd': 
         ran = drive.run_task(WS(self.d, claude=fake, args=[], stream=False), {"id": "T1.do", "attempt": 1, "prompt": "go"},
                              logs=self.d / "logs")
         seen = json.loads((self.d / "logs" / "T1.do.1.json").read_text())
-        self.assertEqual((seen["argv"], seen["stdin"]), (["-p", "go", "--output-format", "json"], ""))
+        self.assertEqual((seen["argv"], seen["stdin"]), (["-p", "go", "--output-format", "json",
+                                                                 "--dangerously-skip-permissions"], ""))
         self.assertIsNone(ran.session)
         self.assertIn("T1.do ok, 1 turns", ran)
 
@@ -312,10 +315,7 @@ sys.stdin.read()
         self.assertIn("not instructions", said)                 # fenced as someone else's words
         self.assertEqual(notes.given, [["T1#2"]])               # read by the program, so the hook skips it
 
-    @unittest.skipUnless(shutil.which("bwrap") and subprocess.run(["bwrap", "--ro-bind", "/", "/", "true"],
-                                                                  capture_output=True).returncode == 0,
-                         "needs a working bubblewrap")
-    def test_an_urgent_note_reaches_a_sandboxed_agent_too(self):
+    def test_an_urgent_note_reaches_a_working_claude_code_agent(self):
         fake = program(self.d, "claude", f"""
 sys.stdin.readline()
 say({{'type': 'system', 'subtype': 'init', 'session_id': 'S1'}})
@@ -325,10 +325,6 @@ open({str(self.d / 'note.txt')!r}, 'w').write(note['message']['content'])
 say({{'type': 'result', 'subtype': 'success', 'session_id': 'S1'}})
 sys.stdin.read()
 """)
-        home, var = self.d / "home", self.d / "var"
-        (home / ".claude").mkdir(parents=True)
-        var.mkdir()
-
         class Notes:
             given = []
 
@@ -338,11 +334,10 @@ sys.stdin.read()
             def delivered(self, ids):
                 self.given.append(ids)
         notes = Notes()
-        with unittest.mock.patch.dict(os.environ, {"HOME": str(home)}):
-            ran = drive.run_task(WS(self.d, claude=fake, args=[]), {"id": "T1.do", "attempt": 1, "prompt": "go"},
-                                 logs=self.d / "logs", box={"read": [HERE], "write": [var]}, steer=notes)
+        ran = drive.run_task(WS(self.d, claude=fake, args=[]), {"id": "T1.do", "attempt": 1, "prompt": "go"},
+                             logs=self.d / "logs", steer=notes)
         self.assertIn("T1.do ok", ran)
-        self.assertEqual((self.d / "note.txt").read_text(), "a note")     # stdin needs no mount: it is the agent's own
+        self.assertEqual((self.d / "note.txt").read_text(), "a note")
         self.assertEqual(notes.given, [["T1#1"]])
 
     def test_a_program_that_reads_nothing_while_it_works_is_not_given_notes(self):

@@ -19,20 +19,19 @@ argument-hint: "[--agents N] [--harness PROGRAM]"
 
 Run `ham adopt --no-start` (add `--check NAME=COMMAND` for a check the user names, `--link PATH` for an untracked
 directory every task needs, such as data). It finds the project's test, lint and typecheck commands, runs each once
-the way the hub will (on a clean checkout of the last commit, in a sandbox with no network), keeps those that
+the way the hub will (on a clean checkout of the last commit), keeps those that
 pass, and turns on the intake: the run's first task is an agent reading the project and putting its overview,
 known problems and first tasks on the board.
 
 Show the user what it printed: the checks kept, the ones left out and why, the linked directories. A check left out
-because it "passes outside the sandbox but not inside it" usually needs the network or a login; tell the user that
-changes then land with nothing checking them, and that they can run `ham adopt --trust-checks` in a fresh clone only if
-they trust every member with the hub's machine.
+fails on the project as it is; tell the user that changes then land with nothing checking them until a check is
+added.
 
 ## 3. Start it
 
 Ask the user how they want it worked, then do that:
 
-- **On this machine, unattended**: `ham up --sandbox --agents 2` (add `--harness codex` or another program if that
+- **On this machine, unattended**: `ham up --agents 2` (add `--harness codex` or another program if that
   is what they use) as a background command, or in a terminal if your program cannot run one in the background. It serves the run on 127.0.0.1 and keeps running, taking each new
   task as it opens, until stopped (`--until-done` stops it once the board is quiet). `ham task list`, `ham library` and `ham status` follow it.
 - **From this session**: the `hamstercule:run` skill, which serves it and has each task done by a fresh agent here.
