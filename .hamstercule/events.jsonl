@@ -2991,3 +2991,11 @@
 {"t": 1796168475, "event": "compute_job", "job": "J5c4b3433bdd1", "by": "Pommedeterre08314-dc730941", "gpu": false, "heavy": false, "task": "T142.do"}
 {"t": 1796168484, "event": "agent_activity", "task": "T142.do", "node": "Pommedeterre08314-dc730941", "calls": 1, "recent": ["Bash: cd \"/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T142.do\"; H='/Users/andrew/Rodent …"]}
 {"t": 1796168494, "event": "compute_done", "job": "J5c4b3433bdd1", "executor": "pve1-gpu", "exit": 0}
+{"t": 1796168507, "event": "compute_done", "job": "J38208cd30506", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796168508, "event": "checked", "task": "T140", "name": "tests", "ok": true, "seconds": 47.1}
+{"t": 1796168508, "event": "task_completed", "task": "T140", "by": "claude-laptop-3dcff640", "commit": "e4ef1ce0a82f1c576e896fa7bec6fd1ca084bb55"}
+{"t": 1796168508, "event": "seed_scored", "task": "T140", "files": ["hamstercule/metrics.py", "tests/test_metrics.py", "tests/run.py", "hamstercule/hub.py", "tests/test_meet.py"], "changed": ["hamstercule/metrics.py", "tests/test_metrics.py"], "recall5": 1.0, "hit": true, "off": false}
+{"t": 1796168508, "event": "lesson", "id": "K156", "what": "lesson", "title": "Arms.run_ leased events carry t=1 by default since T140", "summary": "When a metrics test writes run_ events to events.jsonl as {\"t\": 1, **x}, keep run_'s default t=1 or the in-memory and on-disk agents() differ by period.", "node": "claude-laptop-3dcff640"}
+{"t": 1796168508, "event": "task_posted", "task": "T143", "by": "hub", "approved": true}
+{"t": 1796168508, "event": "task_open", "task": "T143.do", "cap": "research"}
+{"t": 1796168508, "event": "leased", "task": "T143.do", "node": "claude-laptop-3dcff640"}

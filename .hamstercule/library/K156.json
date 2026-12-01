@@ -1,0 +1,31 @@
+{
+ "id": "K156",
+ "kind": "lesson",
+ "title": "Arms.run_ leased events carry t=1 by default since T140",
+ "summary": "When a metrics test writes run_ events to events.jsonl as {\"t\": 1, **x}, keep run_'s default t=1 or the in-memory and on-disk agents() differ by period.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T140.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796168461,
+ "status": "open",
+ "chars": 194,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T140.do",
+  "commit": "e4ef1ce0a82f1c576e896fa7bec6fd1ca084bb55"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

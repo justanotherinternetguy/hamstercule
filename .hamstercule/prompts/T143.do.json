@@ -1,0 +1,20 @@
+{
+ "id": "T143.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T143/report.md"
+ },
+ "ctx": {
+  "item": "T143",
+  "part": "do",
+  "kind": "research",
+  "title": "Loop 4 ab-final: test",
+  "compute": "cpu-heavy",
+  "loop": {
+   "n": 4,
+   "track": "ab-final",
+   "stage": "test"
+  }
+ }
+}
