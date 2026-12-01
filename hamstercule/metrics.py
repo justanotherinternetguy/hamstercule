@@ -154,15 +154,20 @@ def agents(ws, ev) -> dict:
                                    for k in ("calls", "read", "search")}, "n": len(before)},
                 "kinds": kinds, "calls_total": calls, "unknown_share": rate(kinds["unknown"], calls)}
 
-    # Opened `do` items per cell, run-wide: items whose FIRST `task_open` carries a dict `arms` with bool values.
-    seen_open, opened_items = set(), {}
-    for e in ev:
+    # Opened `do` items per cell, run-wide: items whose FIRST `task_open` carries a dict `arms` with bool values,
+    # and precedes the end of the A/B window (AMEND window_end). Later items are after the window: their runs are
+    # excluded from the units and the items from the SRM counts.
+    wend = window_end(ws, ev)
+    first_open, opened_items = {}, {}
+    for i, e in enumerate(ev):
         if e["event"] != "task_open" or not e.get("task") or task_kind(ws, e["task"]) != "do":
             continue
         item = str(e["task"]).split(".")[0]
-        if item in seen_open:
+        if item in first_open:
             continue
-        seen_open.add(item)
+        first_open[item] = i
+        if wend is not None and i > wend:
+            continue
         arms = e.get("arms")
         if isinstance(arms, dict) and all(isinstance(arms.get(a), bool) for a in ARMS):
             opened_items[item] = f"seed_{'on' if arms['seed'] else 'off'}/map_{'on' if arms['map'] else 'off'}"
@@ -170,6 +175,8 @@ def agents(ws, ev) -> dict:
 
     ab, pooled = {}, {}
     do_runs = [r for r in runs if r["kind"] == "do"]
+    for r in do_runs:
+        r["after_window"] = wend is not None and first_open.get(r["item"], -1) > wend
     versions = sorted({r["v"] for r in do_runs})
     by_vp, settled_items = {}, set()
     for v in versions:
@@ -188,7 +195,7 @@ def agents(ws, ev) -> dict:
             us, excl = by_vp[(v, prog)]
             ab.setdefault(prog, {})[f"v{v}"] = {
                 **ab_block(us, opened=opened_counts, not_settled=not_settled_counts,
-                           prereg=(v == stream.CLASSIFIER)),
+                           prereg=(v == stream.CLASSIFIER), window_ended=wend is not None),
                 "units": [r["item"] for r in us],
                 "excluded": dict(excl),
                 "prereg": v == stream.CLASSIFIER,
@@ -208,7 +215,7 @@ def agents(ws, ev) -> dict:
     ab_no_units = [prog for prog, vs in ab.items() if not any(b["units"] for b in vs.values())]
     return {"runs": runs, "by_program": totals([r for r in runs if r["kind"] == "do"]),
             "by_program_other_kinds": totals([r for r in runs if r["kind"] != "do"]),
-            "ab": ab, "ab_pooled": pooled, "ab_no_units": ab_no_units,
+            "ab": ab, "ab_pooled": pooled, "ab_no_units": ab_no_units, "ab_window_ended": wend is not None,
             "legacy": {"tasks": len(legacy), "calls": sum(legacy.values())}}
 
 
@@ -216,7 +223,8 @@ ARMS = ("seed", "map")
 CELLS = tuple(f"seed_{s}/map_{m}" for s in ("on", "off") for m in ("on", "off"))
 MIN_SIDE = 5            # units on each side of a factor before its main effect is given
 DIFFICULTIES = ("easy", "medium", "hard")
-EXCLUDE_REASONS = ("never started", "arms unknown", "attempt > 1", "not handed in", "pending", "duplicate")
+EXCLUDE_REASONS = ("never started", "arms unknown", "attempt > 1", "not handed in", "pending", "duplicate",
+                   "after window")
 METRICS = ("first_edit_ms", "elapsed_ms", "calls", "before_read", "before_search")
 EXACT_CAP = 20000
 SAMPLE_DRAWS = 10000
@@ -274,6 +282,22 @@ AMEND = {
 }
 AMEND_DIGEST = hashlib.sha256(json.dumps(AMEND, sort_keys=True).encode()).hexdigest()[:12]
 MASKED = f"masked until final (AMEND {AMEND_DIGEST})"
+AB_FINAL_TEST = {"n": 4, "track": "ab-final", "stage": "test"}     # loop.tag()'s `loop` on the task that ends it
+
+
+def window_end(ws, ev) -> int | None:
+    """Index in `ev` of the first `task_open` of the loop-4 ab-final test task (AMEND final_at and window_end): the
+    first whose item's board descriptor has `loop` == AB_FINAL_TEST. None while the window is open."""
+    loops = {}
+    for i, e in enumerate(ev):
+        if e.get("event") != "task_open" or not e.get("task"):
+            continue
+        item = str(e["task"]).split(".")[0]
+        if item not in loops:
+            loops[item] = (board.descriptor(ws, item) or {}).get("loop")
+        if loops[item] == AB_FINAL_TEST:
+            return i
+    return None
 
 
 @functools.lru_cache(maxsize=1)
@@ -303,10 +327,11 @@ def amend_commit() -> str:
 def mask(a: dict) -> dict:
     """A deep copy of `agents()` with every interim per-program A/B block and every pooled (exploratory) block
     masked under AMEND: each effect with a ratio becomes a `why` with its n_on and n_off, and every verdict reads
-    MASKED. Cells, counts, SRM, balance, the unit summary and the guardrail stay as they are."""
+    MASKED. Cells, counts, SRM, balance, the unit summary and the guardrail stay as they are. The pooled blocks are
+    unmasked once the A/B window has ended (`ab_window_ended`)."""
     out = copy.deepcopy(a)
     blocks = [(b, b.get("status") != "final") for vs in (out.get("ab") or {}).values() for b in vs.values()]
-    blocks += [(b, True) for b in (out.get("ab_pooled") or {}).values()]
+    blocks += [(b, not out.get("ab_window_ended")) for b in (out.get("ab_pooled") or {}).values()]
     for b, masked in blocks:
         b["masked"] = masked
         if not masked:
@@ -344,13 +369,16 @@ def _item_key(item: str) -> tuple:
 
 
 def units(runs, program, v, need_arms=True) -> tuple[list, Counter]:
-    """First settled attempt of each `do` item for one program and classifier version, and counts of excluded runs."""
+    """First settled attempt of each `do` item for one program and classifier version, and counts of excluded runs.
+    A/B units (`need_arms`) also leave out the runs of items first opened after the A/B window."""
     excl = Counter({k: 0 for k in EXCLUDE_REASONS})
     kept, seen = [], set()
     for r in runs:
         if r.get("program") != program or r.get("v") != v or r.get("kind") != "do":
             continue
-        if not r.get("started"):
+        if need_arms and r.get("after_window"):
+            excl["after window"] += 1
+        elif not r.get("started"):
             excl["never started"] += 1
         elif need_arms and any((r.get("arms") or {}).get(a, "unknown") == "unknown" for a in ARMS):
             excl["arms unknown"] += 1
@@ -566,10 +594,12 @@ def _verdict(e, guardrail_ok: bool, srm_flag: bool, prereg: bool) -> str:
     return out
 
 
-def ab_block(us, strata_of=None, opened=None, not_settled=None, prereg=True) -> dict:
+def ab_block(us, strata_of=None, opened=None, not_settled=None, prereg=True, window_ended=False) -> dict:
     """The seed x code-map 2x2 over first settled attempts: the four cells (and unknown), each factor's
     stratified main effect across METRICS when each side has at least MIN_SIDE units in two-sided strata,
-    and trust checks (SRM, difficulty balance, unit summary, sent-back guardrail, status and verdict)."""
+    and trust checks (SRM, difficulty balance, unit summary, sent-back guardrail, status and verdict).
+    Final (AMEND final_at) by count, or at the end of the A/B window (`window_ended`); `final_by` says which,
+    count first when both hold, None while interim."""
     strata_of = strata_of or (lambda r: r.get("difficulty", "unlabelled"))
     cells = {}
     for key in CELLS + ("unknown",):
@@ -643,11 +673,13 @@ def ab_block(us, strata_of=None, opened=None, not_settled=None, prereg=True) -> 
             "off": {"sent_back": sb_off, "n": len(off_u), "rate": rate(sb_off, len(off_u))},
             "ok": (sb_on - sb_off <= 1) and (sb_on * 4 <= len(on_u)),
         }
-    status = "final" if sum(units_c.values()) >= 16 and all(units_c[c] >= 3 for c in CELLS) else "interim"
+    by_count = sum(units_c.values()) >= 16 and all(units_c[c] >= 3 for c in CELLS)
+    final_by = "count" if by_count else "window end" if window_ended else None
+    status = "final" if final_by else "interim"
     verdict = {f: _verdict(effects[f]["first_edit_ms"], guardrail[f]["ok"], srm_flag, prereg) for f in ARMS}
     return {
         "cells": cells, "effects": effects, "srm": srm, "balance": balance,
-        "summary": summary, "guardrail": guardrail, "status": status, "verdict": verdict,
+        "summary": summary, "guardrail": guardrail, "status": status, "final_by": final_by, "verdict": verdict,
     }
 
 
@@ -1089,7 +1121,8 @@ def agent_lines(a) -> list:
         if b.get("label") == "exploratory":
             out.append(f"    status: exploratory (n={s['n']}; unmasked when the A/B window ends)")
         else:
-            out.append(f"    status: {b['status']} (n={s['n']}; AMEND {AMEND_DIGEST}: final at n>=16 with >=3 in "
+            by = f" by {b['final_by']}" if b["status"] == "final" and b.get("final_by") else ""
+            out.append(f"    status: {b['status']}{by} (n={s['n']}; AMEND {AMEND_DIGEST}: final at n>=16 with >=3 in "
                        "every cell, or when the loop-4 ab-final test task opens; one look)")
         out.append(f"    units: first edit median {sec_s(s['first_edit_ms']['median'])}, "
                    f"elapsed median {sec_s(s['elapsed_ms']['median'])}, calls median {num(s['calls']['median'])}, "

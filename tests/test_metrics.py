@@ -235,7 +235,7 @@ class Arms(unittest.TestCase):
         b = a["ab"]["claude"]["v2"]
         self.assertEqual(b["units"], ["T92", "T102", "T103"])
         self.assertEqual(b["excluded"], {"never started": 1, "arms unknown": 1, "attempt > 1": 1,
-                                         "not handed in": 1, "pending": 1, "duplicate": 1})
+                                         "not handed in": 1, "pending": 1, "duplicate": 1, "after window": 0})
         kept_no_arms, excl_no_arms = metrics.units(a["runs"], "claude", 2, need_arms=False)
         self.assertEqual([r["item"] for r in kept_no_arms], ["T92", "T102", "T103", "T105"])
         self.assertEqual(excl_no_arms["arms unknown"], 0)
@@ -412,6 +412,79 @@ class Arms(unittest.TestCase):
         self.assertTrue(0.45 < metrics.agents(self.ws, ev_for(5))["ab"]["claude"]["v2"]["effects"]["seed"]
                         ["first_edit_ms"]["ratio"] < 0.55)       # agents() itself still gives every number
 
+    def test_window_ends_at_the_loop_4_ab_final_test_task(self):
+        def ev_for(per_side):           # the pattern of test_effects_need_five_a_side_and_the_p_value_is_fixed
+            ev, n = [], 0
+            for i in range(per_side):
+                for seed in (True, False):
+                    n += 1
+                    ev += self.run_(n, f"T{n:03d}", arms={"seed": seed, "map": i % 2 == 0},
+                                    fe=(30000 if seed else 60000) + 1000 * i, land=i != 0)
+            return ev
+
+        def test_task(loop):
+            self.ws.write_json(self.ws.p("board", "T300.json"),
+                               {"id": "T300", "kind": "research", "title": "Loop 4 ab-final: test", "loop": loop})
+            return [{"event": "task_open", "task": "T300.do"}]
+
+        def shown(ev):
+            self.ws.p("events.jsonl").write_text("".join(json.dumps({"t": 1, **x}) + "\n" for x in ev))
+            m = metrics.compute(self.ws)
+            return m, metrics.text(m)
+
+        # (c) Without T300: interim and masked.
+        ev = ev_for(5)
+        self.assertIsNone(metrics.window_end(self.ws, ev))
+        a = metrics.agents(self.ws, ev)
+        b = a["ab"]["claude"]["v2"]
+        self.assertEqual((b["status"], b["final_by"], a["ab_window_ended"]), ("interim", None, False))
+        m, out = shown(ev)
+        self.assertTrue(m["agents"]["ab"]["claude"]["v2"]["masked"] and m["agents"]["ab_pooled"]["v2"]["masked"])
+        self.assertIn(f"    seed first_edit_ms: masked until final (AMEND {metrics.AMEND_DIGEST}) (on n=5, off n=5)",
+                      out)
+        self.assertIn("    status: interim (n=10; AMEND", out)
+        # (d) Another loop, or another stage of the track, does not end the window.
+        for loop in ({"n": 3, "track": "ab-final", "stage": "test"},
+                     {"n": 4, "track": "ab-final", "stage": "research"}):
+            ev = ev_for(5) + test_task(loop)
+            self.assertIsNone(metrics.window_end(self.ws, ev))
+            self.assertEqual(metrics.agents(self.ws, ev)["ab"]["claude"]["v2"]["status"], "interim")
+        # (a) All 10 units opened before T300's task_open: final by window end, estimates shown.
+        ev = ev_for(5) + test_task({"n": 4, "track": "ab-final", "stage": "test"})
+        self.assertEqual(metrics.window_end(self.ws, ev), len(ev) - 1)
+        a = metrics.agents(self.ws, ev)
+        b = a["ab"]["claude"]["v2"]
+        self.assertEqual((b["status"], b["final_by"], a["ab_window_ended"]), ("final", "window end", True))
+        self.assertEqual((a["ab_pooled"]["v2"]["status"], a["ab_pooled"]["v2"]["final_by"]), ("interim", None))
+        m, out = shown(ev)
+        self.assertFalse(m["agents"]["ab"]["claude"]["v2"]["masked"])
+        self.assertFalse(m["agents"]["ab_pooled"]["v2"]["masked"])
+        seed_line = next(x for x in out.splitlines() if x.startswith("    seed first_edit_ms: "))
+        self.assertIn(": ratio ", seed_line)
+        self.assertNotIn("masked", seed_line)
+        self.assertIn("    status: final by window end (n=10; AMEND", out)
+        self.assertIn("    status: exploratory (n=10; unmasked when the A/B window ends)", out)
+        self.assertNotIn(metrics.MASKED, out)
+        # (b) An item first opened after T300's task_open is after the window: not a unit, not in the SRM counts.
+        late = self.run_(11, "T011", arms={"seed": True, "map": True}, fe=30000)
+        late_never = self.run_(12, "T012", arms={"seed": False, "map": False}, calls=0)
+        a = metrics.agents(self.ws, ev + late + late_never)
+        b = a["ab"]["claude"]["v2"]
+        self.assertEqual(b["excluded"]["after window"], 2)
+        self.assertEqual(b["excluded"]["never started"], 0)
+        self.assertNotIn("T011", b["units"])
+        self.assertEqual(len(b["units"]), 10)
+        self.assertEqual(sum(b["srm"]["opened"].values()), 10)
+        self.assertEqual(sum(b["srm"]["not_settled"].values()), 0)
+        self.assertEqual(b["srm"], metrics.agents(self.ws, ev)["ab"]["claude"]["v2"]["srm"])
+        self.assertEqual(a["ab_pooled"]["v2"]["excluded"]["after window"], 2)
+        out = "\n".join(metrics.agent_lines(a))
+        self.assertIn("    excluded: never started 0, arms unknown 0, attempt > 1 0, not handed in 0, pending 0, "
+                      "duplicate 0, after window 2", out)
+        # A unit's item opened before the window ended keeps it even if a later reissue opens again after.
+        reopened = ev + [{"event": "task_open", "task": "T001.do", "arms": {"seed": True, "map": True}}]
+        self.assertIn("T001", metrics.agents(self.ws, reopened)["ab"]["claude"]["v2"]["units"])
+
 
 class ABTrust(unittest.TestCase):
     """Exact SRM, attrition, difficulty balance, unit summary, guardrail, status, verdict and missing programs."""
@@ -540,8 +613,9 @@ class ABTrust(unittest.TestCase):
         self.assertEqual(b16["verdict"]["seed"], "success")
         self.assertEqual(b16["verdict"]["map"], "not shown")
         out = "\n".join(metrics.agent_lines(a16))
-        self.assertIn(f"    status: final (n=16; AMEND {metrics.AMEND_DIGEST}: final at n>=16 with >=3 in every cell, "
-                      "or when the loop-4 ab-final test task opens; one look)", out)
+        self.assertEqual(b16["final_by"], "count")
+        self.assertIn(f"    status: final by count (n=16; AMEND {metrics.AMEND_DIGEST}: final at n>=16 with >=3 in "
+                      "every cell, or when the loop-4 ab-final test task opens; one look)", out)
         self.assertIn("    units: first edit median ", out)
         self.assertIn("before first edit 8 reads 1 searches; sent back 0 of 16 (0%)", out)
         self.assertIn("    sample ratio (seed_on/map_on, seed_on/map_off, seed_off/map_on, seed_off/map_off): "
