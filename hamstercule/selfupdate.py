@@ -21,6 +21,12 @@ as a git bundle, tries it the same way and restarts onto it (`Keep`).
 Nothing moves unless HERE is a git clone of its own (not the run's clone) with no uncommitted change to a tracked
 file, and the new commit follows the one it has. Anything else (a clone someone works in, a commit ham/main does
 not have) is left as it is, and said. `self_update = false` under [team] in config.toml turns it off.
+
+Several processes may run from one clone HERE (a hub and worker nodes on one machine, or the nodes of several
+agent programs). They take turns: every git command that changes HERE runs under `clone_lock`, a node holds
+`Active` (shared) while any of its tasks run, and moves HERE only with `try_exclusive_active`. A process that finds
+HERE already moved by a sibling restarts onto it without moving anything, and its marker says so (`moved_head`
+false); then it never moves HERE back either, and a failed start is recorded as `rollback_failed` instead.
 """
 from __future__ import annotations
 
@@ -32,7 +38,13 @@ import sys
 import tempfile
 import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
+
+try:
+    import fcntl
+except ImportError:                                 # not POSIX: every lock below is a no-op
+    fcntl = None
 
 from .gitio import git, git_rc, rev
 from .ws import HamError
@@ -41,6 +53,8 @@ HERE = Path(__file__).resolve().parent.parent       # the clone this process run
 MARK = "selfupdate.json"
 MAIN = "refs/heads/ham/main"
 MARKERS = ("hamstercule/hub.py", "bin/ham")         # a project with these is Hamstercule
+LOCK = "ham-selfupdate.lock"                        # in the clone's git common dir: one git command on it at once
+ACTIVE = "ham-selfupdate-active.lock"               # shared while a process runs tasks on the clone's code
 
 # Run in a copy of the new commit: every module imports, and the command line answers. Its own folder is first on
 # sys.path (cwd, and PYTHONPATH), and it checks that the package came from there and not from the running clone.
@@ -83,6 +97,123 @@ def unmovable(d=HERE) -> str:
         paths = [ln.split(None, 1)[-1] for ln in out.splitlines()[:5]]
         return f"{d} has uncommitted changes ({', '.join(paths)})"
     return ""
+
+
+def git_common(d) -> Path | None:
+    """The git common dir of the clone `d` (shared by all its worktrees), or None when `d` is not a git clone."""
+    if not Path(d).is_dir():
+        return None
+    rc, out, _ = git_rc(d, "rev-parse", "--git-common-dir")
+    if rc or not out:
+        return None
+    return (Path(d) / out).resolve()
+
+
+def _lockfd(d, name):
+    """An open fd on the lock file `name` in the git common dir of `d`; None when there is nothing to lock (not
+    POSIX, not a git clone, or the file cannot be opened: git itself then fails on that clone and says why)."""
+    common = git_common(d) if fcntl is not None else None
+    if common is None:
+        return None
+    try:
+        return os.open(common / name, os.O_RDWR | os.O_CREAT, 0o666)   # Python opens it close-on-exec
+    except OSError:
+        return None
+
+
+def _flock(fd, op) -> bool:
+    """Lock `fd`: False only when LOCK_NB was asked and another open file description holds a conflicting lock.
+    A file system that does not lock (ENOLCK) counts as locked."""
+    try:
+        fcntl.flock(fd, op)
+        return True
+    except BlockingIOError:
+        return False
+    except OSError:
+        return True
+
+
+def _close(fd):
+    try:
+        if fcntl is not None:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+    except OSError:
+        pass
+    try:
+        os.close(fd)
+    except OSError:
+        pass
+
+
+@contextmanager
+def clone_lock(d=HERE):
+    """Hold the exclusive lock of the clone `d` (blocking) while git fetches into it, merges or resets it, so that
+    processes run from one clone never run git on it at once. Not reentrant: do not nest it."""
+    fd = _lockfd(d, LOCK)
+    if fd is None:
+        yield
+        return
+    try:
+        _flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        _close(fd)
+
+
+class Active:
+    """Held (LOCK_SH, blocking) by a process while any of its tasks run on the code of the clone `d`: no process
+    moves that clone meanwhile (see `try_exclusive_active`). `acquire` and `release` may be called any number of
+    times, from any thread. When `d` is not a git clone, or on a platform without fcntl, nothing is locked.
+
+    flock locks belong to an open file description, not to a process: a process that holds its own `Active` and
+    asks `try_exclusive_active` is refused by itself, so it releases its `Active` first. Python opens files
+    close-on-exec, so `exec_again()` lets every lock go."""
+
+    def __init__(self, d=HERE):
+        self.d = Path(d)
+        self.held, self._fd, self._mu = False, None, threading.Lock()
+
+    def acquire(self):
+        with self._mu:
+            if self.held:
+                return
+            fd = _lockfd(self.d, ACTIVE)
+            if fd is not None:
+                _flock(fd, fcntl.LOCK_SH)
+            self._fd, self.held = fd, True
+
+    def release(self):
+        with self._mu:
+            if not self.held:
+                return
+            if self._fd is not None:
+                _close(self._fd)
+            self._fd, self.held = None, False
+
+    def __enter__(self):
+        self.acquire()
+        return self
+
+    def __exit__(self, *exc):
+        self.release()
+
+
+def try_exclusive_active(d=HERE):
+    """Try to take the active lock of the clone `d` exclusively, without waiting: an open fd that holds it (close
+    it, or `release_exclusive(fd)`), or None while another open file description holds it shared (an `Active`,
+    this process's own included: release that first). With nothing to lock, an fd on os.devnull."""
+    fd = _lockfd(d, ACTIVE)
+    if fd is None:
+        return os.open(os.devnull, os.O_RDONLY)
+    if not _flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB):
+        os.close(fd)
+        return None
+    return fd
+
+
+def release_exclusive(fd):
+    if fd is not None:
+        _close(fd)
 
 
 def follows(d, old, new) -> bool:
@@ -152,37 +283,66 @@ def exec_again():
     os.execv(sys.executable, argv())
 
 
-def switch(path, new, d=HERE) -> str:
+def switch(path, new, d=HERE, running=None) -> str:
     """Move `d` forward to `new` and run this process's command again on it. Returns only when it could not,
-    with why; then nothing moved."""
-    old, why = head(d), unmovable(d)
-    if not why and not follows(d, old, new):
-        why = f"{new[:10]} does not follow {old[:10]}, the commit {d} has: it is not moved"
-    if not why:
-        rc, _, err = git_rc(d, "merge", "-q", "--ff-only", new)
-        if rc:
-            why = f"git merge --ff-only {new[:10]} in {d} failed: {err[-300:]}"
+    with why; then nothing moved. When `d` is at `new` already (a sibling process or the hub moved it), nothing is
+    merged and the marker says `moved_head` false, with `from` the commit this process runs (`running`)."""
+    why = ""
+    with clone_lock(d):
+        cur = head(d)
+        if cur and cur == new:
+            mark = {"from": running or cur, "moved_head": False}
+        else:
+            why = unmovable(d)
+            if not why and not follows(d, cur, new):
+                why = f"{new[:10]} does not follow {str(cur)[:10]}, the commit {d} has: it is not moved"
+            if not why:
+                rc, _, err = git_rc(d, "merge", "-q", "--ff-only", new)
+                if rc:
+                    why = f"git merge --ff-only {new[:10]} in {d} failed: {err[-300:]}"
+            mark = {"from": cur, "moved_head": True}
+        if not why:
+            m = read(path)
+            m.update({"phase": "switching", "to": new, "at": int(time.time()), **mark})
+            write(path, m)
     if why:
         fail(path, new, why)
         return why
-    m = read(path)
-    m.update({"phase": "switching", "from": old, "to": new, "at": int(time.time())})
-    write(path, m)
     exec_again()
     return "exec returned"                  # never: execv replaces the process or raises
 
 
 def back(path, why, d=HERE, out=print, restart=True):
     """The new code failed while starting: put `d` back on the commit it came from, remember why, and (with
-    `restart`) run the old code again."""
+    `restart`) run the old code again. Only the process that moved `d` moves it back, and only from `new`. When it
+    does not, or the reset fails, the marker says `rollback_failed` (written after the try) and nothing restarts:
+    the same code would fail the same way again."""
     m = read(path)
     new, old = m.get("to"), m.get("from")
-    rc, _, err = git_rc(d, "reset", "-q", "--keep", old) if old else (1, "", "no commit to go back to")
-    m.update(phase="ok", failed={"commit": new, "why": str(why)[:600], "at": int(time.time())})
-    write(path, m)
-    if rc:
-        out(f"{str(new)[:10]} failed while starting ({why}), and {d} could not go back to {str(old)[:10]}: {err}")
+    moved = m.get("moved_head", True)       # markers from before moved_head: the hub and executors moved it
+    err = ""
+    with clone_lock(d):
+        at = head(d)
+        if not moved:
+            err = f"this process did not move {d} to {str(new)[:10]} (another one did), so it does not move it back"
+        elif not old:
+            err = "no commit to go back to"
+        elif at != new:
+            err = f"{d} is at {str(at)[:10]}, not at {str(new)[:10]}"
+        else:
+            rc, _, e = git_rc(d, "reset", "-q", "--keep", old)
+            if rc:
+                err = f"git reset --keep {old[:10]} failed: {e[-300:]}"
+    now = int(time.time())
+    if err:
+        m.update(phase="ok", failed={"commit": new, "why": f"{why} (rollback failed: {err})"[:600], "at": now,
+                                     "rollback_failed": True})
+        write(path, m)
+        out(f"{str(new)[:10]} failed while starting ({why}), and {d} was not put back on {str(old)[:10]}: {err}. "
+            "It keeps running without a restart")
         return
+    m.update(phase="ok", failed={"commit": new, "why": str(why)[:600], "at": now})
+    write(path, m)
     out(f"{str(new)[:10]} failed while starting: {why}. Back on {str(old)[:10]}")
     if restart:
         exec_again()
@@ -293,8 +453,9 @@ class Follow:
             return None
         why = unmovable(self.d)
         if not why:
-            rc, _, err = git_rc(self.d, "fetch", "-q", "--no-tags", str(self.hub.root),
-                                f"+{MAIN}:refs/ham/landed", timeout=300)
+            with clone_lock(self.d):
+                rc, _, err = git_rc(self.d, "fetch", "-q", "--no-tags", str(self.hub.root),
+                                    f"+{MAIN}:refs/ham/landed", timeout=300)
             if rc:
                 why = f"could not fetch ham/main into {self.d}: {err[-300:]}"
         if not why and not follows(self.d, self.commit, main):
@@ -315,22 +476,33 @@ class Follow:
         failed = m.get("failed") or {}
         return {"commit": self.commit, "dir": str(self.d), "follows": not self.why_off,
                 "off": self.why_off, "ready": self.ready,
-                "failed": failed if failed.get("commit") and failed["commit"] != self.commit else None}
+                "failed": failed if shown(failed, self.commit) else None}
 
-    def bundle(self) -> bytes:
-        """The commit this hub runs, as a git bundle, for an executor to fetch."""
+    def bundle_path(self) -> Path:
+        """The file of the commit this hub runs, as a git bundle, made once (an HTTP handler can stream it)."""
         if not self.offer:
             raise HamError("this hub gives no code to executors")
-        f = self.hub.ws.p("local", f"code-{self.offer[:12]}.bundle")
+        f = Path(self.hub.ws.p("local", f"code-{self.offer[:12]}.bundle"))
         with self.bundling:
             if f.exists():
-                return f.read_bytes()
+                return f
+            f.parent.mkdir(parents=True, exist_ok=True)
             for old in f.parent.glob("code-*.bundle"):
                 old.unlink(missing_ok=True)
             tmp = f.with_name(f.name + ".tmp")
             git(self.d, "bundle", "create", str(tmp), "HEAD", timeout=300)
             os.replace(tmp, f)
-        return f.read_bytes()
+        return f
+
+    def bundle(self) -> bytes:
+        """The commit this hub runs, as a git bundle, for an executor to fetch."""
+        return self.bundle_path().read_bytes()
+
+
+def shown(failed, running) -> bool:
+    """Whether the status says the failure `failed`: a commit that is not the one running, or a rollback that
+    failed (then the failed commit is the one running, and that is the news)."""
+    return bool(failed.get("commit")) and (failed["commit"] != running or bool(failed.get("rollback_failed")))
 
 
 _HEAD: dict = {}
@@ -351,8 +523,9 @@ class Keep:
     """An executor keeps to the commit its hub runs: it takes no new job while it runs another, and once its
     last job has ended fetches the hub's, tries it and restarts onto it."""
 
-    def __init__(self, workdir, d=HERE, out=print):
+    def __init__(self, workdir, d=HERE, out=print, proj=None):
         self.path, self.d, self.out = Path(workdir) / MARK, Path(d), out
+        self.proj = proj                    # the joined project's clone (a worker node): never moved
         self._commit, self.said = None, ""
 
     @property
@@ -361,10 +534,17 @@ class Keep:
             self._commit = head(self.d) or ""
         return self._commit
 
+    def why_unmovable(self) -> str:
+        """Why this process's code cannot be moved, or ''."""
+        why = unmovable(self.d)
+        if not why and self.proj is not None and self.d.resolve() == Path(self.proj).resolve():
+            why = f"{self.d} is the joined project clone itself"
+        return why
+
     def report(self) -> dict:
         failed = read(self.path).get("failed") or {}
-        return {"commit": self.commit or None,
-                "failed": failed if failed.get("commit") and failed["commit"] != self.commit else None}
+        return {"commit": self.commit or None, "failed": failed if shown(failed, self.commit) else None,
+                "unmovable": self.why_unmovable() or None}
 
     def wants(self, want) -> bool:
         """Should this executor move to the commit `want` its hub runs?"""
@@ -372,7 +552,7 @@ class Keep:
             return False
         if (read(self.path).get("failed") or {}).get("commit") == want:
             return False
-        why = unmovable(self.d)
+        why = self.why_unmovable()
         if why and why != self.said:
             self.out(f"the hub runs {want[:10]}, and this executor's code cannot follow: {why}")
         self.said = why
@@ -381,11 +561,14 @@ class Keep:
     def take(self, want, fetch) -> str:
         """Fetch `want` (fetch() gives the hub's bundle), try it and restart onto it. Returns only when it did
         not, with why."""
+        if self.proj is not None and self.d.resolve() == Path(self.proj).resolve():
+            return f"{self.d} is the joined project clone itself"
         fd, name = tempfile.mkstemp(suffix=".bundle", prefix="ham-code-")
         try:
             with os.fdopen(fd, "wb") as f:
                 f.write(fetch())
-            rc, _, err = git_rc(self.d, "fetch", "-q", "--no-tags", name, "+HEAD:refs/ham/hub", timeout=300)
+            with clone_lock(self.d):
+                rc, _, err = git_rc(self.d, "fetch", "-q", "--no-tags", name, "+HEAD:refs/ham/hub", timeout=300)
         except HamError as e:
             rc, err = 1, str(e)
         finally:
@@ -403,4 +586,4 @@ class Keep:
             self.out(f"not moving to {want[:10]}: {why}")
             return why
         self.out(f"moving to {want[:10]}, the hub's code, and restarting")
-        return switch(self.path, want, self.d)
+        return switch(self.path, want, self.d, running=self.commit)
