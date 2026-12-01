@@ -187,6 +187,26 @@
     "gpus": []
    },
    "load": 1.09
+  },
+  "CrippledJevil-59c78958": {
+   "roles": [
+    "build",
+    "plan",
+    "prove",
+    "research",
+    "review",
+    "verify"
+   ],
+   "maintainer": false,
+   "remote": null,
+   "owner": "drewshulman63@gmail.com",
+   "qualified": false,
+   "uuid": "59c78958-c401-46b9-a997-255f31f2f831",
+   "label": "CrippledJevil",
+   "joined": 1796155450,
+   "login": "drewshulman63@gmail.com",
+   "verified": true,
+   "person": "drewshulman63"
   }
  },
  "serves_code": true,
