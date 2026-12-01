@@ -1612,3 +1612,5 @@
 {"t": 1796151164, "event": "seed_scored", "task": "T081", "files": ["hamstercule/node.py", "hamstercule/selfupdate.py", "hamstercule/stream.py", "hamstercule/hub.py", "hamstercule/executor.py"], "changed": ["hamstercule/selfupdate.py"], "recall5": 1.0, "hit": true, "off": false}
 {"t": 1796151164, "event": "task_open", "task": "T082.do", "cap": "build"}
 {"t": 1796151164, "event": "leased", "task": "T082.do", "node": "agy-laptop-d7271a4f"}
+{"t": 1796151190, "event": "lease_released", "task": "T086.do", "node": "agy-laptop-d7271a4f"}
+{"t": 1796151190, "event": "leased", "task": "T086.do", "node": "claude-laptop-3dcff640"}
