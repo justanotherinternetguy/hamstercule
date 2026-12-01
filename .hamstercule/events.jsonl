@@ -512,3 +512,4 @@
 {"t": 1796138543, "event": "submitted", "task": "T017.do", "node": "claude-laptop-3dcff640", "sha": "61d27b34e7d8c8d6436a9b870dc1d2434d997c25"}
 {"t": 1796138566, "event": "agent_activity", "task": "T020.do", "node": "claude-laptop-3dcff640", "calls": 2, "recent": ["Bash: F=.hamstercule/board/T020/files && python3 - <<'EOF' p='.hamstercule/board/T020/files/measure…", "Bash: F=.hamstercule/board/T020/files && rm -rf $F/after && mkdir -p $F/after && mv compute-out/J25…"]}
 {"t": 1796138589, "event": "submitted", "task": "T020.do", "node": "claude-laptop-3dcff640", "sha": "0ed59f62968af0b22794d930fa71c238b761de45"}
+{"t": 1796138651, "event": "compute_job", "job": "J79b16ba2686b", "by": "hub", "gpu": false, "heavy": true, "task": null}
