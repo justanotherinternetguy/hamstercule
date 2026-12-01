@@ -2155,3 +2155,4 @@
 {"t": 1796158399, "event": "checked", "task": "T092", "name": "tests", "ok": true, "seconds": 58.1}
 {"t": 1796158399, "event": "task_completed", "task": "T092", "by": "claude-laptop-3dcff640", "commit": "428f23e762ab873e42cafa184b257cf81bb72c7c"}
 {"t": 1796158399, "event": "seed_scored", "task": "T092", "files": ["INFO.md", "hamstercule/executor.py", "deploy/README.md", "hamstercule/hubs.py", "hamstercule/engine.py"], "changed": ["INFO.md", "deploy/README.md", "hamstercule/compute.py", "hamstercule/executor.py", "hamstercule/hubs.py", "tests/test_compute_cluster.py"], "recall5": 0.667, "hit": true, "off": false}
+{"t": 1796158399, "event": "compute_job", "job": "Jd9206e4aaf79", "by": "hub", "gpu": false, "heavy": true, "task": null}
