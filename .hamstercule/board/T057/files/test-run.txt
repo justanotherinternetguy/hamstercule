@@ -1,0 +1,6 @@
+J068e111e1a69: queued, next to start
+J068e111e1a69: placed on pve2-cpu
+J068e111e1a69: running on pve2-cpu
+.......................................................
+55 tests in 13s on 8 workers; slowest: test_from_the_password_to_a_finished_run 13s, test_one_agent_works_several_projects_within_one_l 2s, test_codex_and_agy_workers_get_a_copy_with_their_m 2s, test_an_agent_posts_where_its_task_stands_and_the_ 2s, test_progress_is_capped_per_owner_and_kept_as_the_ 2s
+OK

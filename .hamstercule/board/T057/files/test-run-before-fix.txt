@@ -1,0 +1,7 @@
+J76b0b96a271a: queued, next to start
+J76b0b96a271a: placed on pve2-cpu
+==== FAILED test_team.CommandLine.test_from_the_password_to_a_finished_run
+FAIL: test_from_the_password_to_a_finished_run (test_team.CommandLine.test_from_the_password_to_a_finished_run)
+AssertionError: 2 != 0 : ham: hub answered 401: {"error": "missing or unknown bearer token"}
+FAILED (failures=1)
+FAILED (1)
