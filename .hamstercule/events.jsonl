@@ -1043,3 +1043,4 @@
 {"t": 1796145395, "event": "compute_done", "job": "J36206b078154", "executor": "pve2-gpu", "exit": 0}
 {"t": 1796145397, "event": "compute_done", "job": "Jb1af353bc022", "executor": "pve2-cpu", "exit": 0}
 {"t": 1796145417, "event": "compute_job", "job": "J82deaacf5970", "by": "codex-laptop-7104f128", "gpu": false, "heavy": false, "task": "T051.do"}
+{"t": 1796145418, "event": "compute_done", "job": "J82deaacf5970", "executor": "pve2-cpu", "exit": 0}
