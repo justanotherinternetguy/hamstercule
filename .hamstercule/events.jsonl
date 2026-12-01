@@ -2181,3 +2181,5 @@
 {"t": 1796158479, "event": "submitted", "task": "T109.do", "node": "CrippledJevil-59c78958", "sha": "377ec50cfb4985d632436a59eecd842607d6d76c"}
 {"t": 1796158479, "event": "compute_job", "job": "J56a8ffcadcac", "by": "hub", "gpu": false, "heavy": true, "task": null}
 {"t": 1796158480, "event": "compute_job", "job": "J41c7090a2b55", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": true, "task": "T107.do"}
+{"t": 1796158493, "event": "node_stale", "node": "claude-laptop-3dcff640", "commit": "88bd3ebcf4d52eeec69c4fef33724b5ffb9d55ce", "offer": "6fe3a923b0742c9ba808873019d8161eeb6a5c97", "why": "running 88bd3ebcf4, hub runs 6fe3a923b0"}
+{"t": 1796158493, "event": "node_stale", "node": "agy-laptop-d7271a4f", "commit": "88bd3ebcf4d52eeec69c4fef33724b5ffb9d55ce", "offer": "6fe3a923b0742c9ba808873019d8161eeb6a5c97", "why": "running 88bd3ebcf4, hub runs 6fe3a923b0"}
