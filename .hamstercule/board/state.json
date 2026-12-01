@@ -943,14 +943,14 @@
    "for": 1,
    "item": "T056",
    "node": "codex-laptop-7104f128",
-   "lease": "4e48d0be",
-   "until": 1796149373,
+   "lease": "46a95014",
+   "until": 1796149474,
    "expiries": 0,
    "base": "c5798a0911192b58f69a9871456dafe53b4f94f1",
    "sub": null,
-   "opened": 1796145773,
+   "opened": 1796145874,
    "errors": [],
-   "last_node": null,
+   "last_node": "codex-laptop-7104f128",
    "role": "architect",
    "cap": "plan",
    "judges": [],
@@ -960,7 +960,10 @@
    "prefixes": [],
    "code": false,
    "minutes": 30,
-   "self_check": false
+   "self_check": false,
+   "given_back": {
+    "codex-laptop-7104f128": 1
+   }
   },
   "T057.do": {
    "state": "leased",
