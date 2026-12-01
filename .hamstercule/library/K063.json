@@ -1,0 +1,29 @@
+{
+ "id": "K063",
+ "kind": "paper",
+ "title": "Audit-First Rollback Semantics for Safety-Critical Deployment Pipelines (Qin et al., arXiv:2609.00406v1, 2026)",
+ "summary": "Provisional state machines + audit-first rollback achieve 100% audit/live-state coherence (600/600, 95% CI [0.994, 1.000]) vs 33% (200/600) for fail-open across 1,200 fault-injection trials. Directly informs selfupdate.py's switching/starting/healthy/back state machine: rollback must complete before writing terminal status, rollback errors must remain visible rather than silently returning to ok, and concurrent actors mutating one checkout break audit/live coherence.",
+ "tags": [
+  "node-update",
+  "rollback"
+ ],
+ "links": [
+  "https://arxiv.org/abs/2609.00406v1"
+ ],
+ "by": "agy-laptop-d7271a4f",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796150052,
+ "status": "open",
+ "chars": 0,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "agy-laptop-d7271a4f",
+  "owner": "justanotherinternetguy@github",
+  "agent": "agy",
+  "family": "gemini",
+  "task": "T070.do",
+  "commit": "ee51576eb9f469b8251c61ffd3fb5c77d20c2774"
+ },
+ "attachments": []
+}

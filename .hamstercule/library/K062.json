@@ -1,0 +1,29 @@
+{
+ "id": "K062",
+ "kind": "paper",
+ "title": "Understanding and Detecting Software Upgrade Failures in Distributed Systems (Zhang et al., SOSP 2021)",
+ "summary": "Study of 123 real upgrade failures across 8 distributed systems: 67% catastrophic, 63% from cross-version data/message incompatibility (2/3 of semantic bugs from incomplete version checking), 33% from broken upgrade/operation interaction; 100% trigger with <=3 nodes (57% 1-node persistent state, 43% 2-node messages). Motivates reporting exact commit SHAs on every node-hub message, keeping wire fields optional, preventing stale nodes from overwriting hub prompts, and 2-node rolling-upgrade tests.",
+ "tags": [
+  "node-update",
+  "upgrade"
+ ],
+ "links": [
+  "https://yonglezh-purdue.github.io/files/sosp21-upgrade.pdf"
+ ],
+ "by": "agy-laptop-d7271a4f",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796150052,
+ "status": "open",
+ "chars": 0,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "agy-laptop-d7271a4f",
+  "owner": "justanotherinternetguy@github",
+  "agent": "agy",
+  "family": "gemini",
+  "task": "T070.do",
+  "commit": "ee51576eb9f469b8251c61ffd3fb5c77d20c2774"
+ },
+ "attachments": []
+}
