@@ -189,7 +189,7 @@ def status_json(hub) -> dict:
             "members": {n: {"roles": m["roles"], "owner": m.get("owner") or n, "qualified": m.get("qualified", False),
                             "agent": m.get("agent"), "family": m.get("family"),
                             "last_seen_minutes": (now - seen[n]) // 60 if seen.get(n) else None,
-                            **credit.get(n, {})}
+                            "code": hub.code_view(n, seen, now), **credit.get(n, {})}
                         for n, m in team["members"].items()},
             "roots": roots(hub),
             "board": board.rows(ws, board.load(ws)),
@@ -267,7 +267,7 @@ def agents_now(hub, team, seen, now) -> dict:
                           "files": (beat.get("files") or act.get("files") or [])[:10]})
         done = last.get(name)
         agents.append({"name": name, "agent": m.get("agent"), "owner": m.get("owner") or name,
-                       "last_seen_minutes": ago(seen.get(name)), "doing": doing,
+                       "last_seen_minutes": ago(seen.get(name)), "doing": doing, "code": hub.code_view(name, seen, now),
                        "last": said_of(done) if done else None, "last_minutes": ago((done or {}).get("t"))})
     feed = [{"minutes": ago(e.get("t")), "time": time.strftime("%H:%M:%S", time.localtime(e["t"])),
              "text": line}
@@ -391,6 +391,11 @@ def status_html(hub) -> str:
                                           for v, label, c in tiles) + "</div>"
 
     sub = [code_line(s["code"])]
+    stale = [(k, m["code"]["stale_why"]) for k, m in s["members"].items() if (m.get("code") or {}).get("stale")
+             and m["last_seen_minutes"] is not None and m["last_seen_minutes"] <= ONLINE_MINUTES]
+    if stale:
+        sub.append("<p class=sub><span class=bad>Online members running stale code: "
+                   + esc("; ".join(f"{k} ({why})" for k, why in stale)) + "</span></p>")
     if rounds_on:
         sub.append(f"<p class=sub>{esc(s['status'])}; champion from {esc(champ.get('source') or 'none yet')}"
                    + (f" by {esc(champ['node'])}" if champ.get("node") else "") + "</p>")
@@ -449,6 +454,7 @@ def status_html(hub) -> str:
         ("owner", "owner"), ("roles", "roles"), ("agent", "agent"), ("model family", "family"),
         ("last seen", lambda m: esc(ago(m["last_seen_minutes"]) or "never")),
         ("qualified", lambda m: "yes" if m.get("qualified") else "<span class=dim>no</span>"),
+        ("code", lambda m: member_code(m.get("code"))),
         ("drafts", "drafts", True), ("accepted", "accepted", True), ("champions", "champions", True)]),
         f"{sum(map(online, members))} online of {len(members)}"))
     cards.append(section("library", "Library", grid(reversed(s["library"]), [
@@ -485,11 +491,40 @@ def code_line(c) -> str:
     return "".join(out) + "</p>"
 
 
+def code_warnings(c) -> list:
+    """What is wrong with the code a member runs, in a few words each: stale, draining, dirty, update failed."""
+    c, out = c or {}, []
+    if c.get("stale"):
+        out.append("stale")
+    if c.get("draining"):
+        out.append("draining")
+    if c.get("unmovable"):
+        out.append(f"dirty: {c['unmovable']}")
+    f = c.get("failed")
+    if isinstance(f, dict):
+        out.append(f"update failed {str(f.get('commit') or '?')[:10]}: {f.get('why') or ''}")
+    return out
+
+
+def member_code(c) -> str:
+    """The Members table's code column: the short sha a member reported, or unknown, with what is wrong with it."""
+    c = c or {}
+    out = f"<span class=id>{esc(c.get('short') or 'unknown')}</span>"
+    for w in code_warnings(c):
+        title = c.get("stale_why") if w == "stale" else w
+        out += f" <span class='pill p-warn' title='{esc(title)}'>{esc(w if len(w) <= 80 else w[:79] + '…')}</span>"
+    return out
+
+
 def agent_card(a) -> str:
     """One agent on the status page: what it holds and what its node last said about it, or that it is idle."""
     said = ", ".join(x for x in (a.get("agent"), ago(a["last_seen_minutes"], "seen ") or "never seen") if x)
+    c = a.get("code") or {}
+    badge = next((w for w in ("stale", "draining") if c.get(w)), "update failed" if c.get("failed") else "")
+    badge = (f" <span class='pill p-warn' title='{esc(c.get('stale_why') or '; '.join(code_warnings(c)))}'>"
+             f"{esc(badge)} code</span>") if badge else ""
     out = [f"<div class='agent{' on' if a['doing'] else ''}'><h3>{esc(a['name'])} <span class=dim>{esc(said)}</span>"
-           "</h3>"]
+           f"{badge}</h3>"]
     for d in a["doing"]:
         out.append(f"<div><span class='pill p-info'>working</span> <span class=id>{esc(d['task'])}</span> "
                    f"<span class=dim>{esc(d['role'])}"
@@ -882,6 +917,15 @@ def make_handler(hub):
                         self.send_header("Content-Length", str(os.fstat(f.fileno()).st_size))
                         self.end_headers()
                         return shutil.copyfileobj(f, self.wfile, 1 << 16)
+                if api == "/v1/code":           # the code this hub runs, as a git bundle, for any member to move to
+                    if not hub.code_offer():
+                        return self.reply(404, {"error": "this hub gives no code"})
+                    with hub.follow.bundle_path().open("rb") as f:
+                        self.send_response(200)
+                        self.send_header("Content-Type", "application/octet-stream")
+                        self.send_header("Content-Length", str(os.fstat(f.fileno()).st_size))
+                        self.end_headers()
+                        return shutil.copyfileobj(f, self.wfile, 1 << 16)
                 if api == "/v1/notes":
                     q = parse_qs(url.query)
                     return self.reply(200, hub.notes(node, q.get("task", [""])[0], number(q, "since", 0)))
@@ -901,7 +945,8 @@ def make_handler(hub):
                         "open": [] if full else [t for t, r in turn.tasks.items() if r["state"] == "open"
                                                  and turn.open(r) and hub.eligible(turn.rounds, turn.team, node, t, r, now)
                                                  and not hub.clashes(turn, r)],
-                        "mine": [t for t, r in turn.tasks.items() if r["state"] == "leased" and r["node"] == node]})
+                        "mine": [t for t, r in turn.tasks.items() if r["state"] == "leased" and r["node"] == node],
+                        **hub.code_reply()})
                 self.reply(404, {"error": "not found"})
             except HamError as e:
                 self.reply(400, {"error": str(e)})

@@ -32,7 +32,7 @@ import types
 import traceback
 import uuid
 
-from . import board, engine, library, messages, render
+from . import board, engine, library, messages, render, selfupdate
 from .gitio import (CHAMPION, IDENT, NET, STATE, blob_sizes, git, git_rc, read_blobs, rev,  # noqa: F401
                     scrub_url, strip_workspace)  # (re-exported)
 from .ws import WS, HamError, Workspace, fingerprint
@@ -223,6 +223,9 @@ def folded(name) -> str:
     return IGNORED.sub("", name).lower().rstrip(". ")
 LOGIN_TRIES, LOGIN_WINDOW = 20, 600     # wrong logins one caller may make in ten minutes
 GIVE_BACKS = 3                          # unexplained give-backs of a task in a row by one node: then each counts
+CODE_SHA = re.compile(r"[0-9a-f]{40}")      # a node's reported commit (`code.commit` on register/want/beat/ping)
+CODE_FLUSH = 60                         # seconds: local/node_code.json is rewritten for a record's time no oftener
+CODE_ONLINE = 600                       # a node heard from this recently is online (httpd.ONLINE_MINUTES)
 SEEN_FLUSH = 10                         # seconds between writes of seen.json: a request only notes the time
 RENEW_GRACE = 86400                     # seconds an old key still works after an agent got a new one
 
@@ -300,6 +303,7 @@ def log_line(e) -> str | None:
         "steered": f"{e.get('target')}: {who} decided ({e.get('action')})",
         "self_update_failed": f"the hub keeps its code: {str(e.get('commit'))[:10]} from ham/main cannot be taken: "
                               f"{e.get('error', '')}"[:500],
+        "node_stale": f"{who} runs stale code: {e.get('why', '')}"[:300],
         "upstream_unmerged": f"{e.get('branch')} conflicts with the integration branch in {', '.join(e.get('files', []))}: "
                              f"{task} is on the board for someone to merge it",
     }.get(k)
@@ -381,6 +385,8 @@ class Hub:
         self._seen, self._seen_at, self._seen_guard = {}, 0.0, threading.Lock()
         self.heard, self.heard_guard = {}, threading.Lock()     # MCP members' places in the log (see mcp.news)
         self.prechecked, self._pre_guard = {}, threading.Lock()     # submissions inspected before the lock
+        self._code, self._code_flushed, self._code_guard = None, {}, threading.Lock()   # what each node runs
+        self._stale_told, self._ahead = set(), {}       # node_stale events logged; (offer, commit) -> ahead of it
         if self.ws.team() is None:
             raise HamError("this workspace has no team: run `ham hub init` first")
         private_dir(self.ws.p("local"))
@@ -1056,6 +1062,7 @@ class Hub:
         return reply
 
     def on_register(self, turn, node, body, now):
+        self.heard_code(node, body, now)
         frozen = self.ws.read_json(self.ws.p("frozen.json"), {})
         want = {p: f.get("sha") for p, f in frozen.items() if not p.startswith(WS + "/")}
         got = body.get("hashes") or {}
@@ -1064,9 +1071,11 @@ class Hub:
         member.update(qualified=not wrong, agent=body.get("agent"), family=body.get("family"),
                       hardware=hardware(body.get("hardware")))
         return {"ok": True, "qualified": not wrong, "mismatched": wrong[:20], "roles": member["roles"],
-                "uuid": member.get("uuid"), "owner": member.get("owner"), "verified": member.get("verified", False)}
+                "uuid": member.get("uuid"), "owner": member.get("owner"), "verified": member.get("verified", False),
+                **self.code_reply()}
 
     def on_want(self, turn, node, body, now):
+        self.heard_code(node, body, now)
         want, inline = max(1, min(int(body.get("n") or 1), 8)), bool(body.get("inline"))
         mine = self.owner(turn.team, node)
         leased = [(t, r) for t, r in turn.tasks.items() if r["state"] == "leased"]
@@ -1145,7 +1154,8 @@ class Hub:
                       f"the run is {status}" if status != "running" else
                       "no open task matches this node's roles right now")
         return {"ok": True, "leases": leases, "reason": reason, "status": status,
-                "qualified": bool(member.get("qualified"))}
+                "qualified": bool(member.get("qualified")), **self.code_reply(),
+                "hub_paths": {"root": str(self.ws.root), "ham": str(render.HAM)}}   # what render.portable writes
 
     def on_release(self, turn, node, body, now):
         """A node hands a task back, and the event log says so. With `why`, it says why, there and on a board
@@ -1358,9 +1368,10 @@ class Hub:
         the last one (`activity`), which goes on the event log, at most `drive.activity_events` times a lease. The
         final measure of an agent run (`activity.measure` with `ended`) goes on it as `agent_measure` whatever the
         cap, once for each run id of the lease."""
+        self.heard_code(node, body, now)
         rec = turn.tasks.get(body.get("task"))
         if not rec or rec["state"] != "leased" or rec["node"] != node or rec["lease"] != body.get("lease"):
-            return {"ok": False, "error": "no such lease any more"}
+            return {"ok": False, "error": "no such lease any more", **self.code_reply()}
         if isinstance(body.get("load"), (int, float)) and not isinstance(body["load"], bool):
             turn.team["members"][node]["load"] = round(float(body["load"]), 2)
         live = self.live()
@@ -1388,7 +1399,8 @@ class Hub:
         if rec.get("role") == "worker" and rec.get("item"):
             self.overlap(turn, body["task"], rec, live, now)
         self.ws.write_json(self.ws.p("local", "live.json"), live)
-        return {"ok": True, "until": until, "every": min(60, self.cfg("beat_minutes") * 20)}   # the status page is live
+        return {"ok": True, "until": until, "every": min(60, self.cfg("beat_minutes") * 20),   # the status page is live
+                **self.code_reply()}
 
     def overlap(self, turn, tid, rec, live, now):
         """Two agents at work on board tasks have changed the same files: each hears of the other, once for each
@@ -1453,7 +1465,102 @@ class Hub:
         return {"ok": True, "free": free, "text": text}
 
     def on_ping(self, turn, node, body, now):
-        return {"ok": True, "status": turn.status(), **turn.labels()}
+        self.heard_code(node, body, now)
+        return {"ok": True, "status": turn.status(), **turn.labels(), **self.code_reply()}
+
+    # ---- the code each node runs -------------------------------------------
+    def code_offer(self) -> str | None:
+        """The commit this hub runs and offers its members (`hub.follow`, on the run that develops Hamstercule)."""
+        follow = getattr(self, "follow", None)
+        return (getattr(follow, "offer", None) or None) if follow is not None else None
+
+    def code_reply(self) -> dict:
+        """What a reply to a node says of the hub's code: `{"code": {"commit": offer}}`, or nothing without an offer."""
+        offer = self.code_offer()
+        return {"code": {"commit": offer}} if offer else {}
+
+    def heard_code(self, node, body, now):
+        """A register, want, beat or ping: keep what its `code` says, and note a node that runs stale code."""
+        if isinstance(body.get("code"), dict):
+            self.record_code(node, body["code"], body.get("draining"), now)
+        self.node_stale(node, now=now)
+
+    def node_codes(self) -> dict:
+        """{node: {commit, draining, unmovable, failed, t}} for the nodes that reported their code. Unpublished."""
+        with self._code_guard:
+            if self._code is None:
+                got = self.ws.read_json(self.ws.p("local", "node_code.json"), {})
+                self._code = {n: r for n, r in got.items() if isinstance(r, dict)} if isinstance(got, dict) else {}
+            return dict(self._code)
+
+    def record_code(self, node, code, draining=None, now=None) -> dict | None:
+        """Keep what a node says of the code it runs, checked field by field: an old or odd node never breaks the
+        hub. In memory, and in local/node_code.json (never published), which is written when what the node runs
+        changes, and for the record's time at most once every CODE_FLUSH seconds."""
+        if not isinstance(code, dict):
+            return None
+        now = self.clock() if now is None else now
+        sha = lambda x: x.lower() if isinstance(x, str) and CODE_SHA.fullmatch(x.lower()) else None
+        failed = code.get("failed")
+        if isinstance(failed, dict):
+            at = failed.get("at")
+            failed = {"commit": sha(failed.get("commit")), "why": str(failed.get("why") or "")[:600],
+                      "at": at if isinstance(at, (int, float)) and not isinstance(at, bool) else None,
+                      **({"rollback_failed": failed["rollback_failed"] is True} if "rollback_failed" in failed else {})}
+        else:
+            failed = None
+        unmovable = code.get("unmovable")
+        rec = {"commit": sha(code.get("commit")), "draining": draining is True,
+               "unmovable": unmovable[:300] if isinstance(unmovable, str) and unmovable else None,
+               "failed": failed, "t": now}
+        key = lambda r: (r.get("commit"), r.get("draining"), r.get("unmovable"), r.get("failed"))
+        self.node_codes()                           # loaded once
+        with self._code_guard:
+            old = self._code.get(node)
+            self._code[node] = rec
+            if old is None or key(old) != key(rec) or now - self._code_flushed.get(node, float("-inf")) >= CODE_FLUSH:
+                self._code_flushed[node] = now
+                self.ws.write_json(self.ws.p("local", "node_code.json"), self._code)
+        return rec
+
+    def ahead_of(self, offer, commit) -> bool:
+        """Is `commit` the offer or after it, as far as this hub's own clone knows (a developer ahead of the hub)."""
+        if commit == offer:
+            return True
+        if (offer, commit) not in self._ahead:
+            here = selfupdate.HERE
+            self._ahead[(offer, commit)] = (git_rc(here, "cat-file", "-e", f"{commit}^{{commit}}")[0] == 0
+                                            and selfupdate.follows(here, offer, commit))
+        return self._ahead[(offer, commit)]
+
+    def node_stale(self, node, seen=None, now=None) -> tuple:
+        """(stale, why) for the code a node runs against the hub's offer (or `code_floor`, when one is set). The
+        first time an online node is found stale with a commit, against an offer, it goes on the event log."""
+        want = self.code_offer() or getattr(self, "code_floor", None)
+        if not want:
+            return False, ""
+        commit = (self.node_codes().get(node) or {}).get("commit")
+        if not commit:
+            why = "no code commit reported (pre-update node)"
+        elif self.ahead_of(want, commit):
+            return False, ""
+        else:
+            why = f"running {commit[:10]}, hub runs {want[:10]}"
+        now = self.clock() if now is None else now
+        heard = (self.seen() if seen is None else seen).get(node)
+        told = (node, commit, want)
+        if isinstance(heard, (int, float)) and now - heard <= CODE_ONLINE and told not in self._stale_told:
+            self._stale_told.add(told)
+            self.ws.event("node_stale", node=node, commit=commit, offer=want, why=why)
+        return True, why
+
+    def code_view(self, node, seen=None, now=None) -> dict:
+        """A member's code for the status page and `ham status`."""
+        r = self.node_codes().get(node) or {}
+        stale, why = self.node_stale(node, seen, now)
+        return {"commit": r.get("commit"), "short": (r.get("commit") or "")[:10] or None,
+                "draining": bool(r.get("draining")), "unmovable": r.get("unmovable"), "failed": r.get("failed"),
+                "stale": stale, "stale_why": why}
 
     # ---- submissions -------------------------------------------------------
     def scan(self, base, sha, files, prefixes, code, who, deny=()) -> tuple[list, list]:

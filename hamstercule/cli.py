@@ -629,10 +629,30 @@ def cmd_status(args):
                           "stall": st["stall"], "failed": st["failed"]}))
         return
     print(render.status_text(ws, st))
+    codes = {}                              # what each member runs: the hub says, when it can be reached
+    if team and n:
+        try:
+            got = n.http("GET", "/v1/status", timeout=15)
+            codes = {k: m.get("code") for k, m in (got.get("members") or {}).items() if isinstance(m, dict)}
+        except Exception:                   # noqa: BLE001  unreachable or an old hub: nothing extra
+            codes = {}
+    elif team:
+        codes = {k: {**r, "short": (r.get("commit") or "")[:10] or None}
+                 for k, r in ws.read_json(ws.p("local", "node_code.json"), {}).items() if isinstance(r, dict)}
     for name, m in (team or {}).get("members", {}).items():
         print(f"  member {name}: {', '.join(m['roles'])}"
               + (f", owner {m['owner']}" if m.get("owner", name) != name else "")
-              + ("" if m.get("qualified") else " (not qualified yet)"))
+              + ("" if m.get("qualified") else " (not qualified yet)") + _code_mark(codes.get(name)))
+
+
+def _code_mark(c) -> str:
+    """The end of a `member` line of `ham status`: the member's short commit and what is wrong with it, if known."""
+    if not isinstance(c, dict):
+        return ""
+    marks = [w for w, on in (("stale", c.get("stale")), ("draining", c.get("draining")),
+                             ("dirty", c.get("unmovable")), ("update failed", c.get("failed"))) if on]
+    short = c.get("short") if isinstance(c.get("short"), str) else None
+    return ((f", code {short}" if short else "") + "".join(f" ({w})" for w in marks)) if short or marks else ""
 
 
 def cmd_record(args):
