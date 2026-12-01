@@ -1,0 +1,8 @@
+test_a_only_the_quoted_paths_outside_the_task_text_change (test_node_update.PromptLocalization.test_a_only_the_quoted_paths_outside_the_task_text_change) ... ok
+test_b_prepare_keeps_the_hubs_prompt_and_falls_back_without_hub_paths (test_node_update.PromptLocalization.test_b_prepare_keeps_the_hubs_prompt_and_falls_back_without_hub_paths) ... ok
+test_c_a_retry_on_a_localized_prompt_keeps_it_and_adds_the_retry_section (test_node_update.PromptLocalization.test_c_a_retry_on_a_localized_prompt_keeps_it_and_adds_the_retry_section) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 1.484s
+
+OK
