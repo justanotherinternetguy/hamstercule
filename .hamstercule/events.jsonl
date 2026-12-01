@@ -3022,3 +3022,4 @@
 {"t": 1796168762, "event": "lesson", "id": "K158", "what": "lesson", "title": "The census's 37 saved Claude logs live only on the hub owner's disk, not on compute machines", "summary": "Before taking a census test, check that ~/NewGit/hamstercule-agents/claude/.ham-node/logs exists on your machine; compute jobs (user ham) cannot see it.", "node": "Pommedeterre08314-dc730941"}
 {"t": 1796168762, "event": "lesson", "id": "K159", "what": "lesson", "title": "census.py leaves $VAR paths unexpanded, so H=.hamstercule reads count as other-project", "summary": "When auditing or extending hamstercule/census.py, expand simple NAME=value assignments into later paths in the same call.", "node": "Pommedeterre08314-dc730941"}
 {"t": 1796168787, "event": "compute_job", "job": "J467fe03ad07c", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T143.do"}
+{"t": 1796168790, "event": "compute_done", "job": "J467fe03ad07c", "executor": "pve2-cpu", "exit": 0}
