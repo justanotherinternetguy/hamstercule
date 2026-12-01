@@ -225,11 +225,21 @@
    "auto": true
   },
   "T018": {
-   "state": "open",
+   "state": "completed",
    "attempt": 1,
    "why": [],
    "reviews": [],
-   "approved": "b0f8e666a1837f11"
+   "approved": "b0f8e666a1837f11",
+   "sub": "789c4667d4953c52be81f0b6dda29964296249b4",
+   "base": "e9175342143a120e8e9499939bfed6420be44f29",
+   "by": "codex-laptop-7104f128",
+   "guarded": [
+    ".github/workflows/land-tasks.yml"
+   ],
+   "cand": "30cdff60e107d3206aaa74f6c5103db8911e569f",
+   "main_at": "fa5d961e3fb9ec38e3329b663af987248e1339a1",
+   "landed": "30cdff60e107d3206aaa74f6c5103db8911e569f",
+   "done": 1796129992
   },
   "T019": {
    "state": "completed",
@@ -341,39 +351,6 @@
    ],
    "self_check": false
   },
-  "T018.do": {
-   "state": "leased",
-   "attempt": 1,
-   "try": 1,
-   "for": 1,
-   "item": "T018",
-   "node": "codex-laptop-7104f128",
-   "lease": "45d39499",
-   "until": 1796135090,
-   "expiries": 0,
-   "base": "e9175342143a120e8e9499939bfed6420be44f29",
-   "sub": null,
-   "opened": 1796129690,
-   "errors": [],
-   "last_node": null,
-   "role": "worker",
-   "cap": "build",
-   "judges": [],
-   "files": [
-    ".hamstercule/board/T018/report.md",
-    ".hamstercule/board/T018/lessons.json"
-   ],
-   "prefixes": [
-    ".hamstercule/board/T018/files/"
-   ],
-   "code": true,
-   "minutes": 45,
-   "lessons": [
-    "K010",
-    "K011"
-   ],
-   "self_check": false
-  },
   "T020.do": {
    "state": "leased",
    "attempt": 1,
@@ -408,16 +385,16 @@
    "self_check": false
   },
   "T021.do": {
-   "state": "open",
+   "state": "leased",
    "attempt": 1,
    "try": 1,
    "for": 1,
    "item": "T021",
-   "node": null,
-   "lease": null,
-   "until": 0,
+   "node": "agy-laptop-d7271a4f",
+   "lease": "c6cb5f7e",
+   "until": 1796135392,
    "expiries": 0,
-   "base": null,
+   "base": "30cdff60e107d3206aaa74f6c5103db8911e569f",
    "sub": null,
    "opened": 1796129784,
    "errors": [],
@@ -437,7 +414,8 @@
    "lessons": [
     "K010",
     "K011"
-   ]
+   ],
+   "self_check": false
   },
   "T022.do": {
    "state": "open",
