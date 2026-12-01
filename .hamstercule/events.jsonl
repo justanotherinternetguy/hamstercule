@@ -2328,3 +2328,6 @@
 {"t": 1796159582, "event": "task_open", "task": "T120.do", "cap": "research"}
 {"t": 1796159582, "event": "leased", "task": "T120.do", "node": "CrippledJevil-59c78958"}
 {"t": 1796159597, "event": "node_stale", "node": "CrippledJevil-fe6bf337", "commit": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064", "offer": "0b10234c699b3cd3110be75794ee919cc0cd15f4", "why": "running 53bc0b3c6c, hub runs 0b10234c69"}
+{"t": 1796159603, "event": "node_stale", "node": "claude-laptop-3dcff640", "commit": "6ae93eee9b08e6784f9a5568062c7becaacc228c", "offer": "0b10234c699b3cd3110be75794ee919cc0cd15f4", "why": "running 6ae93eee9b, hub runs 0b10234c69"}
+{"t": 1796159603, "event": "node_stale", "node": "agy-laptop-d7271a4f", "commit": "6ae93eee9b08e6784f9a5568062c7becaacc228c", "offer": "0b10234c699b3cd3110be75794ee919cc0cd15f4", "why": "running 6ae93eee9b, hub runs 0b10234c69"}
+{"t": 1796159603, "event": "node_stale", "node": "CrippledJevil-59c78958", "commit": "f020c0d458d1f83c8bd4bb6d196b47a77b35ad8c", "offer": "0b10234c699b3cd3110be75794ee919cc0cd15f4", "why": "running f020c0d458, hub runs 0b10234c69"}
