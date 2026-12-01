@@ -4,6 +4,8 @@ Ship the change the task describes, in this worktree. It is a checkout of the pr
 task is done when the thing works: it runs, it is wired into the project, and it does what the task says.
 
 - Build it first. Your time goes into working code, not into what surrounds it.
+- Split only independent parts: `ham copy --prompt "part to do"` (or `--prompt-file FILE`) runs the same agent
+  in this worktree and returns its output; run calls in parallel, coordinate edits, and hand in once yourself.
 - Tests: write none, unless the task text asks for one, or the change is logic that is easy to get wrong (a
   parser, a calculation, a state machine). Then write one short test, in a test file the project already has.
   No test for glue, an interface, configuration or a script; none per edge case; no test file of its own.

@@ -792,6 +792,12 @@ every shell command, so it cannot run the evaluator or `ham check`.
     ends the run and hands the task back with that reason, on the event log and the task's thread. The hub counts
     it as it counts a stalled lease: toward `team.max_expiries`, with the same wait before the task goes out
     again. `loop_repeats = 0` turns this off. A subagent's calls are not counted.
+  - **Workers can split independent parts.** `ham copy --prompt "part to do"` (or `--prompt-file FILE`) starts
+    the node's same harness, model, effort and flags in the task's shared worktree, waits, and prints its output
+    with a status summary on stderr. Run calls in parallel to split work; coordinate edits because copies share
+    files. `[board] copies = 2` caps simultaneous copies per task (`0` disables them); excess calls fail at once.
+    Copies share the worker's remaining time and stop when it exits or the node stops the task. They cannot
+    start more copies, create board tasks or hand in separately; the holding worker hands in once.
   - **A run cut off by a crash is carried on.** The node keeps each run's session id (Claude Code's is chosen with
     `--session-id`; Codex and Antigravity report theirs). When a node that crashed or was killed starts again,
     still holds the lease, and finds the worktree as git made it, it resumes that session (`claude --resume`,

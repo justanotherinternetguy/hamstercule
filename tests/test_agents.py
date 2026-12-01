@@ -37,6 +37,94 @@ from hamstercule.ws import HamError  # noqa: E402
 PROMPT = "Read /w/.hamstercule/prompts/R001.prove.P1.md and follow it exactly."
 
 
+class WorkerCopies(unittest.TestCase):
+    def test_codex_and_agy_workers_get_a_copy_with_their_model_and_flags(self):
+        from types import SimpleNamespace
+        for name in ("codex", "agy"):
+            with self.subTest(program=name), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                fake = root / "agent.py"
+                fake.write_text(
+                    "import json, os, subprocess, sys\n"
+                    "if 'HAM_COPY_SOCKET' in os.environ:\n"
+                    " p = subprocess.run([sys.executable, '-m', 'hamstercule', 'copy', '--prompt', 'find answer'], "
+                    "capture_output=True, text=True)\n"
+                    " print(json.dumps({'result': p.stdout, 'code': p.returncode}))\n"
+                    "else:\n"
+                    " print(json.dumps({'result': 'answer from copy', 'argv': sys.argv[1:]}))\n")
+                ws = SimpleNamespace(root=root, cfg={"drive": {"task_timeout": 10,
+                    name: {"exe": [sys.executable, str(fake)], "args": ["--member-flag"]}}, "board": {"copies": 2}})
+                env = {"PYTHONPATH": str(HERE.parent)}
+                with unittest.mock.patch.dict(os.environ, env):
+                    done = drive.run_task(ws, {"id": "T1.do", "attempt": 1, "role": "worker",
+                        "prompt": "parent", name + "_model": "chosen", "effort": "high"},
+                        logs=root / "logs", h=drive.harness(name))
+                parent = json.loads(done.log.read_text())
+                self.assertEqual(parent["code"], 0, parent)
+                child = json.loads(parent["result"])
+                self.assertEqual(child["result"], "answer from copy")
+                self.assertIn("--member-flag", child["argv"])
+                self.assertIn("chosen", child["argv"])
+                self.assertIn("high", " ".join(child["argv"]))
+                self.assertIn(drive.harness(name).bypass[0], child["argv"])
+
+    def test_worker_exit_cleans_up_its_unfinished_copy(self):
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fake = root / "agent.py"
+            fake.write_text(
+                "import os, pathlib, subprocess, sys, time\n"
+                "if 'HAM_COPY_SOCKET' in os.environ:\n"
+                " subprocess.Popen([sys.executable, '-m', 'hamstercule', 'copy', '--prompt', 'slow part'])\n"
+                " until = time.monotonic() + 5\n"
+                " while not pathlib.Path('pid').exists() and time.monotonic() < until: time.sleep(.02)\n"
+                "else:\n"
+                " pathlib.Path('pid').write_text(str(os.getpid()))\n"
+                " time.sleep(60)\n")
+            ws = SimpleNamespace(root=root, cfg={"drive": {"task_timeout": 10, "stream": False,
+                "agy": {"exe": [sys.executable, str(fake)]}}, "board": {"copies": 2}})
+            with unittest.mock.patch.dict(os.environ, {"PYTHONPATH": str(HERE.parent)}):
+                done = drive.run_task(ws, {"id": "T1.do", "attempt": 1, "role": "worker", "prompt": "parent"},
+                                      logs=root / "logs", h=drive.harness("agy"))
+            self.assertIn(" ok ", done)
+            pid = int((root / "pid").read_text())
+            with self.assertRaises(ProcessLookupError):
+                os.kill(pid, 0)
+
+    def test_cap_and_task_end_stop_running_copies(self):
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fake = root / "agent.py"
+            fake.write_text("import os, pathlib, time\npathlib.Path('pid').write_text(str(os.getpid()))\n"
+                            "time.sleep(60)\n")
+            ws = SimpleNamespace(root=root, cfg={"drive": {"task_timeout": 60, "stream": False,
+                "codex": {"exe": [sys.executable, str(fake)]}}, "board": {"copies": 1}})
+            pool = drive.WorkerCopies(ws, {"id": "T1.do", "attempt": 1}, drive.harness("codex"),
+                                     root / "logs", time.time() + 60)
+            replies = []
+            with unittest.mock.patch.dict(os.environ, {"HAM_COPY_SOCKET": pool.path}):
+                worker = threading.Thread(target=lambda: replies.append(drive.worker_copy("slow part")))
+                worker.start()
+                try:
+                    until = time.monotonic() + 5
+                    while not (root / "pid").exists() and time.monotonic() < until:
+                        time.sleep(0.02)
+                    self.assertTrue((root / "pid").exists())
+                    pid = int((root / "pid").read_text())
+                    with self.assertRaisesRegex(HamError, "cap reached"):
+                        drive.worker_copy("another part")
+                finally:
+                    pool.close()
+                    worker.join(timeout=5)
+            self.assertFalse(worker.is_alive())
+            self.assertIn("stopped before it finished", replies[0]["summary"])
+            with self.assertRaises(ProcessLookupError):
+                os.kill(pid, 0)
+            self.assertFalse(Path(pool.path).exists())
+
+
 class Programs(unittest.TestCase):
     def test_each_program_is_asked_in_its_own_terms(self):
         h = drive.harness

@@ -125,6 +125,7 @@ verifier_minutes = 20
 #                              # its word for its owner (a machine with no Tailscale user, a test)
 
 [board]
+# copies = 2                    # concurrent copies per worker task; 0 disables ham copy
 # The task board of a shared run (`ham task add`). A task never carries a command: it names one of these checks,
 # which the hub runs on the task's change merged onto the integration branch ham/main. A change lands as soon as it
 # merges and its check passes (one that names no check: as soon as it merges); no agent reviews it, so the checks

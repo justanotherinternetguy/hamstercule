@@ -1914,6 +1914,14 @@ def cmd_hook(args):
     return 0
 
 
+def cmd_copy(args):
+    from .drive import worker_copy
+    prompt = Path(args.prompt_file).read_text() if args.prompt_file else args.prompt
+    reply = worker_copy(prompt)
+    print(reply["output"], end="" if reply["output"].endswith("\n") else "\n")
+    print(reply["summary"], file=sys.stderr)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="ham", description="Hamstercule: multi-agent prove-verify rounds with a verified ledger")
     ap.add_argument("-C", metavar="DIR", help="repository root (default: search upward for .hamstercule/)")
@@ -1930,6 +1938,11 @@ def main(argv=None) -> int:
                        "kimi, goose, amp or crush")
         p.add_argument("--agent-cmd", metavar="COMMAND", help="any other agent program, as a command with {prompt} "
                        "where the task's prompt goes, e.g. 'my-agent --yes --prompt {prompt}'")
+
+    p = add("copy", cmd_copy, "run a copy of this worker on an independent part of its task and return its output")
+    g = p.add_mutually_exclusive_group(required=True)
+    g.add_argument("--prompt", help="the part of the task for the copy")
+    g.add_argument("--prompt-file", help="read the copy's instructions from a file")
 
     p = add("adopt", cmd_adopt, "add a run to the project here and start working it: checks found, the board filled "
                                 "from the project itself")

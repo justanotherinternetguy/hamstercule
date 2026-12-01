@@ -17,7 +17,10 @@ import re
 import shlex
 import signal
 import shutil
+import socket
+import socketserver
 import subprocess
+import tempfile
 import threading
 import time
 import uuid
@@ -290,7 +293,7 @@ STEER_MAX = 5           # notes given to one running agent; any more reach it th
 
 
 def run_task(ws, task, logs=None, stop=None, h: Harness | None = None, activity=None, steer=None,
-             resume=None, started=None) -> str:
+             resume=None, started=None, deadline=None, copies=True) -> str:
     """Run one task as a headless agent, with no permission prompts (`trusted`). Its log (what the agent said,
     turns, usage, refused calls) goes to `logs`, or to the workspace's own logs/. `stop` is an event: once it is
     set the agent is ended, because nobody is waiting for its work any more.
@@ -311,6 +314,8 @@ def run_task(ws, task, logs=None, stop=None, h: Harness | None = None, activity=
     line = h.resume if resumed else (h.streamed or h.run) if streaming else h.run
     session = resume if resumed else str(uuid.uuid4()) if "{session}" in line else None
     limit = ws.cfg["drive"]["task_timeout"]
+    if deadline is not None:
+        limit = min(limit, max(0, deadline - time.time()))
     prompt = carry_on(task) if resumed else first_words(h, task)
     piped = streaming and h.stdin               # the prompt, and any note after it, go on stdin
     cmd = command(h, base, args, prompt, model, effort, line,
@@ -318,14 +323,20 @@ def run_task(ws, task, logs=None, stop=None, h: Harness | None = None, activity=
     log = new_log(Path(logs) if logs else ws.p("logs"), f"{task['id']}.{task['attempt']}")
     errs = log.with_suffix(".err")
     t0, limited, denied, feed, login = time.time(), None, [], None, None
+    pool = None
+    env = agent_env(h, ws.root)
+    env.pop("HAM_COPY_SOCKET", None)
     reader = stream.Stream(h.stream, activity, int(cfg.get("loop_repeats", 3) or 0),
                            int(cfg.get("loop_window", 5) or 5), root=ws.root) if streaming else None
     try:
+        if copies and task.get("role") == "worker":
+            pool = WorkerCopies(ws, task, h, logs, t0 + limit)
+            env["HAM_COPY_SOCKET"] = pool.path
         # The agent's report goes to files, not pipes: a process it leaves running (`server &`) would hold a pipe
         # open long after the agent is done, and a long report would sit in memory as it came. A streaming one is
         # read back from its file as it grows.
         with open(log, "x+b") as fo, open(errs, "x+b") as fe, open(log, "rb") as tail:
-            p = subprocess.Popen(cmd, cwd=ws.root, stdout=fo, stderr=fe, env=agent_env(h, ws.root),
+            p = subprocess.Popen(cmd, cwd=ws.root, stdout=fo, stderr=fe, env=env,
                                  stdin=subprocess.PIPE if piped else subprocess.DEVNULL,  # otherwise nothing to read:
                                                                                 # do not make the agent wait for it
                                  start_new_session=True)        # its own group: ending it ends what it started
@@ -394,6 +405,8 @@ def run_task(ws, task, logs=None, stop=None, h: Harness | None = None, activity=
     except OSError as e:
         note = f"could not start: {e}"
     finally:
+        if pool is not None:
+            pool.close()
         if feed:
             feed.close()
         with contextlib.suppress(OSError):
@@ -404,8 +417,85 @@ def run_task(ws, task, logs=None, stop=None, h: Harness | None = None, activity=
     if login:
         note += f"; not logged in: {login}"
     line = f"{task['id']} {note} ({time.time() - t0:.0f}s)"
-    return Done(line, limited, denied, loop=reader.loop if reader is not None else None, session=session,
+    done = Done(line, limited, denied, loop=reader.loop if reader is not None else None, session=session,
                 login=login)
+    done.log = log
+    return done
+
+
+class WorkerCopies:
+    """One worker's local copy service. The node owns every copy and waits for their cleanup before returning
+    the task. A semaphore is shared by all callers; no task or lease is created on the hub."""
+
+    def __init__(self, ws, task, h, logs, deadline):
+        self.stop = threading.Event()
+        self.slots = threading.BoundedSemaphore(max(0, int(ws.cfg.get("board", {}).get("copies", 2))))
+        self.directory = tempfile.TemporaryDirectory(prefix="ham-copy-")
+        self.path = str(Path(self.directory.name) / "socket")
+        pool = self
+
+        class Handler(socketserver.StreamRequestHandler):
+            def handle(self):
+                self.connection.settimeout(10)    # an unfinished request must not delay task cleanup
+                try:
+                    request = json.loads(self.rfile.readline(INLINE_MAX + 1))
+                    prompt = request["prompt"]
+                    if not isinstance(prompt, str) or not prompt.strip() or len(prompt.encode()) > INLINE_MAX:
+                        raise ValueError("give a nonempty part of the task, at most 100000 bytes")
+                    if pool.stop.is_set() or time.time() >= deadline:
+                        raise ValueError("the worker task has ended")
+                    if not pool.slots.acquire(blocking=False):
+                        raise ValueError("worker copy cap reached; wait for a running copy to finish")
+                    try:
+                        sub = {**task, "id": task["id"] + ".copy-" + uuid.uuid4().hex,
+                               "prompt": ("You are a copy helping the worker that holds this task. Work only on "
+                                          "the part below in this shared worktree; other agents may edit it too. "
+                                          "Do not hand in the task, write its report, or commit. Return your findings "
+                                          "to the worker. Read the original task instructions at "
+                                          f"{task.get('prompt_file', '(ask the worker for task context)')}.\n\n"
+                                          + prompt)}
+                        sub.pop("prompt_file", None)
+                        done = run_task(ws, sub, logs=logs, stop=pool.stop, h=h, deadline=deadline, copies=False)
+                        reply = {"summary": str(done), "output": done.log.read_text(errors="replace")}
+                    finally:
+                        pool.slots.release()
+                except (OSError, ValueError, KeyError, TypeError) as e:
+                    reply = {"error": str(e)}
+                with contextlib.suppress(OSError):
+                    self.wfile.write(json.dumps(reply).encode() + b"\n")
+
+        class Server(socketserver.ThreadingUnixStreamServer):
+            daemon_threads = False          # server_close waits until each run_task has killed its process group
+
+        self.server = Server(self.path, Handler)
+        self.thread = threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+        self.thread.start()
+
+    def close(self):
+        self.stop.set()
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join()
+        self.directory.cleanup()
+
+
+def worker_copy(prompt):
+    """Ask the node running this worker for a copy and return its report. The environment points only at this
+    task's socket, inside a private temporary directory; copies cannot start further copies."""
+    path = os.environ.get("HAM_COPY_SOCKET")
+    if not path:
+        raise HamError("ham copy is available only inside a worker started by a node")
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+            sock.connect(path)
+            sock.sendall(json.dumps({"prompt": prompt}).encode() + b"\n")
+            with sock.makefile("rb") as response:
+                reply = json.loads(response.readline())
+    except (OSError, ValueError) as e:
+        raise HamError(f"worker copy unavailable: {e}") from e
+    if "error" in reply:
+        raise HamError(reply["error"])
+    return reply
 
 
 class Feed:
