@@ -809,3 +809,4 @@
 {"t": 1796141674, "event": "leased", "task": "T046.do", "node": "Pommedeterre08314-bfbf1c9f"}
 {"t": 1796141678, "event": "compute_done", "job": "J21d0cd3d507f", "executor": "pve2-cpu", "exit": 0}
 {"t": 1796141683, "event": "leased", "task": "T046.do", "node": "Pommedeterre08314-bfbf1c9f"}
+{"t": 1796141693, "event": "submitted", "task": "T045.do", "node": "claude-laptop-3dcff640", "sha": "b43a6fc36726956a4682675ca89d197a36896f82"}
