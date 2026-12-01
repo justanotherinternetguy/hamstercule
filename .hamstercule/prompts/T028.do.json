@@ -1,0 +1,15 @@
+{
+ "id": "T028.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T028/report.md"
+ },
+ "ctx": {
+  "item": "T028",
+  "part": "do",
+  "kind": "do",
+  "title": "Taking .hamstercule out of a commit's tree never fails on the hub's own workspace files",
+  "difficulty": "easy"
+ }
+}
