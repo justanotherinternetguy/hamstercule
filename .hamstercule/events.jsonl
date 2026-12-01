@@ -1000,3 +1000,6 @@
 {"t": 1796144970, "event": "leased", "task": "T051.do", "node": "codex-laptop-7104f128"}
 {"t": 1796144970, "event": "leased", "task": "T052.do", "node": "agy-laptop-d7271a4f"}
 {"t": 1796144970, "event": "leased", "task": "T053.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796144976, "event": "compute_done", "job": "Jc073e134f6e6", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796144977, "event": "checked", "task": "T048", "name": "tests", "ok": true, "seconds": 47.1}
+{"t": 1796144977, "event": "task_completed", "task": "T048", "by": "agy-laptop-d7271a4f", "commit": "c5798a0911192b58f69a9871456dafe53b4f94f1"}
