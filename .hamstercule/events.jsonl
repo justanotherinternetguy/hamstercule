@@ -1257,3 +1257,4 @@
 {"t": 1796146719, "event": "compute_done", "job": "J683d54105160", "executor": "pve2-cpu", "exit": 0}
 {"t": 1796146719, "event": "checked", "task": "T065", "name": "tests", "ok": true, "seconds": 40.1}
 {"t": 1796146719, "event": "task_completed", "task": "T065", "by": "claude-laptop-3dcff640", "commit": "c6163bd32cd237c449a2886aa42dffe98345d251"}
+{"t": 1796146720, "event": "compute_job", "job": "J9eea184dfe16", "by": "agy-laptop-d7271a4f", "gpu": false, "heavy": false, "task": "T058.do"}
