@@ -209,31 +209,31 @@ Critical and high findings first; these landed in `3441900`, with tests in `test
 
 - [x] **M4.1** `hamstercule/compute.py`: the inventory (`cluster.toml` on the hub machine), live telemetry from
   each executor every 15 s (free VRAM, GPU use and temperature, load, free RAM, running jobs), and placement ·
-  do · `compute.py` (new) · tests (`tests/test_compute_cluster.py`) (as built: executors pull: they beat every 15 s with their telemetry and are answered with jobs to start and stop; the inventory is `local/cluster.toml`, or `~/.config/hamstercule/cluster.toml`) · (this commit)
+  do · `compute.py` (new) · tests (`tests/test_compute_cluster.py`) (as built: executors pull: they beat every 15 s with their telemetry and are answered with jobs to start and stop; the inventory is `local/cluster.toml`, or `~/.config/hamstercule/cluster.toml`) · `6e33d5f`
 - [x] **M4.2** Placement rules: a GPU job needs enough VRAM, the right CUDA arch if named, a GPU below its
   temperature limit and a free slot; small GPU jobs (≤ 8 GB, not heavy) prefer the 10 GB card to keep the 12 GB
   card free; heavy or > 10 GB or sm_120 jobs prefer the 12 GB card; heavy CPU jobs prefer `pve2-cpu` and never
   the hub's guest; priority is merge-queue checks and evaluations, then verification, then training, then
-  speculative work · do · `compute.py` · deps M4.1 · tests · (this commit)
+  speculative work · do · `compute.py` · deps M4.1 · tests · `6e33d5f`
 - [x] **M4.3** Host guard: the guests on one physical host never reserve more than its usable RAM together, and
   with `mutual_exclude_heavy` a GPU job and a heavy CPU job never run on the same host at once · do ·
-  `compute.py` · deps M4.1 · tests (also each guest's own RAM) · (this commit)
+  `compute.py` · deps M4.1 · tests (also each guest's own RAM) · `6e33d5f`
 - [x] **M4.4** `hamstercule/executor.py` (`ham executor serve`): fetches the commit from the hub, makes a scratch
   worktree with the run's linked data, runs the command in the sandbox line for its host (M1.8, M1.9) with no
   network unless the job allows it, kills the process group on timeout or cancel, streams the log and uploads
-  declared outputs as blobs · do · `executor.py` (new) · deps M1.8, M1.9 · tests (as built: a job's files reach the executor as a tar the hub keeps as a blob, not a git fetch; outputs come back as blobs of at most `team.max_file_mb` each) · (this commit)
+  declared outputs as blobs · do · `executor.py` (new) · deps M1.8, M1.9 · tests (as built: a job's files reach the executor as a tar the hub keeps as a blob, not a git fetch; outputs come back as blobs of at most `team.max_file_mb` each) · `6e33d5f`
 - [x] **M4.5** Hub API: `POST /v1/compute/jobs` (a member holding a lease), `GET /v1/compute/jobs/<id>` and
   `/logs`, `POST /v1/compute/jobs/<id>/cancel` (also when the lease ends), `GET /v1/compute/status` · do ·
-  `httpd.py`, `hub.py` · deps M4.1 · tests (as built: also `POST /v1/compute/beat` and `/v1/compute/jobs/<id>/log` for executors; a job whose lease ended is stopped at the next beat, within 15 s) · (this commit)
+  `httpd.py`, `hub.py` · deps M4.1 · tests (as built: also `POST /v1/compute/beat` and `/v1/compute/jobs/<id>/log` for executors; a job whose lease ended is stopped at the next beat, within 15 s) · `6e33d5f`
 - [x] **M4.6** `ham compute run --gpu [--vram N] [--heavy] [--timeout S] [--out DIR] -- <cmd>` pushes the
   worktree to a job branch, waits, streams the log and brings `--out` back; MCP `compute_run`; `ham compute
-  status` · do · `cli.py`, `mcp.py`, `node.py` · deps M4.5 · tests (as built: no job branch: an agent in the sandbox cannot commit, so the worktree goes up as a tar; MCP `compute_run` runs on the task's own commit, and `compute_job` follows it) · (this commit)
+  status` · do · `cli.py`, `mcp.py`, `node.py` · deps M4.5 · tests (as built: no job branch: an agent in the sandbox cannot commit, so the worktree goes up as a tar; MCP `compute_run` runs on the task's own commit, and `compute_job` follows it) · `6e33d5f`
 - [x] **M4.7** Structured checks and evaluator offload: `[board.checks] name = { cmd = "...", compute = "gpu",
   vram_gb = 6, timeout = 600 }` and `[eval] compute = "gpu"` go to the broker; plain string checks run as today
-  · do · `board.py`, `gate.py`, `ws.py` · deps M4.5 · tests (held-out and final evaluators, which read `local/`, always run on the hub) · (this commit)
+  · do · `board.py`, `gate.py`, `ws.py` · deps M4.5 · tests (held-out and final evaluators, which read `local/`, always run on the hub) · `6e33d5f`
 - [x] **M4.8** Nodes report their hardware on register and their load on heartbeat; tasks tagged `gpu` prefer a
   node with a matching local GPU while one is free and fall back to remote compute after
-  `team.spread_seconds`; `cpu-heavy` prefers the fastest CPU node · do · `hub.py`, `node.py` · deps M4.1 · tests (as built: the fallback is the task's agent running `ham compute run`, which its prompt then explains) · (this commit)
+  `team.spread_seconds`; `cpu-heavy` prefers the fastest CPU node · do · `hub.py`, `node.py` · deps M4.1 · tests (as built: the fallback is the task's agent running `ham compute run`, which its prompt then explains) · `6e33d5f`
 
 ### M5: Deployment and visibility
 
