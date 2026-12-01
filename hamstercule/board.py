@@ -1209,7 +1209,7 @@ def plan_body(ws, name, **values) -> str:
     except OSError:
         goal = ""
     v = {"goal": goal.strip(), "format": planmod.FORMAT, "checks": ", ".join(ws.cfg["board"]["checks"]) or "none yet",
-         "compute": render.compute_text(ws), **values}
+         "compute": render.compute_text(ws, full=True), **values}
     return render.fill((render.HERE / "prompts" / f"plan_{name}.md").read_text(), v)[:MAX_TEXT]
 
 
@@ -1665,6 +1665,9 @@ def rules(ws, st, t) -> list:
         if d.get("scope"):
             out.append(render.rule(f"Keep the change to {', '.join(d['scope'][:12])}", f"task {item_id}'s declared "
                                    "scope; files outside it are flagged", quoted=False))
+    if not any("push" in r["text"].lower() for r in out):      # said once: the problem statement may already say it
+        out.append(render.rule("Push, merge or publish anything: the hub hands the work in and publishes it",
+                               "the hub", quoted=False, forbid=True))
     out.append(render.protected_rule(ws))
     if t.role == "worker" and d.get("kind") == "do":
         out.append(render.rule('Give the report the sections "What changed" and "How it was checked"', "the hub",
@@ -1680,10 +1683,11 @@ def prompt(ws, st, t, errors) -> str:
     d, item, rec = descriptor(ws, item_id), st["items"][item_id], st["tasks"][t.id]
     cmd = check_cmd(ws, d["check"]) if d["check"] else None
     report = ws.p("board", item_id, "report.md")
+    thread = messages.render(ws, item_id)
     v = {"task_id": t.id, "role": t.role, "root": render.ROOT, "ws": ws.dir, "ham": render.HAMCMD,
          "item_id": item_id, "title": render.defuse(d["title"], "task-text"), "body": task_text(d),
          "posted_by": d["posted_by"], "protected": ", ".join(ws.cfg["eval"]["protected"]) or "(none listed)",
-         "thread": messages.render(ws, item_id), "outputs": "\n".join(f"- `{p}`" for p in t.outputs.values()),
+         "thread": thread.rstrip() + "\n\n" if thread else "", "outputs": "\n".join(f"- `{p}`" for p in t.outputs.values()),
          "report": report, "files": ws.p("board", item_id, "files"), "rework": "", "check_line": "", "subject": "",
          "scratch": ""}
     for k, p in t.outputs.items():
@@ -1691,14 +1695,18 @@ def prompt(ws, st, t, errors) -> str:
     v["triage_max"] = ws.cfg["board"]["triage_max"]
     v["checks"] = ", ".join(f"`{k}` ({check_cmd(ws, k)})" for k in ws.cfg["board"]["checks"]) or "(none are defined)"
     v["sources"] = render.sources_text()
-    v["compute"] = render.compute_text(ws)
+    v["flag"] = ('If the check cannot be met honestly or tests something else, do not work around it: '
+                 '`ham work flag <task id> "<reason>"`, then stop.')
+    comp = render.compute_text(ws, full=d.get("compute") in ("gpu", "cpu-heavy"))
+    v["compute"] = comp.rstrip() + "\n\n" if comp else ""
     v["decider"] = "The run's orchestrator agent" if ws.cfg["board"]["orchestrate"] else "A person on the hub machine"
     worker = part == "do" and d["kind"] in POSTABLE
-    v["closing"] = render.closing(ws, rules(ws, st, t), rec.get("lessons") if worker else None,
-                                  report.with_name("lessons.json") if worker else None)
+    cl = render.closing(ws, rules(ws, st, t), rec.get("lessons") if worker else None,
+                        report.with_name("lessons.json") if worker else None)
+    v["closing"] = cl.rstrip() + "\n\n" if cl else ""
 
     def framed(body):       # errors on a first issue are the reasons an earlier attempt was sent back, not a retry's
-        v["body_role"] = render.fill((HERE / "prompts" / body).read_text(), v)
+        v["body_role"] = render.fill((HERE / "prompts" / body).read_text(), v).rstrip()
         text = render.fill((HERE / "prompts" / "board_frame.md").read_text(), v)
         if errors and rec.get("try", 1) > 1:
             text += ("\n\n## This is a retry\n\nA previous attempt left output that could not be accepted:\n\n"
@@ -1737,26 +1745,25 @@ def prompt(ws, st, t, errors) -> str:
                  subreddits=", ".join(f"r/{r.removeprefix('r/')}" for r in cfg["subreddits"]) or "(none)",
                  earlier="\n".join(f"- `{ws.rel(f)}`" for f in last) or "- none: this is the first")
         return framed("board_scout.md")
-    v["check_line"] = (f"The hub runs the check `{d['check']}` (`{cmd}`) on your change merged onto the "
-                       "integration branch, and sends it back if that fails: do not run the whole check yourself."
-                       if cmd else "No automated check is defined for this task, so say in your report what you "
-                                   "ran and what it printed.")
+    ran = "Run your change once to check it" + (" via `ham compute run`" if v["compute"] else "")
+    v["check_line"] = (f"{ran}, not the whole `{d['check']}` check (`{cmd}`): the hub runs it. {v['flag']}"
+                       if cmd else f"{ran}; no check is defined—note what you ran and its output in the report.")
     if d.get("compute") in ("gpu", "cpu-heavy"):
-        v["check_line"] += (f" This task needs {'a GPU' if d['compute'] == 'gpu' else 'a fast CPU'}: run that part "
-                            "on the run's compute cluster, not on this machine: "
-                            f"`{render.HAMCMD} compute run {'--gpu --vram <GB> ' if d['compute'] == 'gpu' else '--heavy '}"
-                            "--output <file it writes> -- <command>` streams its output and brings the files back.")
+        v["check_line"] += (f" Needs {'a GPU' if d['compute'] == 'gpu' else 'a fast CPU'}: "
+                            f"`ham compute run {'--gpu --vram <GB> ' if d['compute'] == 'gpu' else '--heavy '}"
+                            "--output <path> -- <command>`.")
     if item["why"]:
         prev = rev(ws.root, f"refs/ham/try/{item_id}.{item['attempt'] - 1}") \
             or rev(ws.root, f"refs/heads/ham/try/{item_id}.{item['attempt'] - 1}")
         by = f" (by {item['by']})" if item.get("by") else ""
-        v["rework"] = (f"## This is another attempt\n\n" + sent_back(item, by)
-                       + (f"\n\nThat attempt is commit `{prev}`. `git cherry-pick -n {prev}` brings it into this "
-                          "worktree without committing, if you want to build on it; resolve any conflict it "
-                          "reports, keeping what the integration branch has gained since." if prev else ""))
+        rework = ("## This is another attempt\n\n" + sent_back(item, by)
+                  + (f"\n\nThat attempt is commit `{prev}`. `git cherry-pick -n {prev}` brings it into this "
+                     "worktree without committing, if you want to build on it; resolve any conflict it "
+                     "reports, keeping what the integration branch has gained since." if prev else ""))
         was = report.with_name(f"report.{item['attempt'] - 1}.md")
         if d["kind"] == "research" and was.exists():
-            v["rework"] += f"\n\nThe answer that was sent back is `{was}`; write this attempt's own."
+            rework += f"\n\nThe answer that was sent back is `{was}`; write this attempt's own."
+        v["rework"] = rework.rstrip() + "\n\n"
     body = "board_do.md" if d["kind"] == "do" else "board_research.md"
     return framed(body)
 

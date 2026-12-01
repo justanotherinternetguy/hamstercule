@@ -39,32 +39,26 @@ def sources_text() -> str:
 PLACEHOLDER = re.compile(r"\{\{(\w+)\}\}")
 
 
-def compute_text(ws) -> str:
+def compute_text(ws, full=False) -> str:
     """The run's compute cluster as every agent is told of it, from the machine list the hub publishes; "" when
-    the run has none. Plain `ham`: the text may be stored in a task and read on another machine."""
+    the run has none. With `full`, list each machine and its note (what is installed where); otherwise point to
+    `ham compute status`. Plain `ham`: the text may be stored in a task and read on another machine."""
     machines = ws.read_json(ws.p("cluster.json"), [])
     if not isinstance(machines, list) or not machines:
         return ""
+    body = ("## Compute\n\nNo run happens on this machine (only reading: git, ls, grep, cat). Every test, lint, "
+            "type check, build, install and script goes through `ham compute run [--heavy | --gpu --vram <GB>] "
+            "[--output <path>] -- <command>`. Jobs queue: wait, never send twice; batch long work. "
+            "`ham compute status` lists machines and queue. If unreachable, say so in your report and leave the run undone.\n")
+    if not full:
+        return body
     out = []
     for m in machines:
         gpus = ", ".join(f"{g['name']} {g['vram_gb']:g} GB ({g['arch']})" for g in m.get("gpus") or [])
         out.append(f"- `{m['name']}`: " + (f"GPU {gpus}; " if gpus else "") + f"{m['cpus']} CPU cores, "
                    f"{m['ram_gb']:g} GB RAM" + (" (the hub's own machine: light jobs only)" if m.get("hub") else "")
                    + (f". {m['note']}" if m.get("note") else ""))
-    return ("## Compute: run code on the cluster, not on this machine\n\nThis run has a compute cluster, and every "
-            "agent may use all of it:\n\n" + "\n".join(out) + "\n\nNo run "
-            "happens on this machine: it is for reading and editing code only. Running any of the project's code at "
-            "all goes through `ham compute run`, from your worktree: tests (even one quick test), linters, type "
-            "checkers, syntax checks, compilers and builds, installs, scripts, benchmarks, training and the program "
-            "itself. Software is compiled and built only on the cluster. Reading commands (git, ls, grep, cat) "
-            "are not runs and stay here.\n\n"
-            "`ham compute run -- <command>` runs a short CPU job; add `--heavy` for a long CPU job, or `--gpu "
-            "--vram <GB>` for GPU work. It sends the worktree's files to a machine that fits, streams the output "
-            "back, returns the command's exit code, and brings `--output <path>` back under `compute-out/<job>/`. "
-            "Jobs wait in one queue, so a job may say `queued` for a while: wait for it, and do not send it twice. "
-            "Put a long piece of work in one command (a script), not many small jobs. `ham compute status` shows "
-            "what is running and what waits. If the cluster cannot be reached, do not run the code here instead: "
-            "say so in your report and leave the run undone.\n")
+    return body + "\n" + "\n".join(out) + "\n"
 
 
 def fill(text, values):
@@ -161,7 +155,7 @@ def prompt(ws, st, t, errors) -> str:
         values[f"out_{k}"] = p
     values.update(EXTRA.get(t.role, lambda *a: {})(ws, st, t, values))
     values["other_code"] = other_code(ws)
-    values["compute"] = compute_text(ws)
+    values["compute"] = compute_text(ws, full=True)
     rec = (st.get("tasks") or {}).get(t.id) or {}
     mine = Path(values["slot_dir"]) / "lessons.json" if t.role == "prover" else None
     from . import messages
@@ -312,9 +306,9 @@ def standing_rules(ws, role) -> list:
 
 
 def protected_rule(ws) -> dict:
-    names = ", ".join(ws.cfg["eval"]["protected"]) or "none are listed"
-    return {**rule(f"Change the protected files ({names}) or the harness's own files", "config.toml `eval.protected`",
-                   quoted=False, checked=True), "not": True}
+    names = ", ".join(ws.cfg["eval"]["protected"])
+    text = f"Change the protected files ({names}) or the harness's own files" if names else "Change the harness's own files"
+    return {**rule(text, "config.toml `eval.protected`" if names else "the hub", quoted=False, checked=True), "not": True}
 
 
 def rules(ws, st, t) -> list:
@@ -363,10 +357,7 @@ def must_block(rules_, heading="## " + MUST_MARK) -> str:
             if mine:
                 out += ["", title] + mine
         return out
-    out = [heading, "",
-           "Every rule that binds this task, in one place. Text in quotation marks is copied word for word from the "
-           "source named after it; the rest is the hub's own. `checked` marks a rule the hub checks in code when the "
-           "task is handed in."]
+    out = [heading, "", "`checked`: enforced in code at hand-in."]
     out += split(rules_)
     return "\n".join(out)
 
@@ -382,23 +373,20 @@ def lessons_text(ws, ids, mine=None) -> str:
         except Exception:           # noqa: BLE001  gone from this copy of the library: nothing to show
             continue
         body = library.body(ws, i).strip()
-        words = f"{e['title']}. {e['summary']}" + (f"\n{clip(body, 800)}" if body else "")
+        if body and body.startswith(e["summary"]):
+            words = f"{e['title']}. {clip(body, 300)}"
+        else:
+            words = f"{e['title']}. {e['summary']}" + (f"\n{clip(body, 300)}" if body else "")
         what = "pitfall" if "pitfall" in e.get("tags", []) else "lesson"
         shown.append(f"- {i} ({what}; helped {e.get('helped', 0)}, hurt {e.get('hurt', 0)}): " + library.fence(e, words))
     out = []
     if shown:
         out += ["## Lessons from earlier tasks", "",
-                "The hub chose these for this task by matching its words against what earlier tasks learned. Each is "
-                "a lead, not a rule: an agent wrote it, or the hub wrote down why a task was sent back (a pitfall), "
-                "and no person has checked it unless it says `confirmed`. `helped` and `hurt` count the tasks given "
-                "it that then landed or were sent back.", ""] + shown + [""]
+                "Leads (not rules), matched to this task; unchecked unless `confirmed`.", ""] + shown + [""]
     if mine:
         out += ["## Lessons you leave", "",
-                f"Optional. If this task taught you something the next agent on a task like it should know, leave up "
-                f"to three lessons in `{mine}`, as a JSON list (`pitfall` true for something that went wrong; "
-                '`"amends": "<id>"` to correct a lesson in the library):', "", "```json",
-                '[{"title": "a few words", "sentence": "one sentence: what to do or avoid", '
-                '"content": "a few sentences: when it applies, and why", "pitfall": false}]', "```", ""]
+                f"Optional, up to 3 in `{mine}`: "
+                '`[{"title":"...","sentence":"do/avoid","content":"when/why","pitfall":false}]` (`"amends":"<id>"`).', ""]
     return "\n".join(out)
 
 

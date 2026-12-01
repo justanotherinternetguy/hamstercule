@@ -10,6 +10,7 @@ Read, as far as they exist:
   notes, agent instructions (AGENTS.md, CLAUDE.md, .cursorrules and the like), roadmaps, changelogs, TODO files.
 - How it is built and tested: its manifests (pyproject, package.json, Cargo.toml, go.mod, a Makefile), its CI
   configuration, and the checks this run can run: {{checks}}. Run them yourself and record how they stand.
+  {{flag}}
 - What is in motion: `git log --oneline -40` and the files changed most lately, open branches, `TODO`, `FIXME`
   and `XXX` comments (`git grep -n -E "TODO|FIXME|XXX"`), open issues and pull requests if the project has them
   and your tools can read them (`gh issue list`, the project's page on the web).

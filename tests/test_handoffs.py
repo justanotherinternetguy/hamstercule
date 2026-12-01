@@ -96,7 +96,7 @@ class BoardHandoffs(unittest.TestCase):
         self.assertNotIn("competition rules", block)                # a template's placeholder is not a rule
         self.assertIn("## Lessons you leave", mine)
         shared = len(os.path.commonprefix(list(texts.values())))
-        self.assertGreater(shared, 3000)
+        self.assertGreater(shared, mine.index("## The task"))       # everything before the task is shared
         opening = mine[:shared].replace(shlex.quote(str(render.HAM)), "<ham>")
         self.assertNotIn(a, opening)                          # everything particular comes after the opening
 

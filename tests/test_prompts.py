@@ -54,10 +54,12 @@ class Openings(unittest.TestCase):
         t.hub.cycle(now=t.clock)
         texts = [Path(task["prompt_file"]).read_text() for n in t.nodes.values() for task in n.next(1)["tasks"]]
         self.assertEqual(len(texts), 2)
-        self.assertGreater(shared(*texts), SHARED)
+        self.assertGreater(shared(*texts), texts[0].index("## The task"))     # everything before the task is shared
         opening = texts[0][:shared(*texts)].replace(shlex.quote(str(render.HAM)), "<ham>")
         self.assertNotIn("T001", opening)
-        self.assertIn("`pve9-gpu`: GPU RTX 9090 24 GB (sm_120); 8 CPU cores, 10 GB RAM. torch is in /opt/py", texts[0])
+        self.assertIn("No run happens on this machine", texts[0])
+        self.assertIn("ham compute status", texts[0])
+        self.assertIn('"pve9-gpu"', Path(t.hub.ws.p("cluster.json")).read_text())
         self.assertNotIn('"x"', Path(t.hub.ws.p("cluster.json")).read_text())       # no agent ids or keys
 
     def test_a_known_program_is_given_the_text_and_a_command_of_ones_own_the_pointer(self):
