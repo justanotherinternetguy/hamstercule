@@ -991,20 +991,25 @@
    "auto": true
   },
   "T065": {
-   "state": "checking",
+   "state": "completed",
    "attempt": 1,
    "why": [],
    "reviews": [],
    "approved": "01fddd56136b87a0",
    "auto": true,
-   "briefed": [
-    "K010",
-    "K039",
-    "K018"
-   ],
    "sub": "d4972ae60e1261a4219dbaff5b6a38de4151fa46",
    "base": "49a0e4e4cd4a16cfeb5d8774a236d3f5c018f466",
-   "by": "claude-laptop-3dcff640"
+   "by": "claude-laptop-3dcff640",
+   "cand": "c6163bd32cd237c449a2886aa42dffe98345d251",
+   "main_at": "d5c80e34f3cfc456ed32de2c92d180ca83b8ff2e",
+   "check": {
+    "ok": true,
+    "name": "tests",
+    "unchecked": null,
+    "exit": 0
+   },
+   "landed": "c6163bd32cd237c449a2886aa42dffe98345d251",
+   "done": 1796146679
   },
   "T066": {
    "state": "open",
@@ -1123,44 +1128,6 @@
    ],
    "self_check": false
   },
-  "T065.do": {
-   "state": "done",
-   "attempt": 1,
-   "try": 1,
-   "for": 1,
-   "item": "T065",
-   "node": "claude-laptop-3dcff640",
-   "lease": "5edee1aa",
-   "until": 0,
-   "expiries": 0,
-   "base": "49a0e4e4cd4a16cfeb5d8774a236d3f5c018f466",
-   "sub": "d4972ae60e1261a4219dbaff5b6a38de4151fa46",
-   "opened": 1796146393,
-   "errors": [],
-   "last_node": null,
-   "role": "worker",
-   "cap": "build",
-   "judges": [],
-   "files": [
-    ".hamstercule/board/T065/report.md",
-    ".hamstercule/board/T065/lessons.json"
-   ],
-   "prefixes": [
-    ".hamstercule/board/T065/files/"
-   ],
-   "code": true,
-   "minutes": 45,
-   "lessons": [
-    "K010",
-    "K039",
-    "K018"
-   ],
-   "self_check": false,
-   "expired_in_a_row": 0,
-   "given_back": {},
-   "node_not_before": {},
-   "not_before_node": null
-  },
   "T066.do": {
    "state": "leased",
    "attempt": 1,
@@ -1238,7 +1205,8 @@
      "T065"
     ],
     "test": null,
-    "verdict": null
+    "verdict": null,
+    "checks_tried": true
    },
    "codemap": {
     "idea": {
