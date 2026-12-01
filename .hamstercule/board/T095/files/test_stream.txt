@@ -1,0 +1,46 @@
+test_each_program_counts_every_call_once_by_kind (tests.test_stream.Classify.test_each_program_counts_every_call_once_by_kind) ... ok
+test_every_tool_family_of_the_three_programs (tests.test_stream.Classify.test_every_tool_family_of_the_three_programs) ... ok
+test_python_given_inline_is_read_from_its_syntax_tree_never_run (tests.test_stream.Classify.test_python_given_inline_is_read_from_its_syntax_tree_never_run) ... ok
+test_replay_prints_one_line_a_log (tests.test_stream.Classify.test_replay_prints_one_line_a_log) ... ok
+test_shell_commands_are_read_not_run (tests.test_stream.Classify.test_shell_commands_are_read_not_run) ... ok
+test_ssh_loops_ifs_cd_and_disguised_writers (tests.test_stream.Classify.test_ssh_loops_ifs_cd_and_disguised_writers) ... ok
+test_what_v1_could_tell_v2_tells_the_same (tests.test_stream.Classify.test_what_v1_could_tell_v2_tells_the_same) ... ok
+test_a_codex_file_change_is_tried_and_done_when_it_is_completed (tests.test_stream.Measure.test_a_codex_file_change_is_tried_and_done_when_it_is_completed) ... ok
+test_a_runs_counts_keep_growing_across_beats_and_its_end_is_said_once (tests.test_stream.Measure.test_a_runs_counts_keep_growing_across_beats_and_its_end_is_said_once) ... ok
+test_replay_finds_each_logs_root_from_claudes_init_or_a_worktree_path (tests.test_stream.Measure.test_replay_finds_each_logs_root_from_claudes_init_or_a_worktree_path) ... ok
+test_replay_times_a_run_from_its_own_timestamps (tests.test_stream.Measure.test_replay_times_a_run_from_its_own_timestamps) ... ok
+test_the_classifiers_rules_are_pinned (tests.test_stream.Measure.test_the_classifiers_rules_are_pinned) ... ok
+test_the_first_edit_is_the_first_change_to_the_project_that_succeeded (tests.test_stream.Measure.test_the_first_edit_is_the_first_change_to_the_project_that_succeeded) ... ok
+test_a_call_repeated_with_the_same_result_three_times_in_five_is_a_loop (tests.test_stream.Parsing.test_a_call_repeated_with_the_same_result_three_times_in_five_is_a_loop) ... ok
+test_a_claude_stream_says_what_the_agent_did_without_what_it_read (tests.test_stream.Parsing.test_a_claude_stream_says_what_the_agent_did_without_what_it_read) ... ok
+test_antigravity_and_codex_streams (tests.test_stream.Parsing.test_antigravity_and_codex_streams) ... ok
+test_the_stream_gives_what_the_single_report_gave (tests.test_stream.Parsing.test_the_stream_gives_what_the_single_report_gave) ... ok
+test_a_program_that_reads_nothing_while_it_works_is_not_given_notes (tests.test_stream.Running.test_a_program_that_reads_nothing_while_it_works_is_not_given_notes) ... ok
+test_a_run_that_repeats_itself_is_stopped (tests.test_stream.Running.test_a_run_that_repeats_itself_is_stopped) ... ok
+test_a_session_kept_up_by_what_it_left_running_is_ended_after_its_result (tests.test_stream.Running.test_a_session_kept_up_by_what_it_left_running_is_ended_after_its_result) ... ok
+test_an_urgent_note_is_given_into_the_running_session (tests.test_stream.Running.test_an_urgent_note_is_given_into_the_running_session) ... ok
+test_an_urgent_note_reaches_a_working_claude_code_agent (tests.test_stream.Running.test_an_urgent_note_reaches_a_working_claude_code_agent) ... ok
+test_antigravity_exit_0_is_not_success_and_its_soft_denials_count (tests.test_stream.Running.test_antigravity_exit_0_is_not_success_and_its_soft_denials_count) ... ok
+test_claude_code_streams_its_prompt_on_stdin_with_a_session_of_our_choosing (tests.test_stream.Running.test_claude_code_streams_its_prompt_on_stdin_with_a_session_of_our_choosing) ... ok
+test_resuming_asks_each_program_in_its_own_terms (tests.test_stream.Running.test_resuming_asks_each_program_in_its_own_terms) ... ok
+test_without_streaming_it_runs_as_before (tests.test_stream.Running.test_without_streaming_it_runs_as_before) ... ok
+test_a_beat_carries_the_agents_activity_to_the_event_log_capped_per_lease (tests.test_stream.Team.test_a_beat_carries_the_agents_activity_to_the_event_log_capped_per_lease) ... ok
+test_a_plain_release_is_logged_and_does_not_count_once (tests.test_stream.Team.test_a_plain_release_is_logged_and_does_not_count_once) ... ok
+test_a_run_stopped_as_stuck_is_handed_back_with_its_reason_and_counts (tests.test_stream.Team.test_a_run_stopped_as_stuck_is_handed_back_with_its_reason_and_counts) ...   T001.do stopped: x
+ok
+test_a_session_cut_off_by_a_crash_is_carried_on_and_no_other (tests.test_stream.Team.test_a_session_cut_off_by_a_crash_is_carried_on_and_no_other) ...   T001.do: carrying on session 2b6f0cc9-04a8-4b1e-9d8c-1f2e3a4b5c6d, cut off when this node stopped
+  T001.do ok
+/usr/lib/python3.13/subprocess.py:1140: ResourceWarning: subprocess 1732802 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_an_urgent_note_goes_to_a_streaming_program_and_the_hook_otherwise (tests.test_stream.Team.test_an_urgent_note_goes_to_a_streaming_program_and_the_hook_otherwise) ...   T001.do ok
+  T001.do ok
+ok
+test_the_final_measure_of_a_run_reaches_the_hub_before_the_work_is_handed_in (tests.test_stream.Team.test_the_final_measure_of_a_run_reaches_the_hub_before_the_work_is_handed_in) ...   T001.do ok
+ok
+
+----------------------------------------------------------------------
+Ran 32 tests in 24.527s
+
+OK
