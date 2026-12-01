@@ -1,0 +1,15 @@
+.....................................................  T001.do stopped: x
+.  T001.do: carrying on session 2b6f0cc9-04a8-4b1e-9d8c-1f2e3a4b5c6d, cut off when this node stopped
+  T001.do ok
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 3297855 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+.  T001.do ok
+  T001.do ok
+.  T001.do ok
+.
+----------------------------------------------------------------------
+Ran 57 tests in 24.982s
+
+OK
+unittest exit 0

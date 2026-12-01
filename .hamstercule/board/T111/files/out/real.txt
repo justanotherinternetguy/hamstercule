@@ -1,0 +1,118 @@
+  Baseline (.hamstercule/measure/baseline.jsonl: 52 do logs, 9 other kinds skipped: steer 6, intake 1, research 1, triage 1; 0 bad line(s) skipped), after - before:
+    no live runs: not compared
+    agy A/A (no treatment ran): no baseline first edits
+    claude A/A (no treatment ran) seed: ratio 0.82 (90% CI 0.24-2.37): includes 1
+    claude A/A (no treatment ran) map: ratio 1.26 (90% CI 0.31-6.02): includes 1
+    codex A/A (no treatment ran): no baseline first edits
+  Drift checks:
+    agy runs by version: none
+    agy rules digest: baseline 1ae79961fc0320d9, running 1ae79961fc0320d9 (same)
+    agy roots guessed from paths or none: 12 of 12 baseline logs (path 12)
+    claude runs by version: none
+    claude rules digest: baseline 1ae79961fc0320d9, running 1ae79961fc0320d9 (same)
+    claude roots guessed from paths or none: 0 of 16 baseline logs
+    codex runs by version: none
+    codex rules digest: baseline 1ae79961fc0320d9, running 1ae79961fc0320d9 (same)
+    codex roots guessed from paths or none: 24 of 24 baseline logs (none 5, path 19)
+agy {'logs': 12, 'calls': 40.5, 'elapsed_ms': None, 'first_edit_ms': None, 'skipped_kinds': {'steer': 1}, 'units': ['T003', 'T007', 'T009', 'T015', 'T017', 'T020', 'T021', 'T026', 'T035', 'T042', 'T043', 'T048']}
+  by_difficulty {"easy": {"n": 6, "first_edit_ms": {"median": null, "n": 0}, "elapsed_ms": {"median": null, "n": 0}, "calls": {"median": 29.0, "n": 6}}, "medium": {"n": 3, "first_edit_ms": {"median": null, "n": 0}, "elapsed_ms": {"median": null, "n": 0}, "calls": {"median": 85, "n": 3}}, "hard": {"n": 1, "first_edit_ms": {"median": null, "n": 0}, "elapsed_ms": {"median": null, "n": 0}, "calls": {"median": 71, "n": 1}}, "unlabelled": {"n": 2, "first_edit_ms": {"median": null, "n": 0}, "elapsed_ms": {"median": null, "n": 0}, "calls": {"median": 36.0, "n": 2}}}
+claude {'logs': 16, 'calls': 41.5, 'elapsed_ms': 429939.5, 'first_edit_ms': 116183, 'skipped_kinds': {'steer': 3, 'intake': 1, 'research': 1, 'triage': 1}, 'units': ['T002', 'T008', 'T010', 'T013', 'T017', 'T020', 'T036', 'T037', 'T038', 'T041', 'T045', 'T046', 'T048']}
+  by_difficulty {"easy": {"n": 4, "first_edit_ms": {"median": 49432, "n": 3}, "elapsed_ms": {"median": 76794.5, "n": 4}, "calls": {"median": 9.0, "n": 4}}, "medium": {"n": 5, "first_edit_ms": {"median": 134634, "n": 5}, "elapsed_ms": {"median": 695731, "n": 5}, "calls": {"median": 80, "n": 5}}, "hard": {"n": 4, "first_edit_ms": {"median": 155202.5, "n": 4}, "elapsed_ms": {"median": 463599.0, "n": 4}, "calls": {"median": 52.0, "n": 4}}, "unlabelled": {"n": 3, "first_edit_ms": {"median": 114436, "n": 3}, "elapsed_ms": {"median": 429001, "n": 3}, "calls": {"median": 38, "n": 3}}}
+codex {'logs': 24, 'calls': 11.5, 'elapsed_ms': None, 'first_edit_ms': None, 'skipped_kinds': {'steer': 2}, 'units': ['T004', 'T006', 'T011', 'T012', 'T013', 'T018', 'T019', 'T021', 'T022', 'T023', 'T025', 'T026', 'T027', 'T028', 'T029', 'T034', 'T044', 'T049']}
+  by_difficulty {"easy": {"n": 5, "first_edit_ms": {"median": null, "n": 0}, "elapsed_ms": {"median": null, "n": 0}, "calls": {"median": 13, "n": 5}}, "medium": {"n": 8, "first_edit_ms": {"median": null, "n": 0}, "elapsed_ms": {"median": null, "n": 0}, "calls": {"median": 9.0, "n": 8}}, "hard": {"n": 3, "first_edit_ms": {"median": null, "n": 0}, "elapsed_ms": {"median": null, "n": 0}, "calls": {"median": 22, "n": 3}}, "unlabelled": {"n": 8, "first_edit_ms": {"median": null, "n": 0}, "elapsed_ms": {"median": null, "n": 0}, "calls": {"median": 13.0, "n": 8}}}
+{
+ "agy": {
+  "label": "A/A (no treatment ran)",
+  "n": 0,
+  "seed": {
+   "est": null,
+   "ratio": null,
+   "ci": null,
+   "p": null,
+   "relabellings": 0,
+   "exact": true,
+   "n_on": 0,
+   "n_off": 0,
+   "dropped": [],
+   "excludes_1": false
+  },
+  "map": {
+   "est": null,
+   "ratio": null,
+   "ci": null,
+   "p": null,
+   "relabellings": 0,
+   "exact": true,
+   "n_on": 0,
+   "n_off": 0,
+   "dropped": [],
+   "excludes_1": false
+  }
+ },
+ "claude": {
+  "label": "A/A (no treatment ran)",
+  "n": 12,
+  "seed": {
+   "est": -0.1985,
+   "ratio": 0.8199,
+   "ci": [
+    0.2421,
+    2.3666
+   ],
+   "p": 0.6667,
+   "relabellings": 24,
+   "exact": true,
+   "n_on": 5,
+   "n_off": 4,
+   "dropped": [
+    "easy"
+   ],
+   "excludes_1": false
+  },
+  "map": {
+   "est": 0.235,
+   "ratio": 1.2649,
+   "ci": [
+    0.3119,
+    6.0192
+   ],
+   "p": 0.625,
+   "relabellings": 24,
+   "exact": true,
+   "n_on": 5,
+   "n_off": 4,
+   "dropped": [
+    "hard"
+   ],
+   "excludes_1": false
+  }
+ },
+ "codex": {
+  "label": "A/A (no treatment ran)",
+  "n": 0,
+  "seed": {
+   "est": null,
+   "ratio": null,
+   "ci": null,
+   "p": null,
+   "relabellings": 0,
+   "exact": true,
+   "n_on": 0,
+   "n_off": 0,
+   "dropped": [],
+   "excludes_1": false
+  },
+  "map": {
+   "est": null,
+   "ratio": null,
+   "ci": null,
+   "p": null,
+   "relabellings": 0,
+   "exact": true,
+   "n_on": 0,
+   "n_off": 0,
+   "dropped": [],
+   "excludes_1": false
+  }
+ }
+}

@@ -1,0 +1,12 @@
+{
+ "id": "T017",
+ "title": "Landed work reaches the running hub and executors",
+ "body": "On this run (the run that develops Hamstercule itself), work that lands never reaches the live hub. T015 (dark mode toggle for the dashboard) is completed and on ham/main as e917534, but the website at the hub's address still shows the old page.\n\nWhy: the hub service `ham-hub@hamstercule` on pve1-cpu runs `python3 -m hamstercule hub serve` from its own tool clone `~/hamstercule`, which is on `main` (619f9b8) and has no T015. Landed work goes to `ham/main` in the project clone `~/ham-hub/hamstercule`. Nothing moves it from there into the tool clone, nothing restarts the hub, and the executors on the guests (/home/ham/hamstercule) stay on old code too. Today someone has to merge, pull and restart by hand.\n\nWanted: when a run's project is Hamstercule itself, a change that lands on ham/main reaches the running hub and the executors without anyone doing it by hand: the hub (and each executor) picks up the new code and restarts onto it at a safe moment, with no task, check or compute job lost. If a landed change cannot be picked up (it does not import, or the restart fails), the hub keeps running the old code and says so on the dashboard. The dashboard shows which commit the hub is running.\n\nDone when: a change that lands on ham/main shows up on the live website and in the executors' code without a manual pull or restart.\n",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "claude-laptop-3dcff640",
+ "posted": 1796129313,
+ "owner": "justanotherinternetguy@github",
+ "difficulty": "medium"
+}

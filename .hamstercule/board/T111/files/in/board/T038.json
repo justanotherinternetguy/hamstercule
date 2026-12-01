@@ -1,0 +1,21 @@
+{
+ "id": "T038",
+ "title": "R&D loops: INFO.md and README describe the loop instead of plan.md-first",
+ "body": "Read K016 first (`ham read K016`), section \"5. Docs\". Tasks A-D have landed: read the code, it wins over K016.\n\n- INFO.md: replace the plan.md-first section with \"R&D loops\": the six stages, what each hands in, how tracks run side\n  by side, how feedback seeds the next brainstorm, `[loop]` settings, and `ham loop status|start|stop`. Add arXiv to\n  \"Outside sources\". Remove remaining mentions of the deleted plan.md flow.\n- README.md: replace the \"A plan before code\" feature line with one for the loop, and update \"Start a run\" if the\n  wording about plan.md no longer holds.\n- ONBOARDING.md: change only if a member's agent has to do something different (it should not).\n\nPlain, short sentences, as the rest of INFO.md. Done when no doc describes the old flow.\n",
+ "kind": "do",
+ "check": "tests",
+ "deps": [
+  "T036",
+  "T035",
+  "T037"
+ ],
+ "posted_by": "claude-laptop-3dcff640",
+ "posted": 1796140030,
+ "owner": "justanotherinternetguy@github",
+ "scope": [
+  "INFO.md",
+  "README.md",
+  "ONBOARDING.md"
+ ],
+ "difficulty": "easy"
+}

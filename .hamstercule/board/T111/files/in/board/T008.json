@@ -1,0 +1,19 @@
+{
+ "id": "T008",
+ "title": "plan.md matches the project after the sandbox was removed",
+ "body": "Commit 56bd294 removed the bwrap sandbox (\"every agent is trusted\"), but plan.md still has it as a key decision, in M1's tasks, in the Compute & Verification Strategy, as open task M1.10 (a macOS sandbox) and in Done criteria 2 and 3. Update plan.md so it says what is true now, the way it already records other changes (\"as built: ...\" notes, struck or retired items with the commit that decided it), without rewriting history that is still true and without inventing new milestones. M1.10 is retired by 56bd294's decision; do not delete the record that M1 landed. Done when no open task or done criterion in plan.md asks for a sandbox, the status line names 56bd294, and `hamstercule.plan.validate(open('plan.md').read())` still returns [].",
+ "kind": "do",
+ "check": null,
+ "deps": [],
+ "posted_by": "claude-laptop-3dcff640",
+ "posted": 1796128150,
+ "owner": "justanotherinternetguy@github",
+ "scope": [
+  "plan.md"
+ ],
+ "difficulty": "easy",
+ "behaviours": [
+  "`grep -n -i 'bwrap\\|sandbox' plan.md` shows only lines that record its removal or its past",
+  "`python3 -c \"from hamstercule import plan; print(plan.validate(open('plan.md').read()))\"` prints []"
+ ]
+}
