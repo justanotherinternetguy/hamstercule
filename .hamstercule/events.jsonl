@@ -683,3 +683,4 @@
 {"t": 1796140309, "event": "agent_activity", "task": "T034.do", "node": "codex-laptop-7104f128", "calls": 1, "recent": ["shell: /bedrock/cross/bin/zsh -lc '/home/thinkies/NewGit/hamstercule-agents/codex/bin/ham compute r…"], "files": ["tests/test_board_more.py"]}
 {"t": 1796140309, "event": "agent_activity", "task": "T035.do", "node": "agy-laptop-d7271a4f", "calls": 2, "recent": ["edit_file", "run_command: /home/thinkies/NewGit/hamstercule-agents/agy/bin/ham compute run -- bash -c ' set -e e…"]}
 {"t": 1796140346, "event": "compute_job", "job": "J18f2e968dac8", "by": "codex-laptop-7104f128", "gpu": false, "heavy": false, "task": "T034.do"}
+{"t": 1796140358, "event": "compute_done", "job": "J18f2e968dac8", "executor": "pve2-cpu", "exit": 0}
