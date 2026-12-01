@@ -98,6 +98,16 @@ MAX_BODY = 1_000_000
 MAX_PUSH = 2 * 1024 ** 3        # one push of commits to the hub's repository, with team.max_push_mb at 0
 BUSY, BUSY_LOCK = {}, threading.Lock()      # {id(hub): {member: requests being answered}}
 LOOPBACK = ("127.0.0.1", "::1", "localhost")
+FINISHED_SHOWN = 10         # finished board tasks the status page lists in full; older ones fold away under them
+
+
+def board_split(items, keep=FINISHED_SHOWN) -> tuple:
+    """The board's rows as the status page shows them: every task still in play and the `keep` that finished last,
+    in board order; then the older finished ones, newest first, which the page folds away so it stays short."""
+    done = sorted((r for r in items if r.get("state") in board.SETTLED),
+                  key=lambda r: (r.get("ended") or 0, r["id"]), reverse=True)
+    old = {r["id"] for r in done[keep:]}
+    return [r for r in items if r["id"] not in old], done[keep:]
 
 
 class TooBig(HamError):
@@ -238,6 +248,9 @@ def status_html(hub) -> str:
     champ = s["champion"] or {}
     members = [{"name": n, **m, "roles": ", ".join(m["roles"])} for n, m in s["members"].items()]
     rounds_on = s["status"] != "off"
+    shown, older = board_split(s["board"])
+    board_head = head(["task", "kind", "state", "title", "held by", "done by", "attempt", "notes"])
+    board_cols = ["id", "kind", "state", "title", "holder", "by", "attempt", "flags"]
     title = f"{esc(s['name'])}: round {s['round']}" if rounds_on else esc(s["name"])
     summary = (
         [f"<p><b>{esc(s['status'])}</b>, round {s['round']} of {s['budget']['rounds']}, phase {esc(s['phase'])}, "
@@ -274,8 +287,9 @@ def status_html(hub) -> str:
                                                    "jobs", "code"]),
            rows(s["cluster"], ["executor", "host", "online", "gpus", "load", "free_ram_gb", "jobs", "code"]), "</table>"]
           if s["cluster"] else []),
-        "<h2>Board</h2><table>", head(["task", "kind", "state", "title", "held by", "done by", "attempt", "notes"]),
-        rows(s["board"], ["id", "kind", "state", "title", "holder", "by", "attempt", "flags"]), "</table>",
+        "<h2>Board</h2><table>", board_head, rows(shown, board_cols), "</table>",
+        *([f"<details><summary class=dim>{len(older)} older finished task{'s' * (len(older) != 1)}</summary><table>",
+           board_head, rows(older, board_cols), "</table></details>"] if older else []),
         "<h2>Round tasks in this phase</h2><table>", head(["task", "role", "state", "node", "minutes left"]),
         rows(s["tasks"], ["id", "role", "state", "node", "minutes_left"]), "</table>",
         "<h2>Members</h2><table>",

@@ -2229,6 +2229,7 @@ def rows(ws, st) -> list:
         clash = sorted({o for k in st.get("clashes", {}) if item_id in k.split("|") for o in k.split("|")} - {item_id})
         out.append({"id": item_id, "kind": d.get("kind"), "title": d.get("title"), "state": state,
                     "attempt": item["attempt"], "by": item.get("by"), "holder": holder, "posted_by": d.get("posted_by"),
+                    "ended": (item.get("done") or d.get("posted")) if item["state"] in SETTLED else None,
                     "owner": d.get("owner"), "behaviours": d.get("behaviours", []),
                     "check": (item.get("check") or {}).get("ok") if item.get("check") else None,
                     "why": item.get("why", [])[:2], "difficulty": d.get("difficulty"), "hot": bool(item.get("hot")),
