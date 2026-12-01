@@ -1,0 +1,30 @@
+{
+ "id": "K013",
+ "kind": "lesson",
+ "title": "A board task's prompt carries only what applies to that task: failed its check `tests`",
+ "summary": "The check `tests` failed (exit 1) on the change merged onto the integration branch.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T020.do"
+ ],
+ "by": "hub",
+ "owner": "hub",
+ "t": 1796138651,
+ "status": "open",
+ "chars": 130,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "hub",
+  "owner": "hub",
+  "hub": true,
+  "task": "T020.do",
+  "commit": "80cc7f697ed844ce4aa319d4fd47dbe1099f0234"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

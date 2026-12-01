@@ -515,3 +515,18 @@
 {"t": 1796138651, "event": "compute_job", "job": "J79b16ba2686b", "by": "hub", "gpu": false, "heavy": true, "task": null}
 {"t": 1796138701, "event": "compute_done", "job": "J79b16ba2686b", "executor": "pve2-cpu", "exit": 1}
 {"t": 1796138701, "event": "compute_job", "job": "J236d90ac7dbe", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796138748, "event": "compute_done", "job": "J236d90ac7dbe", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796138749, "event": "checked", "task": "T020", "name": "tests", "ok": false, "seconds": 50.0}
+{"t": 1796138749, "event": "task_sent_back", "task": "T020", "why": ["the check `tests` failed on your change merged onto the integration branch (exit 1): ect).\\n\\n## Must / Must not\\n\\n`checked`: the hub checks it in code at hand-in.\\n\\nMust not:\\n- Push, merge or publish anything: the hub hands the work in and publishes it. (the hub)\\n- Change the protected files (check.py) or the harness\\'s own files. (config.toml `eval.protected`; checked)\\n\\n## Output files\\n\\n- `.hamstercule/board/T001/plan.json`\\n\\nBefore you stop, read `ham notes T001.do` (notes since you started), then run `ham check T001.do` until\\nit prints OK.\\n' ---------------------------------------------------------------------- Ran 1 test in 1.107s FAILED (failures=1) FAILED (1)"]}
+{"t": 1796138749, "event": "lesson", "id": "K013", "what": "lesson", "title": "A board task's prompt carries only what applies to that task: failed its check `tests`", "summary": "The check `tests` failed (exit 1) on the change merged onto the integration branch.", "node": "hub"}
+{"t": 1796138749, "event": "checked", "task": "T017", "name": "tests", "ok": true, "seconds": 48.0, "batch": ["T017"]}
+{"t": 1796138749, "event": "task_completed", "task": "T017", "by": "claude-laptop-3dcff640", "commit": "80cc7f697ed844ce4aa319d4fd47dbe1099f0234"}
+{"t": 1796138749, "event": "task_sent_back", "task": "T013", "why": ["it no longer merges onto the integration branch, which moved while you worked: conflicts in hamstercule/compute.py, hamstercule/executor.py"]}
+{"t": 1796138749, "event": "task_sent_back", "task": "T026", "why": ["it no longer merges onto the integration branch, which moved while you worked: conflicts in hamstercule/httpd.py"]}
+{"t": 1796138749, "event": "task_completed", "task": "T027", "by": "codex-laptop-7104f128", "commit": "08b194d65309fda428c49341ddc7f97b396d0cee"}
+{"t": 1796138749, "event": "task_open", "task": "T013.do", "cap": "build"}
+{"t": 1796138749, "event": "task_open", "task": "T020.do", "cap": "build"}
+{"t": 1796138749, "event": "task_open", "task": "T026.do", "cap": "build"}
+{"t": 1796138749, "event": "leased", "task": "T013.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796138749, "event": "leased", "task": "T020.do", "node": "agy-laptop-d7271a4f"}
+{"t": 1796138749, "event": "leased", "task": "T026.do", "node": "codex-laptop-7104f128"}
