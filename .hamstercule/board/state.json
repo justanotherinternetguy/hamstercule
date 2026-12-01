@@ -287,23 +287,26 @@
    "done": 1796129744
   },
   "T020": {
-   "state": "open",
+   "state": "checking",
    "attempt": 2,
-   "why": [
-    "the check `tests` failed on your change merged onto the integration branch (exit 1): ect).\\n\\n## Must / Must not\\n\\n`checked`: the hub checks it in code at hand-in.\\n\\nMust not:\\n- Push, merge or publish anything: the hub hands the work in and publishes it. (the hub)\\n- Change the protected files (check.py) or the harness\\'s own files. (config.toml `eval.protected`; checked)\\n\\n## Output files\\n\\n- `.hamstercule/board/T001/plan.json`\\n\\nBefore you stop, read `ham notes T001.do` (notes since you started), then run `ham check T001.do` until\\nit prints OK.\\n' ---------------------------------------------------------------------- Ran 1 test in 1.107s FAILED (failures=1) FAILED (1)"
-   ],
+   "why": [],
    "reviews": [],
    "approved": "294940b4f000dc47",
-   "sub": "0ed59f62968af0b22794d930fa71c238b761de45",
-   "base": "845da660a4b3219a5ea3030643733f4ce774ec04",
-   "by": "claude-laptop-3dcff640",
+   "sub": "90007ff6745a69965b6492c4e23fee045508b6ec",
+   "base": "08b194d65309fda428c49341ddc7f97b396d0cee",
+   "by": "agy-laptop-d7271a4f",
    "check": {
     "ok": false,
     "name": "tests",
     "unchecked": null,
     "exit": 1
    },
-   "bounces": 1
+   "bounces": 1,
+   "briefed": [
+    "K010",
+    "K013",
+    "K012"
+   ]
   },
   "T021": {
    "state": "completed",
@@ -495,17 +498,17 @@
  "blocked": "",
  "tasks": {
   "T020.do": {
-   "state": "leased",
+   "state": "done",
    "attempt": 2,
    "try": 1,
    "for": 2,
    "item": "T020",
    "node": "agy-laptop-d7271a4f",
    "lease": "ed865b55",
-   "until": 1796144149,
+   "until": 0,
    "expiries": 0,
    "base": "08b194d65309fda428c49341ddc7f97b396d0cee",
-   "sub": null,
+   "sub": "90007ff6745a69965b6492c4e23fee045508b6ec",
    "opened": 1796138749,
    "errors": [
     "the check `tests` failed on your change merged onto the integration branch (exit 1): ect).\\n\\n## Must / Must not\\n\\n`checked`: the hub checks it in code at hand-in.\\n\\nMust not:\\n- Push, merge or publish anything: the hub hands the work in and publishes it. (the hub)\\n- Change the protected files (check.py) or the harness\\'s own files. (config.toml `eval.protected`; checked)\\n\\n## Output files\\n\\n- `.hamstercule/board/T001/plan.json`\\n\\nBefore you stop, read `ham notes T001.do` (notes since you started), then run `ham check T001.do` until\\nit prints OK.\\n' ---------------------------------------------------------------------- Ran 1 test in 1.107s FAILED (failures=1) FAILED (1)"
@@ -528,7 +531,8 @@
     "K013",
     "K012"
    ],
-   "self_check": false
+   "self_check": false,
+   "expired_in_a_row": 0
   }
  },
  "intaken": 1796127687
