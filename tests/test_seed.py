@@ -619,6 +619,96 @@ class EvidencePack(unittest.TestCase):
                 cli(*argv)
             self.assertNotEqual(0, cm.exception.code, argv)
 
+    def _simtask_repo(self):
+        """rep.py: export_report, eight word-matched fillers, the short zz_fill (one word in common with the task
+        text) and Box.put. T001 and T003 (the same text) change zz_fill, export_report, f_delta and f_hotel;
+        T002 changes LIMIT and Box.put; T004, today's task, is like T001 and T003."""
+        fillers = ["f_alpha", "f_bravo", "f_charlie", "f_delta", "f_echo", "f_golf", "f_hotel", "f_india"]
+        src = ('"""Reports: export them."""\nLIMIT = 3\n\n\n'
+               'def export_report(rows):\n    """Export the report rows as cells."""\n    return [str(r) for r in rows]\n'
+               + "".join(f'\n\ndef {n}(rows):\n    """Report export cells wider pads, {n}."""\n    return rows\n'
+                         for n in fillers)
+               + '\n\nclass Box:\n    """A box."""\n\n    def put(self, x):\n        y = x + 1\n        return y\n'
+               '\n\ndef zz_fill(s):\n    """Fill one report value."""\n    return s.ljust(8)\n')
+        repo, bd = self.root / "sp", self.root / "sb"
+        repo.mkdir()
+        bd.mkdir()
+        git(repo, "init", "-q", "-b", "main")
+        commit(repo, "start", {"rep.py": src})
+        same = ("report export pads cells", "The report export should pad cells, see `export_report`.")
+        steps = (("T001", *same, (("ljust(8)", "ljust(10)"), ("str(r)", "repr(r)"))),
+                 ("T002", "box limit", "Raise the box limit, frobnicate gizmo.", (("LIMIT = 3", "LIMIT = 4"),
+                                                                                  ("x + 1", "x + 2"))),
+                 ("T003", *same, (("pads, f_delta.", "pads, f_delta!"), ("pads, f_hotel.", "pads, f_hotel!"))),
+                 ("T004", "report export pads cells wider", "Make `export_report` and the report export pad cells "
+                  "wider.", (("ljust(10)", "ljust(12)"),)))
+        shas = {}
+        for tid, title, body, subs in steps:
+            cur = (repo / "rep.py").read_text()
+            for old, new in subs:
+                self.assertIn(old, cur)
+                cur = cur.replace(old, new)
+            shas[tid] = commit(repo, f"{tid}: {title}", {"rep.py": cur})
+            (bd / f"{tid}.json").write_text(json.dumps({"title": title, "body": body}))
+        return repo, bd, shas
+
+    def test_changed_syms_maps_each_changed_line_to_its_innermost_def(self):
+        repo, _, shas = self._simtask_repo()
+        parent = git(repo, "rev-parse", shas["T002"] + "^")
+        files = seed.index(repo, parent)
+        self.assertEqual([("rep.py", "<module>"), ("rep.py", "Box.put")],
+                         seed._changed_syms(repo, parent, shas["T002"], files))
+        p1 = git(repo, "rev-parse", shas["T001"] + "^")
+        self.assertEqual([("rep.py", "export_report"), ("rep.py", "zz_fill")],
+                         seed._changed_syms(repo, p1, shas["T001"], seed.index(repo, p1)))
+        self.assertIs(seed._CHANGED[(str(repo), shas["T002"])], seed._changed_syms(repo, parent, shas["T002"], {}))
+
+    def test_simtask_moves_what_similar_tasks_changed_up_after_the_named_symbols(self):
+        repo, bd, shas = self._simtask_repo()
+        tasks = seed.landed_tasks(repo, bd)
+        t = tasks[-1]
+        files = seed.index(repo, t["parent"])
+        sd = seed.rank(t["title"], t["body"], files, tasks[:-1])
+        chosen = [f["path"] for f in sd["files"]]
+        texts = seed._read_texts(repo, t["parent"], chosen)
+        named = seed._named_first(f"{t['title']}\n{t['title']}\n{t['body']}", chosen, files)
+        self.assertEqual([["rep.py", "export_report"]], [x[:2] for x in named])
+        ctx = {"repo": repo, "task": t, "earlier": tasks[:-1], "seed": sd, "files": files, "texts": texts,
+               "named": named}
+        base, order = sd["order"], seed.SELECTORS["simtask"](ctx)
+        self.assertEqual(named, order[:len(named)])
+        keys = [tuple(x[:2]) for x in order]
+        self.assertEqual(len(keys), len(set(keys)))
+        self.assertEqual({tuple(x[:2]) for x in base}, set(keys))
+        at = {k: i for i, k in enumerate(keys)}
+        low = [tuple(x[:2]) for x in base].index(("rep.py", "zz_fill"))
+        self.assertGreater(low, len(named) + 4)                 # today's order ranks it low
+        self.assertLess(at[("rep.py", "zz_fill")], low)
+        self.assertEqual({("rep.py", "f_delta"), ("rep.py", "f_hotel"), ("rep.py", "zz_fill")},
+                         set(keys[len(named):len(named) + 3]))
+        self.assertEqual(base, seed._sel_simtask({**ctx, "earlier": tasks[1:2]}))     # no similar task: today's
+
+        res = seed.replay(repo, bd, pack_budget=6000, select="simtask")
+        self.assertEqual(seed.replay(repo, bd, pack_budget=6000)["pack"],
+                         {k: v for k, v in res["pack"].items() if k not in ("select", "cand", "paired")})
+        self.assertLessEqual(res["pack"]["cand"]["all"]["max_pack_bytes"], 6000)
+        row = res["tasks"][-1]["pack"]
+        self.assertLessEqual(row["cand"]["bytes"], 6000)
+        self.assertEqual("rep.py:export_report", row["cand"]["top"][0])
+
+        outs = []
+        for hs in ("1", "2"):
+            out = self.root / f"simtask{hs}.json"
+            p = subprocess.run([sys.executable, "-m", "hamstercule.seed", "replay", "--repo", str(repo), "--board",
+                                str(bd), "--select", "simtask", "--pack", "6000", "--out", str(out)],
+                               cwd=HERE.parent, capture_output=True, text=True, env={**os.environ, "PYTHONHASHSEED": hs})
+            self.assertEqual(0, p.returncode, p.stderr)
+            outs.append((p.stdout, out.read_text()))
+        self.assertEqual(outs[0], outs[1])
+        printed = json.loads(outs[0][0])
+        self.assertEqual("simtask", printed["pack"]["select"])
+        self.assertEqual(res["pack"], printed["pack"])
+
 
 if __name__ == "__main__":
     unittest.main()

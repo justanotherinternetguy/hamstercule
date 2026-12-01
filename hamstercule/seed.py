@@ -883,10 +883,79 @@ def _sel_bm25(ctx):
     return list(ctx["seed"]["order"])
 
 
+_CHANGED: dict = {}     # (repo, sha) -> _changed_syms of that commit
+
+
+def _changed_syms(repo, parent, sha, files) -> list:
+    """Sorted (path, q) of the innermost real symbols at `parent` that hold an old-side line of a hunk of the commit
+    (at most 400 lines a hunk; an insertion counts the lines either side of it); a line outside every symbol gives
+    (path, "<module>"). `files` is the index at `parent`."""
+    key = (str(repo), sha)
+    if key in _CHANGED:
+        return _CHANGED[key]
+    out = set()
+    for p, hs in _hunks(repo, parent, sha).items():
+        if p not in files:
+            continue
+        spans = [(s["end"] - s["line"], s["line"], s["end"], s["q"]) for s in files[p] if not s["q"].startswith("<")]
+        for a, n in hs:
+            for x in (range(a, a + n) if n else (a, a + 1))[:400]:
+                best = min((sp for sp in spans if sp[1] <= x <= sp[2]), default=None)
+                out.add((p, best[3] if best else "<module>"))
+    _CHANGED[key] = res = sorted(out)
+    return res
+
+
+def _sel_simtask(ctx):
+    """The functions the most similar earlier tasks changed (rank()'s history list, at function level), fused by RRF
+    with today's order after the named symbols. T126 measured it on development tasks: 142 vs 130 of 985 hunks at
+    4500 B. Ties go by (path, line), so the order does not depend on hash seed."""
+    order, named, earlier, t = ctx["seed"]["order"], ctx["named"], ctx["earlier"], ctx["task"]
+    files, texts, repo = ctx["files"], ctx["texts"], ctx["repo"]
+    score = defaultdict(float)
+    if earlier:
+        q = words(f"{t['title']}\n{t['title']}\n{t['body']}")
+        hs = BM25([words(f"{e['title']} {e['title']} {e.get('body') or ''}") for e in earlier]).scores(q)
+        hs = [round(h, 9) for h in hs]      # BM25 sums its terms in set order: the last bits follow the hash seed
+        for i in sorted(range(len(earlier)), key=lambda i: -hs[i])[:5]:
+            if hs[i] <= 0:
+                continue
+            e = earlier[i]
+            ch = _CHANGED.get((str(repo), e["sha"]))
+            if ch is None:
+                ch = _changed_syms(repo, e["parent"], e["sha"], index(repo, e["parent"]))
+            for k in ch:
+                score[k] += hs[i]
+    chosen = {f["path"] for f in ctx["seed"]["files"]}
+    split, cands = {}, []
+    for (p, qq), v in score.items():
+        if p not in chosen:
+            continue
+        s = next((s for s in files.get(p) or [] if s["q"] == qq), None)
+        if s is None:
+            continue
+        if p not in split:
+            split[p] = _lines(texts.get(p) or "")
+        if _is_func(split[p], s["line"]) and s["end"] - s["line"] + 1 <= PACK_CAP_LINES:
+            cands.append((-v, p, s["line"], [p, qq, s["line"], s["end"]]))
+    if not cands:
+        return list(order)
+    cands = [x[-1] for x in sorted(cands, key=lambda x: x[:3])]
+    fused, first = defaultdict(float), {}
+    for lst in (order[len(named):], cands):
+        for r, x in enumerate(lst):
+            k = (x[0], x[1])
+            fused[k] += 1 / (K + r + 1)
+            first.setdefault(k, list(x))
+    have = {(x[0], x[1]) for x in named}
+    rest = sorted((k for k in fused if k not in have), key=lambda k: (-fused[k], k[0], first[k][2]))
+    return [list(x) for x in named] + [first[k] for k in rest]
+
+
 # replay --select NAME: fn(ctx) -> [[path, q, line, end], ...], which starts with exactly ctx["named"]. ctx holds
 # "repo", "task", "earlier" (the landed tasks before it), "seed" (rank()'s result), "files" (the index at the task's
 # parent), "texts" ({path: text} of the seed's chosen files there) and "named" (_named_first's prefix).
-SELECTORS = {"bm25": _sel_bm25}
+SELECTORS = {"bm25": _sel_bm25, "simtask": _sel_simtask}
 
 
 def _after(repo, sha):
