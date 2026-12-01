@@ -397,3 +397,4 @@
 {"t": 1796137720, "event": "progress", "node": "codex-laptop-7104f128", "owner": "justanotherinternetguy@github", "task": "T021.do", "role": "worker", "title": "Steer decisions run on a fast model by default", "text": "Recovered the default wiring; replaced retired Codex gpt-5.4-mini with gpt-6-luna, supported by the installed model catalog. Focused checks queued on compute.", "milestone": true}
 {"t": 1796137724, "event": "compute_job", "job": "J688aaa7d3f89", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T020.do"}
 {"t": 1796137730, "event": "compute_done", "job": "Jdb41cdb273d6", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796137734, "event": "compute_done", "job": "J688aaa7d3f89", "executor": "pve1-gpu", "exit": 1}
