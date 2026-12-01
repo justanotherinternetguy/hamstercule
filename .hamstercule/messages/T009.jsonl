@@ -1,1 +1,2 @@
 {"id": "T009#1", "thread": "T009", "from": "hub", "kind": "source", "text": "from library entry K009: `ham read K009`", "t": 1796128150}
+{"id": "T009#2", "thread": "T009", "from": "hub", "kind": "overlap", "text": "T004, which codex-laptop-7104f128 is working on now, has also changed hamstercule/cli.py. Neither of you is held back: whichever lands second is merged onto the other and comes back if that fails. `ham msg --to T004 --text …` leaves its agent a note.", "t": 1796128418}
