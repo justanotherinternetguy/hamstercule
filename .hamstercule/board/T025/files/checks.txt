@@ -1,0 +1,7 @@
+Command: ham compute run --heavy -- python3 tests/run.py test_agents.WorkerCopies test_agents.Programs test_prompts -j 4
+J7e78edfe02e2: queued, next to start
+J7e78edfe02e2: placed on pve1-gpu
+.
+..............
+15 tests in 3s on 4 workers; slowest: test_codex_and_agy_workers_get_a_copy_with_their_m 2s, test_two_provers_on_two_machines_are_told_the_same 2s, test_a_node_out_of_usage_hands_its_task_back_and_t 2s, test_two_board_tasks_are_told_the_same_first 1s, test_worker_exit_cleans_up_its_unfinished_copy 1s
+OK
