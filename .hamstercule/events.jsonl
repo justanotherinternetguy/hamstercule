@@ -5,3 +5,4 @@
 {"t": 1796127708, "event": "task_posted", "task": "T002", "by": "human", "approved": true}
 {"t": 1796127709, "event": "task_open", "task": "T002.do", "cap": "build"}
 {"t": 1796127763, "event": "mirror_refused", "mirror": "github", "error": "git push -q --atomic failed: To https://github.com/rodentresearch/hamstercule.git\n * [new branch]      ham/champion -> ham/champion\n * [new branch]      ham/main -> ham/main\n ! [remote rejected] ham/state -> ham/state (cannot lock ref 'refs/heads/ham/state': reference already exists)\nerror: failed to push some refs to 'https://github.com/rodentresearch/hamstercule.git'"}
+{"t": 1796127767, "event": "mirror_recovered", "mirror": "github", "error": ""}
