@@ -1,0 +1,31 @@
+{
+ "id": "K148",
+ "kind": "lesson",
+ "title": "ham metrics masks interim A/B blocks in compute(), not in agents()",
+ "summary": "Read unmasked A/B effects from metrics.agents(); compute() and ham metrics (text and --json) show the AMEND 74bdf4b7a253 mask for interim and pooled blocks.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T135.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796166900,
+ "status": "open",
+ "chars": 350,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T135.do",
+  "commit": "b7640a622ca4d239696928ca26ec44cd70c1e299"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

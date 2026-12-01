@@ -1,0 +1,20 @@
+{
+ "id": "T136.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T136/report.md"
+ },
+ "ctx": {
+  "item": "T136",
+  "part": "do",
+  "kind": "do",
+  "title": "The A/B window ends when the loop-4 ab-final test task opens, and every block is then final",
+  "difficulty": "medium",
+  "loop": {
+   "n": 4,
+   "track": "ab-final",
+   "stage": "build"
+  }
+ }
+}

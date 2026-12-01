@@ -2781,3 +2781,10 @@
 {"t": 1796167000, "event": "task_open", "task": "T132.do", "cap": "build", "arms": {"seed": true, "map": true}}
 {"t": 1796167000, "event": "leased", "task": "T131.do", "node": "claude-laptop-3dcff640"}
 {"t": 1796167001, "event": "compute_job", "job": "Jaeb06e2b05df", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796167050, "event": "compute_done", "job": "Jaeb06e2b05df", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796167051, "event": "checked", "task": "T135", "name": "tests", "ok": true, "seconds": 50.2}
+{"t": 1796167051, "event": "task_completed", "task": "T135", "by": "claude-laptop-3dcff640", "commit": "b7640a622ca4d239696928ca26ec44cd70c1e299"}
+{"t": 1796167051, "event": "seed_scored", "task": "T135", "files": ["hamstercule/metrics.py", "tests/test_metrics.py", "hamstercule/hub.py", "tests/run.py", "hamstercule/board.py"], "changed": ["hamstercule/metrics.py", "tests/test_metrics.py"], "recall5": 1.0, "hit": true, "off": true}
+{"t": 1796167051, "event": "lesson", "id": "K148", "what": "lesson", "title": "ham metrics masks interim A/B blocks in compute(), not in agents()", "summary": "Read unmasked A/B effects from metrics.agents(); compute() and ham metrics (text and --json) show the AMEND 74bdf4b7a253 mask for interim and pooled blocks.", "node": "claude-laptop-3dcff640"}
+{"t": 1796167051, "event": "task_open", "task": "T136.do", "cap": "build", "arms": {"seed": true, "map": true}}
+{"t": 1796167051, "event": "leased", "task": "T136.do", "node": "claude-laptop-3dcff640"}
