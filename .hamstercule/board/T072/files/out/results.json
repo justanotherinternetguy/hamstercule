@@ -1,0 +1,3086 @@
+{
+  "trusted_headroom": {
+    "trusted_chars": 1923,
+    "budget": 12000,
+    "map_budget": 6000,
+    "room_left": 10075,
+    "effective_map_budget": 6000
+  },
+  "codemap_sym_diag": {
+    "hamstercule/hub.py": {
+      "v1_top8": [
+        [
+          419,
+          "method",
+          "Hub.cfg",
+          0.02196
+        ],
+        [
+          772,
+          "method",
+          "Hub.seen",
+          0.014
+        ],
+        [
+          142,
+          "method",
+          "Events.tail",
+          0.00936
+        ],
+        [
+          1569,
+          "method",
+          "Hub.base",
+          0.00529
+        ],
+        [
+          413,
+          "method",
+          "Hub.team",
+          0.00517
+        ],
+        [
+          805,
+          "method",
+          "Hub.owner",
+          0.004
+        ],
+        [
+          1002,
+          "method",
+          "Hub.notes",
+          0.00366
+        ],
+        [
+          327,
+          "method",
+          "Turn.status",
+          0.00363
+        ]
+      ],
+      "v2_top8": [
+        [
+          238,
+          "def",
+          "log_line",
+          0.00335
+        ],
+        [
+          230,
+          "def",
+          "private_dir",
+          0.00217
+        ],
+        [
+          2328,
+          "def",
+          "mirror_free",
+          0.00048
+        ],
+        [
+          117,
+          "class",
+          "Events",
+          0.00043
+        ],
+        [
+          98,
+          "def",
+          "activity",
+          0.00042
+        ],
+        [
+          688,
+          "method",
+          "Hub.login_of",
+          0.00036
+        ],
+        [
+          761,
+          "method",
+          "Hub.token_member",
+          0.0003
+        ],
+        [
+          75,
+          "def",
+          "measure",
+          0.00025
+        ]
+      ],
+      "v2_selected": [
+        [
+          117,
+          "class Events"
+        ],
+        [
+          342,
+          "class Hub"
+        ],
+        [
+          309,
+          "class Turn"
+        ],
+        [
+          238,
+          "log_line"
+        ],
+        [
+          230,
+          "private_dir"
+        ],
+        [
+          2328,
+          "mirror_free"
+        ],
+        [
+          98,
+          "activity"
+        ],
+        [
+          688,
+          "Hub.login_of"
+        ]
+      ]
+    },
+    "hamstercule/node.py": {
+      "v1_top8": [
+        [
+          836,
+          "method",
+          "Node.unlink",
+          0.01349
+        ],
+        [
+          1269,
+          "method",
+          "Node.notes",
+          0.00359
+        ],
+        [
+          1159,
+          "method",
+          "Node.beat",
+          0.00203
+        ],
+        [
+          1515,
+          "def",
+          "gone",
+          0.00186
+        ],
+        [
+          1044,
+          "method",
+          "Node.refused",
+          0.00139
+        ],
+        [
+          779,
+          "method",
+          "Node.stage",
+          0.00109
+        ],
+        [
+          1471,
+          "method",
+          "Node.post",
+          0.00093
+        ],
+        [
+          1605,
+          "def",
+          "login",
+          0.00091
+        ]
+      ],
+      "v2_top8": [
+        [
+          1515,
+          "def",
+          "gone",
+          0.0035
+        ],
+        [
+          1605,
+          "def",
+          "login",
+          0.00071
+        ],
+        [
+          131,
+          "def",
+          "exclude_locally",
+          0.00052
+        ],
+        [
+          37,
+          "def",
+          "find_node",
+          0.0004
+        ],
+        [
+          81,
+          "class",
+          "Refused",
+          0.00025
+        ],
+        [
+          116,
+          "def",
+          "write_plain",
+          0.00011
+        ],
+        [
+          1591,
+          "def",
+          "code_url",
+          0.00011
+        ],
+        [
+          1595,
+          "def",
+          "clone",
+          0.0001
+        ]
+      ],
+      "v2_selected": [
+        [
+          181,
+          "class Node"
+        ],
+        [
+          53,
+          "class Pool"
+        ],
+        [
+          81,
+          "class Refused"
+        ],
+        [
+          85,
+          "class Unauthorized"
+        ],
+        [
+          1481,
+          "class Steer"
+        ],
+        [
+          1515,
+          "gone"
+        ],
+        [
+          1605,
+          "login"
+        ],
+        [
+          131,
+          "exclude_locally"
+        ]
+      ]
+    },
+    "hamstercule/cli.py": {
+      "v1_top8": [
+        [
+          2118,
+          "def",
+          "main",
+          0.00564
+        ],
+        [
+          81,
+          "def",
+          "locked",
+          0.00029
+        ],
+        [
+          45,
+          "def",
+          "mcp_lines",
+          0.0
+        ],
+        [
+          89,
+          "def",
+          "cmd_init",
+          0.0
+        ],
+        [
+          108,
+          "def",
+          "cmd_compute",
+          0.0
+        ],
+        [
+          160,
+          "def",
+          "cmd_cluster",
+          0.0
+        ],
+        [
+          190,
+          "def",
+          "cmd_executor",
+          0.0
+        ],
+        [
+          212,
+          "def",
+          "cmd_launch",
+          0.0
+        ]
+      ],
+      "v2_top8": [
+        [
+          2118,
+          "def",
+          "main",
+          0.00668
+        ],
+        [
+          81,
+          "def",
+          "locked",
+          0.00029
+        ],
+        [
+          45,
+          "def",
+          "mcp_lines",
+          0.0
+        ],
+        [
+          89,
+          "def",
+          "cmd_init",
+          0.0
+        ],
+        [
+          108,
+          "def",
+          "cmd_compute",
+          0.0
+        ],
+        [
+          160,
+          "def",
+          "cmd_cluster",
+          0.0
+        ],
+        [
+          190,
+          "def",
+          "cmd_executor",
+          0.0
+        ],
+        [
+          212,
+          "def",
+          "cmd_launch",
+          0.0
+        ]
+      ],
+      "v2_selected": [
+        [
+          2118,
+          "main"
+        ],
+        [
+          89,
+          "cmd_init"
+        ],
+        [
+          108,
+          "cmd_compute"
+        ],
+        [
+          160,
+          "cmd_cluster"
+        ],
+        [
+          190,
+          "cmd_executor"
+        ],
+        [
+          212,
+          "cmd_launch"
+        ],
+        [
+          225,
+          "cmd_adopt"
+        ],
+        [
+          260,
+          "cmd_loop"
+        ]
+      ]
+    },
+    "hamstercule/ws.py": {
+      "v1_top8": [
+        [
+          71,
+          "class",
+          "HamError",
+          0.10043
+        ],
+        [
+          255,
+          "method",
+          "Workspace.p",
+          0.02284
+        ],
+        [
+          315,
+          "method",
+          "Workspace.read_json",
+          0.01983
+        ],
+        [
+          373,
+          "method",
+          "Workspace.write_text",
+          0.01769
+        ],
+        [
+          340,
+          "method",
+          "Workspace.write_json",
+          0.01524
+        ],
+        [
+          248,
+          "class",
+          "Workspace",
+          0.00919
+        ],
+        [
+          279,
+          "method",
+          "Workspace.team",
+          0.00623
+        ],
+        [
+          258,
+          "method",
+          "Workspace.rel",
+          0.00542
+        ]
+      ],
+      "v2_top8": [
+        [
+          71,
+          "class",
+          "HamError",
+          0.12891
+        ],
+        [
+          248,
+          "class",
+          "Workspace",
+          0.01072
+        ],
+        [
+          340,
+          "method",
+          "Workspace.write_json",
+          0.01028
+        ],
+        [
+          373,
+          "method",
+          "Workspace.write_text",
+          0.0102
+        ],
+        [
+          315,
+          "method",
+          "Workspace.read_json",
+          0.00798
+        ],
+        [
+          100,
+          "def",
+          "write_private",
+          0.00626
+        ],
+        [
+          179,
+          "def",
+          "norm_pattern",
+          0.0022
+        ],
+        [
+          455,
+          "method",
+          "Workspace.event",
+          0.00214
+        ]
+      ],
+      "v2_selected": [
+        [
+          71,
+          "class HamError"
+        ],
+        [
+          248,
+          "class Workspace"
+        ],
+        [
+          340,
+          "Workspace.write_json"
+        ],
+        [
+          373,
+          "Workspace.write_text"
+        ],
+        [
+          315,
+          "Workspace.read_json"
+        ],
+        [
+          100,
+          "write_private"
+        ],
+        [
+          179,
+          "norm_pattern"
+        ],
+        [
+          455,
+          "Workspace.event"
+        ]
+      ]
+    }
+  },
+  "codemap_sweep": {
+    "baseline": {
+      "2000": {
+        "chars": 1990,
+        "lines": 61,
+        "modules": 35,
+        "mods_with_doc": 0,
+        "mods_with_syms": 21,
+        "symbols": 21,
+        "sym_chars": 295,
+        "sym_share": 0.148,
+        "doc_chars": 0,
+        "has_plan_md": false,
+        "has_info_md": false,
+        "has_class_Hub": false,
+        "has_class_Node": false,
+        "has_class_Workspace": false,
+        "has_cmd_in_cli": false,
+        "cli_rank": 4,
+        "httpd_rank": 6,
+        "core_syms": {
+          "hamstercule/hub.py": "Hub.cfg:419",
+          "hamstercule/ws.py": "class HamError:71",
+          "hamstercule/board.py": "tail:1788",
+          "hamstercule/cli.py": "main:2118",
+          "hamstercule/node.py": "Node.unlink:836",
+          "hamstercule/httpd.py": "section:352"
+        },
+        "meta": {
+          "doc_tier": "orig"
+        }
+      },
+      "3000": {
+        "chars": 2994,
+        "lines": 79,
+        "modules": 35,
+        "mods_with_doc": 0,
+        "mods_with_syms": 33,
+        "symbols": 43,
+        "sym_chars": 588,
+        "sym_share": 0.196,
+        "doc_chars": 0,
+        "has_plan_md": true,
+        "has_info_md": true,
+        "has_class_Hub": false,
+        "has_class_Node": false,
+        "has_class_Workspace": false,
+        "has_cmd_in_cli": false,
+        "cli_rank": 4,
+        "httpd_rank": 6,
+        "core_syms": {
+          "hamstercule/hub.py": "Hub.cfg:419, Hub.seen:772",
+          "hamstercule/ws.py": "class HamError:71, Workspace.p:255",
+          "hamstercule/board.py": "descriptor:90, tail:1788",
+          "hamstercule/cli.py": "locked:81, main:2118",
+          "hamstercule/node.py": "Node.unlink:836, Node.notes:1269",
+          "hamstercule/httpd.py": "section:352, class Server:1031"
+        },
+        "meta": {
+          "doc_tier": "orig"
+        }
+      },
+      "4000": {
+        "chars": 3989,
+        "lines": 79,
+        "modules": 35,
+        "mods_with_doc": 0,
+        "mods_with_syms": 33,
+        "symbols": 115,
+        "sym_chars": 1583,
+        "sym_share": 0.397,
+        "doc_chars": 0,
+        "has_plan_md": true,
+        "has_info_md": true,
+        "has_class_Hub": false,
+        "has_class_Node": false,
+        "has_class_Workspace": false,
+        "has_cmd_in_cli": true,
+        "cli_rank": 4,
+        "httpd_rank": 6,
+        "core_syms": {
+          "hamstercule/hub.py": "Events.tail:142, Hub.cfg:419, Hub.seen:772, Hub.base:1569",
+          "hamstercule/ws.py": "class HamError:71, Workspace.p:255, Workspace.read_json:315, Workspace.write_text:373",
+          "hamstercule/board.py": "descriptor:90, task:1126, tail:1788, rows:2250",
+          "hamstercule/cli.py": "mcp_lines:45, locked:81, cmd_init:89, main:2118",
+          "hamstercule/node.py": "Node.unlink:836, Node.beat:1159, Node.notes:1269, gone:1515",
+          "hamstercule/httpd.py": "class TooBig:152, section:352, class Server:1031, Server.shutdown:1059"
+        },
+        "meta": {
+          "doc_tier": "orig"
+        }
+      },
+      "4500": {
+        "chars": 4499,
+        "lines": 79,
+        "modules": 35,
+        "mods_with_doc": 0,
+        "mods_with_syms": 33,
+        "symbols": 151,
+        "sym_chars": 2093,
+        "sym_share": 0.465,
+        "doc_chars": 0,
+        "has_plan_md": true,
+        "has_info_md": true,
+        "has_class_Hub": false,
+        "has_class_Node": false,
+        "has_class_Workspace": false,
+        "has_cmd_in_cli": true,
+        "cli_rank": 4,
+        "httpd_rank": 6,
+        "core_syms": {
+          "hamstercule/hub.py": "Events.tail:142, Hub.team:413, Hub.cfg:419, Hub.seen:772, Hub.base:1569",
+          "hamstercule/ws.py": "class HamError:71, Workspace.p:255, Workspace.read_json:315, Workspace.write_json:340, Workspace.write_text:373",
+          "hamstercule/board.py": "descriptor:90, norm_scope:121, task:1126, tail:1788, rows:2250",
+          "hamstercule/cli.py": "mcp_lines:45, locked:81, cmd_init:89, cmd_compute:108, main:2118",
+          "hamstercule/node.py": "Node.unlink:836, Node.refused:1044, Node.beat:1159, Node.notes:1269, gone:1515",
+          "hamstercule/httpd.py": "class TooBig:152, roots:156, section:352, class Server:1031, Server.shutdown:1059"
+        },
+        "meta": {
+          "doc_tier": "orig"
+        }
+      },
+      "5000": {
+        "chars": 4993,
+        "lines": 51,
+        "modules": 35,
+        "mods_with_doc": 34,
+        "mods_with_syms": 5,
+        "symbols": 5,
+        "sym_chars": 76,
+        "sym_share": 0.015,
+        "doc_chars": 2511,
+        "has_plan_md": true,
+        "has_info_md": true,
+        "has_class_Hub": false,
+        "has_class_Node": false,
+        "has_class_Workspace": false,
+        "has_cmd_in_cli": false,
+        "cli_rank": 4,
+        "httpd_rank": 6,
+        "core_syms": {
+          "hamstercule/hub.py": "Hub.cfg:419",
+          "hamstercule/ws.py": "class HamError:71",
+          "hamstercule/board.py": "tail:1788",
+          "hamstercule/cli.py": "main:2118",
+          "hamstercule/node.py": "Node.unlink:836",
+          "hamstercule/httpd.py": ""
+        },
+        "meta": {
+          "doc_tier": "orig"
+        }
+      },
+      "5500": {
+        "chars": 5494,
+        "lines": 79,
+        "modules": 35,
+        "mods_with_doc": 34,
+        "mods_with_syms": 33,
+        "symbols": 42,
+        "sym_chars": 577,
+        "sym_share": 0.105,
+        "doc_chars": 2511,
+        "has_plan_md": true,
+        "has_info_md": true,
+        "has_class_Hub": false,
+        "has_class_Node": false,
+        "has_class_Workspace": false,
+        "has_cmd_in_cli": false,
+        "cli_rank": 4,
+        "httpd_rank": 6,
+        "core_syms": {
+          "hamstercule/hub.py": "Hub.cfg:419, Hub.seen:772",
+          "hamstercule/ws.py": "class HamError:71, Workspace.p:255",
+          "hamstercule/board.py": "descriptor:90, tail:1788",
+          "hamstercule/cli.py": "locked:81, main:2118",
+          "hamstercule/node.py": "Node.unlink:836, Node.notes:1269",
+          "hamstercule/httpd.py": "section:352, class Server:1031"
+        },
+        "meta": {
+          "doc_tier": "orig"
+        }
+      },
+      "6000": {
+        "chars": 5999,
+        "lines": 79,
+        "modules": 35,
+        "mods_with_doc": 34,
+        "mods_with_syms": 33,
+        "symbols": 78,
+        "sym_chars": 1082,
+        "sym_share": 0.18,
+        "doc_chars": 2511,
+        "has_plan_md": true,
+        "has_info_md": true,
+        "has_class_Hub": false,
+        "has_class_Node": false,
+        "has_class_Workspace": false,
+        "has_cmd_in_cli": false,
+        "cli_rank": 4,
+        "httpd_rank": 6,
+        "core_syms": {
+          "hamstercule/hub.py": "Events.tail:142, Hub.cfg:419, Hub.seen:772",
+          "hamstercule/ws.py": "class HamError:71, Workspace.p:255, Workspace.read_json:315",
+          "hamstercule/board.py": "descriptor:90, task:1126, tail:1788",
+          "hamstercule/cli.py": "mcp_lines:45, locked:81, main:2118",
+          "hamstercule/node.py": "Node.unlink:836, Node.beat:1159, Node.notes:1269",
+          "hamstercule/httpd.py": "class TooBig:152, section:352, class Server:1031"
+        },
+        "meta": {
+          "doc_tier": "orig"
+        }
+      },
+      "8000": {
+        "chars": 7994,
+        "lines": 79,
+        "modules": 35,
+        "mods_with_doc": 34,
+        "mods_with_syms": 33,
+        "symbols": 216,
+        "sym_chars": 3077,
+        "sym_share": 0.385,
+        "doc_chars": 2511,
+        "has_plan_md": true,
+        "has_info_md": true,
+        "has_class_Hub": false,
+        "has_class_Node": true,
+        "has_class_Workspace": true,
+        "has_cmd_in_cli": true,
+        "cli_rank": 4,
+        "httpd_rank": 6,
+        "core_syms": {
+          "hamstercule/hub.py": "Events.tail:142, Turn.status:327, Hub.team:413, Hub.cfg:419, Hub.seen:772, Hub.owner:805, Hub.notes:1002, Hub.base:1569",
+          "hamstercule/ws.py": "class HamError:71, class Workspace:248, Workspace.p:255, Workspace.rel:258, Workspace.team:279, Workspace.read_json:315, Workspace.write_json:340, Workspace.write_text:373",
+          "hamstercule/board.py": "load:76, descriptor:90, norm_scope:121, intake_due:711, task:1126, check_cmd:1706, tail:1788, rows:2250",
+          "hamstercule/cli.py": "mcp_lines:45, locked:81, cmd_init:89, cmd_compute:108, cmd_cluster:160, cmd_executor:190, cmd_launch:212, main:2118",
+          "hamstercule/node.py": "class Refused:81, class Node:181, Node.stage:779, Node.unlink:836, Node.refused:1044, Node.beat:1159, Node.notes:1269, gone:1515",
+          "hamstercule/httpd.py": "class TooBig:152, roots:156, status_json:165, ago:312, section:352, class Server:1031, Server.shutdown:1059, serve:1064"
+        },
+        "meta": {
+          "doc_tier": "orig"
+        }
+      }
+    },
+    "drop_plan_only": {
+      "2000": {
+        "chars": 1990,
+        "lines": 61,
+        "modules": 35,
+        "mods_with_doc": 0,
+        "mods_with_syms": 21,
+        "symbols": 21,
+        "sym_chars": 295,
+        "sym_share": 0.148,
+        "doc_chars": 0,
+        "has_plan_md": false,
+        "has_info_md": false,
+        "has_class_Hub": false,
+        "has_class_Node": false,
+        "has_class_Workspace": false,
+        "has_cmd_in_cli": false,
+        "cli_rank": 4,
+        "httpd_rank": 6,
+        "core_syms": {
+          "hamstercule/hub.py": "Hub.cfg:419",
+          "hamstercule/ws.py": "class HamError:71",
+          "hamstercule/board.py": "tail:1788",
+          "hamstercule/cli.py": "main:2118",
+          "hamstercule/node.py": "Node.unlink:836",
+          "hamstercule/httpd.py": "section:352"
+        },
+        "meta": {
+          "doc_tier": 0
+        }
+      },
+      "3000": {
+        "chars": 2991,
+        "lines": 76,
+        "modules": 35,
+        "mods_with_doc": 0,
+        "mods_with_syms": 33,
+        "symbols": 56,
+        "sym_chars": 747,
+        "sym_share": 0.25,
+        "doc_chars": 0,
+        "has_plan_md": false,
+        "has_info_md": true,
+        "has_class_Hub": false,
+        "has_class_Node": false,
+        "has_class_Workspace": false,
+        "has_cmd_in_cli": false,
+        "cli_rank": 4,
+        "httpd_rank": 6,
+        "core_syms": {
+          "hamstercule/hub.py": "Hub.cfg:419, Hub.seen:772",
+          "hamstercule/ws.py": "class HamError:71, Workspace.p:255",
+          "hamstercule/board.py": "descriptor:90, tail:1788",
+          "hamstercule/cli.py": "locked:81, main:2118",
+          "hamstercule/node.py": "Node.unlink:836, Node.notes:1269",
+          "hamstercule/httpd.py": "section:352, class Server:1031"
+        },
+        "meta": {
+          "doc_tier": 0
+        }
+      },
+      "4000": {
+        "chars": 3992,
+        "lines": 76,
+        "modules": 35,
+        "mods_with_doc": 0,
+        "mods_with_syms": 33,
+        "symbols": 128,
+        "sym_chars": 1748,
+        "sym_share": 0.438,
+        "doc_chars": 0,
+        "has_plan_md": false,
+        "has_info_md": true,
+        "has_class_Hub": false,
+        "has_class_Node": false,
+        "has_class_Workspace": false,
+        "has_cmd_in_cli": true,
+        "cli_rank": 4,
+        "httpd_rank": 6,
+        "core_syms": {
+          "hamstercule/hub.py": "Events.tail:142, Hub.cfg:419, Hub.seen:772, Hub.base:1569",
+          "hamstercule/ws.py": "class HamError:71, Workspace.p:255, Workspace.read_json:315, Workspace.write_text:373",
+          "hamstercule/board.py": "descriptor:90, task:1126, tail:1788, rows:2250",
+          "hamstercule/cli.py": "mcp_lines:45, locked:81, cmd_init:89, main:2118",
+          "hamstercule/node.py": "Node.unlink:836, Node.beat:1159, Node.notes:1269, gone:1515",
+          "hamstercule/httpd.py": "class TooBig:152, section:352, class Server:1031, Server.shutdown:1059"
+        },
+        "meta": {
+          "doc_tier": 0
+        }
+      },
+      "4500": {
+        "chars": 4489,
+        "lines": 76,
+        "modules": 35,
+        "mods_with_doc": 0,
+        "mods_with_syms": 33,
+        "symbols": 160,
+        "sym_chars": 2245,
+        "sym_share": 0.5,
+        "doc_chars": 0,
+        "has_plan_md": false,
+        "has_info_md": true,
+        "has_class_Hub": false,
+        "has_class_Node": false,
+        "has_class_Workspace": true,
+        "has_cmd_in_cli": true,
+        "cli_rank": 4,
+        "httpd_rank": 6,
+        "core_syms": {
+          "hamstercule/hub.py": "Events.tail:142, Hub.team:413, Hub.cfg:419, Hub.seen:772, Hub.owner:805, Hub.base:1569",
+          "hamstercule/ws.py": "class HamError:71, class Workspace:248, Workspace.p:255, Workspace.read_json:315, Workspace.write_json:340, Workspace.write_text:373",
+          "hamstercule/board.py": "load:76, descriptor:90, norm_scope:121, task:1126, tail:1788, rows:2250",
+          "hamstercule/cli.py": "mcp_lines:45, locked:81, cmd_init:89, cmd_compute:108, cmd_cluster:160, main:2118",
+          "hamstercule/node.py": "class Refused:81, Node.unlink:836, Node.refused:1044, Node.beat:1159, Node.notes:1269, gone:1515",
+          "hamstercule/httpd.py": "class TooBig:152, roots:156, status_json:165, section:352, class Server:1031, Server.shutdown:1059"
+        },
+        "meta": {
+          "doc_tier": 0
+        }
+      },
+      "5000": {
+        "chars": 4984,
+        "lines": 60,
+        "modules": 35,
+        "mods_with_doc": 34,
+        "mods_with_syms": 17,
+        "symbols": 17,
+        "sym_chars": 229,
+        "sym_share": 0.046,
+        "doc_chars": 2511,
+        "has_plan_md": false,
+        "has_info_md": true,
+        "has_class_Hub": false,
+        "has_class_Node": false,
+        "has_class_Workspace": false,
+        "has_cmd_in_cli": false,
+        "cli_rank": 4,
+        "httpd_rank": 6,
+        "core_syms": {
+          "hamstercule/hub.py": "Hub.cfg:419",
+          "hamstercule/ws.py": "class HamError:71",
+          "hamstercule/board.py": "tail:1788",
+          "hamstercule/cli.py": "main:2118",
+          "hamstercule/node.py": "Node.unlink:836",
+          "hamstercule/httpd.py": "section:352"
+        },
+        "meta": {
+          "doc_tier": 75
+        }
+      },
+      "5500": {
+        "chars": 5488,
+        "lines": 76,
+        "modules": 35,
+        "mods_with_doc": 34,
+        "mods_with_syms": 33,
+        "symbols": 55,
+        "sym_chars": 733,
+        "sym_share": 0.134,
+        "doc_chars": 2511,
+        "has_plan_md": false,
+        "has_info_md": true,
+        "has_class_Hub": false,
+        "has_class_Node": false,
+        "has_class_Workspace": false,
+        "has_cmd_in_cli": false,
+        "cli_rank": 4,
+        "httpd_rank": 6,
+        "core_syms": {
+          "hamstercule/hub.py": "Hub.cfg:419, Hub.seen:772",
+          "hamstercule/ws.py": "class HamError:71, Workspace.p:255",
+          "hamstercule/board.py": "descriptor:90, tail:1788",
+          "hamstercule/cli.py": "locked:81, main:2118",
+          "hamstercule/node.py": "Node.unlink:836, Node.notes:1269",
+          "hamstercule/httpd.py": "section:352, class Server:1031"
+        },
+        "meta": {
+          "doc_tier": 75
+        }
+      },
+      "6000": {
+        "chars": 5998,
+        "lines": 76,
+        "modules": 35,
+        "mods_with_doc": 34,
+        "mods_with_syms": 33,
+        "symbols": 93,
+        "sym_chars": 1243,
+        "sym_share": 0.207,
+        "doc_chars": 2511,
+        "has_plan_md": false,
+        "has_info_md": true,
+        "has_class_Hub": false,
+        "has_class_Node": false,
+        "has_class_Workspace": false,
+        "has_cmd_in_cli": false,
+        "cli_rank": 4,
+        "httpd_rank": 6,
+        "core_syms": {
+          "hamstercule/hub.py": "Events.tail:142, Hub.cfg:419, Hub.seen:772",
+          "hamstercule/ws.py": "class HamError:71, Workspace.p:255, Workspace.read_json:315",
+          "hamstercule/board.py": "descriptor:90, task:1126, tail:1788",
+          "hamstercule/cli.py": "mcp_lines:45, locked:81, main:2118",
+          "hamstercule/node.py": "Node.unlink:836, Node.beat:1159, Node.notes:1269",
+          "hamstercule/httpd.py": "class TooBig:152, section:352, class Server:1031"
+        },
+        "meta": {
+          "doc_tier": 75
+        }
+      },
+      "8000": {
+        "chars": 7845,
+        "lines": 76,
+        "modules": 35,
+        "mods_with_doc": 34,
+        "mods_with_syms": 33,
+        "symbols": 217,
+        "sym_chars": 3090,
+        "sym_share": 0.394,
+        "doc_chars": 2511,
+        "has_plan_md": false,
+        "has_info_md": true,
+        "has_class_Hub": false,
+        "has_class_Node": true,
+        "has_class_Workspace": true,
+        "has_cmd_in_cli": true,
+        "cli_rank": 4,
+        "httpd_rank": 6,
+        "core_syms": {
+          "hamstercule/hub.py": "Events.tail:142, Turn.status:327, Hub.team:413, Hub.cfg:419, Hub.seen:772, Hub.owner:805, Hub.notes:1002, Hub.base:1569",
+          "hamstercule/ws.py": "class HamError:71, class Workspace:248, Workspace.p:255, Workspace.rel:258, Workspace.team:279, Workspace.read_json:315, Workspace.write_json:340, Workspace.write_text:373",
+          "hamstercule/board.py": "load:76, descriptor:90, norm_scope:121, intake_due:711, task:1126, check_cmd:1706, tail:1788, rows:2250",
+          "hamstercule/cli.py": "mcp_lines:45, locked:81, cmd_init:89, cmd_compute:108, cmd_cluster:160, cmd_executor:190, cmd_launch:212, main:2118",
+          "hamstercule/node.py": "class Refused:81, class Node:181, Node.stage:779, Node.unlink:836, Node.refused:1044, Node.beat:1159, Node.notes:1269, gone:1515",
+          "hamstercule/httpd.py": "class TooBig:152, roots:156, status_json:165, ago:312, section:352, class Server:1031, Server.shutdown:1059, serve:1064"
+        },
+        "meta": {
+          "doc_tier": 75
+        }
+      }
+    },
+    "ladder_30pct": {
+      "2000": {
+        "chars": 1990,
+        "lines": 61,
+        "modules": 35,
+        "mods_with_doc": 0,
+        "mods_with_syms": 21,
+        "symbols": 21,
+        "sym_chars": 295,
+        "sym_share": 0.148,
+        "doc_chars": 0,
+        "has_plan_md": false,
+        "has_info_md": false,
+        "has_class_Hub": false,
+        "has_class_Node": false,
+        "has_class_Workspace": false,
+        "has_cmd_in_cli": false,
+        "cli_rank": 4,
+        "httpd_rank": 6,
+        "core_syms": {
+          "hamstercule/hub.py": "Hub.cfg:419",
+          "hamstercule/ws.py": "class HamError:71",
+          "hamstercule/board.py": "tail:1788",
+          "hamstercule/cli.py": "main:2118",
+          "hamstercule/node.py": "Node.unlink:836",
+          "hamstercule/httpd.py": "section:352"
+        },
+        "meta": {
+          "doc_tier": {
+            "doc_limit": 0,
+            "ndocs": 0
+          }
+        }
+      },
+      "3000": {
+        "chars": 2991,
+        "lines": 76,
+        "modules": 35,
+        "mods_with_doc": 0,
+        "mods_with_syms": 33,
+        "symbols": 56,
+        "sym_chars": 747,
+        "sym_share": 0.25,
+        "doc_chars": 0,
+        "has_plan_md": false,
+        "has_info_md": true,
+        "has_class_Hub": false,
+        "has_class_Node": false,
+        "has_class_Workspace": false,
+        "has_cmd_in_cli": false,
+        "cli_rank": 4,
+        "httpd_rank": 6,
+        "core_syms": {
+          "hamstercule/hub.py": "Hub.cfg:419, Hub.seen:772",
+          "hamstercule/ws.py": "class HamError:71, Workspace.p:255",
+          "hamstercule/board.py": "descriptor:90, tail:1788",
+          "hamstercule/cli.py": "locked:81, main:2118",
+          "hamstercule/node.py": "Node.unlink:836, Node.notes:1269",
+          "hamstercule/httpd.py": "section:352, class Server:1031"
+        },
+        "meta": {
+          "doc_tier": {
+            "doc_limit": 0
+          }
+        }
+      },
+      "4000": {
+        "chars": 3992,
+        "lines": 76,
+        "modules": 35,
+        "mods_with_doc": 0,
+        "mods_with_syms": 33,
+        "symbols": 128,
+        "sym_chars": 1748,
+        "sym_share": 0.438,
+        "doc_chars": 0,
+        "has_plan_md": false,
+        "has_info_md": true,
+        "has_class_Hub": false,
+        "has_class_Node": false,
+        "has_class_Workspace": false,
+        "has_cmd_in_cli": true,
+        "cli_rank": 4,
+        "httpd_rank": 6,
+        "core_syms": {
+          "hamstercule/hub.py": "Events.tail:142, Hub.cfg:419, Hub.seen:772, Hub.base:1569",
+          "hamstercule/ws.py": "class HamError:71, Workspace.p:255, Workspace.read_json:315, Workspace.write_text:373",
+          "hamstercule/board.py": "descriptor:90, task:1126, tail:1788, rows:2250",
+          "hamstercule/cli.py": "mcp_lines:45, locked:81, cmd_init:89, main:2118",
+          "hamstercule/node.py": "Node.unlink:836, Node.beat:1159, Node.notes:1269, gone:1515",
+          "hamstercule/httpd.py": "class TooBig:152, section:352, class Server:1031, Server.shutdown:1059"
+        },
+        "meta": {
+          "doc_tier": {
+            "doc_limit": 0
+          }
+        }
+      },
+      "4500": {
+        "chars": 4489,
+        "lines": 76,
+        "modules": 35,
+        "mods_with_doc": 0,
+        "mods_with_syms": 33,
+        "symbols": 160,
+        "sym_chars": 2245,
+        "sym_share": 0.5,
+        "doc_chars": 0,
+        "has_plan_md": false,
+        "has_info_md": true,
+        "has_class_Hub": false,
+        "has_class_Node": false,
+        "has_class_Workspace": true,
+        "has_cmd_in_cli": true,
+        "cli_rank": 4,
+        "httpd_rank": 6,
+        "core_syms": {
+          "hamstercule/hub.py": "Events.tail:142, Hub.team:413, Hub.cfg:419, Hub.seen:772, Hub.owner:805, Hub.base:1569",
+          "hamstercule/ws.py": "class HamError:71, class Workspace:248, Workspace.p:255, Workspace.read_json:315, Workspace.write_json:340, Workspace.write_text:373",
+          "hamstercule/board.py": "load:76, descriptor:90, norm_scope:121, task:1126, tail:1788, rows:2250",
+          "hamstercule/cli.py": "mcp_lines:45, locked:81, cmd_init:89, cmd_compute:108, cmd_cluster:160, main:2118",
+          "hamstercule/node.py": "class Refused:81, Node.unlink:836, Node.refused:1044, Node.beat:1159, Node.notes:1269, gone:1515",
+          "hamstercule/httpd.py": "class TooBig:152, roots:156, status_json:165, section:352, class Server:1031, Server.shutdown:1059"
+        },
+        "meta": {
+          "doc_tier": {
+            "doc_limit": 0
+          }
+        }
+      },
+      "5000": {
+        "chars": 4997,
+        "lines": 76,
+        "modules": 35,
+        "mods_with_doc": 0,
+        "mods_with_syms": 33,
+        "symbols": 195,
+        "sym_chars": 2753,
+        "sym_share": 0.551,
+        "doc_chars": 0,
+        "has_plan_md": false,
+        "has_info_md": true,
+        "has_class_Hub": false,
+        "has_class_Node": false,
+        "has_class_Workspace": true,
+        "has_cmd_in_cli": true,
+        "cli_rank": 4,
+        "httpd_rank": 6,
+        "core_syms": {
+          "hamstercule/hub.py": "Events.tail:142, Hub.team:413, Hub.cfg:419, Hub.seen:772, Hub.owner:805, Hub.notes:1002, Hub.base:1569",
+          "hamstercule/ws.py": "class HamError:71, class Workspace:248, Workspace.p:255, Workspace.team:279, Workspace.read_json:315, Workspace.write_json:340, Workspace.write_text:373",
+          "hamstercule/board.py": "load:76, descriptor:90, norm_scope:121, task:1126, check_cmd:1706, tail:1788, rows:2250",
+          "hamstercule/cli.py": "mcp_lines:45, locked:81, cmd_init:89, cmd_compute:108, cmd_cluster:160, cmd_executor:190, main:2118",
+          "hamstercule/node.py": "class Refused:81, Node.stage:779, Node.unlink:836, Node.refused:1044, Node.beat:1159, Node.notes:1269, gone:1515",
+          "hamstercule/httpd.py": "class TooBig:152, roots:156, status_json:165, section:352, class Server:1031, Server.shutdown:1059, serve:1064"
+        },
+        "meta": {
+          "doc_tier": {
+            "doc_limit": 0
+          }
+        }
+      },
+      "5500": {
+        "chars": 5334,
+        "lines": 76,
+        "modules": 35,
+        "mods_with_doc": 0,
+        "mods_with_syms": 33,
+        "symbols": 217,
+        "sym_chars": 3090,
+        "sym_share": 0.579,
+        "doc_chars": 0,
+        "has_plan_md": false,
+        "has_info_md": true,
+        "has_class_Hub": false,
+        "has_class_Node": true,
+        "has_class_Workspace": true,
+        "has_cmd_in_cli": true,
+        "cli_rank": 4,
+        "httpd_rank": 6,
+        "core_syms": {
+          "hamstercule/hub.py": "Events.tail:142, Turn.status:327, Hub.team:413, Hub.cfg:419, Hub.seen:772, Hub.owner:805, Hub.notes:1002, Hub.base:1569",
+          "hamstercule/ws.py": "class HamError:71, class Workspace:248, Workspace.p:255, Workspace.rel:258, Workspace.team:279, Workspace.read_json:315, Workspace.write_json:340, Workspace.write_text:373",
+          "hamstercule/board.py": "load:76, descriptor:90, norm_scope:121, intake_due:711, task:1126, check_cmd:1706, tail:1788, rows:2250",
+          "hamstercule/cli.py": "mcp_lines:45, locked:81, cmd_init:89, cmd_compute:108, cmd_cluster:160, cmd_executor:190, cmd_launch:212, main:2118",
+          "hamstercule/node.py": "class Refused:81, class Node:181, Node.stage:779, Node.unlink:836, Node.refused:1044, Node.beat:1159, Node.notes:1269, gone:1515",
+          "hamstercule/httpd.py": "class TooBig:152, roots:156, status_json:165, ago:312, section:352, class Server:1031, Server.shutdown:1059, serve:1064"
+        },
+        "meta": {
+          "doc_tier": {
+            "doc_limit": 0
+          }
+        }
+      },
+      "6000": {
+        "chars": 5985,
+        "lines": 76,
+        "modules": 35,
+        "mods_with_doc": 34,
+        "mods_with_syms": 33,
+        "symbols": 154,
+        "sym_chars": 2138,
+        "sym_share": 0.357,
+        "doc_chars": 1603,
+        "has_plan_md": false,
+        "has_info_md": true,
+        "has_class_Hub": false,
+        "has_class_Node": false,
+        "has_class_Workspace": true,
+        "has_cmd_in_cli": true,
+        "cli_rank": 4,
+        "httpd_rank": 6,
+        "core_syms": {
+          "hamstercule/hub.py": "Events.tail:142, Hub.team:413, Hub.cfg:419, Hub.seen:772, Hub.owner:805, Hub.base:1569",
+          "hamstercule/ws.py": "class HamError:71, class Workspace:248, Workspace.p:255, Workspace.read_json:315, Workspace.write_json:340, Workspace.write_text:373",
+          "hamstercule/board.py": "load:76, descriptor:90, norm_scope:121, task:1126, tail:1788, rows:2250",
+          "hamstercule/cli.py": "mcp_lines:45, locked:81, cmd_init:89, cmd_compute:108, main:2118",
+          "hamstercule/node.py": "Node.unlink:836, Node.refused:1044, Node.beat:1159, Node.notes:1269, gone:1515",
+          "hamstercule/httpd.py": "class TooBig:152, roots:156, section:352, class Server:1031, Server.shutdown:1059"
+        },
+        "meta": {
+          "doc_tier": {
+            "doc_limit": 45
+          }
+        }
+      },
+      "8000": {
+        "chars": 7845,
+        "lines": 76,
+        "modules": 35,
+        "mods_with_doc": 34,
+        "mods_with_syms": 33,
+        "symbols": 217,
+        "sym_chars": 3090,
+        "sym_share": 0.394,
+        "doc_chars": 2511,
+        "has_plan_md": false,
+        "has_info_md": true,
+        "has_class_Hub": false,
+        "has_class_Node": true,
+        "has_class_Workspace": true,
+        "has_cmd_in_cli": true,
+        "cli_rank": 4,
+        "httpd_rank": 6,
+        "core_syms": {
+          "hamstercule/hub.py": "Events.tail:142, Turn.status:327, Hub.team:413, Hub.cfg:419, Hub.seen:772, Hub.owner:805, Hub.notes:1002, Hub.base:1569",
+          "hamstercule/ws.py": "class HamError:71, class Workspace:248, Workspace.p:255, Workspace.rel:258, Workspace.team:279, Workspace.read_json:315, Workspace.write_json:340, Workspace.write_text:373",
+          "hamstercule/board.py": "load:76, descriptor:90, norm_scope:121, intake_due:711, task:1126, check_cmd:1706, tail:1788, rows:2250",
+          "hamstercule/cli.py": "mcp_lines:45, locked:81, cmd_init:89, cmd_compute:108, cmd_cluster:160, cmd_executor:190, cmd_launch:212, main:2118",
+          "hamstercule/node.py": "class Refused:81, class Node:181, Node.stage:779, Node.unlink:836, Node.refused:1044, Node.beat:1159, Node.notes:1269, gone:1515",
+          "hamstercule/httpd.py": "class TooBig:152, roots:156, status_json:165, ago:312, section:352, class Server:1031, Server.shutdown:1059, serve:1064"
+        },
+        "meta": {
+          "doc_tier": {
+            "doc_limit": 75
+          }
+        }
+      }
+    },
+    "ladder_v2": {
+      "2000": {
+        "chars": 1996,
+        "lines": 60,
+        "modules": 35,
+        "mods_with_doc": 0,
+        "mods_with_syms": 20,
+        "symbols": 20,
+        "sym_chars": 301,
+        "sym_share": 0.151,
+        "doc_chars": 0,
+        "has_plan_md": false,
+        "has_info_md": false,
+        "has_class_Hub": false,
+        "has_class_Node": true,
+        "has_class_Workspace": false,
+        "has_cmd_in_cli": false,
+        "cli_rank": 3,
+        "httpd_rank": 7,
+        "core_syms": {
+          "hamstercule/board.py": "tail:1788",
+          "hamstercule/ws.py": "class HamError:71",
+          "hamstercule/cli.py": "main:2118",
+          "hamstercule/hub.py": "class Events:117",
+          "hamstercule/node.py": "class Node:181",
+          "hamstercule/httpd.py": "class Server:1031"
+        },
+        "meta": {
+          "doc_tier": {
+            "doc_limit": 0,
+            "ndocs": 0
+          }
+        }
+      },
+      "3000": {
+        "chars": 2995,
+        "lines": 76,
+        "modules": 35,
+        "mods_with_doc": 0,
+        "mods_with_syms": 33,
+        "symbols": 52,
+        "sym_chars": 751,
+        "sym_share": 0.251,
+        "doc_chars": 0,
+        "has_plan_md": false,
+        "has_info_md": true,
+        "has_class_Hub": true,
+        "has_class_Node": true,
+        "has_class_Workspace": true,
+        "has_cmd_in_cli": true,
+        "cli_rank": 3,
+        "httpd_rank": 7,
+        "core_syms": {
+          "hamstercule/board.py": "descriptor:90, tail:1788",
+          "hamstercule/ws.py": "class HamError:71, class Workspace:248",
+          "hamstercule/cli.py": "cmd_init:89, main:2118",
+          "hamstercule/hub.py": "class Events:117, class Hub:342",
+          "hamstercule/node.py": "class Pool:53, class Node:181",
+          "hamstercule/httpd.py": "section:352, class Server:1031"
+        },
+        "meta": {
+          "doc_tier": {
+            "doc_limit": 0
+          }
+        }
+      },
+      "4000": {
+        "chars": 3989,
+        "lines": 76,
+        "modules": 35,
+        "mods_with_doc": 0,
+        "mods_with_syms": 33,
+        "symbols": 126,
+        "sym_chars": 1745,
+        "sym_share": 0.437,
+        "doc_chars": 0,
+        "has_plan_md": false,
+        "has_info_md": true,
+        "has_class_Hub": true,
+        "has_class_Node": true,
+        "has_class_Workspace": true,
+        "has_cmd_in_cli": true,
+        "cli_rank": 3,
+        "httpd_rank": 7,
+        "core_syms": {
+          "hamstercule/board.py": "descriptor:90, norm_scope:121, task:1126, tail:1788",
+          "hamstercule/ws.py": "class HamError:71, class Workspace:248, Workspace.write_json:340, Workspace.write_text:373",
+          "hamstercule/cli.py": "cmd_init:89, cmd_compute:108, cmd_cluster:160, main:2118",
+          "hamstercule/hub.py": "class Events:117, log_line:238, class Turn:309, class Hub:342",
+          "hamstercule/node.py": "class Pool:53, class Refused:81, class Unauthorized:85, class Node:181",
+          "hamstercule/httpd.py": "class TooBig:152, status_json:165, section:352, class Server:1031"
+        },
+        "meta": {
+          "doc_tier": {
+            "doc_limit": 0
+          }
+        }
+      },
+      "4500": {
+        "chars": 4490,
+        "lines": 76,
+        "modules": 35,
+        "mods_with_doc": 0,
+        "mods_with_syms": 33,
+        "symbols": 160,
+        "sym_chars": 2246,
+        "sym_share": 0.5,
+        "doc_chars": 0,
+        "has_plan_md": false,
+        "has_info_md": true,
+        "has_class_Hub": true,
+        "has_class_Node": true,
+        "has_class_Workspace": true,
+        "has_cmd_in_cli": true,
+        "cli_rank": 3,
+        "httpd_rank": 7,
+        "core_syms": {
+          "hamstercule/board.py": "class Duplicate:52, descriptor:90, norm_scope:121, intake_due:711, task:1126, tail:1788",
+          "hamstercule/ws.py": "class HamError:71, write_private:100, class Workspace:248, Workspace.read_json:315, Workspace.write_json:340, Workspace.write_text:373",
+          "hamstercule/cli.py": "cmd_init:89, cmd_compute:108, cmd_cluster:160, cmd_executor:190, cmd_launch:212, main:2118",
+          "hamstercule/hub.py": "class Events:117, private_dir:230, log_line:238, class Turn:309, class Hub:342, mirror_free:2328",
+          "hamstercule/node.py": "class Pool:53, class Refused:81, class Unauthorized:85, class Node:181, class Steer:1481, gone:1515",
+          "hamstercule/httpd.py": "class TooBig:152, roots:156, status_json:165, section:352, class Server:1031, serve:1064"
+        },
+        "meta": {
+          "doc_tier": {
+            "doc_limit": 0
+          }
+        }
+      },
+      "5000": {
+        "chars": 5000,
+        "lines": 76,
+        "modules": 35,
+        "mods_with_doc": 34,
+        "mods_with_syms": 33,
+        "symbols": 123,
+        "sym_chars": 1712,
+        "sym_share": 0.342,
+        "doc_chars": 1044,
+        "has_plan_md": false,
+        "has_info_md": true,
+        "has_class_Hub": true,
+        "has_class_Node": true,
+        "has_class_Workspace": true,
+        "has_cmd_in_cli": true,
+        "cli_rank": 3,
+        "httpd_rank": 7,
+        "core_syms": {
+          "hamstercule/board.py": "descriptor:90, norm_scope:121, task:1126, tail:1788",
+          "hamstercule/ws.py": "class HamError:71, class Workspace:248, Workspace.write_json:340, Workspace.write_text:373",
+          "hamstercule/cli.py": "cmd_init:89, cmd_compute:108, cmd_cluster:160, main:2118",
+          "hamstercule/hub.py": "class Events:117, log_line:238, class Turn:309, class Hub:342",
+          "hamstercule/node.py": "class Pool:53, class Refused:81, class Unauthorized:85, class Node:181",
+          "hamstercule/httpd.py": "class TooBig:152, status_json:165, section:352, class Server:1031"
+        },
+        "meta": {
+          "doc_tier": {
+            "doc_limit": 28
+          }
+        }
+      },
+      "5500": {
+        "chars": 5498,
+        "lines": 76,
+        "modules": 35,
+        "mods_with_doc": 34,
+        "mods_with_syms": 33,
+        "symbols": 157,
+        "sym_chars": 2210,
+        "sym_share": 0.402,
+        "doc_chars": 1044,
+        "has_plan_md": false,
+        "has_info_md": true,
+        "has_class_Hub": true,
+        "has_class_Node": true,
+        "has_class_Workspace": true,
+        "has_cmd_in_cli": true,
+        "cli_rank": 3,
+        "httpd_rank": 7,
+        "core_syms": {
+          "hamstercule/board.py": "class Duplicate:52, descriptor:90, norm_scope:121, intake_due:711, task:1126, tail:1788",
+          "hamstercule/ws.py": "class HamError:71, write_private:100, class Workspace:248, Workspace.read_json:315, Workspace.write_json:340, Workspace.write_text:373",
+          "hamstercule/cli.py": "cmd_init:89, cmd_compute:108, cmd_cluster:160, cmd_executor:190, cmd_launch:212, main:2118",
+          "hamstercule/hub.py": "class Events:117, private_dir:230, log_line:238, class Turn:309, class Hub:342, mirror_free:2328",
+          "hamstercule/node.py": "class Pool:53, class Refused:81, class Unauthorized:85, class Node:181, class Steer:1481, gone:1515",
+          "hamstercule/httpd.py": "class TooBig:152, status_json:165, section:352, class Server:1031, serve:1064"
+        },
+        "meta": {
+          "doc_tier": {
+            "doc_limit": 28
+          }
+        }
+      },
+      "6000": {
+        "chars": 5996,
+        "lines": 76,
+        "modules": 35,
+        "mods_with_doc": 34,
+        "mods_with_syms": 33,
+        "symbols": 160,
+        "sym_chars": 2246,
+        "sym_share": 0.375,
+        "doc_chars": 1506,
+        "has_plan_md": false,
+        "has_info_md": true,
+        "has_class_Hub": true,
+        "has_class_Node": true,
+        "has_class_Workspace": true,
+        "has_cmd_in_cli": true,
+        "cli_rank": 3,
+        "httpd_rank": 7,
+        "core_syms": {
+          "hamstercule/board.py": "class Duplicate:52, descriptor:90, norm_scope:121, intake_due:711, task:1126, tail:1788",
+          "hamstercule/ws.py": "class HamError:71, write_private:100, class Workspace:248, Workspace.read_json:315, Workspace.write_json:340, Workspace.write_text:373",
+          "hamstercule/cli.py": "cmd_init:89, cmd_compute:108, cmd_cluster:160, cmd_executor:190, cmd_launch:212, main:2118",
+          "hamstercule/hub.py": "class Events:117, private_dir:230, log_line:238, class Turn:309, class Hub:342, mirror_free:2328",
+          "hamstercule/node.py": "class Pool:53, class Refused:81, class Unauthorized:85, class Node:181, class Steer:1481, gone:1515",
+          "hamstercule/httpd.py": "class TooBig:152, roots:156, status_json:165, section:352, class Server:1031, serve:1064"
+        },
+        "meta": {
+          "doc_tier": {
+            "doc_limit": 42
+          }
+        }
+      },
+      "8000": {
+        "chars": 7384,
+        "lines": 76,
+        "modules": 35,
+        "mods_with_doc": 34,
+        "mods_with_syms": 33,
+        "symbols": 217,
+        "sym_chars": 3069,
+        "sym_share": 0.416,
+        "doc_chars": 2071,
+        "has_plan_md": false,
+        "has_info_md": true,
+        "has_class_Hub": true,
+        "has_class_Node": true,
+        "has_class_Workspace": true,
+        "has_cmd_in_cli": true,
+        "cli_rank": 3,
+        "httpd_rank": 7,
+        "core_syms": {
+          "hamstercule/board.py": "class Duplicate:52, descriptor:90, norm_scope:121, intake_due:711, task:1126, check_cmd:1706, tail:1788, rows:2250",
+          "hamstercule/ws.py": "class HamError:71, write_private:100, norm_pattern:179, class Workspace:248, Workspace.read_json:315, Workspace.write_json:340, Workspace.write_text:373, Workspace.event:455",
+          "hamstercule/cli.py": "cmd_init:89, cmd_compute:108, cmd_cluster:160, cmd_executor:190, cmd_launch:212, cmd_adopt:225, cmd_loop:260, main:2118",
+          "hamstercule/hub.py": "activity:98, class Events:117, private_dir:230, log_line:238, class Turn:309, class Hub:342, Hub.login_of:688, mirror_free:2328",
+          "hamstercule/node.py": "class Pool:53, class Refused:81, class Unauthorized:85, exclude_locally:131, class Node:181, class Steer:1481, gone:1515, login:1605",
+          "hamstercule/httpd.py": "class TooBig:152, roots:156, status_json:165, ago:312, section:352, class Server:1031, Server.shutdown:1059, serve:1064"
+        },
+        "meta": {
+          "doc_tier": {
+            "doc_limit": 60
+          }
+        }
+      }
+    },
+    "ladder_selective": {
+      "2000": {
+        "chars": 1996,
+        "lines": 60,
+        "modules": 35,
+        "mods_with_doc": 0,
+        "mods_with_syms": 20,
+        "symbols": 20,
+        "sym_chars": 301,
+        "sym_share": 0.151,
+        "doc_chars": 0,
+        "has_plan_md": false,
+        "has_info_md": false,
+        "has_class_Hub": false,
+        "has_class_Node": true,
+        "has_class_Workspace": false,
+        "has_cmd_in_cli": false,
+        "cli_rank": 3,
+        "httpd_rank": 7,
+        "core_syms": {
+          "hamstercule/board.py": "tail:1788",
+          "hamstercule/ws.py": "class HamError:71",
+          "hamstercule/cli.py": "main:2118",
+          "hamstercule/hub.py": "class Events:117",
+          "hamstercule/node.py": "class Node:181",
+          "hamstercule/httpd.py": "class Server:1031"
+        },
+        "meta": {
+          "doc_tier": {
+            "doc_limit": 0,
+            "ndocs": 0
+          }
+        }
+      },
+      "3000": {
+        "chars": 2995,
+        "lines": 76,
+        "modules": 35,
+        "mods_with_doc": 0,
+        "mods_with_syms": 33,
+        "symbols": 52,
+        "sym_chars": 751,
+        "sym_share": 0.251,
+        "doc_chars": 0,
+        "has_plan_md": false,
+        "has_info_md": true,
+        "has_class_Hub": true,
+        "has_class_Node": true,
+        "has_class_Workspace": true,
+        "has_cmd_in_cli": true,
+        "cli_rank": 3,
+        "httpd_rank": 7,
+        "core_syms": {
+          "hamstercule/board.py": "descriptor:90, tail:1788",
+          "hamstercule/ws.py": "class HamError:71, class Workspace:248",
+          "hamstercule/cli.py": "cmd_init:89, main:2118",
+          "hamstercule/hub.py": "class Events:117, class Hub:342",
+          "hamstercule/node.py": "class Pool:53, class Node:181",
+          "hamstercule/httpd.py": "section:352, class Server:1031"
+        },
+        "meta": {
+          "doc_tier": {
+            "doc_limit": 0
+          }
+        }
+      },
+      "4000": {
+        "chars": 3989,
+        "lines": 76,
+        "modules": 35,
+        "mods_with_doc": 0,
+        "mods_with_syms": 33,
+        "symbols": 126,
+        "sym_chars": 1745,
+        "sym_share": 0.437,
+        "doc_chars": 0,
+        "has_plan_md": false,
+        "has_info_md": true,
+        "has_class_Hub": true,
+        "has_class_Node": true,
+        "has_class_Workspace": true,
+        "has_cmd_in_cli": true,
+        "cli_rank": 3,
+        "httpd_rank": 7,
+        "core_syms": {
+          "hamstercule/board.py": "descriptor:90, norm_scope:121, task:1126, tail:1788",
+          "hamstercule/ws.py": "class HamError:71, class Workspace:248, Workspace.write_json:340, Workspace.write_text:373",
+          "hamstercule/cli.py": "cmd_init:89, cmd_compute:108, cmd_cluster:160, main:2118",
+          "hamstercule/hub.py": "class Events:117, log_line:238, class Turn:309, class Hub:342",
+          "hamstercule/node.py": "class Pool:53, class Refused:81, class Unauthorized:85, class Node:181",
+          "hamstercule/httpd.py": "class TooBig:152, status_json:165, section:352, class Server:1031"
+        },
+        "meta": {
+          "doc_tier": {
+            "doc_limit": 0
+          }
+        }
+      },
+      "4500": {
+        "chars": 4490,
+        "lines": 76,
+        "modules": 35,
+        "mods_with_doc": 10,
+        "mods_with_syms": 33,
+        "symbols": 131,
+        "sym_chars": 1833,
+        "sym_share": 0.408,
+        "doc_chars": 413,
+        "has_plan_md": false,
+        "has_info_md": true,
+        "has_class_Hub": true,
+        "has_class_Node": true,
+        "has_class_Workspace": true,
+        "has_cmd_in_cli": true,
+        "cli_rank": 3,
+        "httpd_rank": 7,
+        "core_syms": {
+          "hamstercule/board.py": "descriptor:90, norm_scope:121, intake_due:711, task:1126, tail:1788",
+          "hamstercule/ws.py": "class HamError:71, class Workspace:248, Workspace.read_json:315, Workspace.write_json:340, Workspace.write_text:373",
+          "hamstercule/cli.py": "cmd_init:89, cmd_compute:108, cmd_cluster:160, main:2118",
+          "hamstercule/hub.py": "class Events:117, log_line:238, class Turn:309, class Hub:342",
+          "hamstercule/node.py": "class Pool:53, class Refused:81, class Unauthorized:85, class Node:181",
+          "hamstercule/httpd.py": "class TooBig:152, status_json:165, section:352, class Server:1031"
+        },
+        "meta": {
+          "doc_tier": {
+            "doc_limit": 40,
+            "doc_top_k": 10
+          }
+        }
+      },
+      "5000": {
+        "chars": 4987,
+        "lines": 76,
+        "modules": 35,
+        "mods_with_doc": 15,
+        "mods_with_syms": 33,
+        "symbols": 147,
+        "sym_chars": 2048,
+        "sym_share": 0.411,
+        "doc_chars": 695,
+        "has_plan_md": false,
+        "has_info_md": true,
+        "has_class_Hub": true,
+        "has_class_Node": true,
+        "has_class_Workspace": true,
+        "has_cmd_in_cli": true,
+        "cli_rank": 3,
+        "httpd_rank": 7,
+        "core_syms": {
+          "hamstercule/board.py": "descriptor:90, norm_scope:121, intake_due:711, task:1126, tail:1788",
+          "hamstercule/ws.py": "class HamError:71, class Workspace:248, Workspace.read_json:315, Workspace.write_json:340, Workspace.write_text:373",
+          "hamstercule/cli.py": "cmd_init:89, cmd_compute:108, cmd_cluster:160, cmd_executor:190, main:2118",
+          "hamstercule/hub.py": "class Events:117, private_dir:230, log_line:238, class Turn:309, class Hub:342",
+          "hamstercule/node.py": "class Pool:53, class Refused:81, class Unauthorized:85, class Node:181, class Steer:1481",
+          "hamstercule/httpd.py": "class TooBig:152, status_json:165, section:352, class Server:1031, serve:1064"
+        },
+        "meta": {
+          "doc_tier": {
+            "doc_limit": 45,
+            "doc_top_k": 15
+          }
+        }
+      },
+      "5500": {
+        "chars": 5493,
+        "lines": 76,
+        "modules": 35,
+        "mods_with_doc": 15,
+        "mods_with_syms": 33,
+        "symbols": 183,
+        "sym_chars": 2554,
+        "sym_share": 0.465,
+        "doc_chars": 695,
+        "has_plan_md": false,
+        "has_info_md": true,
+        "has_class_Hub": true,
+        "has_class_Node": true,
+        "has_class_Workspace": true,
+        "has_cmd_in_cli": true,
+        "cli_rank": 3,
+        "httpd_rank": 7,
+        "core_syms": {
+          "hamstercule/board.py": "class Duplicate:52, descriptor:90, norm_scope:121, intake_due:711, task:1126, check_cmd:1706, tail:1788",
+          "hamstercule/ws.py": "class HamError:71, write_private:100, norm_pattern:179, class Workspace:248, Workspace.read_json:315, Workspace.write_json:340, Workspace.write_text:373",
+          "hamstercule/cli.py": "cmd_init:89, cmd_compute:108, cmd_cluster:160, cmd_executor:190, cmd_launch:212, cmd_adopt:225, main:2118",
+          "hamstercule/hub.py": "activity:98, class Events:117, private_dir:230, log_line:238, class Turn:309, class Hub:342, mirror_free:2328",
+          "hamstercule/node.py": "class Pool:53, class Refused:81, class Unauthorized:85, class Node:181, class Steer:1481, gone:1515, login:1605",
+          "hamstercule/httpd.py": "class TooBig:152, roots:156, status_json:165, ago:312, section:352, class Server:1031, serve:1064"
+        },
+        "meta": {
+          "doc_tier": {
+            "doc_limit": 45,
+            "doc_top_k": 15
+          }
+        }
+      },
+      "6000": {
+        "chars": 5995,
+        "lines": 76,
+        "modules": 35,
+        "mods_with_doc": 15,
+        "mods_with_syms": 33,
+        "symbols": 216,
+        "sym_chars": 3056,
+        "sym_share": 0.51,
+        "doc_chars": 695,
+        "has_plan_md": false,
+        "has_info_md": true,
+        "has_class_Hub": true,
+        "has_class_Node": true,
+        "has_class_Workspace": true,
+        "has_cmd_in_cli": true,
+        "cli_rank": 3,
+        "httpd_rank": 7,
+        "core_syms": {
+          "hamstercule/board.py": "class Duplicate:52, descriptor:90, norm_scope:121, intake_due:711, task:1126, check_cmd:1706, tail:1788, rows:2250",
+          "hamstercule/ws.py": "class HamError:71, write_private:100, norm_pattern:179, class Workspace:248, Workspace.read_json:315, Workspace.write_json:340, Workspace.write_text:373, Workspace.event:455",
+          "hamstercule/cli.py": "cmd_init:89, cmd_compute:108, cmd_cluster:160, cmd_executor:190, cmd_launch:212, cmd_adopt:225, cmd_loop:260, main:2118",
+          "hamstercule/hub.py": "activity:98, class Events:117, private_dir:230, log_line:238, class Turn:309, class Hub:342, Hub.login_of:688, mirror_free:2328",
+          "hamstercule/node.py": "class Pool:53, class Refused:81, class Unauthorized:85, exclude_locally:131, class Node:181, class Steer:1481, gone:1515, login:1605",
+          "hamstercule/httpd.py": "class TooBig:152, roots:156, status_json:165, ago:312, section:352, class Server:1031, Server.shutdown:1059, serve:1064"
+        },
+        "meta": {
+          "doc_tier": {
+            "doc_limit": 45,
+            "doc_top_k": 15
+          }
+        }
+      },
+      "8000": {
+        "chars": 7384,
+        "lines": 76,
+        "modules": 35,
+        "mods_with_doc": 34,
+        "mods_with_syms": 33,
+        "symbols": 217,
+        "sym_chars": 3069,
+        "sym_share": 0.416,
+        "doc_chars": 2071,
+        "has_plan_md": false,
+        "has_info_md": true,
+        "has_class_Hub": true,
+        "has_class_Node": true,
+        "has_class_Workspace": true,
+        "has_cmd_in_cli": true,
+        "cli_rank": 3,
+        "httpd_rank": 7,
+        "core_syms": {
+          "hamstercule/board.py": "class Duplicate:52, descriptor:90, norm_scope:121, intake_due:711, task:1126, check_cmd:1706, tail:1788, rows:2250",
+          "hamstercule/ws.py": "class HamError:71, write_private:100, norm_pattern:179, class Workspace:248, Workspace.read_json:315, Workspace.write_json:340, Workspace.write_text:373, Workspace.event:455",
+          "hamstercule/cli.py": "cmd_init:89, cmd_compute:108, cmd_cluster:160, cmd_executor:190, cmd_launch:212, cmd_adopt:225, cmd_loop:260, main:2118",
+          "hamstercule/hub.py": "activity:98, class Events:117, private_dir:230, log_line:238, class Turn:309, class Hub:342, Hub.login_of:688, mirror_free:2328",
+          "hamstercule/node.py": "class Pool:53, class Refused:81, class Unauthorized:85, exclude_locally:131, class Node:181, class Steer:1481, gone:1515, login:1605",
+          "hamstercule/httpd.py": "class TooBig:152, roots:156, status_json:165, ago:312, section:352, class Server:1031, Server.shutdown:1059, serve:1064"
+        },
+        "meta": {
+          "doc_tier": {
+            "doc_limit": 60
+          }
+        }
+      }
+    }
+  },
+  "codemap_latency_b5000": {
+    "baseline": {
+      "median_ms": 316.3,
+      "runs_ms": [
+        316.3,
+        334.3,
+        310.5,
+        313.5,
+        366.5
+      ]
+    },
+    "ladder_v2": {
+      "median_ms": 323.3,
+      "runs_ms": [
+        318.3,
+        322.4,
+        324.4,
+        367.9,
+        323.3
+      ]
+    }
+  },
+  "seed": {
+    "task_ids": [
+      "T006",
+      "T008",
+      "T002",
+      "T009",
+      "T004",
+      "T010",
+      "T012",
+      "T007",
+      "T015",
+      "T019",
+      "T018",
+      "T022",
+      "T021",
+      "T025",
+      "T017",
+      "T027",
+      "T026",
+      "T028",
+      "T013",
+      "T020",
+      "T041",
+      "T035",
+      "T034",
+      "T042",
+      "T036",
+      "T044",
+      "T037",
+      "T038",
+      "T045",
+      "T046",
+      "T049",
+      "T048",
+      "T057",
+      "T061",
+      "T060",
+      "T065",
+      "T058",
+      "T063",
+      "T064",
+      "T074",
+      "T077"
+    ],
+    "summary": {
+      "baseline_named": {
+        "all": {
+          "n": 41,
+          "R@5": 0.495,
+          "hit@5": 0.707,
+          "P@5": 0.263,
+          "MRR": 0.612
+        },
+        "t066_35": {
+          "n": 35,
+          "R@5": 0.437,
+          "hit@5": 0.686,
+          "P@5": 0.246,
+          "MRR": 0.574
+        },
+        "post_t060": {
+          "n": 6,
+          "R@5": 0.833,
+          "hit@5": 0.833,
+          "P@5": 0.367,
+          "MRR": 0.833
+        },
+        "vs_v0_wins": 2,
+        "vs_v0_losses": 16
+      },
+      "V0_current": {
+        "all": {
+          "n": 41,
+          "R@5": 0.646,
+          "hit@5": 0.927,
+          "P@5": 0.376,
+          "MRR": 0.743
+        },
+        "t066_35": {
+          "n": 35,
+          "R@5": 0.609,
+          "hit@5": 0.914,
+          "P@5": 0.371,
+          "MRR": 0.713
+        },
+        "post_t060": {
+          "n": 6,
+          "R@5": 0.861,
+          "hit@5": 1.0,
+          "P@5": 0.4,
+          "MRR": 0.917
+        },
+        "vs_v0_wins": 0,
+        "vs_v0_losses": 0
+      },
+      "V1_pin2_first": {
+        "all": {
+          "n": 41,
+          "R@5": 0.67,
+          "hit@5": 0.951,
+          "P@5": 0.38,
+          "MRR": 0.773
+        },
+        "t066_35": {
+          "n": 35,
+          "R@5": 0.638,
+          "hit@5": 0.943,
+          "P@5": 0.377,
+          "MRR": 0.734
+        },
+        "post_t060": {
+          "n": 6,
+          "R@5": 0.861,
+          "hit@5": 1.0,
+          "P@5": 0.4,
+          "MRR": 1.0
+        },
+        "vs_v0_wins": 1,
+        "vs_v0_losses": 0
+      },
+      "V2_pin3_first": {
+        "all": {
+          "n": 41,
+          "R@5": 0.682,
+          "hit@5": 0.951,
+          "P@5": 0.385,
+          "MRR": 0.773
+        },
+        "t066_35": {
+          "n": 35,
+          "R@5": 0.638,
+          "hit@5": 0.943,
+          "P@5": 0.377,
+          "MRR": 0.734
+        },
+        "post_t060": {
+          "n": 6,
+          "R@5": 0.944,
+          "hit@5": 1.0,
+          "P@5": 0.433,
+          "MRR": 1.0
+        },
+        "vs_v0_wins": 2,
+        "vs_v0_losses": 0
+      },
+      "V3_pin_title_plus2": {
+        "all": {
+          "n": 41,
+          "R@5": 0.67,
+          "hit@5": 0.951,
+          "P@5": 0.38,
+          "MRR": 0.755
+        },
+        "t066_35": {
+          "n": 35,
+          "R@5": 0.638,
+          "hit@5": 0.943,
+          "P@5": 0.377,
+          "MRR": 0.756
+        },
+        "post_t060": {
+          "n": 6,
+          "R@5": 0.861,
+          "hit@5": 1.0,
+          "P@5": 0.4,
+          "MRR": 0.75
+        },
+        "vs_v0_wins": 1,
+        "vs_v0_losses": 0
+      },
+      "V4_rivet_prior": {
+        "all": {
+          "n": 41,
+          "R@5": 0.69,
+          "hit@5": 0.951,
+          "P@5": 0.395,
+          "MRR": 0.796
+        },
+        "t066_35": {
+          "n": 35,
+          "R@5": 0.647,
+          "hit@5": 0.943,
+          "P@5": 0.389,
+          "MRR": 0.775
+        },
+        "post_t060": {
+          "n": 6,
+          "R@5": 0.944,
+          "hit@5": 1.0,
+          "P@5": 0.433,
+          "MRR": 0.917
+        },
+        "vs_v0_wins": 4,
+        "vs_v0_losses": 0
+      },
+      "V5_split_rrf": {
+        "all": {
+          "n": 41,
+          "R@5": 0.689,
+          "hit@5": 0.951,
+          "P@5": 0.395,
+          "MRR": 0.8
+        },
+        "t066_35": {
+          "n": 35,
+          "R@5": 0.646,
+          "hit@5": 0.943,
+          "P@5": 0.389,
+          "MRR": 0.766
+        },
+        "post_t060": {
+          "n": 6,
+          "R@5": 0.944,
+          "hit@5": 1.0,
+          "P@5": 0.433,
+          "MRR": 1.0
+        },
+        "vs_v0_wins": 4,
+        "vs_v0_losses": 1
+      },
+      "V6_v0_plus_moddoc": {
+        "all": {
+          "n": 41,
+          "R@5": 0.664,
+          "hit@5": 0.927,
+          "P@5": 0.39,
+          "MRR": 0.779
+        },
+        "t066_35": {
+          "n": 35,
+          "R@5": 0.631,
+          "hit@5": 0.914,
+          "P@5": 0.389,
+          "MRR": 0.742
+        },
+        "post_t060": {
+          "n": 6,
+          "R@5": 0.861,
+          "hit@5": 1.0,
+          "P@5": 0.4,
+          "MRR": 1.0
+        },
+        "vs_v0_wins": 5,
+        "vs_v0_losses": 3
+      },
+      "V7_pin2_plus_moddoc": {
+        "all": {
+          "n": 41,
+          "R@5": 0.664,
+          "hit@5": 0.927,
+          "P@5": 0.39,
+          "MRR": 0.771
+        },
+        "t066_35": {
+          "n": 35,
+          "R@5": 0.631,
+          "hit@5": 0.914,
+          "P@5": 0.389,
+          "MRR": 0.732
+        },
+        "post_t060": {
+          "n": 6,
+          "R@5": 0.861,
+          "hit@5": 1.0,
+          "P@5": 0.4,
+          "MRR": 1.0
+        },
+        "vs_v0_wins": 5,
+        "vs_v0_losses": 3
+      },
+      "V8_pin2_plus_moddoc_comm": {
+        "all": {
+          "n": 41,
+          "R@5": 0.676,
+          "hit@5": 0.951,
+          "P@5": 0.395,
+          "MRR": 0.782
+        },
+        "t066_35": {
+          "n": 35,
+          "R@5": 0.635,
+          "hit@5": 0.943,
+          "P@5": 0.389,
+          "MRR": 0.745
+        },
+        "post_t060": {
+          "n": 6,
+          "R@5": 0.917,
+          "hit@5": 1.0,
+          "P@5": 0.433,
+          "MRR": 1.0
+        },
+        "vs_v0_wins": 7,
+        "vs_v0_losses": 4
+      },
+      "V9_pin2_bm25f": {
+        "all": {
+          "n": 41,
+          "R@5": 0.655,
+          "hit@5": 0.927,
+          "P@5": 0.38,
+          "MRR": 0.769
+        },
+        "t066_35": {
+          "n": 35,
+          "R@5": 0.62,
+          "hit@5": 0.914,
+          "P@5": 0.377,
+          "MRR": 0.73
+        },
+        "post_t060": {
+          "n": 6,
+          "R@5": 0.861,
+          "hit@5": 1.0,
+          "P@5": 0.4,
+          "MRR": 1.0
+        },
+        "vs_v0_wins": 3,
+        "vs_v0_losses": 2
+      },
+      "V10_pin2_bm25f_comm": {
+        "all": {
+          "n": 41,
+          "R@5": 0.668,
+          "hit@5": 0.951,
+          "P@5": 0.385,
+          "MRR": 0.772
+        },
+        "t066_35": {
+          "n": 35,
+          "R@5": 0.634,
+          "hit@5": 0.943,
+          "P@5": 0.383,
+          "MRR": 0.733
+        },
+        "post_t060": {
+          "n": 6,
+          "R@5": 0.861,
+          "hit@5": 1.0,
+          "P@5": 0.4,
+          "MRR": 1.0
+        },
+        "vs_v0_wins": 3,
+        "vs_v0_losses": 1
+      },
+      "V11_pin_title_bm25f_comm": {
+        "all": {
+          "n": 41,
+          "R@5": 0.668,
+          "hit@5": 0.951,
+          "P@5": 0.385,
+          "MRR": 0.754
+        },
+        "t066_35": {
+          "n": 35,
+          "R@5": 0.634,
+          "hit@5": 0.943,
+          "P@5": 0.383,
+          "MRR": 0.755
+        },
+        "post_t060": {
+          "n": 6,
+          "R@5": 0.861,
+          "hit@5": 1.0,
+          "P@5": 0.4,
+          "MRR": 0.75
+        },
+        "vs_v0_wins": 3,
+        "vs_v0_losses": 1
+      },
+      "V12_rivet_prior_bm25f_comm": {
+        "all": {
+          "n": 41,
+          "R@5": 0.685,
+          "hit@5": 0.951,
+          "P@5": 0.395,
+          "MRR": 0.79
+        },
+        "t066_35": {
+          "n": 35,
+          "R@5": 0.64,
+          "hit@5": 0.943,
+          "P@5": 0.389,
+          "MRR": 0.769
+        },
+        "post_t060": {
+          "n": 6,
+          "R@5": 0.944,
+          "hit@5": 1.0,
+          "P@5": 0.433,
+          "MRR": 0.917
+        },
+        "vs_v0_wins": 5,
+        "vs_v0_losses": 1
+      }
+    },
+    "diagnostics": [
+      {
+        "id": "T015",
+        "title": "make a dark mode toggle for the dashboard website",
+        "gold": [
+          "hamstercule/httpd.py",
+          "hamstercule/hubs.py",
+          "tests/test_http.py"
+        ],
+        "q_sample": [
+          "dark",
+          "mode",
+          "toggle",
+          "dashboard",
+          "website",
+          "dark",
+          "mode",
+          "toggle",
+          "dashboard",
+          "website",
+          "dark",
+          "mode",
+          "theme",
+          "toggle",
+          "dashboard"
+        ],
+        "t_hits": [],
+        "named_first": [],
+        "named_prio": [],
+        "by_file5": [
+          "tests/test_fix_f.py",
+          "hamstercule/ws.py",
+          "hamstercule/gate.py",
+          "hamstercule/engine.py",
+          "hamstercule/instructions.py"
+        ],
+        "by_moddoc5": [
+          "hamstercule/templates/config.toml",
+          "deploy/ham-executor.service",
+          "skills/setup/SKILL.md"
+        ],
+        "by_moddoc_comm5": [
+          "hamstercule/templates/config.toml",
+          "deploy/ham-executor.service",
+          "skills/setup/SKILL.md",
+          "hamstercule/drive.py",
+          "tests/test_stream.py"
+        ],
+        "by_bm25f5": [
+          "tests/test_fix_f.py",
+          "hamstercule/ws.py",
+          "hamstercule/gate.py",
+          "skills/setup/SKILL.md",
+          "hamstercule/instructions.py"
+        ],
+        "by_bm25f_comm5": [
+          "tests/test_fix_f.py",
+          "hamstercule/ws.py",
+          "hamstercule/gate.py",
+          "skills/setup/SKILL.md",
+          "hamstercule/instructions.py"
+        ],
+        "hist5": [],
+        "V0_R5": 0.0,
+        "V1_R5": 0.0,
+        "V7_R5": 0.0,
+        "V8_R5": 0.0,
+        "V10_R5": 0.0,
+        "V11_R5": 0.0,
+        "V12_R5": 0.0
+      },
+      {
+        "id": "T049",
+        "title": "remove Pommedeterre08314-bfbf1c9f from dashboard",
+        "gold": [
+          "hamstercule/httpd.py"
+        ],
+        "q_sample": [
+          "remove",
+          "pommedeterre08314",
+          "pommedeterre",
+          "08314",
+          "bfbf1c9f",
+          "bfbf",
+          "dashboard",
+          "remove",
+          "pommedeterre08314",
+          "pommedeterre",
+          "08314",
+          "bfbf1c9f",
+          "bfbf",
+          "dashboard"
+        ],
+        "t_hits": [],
+        "named_first": [],
+        "named_prio": [],
+        "by_file5": [
+          "hamstercule/tailscale.py",
+          "hamstercule/integrations.py",
+          "tests/test_fix_b.py",
+          "deploy/README.md",
+          "tests/test_agents.py"
+        ],
+        "by_moddoc5": [
+          "hamstercule/tailscale.py"
+        ],
+        "by_moddoc_comm5": [
+          "hamstercule/tailscale.py",
+          "tests/fake_agent.py"
+        ],
+        "by_bm25f5": [
+          "hamstercule/integrations.py",
+          "hamstercule/tailscale.py",
+          "tests/test_fix_b.py",
+          "tests/test_agents.py",
+          "deploy/README.md"
+        ],
+        "by_bm25f_comm5": [
+          "hamstercule/integrations.py",
+          "hamstercule/tailscale.py",
+          "tests/test_fix_b.py",
+          "tests/test_agents.py",
+          "deploy/README.md"
+        ],
+        "hist5": [
+          "hamstercule/httpd.py",
+          "hamstercule/hubs.py",
+          "tests/test_http.py",
+          "hamstercule/board.py",
+          "deploy/README.md"
+        ],
+        "V0_R5": 0.0,
+        "V1_R5": 0.0,
+        "V7_R5": 0.0,
+        "V8_R5": 0.0,
+        "V10_R5": 0.0,
+        "V11_R5": 0.0,
+        "V12_R5": 0.0
+      },
+      {
+        "id": "T057",
+        "title": "ham join with a new HAM_KEY uses that key, not the old token in node.json",
+        "gold": [
+          "hamstercule/cli.py",
+          "tests/test_team.py"
+        ],
+        "q_sample": [
+          "ham",
+          "join",
+          "ham_key",
+          "ham",
+          "key",
+          "uses",
+          "key",
+          "token",
+          "node",
+          "json",
+          "ham",
+          "join",
+          "ham_key",
+          "ham",
+          "key"
+        ],
+        "t_hits": [],
+        "named_first": [
+          "hamstercule/cli.py"
+        ],
+        "named_prio": [
+          "hamstercule/cli.py"
+        ],
+        "by_file5": [
+          "hamstercule/cli.py",
+          "INFO.md",
+          "hamstercule/hub.py",
+          "hamstercule/node.py",
+          "hamstercule/engine.py"
+        ],
+        "by_moddoc5": [
+          "hamstercule/adopt.py",
+          "hamstercule/tailscale.py",
+          "hamstercule/selfupdate.py",
+          "hamstercule/instructions.py",
+          "hamstercule/prompts/_frame.md"
+        ],
+        "by_moddoc_comm5": [
+          "hamstercule/cli.py",
+          "tests/test_team.py",
+          "hamstercule/hub.py",
+          "hamstercule/drive.py",
+          "hamstercule/adopt.py"
+        ],
+        "by_bm25f5": [
+          "hamstercule/cli.py",
+          "INFO.md",
+          "hamstercule/hub.py",
+          "tests/test_team.py",
+          "hamstercule/node.py"
+        ],
+        "by_bm25f_comm5": [
+          "hamstercule/cli.py",
+          "INFO.md",
+          "hamstercule/hub.py",
+          "tests/test_team.py",
+          "hamstercule/node.py"
+        ],
+        "hist5": [
+          "tests/test_board.py",
+          "hamstercule/node.py",
+          "hamstercule/templates/config.toml",
+          "hamstercule/ws.py",
+          "hamstercule/hub.py"
+        ],
+        "V0_R5": 0.5,
+        "V1_R5": 0.5,
+        "V7_R5": 0.5,
+        "V8_R5": 0.5,
+        "V10_R5": 0.5,
+        "V11_R5": 0.5,
+        "V12_R5": 0.5
+      },
+      {
+        "id": "T061",
+        "title": "Build stdlib tiered code map and wire it into AGENTS.md via instructions.py",
+        "gold": [
+          "hamstercule/instructions.py"
+        ],
+        "q_sample": [
+          "build",
+          "stdlib",
+          "tiered",
+          "code",
+          "map",
+          "wire",
+          "agents",
+          "md",
+          "instructions",
+          "py",
+          "build",
+          "stdlib",
+          "tiered",
+          "code",
+          "map"
+        ],
+        "t_hits": [
+          "hamstercule/instructions.py"
+        ],
+        "named_first": [
+          "hamstercule/instructions.py",
+          "hamstercule/cli.py",
+          "hamstercule/httpd.py",
+          "hamstercule/board.py",
+          "hamstercule/hub.py",
+          "hamstercule/node.py"
+        ],
+        "named_prio": [
+          "hamstercule/instructions.py",
+          "hamstercule/board.py",
+          "INFO.md",
+          "hamstercule/cli.py",
+          "hamstercule/httpd.py",
+          "hamstercule/hub.py"
+        ],
+        "by_file5": [
+          "INFO.md",
+          "hamstercule/seed.py",
+          "hamstercule/cli.py",
+          "hamstercule/hub.py",
+          "hamstercule/render.py"
+        ],
+        "by_moddoc5": [
+          "hamstercule/instructions.py",
+          "hamstercule/seed.py",
+          "hamstercule/library.py",
+          "hamstercule/integrations.py",
+          "hamstercule/executor.py"
+        ],
+        "by_moddoc_comm5": [
+          "hamstercule/seed.py",
+          "hamstercule/instructions.py",
+          "hamstercule/hub.py",
+          "hamstercule/node.py",
+          "hamstercule/drive.py"
+        ],
+        "by_bm25f5": [
+          "INFO.md",
+          "hamstercule/seed.py",
+          "hamstercule/hub.py",
+          "hamstercule/cli.py",
+          "hamstercule/render.py"
+        ],
+        "by_bm25f_comm5": [
+          "INFO.md",
+          "hamstercule/seed.py",
+          "hamstercule/cli.py",
+          "hamstercule/hub.py",
+          "hamstercule/render.py"
+        ],
+        "hist5": [
+          "hamstercule/board.py",
+          "hamstercule/loop.py",
+          "tests/test_board_more.py",
+          "hamstercule/seed.py",
+          "tests/test_seed.py"
+        ],
+        "V0_R5": 0.0,
+        "V1_R5": 1.0,
+        "V7_R5": 1.0,
+        "V8_R5": 1.0,
+        "V10_R5": 1.0,
+        "V11_R5": 1.0,
+        "V12_R5": 1.0
+      },
+      {
+        "id": "T060",
+        "title": "Every do task's prompt carries the seed the hub chose at issue, with a switch and an odd/even A/B split, and each landing logs how well the seed predicted the changed files",
+        "gold": [
+          "hamstercule/board.py",
+          "hamstercule/render.py",
+          "tests/test_seed.py"
+        ],
+        "q_sample": [
+          "every",
+          "task",
+          "prompt",
+          "carries",
+          "seed",
+          "hub",
+          "chose",
+          "issue",
+          "switch",
+          "odd",
+          "even",
+          "split",
+          "landing",
+          "logs",
+          "well"
+        ],
+        "t_hits": [],
+        "named_first": [
+          "hamstercule/seed.py",
+          "hamstercule/ws.py",
+          "hamstercule/board.py",
+          "hamstercule/render.py",
+          "hamstercule/prompts/board_frame.md",
+          "hamstercule/prompts/board_do.md"
+        ],
+        "named_prio": [
+          "tests/test_handoffs.py",
+          "hamstercule/seed.py",
+          "hamstercule/ws.py",
+          "hamstercule/board.py",
+          "hamstercule/render.py",
+          "hamstercule/prompts/board_frame.md"
+        ],
+        "by_file5": [
+          "hamstercule/board.py",
+          "INFO.md",
+          "hamstercule/hub.py",
+          "tests/test_handoffs.py",
+          "hamstercule/render.py"
+        ],
+        "by_moddoc5": [
+          "hamstercule/selfupdate.py",
+          "hamstercule/board.py",
+          "hamstercule/instructions.py",
+          "hamstercule/codemap.py",
+          "hamstercule/seed.py"
+        ],
+        "by_moddoc_comm5": [
+          "hamstercule/board.py",
+          "tests/test_board.py",
+          "hamstercule/hub.py",
+          "hamstercule/render.py",
+          "hamstercule/httpd.py"
+        ],
+        "by_bm25f5": [
+          "hamstercule/board.py",
+          "INFO.md",
+          "hamstercule/hub.py",
+          "tests/test_board.py",
+          "tests/test_handoffs.py"
+        ],
+        "by_bm25f_comm5": [
+          "hamstercule/board.py",
+          "INFO.md",
+          "hamstercule/hub.py",
+          "tests/test_board.py",
+          "tests/test_handoffs.py"
+        ],
+        "hist5": [
+          "hamstercule/board.py",
+          "hamstercule/prompts/board_do.md",
+          "hamstercule/templates/config.toml",
+          "hamstercule/ws.py",
+          "hamstercule/seed.py"
+        ],
+        "V0_R5": 0.667,
+        "V1_R5": 0.667,
+        "V7_R5": 0.667,
+        "V8_R5": 0.667,
+        "V10_R5": 0.667,
+        "V11_R5": 0.667,
+        "V12_R5": 0.667
+      },
+      {
+        "id": "T065",
+        "title": "The hub keeps each run's `measure` from heartbeats, and `ham metrics` shows per program and per task the time to first edit, total time, calls split by kind and the sent-back rate",
+        "gold": [
+          "hamstercule/hub.py",
+          "hamstercule/metrics.py"
+        ],
+        "q_sample": [
+          "hub",
+          "keeps",
+          "run",
+          "measure",
+          "heartbeats",
+          "ham",
+          "metrics",
+          "shows",
+          "program",
+          "task",
+          "time",
+          "first",
+          "edit",
+          "total",
+          "time"
+        ],
+        "t_hits": [],
+        "named_first": [
+          "hamstercule/hub.py",
+          "tests/test_stream.py",
+          "hamstercule/metrics.py",
+          "hamstercule/cli.py",
+          "tests/run.py"
+        ],
+        "named_prio": [
+          "tests/test_stream.py",
+          "hamstercule/hub.py",
+          "hamstercule/metrics.py",
+          "hamstercule/cli.py",
+          "tests/run.py"
+        ],
+        "by_file5": [
+          "INFO.md",
+          "hamstercule/hub.py",
+          "hamstercule/board.py",
+          "hamstercule/node.py",
+          "hamstercule/engine.py"
+        ],
+        "by_moddoc5": [
+          "hamstercule/stream.py",
+          "hamstercule/library.py",
+          "hamstercule/selfupdate.py",
+          "hamstercule/executor.py",
+          "hamstercule/instructions.py"
+        ],
+        "by_moddoc_comm5": [
+          "hamstercule/node.py",
+          "tests/test_team.py",
+          "hamstercule/stream.py",
+          "hamstercule/drive.py",
+          "hamstercule/board.py"
+        ],
+        "by_bm25f5": [
+          "INFO.md",
+          "hamstercule/hub.py",
+          "hamstercule/board.py",
+          "hamstercule/node.py",
+          "hamstercule/engine.py"
+        ],
+        "by_bm25f_comm5": [
+          "INFO.md",
+          "hamstercule/hub.py",
+          "hamstercule/board.py",
+          "hamstercule/node.py",
+          "hamstercule/engine.py"
+        ],
+        "hist5": [
+          "hamstercule/board.py",
+          "hamstercule/hub.py",
+          "hamstercule/loop.py",
+          "tests/test_board_more.py",
+          "hamstercule/cli.py"
+        ],
+        "V0_R5": 0.5,
+        "V1_R5": 0.5,
+        "V7_R5": 0.5,
+        "V8_R5": 0.5,
+        "V10_R5": 0.5,
+        "V11_R5": 0.5,
+        "V12_R5": 1.0
+      },
+      {
+        "id": "T063",
+        "title": "stream.classify labels every tool call of Claude, Codex and agy as read, search, edit, run, other or unknown, and `python3 -m hamstercule.stream replay` counts them in a saved log",
+        "gold": [
+          "hamstercule/stream.py",
+          "tests/test_stream.py"
+        ],
+        "q_sample": [
+          "stream",
+          "classify",
+          "labels",
+          "every",
+          "tool",
+          "call",
+          "claude",
+          "codex",
+          "agy",
+          "read",
+          "search",
+          "edit",
+          "run",
+          "other",
+          "unknown"
+        ],
+        "t_hits": [],
+        "named_first": [
+          "hamstercule/stream.py",
+          "tests/run.py",
+          "tests/test_stream.py"
+        ],
+        "named_prio": [
+          "tests/run.py",
+          "tests/test_stream.py",
+          "hamstercule/stream.py"
+        ],
+        "by_file5": [
+          "INFO.md",
+          "hamstercule/stream.py",
+          "tests/test_stream.py",
+          "hamstercule/cli.py",
+          "hamstercule/hub.py"
+        ],
+        "by_moddoc5": [
+          "hamstercule/stream.py",
+          "hamstercule/instructions.py",
+          "hamstercule/web.py",
+          "hamstercule/integrations.py",
+          "hamstercule/seed.py"
+        ],
+        "by_moddoc_comm5": [
+          "hamstercule/drive.py",
+          "hamstercule/stream.py",
+          "hamstercule/mcp.py",
+          "hamstercule/board.py",
+          "tests/test_stream.py"
+        ],
+        "by_bm25f5": [
+          "INFO.md",
+          "hamstercule/stream.py",
+          "tests/test_stream.py",
+          "hamstercule/hub.py",
+          "hamstercule/cli.py"
+        ],
+        "by_bm25f_comm5": [
+          "INFO.md",
+          "hamstercule/stream.py",
+          "tests/test_stream.py",
+          "hamstercule/cli.py",
+          "hamstercule/hub.py"
+        ],
+        "hist5": [
+          "tests/test_seed.py",
+          "hamstercule/board.py",
+          "hamstercule/hub.py",
+          "hamstercule/metrics.py",
+          "tests/test_metrics.py"
+        ],
+        "V0_R5": 1.0,
+        "V1_R5": 1.0,
+        "V7_R5": 1.0,
+        "V8_R5": 1.0,
+        "V10_R5": 1.0,
+        "V11_R5": 1.0,
+        "V12_R5": 1.0
+      },
+      {
+        "id": "T064",
+        "title": "Each agent run carries a cumulative `measure` (elapsed, first edit, calls before it) in its heartbeats, and the node sends a final one before handing in",
+        "gold": [
+          "hamstercule/node.py",
+          "hamstercule/stream.py",
+          "tests/test_stream.py"
+        ],
+        "q_sample": [
+          "agent",
+          "run",
+          "carries",
+          "cumulative",
+          "measure",
+          "elapsed",
+          "first",
+          "edit",
+          "calls",
+          "before",
+          "heartbeats",
+          "node",
+          "sends",
+          "final",
+          "before"
+        ],
+        "t_hits": [],
+        "named_first": [
+          "hamstercule/stream.py",
+          "hamstercule/drive.py",
+          "hamstercule/node.py",
+          "tests/test_stream.py",
+          "tests/run.py"
+        ],
+        "named_prio": [
+          "hamstercule/stream.py",
+          "hamstercule/drive.py",
+          "hamstercule/node.py",
+          "tests/test_stream.py",
+          "tests/run.py"
+        ],
+        "by_file5": [
+          "INFO.md",
+          "hamstercule/hub.py",
+          "tests/test_stream.py",
+          "hamstercule/stream.py",
+          "hamstercule/node.py"
+        ],
+        "by_moddoc5": [
+          "hamstercule/stream.py",
+          "hamstercule/selfupdate.py",
+          "hamstercule/instructions.py",
+          "hamstercule/library.py",
+          "hamstercule/executor.py"
+        ],
+        "by_moddoc_comm5": [
+          "hamstercule/stream.py",
+          "tests/test_stream.py",
+          "hamstercule/hub.py",
+          "hamstercule/node.py",
+          "tests/test_team.py"
+        ],
+        "by_bm25f5": [
+          "hamstercule/hub.py",
+          "INFO.md",
+          "hamstercule/node.py",
+          "tests/test_stream.py",
+          "hamstercule/stream.py"
+        ],
+        "by_bm25f_comm5": [
+          "hamstercule/hub.py",
+          "INFO.md",
+          "tests/test_stream.py",
+          "hamstercule/node.py",
+          "hamstercule/stream.py"
+        ],
+        "hist5": [
+          "hamstercule/hub.py",
+          "hamstercule/metrics.py",
+          "tests/test_metrics.py",
+          "tests/test_stream.py",
+          "hamstercule/stream.py"
+        ],
+        "V0_R5": 1.0,
+        "V1_R5": 1.0,
+        "V7_R5": 1.0,
+        "V8_R5": 1.0,
+        "V10_R5": 1.0,
+        "V11_R5": 1.0,
+        "V12_R5": 1.0
+      },
+      {
+        "id": "T074",
+        "title": "stream replay infers each log's worktree root and reports root, root_source and a classifier rules digest",
+        "gold": [
+          "hamstercule/stream.py",
+          "tests/test_stream.py"
+        ],
+        "q_sample": [
+          "stream",
+          "replay",
+          "infers",
+          "log",
+          "worktree",
+          "root",
+          "reports",
+          "root",
+          "root_source",
+          "root",
+          "source",
+          "classifier",
+          "rules",
+          "digest",
+          "stream"
+        ],
+        "t_hits": [],
+        "named_first": [
+          "hamstercule/stream.py",
+          "hamstercule/node.py",
+          "tests/test_stream.py",
+          "tests/run.py"
+        ],
+        "named_prio": [
+          "hamstercule/stream.py",
+          "hamstercule/node.py",
+          "tests/test_stream.py",
+          "tests/run.py"
+        ],
+        "by_file5": [
+          "hamstercule/stream.py",
+          "INFO.md",
+          "tests/test_stream.py",
+          "hamstercule/hub.py",
+          "hamstercule/node.py"
+        ],
+        "by_moddoc5": [
+          "tests/test_stream.py",
+          "hamstercule/instructions.py",
+          "hamstercule/mcp.py",
+          "hamstercule/executor.py",
+          "hamstercule/codemap.py"
+        ],
+        "by_moddoc_comm5": [
+          "hamstercule/stream.py",
+          "tests/test_stream.py",
+          "hamstercule/drive.py",
+          "hamstercule/mcp.py",
+          "hamstercule/node.py"
+        ],
+        "by_bm25f5": [
+          "hamstercule/stream.py",
+          "tests/test_stream.py",
+          "INFO.md",
+          "hamstercule/hub.py",
+          "hamstercule/node.py"
+        ],
+        "by_bm25f_comm5": [
+          "hamstercule/stream.py",
+          "tests/test_stream.py",
+          "hamstercule/hub.py",
+          "INFO.md",
+          "hamstercule/node.py"
+        ],
+        "hist5": [
+          "hamstercule/stream.py",
+          "tests/test_stream.py",
+          "hamstercule/node.py",
+          "hamstercule/hub.py",
+          "hamstercule/metrics.py"
+        ],
+        "V0_R5": 1.0,
+        "V1_R5": 1.0,
+        "V7_R5": 1.0,
+        "V8_R5": 1.0,
+        "V10_R5": 1.0,
+        "V11_R5": 1.0,
+        "V12_R5": 1.0
+      },
+      {
+        "id": "T077",
+        "title": "ham metrics keeps the classifier version per run, never pools versions, and reports a seed x code-map 2x2 A/B block per program",
+        "gold": [
+          "hamstercule/metrics.py",
+          "tests/test_metrics.py"
+        ],
+        "q_sample": [
+          "ham",
+          "metrics",
+          "keeps",
+          "classifier",
+          "version",
+          "run",
+          "never",
+          "pools",
+          "versions",
+          "reports",
+          "seed",
+          "code",
+          "map",
+          "x2",
+          "block"
+        ],
+        "t_hits": [],
+        "named_first": [
+          "hamstercule/metrics.py",
+          "hamstercule/board.py",
+          "hamstercule/hub.py",
+          "tests/test_metrics.py",
+          "tests/run.py"
+        ],
+        "named_prio": [
+          "hamstercule/board.py",
+          "tests/test_metrics.py",
+          "hamstercule/metrics.py",
+          "hamstercule/hub.py",
+          "tests/run.py"
+        ],
+        "by_file5": [
+          "hamstercule/metrics.py",
+          "INFO.md",
+          "tests/test_metrics.py",
+          "hamstercule/hub.py",
+          "hamstercule/board.py"
+        ],
+        "by_moddoc5": [
+          "hamstercule/instructions.py",
+          "hamstercule/codemap.py",
+          "hamstercule/library.py",
+          "hamstercule/integrations.py",
+          "tests/load.py"
+        ],
+        "by_moddoc_comm5": [
+          "tests/test_stream.py",
+          "hamstercule/stream.py",
+          "hamstercule/board.py",
+          "hamstercule/instructions.py",
+          "hamstercule/drive.py"
+        ],
+        "by_bm25f5": [
+          "hamstercule/metrics.py",
+          "INFO.md",
+          "tests/test_metrics.py",
+          "hamstercule/hub.py",
+          "hamstercule/board.py"
+        ],
+        "by_bm25f_comm5": [
+          "hamstercule/metrics.py",
+          "INFO.md",
+          "tests/test_metrics.py",
+          "hamstercule/hub.py",
+          "hamstercule/board.py"
+        ],
+        "hist5": [
+          "hamstercule/stream.py",
+          "tests/test_stream.py",
+          "hamstercule/hub.py",
+          "hamstercule/metrics.py",
+          "tests/test_metrics.py"
+        ],
+        "V0_R5": 1.0,
+        "V1_R5": 1.0,
+        "V7_R5": 1.0,
+        "V8_R5": 1.0,
+        "V10_R5": 1.0,
+        "V11_R5": 1.0,
+        "V12_R5": 1.0
+      }
+    ]
+  }
+}

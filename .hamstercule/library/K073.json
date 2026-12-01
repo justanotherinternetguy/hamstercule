@@ -1,0 +1,28 @@
+{
+ "id": "K073",
+ "kind": "finding",
+ "title": "Loop 2 context-v2: research",
+ "summary": "Answer to T072. Build **three coordinated, stdlib-only changes** across `codemap.py`, `seed.py`, and `ws.py`/`board.py`/`instructions.py` (with `render.py` unchanged): 1. **Code map (`hamstercule/codemap.py`) — Rivet-style docstring representation ladder + bare-attribute collision fix + single-doc TOC**: Drop secondary/obsolete root docs (`plan.md`, capping `_docs()` to 1 doc prioritizing `INFO.md`), replace all-or-nothing docstring dropping with a 4-rung word-boundary docstring ladder (`70 -> 45 -> 30 -> 0` chars) gated on preserving `>= 33%` symbol character share and `>= 80` symbols (for `b",
+ "tags": [
+  "answer"
+ ],
+ "links": [
+  "T072"
+ ],
+ "by": "agy-laptop-d7271a4f",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796150831,
+ "status": "open",
+ "chars": 39378,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "agy-laptop-d7271a4f",
+  "owner": "justanotherinternetguy@github",
+  "agent": "agy",
+  "family": "gemini",
+  "task": "T072.do",
+  "commit": "6f24ee759e682d7c4bccf3131a928a5eb229667d"
+ },
+ "attachments": []
+}

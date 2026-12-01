@@ -1,0 +1,31 @@
+{
+ "id": "K074",
+ "kind": "lesson",
+ "title": "Bare ast.Attribute matching against class methods pollutes codemap symbol ranks",
+ "summary": "In codemap.py, match bare ast.Attribute references to class methods only when the calling file imports the defining module, and propagate method rank up to the enclosing class.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T072.do"
+ ],
+ "by": "agy-laptop-d7271a4f",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796150831,
+ "status": "open",
+ "chars": 438,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "agy-laptop-d7271a4f",
+  "owner": "justanotherinternetguy@github",
+  "agent": "agy",
+  "family": "gemini",
+  "task": "T072.do",
+  "commit": "6f24ee759e682d7c4bccf3131a928a5eb229667d"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

@@ -1,0 +1,20 @@
+[
+  {
+    "title": "Bare ast.Attribute matching against class methods pollutes codemap symbol ranks",
+    "sentence": "In codemap.py, match bare ast.Attribute references to class methods only when the calling file imports the defining module, and propagate method rank up to the enclosing class.",
+    "content": "Measured at ee51576 on pve2-cpu (J0ce1f589e237): codemap._parse_python registered class methods in the global bare defines table, so ws.cfg/self.cfg across 30 modules gave Hub.cfg sym_rank=0.02196 (22x above class Hub's 0.001 tie-break) and Path.unlink() put Node.unlink #1 in node.py. Scoping bare attribute hits to imported modules and anchoring container classes surfaced class Hub:342, class Node:181, and class Workspace:248 cleanly.",
+    "pitfall": true
+  },
+  {
+    "title": "seed.py already caches module docstrings in <module> symbols; use an additive path prior plus prose-only fallback",
+    "sentence": "Prefer a decaying additive path-mention prior on top of RRF plus a prose-only fallback reusing files[path]'s <module> terms over hard-pinning or unconditional docstring BM25.",
+    "content": "Replayed over all 41 landed Tnnn commits at ee51576 (Jae6942fe10a8): hard-pinning named[:2] reached R@5 0.670 (1 win, 0 losses), whereas a Rivet-style additive prior (+0.25 title, +0.14 body, decaying by 1+0.5*rank) plus prose-only weights [2.0, 1.0, 1.5, 0.5] over (mentioned, by_file, hist, by_mod) reached R@5 0.708 and hit@5 0.976 (40/41, 6 wins / 1 partial loss), fixing T061 (0->1) and T049 (0->1) with zero extra AST passes. Module docstrings alone cannot bridge pure vocabulary gaps like T015 ('dashboard website' vs 'HTTP front door ... status page').",
+    "pitfall": false
+  },
+  {
+    "title": "Enforce codemap A/B off-arm in instructions.write via materialized board/state.json and emit arms on task_open",
+    "sentence": "Record codemap_off in st['tasks'][tid] and arms={'seed': bool, 'map': bool} on task_open at board.issue, then check Path(wt).name in board/state.json inside instructions.write without touching node.py.",
+    "content": "Landed metrics.py (ee51576) already reads 2x2 A/B arms from task_open/leased events' arms dict, and node.py:696,706-707 materializes .hamstercule/board/state.json into wt=self.dir/'wt'/tid right before calling instructions.write(wt, ws). Checking Path(wt).name against board/state.json in instructions.write keeps codemap A/B enforcement strictly inside instructions.py and leaves node.py untouched.",
+    "pitfall": false
+  }
+]

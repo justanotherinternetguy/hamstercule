@@ -1,0 +1,29 @@
+{
+ "id": "K075",
+ "kind": "lesson",
+ "title": "seed.py already caches module docstrings in <module> symbols; use an additive path prior plus prose-only fallback",
+ "summary": "Prefer a decaying additive path-mention prior on top of RRF plus a prose-only fallback reusing files[path]'s <module> terms over hard-pinning or unconditional docstring BM25.",
+ "tags": [],
+ "links": [
+  "T072.do"
+ ],
+ "by": "agy-laptop-d7271a4f",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796150831,
+ "status": "open",
+ "chars": 560,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "agy-laptop-d7271a4f",
+  "owner": "justanotherinternetguy@github",
+  "agent": "agy",
+  "family": "gemini",
+  "task": "T072.do",
+  "commit": "6f24ee759e682d7c4bccf3131a928a5eb229667d"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}
