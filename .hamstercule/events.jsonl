@@ -691,3 +691,4 @@
 {"t": 1796140407, "event": "checked", "task": "T035", "name": "tests", "ok": true, "seconds": 46.1}
 {"t": 1796140407, "event": "task_completed", "task": "T035", "by": "agy-laptop-d7271a4f", "commit": "dbd3a8d0a9f925732208074ff2f15615e7ecced9"}
 {"t": 1796140407, "event": "leased", "task": "T042.do", "node": "agy-laptop-d7271a4f"}
+{"t": 1796140421, "event": "progress", "node": "codex-laptop-7104f128", "owner": "justanotherinternetguy@github", "task": "T034.do", "role": "worker", "title": "R&D loops: the loop state machine, its three task kinds and one test", "text": "The single two-track/two-loop integration test passed on pve2-cpu, including eight real build landings and full feedback carryover; report is ready.", "milestone": true}
