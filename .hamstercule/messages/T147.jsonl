@@ -1,2 +1,3 @@
 {"id": "T147#1", "thread": "T147", "from": "hub", "kind": "source", "text": "from library entry K157: read it with `ham read K157`", "t": 1796169115}
 {"id": "T147#2", "thread": "T147", "from": "CrippledJevil-fe6bf337", "kind": "released", "text": "it could not be set up on this node: base commit e4ef1ce0a82f1c576e896fa7bec6fd1ca084bb55 of T147.do is not on the remote yet; run `ham work next` again", "t": 1796169254}
+{"id": "T147#3", "thread": "T147", "from": "codex-laptop-7104f128", "kind": "released", "text": "this node's codex account is out of usage", "t": 1796169260}
