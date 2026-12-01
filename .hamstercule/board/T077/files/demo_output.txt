@@ -1,0 +1,34 @@
+Jb04ef2a4711c: queued, next to start
+.
+----------------------------------------------------------------------
+Ran 1 test in 0.035s
+
+OK
+Agents (per run, measured on the node):
+  claude v1: 1 runs (1 ended), first edit median 60s p90 60s (n=1), elapsed median 100s p90 100s, calls median 40; before first edit median 7 reads, 1 searches (n=1); unknown 5%; sent back 0 of 1 settled (0%)
+  claude v2: 10 runs (10 ended), first edit median 47s p90 63s (n=10), elapsed median 100s p90 100s, calls median 40; before first edit median 7 reads, 1 searches (n=10); unknown 5%; sent back 0 of 10 settled (0%)
+  claude v1 A/B cells (ended do runs): seed_on/map_on 0, seed_on/map_off 0, seed_off/map_on 0, seed_off/map_off 0, unknown 1
+    seed: n too small (on n=0, off n=0)
+    map: n too small (on n=0, off n=0)
+  claude v2 A/B cells (ended do runs): seed_on/map_on 3, seed_on/map_off 2, seed_off/map_on 3, seed_off/map_off 2, unknown 0
+    seed: first edit median on 32s vs off 62s (delta -30s), elapsed on 100s vs off 100s (delta 0s), reads before edit on 7 vs off 7 (delta 0) (on n=5, off n=5)
+    map: n too small (on n=6, off n=4)
+  all programs v1 (exploratory) A/B cells (ended do runs): seed_on/map_on 0, seed_on/map_off 0, seed_off/map_on 0, seed_off/map_off 0, unknown 1
+    seed: n too small (on n=0, off n=0)
+    map: n too small (on n=0, off n=0)
+  all programs v2 (exploratory) A/B cells (ended do runs): seed_on/map_on 3, seed_on/map_off 2, seed_off/map_on 3, seed_off/map_off 2, unknown 0
+    seed: first edit median on 32s vs off 62s (delta -30s, exploratory p=0.0395), elapsed on 100s vs off 100s (delta 0s), reads before edit on 7 vs off 7 (delta 0) (on n=5, off n=5)
+    map: n too small (on n=6, off n=4)
+  task | program | first edit s | elapsed s | calls | R/S/E/X/O/U/M | outcome
+  T099.do | claude | 60 | 100 | 40 | 10/5/6/4/3/2/10 | landed
+  T010.do | claude | 64 | 100 | 40 | 10/5/6/4/3/2/10 | landed
+  T009.do | claude | 34 | 100 | 40 | 10/5/6/4/3/2/10 | landed
+  T008.do | claude | 63 | 100 | 40 | 10/5/6/4/3/2/10 | landed
+  T007.do | claude | 33 | 100 | 40 | 10/5/6/4/3/2/10 | landed
+  T006.do | claude | 62 | 100 | 40 | 10/5/6/4/3/2/10 | landed
+  T005.do | claude | 32 | 100 | 40 | 10/5/6/4/3/2/10 | landed
+  T004.do | claude | 61 | 100 | 40 | 10/5/6/4/3/2/10 | landed
+  T003.do | claude | 31 | 100 | 40 | 10/5/6/4/3/2/10 | landed
+  T002.do | claude | 60 | 100 | 40 | 10/5/6/4/3/2/10 | landed
+  T001.do | claude | 30 | 100 | 40 | 10/5/6/4/3/2/10 | landed
+  Without measures (older nodes, not put down to a program): 0 task(s), 0 call(s).

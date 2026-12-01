@@ -1426,3 +1426,6 @@
 {"t": 1796149576, "event": "compute_done", "job": "J0a434b1638f6", "executor": "pve2-cpu", "exit": 0}
 {"t": 1796149594, "event": "compute_job", "job": "Jb04ef2a4711c", "by": "Pommedeterre08314-dc730941", "gpu": false, "heavy": false, "task": "T077.do"}
 {"t": 1796149597, "event": "compute_done", "job": "Jb04ef2a4711c", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796149604, "event": "lease_expired", "task": "T072.do", "node": "claude-laptop-3dcff640", "lapsed": true}
+{"t": 1796149604, "event": "submitted", "task": "T077.do", "node": "Pommedeterre08314-dc730941", "sha": "5f5308798a26dc8992fcda99d196af850920972d"}
+{"t": 1796149604, "event": "compute_job", "job": "J9fa474ce960a", "by": "hub", "gpu": false, "heavy": true, "task": null}
