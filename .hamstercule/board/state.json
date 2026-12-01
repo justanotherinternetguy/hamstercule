@@ -201,16 +201,16 @@
    "self_check": false
   },
   "T012.do": {
-   "state": "open",
+   "state": "leased",
    "attempt": 1,
    "try": 1,
    "for": 1,
    "item": "T012",
-   "node": null,
-   "lease": null,
-   "until": 0,
+   "node": "codex-laptop-7104f128",
+   "lease": "8e3ba3e8",
+   "until": 1796133975,
    "expiries": 0,
-   "base": null,
+   "base": "e37dc677a564b22a2e4e4460cdf732a8cc1c3e94",
    "sub": null,
    "opened": 1796128502,
    "errors": [],
@@ -230,19 +230,20 @@
    "lessons": [
     "K010",
     "K011"
-   ]
+   ],
+   "self_check": false
   },
   "T013.do": {
-   "state": "open",
+   "state": "leased",
    "attempt": 1,
    "try": 1,
    "for": 1,
    "item": "T013",
-   "node": null,
-   "lease": null,
-   "until": 0,
+   "node": "codex-laptop-7104f128",
+   "lease": "01461593",
+   "until": 1796139375,
    "expiries": 0,
-   "base": null,
+   "base": "e37dc677a564b22a2e4e4460cdf732a8cc1c3e94",
    "sub": null,
    "opened": 1796128502,
    "errors": [],
@@ -262,7 +263,8 @@
    "lessons": [
     "K010",
     "K011"
-   ]
+   ],
+   "self_check": false
   },
   "T014.do": {
    "state": "open",

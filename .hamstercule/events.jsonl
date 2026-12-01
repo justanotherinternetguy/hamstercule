@@ -161,3 +161,5 @@
 {"t": 1796128567, "event": "task_outside_scope", "task": "T010", "files": ["tests/test_compute_cluster.py"]}
 {"t": 1796128567, "event": "task_completed", "task": "T010", "by": "claude-laptop-3dcff640", "commit": "e37dc677a564b22a2e4e4460cdf732a8cc1c3e94"}
 {"t": 1796128567, "event": "task_nearby", "task": "T007", "landed": "T010", "commit": "e37dc677a564b22a2e4e4460cdf732a8cc1c3e94", "files": ["tests/test_compute_cluster.py"]}
+{"t": 1796128575, "event": "leased", "task": "T012.do", "node": "codex-laptop-7104f128"}
+{"t": 1796128575, "event": "leased", "task": "T013.do", "node": "codex-laptop-7104f128"}
