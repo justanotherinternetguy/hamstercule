@@ -221,3 +221,4 @@
 {"t": 1796128983, "event": "compute_job", "job": "J04aed02837f6", "by": "agy-laptop-d7271a4f", "gpu": false, "heavy": false, "task": "T015.do"}
 {"t": 1796128989, "event": "agent_activity", "task": "T007.do", "node": "agy-laptop-d7271a4f", "calls": 1, "recent": ["run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T007.do && \\ WT=\"$PWD\" &&…"]}
 {"t": 1796128989, "event": "agent_activity", "task": "T015.do", "node": "agy-laptop-d7271a4f", "calls": 4, "recent": ["edit_file", "run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T015.do && /home/thinkies…", "run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T015.do && grep -n \"^clas…", "run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T015.do && /home/thinkies…"]}
+{"t": 1796128998, "event": "compute_done", "job": "J04aed02837f6", "executor": "pve1-cpu", "exit": 0}
