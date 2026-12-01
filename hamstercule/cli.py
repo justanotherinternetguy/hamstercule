@@ -304,8 +304,8 @@ def cmd_doctor(args):
             has = (integrations.where(integrations.SKILL_DIRS[h.name]) / "hamstercule-work" / "SKILL.md").exists()
             say("OK" if has else "INFO", f"{h.name}: Hamstercule skills " + ("installed" if has else
                 "not installed (`ham skills install`), so its sessions only know `ham guide`"))
-        say("OK", f"agent program {h.name}: runs tasks with no permission prompts ({' '.join(h.bypass) or 'it asks '
-                  'none'})")
+        say("OK", f"agent program {h.name}: runs tasks with no permission prompts "
+            f"({' '.join(h.bypass) or 'it asks none'})")
     from . import web
     which = web.engine()
     say("OK" if which != "duckduckgo" else "INFO", f"`ham search` uses {which}" + (
