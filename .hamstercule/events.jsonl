@@ -194,3 +194,8 @@
 {"t": 1796128720, "event": "leased", "task": "T016.do", "node": "claude-laptop-3dcff640"}
 {"t": 1796128748, "event": "agent_activity", "task": "T007.do", "node": "agy-laptop-d7271a4f", "calls": 3, "recent": ["run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T007.do && find . -name \"…", "read_file", "read_file"]}
 {"t": 1796128748, "event": "agent_activity", "task": "T015.do", "node": "agy-laptop-d7271a4f", "calls": 9, "recent": ["run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T015.do && find . -maxdep…", "read_file", "read_file", "read_file", "read_file", "read_file"]}
+{"t": 1796128755, "event": "submitted", "task": "T016.do", "node": "claude-laptop-3dcff640", "sha": "d39f75394c322281d581c03ffe2f24c18844ee15"}
+{"t": 1796128755, "event": "task_answered", "task": "T013", "by": "claude-laptop-3dcff640"}
+{"t": 1796128755, "event": "steered", "task": "T016", "node": "claude-laptop-3dcff640", "target": "T013", "action": "answer"}
+{"t": 1796128755, "event": "task_open", "task": "T013.do", "cap": "build"}
+{"t": 1796128755, "event": "leased", "task": "T013.do", "node": "claude-laptop-3dcff640"}
