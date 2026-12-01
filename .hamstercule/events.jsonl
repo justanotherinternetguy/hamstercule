@@ -1830,3 +1830,7 @@
 {"t": 1796154823, "event": "task_posted", "task": "T094", "by": "hub", "approved": true}
 {"t": 1796154823, "event": "task_open", "task": "T094.do", "cap": "plan"}
 {"t": 1796154823, "event": "leased", "task": "T094.do", "node": "agy-laptop-d7271a4f"}
+{"t": 1796154831, "event": "agent_activity", "task": "T094.do", "node": "agy-laptop-d7271a4f", "measure": {"v": 2, "run": "40226c92a8be", "seq": 1, "program": "agy", "elapsed_ms": 3502, "ended": true, "status": "ERROR", "calls": 0, "child": 0, "failed": 0, "kinds": {"read": 0, "search": 0, "edit": 0, "run": 0, "other": 0, "unknown": 0, "mixed": 0}, "contains": {"read": 0, "search": 0, "edit": 0, "run": 0}, "first_edit_attempt_ms": null, "first_edit_ms": null, "before_edit": null}}
+{"t": 1796154831, "event": "agent_measure", "task": "T094.do", "node": "agy-laptop-d7271a4f", "v": 2, "run": "40226c92a8be", "seq": 1, "program": "agy", "elapsed_ms": 3502, "ended": true, "status": "ERROR", "calls": 0, "child": 0, "failed": 0, "kinds": {"read": 0, "search": 0, "edit": 0, "run": 0, "other": 0, "unknown": 0, "mixed": 0}, "contains": {"read": 0, "search": 0, "edit": 0, "run": 0}, "first_edit_attempt_ms": null, "first_edit_ms": null, "before_edit": null}
+{"t": 1796154831, "event": "lease_released", "task": "T094.do", "node": "agy-laptop-d7271a4f", "why": "this node's agy account is out of usage"}
+{"t": 1796154831, "event": "leased", "task": "T094.do", "node": "codex-laptop-7104f128"}
