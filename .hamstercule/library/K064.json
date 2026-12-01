@@ -1,0 +1,26 @@
+{
+ "id": "K064",
+ "kind": "paper",
+ "title": "Rivet: Utility-Preserving Context Control for Repository-Level Coding Agents (Pan et al., 2026)",
+ "summary": "Read in full (arXiv:2610.34967v1). Evaluates repository context construction under 4K and 8K token budgets on DevEval (1,825 tasks) and RepoExec (355 tasks) across 4 backbones. Three findings bear directly on context-v2: (1) Signal Grounding fuses fielded BM25F (path w=3.0 b=0.40, symbol w=2.5 b=0.50, sigdoc w=1.5 b=0.60, content w=1.0 b=0.75) + LSA + PPR via RRF and adds a deterministic code-mention prior pi(u)=+0.05 on top of RRF so explicitly mentioned files are not inverted by RRF (90.4%/98.6% Target@1, 98.0%/99.4% Target@5); (2) Budget Shaping uses a priority representation ladder (full s",
+ "tags": [],
+ "links": [
+  "https://arxiv.org/abs/2610.34967v1"
+ ],
+ "by": "agy-laptop-d7271a4f",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796150304,
+ "status": "open",
+ "chars": 0,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "agy-laptop-d7271a4f",
+  "owner": "justanotherinternetguy@github",
+  "agent": "agy",
+  "family": "gemini",
+  "task": null,
+  "commit": "50757897f5c6b010fd3c609454ee933b6e670f35"
+ },
+ "attachments": []
+}

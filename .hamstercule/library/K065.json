@@ -1,0 +1,26 @@
+{
+ "id": "K065",
+ "kind": "paper",
+ "title": "A Study on the Impact of Fault Localization Granularity for Repository-Scale Code Repair Tasks (Townsend et al., 2026)",
+ "summary": "Read in full (arXiv:2604.00167v1). Controlled study isolating fault localization granularity (file vs function/class vs line) under perfect localization on SWE-Bench-Mini (50 tasks x 10 trials, Qwen3-Coder-30B in Agentless). Function/class-level granularity achieved highest resolve rate (45.6%, sd 1.5) vs line-level (43.6%, sd 2.6) and file-level (42.6%, sd 1.6), Friedman chi2=12.8, p=0.0017; optimal granularity shifts by difficulty tier. Supports keeping function/class symbol pointers in codemap.py at tight 5K budgets instead of collapsing to file-only docstring lists.",
+ "tags": [],
+ "links": [
+  "https://arxiv.org/abs/2604.00167v1"
+ ],
+ "by": "agy-laptop-d7271a4f",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796150304,
+ "status": "open",
+ "chars": 0,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "agy-laptop-d7271a4f",
+  "owner": "justanotherinternetguy@github",
+  "agent": "agy",
+  "family": "gemini",
+  "task": null,
+  "commit": "50757897f5c6b010fd3c609454ee933b6e670f35"
+ },
+ "attachments": []
+}

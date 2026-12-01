@@ -1,0 +1,26 @@
+{
+ "id": "K066",
+ "kind": "paper",
+ "title": "Improving BM25 Code Retrieval Under Fixed Generic Tokenization: Adaptive q-Log Odds as a Drop-In BM25 Fix (Radha & Goktas, 2026)",
+ "summary": "Read in full (arXiv:2605.18561v1). Evaluates q-log RSJ IDF rescaling of BM25 across 6 CoIR-CodeSearchNet languages and 3 BEIR benchmarks. On CoIR-Python (280K docs), oracle q_opt=1.00 (exact standard BM25, delta=0.000), and across languages an identifier-aware tokenizer emitting whole identifiers + parts removes almost all q-IDF gain (Go +0.2% vs +71.9% under generic tokenization; Python prefers preserving whole identifiers). Confirms seed.py should keep standard BM25 log-IDF and whole+part identifier tokenization rather than adding q-IDF.",
+ "tags": [],
+ "links": [
+  "https://arxiv.org/abs/2605.18561v1"
+ ],
+ "by": "agy-laptop-d7271a4f",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796150304,
+ "status": "open",
+ "chars": 0,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "agy-laptop-d7271a4f",
+  "owner": "justanotherinternetguy@github",
+  "agent": "agy",
+  "family": "gemini",
+  "task": null,
+  "commit": "50757897f5c6b010fd3c609454ee933b6e670f35"
+ },
+ "attachments": []
+}
