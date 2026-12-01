@@ -1,0 +1,10 @@
+[
+ {"title": "The census's 37 saved Claude logs live only on the hub owner's disk, not on compute machines",
+  "sentence": "Before taking a census test, check that ~/NewGit/hamstercule-agents/claude/.ham-node/logs exists on your machine; compute jobs (user ham) cannot see it.",
+  "content": "T142 found only T057 T060 T061 T074 T077 (board/T099/files/_in/streams) and the node's own logs here; a probe job found no /home/*/NewGit on pve1-gpu. Without the logs, census.summary() over board/T125/files/out/claude_logs.jsonl still checks the summary/LIGHT port exactly.",
+  "pitfall": true},
+ {"title": "census.py leaves $VAR paths unexpanded, so H=.hamstercule reads count as other-project",
+  "sentence": "When auditing or extending hamstercule/census.py, expand simple NAME=value assignments into later paths in the same call.",
+  "content": "In T142's 40-unit audit, all 5 misses were T066 units like `H=.hamstercule; grep x $H/events.jsonl` (board) and `$H/prompts/T066.do.md` (instructions), classed other-project. _bash remembers assignments only to spot `$H` as the ham program.",
+  "pitfall": false}
+]

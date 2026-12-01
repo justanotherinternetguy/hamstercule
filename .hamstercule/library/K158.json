@@ -1,0 +1,31 @@
+{
+ "id": "K158",
+ "kind": "lesson",
+ "title": "The census's 37 saved Claude logs live only on the hub owner's disk, not on compute machines",
+ "summary": "Before taking a census test, check that ~/NewGit/hamstercule-agents/claude/.ham-node/logs exists on your machine; compute jobs (user ham) cannot see it.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T142.do"
+ ],
+ "by": "Pommedeterre08314-dc730941",
+ "owner": "wintersnowman140@gmail.com",
+ "t": 1796168762,
+ "status": "open",
+ "chars": 274,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "Pommedeterre08314-dc730941",
+  "owner": "wintersnowman140@gmail.com",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T142.do",
+  "commit": "e4ef1ce0a82f1c576e896fa7bec6fd1ca084bb55"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

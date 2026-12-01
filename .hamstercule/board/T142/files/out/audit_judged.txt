@@ -1,0 +1,50 @@
+Hand audit of the 40 units drawn with random.Random(127) from census.jsonl's per-log lines (out/audit_full.txt has
+each unit with its call's full command). Judged by reading each command: are the kind, the paths and the class what
+the census means them to be?
+
+ok  0 T057 read sed tests/test_team.py 1000-1030 -> tests
+ok  1 T074 read sed stream.py 205-218 -> module
+ok  2 T074 read sed stream.py 560-620 -> module
+ok  3 T071 search grep _READERS stream.py -> module
+ok  4 T060 list ls tests -> tests
+ok  5 T057 read sed test_team.py 1030-1110 -> tests
+ok  6 T057 read sed test_team.py 1280-1330 -> tests
+BAD 7 T066 search grep task_open $H/events.jsonl -> other-project; H=.hamstercule, so it is .hamstercule/events.jsonl: board
+ok  8 T061 list ls hamstercule/prompts hamstercule/templates -> module (package data dirs; module by the path rule)
+ok  9 T071 list ls in `cd .ham-node/logs` -> outside (outside the worktree)
+ok 10 T066 list ls .hamstercule/board -> board
+BAD 11 T066 list du $F/_in -> other-project; F=.hamstercule/board/T066/files, so it is board
+ok 12 T075 read sed tests/test_stream.py 1-30 -> tests
+ok 13 T075 search grep -rn hamstercule tests -> module 0.5, tests 0.5
+ok 14 T066 list ls -la .hamstercule/board/T066/files/_in/repo.bundle -> board
+ok 15 T071 list ls board/T067/files board/T051/files -> board
+ok 16 T060 search grep def closing render.py -> module
+ok 17 T071 list ls .hamstercule .hamstercule/board/T071 -> board
+BAD 18 T066 search grep 'Where to start' $H/prompts/T066.do.md -> other-project; it is .hamstercule/prompts/...: instructions
+ok 19 T071 list ls -la board/T071/files/logs -> board
+ok 20 T077 read cat metrics.py (whole, 1-344) -> module
+ok 21 T060 search grep board.py hub.py -> module
+ok 22 T071 search grep hamstercule/*.py -> module
+ok 23 T060 read sed test_seed.py 1-40 -> tests
+ok 24 T060 search grep class BoardHandoffs test_handoffs.py -> tests
+ok 25 T074 search grep _python_effects stream.py -> module
+ok 26 T071 search grep over board.py hub.py seed.py instructions.py config* -> module (config* matches nothing; all module)
+ok 27 T071 read sed stream.py 760-990 -> module
+ok 28 T057 search grep node.py -> module
+ok 29 T071 search grep board.py -> module
+ok 30 T061 search grep tests/test_fix_d.py -> tests
+ok 31 T074 read sed stream.py 650-675 -> module
+ok 32 T071 search grep codemap over three modules -> module
+ok 33 T077 ham notes -> ham
+BAD 34 T066 search grep self_update $H/events.jsonl -> other-project; it is board
+ok 35 T060 search grep class BoardTeam test_board.py -> tests
+ok 36 T071 list wc -l /tmp/gmp.py -> outside (the path is written as ../../../../../../../tmp/gmp.py, but the class is right)
+ok 37 T077 search grep hub.py -> module
+BAD 38 T066 search grep seed $H/config.toml -> other-project; it is .hamstercule/config.toml: board
+ok 39 T074 read sed stream.py 104-124 -> module
+
+35 of 40 as intended. All 5 misses are in one log (T066), and they have one cause: a path built from a shell variable
+(`H=.hamstercule; grep ... $H/events.jsonl`, `F=.hamstercule/board/T066/files; du $F/_in`). The census keeps an
+assignment only to spot `$H` as the ham program; it never puts the value into paths, so `$H/...` falls to other-project.
+On the units from the 6 logs that are also in T125's set, 20 of 20 are right (units 0-2, 4-6, 8, 16, 20, 21, 23-25, 28,
+30, 31, 33, 35, 37, 39).

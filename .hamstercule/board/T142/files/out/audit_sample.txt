@@ -1,0 +1,80 @@
+ 0 T057 call 4 read/sed -> {'tests': 1.0} paths=['tests/test_team.py'] lo,hi=1000,1030 lines=[1000, 1030]
+      Bash: "cd '/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T057.do'; sed -n 815,845p hamstercule/cl…"
+ 1 T074 call 5 read/sed -> {'module': 1.0} paths=['hamstercule/stream.py'] lo,hi=205,218 lines=[205, 218]
+      Bash: 'cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T074.do" && sed -n 104,124p hamstercule/…'
+ 2 T074 call 1 read/sed -> {'module': 1.0} paths=['hamstercule/stream.py'] lo,hi=560,620 lines=[560, 620]
+      Bash: 'cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T074.do" && sed -n 1,30p hamstercule/str…'
+ 3 T071 call 41 search/grep|_READERS =  -> {'module': 1.0} paths=['hamstercule/stream.py'] lo,hi=0,0 lines=None
+      Bash: 'cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T071.do"; ls tests/test_metrics.py tests…'
+ 4 T060 call 2 list/ls -> {'tests': 1.0} paths=['tests'] lo,hi=0,0 lines=None
+      Bash: 'cd \'/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T060.do\'; grep -n "class BoardHandoffs" …'
+ 5 T057 call 3 read/sed -> {'tests': 1.0} paths=['tests/test_team.py'] lo,hi=1030,1110 lines=[1030, 1110]
+      Bash: "cd '/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T057.do'; sed -n 1030,1110p tests/test_t…"
+ 6 T057 call 3 read/sed -> {'tests': 1.0} paths=['tests/test_team.py'] lo,hi=1280,1330 lines=[1280, 1330]
+      Bash: "cd '/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T057.do'; sed -n 1030,1110p tests/test_t…"
+ 7 T066 call 3 search/grep|task_open -> {'other-project': 1.0} paths=['$H/events.jsonl'] lo,hi=0,0 lines=None
+      Bash: 'cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T066.do"; H=.hamstercule; grep -o \'"even…'
+ 8 T061 call 5 list/ls -> {'module': 1.0} paths=['hamstercule/prompts', 'hamstercule/templates'] lo,hi=0,0 lines=None
+      Bash: "cd '/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T061.do' && sed -n 200,280p tests/test_s…"
+ 9 T071 call 11 list/ls -> {'outside': 1.0} paths=['../../logs'] lo,hi=0,0 lines=None
+      Bash: 'cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/logs"; ls | wc -l; ls | sed \'s/\\..*//\' | so…'
+10 T066 call 1 list/ls -> {'board': 1.0} paths=['.hamstercule/board'] lo,hi=0,0 lines=None
+      Bash: 'cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T066.do"; sed -n 400,560p hamstercule/se…'
+11 T066 call 6 list/du -> {'other-project': 1.0} paths=['$F/_in'] lo,hi=0,0 lines=None
+      Bash: 'cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T066.do"; F=.hamstercule/board/T066/file…'
+12 T075 call 7 read/sed -> {'tests': 1.0} paths=['tests/test_stream.py'] lo,hi=1,30 lines=[1, 30]
+      Bash: 'cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T075.do"; grep -n "def test\\|^class \\|^i…'
+13 T075 call 6 search/grep|_scan -> {'module': 0.5, 'tests': 0.5} paths=['hamstercule', 'tests'] lo,hi=0,0 lines=None
+      Bash: 'cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T075.do"; grep -rn -e "_scan" -e "_comma…'
+14 T066 call 7 list/ls -> {'board': 1.0} paths=['.hamstercule/board/T066/files/_in/repo.bundle'] lo,hi=0,0 lines=None
+      Bash: 'cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T066.do"; ls -la .hamstercule/board/T066…'
+15 T071 call 8 list/ls -> {'board': 1.0} paths=['.hamstercule/board/T067/files', '.hamstercule/board/T051/files'] lo,hi=0,0 lines=None
+      Bash: 'cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T071.do"; grep -n "seeded\\|\\"off\\"\\|off=…'
+16 T060 call 0 search/grep|def closing -> {'module': 1.0} paths=['hamstercule/render.py'] lo,hi=0,0 lines=None
+      Bash: 'cd \'/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T060.do\'; grep -n "lessons\\|render.closi…'
+17 T071 call 0 list/ls -> {'board': 1.0} paths=['.hamstercule', '.hamstercule/board/T071'] lo,hi=0,0 lines=None
+      Bash: 'cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T071.do"; H=\'/Users/andrew/Rodent Resear…'
+18 T066 call 5 search/grep|Where to start -> {'other-project': 1.0} paths=['$H/prompts/T066.do.md'] lo,hi=0,0 lines=None
+      Bash: 'cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T066.do"; H=.hamstercule; grep -n "^## "…'
+19 T071 call 33 list/ls -> {'board': 1.0} paths=['.hamstercule/board/T071/files/logs'] lo,hi=0,0 lines=None
+      Bash: 'cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T071.do"; mkdir -p .hamstercule/board/T0…'
+20 T077 call 0 read/cat -> {'module': 1.0} paths=['hamstercule/metrics.py'] lo,hi=1,1000000 lines=[1, 344]
+      Bash: 'cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T077.do" && cat hamstercule/metrics.py &…'
+21 T060 call 4 search/grep|^MAIN\|self.root =\|def changed -> {'module': 1.0} paths=['hamstercule/board.py', 'hamstercule/hub.py'] lo,hi=0,0 lines=None
+      Bash: 'cd \'/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T060.do\'; grep -n "^MAIN\\|self.root =\\|d…'
+22 T071 call 8 search/grep|seeded\|"off"\|off= -> {'module': 1.0} paths=['hamstercule/*.py'] lo,hi=0,0 lines=None
+      Bash: 'cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T071.do"; grep -n "seeded\\|\\"off\\"\\|off=…'
+23 T060 call 3 read/sed -> {'tests': 1.0} paths=['tests/test_seed.py'] lo,hi=1,40 lines=[1, 40]
+      Bash: "cd '/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T060.do'; sed -n 1,40p tests/test_seed.p…"
+24 T060 call 2 search/grep|class BoardHandoffs -> {'tests': 1.0} paths=['tests/test_handoffs.py'] lo,hi=0,0 lines=None
+      Bash: 'cd \'/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T060.do\'; grep -n "class BoardHandoffs" …'
+25 T074 call 1 search/grep|_python_effects -> {'module': 1.0} paths=['hamstercule/stream.py'] lo,hi=0,0 lines=None
+      Bash: 'cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T074.do" && sed -n 1,30p hamstercule/str…'
+26 T071 call 7 search/grep|seeded\|SEED\|seed_ab\|"ab"\|% 2 -> {'module': 1.0} paths=['hamstercule/board.py', 'hamstercule/hub.py', 'hamstercule/seed.py', 'hamstercule/instructions.py', 'hamstercule/config*'] lo,hi=0,0 lines=None
+      Bash: 'cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T071.do"; sed -n 1990,2025p hamstercule/…'
+27 T071 call 4 read/sed -> {'module': 1.0} paths=['hamstercule/stream.py'] lo,hi=760,990 lines=[760, 990]
+      Bash: 'cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T071.do"; sed -n 241,372p hamstercule/st…'
+28 T057 call 2 search/grep|def join\|def find_node\|bearer -> {'module': 1.0} paths=['hamstercule/node.py'] lo,hi=0,0 lines=None
+      Bash: 'cd \'/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T057.do\'; grep -rn "cmd_join\\|\\"join\\"" …'
+29 T071 call 18 search/grep|del st\["tasks"\]\|st\["tasks"\].pop\|tasks.*pop( -> {'module': 1.0} paths=['hamstercule/board.py'] lo,hi=0,0 lines=None
+      Bash: 'cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T071.do"; grep -n \'del st\\["tasks"\\]\\|st…'
+30 T061 call 2 search/grep|instructions\.\|def test\|^class\|^import\|^from -> {'tests': 1.0} paths=['tests/test_fix_d.py'] lo,hi=0,0 lines=None
+      Bash: "cd '/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T061.do' && sed -n 1,80p tests/run.py; s…"
+31 T074 call 3 read/sed -> {'module': 1.0} paths=['hamstercule/stream.py'] lo,hi=650,675 lines=[650, 675]
+      Bash: 'cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T074.do" && sed -n 455,485p tests/test_s…'
+32 T071 call 7 search/grep|codemap -> {'module': 1.0} paths=['hamstercule/instructions.py', 'hamstercule/hub.py', 'hamstercule/board.py'] lo,hi=0,0 lines=None
+      Bash: 'cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T071.do"; sed -n 1990,2025p hamstercule/…'
+33 T077 call 2 ham/ham notes -> {'ham': 1.0} paths=[] lo,hi=0,0 lines=None
+      Bash: 'cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T077.do" && cat tests/test_metrics.py; \'…'
+34 T066 call 4 search/grep|self_update\|upstream_landed -> {'other-project': 1.0} paths=['$H/events.jsonl'] lo,hi=0,0 lines=None
+      Bash: 'cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T066.do"; H=.hamstercule; grep -c "Where…'
+35 T060 call 3 search/grep|class BoardTeam -> {'tests': 1.0} paths=['tests/test_board.py'] lo,hi=0,0 lines=None
+      Bash: "cd '/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T060.do'; sed -n 1,40p tests/test_seed.p…"
+36 T071 call 26 list/wc -> {'outside': 1.0} paths=['../../../../../../../tmp/gmp.py'] lo,hi=0,0 lines=None
+      Bash: 'gh api repos/Intelligent-CAT-Lab/Graphectory/contents/graph_construction/mapPhase.py --jq .content …'
+37 T077 call 2 search/grep|def measure\|MEASURE_KINDS -> {'module': 1.0} paths=['hamstercule/hub.py'] lo,hi=0,0 lines=None
+      Bash: 'cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T077.do" && cat tests/test_metrics.py; \'…'
+38 T066 call 2 search/grep|seed -> {'other-project': 1.0} paths=['$H/config.toml'] lo,hi=0,0 lines=None
+      Bash: 'cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T066.do"; H=.hamstercule; grep -c . $H/e…'
+39 T074 call 5 read/sed -> {'module': 1.0} paths=['hamstercule/stream.py'] lo,hi=104,124 lines=[104, 124]
+      Bash: 'cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T074.do" && sed -n 104,124p hamstercule/…'

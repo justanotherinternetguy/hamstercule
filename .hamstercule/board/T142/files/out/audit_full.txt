@@ -1,0 +1,116 @@
+J62d0d4795766: queued, next to start
+J62d0d4795766: placed on pve2-cpu
+ 0 T057 call 4 read/sed -> {'tests': 1.0} paths=['tests/test_team.py'] lines=[1000, 1030]
+    cd '/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T057.do'; sed -n 815,845p hamstercule/cli.py; grep -n "def ham\b\|def ham(" tests/test_team.py | head; sed -n 1000,1030p tests/test_team.py
+ 1 T074 call 5 read/sed -> {'module': 1.0} paths=['hamstercule/stream.py'] lines=[205, 218]
+    cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T074.do" && sed -n 104,124p hamstercule/stream.py; sed -n 205,218p hamstercule/stream.py
+ 2 T074 call 1 read/sed -> {'module': 1.0} paths=['hamstercule/stream.py'] lines=[560, 620]
+    cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T074.do" && sed -n 1,30p hamstercule/stream.py && sed -n 560,620p hamstercule/stream.py && sed -n 760,860p hamstercule/stream.py && sed -n 985,1060p hamstercule/stream.py; grep -n "_python_effects" hamstercule/stream.py
+ 3 T071 call 41 search/grep|_READERS =  -> {'module': 1.0} paths=['hamstercule/stream.py'] lines=None
+    cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T071.do"; ls tests/test_metrics.py tests/test_stream.py; grep -n "_READERS = " -A2 hamstercule/stream.py; '/Users/andrew/Rodent Research/hamstercule/bin/ham' search --arxiv "coding agent shell command classification inline script" --since 2026-06-01 -n 5 2>&1 | head -c 1200
+ 4 T060 call 2 list/ls -> {'tests': 1.0} paths=['tests'] lines=None
+    cd '/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T060.do'; grep -n "class BoardHandoffs" -A80 tests/test_handoffs.py | head -130; sed -n 1,30p tests/test_handoffs.py; ls tests | head -50; grep -n "SKIP\s*=\|MAIN\s*=" hamstercule/seed.py
+ 5 T057 call 3 read/sed -> {'tests': 1.0} paths=['tests/test_team.py'] lines=[1030, 1110]
+    cd '/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T057.do'; sed -n 1030,1110p tests/test_team.py; sed -n 1280,1330p tests/test_team.py; grep -n "def cmd_hub\|\"key\"" hamstercule/cli.py | head
+ 6 T057 call 3 read/sed -> {'tests': 1.0} paths=['tests/test_team.py'] lines=[1280, 1330]
+    cd '/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T057.do'; sed -n 1030,1110p tests/test_team.py; sed -n 1280,1330p tests/test_team.py; grep -n "def cmd_hub\|\"key\"" hamstercule/cli.py | head
+ 7 T066 call 3 search/grep|task_open -> {'other-project': 1.0} paths=['$H/events.jsonl'] lines=None
+    cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T066.do"; H=.hamstercule; grep -o '"event": "[a-z_]*"' $H/events.jsonl | sort | uniq -c | sort -rn | head -40; grep -n 'T060' $H/events.jsonl | tail -8; grep -n 'task_open' $H/events.jsonl | tail -10; grep -n "seed" $H/config.toml hamstercule/board.py | head -30
+ 8 T061 call 5 list/ls -> {'module': 1.0} paths=['hamstercule/prompts', 'hamstercule/templates'] lines=None
+    cd '/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T061.do' && sed -n 200,280p tests/test_skills.py; ls; ls hamstercule/prompts hamstercule/templates | head
+ 9 T071 call 11 list/ls -> {'outside': 1.0} paths=['../../logs'] lines=None
+    cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/logs"; ls | wc -l; ls | sed 's/\..*//' | sort | uniq -c | sort -rn | head -20; f=$(ls -S *.json | head -1); echo $f; head -c 600 "$f"; echo; python3 - <<'EOF'
+    import json,glob,collections
+    c=collections.Counter(); cwd=collections.Counter()
+    for f in glob.glob('*.json'):
+        try:
+            for l in open(f, errors='replace'):
+                try: e=json.loads(l)
+                except: continue
+                if isinstance(e,dict):
+                    c[(e.get('type'),e.get('subtype'))]+=1
+                    if e.get('type')=='system' and e.get('subtype')=='init': cwd[f.split('.')[0]+':'+str(e.get('cwd'))[-50:]]+=1
+        except Exception as x: pass
+    print(c.most_common(15)); print(list(cwd.items())[:10], len(cwd))
+    EOF
+10 T066 call 1 list/ls -> {'board': 1.0} paths=['.hamstercule/board'] lines=None
+    cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T066.do"; sed -n 400,560p hamstercule/seed.py; ls .hamstercule/board | tail -40 | tr '\n' ' '; git rev-parse HEAD refs/heads/ham/main 2>&1
+11 T066 call 6 list/du -> {'other-project': 1.0} paths=['$F/_in'] lines=None
+    cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T066.do"; F=.hamstercule/board/T066/files; mkdir -p $F/_in/board $F/_in/prompts && git bundle create $F/_in/repo.bundle HEAD 2>&1 | tail -1
+    cp .hamstercule/board/T*.json $F/_in/board/; for r in .hamstercule/board/T*/report.md; do d=$(basename $(dirname $r)); mkdir -p $F/_in/board/$d; cp $r $F/_in/board/$d/; done
+    cp .hamstercule/events.jsonl $F/_in/; cp .hamstercule/prompts/*.do.md $F/_in/prompts/; du -sh $F/_in; ls $F/_in/board | wc -l
+    cat > $F/test.sh <<'EOF'
+    #!/bin/sh
+    # T066: task-seed track test. (1) offline replay, (2) live check from copied workspace data, (3) test_seed.
+    F=.hamstercule/board/T066/files
+    mkdir -p $F/out
+    echo "== host $(hostname) commit $(git rev-parse HEAD 2>/dev/null) python $(python3 --version 2>&1)"
+    echo "== (1) replay"
+    python3 -m hamstercule.seed replay --repo $F/_in/repo.bundle --board $F/_in/board --out $F/out/replay.json; echo "replay exit $?"
+    echo "== (2) live"
+    python3 $F/live.py $F/_in $F/out/live.json; echo "live exit $?"
+    echo "== (3) test_seed"
+    python3 tests/run.py -j 16 test_seed; echo "test_seed exit $?"
+    EOF
+    cat > $F/live.py <<'EOF'
+    import json, re, sys
+    from pathlib import Path
+    src, out = Path(sys.argv[1]), Path(sys.argv[2])
+    ev = [json.loads(l) for l in (src / "events.jsonl").read_text().splitlines() if l.strip()]
+    landed = [e["t"] for e in ev if e.get("event") == "task_completed" and e.get("task") == "T
+12 T075 call 7 read/sed -> {'tests': 1.0} paths=['tests/test_stream.py'] lines=[1, 30]
+    cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T075.do"; grep -n "def test\|^class \|^import\|^from" tests/test_stream.py; sed -n 1,30p tests/test_stream.py
+13 T075 call 6 search/grep|_scan -> {'module': 0.5, 'tests': 0.5} paths=['hamstercule', 'tests'] lines=None
+    cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T075.do"; grep -rn -e "_scan" -e "_commands(" -e "_stage(" -e PINNED -e RULES_DIGEST -e CLASSIFIER hamstercule tests
+14 T066 call 7 list/ls -> {'board': 1.0} paths=['.hamstercule/board/T066/files/_in/repo.bundle'] lines=None
+    cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T066.do"; ls -la .hamstercule/board/T066/files/_in/repo.bundle; git bundle verify .hamstercule/board/T066/files/_in/repo.bundle 2>&1 | tail -1; '/Users/andrew/Rodent Research/hamstercule/bin/ham' compute run --output .hamstercule/board/T066/files/out -- sh .hamstercule/board/T066/files/test.sh 2>&1 | tee /tmp/T066_job.log | tail -80
+15 T071 call 8 list/ls -> {'board': 1.0} paths=['.hamstercule/board/T067/files', '.hamstercule/board/T051/files'] lines=None
+    cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T071.do"; grep -n "seeded\|\"off\"\|off=" hamstercule/*.py | head -20; ls .hamstercule/board/T067/files .hamstercule/board/T051/files 2>&1 | head -30
+16 T060 call 0 search/grep|def closing -> {'module': 1.0} paths=['hamstercule/render.py'] lines=None
+    cd '/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T060.do'; grep -n "lessons\|render.closing\|briefed\|nearby\|learned(\|res\[\"state\"\] == \"completed\"\|def issue\|def prompt\|^import\|^from" hamstercule/board.py | head -80; grep -n "def closing" -A40 hamstercule/render.py; grep -n "^def \|^import\|^from" hamstercule/seed.py
+17 T071 call 0 list/ls -> {'board': 1.0} paths=['.hamstercule', '.hamstercule/board/T071'] lines=None
+    cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T071.do"; H='/Users/andrew/Rodent Research/hamstercule/bin/ham'; ls .hamstercule .hamstercule/board/T071 2>&1 | head -40; "$H" notes T071.do 2>&1 | head; for k in K019 K041 K049 K050 K051 K053; do "$H" read $k 2>&1 | head -25; echo ----; done
+18 T066 call 5 search/grep|Where to start -> {'other-project': 1.0} paths=['$H/prompts/T066.do.md'] lines=None
+    cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T066.do"; H=.hamstercule; grep -n "^## " $H/prompts/T066.do.md | head -20; grep -n "Where to start" $H/prompts/T066.do.md | cut -c1-120
+19 T071 call 33 list/ls -> {'board': 1.0} paths=['.hamstercule/board/T071/files/logs'] lines=None
+    cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T071.do"; mkdir -p .hamstercule/board/T071/files/logs; for f in $(grep -l "python3 -\|python3 -c\|python - <<" ../../logs/*.json); do cp "$f" .hamstercule/board/T071/files/logs/; done; ls -la .hamstercule/board/T071/files/logs; cp hamstercule/stream.py .hamstercule/board/T071/files/stream_v1.py
+20 T077 call 0 read/cat -> {'module': 1.0} paths=['hamstercule/metrics.py'] lines=[1, 344]
+    cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T077.do" && cat hamstercule/metrics.py && cat tests/test_metrics.py && '/Users/andrew/Rodent Research/hamstercule/bin/ham' notes T077.do
+21 T060 call 4 search/grep|^MAIN\|self.root =\|def changed -> {'module': 1.0} paths=['hamstercule/board.py', 'hamstercule/hub.py'] lines=None
+    cd '/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T060.do'; grep -n "^MAIN\|self.root =\|def changed" -A3 hamstercule/board.py hamstercule/hub.py 2>/dev/null | head -30; grep -n "seed" hamstercule/*.py | grep -v "^hamstercule/seed.py" | head; grep -n "number\|def num" hamstercule/board.py | head
+22 T071 call 8 search/grep|seeded\|"off"\|off= -> {'module': 1.0} paths=['hamstercule/*.py'] lines=None
+    cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T071.do"; grep -n "seeded\|\"off\"\|off=" hamstercule/*.py | head -20; ls .hamstercule/board/T067/files .hamstercule/board/T051/files 2>&1 | head -30
+23 T060 call 3 read/sed -> {'tests': 1.0} paths=['tests/test_seed.py'] lines=[1, 40]
+    cd '/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T060.do'; sed -n 1,40p tests/test_seed.py; grep -n "^class\|    def " tests/test_seed.py; grep -n "class BoardTeam" -A70 tests/test_board.py; grep -n "^MUL\|^CALC" -A5 tests/test_board.py
+24 T060 call 2 search/grep|class BoardHandoffs -> {'tests': 1.0} paths=['tests/test_handoffs.py'] lines=None
+    cd '/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T060.do'; grep -n "class BoardHandoffs" -A80 tests/test_handoffs.py | head -130; sed -n 1,30p tests/test_handoffs.py; ls tests | head -50; grep -n "SKIP\s*=\|MAIN\s*=" hamstercule/seed.py
+25 T074 call 1 search/grep|_python_effects -> {'module': 1.0} paths=['hamstercule/stream.py'] lines=None
+    cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T074.do" && sed -n 1,30p hamstercule/stream.py && sed -n 560,620p hamstercule/stream.py && sed -n 760,860p hamstercule/stream.py && sed -n 985,1060p hamstercule/stream.py; grep -n "_python_effects" hamstercule/stream.py
+26 T071 call 7 search/grep|seeded\|SEED\|seed_ab\|"ab"\|% 2 -> {'module': 1.0} paths=['hamstercule/board.py', 'hamstercule/hub.py', 'hamstercule/seed.py', 'hamstercule/instructions.py', 'hamstercule/config*'] lines=None
+    cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T071.do"; sed -n 1990,2025p hamstercule/board.py; grep -n "seeded\|SEED\|seed_ab\|\"ab\"\|% 2" hamstercule/board.py hamstercule/hub.py hamstercule/seed.py hamstercule/instructions.py hamstercule/config* 2>/dev/null | head -30; grep -n "codemap" hamstercule/instructions.py hamstercule/hub.py hamstercule/board.py | head
+27 T071 call 4 read/sed -> {'module': 1.0} paths=['hamstercule/stream.py'] lines=[760, 990]
+    cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T071.do"; sed -n 241,372p hamstercule/stream.py; sed -n 760,990p hamstercule/stream.py
+28 T057 call 2 search/grep|def join\|def find_node\|bearer -> {'module': 1.0} paths=['hamstercule/node.py'] lines=None
+    cd '/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T057.do'; grep -rn "cmd_join\|\"join\"" tests/*.py | head -30; grep -n "def join\|def find_node\|bearer" hamstercule/node.py | head
+29 T071 call 18 search/grep|del st\["tasks"\]\|st\["tasks"\].pop\|tasks.*pop( -> {'module': 1.0} paths=['hamstercule/board.py'] lines=None
+    cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T071.do"; grep -n 'del st\["tasks"\]\|st\["tasks"\].pop\|tasks.*pop(' hamstercule/board.py | head; grep -c '"event": "task_open"' .hamstercule/events.jsonl; grep '"seed_scored"' .hamstercule/events.jsonl | head -3; grep -o '"event": "[a-z_]*"' .hamstercule/events.jsonl | sort | uniq -c | sort -rn | head -30
+30 T061 call 2 search/grep|instructions\.\|def test\|^class\|^import\|^from -> {'tests': 1.0} paths=['tests/test_fix_d.py'] lines=None
+    cd '/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T061.do' && sed -n 1,80p tests/run.py; sed -n 1,40p tests/test_skills.py; grep -n "instructions\.\|def test\|^class\|^import\|^from" tests/test_fix_d.py | head -60
+31 T074 call 3 read/sed -> {'module': 1.0} paths=['hamstercule/stream.py'] lines=[650, 675]
+    cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T074.do" && sed -n 455,485p tests/test_stream.py; sed -n 836,845p hamstercule/stream.py; sed -n 650,675p hamstercule/stream.py
+32 T071 call 7 search/grep|codemap -> {'module': 1.0} paths=['hamstercule/instructions.py', 'hamstercule/hub.py', 'hamstercule/board.py'] lines=None
+    cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T071.do"; sed -n 1990,2025p hamstercule/board.py; grep -n "seeded\|SEED\|seed_ab\|\"ab\"\|% 2" hamstercule/board.py hamstercule/hub.py hamstercule/seed.py hamstercule/instructions.py hamstercule/config* 2>/dev/null | head -30; grep -n "codemap" hamstercule/instructions.py hamstercule/hub.py hamstercule/board.py | head
+33 T077 call 2 ham/ham notes -> {'ham': 1.0} paths=[] lines=None
+    cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T077.do" && cat tests/test_metrics.py; '/Users/andrew/Rodent Research/hamstercule/bin/ham' notes T077.do; grep -n "def measure\|MEASURE_KINDS" -A30 hamstercule/hub.py | head -80
+34 T066 call 4 search/grep|self_update\|upstream_landed -> {'other-project': 1.0} paths=['$H/events.jsonl'] lines=None
+    cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T066.do"; H=.hamstercule; grep -c "Where to start" $H/prompts/*.md | grep -v ':0'; python3 -c 1 2>/dev/null; grep -n '"kind"' $H/board/T066.json $H/board/T065.json | head; grep -n 'self_update\|upstream_landed' $H/events.jsonl | tail -5; grep -n "seed" $H/board/T066.json | head -3
+35 T060 call 3 search/grep|class BoardTeam -> {'tests': 1.0} paths=['tests/test_board.py'] lines=None
+    cd '/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T060.do'; sed -n 1,40p tests/test_seed.py; grep -n "^class\|    def " tests/test_seed.py; grep -n "class BoardTeam" -A70 tests/test_board.py; grep -n "^MUL\|^CALC" -A5 tests/test_board.py
+36 T071 call 26 list/wc -> {'outside': 1.0} paths=['../../../../../../../tmp/gmp.py'] lines=None
+    gh api repos/Intelligent-CAT-Lab/Graphectory/contents/graph_construction/mapPhase.py --jq .content | base64 -d > /tmp/gmp.py; wc -l /tmp/gmp.py; grep -n -i "python\|heredoc\|write\|open(\|cat >\|edit\|patch" /tmp/gmp.py | head -40
+37 T077 call 2 search/grep|def measure\|MEASURE_KINDS -> {'module': 1.0} paths=['hamstercule/hub.py'] lines=None
+    cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T077.do" && cat tests/test_metrics.py; '/Users/andrew/Rodent Research/hamstercule/bin/ham' notes T077.do; grep -n "def measure\|MEASURE_KINDS" -A30 hamstercule/hub.py | head -80
+38 T066 call 2 search/grep|seed -> {'other-project': 1.0} paths=['$H/config.toml'] lines=None
+    cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T066.do"; H=.hamstercule; grep -c . $H/events.jsonl; grep -n '"seed_scored"\|seed_off\|"kind": *"seed' $H/events.jsonl | head; grep -o '"kind": *"[a-z_]*"' $H/events.jsonl | sort | uniq -c | sort -rn | head -30; tail -2 $H/events.jsonl; ls $H/prompts | tail -20; grep -n "seed" $H/config.toml
+39 T074 call 5 read/sed -> {'module': 1.0} paths=['hamstercule/stream.py'] lines=[104, 124]
+    cd "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T074.do" && sed -n 104,124p hamstercule/stream.py; sed -n 205,218p hamstercule/stream.py

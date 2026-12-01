@@ -1,0 +1,15 @@
+Jobs J5c4b3433bdd1 (pve1-gpu, job.sh) and J62d0d4795766 (pve2-cpu, audit_cmds.py) ran from the worktree at 8b88075
+(integration head, all three builds landed). Their inputs in files/in/ were deleted afterwards to keep the hand-in
+small. To rebuild them:
+- in/streams/: from this node's own logs, /Users/andrew/Rodent Research/hamstercule/.ham-node/logs/<tid>.do.1.json, for
+  T038 T046 T047 T057 T060 T061 T066 T071 T073 T074 T075 T077 T079 T081 T141. T057 T060 T061 T074 T077 are
+  byte-identical (cmp) to board/T099/files/_in/streams/, the copies T125 used. T081 is this node's run of T081.
+  It is NOT the log T125 used, which came from the hub owner's node.
+- in/prompts/: .hamstercule/prompts/; in/events.jsonl: .hamstercule/events.jsonl; in/state.json: .hamstercule/board/state.json
+  (copied 2026-12-01 17:38)
+- in/repo.bundle: git bundle create in/repo.bundle --all (15 MB)
+- in/t125_rows.jsonl, t125_summary.json, t125_census.py: board/T125/files/out/claude_logs.jsonl, out/summary.json, census.py
+- in/t130_census.jsonl: board/T130/files/census.jsonl
+The 37 logs the blueprint names (~/NewGit/hamstercule-agents/claude/.ham-node/logs on the hub owner's machine) are not
+on this machine, and they are not on the compute machines either. Probe J19e85fb20e34 on pve1-gpu: no
+/home/*/NewGit, user ham. No agy saved logs exist on this node or in the board.
