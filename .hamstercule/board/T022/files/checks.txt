@@ -1,0 +1,12 @@
+Compute job J8bde2f1b9575, pve2-cpu
+Command: python3 tests/run.py test_board.StandingAgent
+3 tests in 5s on 8 workers
+OK
+
+Compute job Jae3fbe594dab, pve2-cpu
+Command: python3 tests/run.py test_stream.Team test_agents.Programs test_agents.NodeSafety test_agents.SeveralProjects test_progress.Progress
+27 tests in 3s on 8 workers
+OK
+
+Local read-only check: git diff --check
+Exit status 0, no output.
