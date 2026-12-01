@@ -107,7 +107,8 @@
    "hardware": {
     "cpus": 8,
     "gpus": []
-   }
+   },
+   "load": 3.28
   },
   "CrippledJevil-8d23b86b": {
    "roles": [
