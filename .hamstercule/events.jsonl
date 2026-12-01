@@ -989,3 +989,14 @@
 {"t": 1796144930, "event": "submitted", "task": "T048.do", "node": "agy-laptop-d7271a4f", "sha": "f5cbbc8a70d7fac7cea0d974a383f93cc1fda86a"}
 {"t": 1796144930, "event": "task_outside_scope", "task": "T048", "files": ["tests/test_agents.py", "tests/test_progress.py", "tests/test_stream.py"]}
 {"t": 1796144930, "event": "compute_job", "job": "Jc073e134f6e6", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796144970, "event": "submitted", "task": "T050.do", "node": "claude-laptop-3dcff640", "sha": "484cfa76ea8c6a62aee6f3a93aace2bf0f6f01d9"}
+{"t": 1796144970, "event": "task_completed", "task": "T050", "by": "claude-laptop-3dcff640"}
+{"t": 1796144970, "event": "task_posted", "task": "T051", "by": "hub", "approved": true}
+{"t": 1796144970, "event": "task_posted", "task": "T052", "by": "hub", "approved": true}
+{"t": 1796144970, "event": "task_posted", "task": "T053", "by": "hub", "approved": true}
+{"t": 1796144970, "event": "task_open", "task": "T051.do", "cap": "research"}
+{"t": 1796144970, "event": "task_open", "task": "T052.do", "cap": "research"}
+{"t": 1796144970, "event": "task_open", "task": "T053.do", "cap": "research"}
+{"t": 1796144970, "event": "leased", "task": "T051.do", "node": "codex-laptop-7104f128"}
+{"t": 1796144970, "event": "leased", "task": "T052.do", "node": "agy-laptop-d7271a4f"}
+{"t": 1796144970, "event": "leased", "task": "T053.do", "node": "claude-laptop-3dcff640"}

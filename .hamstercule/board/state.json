@@ -790,11 +790,38 @@
    "done": 1796144746
   },
   "T050": {
-   "state": "open",
+   "state": "completed",
    "attempt": 1,
    "why": [],
    "reviews": [],
    "approved": "3e26b90e2d02287e",
+   "auto": true,
+   "done": 1796144970,
+   "by": "claude-laptop-3dcff640",
+   "absorbed": true
+  },
+  "T051": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "5e623b923a81e717",
+   "auto": true
+  },
+  "T052": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "d6370c1ce3e00475",
+   "auto": true
+  },
+  "T053": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "53978d8fc9022b4b",
    "auto": true
   }
  },
@@ -837,30 +864,106 @@
    "self_check": false,
    "expired_in_a_row": 0
   },
-  "T050.do": {
+  "T051.do": {
    "state": "leased",
    "attempt": 1,
    "try": 1,
    "for": 1,
-   "item": "T050",
-   "node": "claude-laptop-3dcff640",
-   "lease": "9d510220",
-   "until": 1796148443,
+   "item": "T051",
+   "node": "codex-laptop-7104f128",
+   "lease": "7daf486c",
+   "until": 1796148570,
    "expiries": 0,
    "base": "6cad19a5a8b8d698872cace284be976a4db5059c",
    "sub": null,
-   "opened": 1796144843,
+   "opened": 1796144970,
    "errors": [],
    "last_node": null,
-   "role": "brainstormer",
-   "cap": "plan",
+   "role": "worker",
+   "cap": "research",
    "judges": [],
    "files": [
-    ".hamstercule/board/T050/brainstorm.json"
+    ".hamstercule/board/T051/report.md",
+    ".hamstercule/board/T051/lessons.json"
    ],
-   "prefixes": [],
+   "prefixes": [
+    ".hamstercule/board/T051/files/"
+   ],
    "code": false,
    "minutes": 30,
+   "lessons": [
+    "K010",
+    "K018",
+    "K013"
+   ],
+   "self_check": false
+  },
+  "T052.do": {
+   "state": "leased",
+   "attempt": 1,
+   "try": 1,
+   "for": 1,
+   "item": "T052",
+   "node": "agy-laptop-d7271a4f",
+   "lease": "8f8eb56f",
+   "until": 1796148570,
+   "expiries": 0,
+   "base": "6cad19a5a8b8d698872cace284be976a4db5059c",
+   "sub": null,
+   "opened": 1796144970,
+   "errors": [],
+   "last_node": null,
+   "role": "worker",
+   "cap": "research",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T052/report.md",
+    ".hamstercule/board/T052/lessons.json"
+   ],
+   "prefixes": [
+    ".hamstercule/board/T052/files/"
+   ],
+   "code": false,
+   "minutes": 30,
+   "lessons": [
+    "K010",
+    "K018",
+    "K013"
+   ],
+   "self_check": false
+  },
+  "T053.do": {
+   "state": "leased",
+   "attempt": 1,
+   "try": 1,
+   "for": 1,
+   "item": "T053",
+   "node": "claude-laptop-3dcff640",
+   "lease": "7326639e",
+   "until": 1796148570,
+   "expiries": 0,
+   "base": "6cad19a5a8b8d698872cace284be976a4db5059c",
+   "sub": null,
+   "opened": 1796144970,
+   "errors": [],
+   "last_node": null,
+   "role": "worker",
+   "cap": "research",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T053/report.md",
+    ".hamstercule/board/T053/lessons.json"
+   ],
+   "prefixes": [
+    ".hamstercule/board/T053/files/"
+   ],
+   "code": false,
+   "minutes": 30,
+   "lessons": [
+    "K010",
+    "K018",
+    "K013"
+   ],
    "self_check": false
   }
  },
@@ -869,9 +972,106 @@
  "triage_every": 30,
  "loop": {
   "n": 1,
-  "phase": "brainstorm",
+  "phase": "tracks",
   "history": [],
-  "tracks": {},
+  "tracks": {
+   "measure": {
+    "idea": {
+     "key": "measure",
+     "title": "Measure how a task's agent gets started: time to first edit, total time, calls, reads, searches and edits, for each agent program",
+     "question": "How can Hamstercule record, without a model and for Claude, Codex and agy alike, each task's time to first edit, total time, number of tool calls, and how those calls split into reads, searches, edits and runs (shell commands such as cat/sed/grep/rg counted by what they do)? How does `ham metrics` (or a new report) show these per task and per program, next to sent-back tasks? And what are the baseline numbers for the tasks this run has already done, taken from the node stream logs and the hub's agent_activity events?",
+     "why": "The goal counts a change only if these numbers improve without more tasks sent back, but today the hub gets only heartbeat summaries (stream.Activity: calls, last 6 calls, files) and Codex/agy calls are not classified. Without this, the feedback stage cannot compare the other tracks on evidence. stream.py already parses Claude, agy and Codex events (on_claude/on_agy/on_codex), so the classification belongs there, and hub.py:1302 already passes the activity fields through to events.jsonl.",
+     "builds_on": [
+      "problem.md R&D focus (T017 and T046 measurements)",
+      "hamstercule/metrics.py",
+      "hamstercule/stream.py Activity"
+     ],
+     "search_hints": [
+      "SWE-agent trajectory analysis: localization vs editing steps",
+      "OpenHands / Claude Code stream-json tool_use event formats",
+      "Codex exec --json event types",
+      "arXiv 2601.20404 (how they measured runtime and tokens)",
+      "time-to-first-edit coding agent metric"
+     ],
+     "scope": [
+      "hamstercule/stream.py",
+      "hamstercule/metrics.py",
+      "tests/test_stream.py",
+      "tests/test_metrics.py"
+     ]
+    },
+    "stage": "research",
+    "research": "T051",
+    "blueprint": null,
+    "builds": [],
+    "test": null,
+    "verdict": null
+   },
+   "codemap": {
+    "idea": {
+     "key": "codemap",
+     "title": "A short project map built without a model, kept current on ham/main and given to every task's agent through AGENTS.md",
+     "question": "Which compact map, built only with the standard library (ast for modules, docstrings, top-level functions and classes with line numbers, ranked by references or git churn; plus a section index of INFO.md), lowers the reads before a first edit across Claude, Codex and agy, without the wider exploration and lower success the ETH AGENTS.md study reports? How short must it be (the AGENTS.md section has a 12,000-character budget), when is it rebuilt (on each landing, or per task from the worktree), and does a provisional-free, code-derived map fit instructions.py's rule that only trusted content goes in?",
+     "why": "Every task today gets no map: the AGENTS.md section is empty until something is trusted, and K001's overview is only reachable by `ham recall`. A repo map is the most widely used fix (Aider, RepoMapper) and reaches every program, because Codex, agy and Claude all read AGENTS.md. The two AGENTS.md studies disagree, so this track tests the idea directly on this run instead of assuming it works.",
+     "builds_on": [
+      "K001 (project overview)",
+      "hamstercule/instructions.py AGENTS.md section"
+     ],
+     "search_hints": [
+      "aider repo map tree-sitter PageRank",
+      "arXiv 2601.20404 On the Impact of AGENTS.md Files on the Efficiency of AI Coding Agents",
+      "arXiv 2602.11988 Evaluating AGENTS.md",
+      "arXiv 2607.24882 Agent Retrieval Bench (RepoMap budgeted yield)",
+      "RepoGraph / CodexGraph repository-level code graph"
+     ],
+     "scope": [
+      "hamstercule/codemap.py",
+      "hamstercule/instructions.py",
+      "tests/test_codemap.py"
+     ]
+    },
+    "stage": "research",
+    "research": "T052",
+    "blueprint": null,
+    "builds": [],
+    "test": null,
+    "verdict": null
+   },
+   "task-seed": {
+    "idea": {
+     "key": "task-seed",
+     "title": "Give each task's prompt a short seed: the files and functions it most likely needs, and what earlier tasks on those files left behind",
+     "question": "Without a model, how can the hub or node choose, for one task, the few files and functions (with line numbers) its agent most likely needs, and the notes earlier tasks left on them? Inputs could be lexical (BM25) retrieval of the task text over code symbols and docstrings, the files changed by similar earlier tasks (board records, landed commits 'Tnnn: ...'), and those tasks' report sections such as 'Worth knowing'. How well does such a seed predict the files a task actually changed, measured on this run's completed tasks, and how much of the reading before the first edit does it save?",
+     "why": "This is a different idea from a single map: context chosen for each task, plus memory of earlier tasks passed on as hand-off notes, which the hub's records already hold (T001 to T049, their reports and landed diffs). Agent Retrieval Bench reports that a seed found by retrieval cuts exploration after the seed. Subtask-level memory papers report gains from reusing earlier trajectories. Matched lessons (render.lessons_text) already show that this run can match records to a task. Today they cover only pitfalls, not where the code lives.",
+     "builds_on": [
+      "render.lessons_text and lesson matching (K010-K018 helped/hurt counts)",
+      "board records and report.md files of T001-T049"
+     ],
+     "search_hints": [
+      "arXiv 2607.24882 Agent Retrieval Bench seed intervention",
+      "arXiv 2502.07067 repository-level code search over commit history",
+      "Agentless localization",
+      "arXiv 2602.21611 subtask-level memory for SWE agents",
+      "SWE-ContextBench arXiv 2602.08316",
+      "MemDev-Bench arXiv 2610.27524"
+     ],
+     "scope": [
+      "hamstercule/seed.py",
+      "hamstercule/render.py",
+      "hamstercule/board.py",
+      "hamstercule/prompts/board_frame.md",
+      "hamstercule/prompts/board_do.md",
+      "tests/test_seed.py"
+     ]
+    },
+    "stage": "research",
+    "research": "T053",
+    "blueprint": null,
+    "builds": [],
+    "test": null,
+    "verdict": null
+   }
+  },
   "brainstorm": "T050",
   "feedback": null
  }

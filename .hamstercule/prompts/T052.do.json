@@ -1,0 +1,19 @@
+{
+ "id": "T052.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T052/report.md"
+ },
+ "ctx": {
+  "item": "T052",
+  "part": "do",
+  "kind": "research",
+  "title": "Loop 1 codemap: research",
+  "loop": {
+   "n": 1,
+   "track": "codemap",
+   "stage": "research"
+  }
+ }
+}
