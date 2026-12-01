@@ -886,3 +886,5 @@
 {"t": 1796143554, "event": "leased", "task": "T046.do", "node": "Pommedeterre08314-bfbf1c9f"}
 {"t": 1796143580, "event": "leased", "task": "T046.do", "node": "Pommedeterre08314-bfbf1c9f"}
 {"t": 1796143607, "event": "leased", "task": "T046.do", "node": "Pommedeterre08314-bfbf1c9f"}
+{"t": 1796143628, "event": "task_posted", "task": "T047", "by": "claude-laptop-3dcff640", "approved": true}
+{"t": 1796143628, "event": "task_open", "task": "T047.do", "cap": "build"}
