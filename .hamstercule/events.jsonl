@@ -659,3 +659,7 @@
 {"t": 1796140118, "event": "compute_job", "job": "Je0b80945513a", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T041.do"}
 {"t": 1796140118, "event": "agent_activity", "task": "T041.do", "node": "claude-laptop-3dcff640", "calls": 4, "recent": ["Bash: sed -n 55,100p hamstercule/selfupdate.py && sed -n 45,70p hamstercule/gitio.py && grep -n \"se…", "Bash: sed -n 330,440p tests/test_compute_cluster.py && sed -n 1,40p tests/test_compute_cluster.py", "Bash: python3 - <<'EOF' p='hamstercule/selfupdate.py' s=open(p).read() old=''' if out: return f\"{d}…", "Bash: /home/thinkies/NewGit/hamstercule-agents/claude/bin/ham compute run -- python3 -m unittest te…"]}
 {"t": 1796140119, "event": "compute_done", "job": "Je0b80945513a", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796140134, "event": "submitted", "task": "T041.do", "node": "claude-laptop-3dcff640", "sha": "de74ca40535190b90f1a99316be0f8872a07f237"}
+{"t": 1796140134, "event": "compute_job", "job": "J2cf6ed30aeb4", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796140134, "event": "task_canceled", "task": "T039", "by": "human"}
+{"t": 1796140134, "event": "task_canceled", "task": "T040", "by": "human"}
