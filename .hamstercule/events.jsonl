@@ -945,3 +945,4 @@
 {"t": 1796144236, "event": "compute_done", "job": "J68760b76a526", "executor": "pve1-gpu", "exit": 0}
 {"t": 1796144244, "event": "compute_job", "job": "J200c3397a99a", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T046.do"}
 {"t": 1796144252, "event": "compute_job", "job": "J46f1b49cd21a", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": true, "task": "T048.do"}
+{"t": 1796144253, "event": "compute_done", "job": "J200c3397a99a", "executor": "pve2-cpu", "exit": 0}
