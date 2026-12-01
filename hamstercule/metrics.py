@@ -1085,13 +1085,14 @@ def agent_lines(a) -> list:
         return []
     num = lambda x: "n/a" if x is None else f"{x:.0f}" if float(x).is_integer() else f"{x:.1f}"
     sec = lambda ms: "n/a" if ms is None else f"{ms / 1000:.0f}"
+    sec_s = lambda ms: "n/a" if ms is None else f"{ms / 1000:.0f}s"
     pct = lambda x: "n/a" if x is None else f"{100 * x:.0f}%"
 
     def line(prog, p):
         fe, be = p["first_edit_ms"], p["before_edit"]
-        return (f"  {prog}: {p['runs']} runs ({p['ended']} ended), first edit median {sec(fe['median'])}s "
-                f"p90 {sec(fe['p90'])}s (n={fe['n']}), elapsed median {sec(p['elapsed_ms']['median'])}s "
-                f"p90 {sec(p['elapsed_ms']['p90'])}s, calls median {num(p['calls']['median'])}; "
+        return (f"  {prog}: {p['runs']} runs ({p['ended']} ended), first edit median {sec_s(fe['median'])} "
+                f"p90 {sec_s(fe['p90'])} (n={fe['n']}), elapsed median {sec_s(p['elapsed_ms']['median'])} "
+                f"p90 {sec_s(p['elapsed_ms']['p90'])}, calls median {num(p['calls']['median'])}; "
                 f"before first edit median {num(be['read'])} reads, {num(be['search'])} searches "
                 f"(n={be['n']}); unknown {pct(p['unknown_share'])}; sent back {p['sent_back']} of {p['settled']} "
                 f"settled ({pct(p['rework_rate'])})")
@@ -1109,7 +1110,6 @@ def agent_lines(a) -> list:
         return (f"    {factor} {metric}: ratio {e['ratio']:.2f} (90% CI {ci}), p={e['p']:.3f} "
                 f"(model-based: the arms follow task-number bits), on n={e['n_on']} / off n={e['n_off']}{dropped}")
 
-    sec_s = lambda ms: "n/a" if ms is None else f"{ms / 1000:.0f}s"
     slash = lambda d: "/".join(str(d.get(c, 0)) for c in CELLS)
     p2 = lambda p: "n/a" if p is None else f"{p:.2f}"
 
@@ -1192,9 +1192,9 @@ def baseline_lines(a) -> list:
         return ["  Baseline: no baseline (.hamstercule/measure/baseline.jsonl: `python3 -m hamstercule.stream "
                 "replay PROGRAM LOG... > FILE`)"]
     num = lambda x: "n/a" if x is None else f"{x:.0f}" if float(x).is_integer() else f"{x:.1f}"
-    sec = lambda ms: "n/a" if ms is None else f"{ms / 1000:.0f}"
     pct = lambda x: "n/a" if x is None else f"{100 * x:.0f}%"
     sign = lambda x, f: "n/a" if x is None else ("+" if x > 0 else "") + f(x)
+    sec_s = lambda ms: "n/a" if ms is None else f"{ms / 1000:.0f}s"
     pts = lambda x: sign(None if x is None else round(100 * x, 1), num) + " points"
     sk = b.get("skipped_kinds") or {}
     lines = [f"  Baseline ({b['path']}: {b.get('do_logs', b['lines'])} do logs, {sum(sk.values())} other kinds skipped"
@@ -1252,7 +1252,7 @@ def baseline_lines(a) -> list:
             lo, hi = c["baseline_rework"]
             lines.append(
                 f"    {prog} {v} ({c['n_before']} logs before, {c['n_after']} settled units after): first edit median "
-                f"{sign(d['first_edit_ms'], sec)}s ({sec(af['first_edit_ms'])}s vs {sec(be['first_edit_ms'])}s), "
+                f"{sign(d['first_edit_ms'], sec_s)} ({sec_s(af['first_edit_ms'])} vs {sec_s(be['first_edit_ms'])}), "
                 f"reads before edit {sign(d['before_edit_read'], num)} ({num(af['before_edit_read'])} vs "
                 f"{num(be['before_edit_read'])}), calls {sign(d['calls'], num)} ({num(af['calls'])} vs "
                 f"{num(be['calls'])}), unknown share {pts(d['unknown_share'])} ({pct(af['unknown_share'])} vs "

@@ -196,6 +196,14 @@ class Arms(unittest.TestCase):
         self.assertTrue(a["ab"]["claude"]["v2"]["prereg"])
         self.assertIn("claude v1 (not pre-registered) A/B cells (first settled attempts):", out)
 
+    def test_missing_times_print_n_a_without_a_unit(self):
+        a = metrics.agents(self.ws, self.run_(1, "T101", fe=None) + self.run_(2, "T102", fe=None))
+        out = "\n".join(metrics.agent_lines(a))
+        self.assertIn("first edit median n/a p90 n/a (n=0), elapsed median 100s p90 100s", out)
+        self.assertNotIn("n/as", out)
+        out = "\n".join(metrics.agent_lines(metrics.agents(self.ws, self.run_(1, "T101") + self.run_(2, "T102"))))
+        self.assertIn("first edit median 60s p90 60s (n=2)", out)
+
     def test_arms_from_task_open_then_seed_scored_else_unknown(self):
         ev = (self.run_(1, "T101", arms={"seed": True, "map": False})
               + self.run_(2, "T102", arms={"seed": "yes", "map": 1})                # not bools: not taken
@@ -712,6 +720,11 @@ class Baseline(unittest.TestCase):
         self.assertIn("claude roots guessed from paths or none: 1 of 3 baseline logs (path 1)", out)
         self.assertNotIn("DRIFT", out)
         self.assertNotIn("MISMATCH", out)
+
+    def test_a_baseline_without_first_edits_prints_n_a_without_a_unit(self):
+        _, out = self.base(*(replayed(i, fe=None) for i in range(1, 4)))
+        self.assertIn("2 settled units after): first edit median n/a (60s vs n/a), reads before edit", out)
+        self.assertNotIn("n/as", out)
 
     def test_another_classifier_is_not_compared(self):
         m, out = self.base(*(replayed(i, classifier=1) for i in range(3)))
