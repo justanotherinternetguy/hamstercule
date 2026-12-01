@@ -2959,3 +2959,4 @@
 {"t": 1796168157, "event": "compute_job", "job": "Jaccbe5d8cd88", "by": "hub", "gpu": false, "heavy": true, "task": null}
 {"t": 1796168162, "event": "agent_activity", "task": "T142.do", "node": "Pommedeterre08314-dc730941", "calls": 4, "recent": ["Bash: cd \"/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T142.do\"; H='/Users/andrew/Rodent …", "Bash: cd \"/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T142.do\"; H='/Users/andrew/Rodent …", "Bash: cd \"/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T142.do\"; H='/Users/andrew/Rodent …", "Bash: cd \"/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T142.do\"; H='/Users/andrew/Rodent …"]}
 {"t": 1796168173, "event": "compute_job", "job": "J19e85fb20e34", "by": "Pommedeterre08314-dc730941", "gpu": false, "heavy": false, "task": "T142.do"}
+{"t": 1796168179, "event": "compute_done", "job": "J19e85fb20e34", "executor": "pve1-gpu", "exit": 0}
