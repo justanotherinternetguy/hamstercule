@@ -180,8 +180,8 @@
    "login": "drewshulman63@gmail.com",
    "verified": true,
    "person": "drewshulman63",
-   "agent": "gemini",
-   "family": "gemini",
+   "agent": "claude",
+   "family": "claude",
    "hardware": {
     "cpus": 16,
     "gpus": []
