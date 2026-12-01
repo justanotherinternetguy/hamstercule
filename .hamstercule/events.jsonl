@@ -1541,3 +1541,10 @@
 {"t": 1796150654, "event": "submitted", "task": "T076.do", "node": "claude-laptop-3dcff640", "sha": "1b9e533a47895aed96e97ba754aedd82e07e07ec"}
 {"t": 1796150654, "event": "compute_job", "job": "J297c2454a81a", "by": "hub", "gpu": false, "heavy": true, "task": null}
 {"t": 1796150693, "event": "compute_done", "job": "J297c2454a81a", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796150694, "event": "checked", "task": "T076", "name": "tests", "ok": true, "seconds": 40.1}
+{"t": 1796150694, "event": "task_completed", "task": "T076", "by": "claude-laptop-3dcff640", "commit": "6f24ee759e682d7c4bccf3131a928a5eb229667d"}
+{"t": 1796150694, "event": "seed_scored", "task": "T076", "files": ["hamstercule/stream.py", "tests/test_stream.py", "tests/test_fix_f.py", "tests/run.py", "hamstercule/library.py"], "changed": ["hamstercule/stream.py", "tests/test_stream.py"], "recall5": 1.0, "hit": true, "off": false}
+{"t": 1796150694, "event": "lesson", "id": "K072", "what": "lesson", "title": "Shell parens are now control-flow unknowns in stream's classifier", "summary": "Expect any unquoted ( ) or ;; in a shell command to classify as unknown(shell.control-flow) from the final CLASSIFIER=2 on.", "node": "claude-laptop-3dcff640"}
+{"t": 1796150694, "event": "task_posted", "task": "T080", "by": "hub", "approved": true}
+{"t": 1796150694, "event": "task_open", "task": "T080.do", "cap": "research"}
+{"t": 1796150694, "event": "leased", "task": "T080.do", "node": "codex-laptop-7104f128"}
