@@ -244,3 +244,4 @@
 {"t": 1796129391, "event": "agent_activity", "task": "T017.do", "node": "agy-laptop-d7271a4f", "calls": 16, "recent": ["read_file", "read_file", "read_file", "read_file", "read_file", "read_file"]}
 {"t": 1796129399, "event": "compute_done", "job": "Je7a97d99a2d4", "executor": "pve1-gpu", "exit": 0}
 {"t": 1796129429, "event": "agent_activity", "task": "T013.do", "node": "claude-laptop-3dcff640", "calls": 3, "recent": ["Bash: python3 - <<'EOF' from pathlib import Path p = Path(\".hamstercule/board/T013/files/e2e/podman…", "Bash: timeout 1500 /home/thinkies/NewGit/hamstercule-agents/claude/bin/ham compute run --gpu --vram…", "Bash: grep -n \"class BoardTeam\" -A 30 tests/test_board.py | grep -n \"def \\|self.url\\|self.nodes\\|se…"]}
+{"t": 1796129449, "event": "compute_job", "job": "J3e702920fd72", "by": "claude-laptop-3dcff640", "gpu": true, "heavy": false, "task": "T013.do"}
