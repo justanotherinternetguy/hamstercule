@@ -1,0 +1,20 @@
+{
+ "id": "T139.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T139/report.md"
+ },
+ "ctx": {
+  "item": "T139",
+  "part": "do",
+  "kind": "do",
+  "title": "ham metrics names the PREREG and AMEND commits even where .git is missing",
+  "difficulty": "easy",
+  "loop": {
+   "n": 4,
+   "track": "ab-final",
+   "stage": "build"
+  }
+ }
+}
