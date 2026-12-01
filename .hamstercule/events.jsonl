@@ -839,3 +839,4 @@
 {"t": 1796142337, "event": "compute_job", "job": "Jda491aa1cf9d", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": true, "task": "T046.do"}
 {"t": 1796142354, "event": "leased", "task": "T046.do", "node": "Pommedeterre08314-bfbf1c9f"}
 {"t": 1796142361, "event": "leased", "task": "T046.do", "node": "Pommedeterre08314-bfbf1c9f"}
+{"t": 1796142388, "event": "leased", "task": "T046.do", "node": "Pommedeterre08314-bfbf1c9f"}
