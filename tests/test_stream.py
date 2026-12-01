@@ -235,7 +235,7 @@ class Classify(unittest.TestCase):
         ("pytest -q > /dev/null 2>&1", "run", {"run"}, ()),
         ("python3 -c 'print(1)'", "run", {"run"}, ()),                                 # v1: unknown
         ("node -e 1", "unknown", {"unknown"}, ()),
-        ("for f in *; do cat $f; done", "unknown", {"unknown"}, ()),
+        ("for f in *; do cat $f; done", "read", {"read"}, ()),                       # v1: unknown
         ("echo `ls`", "unknown", {"unknown"}, ()),
         ("echo '$(not run)'", "other", {"other"}, ()),
         ("frobnicate --all", "unknown", {"unknown"}, ()),
@@ -299,14 +299,72 @@ class Classify(unittest.TestCase):
         ("git push origin main", "other"), ("bash -lc ls", "search"), ("curl x.org", "other"), ("ls", "search"),
         ("cat a.py; rg x", "mixed"), ("cat a.py", "read"), ("rm b.py", "edit"), ("rg -n x src", "search"),
         ("pytest -q", "run"), ("vi calc.py", "unknown"), ("cat calc.py", "read"),
+        ("ssh host 'grep -rn x .'", "unknown"), ("for f in a b; do ham read $f; done", "unknown"),
+        ("if [ -f a ]; then cat a; fi", "unknown"), ("cd /tmp && sed -i s/a/b/ f", "edit"),
+        ("cd sub && sed -i s/a/b/ f", "edit"), ("sort -o out.txt in.txt", "read"), ("uniq a b", "read"),
+        ("sort a", "read"), ("uniq -c a", "read"),
     ]
+    # The only labels v2 changes from v1's known ones, each a writer v1 took for a reader. The `cd` cases above keep
+    # their label: v2 changes only their paths (/tmp/f, sub/f), which decide whether the edit is the project's.
+    V2_CHANGED = {"sort -o out.txt in.txt": "edit", "uniq a b": "edit"}
 
     def test_what_v1_could_tell_v2_tells_the_same(self):
         self.assertGreaterEqual(len([c for c, lab in self.V1 if lab != "unknown"]), 40)
+        self.assertLessEqual(set(self.V2_CHANGED), {c for c, _ in self.V1})
         for cmd, v1 in self.V1:
             if v1 != "unknown":
                 with self.subTest(cmd=cmd[:60]):
-                    self.assertEqual(stream.label(stream.classify("Bash", {"command": cmd})), v1)
+                    self.assertEqual(stream.label(stream.classify("Bash", {"command": cmd})),
+                                     self.V2_CHANGED.get(cmd, v1))
+
+    def test_ssh_loops_ifs_cd_and_disguised_writers(self):
+        sh = lambda cmd: stream.classify("Bash", {"command": cmd})
+        under = lambda root, k: stream.Activity(root=root).project_edit(k)
+        cases = [  # command, label, rule, paths
+            ("ssh host 'grep -rn x .'", "search", "shell.ssh", ()),
+            ("ssh -p 22 host 'sed -i s/a/b/ f'", "edit", "shell.ssh", ()),      # remote files are never ours
+            ("ssh -i k -o X=1 host", "other", "shell.ssh", ()),
+            ("autossh -M 0 host frobnicate", "unknown", "shell.ssh", ()),
+            ("for f in a b; do sed -i s/x/y/ $f; done", "edit", "shell.sed-i", ()),
+            ("for f in a b; do ham read $f; done", "read", "shell.ham-read", ()),
+            ("for f in a b; do sed -i s/x/y/ d/${f}.py k.py; done", "edit", "shell.sed-i", ("k.py",)),
+            ("if [ -f a ]; then cat a; elif test -d b; then ls b; else echo no; fi", "mixed", "shell.cat+shell.ls",
+             ()),
+            ("if [ -f a ]; then cat a; fi", "read", "shell.cat", ()),
+            ("while read l; do echo $l; done < f", "other", "shell.echo", ()),
+            ("until pytest -x; do sleep 1; done", "run", "shell.pytest", ()),
+            ("while read f; do rm $f; done < list", "edit", "shell.rm", ()),
+            ("case $x in a) cat a;; esac", "unknown", "shell.control-flow", ()),
+            ("select x in a b; do cat $x; done", "unknown", "shell.control-flow", ()),
+            ("f() { cat a; }; f", "unknown", "shell.control-flow", ()),
+            ("(cd /tmp && rm x)", "unknown", "shell.control-flow", ()),
+            ("for f in a; do cat $f", "unknown", "shell.control-flow", ()),     # never closed
+            ("done; cat a", "unknown", "shell.control-flow", ()),
+            ("echo done fi", "other", "shell.echo", ()),                        # a keyword only as the command
+            ("cd /tmp && sed -i s/a/b/ f", "edit", "shell.sed-i", ("/tmp/f",)),
+            ("cd sub && sed -i s/a/b/ f", "edit", "shell.sed-i", ("sub/f",)),
+            ("cd a; cd b; echo x > f; rm /abs/g", "edit", "shell.redirect+shell.rm", ("a/b/f", "/abs/g")),
+            ("pushd /x && rm f && popd && rm g", "edit", "shell.rm", ("/x/f", "g")),
+            ("cd - && rm f", "edit", "shell.rm", ()),
+            ("cd ~/w && rm f", "edit", "shell.rm", ()),
+            ("cd /tmp | cat; rm f", "edit", "shell.rm", ("f",)),                 # a pipeline's cd is a subshell's
+            ("if [ -d /tmp ]; then cd /tmp; fi; rm f", "edit", "shell.rm", ()),  # it may or may not have moved
+            ("cd /tmp && python3 - <<EOF\nopen('x','w')\nEOF", "edit", "shell.python-inline-edit", ("/tmp/x",)),
+            ("sort -o out.txt in.txt", "edit", "shell.sort-o", ("out.txt",)),
+            ("sort --output=o.txt -k2 in.txt", "edit", "shell.sort-o", ("o.txt",)),
+            ("sort -k2 -to in.txt", "read", "shell.sort", ()),                  # -t takes `o` as its value
+            ("uniq a b", "edit", "shell.uniq-out", ("b",)),
+            ("uniq -c a", "read", "shell.uniq", ()),
+            ("sort a", "read", "shell.sort", ()),
+        ]
+        for cmd, lab, rule, paths in cases:
+            with self.subTest(cmd=cmd):
+                k = sh(cmd)
+                self.assertEqual((stream.label(k), k.rule, k.paths), (lab, rule, paths))
+        for cmd, ours in (("ssh -p 22 host 'sed -i s/a/b/ f'", False), ("cd /tmp && sed -i s/a/b/ f", False),
+                          ("cd sub && sed -i s/a/b/ f", True),
+                          ("cd /tmp && python3 - <<EOF\nopen('x','w')\nEOF", False)):
+            self.assertEqual(under("/r", sh(cmd)), ours, cmd)
 
     def test_python_given_inline_is_read_from_its_syntax_tree_never_run(self):
         sh = lambda cmd: stream.classify("Bash", {"command": cmd})
@@ -591,7 +649,9 @@ class Measure(unittest.TestCase):
 
     def test_the_classifiers_rules_are_pinned(self):
         PINNED = {1: "09e030b15ddeb55b",                       # v1, kept as history
-                  2: "6ecb82e6ce68a85a"}                       # v2: inline Python read with ast
+                  2: "1ae79961fc0320d9"}                       # v2, final: inline Python read with ast, ssh, for/
+        # while/until/if read through, cd and pushd tracked, sort -o and uniq IN OUT as edits. This is the final v2
+        # rule set: any further rule change is v3.
         self.assertEqual(stream.RULES_DIGEST, PINNED[stream.CLASSIFIER],
                          "a classifier rule changed: bump stream.CLASSIFIER and add a pin for it here")
 

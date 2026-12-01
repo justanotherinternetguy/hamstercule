@@ -101,6 +101,8 @@ def digest(*parts) -> str:
 # program it does not know) is `unknown`, not a guess. Bump CLASSIFIER when a rule changes.
 # 2: a Python script given inline (`-c CODE`, or a here-document or here-string fed to `python3 -`) is parsed with
 #    ast, never run, and the files it writes by literal paths make it an edit (1: every inline script was unknown).
+#    `ssh HOST CMD` is CMD's kinds with no paths; the bodies and conditions of for, while, until and if are read as
+#    commands (1: unknown); `cd`/`pushd` move the relative paths after them; `sort -o F` and `uniq IN OUT` edit.
 CLASSIFIER = 2
 KINDS = ("read", "search", "edit", "run", "other")
 LABELS = KINDS + ("unknown", "mixed")
@@ -189,9 +191,13 @@ _ASSIGN = re.compile(r"[A-Za-z_]\w*=")
 
 _STRUCTURAL = {"cd", "pushd", "popd", "export", "set", "unset", "true", "false", ":", "wait", "exit", "return",
                "shopt", "trap", "umask", "ulimit", "alias", "unalias", "declare", "typeset", "local", "readonly",
-               "[", "[[", "test", "hash"}
+               "[", "[[", "test", "hash", "read"}
 _CONTROL = {"if", "then", "else", "elif", "fi", "for", "while", "until", "do", "done", "case", "esac", "select",
             "function", "{", "}", "coproc"}
+_FLOW = {"for", "while", "until", "if", "then", "elif", "else", "fi", "do", "done"}    # structure, read through
+_NAME = re.compile(r"[A-Za-z_]\w*")
+_SSH = {"-p", "-i", "-o", "-l", "-F", "-J", "-L", "-R", "-D", "-b", "-c", "-E", "-e", "-m", "-O", "-Q", "-S", "-W",
+        "-w"}
 _SHELLS = {"bash", "sh", "zsh", "dash", "ksh", "fish"}
 _READERS = {"cat", "head", "tail", "nl", "less", "more", "wc", "stat", "file", "bat", "batcat", "tac", "xxd", "od",
             "hexdump", "md5sum", "sha1sum", "sha256sum", "strings", "sort", "uniq", "cut", "column", "fold", "fmt",
@@ -224,7 +230,8 @@ _HAM = {"read": "read", "notes": "read", "recall": "search", "search": "search"}
 # options that take the next word as their value, so that it is no file
 _VALUED = {
     "head": {"-n", "-c", "--lines", "--bytes"}, "tail": {"-n", "-c", "--lines", "--bytes", "-s"},
-    "sort": {"-k", "-t", "-o", "-S", "-T", "--key", "--field-separator"}, "cut": {"-d", "-f", "-c", "-b"},
+    "sort": {"-k", "-t", "-o", "-S", "-T", "--key", "--field-separator", "--output"},
+    "cut": {"-d", "-f", "-c", "-b"},
     "uniq": {"-f", "-s", "-w"}, "column": {"-t", "-s", "-c", "-o"}, "fold": {"-w"}, "fmt": {"-w"},
     "grep": {"-e", "-f", "-m", "-A", "-B", "-C", "-d", "-D", "--regexp", "--file", "--max-count"},
     "rg": {"-e", "-f", "-g", "-t", "-T", "-m", "-A", "-B", "-C", "-M", "-j", "-r", "-E", "--glob", "--iglob",
@@ -434,6 +441,12 @@ def _program(words, depth, first=True, stdin=False, body=None):
             return _part({"other"}, "shell.command-v")
         rest = _strip_options(args, {"-n", "--adjustment"} if base == "nice" else ())
         return _program(rest, depth + 1, first, stdin, body) if rest else _part({"other"}, rule)
+    if base in ("ssh", "autossh"):                          # the remote command's kinds; its files are not ours
+        rest = _strip_options(args, _SSH | ({"-M"} if base == "autossh" else set()))
+        if len(rest) < 2:
+            return _part({"other"}, "shell.ssh")
+        k = shell_kinds(" ".join(rest[1:]), depth + 1)
+        return _part(None if "unknown" in k.kinds else k.kinds, "shell.ssh")
     if base == "xargs":                                     # the command it runs gets its files on stdin
         rest = _strip_options(args, _VALUED["xargs"])
         return _program(rest or ["echo"], depth + 1, first, True)
@@ -509,6 +522,31 @@ def _program(words, depth, first=True, stdin=False, body=None):
         return _part((), "shell.filter") if not first else _part({"other"}, rule)
     if base == "tr":
         return _part((), "shell.filter") if not first else _part({"other"}, rule)
+    if base == "sort":                                      # sort -o F writes F
+        out, i = [], 0
+        while i < len(args):
+            a, i = args[i], i + 1
+            if a == "--":
+                break
+            if a.startswith("--output"):
+                out.append(a[9:] if a[8:9] == "=" else args[i] if a == "--output" and i < len(args) else "")
+                i += a == "--output"
+            elif a.startswith("--"):
+                i += a in _VALUED["sort"]
+            elif a[:1] == "-":                                  # -o F, -oF, -ro F; -k and -t take the rest
+                j = next((j for j, c in enumerate(a) if j and c in "oktST"), None)
+                if j is not None:
+                    value = a[j + 1:] or (args[i] if i < len(args) else "")
+                    i += not a[j + 1:]
+                    if a[j] == "o":
+                        out.append(value)
+        out = [f for f in out if f and f != "-" and f not in _NOWHERE]
+        if out:
+            return _part({"edit"}, "shell.sort-o", out[-1:])
+    if base == "uniq":                                      # uniq IN OUT writes OUT
+        opts = _operands(base, args)
+        if len(opts) > 1 and opts[1] != "-" and opts[1] not in _NOWHERE:
+            return _part({"edit"}, "shell.uniq-out", opts[1:2])
     if base in _READERS:
         if _operands(base, args) or stdin:
             return _part({"read"}, rule)
@@ -749,6 +787,32 @@ def _stage(words, redirs, depth, first):
     return prog
 
 
+def _keywords(words, opened, names):
+    """The words of a stage after the keywords of the for, while, until and if around it, which open and close
+    their structures on the stack `opened`; a `for` adds its loop variable to `names`. None when the keywords do
+    not fit together (a `done` with no loop, a `fi` before `then`)."""
+    while words and words[0] in _FLOW:
+        kw, words = words[0], words[1:]
+        top = opened[-1] if opened else None
+        if kw == "for":                                     # for NAME [in WORDS]: the words are no command
+            if not words or not _NAME.fullmatch(words[0]) or words[1:2] not in ([], ["in"]):
+                return None
+            names.add(words[0])
+            opened.append("for")
+            return []
+        if kw in ("while", "until", "if"):
+            opened.append("while" if kw == "until" else kw)
+        elif kw == "do" and top in ("for", "while"):
+            opened[-1] = "do"
+        elif kw in ("then", "elif", "else") and top == ("if" if kw == "then" else "then"):
+            opened[-1] = {"then": "then", "elif": "if", "else": "else"}[kw]
+        elif (kw == "done" and top == "do") or (kw == "fi" and top in ("then", "else")):
+            opened.pop()
+        else:
+            return None
+    return words
+
+
 def shell_kinds(command, depth=0) -> Kind:
     """What kind of work a shell command is, read from its words: never run. `command` a string, or a list of
     words (Codex's ['bash', '-lc', '...'])."""
@@ -769,29 +833,54 @@ def shell_kinds(command, depth=0) -> Kind:
         if len(text) > SHELL_MAX or any(b is not None and len(b) > HEREDOC_MAX for b in bodies):
             return Kind(UNKNOWN, "shell.too-long", ())
         try:
-            pipes = _commands(_tokens(text), bodies)
+            toks = _tokens(text)
         except ValueError:                                  # a quote never closed
             return Kind(UNKNOWN, "shell.parse-error", ())
+        if any(op and t in ("(", ")", ";;") for t, op in toks):    # a subshell group, a function, a case
+            return Kind(UNKNOWN, "shell.control-flow", ())
+        pipes = _commands(toks, bodies)
     else:
         return Kind(UNKNOWN, "shell.no-command", ())
     if not pipes:
         return Kind(UNKNOWN, "shell.empty", ())
-    parts, env, cwd = [], {}, ""                            # cwd: "" where it started, None not known
+    # cwd: where relative paths are, "" where it started and None not known; dirs: pushd's stack; names: the
+    # variables of loops and `read`, never a known path; opened: the for, while and if the stage is in
+    parts, env, cwd, dirs, names, opened = [], {}, "", [], set(), []
     for stages in pipes:
         for n, (w, r) in enumerate(stages):
+            w = _keywords(w, opened, names)
+            if w is None:
+                return Kind(UNKNOWN, "shell.control-flow", ())
             if w and all(_ASSIGN.match(x) for x in w):      # H=/x/bin/ham; $H read K1: the program it names
                 env.update(x.split("=", 1) for x in w if " " not in x)
             else:
                 w = [env.get(x.strip("${}"), x) if x.startswith("$") else x for x in w]
+            prog = [x for x in w if not _ASSIGN.match(x)]
+            if prog[:1] == ["read"]:                            # read NAME: what it reads, not a known path
+                names.update(x for x in prog[1:] if _NAME.fullmatch(x))
+            for x in names:
+                env.pop(x, None)
             part = _stage(w, r, depth, n == 0)
+            if names and part[0]:                               # $f of `for f in ...`: no path known
+                loop = re.compile(r"\$\{?(%s)(?!\w)" % "|".join(map(re.escape, sorted(names))))
+                part = _part(part[0], part[1], [p for p in part[2] if not loop.search(p)])
             if cwd != "" and part[0] and "edit" in part[0]:    # a relative path after `cd DIR` is DIR's
                 part = _part(part[0], part[1], [p if p[:1] in "/~$" else posixpath.join(cwd, p) for p in part[2]
                                                 if cwd is not None or p[:1] in "/~$"])
             parts.append(part)
-            if w and w[0] == "cd":
-                to = next((x for x in w[1:] if not x.startswith("-")), "~")
-                fixed = "$" not in to and "-" not in w[1:] and (cwd is not None or to[:1] in "/~")
-                cwd = posixpath.join(cwd or "", to) if fixed else None
+            if w[:1] in (["cd"], ["pushd"], ["popd"]) and len(stages) == 1:    # in a pipeline it is a subshell's
+                if opened:                                      # in a loop or a branch: run once, more or never
+                    cwd = None
+                elif w[0] == "popd":
+                    cwd = dirs.pop() if dirs else None
+                else:
+                    to = (_strip_options(w[1:]) or ["~"])[0]    # cd -, cd ~x, cd $X, pushd +1: not known
+                    if w[0] == "pushd":
+                        dirs.append(cwd)
+                    fixed = to[:1] not in "-+~" and "$" not in to and (cwd is not None or to[:1] == "/")
+                    cwd = posixpath.join(cwd or "", to) if fixed else None
+    if opened:                                                  # a loop or an if never closed
+        return Kind(UNKNOWN, "shell.control-flow", ())
     kinds, rule, paths = _merge(parts)
     if kinds is None:
         return Kind(UNKNOWN, rule, ())
@@ -802,11 +891,11 @@ def _rules_digest() -> str:
     """The first 16 hex characters of a sha256 over the classifier's tables and the source of its functions: any
     change to a rule changes it. Pinned per CLASSIFIER in the tests."""
     tables = [TOOLS, SHELL_TOOLS, PATH_KEYS, SHELL_MAX, sorted(_READERS), _GREPS, _AWKS, _SEARCHERS, _EDITORS,
-              _RUNNERS, _OTHERS, _STRUCTURAL, _CONTROL, _SHELLS, _GIT, _HAM, _VALUED]
+              _RUNNERS, _OTHERS, _STRUCTURAL, _CONTROL, _SHELLS, _GIT, _HAM, _VALUED, _FLOW, _SSH]
     if "_python_effects" in globals():
         tables += [HEREDOC_MAX, _PY_OPEN, _PY_PATHS, _PY_FS, _PY_PATH_WRITE, _PY_PATH_MOVE, _PY_PATH_READ,
                    _PY_PATHISH, _PY_OPAQUE, _PY_OPAQUE_PREFIX]
-    names = ["_classify", "_scan", "_commands", "_program", "_stage", "_merge", "shell_kinds"]
+    names = ["_classify", "_scan", "_commands", "_program", "_stage", "_merge", "_keywords", "shell_kinds"]
     if "_python_effects" in globals():
         names.append("_python_effects")
     sources = []
