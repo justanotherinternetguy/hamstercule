@@ -40,13 +40,19 @@
    "maintainer": false,
    "remote": null,
    "owner": "justanotherinternetguy@github",
-   "qualified": false,
+   "qualified": true,
    "uuid": "7104f128-72e2-4d36-9eca-dea94aa45094",
    "label": "codex-laptop",
    "joined": 1796127775,
    "login": "justanotherinternetguy@github",
    "verified": true,
-   "person": "justanotherinternetguy"
+   "person": "justanotherinternetguy",
+   "agent": "codex",
+   "family": "gpt",
+   "hardware": {
+    "cpus": 16,
+    "gpus": []
+   }
   }
  },
  "serves_code": true,
