@@ -1,0 +1,29 @@
+{
+ "id": "K121",
+ "kind": "lesson",
+ "title": "Stage board/state.json alongside state.json when running ham metrics on a copied workspace in compute",
+ "summary": "When staging a workspace under files/ws/.hamstercule/ for a compute job running ham metrics, copy both .hamstercule/state.json and .hamstercule/board/state.json (plus record.md and ledger.md).",
+ "tags": [],
+ "links": [
+  "T120.do"
+ ],
+ "by": "CrippledJevil-59c78958",
+ "owner": "drewshulman63@gmail.com",
+ "t": 1796160143,
+ "status": "open",
+ "chars": 241,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "CrippledJevil-59c78958",
+  "owner": "drewshulman63@gmail.com",
+  "agent": "agy",
+  "family": "gemini",
+  "task": "T120.do",
+  "commit": "0b10234c699b3cd3110be75794ee919cc0cd15f4"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

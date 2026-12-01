@@ -1,0 +1,1598 @@
+{
+  "window_t": 1796153477,
+  "assertions": {
+    "metrics_txt_identical": true,
+    "metrics_json_identical": true,
+    "replay_identical": true,
+    "replay_run_ids_match_sha256": true,
+    "window_all_arms_match_bit_rule": true,
+    "window_zero_unknown_arm_runs": true,
+    "all_accounting_ok": true,
+    "claude_v2_accounting_ok": true,
+    "claude_v2_units": 6,
+    "claude_v2_ge_10": false,
+    "prereg_header_ok": true
+  },
+  "failures": {
+    "window": [],
+    "accounting": [],
+    "replay": []
+  },
+  "prereg": {
+    "digest": "fa555fc75447",
+    "commit": "1f07d9d",
+    "header_line": "A/B pre-registered: PREREG fa555fc75447 (landed in 1f07d9d); primary: seed main effect on log first_edit_ms, difficulty-stratified, two-sided, alpha 0.10",
+    "classifier": 2,
+    "rules_digest": "1ae79961fc0320d9"
+  },
+  "determinism": {
+    "txt": {
+      "0": "0bdbccb43cce16593dd54edab86fa715ef69fcebfe2002aaf13a3edba1a538d5",
+      "1": "0bdbccb43cce16593dd54edab86fa715ef69fcebfe2002aaf13a3edba1a538d5",
+      "2": "0bdbccb43cce16593dd54edab86fa715ef69fcebfe2002aaf13a3edba1a538d5"
+    },
+    "json": {
+      "0": "bfefeb0430a7c42fee79cb1699ea9c9581d835e4e8e77665f79308be98700d95",
+      "1": "bfefeb0430a7c42fee79cb1699ea9c9581d835e4e8e77665f79308be98700d95",
+      "2": "bfefeb0430a7c42fee79cb1699ea9c9581d835e4e8e77665f79308be98700d95"
+    }
+  },
+  "replay": {
+    "ran": true,
+    "sha256_a": "ffc1972f3ada46680fcff53c9a6ca2fa72b743e2850b3c10f2cb2b58d89579a0",
+    "sha256_b": "ffc1972f3ada46680fcff53c9a6ca2fa72b743e2850b3c10f2cb2b58d89579a0",
+    "identical": true,
+    "rows": [
+      {
+        "log": "T057.do.1.json",
+        "run": "0bdbc290766f",
+        "expected_run": "0bdbc290766f",
+        "ok": true,
+        "classifier": 2,
+        "rules_digest": "1ae79961fc0320d9",
+        "calls": 14,
+        "first_edit_ms": 40940,
+        "root_source": "init"
+      },
+      {
+        "log": "T060.do.1.json",
+        "run": "90d37eb2cf3c",
+        "expected_run": "90d37eb2cf3c",
+        "ok": true,
+        "classifier": 2,
+        "rules_digest": "1ae79961fc0320d9",
+        "calls": 12,
+        "first_edit_ms": 42650,
+        "root_source": "init"
+      },
+      {
+        "log": "T061.do.1.json",
+        "run": "eeb7248f237c",
+        "expected_run": "eeb7248f237c",
+        "ok": true,
+        "classifier": 2,
+        "rules_digest": "1ae79961fc0320d9",
+        "calls": 13,
+        "first_edit_ms": 128966,
+        "root_source": "init"
+      }
+    ]
+  },
+  "window_items_count": 18,
+  "window_items": [
+    {
+      "item": "T092",
+      "t": 1796153477,
+      "task": "T092.do",
+      "arms": {
+        "seed": true,
+        "map": true
+      },
+      "expected": {
+        "seed": true,
+        "map": true
+      },
+      "has_arms": true,
+      "matches_bit_rule": true,
+      "n_runs": 1,
+      "unknown_arm_runs": 0,
+      "difficulty": "hard",
+      "loop": null,
+      "title": "One executor serves the compute jobs of every run hosted at its hub address"
+    },
+    {
+      "item": "T093",
+      "t": 1796153477,
+      "task": "T093.do",
+      "arms": {
+        "seed": false,
+        "map": true
+      },
+      "expected": {
+        "seed": false,
+        "map": true
+      },
+      "has_arms": true,
+      "matches_bit_rule": true,
+      "n_runs": 0,
+      "unknown_arm_runs": 0,
+      "difficulty": "easy",
+      "loop": null,
+      "title": "ham hub new never replaces a tailscale serve mapping that serves another port"
+    },
+    {
+      "item": "T095",
+      "t": 1796154944,
+      "task": "T095.do",
+      "arms": {
+        "seed": false,
+        "map": false
+      },
+      "expected": {
+        "seed": false,
+        "map": false
+      },
+      "has_arms": true,
+      "matches_bit_rule": true,
+      "n_runs": 2,
+      "unknown_arm_runs": 0,
+      "difficulty": "medium",
+      "loop": null,
+      "title": "A worker session that has reported its result is ended after a grace period with no real output, even if it left a background task running"
+    },
+    {
+      "item": "T101",
+      "t": 1796155859,
+      "task": "T101.do",
+      "arms": {
+        "seed": false,
+        "map": true
+      },
+      "expected": {
+        "seed": false,
+        "map": true
+      },
+      "has_arms": true,
+      "matches_bit_rule": true,
+      "n_runs": 2,
+      "unknown_arm_runs": 0,
+      "difficulty": "medium",
+      "loop": null,
+      "title": "ham join finds the agent program running it and picks the project folder itself, so an agent never has to ask which harness or which folder"
+    },
+    {
+      "item": "T102",
+      "t": 1796158451,
+      "task": "T102.do",
+      "arms": {
+        "seed": true,
+        "map": false
+      },
+      "expected": {
+        "seed": true,
+        "map": false
+      },
+      "has_arms": true,
+      "matches_bit_rule": true,
+      "n_runs": 1,
+      "unknown_arm_runs": 0,
+      "difficulty": "easy",
+      "loop": null,
+      "title": "ham join ends with one JOINED summary the agent passes on as it is, with no status commands after it"
+    },
+    {
+      "item": "T105",
+      "t": 1796156136,
+      "task": "T105.do",
+      "arms": {
+        "seed": false,
+        "map": true
+      },
+      "expected": {
+        "seed": false,
+        "map": true
+      },
+      "has_arms": true,
+      "matches_bit_rule": true,
+      "n_runs": 1,
+      "unknown_arm_runs": 0,
+      "difficulty": "medium",
+      "loop": {
+        "n": 3,
+        "track": "node-fixes",
+        "stage": "build"
+      },
+      "title": "Share commit states (trying, ok, failed) in the clone's git common dir so siblings never re-try a broken commit"
+    },
+    {
+      "item": "T106",
+      "t": 1796158062,
+      "task": "T106.do",
+      "arms": {
+        "seed": true,
+        "map": false
+      },
+      "expected": {
+        "seed": true,
+        "map": false
+      },
+      "has_arms": true,
+      "matches_bit_rule": true,
+      "n_runs": 1,
+      "unknown_arm_runs": 0,
+      "difficulty": "medium",
+      "loop": {
+        "n": 3,
+        "track": "node-fixes",
+        "stage": "build"
+      },
+      "title": "Allow a sibling node to restart lock-free onto an already-moved HEAD only once the shared record marks it ok"
+    },
+    {
+      "item": "T107",
+      "t": 1796156136,
+      "task": "T107.do",
+      "arms": {
+        "seed": false,
+        "map": false
+      },
+      "expected": {
+        "seed": false,
+        "map": false
+      },
+      "has_arms": true,
+      "matches_bit_rule": true,
+      "n_runs": 1,
+      "unknown_arm_runs": 0,
+      "difficulty": "easy",
+      "loop": {
+        "n": 3,
+        "track": "node-fixes",
+        "stage": "build"
+      },
+      "title": "Count a dirty node on the hub's offered commit as stale so up-to-date clean nodes take work first"
+    },
+    {
+      "item": "T108",
+      "t": 1796158657,
+      "task": "T108.do",
+      "arms": {
+        "seed": true,
+        "map": true
+      },
+      "expected": {
+        "seed": true,
+        "map": true
+      },
+      "has_arms": true,
+      "matches_bit_rule": true,
+      "n_runs": 0,
+      "unknown_arm_runs": 0,
+      "difficulty": "easy",
+      "loop": {
+        "n": 3,
+        "track": "node-fixes",
+        "stage": "build"
+      },
+      "title": "Render hub `ham status` member code through Hub.code_view without logging node_stale events and print stale_why"
+    },
+    {
+      "item": "T109",
+      "t": 1796156432,
+      "task": "T109.do",
+      "arms": {
+        "seed": false,
+        "map": true
+      },
+      "expected": {
+        "seed": false,
+        "map": true
+      },
+      "has_arms": true,
+      "matches_bit_rule": true,
+      "n_runs": 1,
+      "unknown_arm_runs": 0,
+      "difficulty": "hard",
+      "loop": {
+        "n": 3,
+        "track": "live-ab",
+        "stage": "build"
+      },
+      "title": "ham metrics freezes a pre-registered A/B (PREREG), keeps arms past arms-less leased events (K077), and gives stratified ratios with 90% intervals on first settled attempts"
+    },
+    {
+      "item": "T110",
+      "t": 1796158525,
+      "task": "T110.do",
+      "arms": {
+        "seed": true,
+        "map": false
+      },
+      "expected": {
+        "seed": true,
+        "map": false
+      },
+      "has_arms": true,
+      "matches_bit_rule": true,
+      "n_runs": 1,
+      "unknown_arm_runs": 0,
+      "difficulty": "medium",
+      "loop": {
+        "n": 3,
+        "track": "live-ab",
+        "stage": "build"
+      },
+      "title": "The A/B block shows whether to trust it: exact sample-ratio and attrition by cell, difficulty balance, unit medians, sent-back guardrail, interim/final and the pre-registered verdict"
+    },
+    {
+      "item": "T111",
+      "t": 1796158525,
+      "task": "T111.do",
+      "arms": {
+        "seed": false,
+        "map": false
+      },
+      "expected": {
+        "seed": false,
+        "map": false
+      },
+      "has_arms": true,
+      "matches_bit_rule": true,
+      "n_runs": 1,
+      "unknown_arm_runs": 0,
+      "difficulty": "hard",
+      "loop": {
+        "n": 3,
+        "track": "live-ab",
+        "stage": "build"
+      },
+      "title": "The replay baseline is do-only: stratified before/after for the control cell and all units, an A/A line, no live runs: not compared, and deterministic replay run ids"
+    },
+    {
+      "item": "T113",
+      "t": 1796157577,
+      "task": "T113.do",
+      "arms": {
+        "seed": false,
+        "map": true
+      },
+      "expected": {
+        "seed": false,
+        "map": true
+      },
+      "has_arms": true,
+      "matches_bit_rule": true,
+      "n_runs": 1,
+      "unknown_arm_runs": 0,
+      "difficulty": "medium",
+      "loop": {
+        "n": 3,
+        "track": "evidence-pack",
+        "stage": "build"
+      },
+      "title": "Add off-by-default function-level evidence pack and `seed replay --pack` offline scoring in hamstercule/seed.py"
+    },
+    {
+      "item": "T114",
+      "t": 1796157799,
+      "task": "T114.do",
+      "arms": {
+        "seed": true,
+        "map": false
+      },
+      "expected": {
+        "seed": true,
+        "map": false
+      },
+      "has_arms": true,
+      "matches_bit_rule": true,
+      "n_runs": 1,
+      "unknown_arm_runs": 0,
+      "difficulty": "medium",
+      "loop": null,
+      "title": "A task in progress blocks only the files it has changed under a folder in its scope, not the whole folder"
+    },
+    {
+      "item": "T115",
+      "t": 1796158341,
+      "task": "T115.do",
+      "arms": {
+        "seed": false,
+        "map": false
+      },
+      "expected": {
+        "seed": false,
+        "map": false
+      },
+      "has_arms": true,
+      "matches_bit_rule": true,
+      "n_runs": 1,
+      "unknown_arm_runs": 0,
+      "difficulty": "easy",
+      "loop": null,
+      "title": "ham task scope changes a task's scope through the hub, and the agent holding a task may narrow it"
+    },
+    {
+      "item": "T116",
+      "t": 1796158942,
+      "task": "T116.do",
+      "arms": {
+        "seed": true,
+        "map": true
+      },
+      "expected": {
+        "seed": true,
+        "map": true
+      },
+      "has_arms": true,
+      "matches_bit_rule": true,
+      "n_runs": 0,
+      "unknown_arm_runs": 0,
+      "difficulty": "easy",
+      "loop": null,
+      "title": "ham task add refuses a folder scope that covers more than 15 files unless --wide-scope, and loop blueprints name files"
+    },
+    {
+      "item": "T118",
+      "t": 1796158753,
+      "task": "T118.do",
+      "arms": {
+        "seed": true,
+        "map": false
+      },
+      "expected": {
+        "seed": true,
+        "map": false
+      },
+      "has_arms": true,
+      "matches_bit_rule": true,
+      "n_runs": 0,
+      "unknown_arm_runs": 0,
+      "difficulty": "hard",
+      "loop": null,
+      "title": "Opt-in agent sandboxing so headless agents do not require --dangerously-skip-permissions"
+    },
+    {
+      "item": "T119",
+      "t": 1796158990,
+      "task": "T119.do",
+      "arms": {
+        "seed": false,
+        "map": false
+      },
+      "expected": {
+        "seed": false,
+        "map": false
+      },
+      "has_arms": true,
+      "matches_bit_rule": true,
+      "n_runs": 0,
+      "unknown_arm_runs": 0,
+      "difficulty": "hard",
+      "loop": null,
+      "title": "Sandbox headless agents by default and bypass permission checks inside the sandbox"
+    }
+  ],
+  "unsettled_window_items": [
+    {
+      "item": "T093",
+      "arms": {
+        "seed": false,
+        "map": true
+      },
+      "difficulty": "easy",
+      "board_state": "open",
+      "attempt": 1,
+      "by": null,
+      "n_measured_runs": 0,
+      "loop": null
+    },
+    {
+      "item": "T102",
+      "arms": {
+        "seed": true,
+        "map": false
+      },
+      "difficulty": "easy",
+      "board_state": "open",
+      "attempt": 1,
+      "by": null,
+      "n_measured_runs": 1,
+      "loop": null
+    },
+    {
+      "item": "T106",
+      "arms": {
+        "seed": true,
+        "map": false
+      },
+      "difficulty": "medium",
+      "board_state": "open",
+      "attempt": 1,
+      "by": null,
+      "n_measured_runs": 1,
+      "loop": {
+        "n": 3,
+        "track": "node-fixes",
+        "stage": "build"
+      }
+    },
+    {
+      "item": "T108",
+      "arms": {
+        "seed": true,
+        "map": true
+      },
+      "difficulty": "easy",
+      "board_state": "open",
+      "attempt": 1,
+      "by": null,
+      "n_measured_runs": 0,
+      "loop": {
+        "n": 3,
+        "track": "node-fixes",
+        "stage": "build"
+      }
+    },
+    {
+      "item": "T116",
+      "arms": {
+        "seed": true,
+        "map": true
+      },
+      "difficulty": "easy",
+      "board_state": "open",
+      "attempt": 1,
+      "by": null,
+      "n_measured_runs": 0,
+      "loop": null
+    },
+    {
+      "item": "T118",
+      "arms": {
+        "seed": true,
+        "map": false
+      },
+      "difficulty": "hard",
+      "board_state": "canceled",
+      "attempt": 1,
+      "by": null,
+      "n_measured_runs": 0,
+      "loop": null
+    },
+    {
+      "item": "T119",
+      "arms": {
+        "seed": false,
+        "map": false
+      },
+      "difficulty": "hard",
+      "board_state": "open",
+      "attempt": 1,
+      "by": null,
+      "n_measured_runs": 0,
+      "loop": null
+    }
+  ],
+  "pre_window_reopened": [],
+  "all_unknown_do_runs": [
+    {
+      "item": "T084",
+      "task": "T084.do",
+      "program": "claude",
+      "v": 2,
+      "arms": {
+        "seed": "on",
+        "map": "unknown"
+      },
+      "outcome": "landed",
+      "started": true,
+      "first_open_t": 1796151574
+    }
+  ],
+  "accounting": {
+    "agy": {
+      "v2": {
+        "do_runs": 6,
+        "units_count": 5,
+        "excluded_sum": 1,
+        "excluded": {
+          "never started": 0,
+          "arms unknown": 0,
+          "attempt > 1": 0,
+          "not handed in": 1,
+          "pending": 0,
+          "duplicate": 0
+        },
+        "ok": true,
+        "units_by_cell": {
+          "seed_on/map_on": [],
+          "seed_on/map_off": [
+            {
+              "item": "T110",
+              "task": "T110.do",
+              "run": "fa4f2bac7d32",
+              "difficulty": "medium",
+              "outcome": "landed",
+              "reason": null,
+              "first_edit_ms": 423744,
+              "elapsed_ms": 573787,
+              "calls": 23,
+              "before_edit": {
+                "calls": 12,
+                "read": 8,
+                "search": 3,
+                "run": 0
+              },
+              "arms": {
+                "seed": "on",
+                "map": "off"
+              },
+              "loop": {
+                "n": 3,
+                "track": "live-ab",
+                "stage": "build"
+              },
+              "title": "The A/B block shows whether to trust it: exact sample-ratio and attrition by cell, difficulty balance, unit medians, sent-back guardrail, interim/final and the pre-registered verdict"
+            }
+          ],
+          "seed_off/map_on": [
+            {
+              "item": "T101",
+              "task": "T101.do",
+              "run": "b40c4fd96dd5",
+              "difficulty": "medium",
+              "outcome": "landed",
+              "reason": null,
+              "first_edit_ms": 449636,
+              "elapsed_ms": 617182,
+              "calls": 53,
+              "before_edit": {
+                "calls": 42,
+                "read": 23,
+                "search": 10,
+                "run": 0
+              },
+              "arms": {
+                "seed": "off",
+                "map": "on"
+              },
+              "loop": null,
+              "title": "ham join finds the agent program running it and picks the project folder itself, so an agent never has to ask which harness or which folder"
+            },
+            {
+              "item": "T105",
+              "task": "T105.do",
+              "run": "ea7cb1a16515",
+              "difficulty": "medium",
+              "outcome": "landed",
+              "reason": null,
+              "first_edit_ms": 138069,
+              "elapsed_ms": 265114,
+              "calls": 15,
+              "before_edit": {
+                "calls": 5,
+                "read": 5,
+                "search": 0,
+                "run": 0
+              },
+              "arms": {
+                "seed": "off",
+                "map": "on"
+              },
+              "loop": {
+                "n": 3,
+                "track": "node-fixes",
+                "stage": "build"
+              },
+              "title": "Share commit states (trying, ok, failed) in the clone's git common dir so siblings never re-try a broken commit"
+            },
+            {
+              "item": "T109",
+              "task": "T109.do",
+              "run": "7f69916831f3",
+              "difficulty": "hard",
+              "outcome": "landed",
+              "reason": null,
+              "first_edit_ms": 306670,
+              "elapsed_ms": 736397,
+              "calls": 39,
+              "before_edit": {
+                "calls": 18,
+                "read": 13,
+                "search": 2,
+                "run": 0
+              },
+              "arms": {
+                "seed": "off",
+                "map": "on"
+              },
+              "loop": {
+                "n": 3,
+                "track": "live-ab",
+                "stage": "build"
+              },
+              "title": "ham metrics freezes a pre-registered A/B (PREREG), keeps arms past arms-less leased events (K077), and gives stratified ratios with 90% intervals on first settled attempts"
+            }
+          ],
+          "seed_off/map_off": [
+            {
+              "item": "T115",
+              "task": "T115.do",
+              "run": "e055a791368c",
+              "difficulty": "easy",
+              "outcome": "landed",
+              "reason": null,
+              "first_edit_ms": 200090,
+              "elapsed_ms": 427708,
+              "calls": 53,
+              "before_edit": {
+                "calls": 32,
+                "read": 15,
+                "search": 17,
+                "run": 0
+              },
+              "arms": {
+                "seed": "off",
+                "map": "off"
+              },
+              "loop": null,
+              "title": "ham task scope changes a task's scope through the hub, and the agent holding a task may narrow it"
+            }
+          ],
+          "unknown": []
+        },
+        "excluded_detail": [
+          {
+            "item": "T106",
+            "task": "T106.do",
+            "run": "0e2b9ca93606",
+            "why": "not handed in",
+            "attempt": 1,
+            "calls": 9,
+            "outcome": "not_handed_in",
+            "arms": {
+              "seed": "on",
+              "map": "off"
+            }
+          }
+        ]
+      }
+    },
+    "claude": {
+      "v2": {
+        "do_runs": 8,
+        "units_count": 6,
+        "excluded_sum": 2,
+        "excluded": {
+          "never started": 0,
+          "arms unknown": 1,
+          "attempt > 1": 0,
+          "not handed in": 1,
+          "pending": 0,
+          "duplicate": 0
+        },
+        "ok": true,
+        "units_by_cell": {
+          "seed_on/map_on": [
+            {
+              "item": "T092",
+              "task": "T092.do",
+              "run": "24eadc615c2e",
+              "difficulty": "hard",
+              "outcome": "landed",
+              "reason": null,
+              "first_edit_ms": 226337,
+              "elapsed_ms": 4763884,
+              "calls": 59,
+              "before_edit": {
+                "calls": 13,
+                "read": 10,
+                "search": 10,
+                "run": 0
+              },
+              "arms": {
+                "seed": "on",
+                "map": "on"
+              },
+              "loop": null,
+              "title": "One executor serves the compute jobs of every run hosted at its hub address"
+            }
+          ],
+          "seed_on/map_off": [
+            {
+              "item": "T114",
+              "task": "T114.do",
+              "run": "de5bf3424883",
+              "difficulty": "medium",
+              "outcome": "landed",
+              "reason": null,
+              "first_edit_ms": 126639,
+              "elapsed_ms": 297938,
+              "calls": 37,
+              "before_edit": {
+                "calls": 20,
+                "read": 13,
+                "search": 15,
+                "run": 0
+              },
+              "arms": {
+                "seed": "on",
+                "map": "off"
+              },
+              "loop": null,
+              "title": "A task in progress blocks only the files it has changed under a folder in its scope, not the whole folder"
+            }
+          ],
+          "seed_off/map_on": [
+            {
+              "item": "T113",
+              "task": "T113.do",
+              "run": "096fee1f95d7",
+              "difficulty": "medium",
+              "outcome": "landed",
+              "reason": null,
+              "first_edit_ms": 216769,
+              "elapsed_ms": 770196,
+              "calls": 46,
+              "before_edit": {
+                "calls": 14,
+                "read": 10,
+                "search": 9,
+                "run": 0
+              },
+              "arms": {
+                "seed": "off",
+                "map": "on"
+              },
+              "loop": {
+                "n": 3,
+                "track": "evidence-pack",
+                "stage": "build"
+              },
+              "title": "Add off-by-default function-level evidence pack and `seed replay --pack` offline scoring in hamstercule/seed.py"
+            }
+          ],
+          "seed_off/map_off": [
+            {
+              "item": "T095",
+              "task": "T095.do",
+              "run": "1985bd45cf32",
+              "difficulty": "medium",
+              "outcome": "landed",
+              "reason": null,
+              "first_edit_ms": 59693,
+              "elapsed_ms": 262760,
+              "calls": 20,
+              "before_edit": {
+                "calls": 6,
+                "read": 4,
+                "search": 4,
+                "run": 0
+              },
+              "arms": {
+                "seed": "off",
+                "map": "off"
+              },
+              "loop": null,
+              "title": "A worker session that has reported its result is ended after a grace period with no real output, even if it left a background task running"
+            },
+            {
+              "item": "T107",
+              "task": "T107.do",
+              "run": "b1227856f4b6",
+              "difficulty": "easy",
+              "outcome": "landed",
+              "reason": null,
+              "first_edit_ms": 16014,
+              "elapsed_ms": 206336,
+              "calls": 17,
+              "before_edit": {
+                "calls": 2,
+                "read": 2,
+                "search": 1,
+                "run": 0
+              },
+              "arms": {
+                "seed": "off",
+                "map": "off"
+              },
+              "loop": {
+                "n": 3,
+                "track": "node-fixes",
+                "stage": "build"
+              },
+              "title": "Count a dirty node on the hub's offered commit as stale so up-to-date clean nodes take work first"
+            },
+            {
+              "item": "T111",
+              "task": "T111.do",
+              "run": "8437da2347eb",
+              "difficulty": "hard",
+              "outcome": "landed",
+              "reason": null,
+              "first_edit_ms": 118607,
+              "elapsed_ms": 359832,
+              "calls": 34,
+              "before_edit": {
+                "calls": 17,
+                "read": 11,
+                "search": 12,
+                "run": 0
+              },
+              "arms": {
+                "seed": "off",
+                "map": "off"
+              },
+              "loop": {
+                "n": 3,
+                "track": "live-ab",
+                "stage": "build"
+              },
+              "title": "The replay baseline is do-only: stratified before/after for the control cell and all units, an A/A line, no live runs: not compared, and deterministic replay run ids"
+            }
+          ],
+          "unknown": []
+        },
+        "excluded_detail": [
+          {
+            "item": "T084",
+            "task": "T084.do",
+            "run": "dd4ab0176258",
+            "why": "arms unknown",
+            "attempt": 1,
+            "calls": 32,
+            "outcome": "landed",
+            "arms": {
+              "seed": "on",
+              "map": "unknown"
+            }
+          },
+          {
+            "item": "T102",
+            "task": "T102.do",
+            "run": "4daf0fdb1943",
+            "why": "not handed in",
+            "attempt": 1,
+            "calls": 13,
+            "outcome": "not_handed_in",
+            "arms": {
+              "seed": "on",
+              "map": "off"
+            }
+          }
+        ]
+      }
+    },
+    "codex": {
+      "v2": {
+        "do_runs": 2,
+        "units_count": 0,
+        "excluded_sum": 2,
+        "excluded": {
+          "never started": 2,
+          "arms unknown": 0,
+          "attempt > 1": 0,
+          "not handed in": 0,
+          "pending": 0,
+          "duplicate": 0
+        },
+        "ok": true,
+        "units_by_cell": {
+          "seed_on/map_on": [],
+          "seed_on/map_off": [],
+          "seed_off/map_on": [],
+          "seed_off/map_off": [],
+          "unknown": []
+        },
+        "excluded_detail": [
+          {
+            "item": "T095",
+            "task": "T095.do",
+            "run": "85b58407ac5a",
+            "why": "never started",
+            "attempt": 1,
+            "calls": 0,
+            "outcome": "not_handed_in",
+            "arms": {
+              "seed": "off",
+              "map": "off"
+            }
+          },
+          {
+            "item": "T101",
+            "task": "T101.do",
+            "run": "e905eeefc015",
+            "why": "never started",
+            "attempt": 1,
+            "calls": 0,
+            "outcome": "not_handed_in",
+            "arms": {
+              "seed": "off",
+              "map": "on"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "baseline": {
+    "do_logs": 52,
+    "lines": 61,
+    "skipped": 0,
+    "skipped_kinds": {
+      "steer": 6,
+      "intake": 1,
+      "research": 1,
+      "triage": 1
+    },
+    "programs": {
+      "agy": {
+        "logs": 12,
+        "skipped_kinds": {
+          "steer": 1
+        },
+        "units": [
+          "T003",
+          "T007",
+          "T009",
+          "T015",
+          "T017",
+          "T020",
+          "T021",
+          "T026",
+          "T035",
+          "T042",
+          "T043",
+          "T048"
+        ],
+        "n_units": 12,
+        "classifier": 2,
+        "rules_digest": "1ae79961fc0320d9",
+        "first_edit_ms": null,
+        "elapsed_ms": null,
+        "before_edit_read": 25,
+        "calls": 40.5,
+        "unknown_share": 0.014285714285714285
+      },
+      "claude": {
+        "logs": 16,
+        "skipped_kinds": {
+          "steer": 3,
+          "intake": 1,
+          "research": 1,
+          "triage": 1
+        },
+        "units": [
+          "T002",
+          "T008",
+          "T010",
+          "T013",
+          "T017",
+          "T020",
+          "T036",
+          "T037",
+          "T038",
+          "T041",
+          "T045",
+          "T046",
+          "T048"
+        ],
+        "n_units": 13,
+        "classifier": 2,
+        "rules_digest": "1ae79961fc0320d9",
+        "first_edit_ms": 116183,
+        "elapsed_ms": 429939.5,
+        "before_edit_read": 10,
+        "calls": 41.5,
+        "unknown_share": 0.024269005847953218
+      },
+      "codex": {
+        "logs": 24,
+        "skipped_kinds": {
+          "steer": 2
+        },
+        "units": [
+          "T004",
+          "T006",
+          "T011",
+          "T012",
+          "T013",
+          "T018",
+          "T019",
+          "T021",
+          "T022",
+          "T023",
+          "T025",
+          "T026",
+          "T027",
+          "T028",
+          "T029",
+          "T034",
+          "T044",
+          "T049"
+        ],
+        "n_units": 18,
+        "classifier": 2,
+        "rules_digest": "1ae79961fc0320d9",
+        "first_edit_ms": null,
+        "elapsed_ms": null,
+        "before_edit_read": 5.0,
+        "calls": 11.5,
+        "unknown_share": 0.0
+      }
+    },
+    "aa": {
+      "agy": {
+        "label": "A/A (no treatment ran)",
+        "n": 0,
+        "seed": {
+          "est": null,
+          "ratio": null,
+          "ci": null,
+          "p": null,
+          "relabellings": 0,
+          "exact": true,
+          "n_on": 0,
+          "n_off": 0,
+          "dropped": [],
+          "excludes_1": false
+        },
+        "map": {
+          "est": null,
+          "ratio": null,
+          "ci": null,
+          "p": null,
+          "relabellings": 0,
+          "exact": true,
+          "n_on": 0,
+          "n_off": 0,
+          "dropped": [],
+          "excludes_1": false
+        }
+      },
+      "claude": {
+        "label": "A/A (no treatment ran)",
+        "n": 12,
+        "seed": {
+          "est": -0.1985,
+          "ratio": 0.8199,
+          "ci": [
+            0.2421,
+            2.3666
+          ],
+          "p": 0.6667,
+          "relabellings": 24,
+          "exact": true,
+          "n_on": 5,
+          "n_off": 4,
+          "dropped": [
+            "easy"
+          ],
+          "excludes_1": false
+        },
+        "map": {
+          "est": 0.235,
+          "ratio": 1.2649,
+          "ci": [
+            0.3119,
+            6.0192
+          ],
+          "p": 0.625,
+          "relabellings": 24,
+          "exact": true,
+          "n_on": 5,
+          "n_off": 4,
+          "dropped": [
+            "hard"
+          ],
+          "excludes_1": false
+        }
+      },
+      "codex": {
+        "label": "A/A (no treatment ran)",
+        "n": 0,
+        "seed": {
+          "est": null,
+          "ratio": null,
+          "ci": null,
+          "p": null,
+          "relabellings": 0,
+          "exact": true,
+          "n_on": 0,
+          "n_off": 0,
+          "dropped": [],
+          "excludes_1": false
+        },
+        "map": {
+          "est": null,
+          "ratio": null,
+          "ci": null,
+          "p": null,
+          "relabellings": 0,
+          "exact": true,
+          "n_on": 0,
+          "n_off": 0,
+          "dropped": [],
+          "excludes_1": false
+        }
+      }
+    },
+    "before_after": {
+      "agy": {
+        "v2": {
+          "compared": true,
+          "before": {
+            "first_edit_ms": null,
+            "before_edit_read": 25,
+            "calls": 40.5,
+            "unknown_share": 0.014285714285714285
+          },
+          "after": {
+            "first_edit_ms": 306670,
+            "calls": 39,
+            "before_edit_read": 13,
+            "unknown_share": 0.033
+          },
+          "delta": {
+            "first_edit_ms": null,
+            "before_edit_read": -12,
+            "calls": -1.5,
+            "unknown_share": 0.019
+          },
+          "n_before": 12,
+          "n_after": 5,
+          "historical": {
+            "label": "historical, confounded with time",
+            "control": {
+              "label": "historical, confounded with time",
+              "n": 1,
+              "n_baseline": 12,
+              "effects": {
+                "first_edit_ms": {
+                  "why": "no baseline values"
+                },
+                "elapsed_ms": {
+                  "why": "no baseline values"
+                },
+                "calls": {
+                  "est": 0.6263,
+                  "ratio": 1.8706,
+                  "ci": [
+                    0.0931,
+                    37.5726
+                  ],
+                  "p": 0.2857,
+                  "relabellings": 7,
+                  "exact": true,
+                  "n_on": 1,
+                  "n_off": 6,
+                  "dropped": [
+                    "hard",
+                    "medium",
+                    "unlabelled"
+                  ]
+                },
+                "before_read": {
+                  "est": -0.0052,
+                  "ratio": 0.9948,
+                  "ci": [
+                    0.0495,
+                    19.982
+                  ],
+                  "p": 1.0,
+                  "relabellings": 4,
+                  "exact": true,
+                  "n_on": 1,
+                  "n_off": 3,
+                  "dropped": [
+                    "hard",
+                    "medium",
+                    "unlabelled"
+                  ]
+                },
+                "before_search": {
+                  "est": 0.7811,
+                  "ratio": 2.1838,
+                  "ci": [
+                    0.1087,
+                    43.8625
+                  ],
+                  "p": 0.5,
+                  "relabellings": 4,
+                  "exact": true,
+                  "n_on": 1,
+                  "n_off": 3,
+                  "dropped": [
+                    "hard",
+                    "medium",
+                    "unlabelled"
+                  ]
+                }
+              }
+            },
+            "all": {
+              "label": "historical, confounded with time",
+              "n": 5,
+              "n_baseline": 12,
+              "effects": {
+                "first_edit_ms": {
+                  "why": "no baseline values"
+                },
+                "elapsed_ms": {
+                  "why": "no baseline values"
+                },
+                "calls": {
+                  "est": -0.2202,
+                  "ratio": 0.8023,
+                  "ci": [
+                    0.3905,
+                    1.6157
+                  ],
+                  "p": 0.5607,
+                  "relabellings": 280,
+                  "exact": true,
+                  "n_on": 5,
+                  "n_off": 10,
+                  "dropped": [
+                    "unlabelled"
+                  ]
+                },
+                "before_read": {
+                  "est": -0.8247,
+                  "ratio": 0.4384,
+                  "ci": [
+                    0.2312,
+                    0.8149
+                  ],
+                  "p": 0.0625,
+                  "relabellings": 160,
+                  "exact": true,
+                  "n_on": 5,
+                  "n_off": 7,
+                  "dropped": [
+                    "unlabelled"
+                  ]
+                },
+                "before_search": {
+                  "est": -0.7376,
+                  "ratio": 0.4783,
+                  "ci": [
+                    0.1868,
+                    1.4083
+                  ],
+                  "p": 0.2188,
+                  "relabellings": 160,
+                  "exact": true,
+                  "n_on": 5,
+                  "n_off": 7,
+                  "dropped": [
+                    "unlabelled"
+                  ]
+                }
+              }
+            }
+          },
+          "sent_back": 0,
+          "rework_rate": 0.0,
+          "baseline_rework": [
+            0.14,
+            0.16
+          ]
+        }
+      },
+      "claude": {
+        "v2": {
+          "compared": true,
+          "before": {
+            "first_edit_ms": 116183,
+            "before_edit_read": 10,
+            "calls": 41.5,
+            "unknown_share": 0.024269005847953218
+          },
+          "after": {
+            "first_edit_ms": 118607,
+            "calls": 34,
+            "before_edit_read": 10,
+            "unknown_share": 0.012
+          },
+          "delta": {
+            "first_edit_ms": 2424,
+            "before_edit_read": 0,
+            "calls": -7.5,
+            "unknown_share": -0.012
+          },
+          "n_before": 16,
+          "n_after": 7,
+          "historical": {
+            "label": "historical, confounded with time",
+            "control": {
+              "label": "historical, confounded with time",
+              "n": 3,
+              "n_baseline": 13,
+              "effects": {
+                "first_edit_ms": {
+                  "est": -0.8055,
+                  "ratio": 0.4469,
+                  "ci": [
+                    0.209,
+                    0.9748
+                  ],
+                  "p": 0.1,
+                  "relabellings": 80,
+                  "exact": true,
+                  "n_on": 3,
+                  "n_off": 10,
+                  "dropped": [
+                    "unlabelled"
+                  ]
+                },
+                "elapsed_ms": {
+                  "est": -0.0393,
+                  "ratio": 0.9614,
+                  "ci": [
+                    0.468,
+                    2.1397
+                  ],
+                  "p": 0.92,
+                  "relabellings": 100,
+                  "exact": true,
+                  "n_on": 3,
+                  "n_off": 11,
+                  "dropped": [
+                    "unlabelled"
+                  ]
+                },
+                "calls": {
+                  "est": -0.3286,
+                  "ratio": 0.7199,
+                  "ci": [
+                    0.4031,
+                    1.2603
+                  ],
+                  "p": 0.36,
+                  "relabellings": 100,
+                  "exact": true,
+                  "n_on": 3,
+                  "n_off": 11,
+                  "dropped": [
+                    "unlabelled"
+                  ]
+                },
+                "before_read": {
+                  "est": -0.6917,
+                  "ratio": 0.5007,
+                  "ci": [
+                    0.3037,
+                    0.7932
+                  ],
+                  "p": 0.025,
+                  "relabellings": 80,
+                  "exact": true,
+                  "n_on": 3,
+                  "n_off": 10,
+                  "dropped": [
+                    "unlabelled"
+                  ]
+                },
+                "before_search": {
+                  "est": -0.6773,
+                  "ratio": 0.508,
+                  "ci": [
+                    0.3544,
+                    0.7731
+                  ],
+                  "p": 0.025,
+                  "relabellings": 80,
+                  "exact": true,
+                  "n_on": 3,
+                  "n_off": 10,
+                  "dropped": [
+                    "unlabelled"
+                  ]
+                }
+              }
+            },
+            "all": {
+              "label": "historical, confounded with time",
+              "n": 7,
+              "n_baseline": 13,
+              "effects": {
+                "first_edit_ms": {
+                  "est": -0.4452,
+                  "ratio": 0.6407,
+                  "ci": [
+                    0.3734,
+                    1.0995
+                  ],
+                  "p": 0.1904,
+                  "relabellings": 2800,
+                  "exact": true,
+                  "n_on": 7,
+                  "n_off": 10,
+                  "dropped": [
+                    "unlabelled"
+                  ]
+                },
+                "elapsed_ms": {
+                  "est": 0.3455,
+                  "ratio": 1.4127,
+                  "ci": [
+                    0.7302,
+                    2.6792
+                  ],
+                  "p": 0.382,
+                  "relabellings": 3500,
+                  "exact": true,
+                  "n_on": 7,
+                  "n_off": 11,
+                  "dropped": [
+                    "unlabelled"
+                  ]
+                },
+                "calls": {
+                  "est": -0.1865,
+                  "ratio": 0.8298,
+                  "ci": [
+                    0.5675,
+                    1.2135
+                  ],
+                  "p": 0.4231,
+                  "relabellings": 3500,
+                  "exact": true,
+                  "n_on": 7,
+                  "n_off": 11,
+                  "dropped": [
+                    "unlabelled"
+                  ]
+                },
+                "before_read": {
+                  "est": -0.467,
+                  "ratio": 0.6269,
+                  "ci": [
+                    0.4462,
+                    0.8633
+                  ],
+                  "p": 0.0225,
+                  "relabellings": 2800,
+                  "exact": true,
+                  "n_on": 7,
+                  "n_off": 10,
+                  "dropped": [
+                    "unlabelled"
+                  ]
+                },
+                "before_search": {
+                  "est": -0.3964,
+                  "ratio": 0.6728,
+                  "ci": [
+                    0.4885,
+                    0.9452
+                  ],
+                  "p": 0.0704,
+                  "relabellings": 2800,
+                  "exact": true,
+                  "n_on": 7,
+                  "n_off": 10,
+                  "dropped": [
+                    "unlabelled"
+                  ]
+                }
+              }
+            }
+          },
+          "sent_back": 0,
+          "rework_rate": 0.0,
+          "baseline_rework": [
+            0.14,
+            0.16
+          ]
+        }
+      },
+      "codex": {
+        "compared": false,
+        "why": "no live runs"
+      }
+    }
+  }
+}

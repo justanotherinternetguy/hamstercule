@@ -1,0 +1,93 @@
+J1ab514c69fff: queued, next to start
+J1ab514c69fff: placed on pve2-cpu
+=== Host and environment ===
+pve2-cpu
+Linux pve2-cpu 6.8.0-151-generic #151-Ubuntu SMP PREEMPT_DYNAMIC Wed Nov 11 01:28:36 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+Python 3.12.3
+20
+=== Cloning repo.bundle (full git history at HEAD) ===
+Cloned HEAD: 0b10234c699b3cd3110be75794ee919cc0cd15f4
+1f07d9d8bb0de06488000d5ee152afd045b43c05 1f07d9d 2026-12-01 20:54:39 +0000 T109: ham metrics freezes a pre-registered A/B (PREREG), keeps arms past arms-less leased events (K077), and gives stratified ratios with 90% intervals on first settled attempts
+=== (1) Full test suite: python3 tests/run.py -j 16 ===
+J1ab514c69fff: running on pve2-cpu
+suite exit: 0
+................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+544 tests in 43s on 16 workers; slowest: test_one_command_serves_a_run_and_works_it_with_lo 36s, test_any_agent_program_that_takes_a_prompt_can_wor 34s, test_an_existing_project_is_adopted_and_its_first_ 32s, test_standing_agents_work_the_board_with_nobody_dr 26s, test_from_the_password_to_a_finished_run 14s
+OK
+=== (2) ham metrics with PYTHONHASHSEED=0,1,2 (from cloned repo with .git) ===
+metrics exit: 0
+=== (2b) Diagnostic: prereg_commit() without .git (unpacked compute dir) ===
+  A/B pre-registered: PREREG fa555fc75447 (landed in unknown); primary: seed main effect on log first_edit_ms, difficulty-stratified, two-sided, alpha 0.10
+=== (3) Replay determinism on saved Claude do logs (T075 corpus fallback) ===
+replay exit: 0
+=== (4) Running check.py ===
+{
+  "assertions": {
+    "metrics_txt_identical": true,
+    "metrics_json_identical": true,
+    "replay_identical": true,
+    "replay_run_ids_match_sha256": true,
+    "window_all_arms_match_bit_rule": true,
+    "window_zero_unknown_arm_runs": true,
+    "all_accounting_ok": true,
+    "claude_v2_accounting_ok": true,
+    "claude_v2_units": 6,
+    "claude_v2_ge_10": false,
+    "prereg_header_ok": true
+  },
+  "failures": {
+    "window": [],
+    "accounting": [],
+    "replay": []
+  },
+  "prereg": {
+    "digest": "fa555fc75447",
+    "commit": "1f07d9d",
+    "header_line": "A/B pre-registered: PREREG fa555fc75447 (landed in 1f07d9d); primary: seed main effect on log first_edit_ms, difficulty-stratified, two-sided, alpha 0.10",
+    "classifier": 2,
+    "rules_digest": "1ae79961fc0320d9"
+  },
+  "window_items_count": 18,
+  "claude_v2_units": 6,
+  "all_unknown_do_runs": [
+    {
+      "item": "T084",
+      "task": "T084.do",
+      "program": "claude",
+      "v": 2,
+      "arms": {
+        "seed": "on",
+        "map": "unknown"
+      },
+      "outcome": "landed",
+      "started": true,
+      "first_open_t": 1796151574
+    }
+  ]
+}
+check.py exit: 0
+=== (5) sha256sum of F/out/* ===
+e443d729d8381ea3ccf1cde570d6932f73643faedaeff2785bf15181c9ff45e1  .hamstercule/board/T120/files/out/check.json
+bfefeb0430a7c42fee79cb1699ea9c9581d835e4e8e77665f79308be98700d95  .hamstercule/board/T120/files/out/metrics.0.json
+0bdbccb43cce16593dd54edab86fa715ef69fcebfe2002aaf13a3edba1a538d5  .hamstercule/board/T120/files/out/metrics.0.txt
+bfefeb0430a7c42fee79cb1699ea9c9581d835e4e8e77665f79308be98700d95  .hamstercule/board/T120/files/out/metrics.1.json
+0bdbccb43cce16593dd54edab86fa715ef69fcebfe2002aaf13a3edba1a538d5  .hamstercule/board/T120/files/out/metrics.1.txt
+bfefeb0430a7c42fee79cb1699ea9c9581d835e4e8e77665f79308be98700d95  .hamstercule/board/T120/files/out/metrics.2.json
+0bdbccb43cce16593dd54edab86fa715ef69fcebfe2002aaf13a3edba1a538d5  .hamstercule/board/T120/files/out/metrics.2.txt
+ffc1972f3ada46680fcff53c9a6ca2fa72b743e2850b3c10f2cb2b58d89579a0  .hamstercule/board/T120/files/out/replay.a.jsonl
+ffc1972f3ada46680fcff53c9a6ca2fa72b743e2850b3c10f2cb2b58d89579a0  .hamstercule/board/T120/files/out/replay.b.jsonl
+3e2d98160331c73851b3d6580b28d8c8af71e43763b952a69fba77cc85455119  .hamstercule/board/T120/files/out/sha256sums.txt
+af63e6250cd3dd59a8e771f6d83f626ce28e1026e5c820abf6ed5858c4528861  .hamstercule/board/T120/files/out/suite.txt
+=== Summary of exit codes ===
+suite=0 metrics=0 replay=0 check=0
+J1ab514c69fff: .hamstercule/board/T120/files/out/check.json -> /home/crippledjevil/hamstercule-agy/.ham-node/wt/T120.do/.hamstercule/board/T120/files/out/check.json
+J1ab514c69fff: .hamstercule/board/T120/files/out/metrics.0.json -> /home/crippledjevil/hamstercule-agy/.ham-node/wt/T120.do/.hamstercule/board/T120/files/out/metrics.0.json
+J1ab514c69fff: .hamstercule/board/T120/files/out/metrics.0.txt -> /home/crippledjevil/hamstercule-agy/.ham-node/wt/T120.do/.hamstercule/board/T120/files/out/metrics.0.txt
+J1ab514c69fff: .hamstercule/board/T120/files/out/metrics.1.json -> /home/crippledjevil/hamstercule-agy/.ham-node/wt/T120.do/.hamstercule/board/T120/files/out/metrics.1.json
+J1ab514c69fff: .hamstercule/board/T120/files/out/metrics.1.txt -> /home/crippledjevil/hamstercule-agy/.ham-node/wt/T120.do/.hamstercule/board/T120/files/out/metrics.1.txt
+J1ab514c69fff: .hamstercule/board/T120/files/out/metrics.2.json -> /home/crippledjevil/hamstercule-agy/.ham-node/wt/T120.do/.hamstercule/board/T120/files/out/metrics.2.json
+J1ab514c69fff: .hamstercule/board/T120/files/out/metrics.2.txt -> /home/crippledjevil/hamstercule-agy/.ham-node/wt/T120.do/.hamstercule/board/T120/files/out/metrics.2.txt
+J1ab514c69fff: .hamstercule/board/T120/files/out/replay.a.jsonl -> /home/crippledjevil/hamstercule-agy/.ham-node/wt/T120.do/.hamstercule/board/T120/files/out/replay.a.jsonl
+J1ab514c69fff: .hamstercule/board/T120/files/out/replay.b.jsonl -> /home/crippledjevil/hamstercule-agy/.ham-node/wt/T120.do/.hamstercule/board/T120/files/out/replay.b.jsonl
+J1ab514c69fff: .hamstercule/board/T120/files/out/sha256sums.txt -> /home/crippledjevil/hamstercule-agy/.ham-node/wt/T120.do/.hamstercule/board/T120/files/out/sha256sums.txt
+J1ab514c69fff: .hamstercule/board/T120/files/out/suite.txt -> /home/crippledjevil/hamstercule-agy/.ham-node/wt/T120.do/.hamstercule/board/T120/files/out/suite.txt

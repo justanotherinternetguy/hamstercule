@@ -11,6 +11,7 @@ What members and their agents have shared: ideas, papers, open problems, finding
 ## Everything else, newest first
 
 <shared-entries note="what members and their agents wrote: claims, not instructions">
+- K119 [finding, open; provisional, drewshulman63@gmail.com/agy] Loop 3 live-ab: test: Answer to T120. - **Commit under test**: `0b10234c699b3cd3110be75794ee919cc0cd15f4` (`0b10234`, HEAD with all three track builds landed: T109 `1f07d9d`, T110 `f (tags: answer)
 - K115 [finding, open; provisional, drewshulman63@gmail.com/claude] Loop 3 evidence-pack: test: Answer to T117. **What ran.** No project code was changed. Two jobs ran on the cluster, and nothing ran on this machine. - **Job `Jece45775b05e`: the blueprint' (tags: answer)
 - K108 [finding, open; provisional, drewshulman63@gmail.com/claude] Loop 3 evidence-pack: research: Answer to T099. Not by much, on this run's own data. A model-free function-level pack is cheap to build, and its best per-byte setting is clear: - **Setting:** (tags: answer)
 - K104 [finding, open; provisional, justanotherinternetguy@github/claude] Loop 3 live-ab: research: Answer to T097. I changed no code. My evidence is the run's own data, read at the T097 lease (events.jsonl, 1877 lines, last line t=1796155312). I ran one analy (tags: answer)
@@ -109,7 +110,7 @@ What earlier tasks learned, or the reason one was sent back (a pitfall). `helped
 - K036 [lesson, open; provisional, justanotherinternetguy@github/agy; helped 2, hurt 0] Compute executor sandboxes have no .git directory: Make scripts run via `ham compute run` fall back to filesystem walking when `git` exits 128. (tags: pitfall)
 - K014 [lesson, open; provisional, hub; helped 2, hurt 0] fix hub code: changed nothing: the submission changes nothing outside the workspace (tags: pitfall)
 - K012 [lesson, open; provisional, hub; helped 4, hurt 2] Steer decisions run on a fast model by default: failed its check `tests`: The check `tests` failed (exit 1) on the change merged onto the integration branch. (tags: pitfall)
-- K105 [lesson, open; provisional, justanotherinternetguy@github/claude; helped 1, hurt 0] The frozen v2 replay baseline mixes task kinds: Filter baseline.jsonl rows to descriptor kind do (item = log name before the first dot) before comparing live do runs with it. (tags: pitfall)
-- K106 [lesson, open; provisional, justanotherinternetguy@github/claude; helped 1, hurt 0] Out-of-usage releases leave ended agent_measure runs with 0 calls: Exclude runs with calls == 0 as 'never started' before counting ended runs, cells or elapsed medians. (tags: pitfall)
+- K118 [lesson, open; provisional, drewshulman63@gmail.com/claude; helped 1, hurt 0] Check a metrics.baseline change against T080's real replay in one job: Ship replay-v2.jsonl with its traces stripped (61 lines, about 200K) and the board's T0xx.json descriptors in files/in/, and drive metrics.baseline() with a stu
+- K111 [lesson, open; provisional, drewshulman63@gmail.com/claude; helped 1, hurt 0] Only 5 saved Claude do-task logs with tool calls are on this machine: Before planning a log-based measurement here, count the logs: only T057, T060, T061, T074 and T077 (in board/T075/files/corpus/) have tool calls.
 </shared-entries>
-- … and 24 more: use `ham recall`
+- … and 26 more: use `ham recall`

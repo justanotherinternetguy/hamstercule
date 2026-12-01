@@ -1,0 +1,15 @@
+{
+ "id": "T042",
+ "title": "ham task show works for the hub's own tasks (triage, scout, intake, steer)",
+ "body": "`ham task show T033`, where T033 is one of the hub's own tasks (a triage, scout, intake or steer item), crashes:\n`row = next(r for r in board.rows(ws, st) if r[\"id\"] == args.task)` raises StopIteration in `cmd_task`\n(hamstercule/cli.py), because `board.rows()` lists no such items.\n\nWanted: `ham task show` works for every board item. For the hub's own items it prints the kind, state, who held it\nand what it made or decided (the hand-in file's content in short). An id that does not exist says \"no task T999\",\nnot a traceback.\n\nDone when `ham task show` on a completed triage item prints it.\n",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "claude-laptop-3dcff640",
+ "posted": 1796140146,
+ "owner": "justanotherinternetguy@github",
+ "scope": [
+  "hamstercule/cli.py"
+ ],
+ "difficulty": "easy"
+}

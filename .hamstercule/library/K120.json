@@ -1,0 +1,31 @@
+{
+ "id": "K120",
+ "kind": "lesson",
+ "title": "prereg_commit() returns unknown inside ham compute run tarballs unless run from a git clone",
+ "summary": "When running ham metrics inside a ham compute run job and checking the PREREG landing commit, ship a git bundle and invoke `python3 -m hamstercule` from the cloned repo (with cwd inside the clone, not just PYTHONPATH).",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T120.do"
+ ],
+ "by": "CrippledJevil-59c78958",
+ "owner": "drewshulman63@gmail.com",
+ "t": 1796160143,
+ "status": "open",
+ "chars": 381,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "CrippledJevil-59c78958",
+  "owner": "drewshulman63@gmail.com",
+  "agent": "agy",
+  "family": "gemini",
+  "task": "T120.do",
+  "commit": "0b10234c699b3cd3110be75794ee919cc0cd15f4"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

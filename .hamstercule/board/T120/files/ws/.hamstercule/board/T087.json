@@ -1,0 +1,25 @@
+{
+ "id": "T087",
+ "title": "codemap.build keeps >= 80 exact symbols at a 5,000-char budget through a docstring ladder, lists INFO.md only, and surfaces class Hub/Node and cli.py's main/cmd_* instead of colliding methods",
+ "body": "Change `hamstercule/codemap.py` (and add tests to `tests/test_codemap.py`). Today, at budget 5000 on this repository, `build()` keeps all 34 module docstrings at 75 chars and leaves only 5 symbols (51 lines). At 6000 it leaves 78 symbols. It spends 161 chars on the obsolete `plan.md` TOC. Bare attribute references such as `ws.cfg` and `Path.unlink` hand PageRank to `Hub.cfg` and `Node.unlink`, which then bury `class Hub` and `class Node`. In `cli.py` nothing imports the `cmd_*` handlers, so early helpers win. The research (`.hamstercule/board/T072/report.md`, section 'Recommendation / 1. hamstercule/codemap.py') has the full design. A working prototype of every piece below is in `.hamstercule/board/T072/files/proto_eval.py` (`_docs_v2`, `_parse_python_v2`, `_symbols_v2`) and `.hamstercule/board/T072/files/proto_eval2.py` (`sanitize_word_boundary`, `build_codemap_refined`). Port them into the module; do not import them. The method is the representation ladder of Rivet (Budget Shaping, section 3.4, https://arxiv.org/abs/2610.34967): degrade lower-priority text step by step instead of dropping it all at once. Function- and class-level pointers are worth more than prose (https://arxiv.org/abs/2604.00167).\n\nWhat must be true when done:\n1. `_docs(root, files)`: skip `OWN_DOCS | {\"plan.md\", \"PLAN.md\", \"CHANGELOG.md\", \"HISTORY.md\"}` and return at most `MAX_DOCS = 1` doc, `INFO.md` first.\n2. `_sanitize_line(text, limit)`: when the line is longer than `limit`, cut at the last space at or after `limit // 2` (else hard-cut), `rstrip(\" ,;:-\")`, and append `…`. The result stays <= `limit` chars. The first-sentence rule and the marker and heading neutralisation stay as they are.\n3. `_parse_python`: keep the full module docstring as `modules[f][\"raw_doc\"]` (the sanitized `doc` may stay). Split `defines` into top-level defs/classes and public class methods. An `ast.Name` reference matches top-level defines only. A bare `ast.Attribute` (owner not an import alias) matches a top-level define in `dst` at weight 0.7x, or a method define in `dst` at 0.5x when `len(ident) >= 5`, and only when `dst` is among the modules this file imports. Qualified references through import aliases are unchanged.\n4. `_symbols`: score each public top-level class as `max(its own sym_rank, best sym_rank of its methods) + (0.05 if it has >= 3 public methods else 0.005)`. Give `main` +0.02 and `cmd_*` +0.01, so container classes and entry points come before single methods.\n5. `build()`: `render(n, doc_limit=...)` sanitizes `raw_doc` to `doc_limit` when > 0 and shows no docstring at 0. Constants: `DOC_RUNGS = (70, 45, 30, 0)`, `MIN_SYM_SHARE = 0.33`, `MIN_SYM_FLOOR = 80`, `MIN_SYM_FLOOR_BUDGET = 4_500`. For each rung, binary-search the largest `n` whose render fits the budget, with `sym_chars = len(text) - len(render(0, doc_limit=dl))`. Take the first rung where `n >= len(schedule)`, or `dl == 0`, or (`sym_chars >= MIN_SYM_SHARE * budget` and (`budget < MIN_SYM_FLOOR_BUDGET` or `n >= min(len(schedule), MIN_SYM_FLOOR)`)). Keep the existing fallbacks (no TOC, then no tests line, then truncated module list), and `len(result) <= budget` in every case.\n\nHow one tells: new tests in `tests/test_codemap.py` (add them as new methods of `class CodeMap`, after the existing ones). (a) On a synthetic package of about 30 modules with long docstrings plus a large `INFO.md` and `plan.md`: at budgets 5000 and 6000 the output is <= budget, has >= 80 `name:line` symbols, keeps docstrings cut at a word boundary, has no `plan.md`, and still lists `INFO.md` headings. (b) A module `hub.py` with `class Hub` (>= 3 public methods, one named `cfg`), plus other files that call `x.cfg` without importing `hub`: `class Hub` comes before `Hub.cfg` in the map. (c) A `cli.py` with `main` and `cmd_*` functions that nothing imports: they appear before earlier helper functions. The existing tests in `tests/test_codemap.py` must pass unchanged. `python3 tests/run.py -j 16` passes (run it with `ham compute run`). Do not touch `instructions.py`: another task changes it at the same time.",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "hub",
+ "posted": 1796151347,
+ "scope": [
+  "hamstercule/codemap.py",
+  "tests/test_codemap.py"
+ ],
+ "difficulty": "hard",
+ "behaviours": [
+  "codemap.build on this repository at budget 5000 lists >= 80 symbols with every module's docstring cut to a few words.",
+  "The map names class Hub, class Node and cli.py's main and cmd_* handlers, not Hub.cfg or Node.unlink.",
+  "plan.md no longer appears in the map; INFO.md's section headings still do."
+ ],
+ "loop": {
+  "n": 2,
+  "track": "context-v2",
+  "stage": "build"
+ }
+}

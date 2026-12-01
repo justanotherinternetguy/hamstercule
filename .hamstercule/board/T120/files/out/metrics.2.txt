@@ -1,0 +1,161 @@
+Leases: 231 granted, 3 ran out (1%), 3 of those because the node went silent, 0 because the agent's work stopped changing.
+Board: 120 posted, 95 completed, 0 waiting for a person. Rework rate 8%: the hub sent back 8 (conflict 3, check 4, other 1). Duplicate work: 0.
+Agents told: of a change landed on their files 10, of another agent changing their files 7, of two waiting changes that conflict 0, changes outside their declared scope 12.
+1 check(s) flagged as wrong by the agent doing the task.
+Proposals: 4 replaced by a later one, 0 not added as duplicates; 0 deferral(s). Scouts: 0 after completed work, 0 on the timer.
+Rounds: 0 attempts, 0 accepted, 0 became champion. Verifiers disagreed on 0 of 0 drafts (n/a).
+Spread: 0 method families in all; 0 attempt(s) repeated an earlier approach (n/a). 0 attempt(s) started away from the champion; 0 of 0 champions came that way (n/a).
+Ledger: 0 entries (none), 0 superseded, 0 verified as a self-check (n/a).
+By difficulty:
+  easy: 22 task(s), 15 completed, 0 hot; attempts per completed task 1.067
+  hard: 17 task(s), 14 completed, 0 hot; attempts per completed task 1.286
+  medium: 32 task(s), 27 completed, 0 hot; attempts per completed task 1.111
+  unlabelled: 27 task(s), 25 completed, 0 hot; attempts per completed task 1.08
+  drewshulman63@gmail.com: tasks landed 8, tasks handed in 8
+  justanotherinternetguy@github: tasks landed 85, messages 8, tasks handed in 93
+  wintersnowman140@gmail.com: tasks landed 10, tasks handed in 10
+Proposals by owner (accepted: taken, landed and not reverted; the quota scales with the share accepted once enough are settled):
+  drewshulman63@gmail.com: 2 proposed, 1 settled, 0 taken, 0 landed, 0 reverted, 0 accepted (0%); quota 6 a day, 8 open at once
+  justanotherinternetguy@github: 26 proposed, 23 settled, 18 taken, 18 landed, 0 reverted, 18 accepted (78%); quota 9 a day, 13 open at once
+  wintersnowman140@gmail.com: 2 proposed, 2 settled, 2 taken, 2 landed, 0 reverted, 2 accepted (100%); quota 6 a day, 8 open at once
+Agents (per run, measured on the node):
+  agy v2: 6 runs (5 ended), first edit median 307s p90 450s (n=5), elapsed median 574s p90 736s, calls median 39; before first edit median 13 reads, 3 searches (n=5); unknown 3%; sent back 0 of 5 settled (0%)
+  claude v2: 8 runs (7 ended), first edit median 119s p90 226s (n=7), elapsed median 360s p90 4764s, calls median 34; before first edit median 10 reads, 10 searches (n=7); unknown 1%; sent back 0 of 7 settled (0%)
+  codex v2: 2 runs (2 ended), first edit median n/as p90 n/as (n=0), elapsed median 4s p90 4s, calls median 0; before first edit median n/a reads, n/a searches (n=0); unknown n/a; sent back 0 of 0 settled (n/a)
+  Other kinds of task (research, review, ...):
+    agy v2: 3 runs (3 ended), first edit median n/as p90 n/as (n=0), elapsed median 323s p90 454s, calls median 30; before first edit median n/a reads, n/a searches (n=0); unknown 2%; sent back 0 of 2 settled (0%)
+    claude v2: 8 runs (8 ended), first edit median 353s p90 504s (n=2), elapsed median 502s p90 1930s, calls median 35.5; before first edit median 21.5 reads, 15.5 searches (n=2); unknown 5%; sent back 0 of 8 settled (0%)
+    codex v2: 1 runs (1 ended), first edit median n/as p90 n/as (n=0), elapsed median 4s p90 4s, calls median 0; before first edit median n/a reads, n/a searches (n=0); unknown n/a; sent back 0 of 0 settled (n/a)
+  A/B pre-registered: PREREG fa555fc75447 (landed in 1f07d9d); primary: seed main effect on log first_edit_ms, difficulty-stratified, two-sided, alpha 0.10
+  agy v2 A/B cells (first settled attempts): seed_on/map_on 0, seed_on/map_off 1, seed_off/map_on 3, seed_off/map_off 1, unknown 0
+    excluded: never started 0, arms unknown 0, attempt > 1 0, not handed in 1, pending 0, duplicate 0
+    seed first_edit_ms: n too small (on n=1, off n=2)
+    seed elapsed_ms: n too small (on n=1, off n=2)
+    seed calls: n too small (on n=1, off n=2)
+    seed before_read: n too small (on n=1, off n=2)
+    seed before_search: n too small (on n=1, off n=2)
+    map first_edit_ms: n too small (on n=2, off n=1)
+    map elapsed_ms: n too small (on n=2, off n=1)
+    map calls: n too small (on n=2, off n=1)
+    map before_read: n too small (on n=2, off n=1)
+    map before_search: n too small (on n=2, off n=1)
+    status: interim (n=5; final at n>=16 with >=3 in every cell, or at the loop-3 test stage; one look)
+    units: first edit median 307s, elapsed median 574s, calls median 39, before first edit 13 reads 3 searches; sent back 0 of 5 (0%)
+    sample ratio (seed_on/map_on, seed_on/map_off, seed_off/map_on, seed_off/map_off): opened 3/5/5/5 p=0.90, units 0/1/3/1 p=0.41, not settled 2/3/1/1 p=0.85
+    by difficulty: easy 0/0/0/1, medium 0/1/2/0, hard 0/0/1/0, unlabelled 0/0/0/0
+    seed guardrail: sent back on 0 of 1 (0%), off 0 of 4 (0%): ok
+    seed verdict (first edit): n too small
+    map guardrail: sent back on 0 of 3 (0%), off 0 of 2 (0%): ok
+    map verdict (first edit): n too small
+  claude v2 A/B cells (first settled attempts): seed_on/map_on 1, seed_on/map_off 1, seed_off/map_on 1, seed_off/map_off 3, unknown 0
+    excluded: never started 0, arms unknown 1, attempt > 1 0, not handed in 1, pending 0, duplicate 0
+    seed first_edit_ms: n too small (on n=2, off n=3)
+    seed elapsed_ms: n too small (on n=2, off n=3)
+    seed calls: n too small (on n=2, off n=3)
+    seed before_read: n too small (on n=2, off n=3)
+    seed before_search: n too small (on n=2, off n=3)
+    map first_edit_ms: n too small (on n=2, off n=3)
+    map elapsed_ms: n too small (on n=2, off n=3)
+    map calls: n too small (on n=2, off n=3)
+    map before_read: n too small (on n=2, off n=3)
+    map before_search: n too small (on n=2, off n=3)
+    status: interim (n=6; final at n>=16 with >=3 in every cell, or at the loop-3 test stage; one look)
+    units: first edit median 123s, elapsed median 329s, calls median 35.5, before first edit 10 reads 9.5 searches; sent back 0 of 6 (0%)
+    sample ratio (seed_on/map_on, seed_on/map_off, seed_off/map_on, seed_off/map_off): opened 3/5/5/5 p=0.90, units 1/1/1/3 p=0.74, not settled 2/3/1/1 p=0.85
+    by difficulty: easy 0/0/0/1, medium 0/1/1/1, hard 1/0/0/1, unlabelled 0/0/0/0
+    seed guardrail: sent back on 0 of 2 (0%), off 0 of 4 (0%): ok
+    seed verdict (first edit): n too small
+    map guardrail: sent back on 0 of 2 (0%), off 0 of 4 (0%): ok
+    map verdict (first edit): n too small
+  codex: no live units in the A/B window
+  codex v2 A/B cells (first settled attempts): seed_on/map_on 0, seed_on/map_off 0, seed_off/map_on 0, seed_off/map_off 0, unknown 0
+    excluded: never started 2, arms unknown 0, attempt > 1 0, not handed in 0, pending 0, duplicate 0
+    seed first_edit_ms: n too small (on n=0, off n=0)
+    seed elapsed_ms: n too small (on n=0, off n=0)
+    seed calls: n too small (on n=0, off n=0)
+    seed before_read: n too small (on n=0, off n=0)
+    seed before_search: n too small (on n=0, off n=0)
+    map first_edit_ms: n too small (on n=0, off n=0)
+    map elapsed_ms: n too small (on n=0, off n=0)
+    map calls: n too small (on n=0, off n=0)
+    map before_read: n too small (on n=0, off n=0)
+    map before_search: n too small (on n=0, off n=0)
+    status: interim (n=0; final at n>=16 with >=3 in every cell, or at the loop-3 test stage; one look)
+    units: first edit median n/a, elapsed median n/a, calls median n/a, before first edit n/a reads n/a searches; sent back 0 of 0 (n/a)
+    sample ratio (seed_on/map_on, seed_on/map_off, seed_off/map_on, seed_off/map_off): opened 3/5/5/5 p=0.90, units 0/0/0/0 p=n/a, not settled 2/3/1/1 p=0.85
+    by difficulty: easy 0/0/0/0, medium 0/0/0/0, hard 0/0/0/0, unlabelled 0/0/0/0
+    seed guardrail: sent back on 0 of 0 (n/a), off 0 of 0 (n/a): ok
+    seed verdict (first edit): n too small
+    map guardrail: sent back on 0 of 0 (n/a), off 0 of 0 (n/a): ok
+    map verdict (first edit): n too small
+  all programs v2 (exploratory) A/B cells (first settled attempts): seed_on/map_on 1, seed_on/map_off 2, seed_off/map_on 4, seed_off/map_off 4, unknown 0
+    excluded: never started 2, arms unknown 1, attempt > 1 0, not handed in 2, pending 0, duplicate 0
+    seed first_edit_ms: n too small (on n=3, off n=5)
+    seed elapsed_ms: n too small (on n=3, off n=5)
+    seed calls: n too small (on n=3, off n=5)
+    seed before_read: n too small (on n=3, off n=5)
+    seed before_search: n too small (on n=3, off n=5)
+    map first_edit_ms: n too small (on n=4, off n=4)
+    map elapsed_ms: n too small (on n=4, off n=4)
+    map calls: n too small (on n=4, off n=4)
+    map before_read: n too small (on n=4, off n=4)
+    map before_search: n too small (on n=4, off n=4)
+    status: interim (n=11; final at n>=16 with >=3 in every cell, or at the loop-3 test stage; one look)
+    units: first edit median 200s, elapsed median 428s, calls median 37, before first edit 10 reads 9 searches; sent back 0 of 11 (0%)
+    sample ratio (seed_on/map_on, seed_on/map_off, seed_off/map_on, seed_off/map_off): opened 3/5/5/5 p=0.90, units 1/2/4/4 p=0.54, not settled 2/3/1/1 p=0.85
+    by difficulty: easy 0/0/0/2, medium 0/2/3/1, hard 1/0/1/1, unlabelled 0/0/0/0
+    seed guardrail: sent back on 0 of 3 (0%), off 0 of 8 (0%): ok
+    seed verdict (first edit): n too small
+    map guardrail: sent back on 0 of 5 (0%), off 0 of 6 (0%): ok
+    map verdict (first edit): n too small
+  task | program | first edit s | elapsed s | calls | R/S/E/X/O/U/M | outcome
+  T111.do | claude | 119 | 360 | 34 | 7/10/3/2/0/1/11 | landed
+  T117.do | claude | 504 | 589 | 40 | 8/0/6/0/2/1/23 | landed
+  T110.do | agy | 424 | 574 | 23 | 12/3/5/1/2/0/0 | landed
+  T106.do | agy | n/a | 125+ | 9 | 6/2/0/0/0/0/1 | not_handed_in
+  T102.do | claude | 58 | 61+ | 13 | 2/4/1/0/0/0/6 | not_handed_in
+  T115.do | agy | 200 | 428 | 53 | 17/21/11/3/1/0/0 | landed
+  T107.do | claude | 16 | 206 | 17 | 3/1/0/1/2/0/10 | landed
+  T113.do | claude | 217 | 770 | 46 | 10/5/9/1/1/1/19 | landed
+  T109.do | agy | 307 | 736 | 39 | 21/2/10/2/1/3/0 | landed
+  T101.do | agy | 450 | 617 | 53 | 23/7/7/1/9/3/3 | landed
+  T092.do | claude | 226 | 4764 | 59 | 14/4/3/0/7/1/30 | landed
+  T114.do | claude | 127 | 298 | 37 | 8/9/5/3/0/0/12 | landed
+  T095.do | claude | 60 | 263 | 20 | 3/2/1/3/0/0/11 | landed
+  T105.do | agy | 138 | 265 | 15 | 7/0/7/1/0/0/0 | landed
+  T101.do | codex | n/a | 4 | 0 | 0/0/0/0/0/0/0 | not_handed_in
+  T095.do | codex | n/a | 4 | 0 | 0/0/0/0/0/0/0 | not_handed_in
+  T112.do | agy | n/a | 323 | 30 | 24/3/1/0/0/0/2 | landed
+  T099.do | claude | n/a | 1930 | 105 | 31/17/16/1/8/7/25 | landed
+  T104.do | claude | n/a | 416 | 22 | 6/3/1/0/0/0/12 | landed
+  T100.do | agy | n/a | 454 | 38 | 28/5/4/0/0/1/0 | landed
+  Without measures (older nodes, not put down to a program): 81 task(s), 2931 call(s).
+  Baseline (.hamstercule/measure/baseline.jsonl: 52 do logs, 9 other kinds skipped: steer 6, intake 1, research 1, triage 1; 0 bad line(s) skipped), after - before:
+    agy v2 (12 logs before, 5 settled units after): first edit median n/as (307s vs n/as), reads before edit -12 (13 vs 25), calls -1.5 (39 vs 40.5), unknown share +1.9 points (3% vs 1%); sent back 0% (loop 1 board 14% to 16%)
+      historical, confounded with time, control cell (n=1 vs baseline n=12): first_edit_ms: no baseline values, elapsed_ms: no baseline values, calls ratio 1.87 (90% CI 0.09-37.57) p=0.29, before_read ratio 0.99 (90% CI 0.05-19.98) p=1.00, before_search ratio 2.18 (90% CI 0.11-43.86) p=0.50
+      historical, confounded with time, all units (n=5 vs baseline n=12): first_edit_ms: no baseline values, elapsed_ms: no baseline values, calls ratio 0.80 (90% CI 0.39-1.62) p=0.56, before_read ratio 0.44 (90% CI 0.23-0.81) p=0.06, before_search ratio 0.48 (90% CI 0.19-1.41) p=0.22
+    agy A/A (no treatment ran): no baseline first edits
+    claude v2 (16 logs before, 7 settled units after): first edit median +2s (119s vs 116s), reads before edit 0 (10 vs 10), calls -7.5 (34 vs 41.5), unknown share -1.2 points (1% vs 2%); sent back 0% (loop 1 board 14% to 16%)
+      historical, confounded with time, control cell (n=3 vs baseline n=13): first_edit_ms ratio 0.45 (90% CI 0.21-0.97) p=0.10, elapsed_ms ratio 0.96 (90% CI 0.47-2.14) p=0.92, calls ratio 0.72 (90% CI 0.40-1.26) p=0.36, before_read ratio 0.50 (90% CI 0.30-0.79) p=0.03, before_search ratio 0.51 (90% CI 0.35-0.77) p=0.03
+      historical, confounded with time, all units (n=7 vs baseline n=13): first_edit_ms ratio 0.64 (90% CI 0.37-1.10) p=0.19, elapsed_ms ratio 1.41 (90% CI 0.73-2.68) p=0.38, calls ratio 0.83 (90% CI 0.57-1.21) p=0.42, before_read ratio 0.63 (90% CI 0.45-0.86) p=0.02, before_search ratio 0.67 (90% CI 0.49-0.95) p=0.07
+    claude A/A (no treatment ran) seed: ratio 0.82 (90% CI 0.24-2.37): includes 1
+    claude A/A (no treatment ran) map: ratio 1.26 (90% CI 0.31-6.02): includes 1
+    codex: no live runs: not compared
+    codex A/A (no treatment ran): no baseline first edits
+  Drift checks:
+    agy runs by version: v2 6
+    agy v2 unknown share 3% vs baseline v2 1%: gap +1.7 points
+    agy rules digest: baseline 1ae79961fc0320d9, running 1ae79961fc0320d9 (same)
+    agy roots guessed from paths or none: 12 of 12 baseline logs (path 12)
+    claude runs by version: v2 8
+    claude v2 unknown share 1% vs baseline v2 2%: gap -1.2 points
+    claude rules digest: baseline 1ae79961fc0320d9, running 1ae79961fc0320d9 (same)
+    claude roots guessed from paths or none: 0 of 16 baseline logs
+    codex runs by version: v2 2
+    codex v2 unknown share: n/a
+    codex rules digest: baseline 1ae79961fc0320d9, running 1ae79961fc0320d9 (same)
+    codex roots guessed from paths or none: 24 of 24 baseline logs (none 5, path 19)
+Not measured here:
+  - catch rate on planted errors: plant a known-wrong change or entry and see whether review rejects it
+  - the same work by one agent on the same budget: the baseline every multi-agent number should be read against
+  - what the rounds add over plain sampling: run the same problem with round.control = "independent" (provers share nothing) and "random" (each sees three earlier accepted results drawn at random), and compare the champions at the same number of agent calls

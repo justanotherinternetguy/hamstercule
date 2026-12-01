@@ -1,0 +1,15 @@
+{
+ "id": "T004",
+ "title": "Executors run several light jobs at once",
+ "body": "Each executor runs one job at a time through task-spooler, and every light CPU job goes to the hub's machine. So when every agent sends its test runs to the cluster, they queue one behind another on a single 24-core machine while pve2-cpu and the GPU guests' CPUs sit idle. Let a machine run several light jobs at once (slots from its core count, say cores/4, set in cluster.toml per machine), and send a light job to whichever machine has a free slot, the hub's machine last. Heavy jobs keep a host to themselves and GPU jobs keep one per card. Done when two light jobs sent at once run at the same time, and ham compute status shows the slots.",
+ "kind": "do",
+ "check": null,
+ "deps": [],
+ "posted_by": "human",
+ "posted": 1796127986,
+ "scope": [
+  "hamstercule/compute.py",
+  "hamstercule/executor.py"
+ ],
+ "difficulty": "medium"
+}

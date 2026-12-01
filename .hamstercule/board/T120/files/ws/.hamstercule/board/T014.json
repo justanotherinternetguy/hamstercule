@@ -1,0 +1,11 @@
+{
+ "id": "T014",
+ "title": "Decide for T011: On a run with a cluster, the hub runs its checks, setup and evaluations there too",
+ "body": "",
+ "kind": "steer",
+ "check": null,
+ "deps": [],
+ "posted_by": "hub",
+ "posted": 1796128559,
+ "target": "T011"
+}

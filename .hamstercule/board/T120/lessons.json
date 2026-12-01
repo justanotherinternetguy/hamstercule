@@ -1,0 +1,14 @@
+[
+  {
+    "title": "prereg_commit() returns unknown inside ham compute run tarballs unless run from a git clone",
+    "sentence": "When running ham metrics inside a ham compute run job and checking the PREREG landing commit, ship a git bundle and invoke `python3 -m hamstercule` from the cloned repo (with cwd inside the clone, not just PYTHONPATH).",
+    "content": "ham compute run packs tracked/untracked files without .git, so metrics.prereg_commit() runs git log in a non-git directory and falls back to 'unknown'. In addition, `python3 -m hamstercule` prepends cwd ('') ahead of PYTHONPATH, so setting PYTHONPATH alone still imports the unpacked git-less package if cwd is the job root; cd into the cloned bundle first (see T120 files/run.sh).",
+    "pitfall": true
+  },
+  {
+    "title": "Stage board/state.json alongside state.json when running ham metrics on a copied workspace in compute",
+    "sentence": "When staging a workspace under files/ws/.hamstercule/ for a compute job running ham metrics, copy both .hamstercule/state.json and .hamstercule/board/state.json (plus record.md and ledger.md).",
+    "content": "metrics.compute() calls board.load(ws), which reads .hamstercule/board/state.json (separate from .hamstercule/state.json). Omitting board/state.json silently zeroes out board.by_difficulty, owners, and proposers in the staged metrics output.",
+    "pitfall": false
+  }
+]

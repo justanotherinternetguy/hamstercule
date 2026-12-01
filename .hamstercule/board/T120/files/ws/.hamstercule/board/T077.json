@@ -1,0 +1,25 @@
+{
+ "id": "T077",
+ "title": "ham metrics keeps the classifier version per run, never pools versions, and reports a seed x code-map 2x2 A/B block per program",
+ "body": "hamstercule/metrics.py `agents(ws, ev)` builds one record per agent run from `agent_measure` events, but its field list (around line 76) drops `v`, the classifier version that `hub.measure` keeps. So `totals()` pools v1 and v2 runs silently. It also cannot tell the A/B arms apart. Do not edit board.py, hub.py or any file outside this task's scope.\n\nMake these true:\n1. Each run record keeps `v` (an int; 0 when absent). `by_program` and `by_program_other_kinds` become keyed by program and then by version: `by_program[prog][\"v2\"] = {...same totals as today...}`. Totals never mix versions. Each program also gets `versions: {\"v1\": n, \"v2\": n}`, so stale nodes still reporting old measures are visible. Update `agent_lines` so each program line shows its version, `claude v2: ...`, with one line per (program, v). Update existing tests in tests/test_metrics.py to the new shape without weakening what they check.\n2. **Arms.** Each `do` run (`kind == \"do\"`) gets `arms = {\"seed\": \"on\"|\"off\"|\"unknown\", \"map\": \"on\"|\"off\"|\"unknown\"}`. They are read, in order, from:\n   - (a) The latest `task_open` (or `leased`) event for that run's task id at or before the run, whose optional field `arms` is `{\"seed\": bool, \"map\": bool}`. This is the contract the context-v2 track writes in board.py; read the field defensively, and accept only bools.\n   - (b) Otherwise, for `seed` only, the `seed_scored` event for the run's board item (`task` = item id such as `T060`). Its `off` field is a bool (written in board.py `seed_scored`, only for landed tasks).\n   - (c) Otherwise `unknown`.\n   Never recompute an arm from task-number parity: the config can change between loops, and parity would confound the two arms.\n3. **2x2 block.** `agents(...)[\"ab\"][prog][f\"v{v}\"]` holds, over ended `do` runs only:\n   - `cells`: the four (seed, map) cells with on/off keys such as `\"seed_on/map_off\"`, plus an `\"unknown\"` bucket. Each has `n`, `first_edit_ms` (`spread()`), `before_edit_read` (median), `elapsed_ms` (`spread()`), `landed`, `sent_back` and `rework_rate`.\n   - `effects`: for `seed` and for `map`, the median of `first_edit_ms`, `elapsed_ms` and `before_edit.read` on each side (pooled over the other factor), with `delta = on - off`. The delta is present only when each side has n >= 5; otherwise it is `null` with `\"why\": \"n too small\"`.\n   - Plus `ab_pooled[f\"v{v}\"]`: the same effects pooled over programs, with an exploratory two-sided permutation p-value for each delta in first-edit median. Use `random.Random(0)` and 2000 shuffles, stdlib only, and label it `\"exploratory\"`.\n   `agent_lines` prints, per program and version, a compact line of the 4 cell counts (so imbalance is visible) and the effects lines.\n\nTests in tests/test_metrics.py, with fixture events built by the existing `M(**kw)` helper and event lists:\n- runs with `v` 1 and 2 of one program land in separate totals, whose `runs` sum to the total;\n- arms are read from `task_open.arms`, fall back to `seed_scored.off`, and are otherwise `unknown`;\n- with 4 runs per side, deltas are null with \"n too small\", and with 5 per side they are numbers;\n- the p-value is deterministic across two calls;\n- `metrics.text(...)` still renders.\n\nDone when `python3 tests/run.py -j 16` passes.",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "hub",
+ "posted": 1796149297,
+ "scope": [
+  "hamstercule/metrics.py",
+  "tests/test_metrics.py"
+ ],
+ "difficulty": "medium",
+ "behaviours": [
+  "ham metrics shows one Agents line per (program, classifier version), e.g. 'claude v2: ...', never a pooled one.",
+  "ham metrics --json has agents.ab[program]['v2'].cells with four seed x map cells and their n.",
+  "Main-effect deltas print only when each side has n >= 5, else 'n too small'."
+ ],
+ "loop": {
+  "n": 2,
+  "track": "measure-v2",
+  "stage": "build"
+ }
+}

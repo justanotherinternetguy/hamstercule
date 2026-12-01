@@ -1,0 +1,26 @@
+{
+ "id": "T039",
+ "title": "A run can be driven through R&D loops: brainstorm, per-track research, blueprint, builds, test, feedback, repeated until feedback says stop",
+ "body": "Part A of the design in library entry K016 (read it in full with `ham read K016`; it is provisional, so check its references against the code first: `board.plans()`, `plan_body`, `KINDS`/`HOUSEKEEPING`, `task()`, `issue()`, `advance()`'s apply dispatch, `hub.text_only`, `hub.clashes`. Its line numbers are approximate and the code wins).\n\nWanted: a new `hamstercule/loop.py` with the loop state machine `st[\"loop\"] = {n, phase, tracks{key:{stage, research, blueprint, builds[], test, verdict}}, brainstorm, feedback, history[]}` and `loops(ws, st, now)`, called from `board.step()` next to `plans()`, idempotent in the same generator idiom as `plans()` (hub-posted, `auto`, `absorbed` on settled items). New hub kinds `brainstorm`, `blueprint`, `feedback` in `board.py` (`KINDS`, `HOUSEKEEPING`, `task()` checker and output file, `issue()` role/files/minutes, `advance()` apply dispatch), excluded in `hub.text_only`; loop research and test stages are ordinary `research` items carrying a `loop` descriptor. Checkers: `check_brainstorm` (1..K tracks, distinct keys and scopes, non-empty question), `check_blueprint` (reuses the existing task-shape validator, caps the count at `max_build`), `check_feedback`; `check_report` requires the K016 sections for loop research (Short answer / Prior art / Approaches compared / Recommendation / Sources) and loop test (Results / Verdict / What to change). Tracks advance independently; a failed or canceled build counts as settled; feedback waits for every track's test; the loop ends on `continue=false` or `n == max_loops` with a `loop_done` event. Triage stays off while a loop is live. New `[loop]` defaults `tracks = 3`, `max_loops = 5`, `max_build = 6` in `templates/config.toml` and `ws.py`.\n\nOut of scope here (later tasks of K016, posted once this lands): the `loop_*.md` prompts and `loop_body()` inline context (part B), `ham loop` and `ham launch`/`ham adopt` entry points and deleting the plan.md-first flow (part D). So this task must leave the plan.md flow and every existing run behaving exactly as now: `loops()` does nothing unless `st[\"loop\"]` is set, and the test sets it directly. Task bodies may be plain for now.\n\nHow one tells: one new test in `tests/test_board_more.py`, using `tests/fake_agent.py`, drives a 2-track, 2-loop run through brainstorm -> research x2 -> blueprint x2 -> builds land -> test x2 -> feedback(continue) -> L2 brainstorm -> ... -> feedback(stop) -> `loop_done`, and the existing suite still passes. Run only that test inside the task, on the cluster (`ham compute run -- python3 tests/run.py <test>`), with HAM_ROOT unset; the hub's `tests` check runs the rest.",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "claude-laptop-3dcff640",
+ "posted": 1796140097,
+ "owner": "justanotherinternetguy@github",
+ "scope": [
+  "hamstercule/loop.py",
+  "hamstercule/board.py",
+  "hamstercule/hub.py",
+  "hamstercule/ws.py",
+  "hamstercule/templates/config.toml",
+  "tests/test_board_more.py",
+  "tests/fake_agent.py"
+ ],
+ "difficulty": "hard",
+ "behaviours": [
+  "With st[\"loop\"] = {n:1, phase:\"brainstorm\"} the hub posts one brainstorm task, then one research task per track the brainstorm names, then a blueprint per track, its build tasks, a test per track, and one feedback task.",
+  "A feedback hand-in with continue=true posts loop 2's brainstorm; continue=false (or max_loops reached) ends the loop with a loop_done event.",
+  "A run without st[\"loop\"] steps exactly as before, plan.md runs included."
+ ]
+}
