@@ -1,0 +1,4 @@
+[{"title": "A seed test must make the old fusion fail",
+  "sentence": "Run new seed.rank tests against the previous seed.py too (copy it into files/) and confirm they fail there.",
+  "content": "On T088 the first prose-only test passed with the old RRF: noise words that appear in every file have near-zero idf, and a short right module with a unique word wins whole-file BM25 anyway. It only failed on the old code once the right module was long (BM25 length normalisation) and the most similar earlier tasks favoured other files, as with httpd.py in T049.",
+  "pitfall": true}]
