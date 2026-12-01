@@ -610,12 +610,20 @@
    "done": 1796141502
   },
   "T038": {
-   "state": "open",
+   "state": "checking",
    "attempt": 1,
    "why": [],
    "reviews": [],
    "approved": "f75a10a176480545",
-   "auto": true
+   "auto": true,
+   "briefed": [
+    "K010",
+    "K017",
+    "K013"
+   ],
+   "sub": "c4a4687180fa7f9775bd7a7823ca3c11fab98d4f",
+   "base": "d94714b8c31d42b53d2fd70615f84f7a2aa5482a",
+   "by": "claude-laptop-3dcff640"
   },
   "T039": {
    "state": "canceled",
@@ -749,17 +757,17 @@
    "self_check": false
   },
   "T038.do": {
-   "state": "leased",
+   "state": "done",
    "attempt": 1,
    "try": 1,
    "for": 1,
    "item": "T038",
    "node": "claude-laptop-3dcff640",
    "lease": "2b7195e6",
-   "until": 1796146976,
+   "until": 0,
    "expiries": 0,
    "base": "d94714b8c31d42b53d2fd70615f84f7a2aa5482a",
-   "sub": null,
+   "sub": "c4a4687180fa7f9775bd7a7823ca3c11fab98d4f",
    "opened": 1796141559,
    "errors": [],
    "last_node": "Pommedeterre08314-bfbf1c9f",
@@ -780,7 +788,8 @@
     "K017",
     "K013"
    ],
-   "self_check": false
+   "self_check": false,
+   "expired_in_a_row": 0
   },
   "T046.do": {
    "state": "leased",
