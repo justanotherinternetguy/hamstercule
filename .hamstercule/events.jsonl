@@ -1016,3 +1016,4 @@
 {"t": 1796145178, "event": "agent_activity", "task": "T052.do", "node": "agy-laptop-d7271a4f", "calls": 19, "recent": ["read_file", "read_file", "read_file", "read_file", "run_command: grep -rn \"def land\\|ham/main\\|archive(\" hamstercule/ | head -n 40; echo \"---TEST_SKILL…", "run_command: HAM=/home/thinkies/NewGit/hamstercule/bin/ham $HAM fetch arxiv:2611.29916 --at 40000 >…"]}
 {"t": 1796145198, "event": "agent_activity", "task": "T053.do", "node": "claude-laptop-3dcff640", "calls": 1, "recent": ["Bash: git ls-files | sed 's/.*\\.//' | sort | uniq -c | sort -rn | head; git ls-files | grep -v '\\.p…"]}
 {"t": 1796145208, "event": "compute_job", "job": "J3f5d86edf0fb", "by": "codex-laptop-7104f128", "gpu": false, "heavy": false, "task": "T051.do"}
+{"t": 1796145209, "event": "compute_done", "job": "J3f5d86edf0fb", "executor": "pve2-cpu", "exit": 1}
