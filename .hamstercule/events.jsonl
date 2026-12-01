@@ -361,3 +361,4 @@
 {"t": 1796130398, "event": "submitted", "task": "T021.do", "node": "agy-laptop-d7271a4f", "sha": "f4db1b38ce93c35a00b21ccb6840d0c440916976"}
 {"t": 1796130399, "event": "compute_job", "job": "J36113c47ee3b", "by": "hub", "gpu": false, "heavy": true, "task": null}
 {"t": 1796130413, "event": "compute_job", "job": "J701d32ef3204", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T020.do"}
+{"t": 1796130422, "event": "compute_done", "job": "J701d32ef3204", "executor": "pve1-gpu", "exit": 0}
