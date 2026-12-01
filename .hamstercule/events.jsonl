@@ -836,3 +836,4 @@
 {"t": 1796142294, "event": "agent_activity", "task": "T046.do", "node": "claude-laptop-3dcff640", "calls": 6, "recent": ["Bash: python3 - <<'EOF' from pathlib import Path p = Path(\".hamstercule/board/T046/files/shots.sh\")…", "Bash: mkdir -p /tmp/t046s && tar xzf /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T…", "Read: /tmp/t046s/shots/sample_status_light_1280.png", "Read: /tmp/t046s/shots/sample_status_rounds_dark_1280.png", "Read: /tmp/t046s/shots/sample_status_dark_420.png", "Read: /tmp/t046s/shots/sample_index_light_1280.png"]}
 {"t": 1796142304, "event": "compute_job", "job": "Jc6481bf117da", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": true, "task": "T046.do"}
 {"t": 1796142317, "event": "compute_done", "job": "Jc6481bf117da", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796142337, "event": "compute_job", "job": "Jda491aa1cf9d", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": true, "task": "T046.do"}
