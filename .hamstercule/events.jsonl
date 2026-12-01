@@ -1228,3 +1228,9 @@
 {"t": 1796146560, "event": "compute_done", "job": "J50163eb6feed", "executor": "pve1-gpu", "exit": 1}
 {"t": 1796146582, "event": "agent_activity", "task": "T065.do", "node": "claude-laptop-3dcff640", "calls": 4, "recent": ["Bash: cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T065.do; python3 - <<'EOF' fr…", "Bash: cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T065.do; python3 - <<'EOF' fr…", "Bash: cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T065.do; grep -n \"def project…", "Write: tests/test_metrics.py"], "files": ["tests/test_metrics.py"]}
 {"t": 1796146589, "event": "compute_job", "job": "Jded2489ae4dd", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T065.do"}
+{"t": 1796146596, "event": "compute_done", "job": "J41b507751abc", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796146597, "event": "checked", "task": "T060", "name": "tests", "ok": true, "seconds": 45.1}
+{"t": 1796146597, "event": "task_completed", "task": "T060", "by": "Pommedeterre08314-dc730941", "commit": "d5c80e34f3cfc456ed32de2c92d180ca83b8ff2e"}
+{"t": 1796146597, "event": "task_posted", "task": "T066", "by": "hub", "approved": true}
+{"t": 1796146597, "event": "task_open", "task": "T066.do", "cap": "research"}
+{"t": 1796146597, "event": "leased", "task": "T066.do", "node": "Pommedeterre08314-dc730941"}

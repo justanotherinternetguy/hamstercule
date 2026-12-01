@@ -919,23 +919,30 @@
     "exit": 0
    },
    "landed": "a0e687934ca348010f71ba45b7ebf3482b5bff9d",
-   "done": 1796146178
+   "done": 1796146178,
+   "absorbed": true
   },
   "T060": {
-   "state": "checking",
+   "state": "completed",
    "attempt": 1,
    "why": [],
    "reviews": [],
    "approved": "35860b4302c92276",
    "auto": true,
-   "briefed": [
-    "K039",
-    "K010",
-    "K040"
-   ],
    "sub": "2d9d1cc5819efe68b7e0a6c5ac0fb46987e0cbb3",
    "base": "49a0e4e4cd4a16cfeb5d8774a236d3f5c018f466",
-   "by": "Pommedeterre08314-dc730941"
+   "by": "Pommedeterre08314-dc730941",
+   "cand": "d5c80e34f3cfc456ed32de2c92d180ca83b8ff2e",
+   "main_at": "49a0e4e4cd4a16cfeb5d8774a236d3f5c018f466",
+   "check": {
+    "ok": true,
+    "name": "tests",
+    "unchecked": null,
+    "exit": 0
+   },
+   "landed": "d5c80e34f3cfc456ed32de2c92d180ca83b8ff2e",
+   "done": 1796146551,
+   "absorbed": true
   },
   "T061": {
    "state": "completed",
@@ -990,6 +997,14 @@
    "reviews": [],
    "approved": "01fddd56136b87a0",
    "auto": true
+  },
+  "T066": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "27ee83a1736d9c36",
+   "auto": true
   }
  },
  "blocked": "",
@@ -1027,44 +1042,6 @@
     "K036"
    ],
    "self_check": false
-  },
-  "T060.do": {
-   "state": "done",
-   "attempt": 1,
-   "try": 1,
-   "for": 1,
-   "item": "T060",
-   "node": "Pommedeterre08314-dc730941",
-   "lease": "523eea58",
-   "until": 0,
-   "expiries": 0,
-   "base": "49a0e4e4cd4a16cfeb5d8774a236d3f5c018f466",
-   "sub": "2d9d1cc5819efe68b7e0a6c5ac0fb46987e0cbb3",
-   "opened": 1796146318,
-   "errors": [],
-   "last_node": "codex-laptop-7104f128",
-   "role": "worker",
-   "cap": "build",
-   "judges": [],
-   "files": [
-    ".hamstercule/board/T060/report.md",
-    ".hamstercule/board/T060/lessons.json"
-   ],
-   "prefixes": [
-    ".hamstercule/board/T060/files/"
-   ],
-   "code": true,
-   "minutes": 45,
-   "lessons": [
-    "K039",
-    "K010",
-    "K040"
-   ],
-   "self_check": false,
-   "given_back": {},
-   "expired_in_a_row": 0,
-   "node_not_before": {},
-   "not_before_node": null
   },
   "T062.do": {
    "state": "leased",
@@ -1169,6 +1146,40 @@
     "K010",
     "K039",
     "K018"
+   ],
+   "self_check": false
+  },
+  "T066.do": {
+   "state": "leased",
+   "attempt": 1,
+   "try": 1,
+   "for": 1,
+   "item": "T066",
+   "node": "Pommedeterre08314-dc730941",
+   "lease": "304f23ef",
+   "until": 1796150197,
+   "expiries": 0,
+   "base": "d5c80e34f3cfc456ed32de2c92d180ca83b8ff2e",
+   "sub": null,
+   "opened": 1796146597,
+   "errors": [],
+   "last_node": null,
+   "role": "worker",
+   "cap": "research",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T066/report.md",
+    ".hamstercule/board/T066/lessons.json"
+   ],
+   "prefixes": [
+    ".hamstercule/board/T066/files/"
+   ],
+   "code": false,
+   "minutes": 30,
+   "lessons": [
+    "K039",
+    "K010",
+    "K037"
    ],
    "self_check": false
   }
@@ -1277,14 +1288,14 @@
       "tests/test_seed.py"
      ]
     },
-    "stage": "builds",
+    "stage": "test",
     "research": "T053",
     "blueprint": "T055",
     "builds": [
      "T059",
      "T060"
     ],
-    "test": null,
+    "test": "T066",
     "verdict": null,
     "checks_tried": true
    }
