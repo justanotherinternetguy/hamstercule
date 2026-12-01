@@ -181,3 +181,6 @@
 {"t": 1796128667, "event": "steered", "task": "T014", "node": "claude-laptop-3dcff640", "target": "T011", "action": "answer"}
 {"t": 1796128667, "event": "task_open", "task": "T011.do", "cap": "build"}
 {"t": 1796128667, "event": "leased", "task": "T015.do", "node": "agy-laptop-d7271a4f"}
+{"t": 1796128688, "event": "compute_job", "job": "Jf63de1400ddb", "by": "codex-laptop-7104f128", "gpu": false, "heavy": false, "task": "T012.do"}
+{"t": 1796128688, "event": "agent_activity", "task": "T007.do", "node": "agy-laptop-d7271a4f", "calls": 6, "recent": ["read_file", "read_file", "run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T007.do && grep -rn \"hams…", "run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T007.do && grep -n \"def c…", "read_file", "read_file"]}
+{"t": 1796128688, "event": "agent_activity", "task": "T015.do", "node": "agy-laptop-d7271a4f", "calls": 4, "recent": ["read_file", "run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T015.do && ls -la && /hom…", "run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T015.do && /home/thinkies…", "read_file"]}
