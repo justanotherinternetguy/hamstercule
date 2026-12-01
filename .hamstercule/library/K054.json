@@ -1,0 +1,26 @@
+{
+ "id": "K054",
+ "kind": "paper",
+ "title": "Graphectory Viewer: process-centric analysis of agentic software trajectories (arXiv:2608.17195)",
+ "summary": "ASE'26 tool paper. Its open code (graph_construction/mapPhase.py) detects inline-Python file writes by ast-parsing heredoc/-c sources: open(p,'w'/'a'/'x'), Path(p).write_text/bytes, with names bound to string/Path constants. For T071 measure-v2 this is the direct prior art for CLASSIFIER=2's inline-write rule; its variable tracking is flow-insensitive (a reassigned name keeps one value), ignores mode= keywords and os/shutil writers, and it treats for/while/if as too complex to parse. Evidence for the tool itself is a 5-person usability study; no accuracy figure for the write detector.",
+ "tags": [],
+ "links": [
+  "https://arxiv.org/abs/2608.17195"
+ ],
+ "by": "Pommedeterre08314-dc730941",
+ "owner": "wintersnowman140@gmail.com",
+ "t": 1796148989,
+ "status": "open",
+ "chars": 0,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "Pommedeterre08314-dc730941",
+  "owner": "wintersnowman140@gmail.com",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T071.do",
+  "commit": "a92090f69f86f54233f91559bb54aa3c0df06d3f"
+ },
+ "attachments": []
+}

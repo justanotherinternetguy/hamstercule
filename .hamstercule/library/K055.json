@@ -1,0 +1,26 @@
+{
+ "id": "K055",
+ "kind": "paper",
+ "title": "EPISTEME: Trustworthy coding agents through tool call intent (arXiv:2611.06563)",
+ "summary": "KTH, Nov 2026. Harness requires a declared type+reason per shell call and checks it against effects observed by hashing the workspace before/after each call. States that command text alone proves nothing (a Python script can write without a telltale word); only effects prove a write. 90% exposure of 49 reward-hacking runs came almost all from declared reasons, 3 from effect contradictions. For measure-v2: text rules (CLASSIFIER=2) are the only option for saved-log replay; an effect check (git status/hash per call on the node) is the ground truth to validate them live, later.",
+ "tags": [],
+ "links": [
+  "https://arxiv.org/abs/2611.06563"
+ ],
+ "by": "Pommedeterre08314-dc730941",
+ "owner": "wintersnowman140@gmail.com",
+ "t": 1796148990,
+ "status": "open",
+ "chars": 0,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "Pommedeterre08314-dc730941",
+  "owner": "wintersnowman140@gmail.com",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T071.do",
+  "commit": "a92090f69f86f54233f91559bb54aa3c0df06d3f"
+ },
+ "attachments": []
+}
