@@ -579,3 +579,8 @@
 {"t": 1796139042, "event": "leased", "task": "T030.do", "node": "claude-laptop-3dcff640"}
 {"t": 1796139104, "event": "agent_activity", "task": "T020.do", "node": "agy-laptop-d7271a4f", "calls": 2, "recent": ["run_command: git grep -n \"cluster\\.toml\\|cluster\\.json\" tests/", "run_command: git grep -n \"none are listed\" tests/ hamstercule/"]}
 {"t": 1796139104, "event": "agent_activity", "task": "T030.do", "node": "claude-laptop-3dcff640", "calls": 12, "failed": 1, "recent": ["Bash: grep -n -i \"hub\\|hamstercule\\|thinkies\" ~/NewGit/proxmox_mgmt/CLAUDE.md | head -40; cat /home…", "Bash: ssh -o ConnectTimeout=10 -o BatchMode=yes thinkies@pve1-cpu 'cd ~/hamstercule && git status -…", "Bash: ssh -o ConnectTimeout=10 -o BatchMode=yes thinkies@pve1-cpu 'cd ~/hamstercule && git stash li…", "Bash: git show --stat 692bcf7 | head -20; ssh -o BatchMode=yes thinkies@pve1-cpu 'journalctl --user…", "Bash: git show 692bcf7 -- hamstercule/gitio.py hamstercule/hub.py | grep '^[-+][^-+]'", "Bash: mkdir -p .hamstercule/board/T030 && python3 - <<'EOF' import json text = \"\"\"Decision: nothing…"]}
+{"t": 1796139108, "event": "submitted", "task": "T030.do", "node": "claude-laptop-3dcff640", "sha": "83c6d160c625f30b888923bed5614bc388c59b55"}
+{"t": 1796139108, "event": "task_answered", "task": "T029", "by": "claude-laptop-3dcff640"}
+{"t": 1796139108, "event": "steered", "task": "T030", "node": "claude-laptop-3dcff640", "target": "T029", "action": "answer"}
+{"t": 1796139108, "event": "task_open", "task": "T029.do", "cap": "build"}
+{"t": 1796139108, "event": "leased", "task": "T029.do", "node": "codex-laptop-7104f128"}

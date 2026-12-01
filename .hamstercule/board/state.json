@@ -441,21 +441,25 @@
    "done": 1796138931
   },
   "T029": {
-   "state": "input-required",
-   "attempt": 1,
+   "state": "open",
+   "attempt": 2,
    "why": [],
    "reviews": [],
    "approved": "88f047e3894ab30d",
    "asked_by": "codex-laptop-7104f128",
-   "steered": 1
+   "steered": 1,
+   "bounces": 0
   },
   "T030": {
-   "state": "open",
+   "state": "completed",
    "attempt": 1,
    "why": [],
    "reviews": [],
    "approved": "7ef27d817229cff6",
-   "auto": true
+   "auto": true,
+   "done": 1796139108,
+   "by": "claude-laptop-3dcff640",
+   "made": []
   }
  },
  "blocked": "",
@@ -496,30 +500,38 @@
    ],
    "self_check": false
   },
-  "T030.do": {
+  "T029.do": {
    "state": "leased",
    "attempt": 1,
    "try": 1,
-   "for": 1,
-   "item": "T030",
-   "node": "claude-laptop-3dcff640",
-   "lease": "d4e3442e",
-   "until": 1796142642,
+   "for": 2,
+   "item": "T029",
+   "node": "codex-laptop-7104f128",
+   "lease": "50ee4704",
+   "until": 1796144508,
    "expiries": 0,
    "base": "3c95073b4a92c48d3d7e4925f82b72331e7ee1ed",
    "sub": null,
-   "opened": 1796139042,
+   "opened": 1796139108,
    "errors": [],
    "last_node": null,
-   "role": "orchestrator",
-   "cap": "plan",
+   "role": "worker",
+   "cap": "build",
    "judges": [],
    "files": [
-    ".hamstercule/board/T030/decision.json"
+    ".hamstercule/board/T029/report.md",
+    ".hamstercule/board/T029/lessons.json"
    ],
-   "prefixes": [],
-   "code": false,
-   "minutes": 30,
+   "prefixes": [
+    ".hamstercule/board/T029/files/"
+   ],
+   "code": true,
+   "minutes": 45,
+   "lessons": [
+    "K010",
+    "K011",
+    "K012"
+   ],
    "self_check": false
   }
  },
