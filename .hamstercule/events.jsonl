@@ -459,3 +459,4 @@
 {"t": 1796138250, "event": "compute_job", "job": "J100359a10c9f", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": true, "task": "T020.do"}
 {"t": 1796138269, "event": "compute_job", "job": "Jd1ea0e970687", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T017.do"}
 {"t": 1796138269, "event": "agent_activity", "task": "T026.do", "node": "agy-laptop-d7271a4f", "calls": 20, "recent": ["read_file", "read_file", "read_file", "read_file", "read_file", "read_file"]}
+{"t": 1796138281, "event": "compute_done", "job": "J69aa66918a77", "executor": "pve2-cpu", "exit": 0}
