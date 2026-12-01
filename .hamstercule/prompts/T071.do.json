@@ -1,0 +1,19 @@
+{
+ "id": "T071.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T071/report.md"
+ },
+ "ctx": {
+  "item": "T071",
+  "part": "do",
+  "kind": "research",
+  "title": "Loop 2 measure-v2: research",
+  "loop": {
+   "n": 2,
+   "track": "measure-v2",
+   "stage": "research"
+  }
+ }
+}

@@ -1095,40 +1095,143 @@
    "absorbed": true
   },
   "T069": {
-   "state": "open",
+   "state": "completed",
    "attempt": 1,
    "why": [],
    "reviews": [],
    "approved": "034aefadd0be8704",
+   "auto": true,
+   "done": 1796148699,
+   "by": "agy-laptop-d7271a4f",
+   "absorbed": true
+  },
+  "T070": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "96136dbc77c1726e",
+   "auto": true
+  },
+  "T071": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "0ad297c384db1b83",
+   "auto": true
+  },
+  "T072": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "1feced9221fe51d6",
    "auto": true
   }
  },
  "blocked": "",
  "tasks": {
-  "T069.do": {
+  "T070.do": {
    "state": "leased",
    "attempt": 1,
    "try": 1,
    "for": 1,
-   "item": "T069",
+   "item": "T070",
    "node": "agy-laptop-d7271a4f",
-   "lease": "bfca3919",
-   "until": 1796151948,
+   "lease": "c479c1bc",
+   "until": 1796152299,
    "expiries": 0,
    "base": "a92090f69f86f54233f91559bb54aa3c0df06d3f",
    "sub": null,
-   "opened": 1796148348,
+   "opened": 1796148699,
    "errors": [],
    "last_node": null,
-   "role": "brainstormer",
-   "cap": "plan",
+   "role": "worker",
+   "cap": "research",
    "judges": [],
    "files": [
-    ".hamstercule/board/T069/brainstorm.json"
+    ".hamstercule/board/T070/report.md",
+    ".hamstercule/board/T070/lessons.json"
    ],
-   "prefixes": [],
+   "prefixes": [
+    ".hamstercule/board/T070/files/"
+   ],
    "code": false,
    "minutes": 30,
+   "lessons": [
+    "K047",
+    "K045",
+    "K051"
+   ],
+   "self_check": false
+  },
+  "T071.do": {
+   "state": "leased",
+   "attempt": 1,
+   "try": 1,
+   "for": 1,
+   "item": "T071",
+   "node": "codex-laptop-7104f128",
+   "lease": "fc202c7c",
+   "until": 1796152299,
+   "expiries": 0,
+   "base": "a92090f69f86f54233f91559bb54aa3c0df06d3f",
+   "sub": null,
+   "opened": 1796148699,
+   "errors": [],
+   "last_node": null,
+   "role": "worker",
+   "cap": "research",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T071/report.md",
+    ".hamstercule/board/T071/lessons.json"
+   ],
+   "prefixes": [
+    ".hamstercule/board/T071/files/"
+   ],
+   "code": false,
+   "minutes": 30,
+   "lessons": [
+    "K047",
+    "K051",
+    "K045"
+   ],
+   "self_check": false
+  },
+  "T072.do": {
+   "state": "leased",
+   "attempt": 1,
+   "try": 1,
+   "for": 1,
+   "item": "T072",
+   "node": "claude-laptop-3dcff640",
+   "lease": "bcb5f2f2",
+   "until": 1796152299,
+   "expiries": 0,
+   "base": "a92090f69f86f54233f91559bb54aa3c0df06d3f",
+   "sub": null,
+   "opened": 1796148699,
+   "errors": [],
+   "last_node": null,
+   "role": "worker",
+   "cap": "research",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T072/report.md",
+    ".hamstercule/board/T072/lessons.json"
+   ],
+   "prefixes": [
+    ".hamstercule/board/T072/files/"
+   ],
+   "code": false,
+   "minutes": 30,
+   "lessons": [
+    "K045",
+    "K047",
+    "K051"
+   ],
    "self_check": false
   }
  },
@@ -1137,7 +1240,7 @@
  "triage_every": 30,
  "loop": {
   "n": 2,
-  "phase": "brainstorm",
+  "phase": "tracks",
   "history": [
    {
     "n": 1,
@@ -1146,7 +1249,130 @@
     "continue": true
    }
   ],
-  "tracks": {},
+  "tracks": {
+   "node-update": {
+    "idea": {
+     "key": "node-update",
+     "title": "Self-updating worker nodes, heartbeat code-commit reporting, and stale-node visibility on the hub",
+     "question": "How can Hamstercule's standing worker nodes safely follow the hub's landed commit (draining active tasks, fetching a git bundle, trialing, switching via exec, and rolling back on failed boot) while respecting dirty/developer checkouts, reporting each node's running commit to the hub, and preventing stale nodes from silently overwriting hub-rendered prompts or dropping telemetry?",
+     "why": "Deployment was the sole blocker that turned all three Loop 1 tracks into 'partly': T045 worker nodes emitted 0 `agent_measure` events, wrote no code map into `AGENTS.md`, and overwrote hub-rendered task seeds in `node.py:726`. Unlike Loop 1 (which assumed landed code would reach live agents), this track extends the proven `selfupdate.Keep` + `Follow.bundle()` lifecycle already used by compute executors (`executor.py`) to worker nodes, reports each node's commit in beats/status so stale nodes are surfaced immediately rather than misread as zero measures (feedback.md Next #1, Lessons #1-#2), and ensures once nodes restart onto this code they stay current automatically.",
+     "builds_on": [
+      "L1 measure",
+      "L1 codemap",
+      "L1 task-seed",
+      "K015",
+      "K047",
+      "K053"
+     ],
+     "search_hints": [
+      "hamstercule/selfupdate.py Keep Follow bundle switch boot",
+      "hamstercule/executor.py follow draining /v1/compute/code",
+      "hamstercule/node.py serve prepare beat headless",
+      "hamstercule/hub.py on_beat /v1/compute/code live.json",
+      "graceful worker drain os.execv rollback self-updating daemon Python"
+     ],
+     "scope": [
+      "hamstercule/selfupdate.py",
+      "hamstercule/node.py",
+      "hamstercule/hub.py",
+      "hamstercule/httpd.py",
+      "hamstercule/cli.py",
+      "tests/test_node_update.py"
+     ]
+    },
+    "stage": "research",
+    "research": "T070",
+    "blueprint": null,
+    "builds": [],
+    "test": null,
+    "verdict": null
+   },
+   "measure-v2": {
+    "idea": {
+     "key": "measure-v2",
+     "title": "Root-aware CLASSIFIER=2 telemetry (inline Python writes, ssh/loop rules) and 2x2 A/B metrics reporting",
+     "question": "How can stream.py infer or accept worktree roots during offline replay, classify inline Python file-writing scripts, ssh-wrapped commands, and looped ham calls without false positives (CLASSIFIER=2), and pair with metrics.py to report per-program before/after deltas and 2x2 (seed x codemap) A/B cells alongside rework rates and instrument-drift checks?",
+     "why": "Loop 1 feedback dropped running rootless `stream replay` for Claude timing (K051: +35.6s on T017, +113.3s on T046) and flagged 7 null-first-edit Claude `do` logs (including 18-file T037) caused by inline `python3 - <<EOF` edits falling into `unknown` (18.2% share, 21/30 actual agreement). Fixing root inference and inline-write/ssh/loop rules directly inside `stream.py` (CLASSIFIER=2) fixes both live millisecond timing and the 61-log replay baseline identically—without needing coarse beat-interval polling in `node.py`—while extending `metrics.py` to separate classifier versions and group `do` runs into 2x2 A/B cells turns raw `agent_measure` events into the exact per-program before/after table `problem.md` requires (feedback.md Next #2, #3, #6).",
+     "builds_on": [
+      "L1 measure",
+      "K019",
+      "K041",
+      "K049",
+      "K050",
+      "K051",
+      "K053"
+     ],
+     "search_hints": [
+      "hamstercule/stream.py classify shell_kinds Activity replay",
+      "hamstercule/metrics.py agents compute agent_lines",
+      "arXiv:2608.17195 Graphectory Viewer agentic software trajectories",
+      "arXiv:2611.06563 EPISTEME coding agents tool call intent",
+      "Python AST static detection open write_text heredoc shell parser"
+     ],
+     "scope": [
+      "hamstercule/stream.py",
+      "hamstercule/metrics.py",
+      "tests/test_stream.py",
+      "tests/test_metrics.py"
+     ]
+    },
+    "stage": "research",
+    "research": "T071",
+    "blueprint": null,
+    "builds": [],
+    "test": null,
+    "verdict": null
+   },
+   "context-v2": {
+    "idea": {
+     "key": "context-v2",
+     "title": "Fix codemap 5K symbol starvation and task-seed ranking inversions, and wire an orthogonal 2x2 A/B split",
+     "question": "How should codemap.py preserve >=80 symbols at realistic 5,000-char AGENTS.md headroom (replacing all-or-nothing docstring dropping), how should seed.py prevent RRF from demoting explicitly path-named files and handle prose-only tasks via module docstrings, and how should board.py/instructions.py enable an orthogonal 2x2 A/B split (seed x codemap) without editing protected config.toml?",
+     "why": "Measuring Loop 1's context code live as-is would benchmark known offline defects: `codemap.py` drops to 53 lines with almost no symbols at `b=5000` (K045), spends 161 chars on obsolete `plan.md` (K004), and misses `class Hub:306`; `seed.py` drifted from 0.630 to 0.609 R@5, scored 0.0 on T061 despite naming `instructions.py`, and hit 0 on prose-only T015/T049. Addressing both refinements together in one track lets `seed.py` reuse module-docstring/codemap summaries for prose-only queries, replaces both dropped heuristics (all-or-nothing docstrings and pure unpinned RRF), and wires orthogonal `seed_ab` and `codemap_ab` task-parity toggles cleanly via `ws.py`/`board.py`/`instructions.py` so every live `do` task lands in one of four balanced A/B cells (feedback.md Next #2, #4, #5, #6).",
+     "builds_on": [
+      "L1 codemap",
+      "L1 task-seed",
+      "K021",
+      "K022",
+      "K023",
+      "K024",
+      "K035",
+      "K037",
+      "K038",
+      "K042",
+      "K044",
+      "K045",
+      "K053"
+     ],
+     "search_hints": [
+      "hamstercule/codemap.py build _symbols _docs render",
+      "hamstercule/seed.py rank mentions rrf replay",
+      "hamstercule/instructions.py section write BUDGET MAP_BUDGET",
+      "hamstercule/board.py seed_ab seed_scored",
+      "arXiv:2607.24882 Agent Retrieval Bench",
+      "arXiv:2607.27250 Do Context Files Help Coding Agents",
+      "arXiv:2604.00167 Fault localization granularity repository-scale"
+     ],
+     "scope": [
+      "hamstercule/codemap.py",
+      "hamstercule/instructions.py",
+      "hamstercule/seed.py",
+      "hamstercule/board.py",
+      "hamstercule/render.py",
+      "hamstercule/ws.py",
+      "hamstercule/templates/config.toml",
+      "tests/test_codemap.py",
+      "tests/test_seed.py"
+     ]
+    },
+    "stage": "research",
+    "research": "T072",
+    "blueprint": null,
+    "builds": [],
+    "test": null,
+    "verdict": null
+   }
+  },
   "brainstorm": "T069",
   "feedback": null,
   "pending_checks": {}

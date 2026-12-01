@@ -1,0 +1,19 @@
+{
+ "id": "T070.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T070/report.md"
+ },
+ "ctx": {
+  "item": "T070",
+  "part": "do",
+  "kind": "research",
+  "title": "Loop 2 node-update: research",
+  "loop": {
+   "n": 2,
+   "track": "node-update",
+   "stage": "research"
+  }
+ }
+}

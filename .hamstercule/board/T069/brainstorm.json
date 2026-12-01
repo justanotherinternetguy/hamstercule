@@ -1,0 +1,104 @@
+{
+  "overview": "Bringing a fresh coding agent up to speed on a ~20K-line repository without a hub-side model or cross-task session reuse sits at the intersection of two findings in recent 2025-2026 studies. Whole-repository context files (AGENTS.md/CLAUDE.md) can shorten time on small changes (Lulla et al. 2026, K021: -28.6% median wall-clock on Codex), but hand-maintained or bloated context files drift, add overhead, and fail to lift accuracy (Gloaguen et al. K022; Khatri arXiv:2607.27250 K024; Ghimire & Damian K025; Chakrabarti K028). Conversely, upstream retrieval benchmarks (Agent Retrieval Bench arXiv:2607.24882 K023/K029; RepoGraph ICLR 2025 K026; commit-history BM25 K030; function-level localization arXiv:2604.00167) show that compact vectorless structural maps maximize budgeted context yield while task-specific lexical/history retrieval improves file localization, provided noisy history does not crowd out explicit signals (MemDev-Bench K033; Subtask-level memory K031). Meanwhile, process-centric trajectory work (Graphectory Viewer arXiv:2608.17195; EPISTEME arXiv:2611.06563; K019) highlights that cross-agent telemetry must detect actual file mutations—including shell and inline-script writes—rather than dedicated edit tools alone.\n\nLoop 1 landed all 6 planned builds across `measure` (T063-T065), `codemap` (T061), and `task-seed` (T059-T060) and validated them offline, establishing the 61-log replay baseline (T067/T051) and coarse `agent_activity` medians (T062). However, every Loop 1 test returned 'partly' for one decisive reason: worker nodes are still running the T045 (9e96d04) checkout and do not self-update (K047, K053). As a result, `events.jsonl` has 0 `agent_measure` events and live `AGENTS.md` files have no code map. Worse, checking `git show 9e96d04:hamstercule/node.py` (`prepare` line 726) and `9e96d04:hamstercule/render.py` shows that T045 nodes overwrite `.hamstercule/prompts/<tid>.md` locally using stale `render.prompt` (which lacks seed rendering), meaning not even the hub-generated T064 seed actually reached the live worker agent despite `seed_scored` logging on landing.\n\nOffline tests also identified concrete instrument and context defects that must be fixed before trusting live A/B numbers: `stream replay` omits the worktree root (shifting Claude first-edit +35.6s/+113.3s, K051) and leaves 7 Claude `do` logs including 18-file T037 with `first_edit: null` because inline `python3 - <<EOF` writes classify as `unknown` (18.2% Claude unknown share); `codemap.py` starves symbols at the realistic ~5,000-char AGENTS.md headroom (`53` lines vs `79` at `b=3000`, K045) while spending budget on obsolete `plan.md`; and `seed.py` pure RRF ranked hub-wide files above explicitly path-named files (T061 0.0 vs baseline 1.0), missed prose-only tasks (T015, T049), and drifted from 0.630 to 0.609 R@5. Loop 2 therefore splits into three non-overlapping tracks—worker-node self-update and version visibility, `CLASSIFIER=2` + A/B metrics reporting, and coordinated codemap/seed refinements with an orthogonal 2x2 A/B split—so the run can collect trustworthy live before/after numbers across Claude, Codex, and agy.",
+  "tracks": [
+    {
+      "key": "node-update",
+      "title": "Self-updating worker nodes, heartbeat code-commit reporting, and stale-node visibility on the hub",
+      "question": "How can Hamstercule's standing worker nodes safely follow the hub's landed commit (draining active tasks, fetching a git bundle, trialing, switching via exec, and rolling back on failed boot) while respecting dirty/developer checkouts, reporting each node's running commit to the hub, and preventing stale nodes from silently overwriting hub-rendered prompts or dropping telemetry?",
+      "why": "Deployment was the sole blocker that turned all three Loop 1 tracks into 'partly': T045 worker nodes emitted 0 `agent_measure` events, wrote no code map into `AGENTS.md`, and overwrote hub-rendered task seeds in `node.py:726`. Unlike Loop 1 (which assumed landed code would reach live agents), this track extends the proven `selfupdate.Keep` + `Follow.bundle()` lifecycle already used by compute executors (`executor.py`) to worker nodes, reports each node's commit in beats/status so stale nodes are surfaced immediately rather than misread as zero measures (feedback.md Next #1, Lessons #1-#2), and ensures once nodes restart onto this code they stay current automatically.",
+      "builds_on": [
+        "L1 measure",
+        "L1 codemap",
+        "L1 task-seed",
+        "K015",
+        "K047",
+        "K053"
+      ],
+      "search_hints": [
+        "hamstercule/selfupdate.py Keep Follow bundle switch boot",
+        "hamstercule/executor.py follow draining /v1/compute/code",
+        "hamstercule/node.py serve prepare beat headless",
+        "hamstercule/hub.py on_beat /v1/compute/code live.json",
+        "graceful worker drain os.execv rollback self-updating daemon Python"
+      ],
+      "scope": [
+        "hamstercule/selfupdate.py",
+        "hamstercule/node.py",
+        "hamstercule/hub.py",
+        "hamstercule/httpd.py",
+        "hamstercule/cli.py",
+        "tests/test_node_update.py"
+      ]
+    },
+    {
+      "key": "measure-v2",
+      "title": "Root-aware CLASSIFIER=2 telemetry (inline Python writes, ssh/loop rules) and 2x2 A/B metrics reporting",
+      "question": "How can stream.py infer or accept worktree roots during offline replay, classify inline Python file-writing scripts, ssh-wrapped commands, and looped ham calls without false positives (CLASSIFIER=2), and pair with metrics.py to report per-program before/after deltas and 2x2 (seed x codemap) A/B cells alongside rework rates and instrument-drift checks?",
+      "why": "Loop 1 feedback dropped running rootless `stream replay` for Claude timing (K051: +35.6s on T017, +113.3s on T046) and flagged 7 null-first-edit Claude `do` logs (including 18-file T037) caused by inline `python3 - <<EOF` edits falling into `unknown` (18.2% share, 21/30 actual agreement). Fixing root inference and inline-write/ssh/loop rules directly inside `stream.py` (CLASSIFIER=2) fixes both live millisecond timing and the 61-log replay baseline identically—without needing coarse beat-interval polling in `node.py`—while extending `metrics.py` to separate classifier versions and group `do` runs into 2x2 A/B cells turns raw `agent_measure` events into the exact per-program before/after table `problem.md` requires (feedback.md Next #2, #3, #6).",
+      "builds_on": [
+        "L1 measure",
+        "K019",
+        "K041",
+        "K049",
+        "K050",
+        "K051",
+        "K053"
+      ],
+      "search_hints": [
+        "hamstercule/stream.py classify shell_kinds Activity replay",
+        "hamstercule/metrics.py agents compute agent_lines",
+        "arXiv:2608.17195 Graphectory Viewer agentic software trajectories",
+        "arXiv:2611.06563 EPISTEME coding agents tool call intent",
+        "Python AST static detection open write_text heredoc shell parser"
+      ],
+      "scope": [
+        "hamstercule/stream.py",
+        "hamstercule/metrics.py",
+        "tests/test_stream.py",
+        "tests/test_metrics.py"
+      ]
+    },
+    {
+      "key": "context-v2",
+      "title": "Fix codemap 5K symbol starvation and task-seed ranking inversions, and wire an orthogonal 2x2 A/B split",
+      "question": "How should codemap.py preserve >=80 symbols at realistic 5,000-char AGENTS.md headroom (replacing all-or-nothing docstring dropping), how should seed.py prevent RRF from demoting explicitly path-named files and handle prose-only tasks via module docstrings, and how should board.py/instructions.py enable an orthogonal 2x2 A/B split (seed x codemap) without editing protected config.toml?",
+      "why": "Measuring Loop 1's context code live as-is would benchmark known offline defects: `codemap.py` drops to 53 lines with almost no symbols at `b=5000` (K045), spends 161 chars on obsolete `plan.md` (K004), and misses `class Hub:306`; `seed.py` drifted from 0.630 to 0.609 R@5, scored 0.0 on T061 despite naming `instructions.py`, and hit 0 on prose-only T015/T049. Addressing both refinements together in one track lets `seed.py` reuse module-docstring/codemap summaries for prose-only queries, replaces both dropped heuristics (all-or-nothing docstrings and pure unpinned RRF), and wires orthogonal `seed_ab` and `codemap_ab` task-parity toggles cleanly via `ws.py`/`board.py`/`instructions.py` so every live `do` task lands in one of four balanced A/B cells (feedback.md Next #2, #4, #5, #6).",
+      "builds_on": [
+        "L1 codemap",
+        "L1 task-seed",
+        "K021",
+        "K022",
+        "K023",
+        "K024",
+        "K035",
+        "K037",
+        "K038",
+        "K042",
+        "K044",
+        "K045",
+        "K053"
+      ],
+      "search_hints": [
+        "hamstercule/codemap.py build _symbols _docs render",
+        "hamstercule/seed.py rank mentions rrf replay",
+        "hamstercule/instructions.py section write BUDGET MAP_BUDGET",
+        "hamstercule/board.py seed_ab seed_scored",
+        "arXiv:2607.24882 Agent Retrieval Bench",
+        "arXiv:2607.27250 Do Context Files Help Coding Agents",
+        "arXiv:2604.00167 Fault localization granularity repository-scale"
+      ],
+      "scope": [
+        "hamstercule/codemap.py",
+        "hamstercule/instructions.py",
+        "hamstercule/seed.py",
+        "hamstercule/board.py",
+        "hamstercule/render.py",
+        "hamstercule/ws.py",
+        "hamstercule/templates/config.toml",
+        "tests/test_codemap.py",
+        "tests/test_seed.py"
+      ]
+    }
+  ],
+  "notes": "We considered splitting `codemap-v2` and `task-seed-v2` into separate tracks, which would have forced either postponing `node-update` (repeating Loop 1's zero-live-measurement failure) or merging `node-update` and `measure-v2` (coupling distributed daemon self-update with static shell/AST parsing in an oversized scope); combining both context refinements into `context-v2` preserves strictly disjoint scopes across all three tracks and aligns their shared module-docstring signals and orthogonal 2x2 A/B toggle. We left out warm/reused agent sessions (conflicts with Hamstercule's fresh-agent-per-task tenet and risks cross-task context contamination per K031/K033), LLM-generated summaries, embeddings, and external graph databases like CodexGraph (K027) (conflict with the hub's no-model, stdlib-only tenets), and heartbeat `git status` edit timing in `node.py` (20-60s beat cadence is too coarse and cannot replay the 61 archived logs, whereas `stream.py` `CLASSIFIER=2` handles inline-script writes accurately both live and offline)."
+}
