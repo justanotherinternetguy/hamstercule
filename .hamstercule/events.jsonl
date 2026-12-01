@@ -2674,3 +2674,4 @@
 {"t": 1796166452, "event": "lesson", "id": "K136", "what": "lesson", "title": "The seed and code map already name the files agents read; the gap is content, not pointers", "summary": "When judging seed or map changes, check symbol-in-range rather than file naming: 72% of module reads in seeded tasks hit a seed-named file, but only 34% covered a seed-named symbol line.", "node": "claude-laptop-3dcff640"}
 {"t": 1796166452, "event": "task_posted", "task": "T127", "by": "hub", "approved": true}
 {"t": 1796166452, "event": "task_open", "task": "T127.do", "cap": "plan"}
+{"t": 1796166452, "event": "leased", "task": "T127.do", "node": "claude-laptop-3dcff640"}
