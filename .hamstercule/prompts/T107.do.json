@@ -1,0 +1,20 @@
+{
+ "id": "T107.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T107/report.md"
+ },
+ "ctx": {
+  "item": "T107",
+  "part": "do",
+  "kind": "do",
+  "title": "Count a dirty node on the hub's offered commit as stale so up-to-date clean nodes take work first",
+  "difficulty": "easy",
+  "loop": {
+   "n": 3,
+   "track": "node-fixes",
+   "stage": "build"
+  }
+ }
+}
