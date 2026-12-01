@@ -1,0 +1,14 @@
+[
+  {
+    "title": "Run full tests/run.py on the cluster with --heavy so it lands on a CPU executor",
+    "sentence": "Pass --heavy to `ham compute run` when running `python3 tests/run.py -j 16`, matching config.toml's cpu-heavy check.",
+    "content": "Without --heavy, `ham compute run` can place the full test suite on pve2-gpu (RTX 5070), causing test_compute_cluster's status page test to read the live RTX 5070 from nvidia-smi instead of the static RTX 3080 from cluster.toml and fail.",
+    "pitfall": true
+  },
+  {
+    "title": "Git pathspecs are relative to cwd inside package directories",
+    "sentence": "When running `git log -- <file>` with cwd=Path(__file__).resolve().parent, pass Path(__file__).resolve().name (e.g. metrics.py), not hamstercule/metrics.py.",
+    "content": "Inside hamstercule/, `-- hamstercule/metrics.py` resolves to hamstercule/hamstercule/metrics.py and exits 0 with empty stdout, silently making commit lookups return unknown.",
+    "pitfall": true
+  }
+]
