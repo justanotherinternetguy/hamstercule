@@ -96,7 +96,7 @@ def status_json(hub) -> dict:
             "roots": roots(hub),
             "board": board.rows(ws, board.load(ws)),
             "directions": list(ws.directions().values()), "ledger": len(ws.ledger()),
-            "library": [{**e, "from": library.author(e), "trust": library.trust(e)}
+            "library": [{**e, "from": library.author(e), "trust": library.tier(e)}
                         for e in library.entries(ws) if e["status"] == "open"][-20:],
             "attempts": [{k: e.get(k) for k in ("round", "slot", "direction", "status", "gate_score", "node", "champion")}
                          for e in ws.record()[-30:]]}

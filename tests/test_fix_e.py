@@ -183,6 +183,31 @@ class Board(unittest.TestCase):
                 and x["state"] in board.LIVE]
         self.assertEqual(live, [])                                              # past steer_max: a person decides
         self.assertEqual(st["items"][a]["state"], "input-required")
+        # with nobody in the loop it gets a last decision instead, which may split it but not answer it
+        ws.cfg["autonomy"]["mode"] = "full"
+        after = board.post(ws, st, "Use mul in the report", "", "do", None, (a,), "human", True, 8)
+        last = self.steered(a, 9)
+        self.assertTrue(board.descriptor(ws, last)["last"])
+        self.submit(last, {"action": "answer", "text": "Floats too, as plain multiplication of numbers, nothing more."})
+        board.step(ws, st, 10)
+        self.assertIn("action: one of split, cancel", " ".join(st["tasks"][f"{last}.do"]["errors"]))
+        self.submit(last, {"action": "split", "text": "Two steps that can each be checked on their own.",
+                           "tasks": [{"title": "Add mul for integers", "body": "mul(a, b) for ints"},
+                                     {"title": "Test mul in check.py", "body": "a test", "check": "tests"}]})
+        board.step(ws, st, 11)
+        one, two = board.descriptor(ws, st["items"][a]["superseded_by"])["deps"] + [st["items"][a]["superseded_by"]]
+        self.assertEqual(st["items"][a]["state"], "canceled")
+        self.assertEqual(board.descriptor(ws, two)["check"], "tests")
+        self.assertEqual(board.current(st, a), two)                             # what waited for it waits for both
+        self.assertIn(after, st["items"])
+        # and one still stuck after its last decision is canceled by the hub, kept in the library as a problem
+        b = board.post(ws, st, "Port to Rust", "", "do", None, (), "bob", True, 12)
+        board.step(ws, st, 13)
+        board.ask(ws, st, b, "alice", "Which crate?", 14)
+        st["items"][b]["steered"] = 3
+        board.step(ws, st, 15)
+        self.assertEqual(st["items"][b]["state"], "canceled")
+        self.assertTrue([e for e in library.entries(ws) if e["kind"] == "problem" and b in e["links"]])
 
     def test_a_decision_is_applied_only_while_the_task_still_waits(self):
         ws, st = self.ws, self.st

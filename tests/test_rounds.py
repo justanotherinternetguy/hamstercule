@@ -255,8 +255,17 @@ class Flow(unittest.TestCase):
         run(ws, sc, until=lambda v: v["round"] == 3 and v["phase"] == "literature")
         self.assertEqual([e["kind"] for e in ws.literature()], ["internal", "external", "targeted"])
         self.assertFalse(ws.state()["lit_due"])
-        # a planner that keeps ignoring the stall cannot proceed: the harness halts for a human
+        # a planner that keeps ignoring the stall cannot proceed. With nobody in the loop it gets three tries and
+        # its round closes without a plan; the run goes on to its end
+        ws3 = make_repo(self.tmp.name + "/c", rounds=4) if os.makedirs(self.tmp.name + "/c") is None else None
+        v = run(ws3, {**sc, "ignore_stall": True})
+        self.assertEqual(v["status"], "done")
+        self.assertEqual(ws3.state()["issued"]["R003.plan"], 3)
+        self.assertTrue([e for e in ws3.read_jsonl(ws3.p("events.jsonl"))
+                         if e["event"] == "round_closed" and e.get("unplanned") and e["round"] == 3])
+        # in a supervised run the harness halts for a human
         ws2 = make_repo(self.tmp.name + "/b", rounds=4) if os.makedirs(self.tmp.name + "/b") is None else None
+        ws2.cfg["autonomy"]["mode"] = "supervised"
         v = run(ws2, {**sc, "ignore_stall": True})
         self.assertEqual(v["status"], "halted")
         self.assertIn("no valid plan for round 3", v["note"])

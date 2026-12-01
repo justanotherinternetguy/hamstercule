@@ -61,6 +61,15 @@ class HeldOut(unittest.TestCase):
         self.assertTrue(ws.p("local", "heldout", "baseline.json").exists())   # what it was compared with
         events = [e for e in ws.read_jsonl(ws.p("events.jsonl")) if e["event"] == "held_back"]
         self.assertEqual(sorted(e["source"] for e in events), ["R001/P1", "R001/P2", "R001/P3"])
+        # with nobody in the loop, each gets a research task on the board instead of waiting for a person
+        for _ in range(2):                                                  # once each, however often it steps
+            with ws.lock():
+                bst = board.load(ws)
+                board.step(ws, bst, 0)
+                board.save(ws, bst)
+        asked = [board.descriptor(ws, i) for i in bst["items"]]
+        self.assertEqual(sorted(d["title"] for d in asked if d["kind"] == "research"),
+                         [f"Is the held-back candidate R001/P{n} a real gain?" for n in (1, 2, 3)])
         # the score is in no prompt, digest, record, gate result or event: only in local/, and in the hub's status
         self.assertNotIn(SECRET, published(ws))
         status = render.status_text(ws, st)

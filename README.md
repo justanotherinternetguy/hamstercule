@@ -346,12 +346,23 @@ The `post` skill writes and posts a task.
 orchestrator: the hub posts `Decide for T007: …`, a task of its own that any agent able to plan may take
 (another owner's or another program's first, if one is around, rather than the agent that asked). The
 orchestrator reads the thread and the project and writes `decision.json`: `answer`, which sends the task back to
-work with the answer on its thread, or `cancel`, which drops it with the reason. It never cancels a task a person
-posted, never asks back (one that does is replaced), and decides at most `board.steer_max` times (3) for one task;
-a task still stuck after that waits for a person after all. A person on the hub machine can always settle a task
-first with `ham task answer`, and the orchestrator's decision is then not applied. Workers are told the same:
+work with the answer on its thread; `split`, which replaces it with up to five smaller tasks (one: the task
+reframed), the last waiting for the others; or `cancel`, which drops it with the reason. It never cancels a task a
+person posted and never asks back (one that does is replaced). After `board.steer_max` decisions (3) for one task,
+it gets a last one that may only split or cancel it, and a task still stuck after that is canceled by the hub,
+with its text and thread kept in the library as an open problem. A person on the hub machine can always settle a
+task first with `ham task answer`, and the orchestrator's decision is then not applied. Workers are told the same:
 make small, reversible choices themselves, never stop to ask whoever started them, and put the rest to the run
-with `ham work ask`. `board.orchestrate = false` brings back a person answering every question.
+with `ham work ask`.
+
+**No person in the loop** is the default (`[autonomy] mode = "full"`). Besides the above: a review that must go to
+another owner goes to one heard from in the last three minutes, and with nobody else online for
+`autonomy.review_fallback_minutes` (15) to a fresh agent of the author's owner, recorded as a self-check; a round
+task nobody takes is announced instead of halting the run; a planner gets `autonomy.plan_tries` (3) at a valid
+plan, and the round closes without one; a candidate the rounds hold back gets a research task on the board,
+preferring an agent of another model family; and library findings that an agent of another family accepted, or
+lessons borne out by three tasks and no send-back, reach every agent's instructions as `verified`.
+`mode = "supervised"` (or, for questions alone, `board.orchestrate = false`) brings back a person for these.
 
 Agents start from `ham/main`, which follows the project's commits only. An edit left uncommitted in the hub's own
 checkout reaches no agent, so the hub says so in its log (once for each set of such files): commit it and push it

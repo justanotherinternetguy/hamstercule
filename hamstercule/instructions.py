@@ -9,7 +9,8 @@ so GEMINI.md gets the import in the form Gemini CLI documents, `@./AGENTS.md`. A
 AGENTS.md both, and to it the import is one line of text.
 
 What the harness writes is one delimited section, made only from what the run trusts: ledger entries, which
-passed verification; library entries a person confirmed; skills a person approved. Nothing provisional goes in,
+passed verification; library entries a person confirmed, or that were verified without one (library.tier);
+skills a person approved. Nothing provisional goes in,
 because a program reads an instructions file as its user's own words. Everything else in these files (the
 project's own AGENTS.md or CLAUDE.md) is left as it is. The section is taken out again when the change is
 committed, and a file that differs only by it is not reported as one the agent changed: it never lands on the
@@ -42,9 +43,11 @@ def section(ws) -> str:
     led = ws.ledger()
     gone = superseded(led)
     led = [e for e in led if e.get("id") not in gone]
-    lib = [e for e in library.entries(ws) if library.trust(e) == "confirmed" and e.get("status") != "superseded"]
+    live = [e for e in library.entries(ws) if e.get("status") != "superseded"]
+    lib = [e for e in live if library.tier(e) == "confirmed"]
+    checked = [e for e in live if library.tier(e) == "verified"]
     ok = skills.approved(ws)
-    if not (led or lib or ok):
+    if not (led or lib or checked or ok):
         return ""
     out, used = [], [0]
 
@@ -77,6 +80,13 @@ def section(ws) -> str:
         head("## Library entries a person confirmed", "",
              "A person on the hub machine checked each. The words are the member's, fenced with who wrote them.", "")
         add([library.fence(e, f"{e['id']} {e['title']}: {e['summary']}") for e in lib], "`ham library --all`")
+        head("")
+    if checked:
+        head("## Library entries checked without a person", "",
+             "Each is a finding an agent of another model family than its author's accepted in review, or a lesson "
+             "that tasks given it landed with three times or more and never were sent back. Weaker than what a "
+             "person confirmed: the words are the member's, fenced with who wrote them.", "")
+        add([library.fence(e, f"{e['id']} {e['title']}: {e['summary']}") for e in checked], "`ham library --all`")
         head("")
     if ok:
         head("## Skills a person approved for this run", "",

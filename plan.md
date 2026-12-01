@@ -4,7 +4,7 @@ This is the working plan for the next stage of Hamstercule. Agents on a Hamsterc
 task list: each milestone lists tasks with an id, a kind, the files in scope, the check that decides them, and
 the behaviour that shows they are done. A task marked `[x]` has landed; the commit is named.
 
-Status on 2026-11-30: milestone 1 has landed (`3441900`, `fdeb219`, `c3ae64a`, `36a2831`) but for M1.10, the macOS sandbox. Milestones 2 to 5 have not started.
+Status on 2026-11-30: milestone 1 has landed (`3441900`, `fdeb219`, `c3ae64a`, `36a2831`) but for M1.10, the macOS sandbox. Milestone 2 has landed. Milestones 3 to 5 have not started.
 
 ## Goal & Non-Goals
 
@@ -160,29 +160,29 @@ Critical and high findings first; these landed in `3441900`, with tests in `test
 
 ### M2: No person in the loop
 
-- [ ] **M2.1** `[autonomy]` section: `mode = "full" | "supervised"` (default `full`), with the settings below ·
-  do · `ws.py`, `templates/config.toml` · tests (`tests/test_autonomy.py`)
-- [ ] **M2.2** Past `board.steer_max` the orchestrator splits the task into smaller ones, reframes it, or cancels
+- [x] **M2.1** `[autonomy]` section: `mode = "full" | "supervised"` (default `full`), with the settings below ·
+  do · `ws.py`, `templates/config.toml` · tests (`tests/test_autonomy.py`) (tests went into existing files, not a new `tests/test_autonomy.py`: see the commit) · (this commit)
+- [x] **M2.2** Past `board.steer_max` the orchestrator splits the task into smaller ones, reframes it, or cancels
   it with a library note, instead of leaving it in input-required · do · `board.py`,
-  `prompts/board_steer.md` · deps M2.1 · tests · no item stays in input-required in `full` mode
-- [ ] **M2.3** Strict review falls back: a reviewer must be online (seen in the last
+  `prompts/board_steer.md` · deps M2.1 · tests · no item stays in input-required in `full` mode (as built: the last decision is `split`, 1 to 5 tasks, one being the task reframed, or `cancel`; a task still stuck after it is canceled by the hub and kept in the library as an open problem) · (this commit)
+- [x] **M2.3** Strict review falls back: a reviewer must be online (seen in the last
   `review_online_window_seconds`, 180), not merely hold an unexpired token; with no other owner online for
   `review_fallback_minutes` (15), a fresh-context review is allowed, preferring another model family, and
-  recorded as `self_check` · do · `hub.py` · deps M2.1 · tests
-- [ ] **M2.4** No terminal prompts in headless flows: `HAM_NO_ASK=1` / `--non-interactive` for `ham join
+  recorded as `self_check` · do · `hub.py` · deps M2.1 · tests (as built: the 15-minute wait applies only when other owners hold keys but none is online; with no other owner at all the review goes at once, as before. The family preference is the existing wait for another family) · (this commit)
+- [x] **M2.4** No terminal prompts in headless flows: `HAM_NO_ASK=1` / `--non-interactive` for `ham join
   --background` and `ham up`. **Open decision for the owner:** today `ham join` asks y/N before running
   `team.setup_cmd` (decided 2026-11-30). Running it automatically inside the sandbox is proposed; until the
-  owner decides, a headless join skips it and says so · do · `node.py`, `cli.py` · tests
-- [ ] **M2.5** Rounds never halt for a person in `full` mode: an unclaimed round task is logged and announced; a
+  owner decides, a headless join skips it and says so · do · `node.py`, `cli.py` · tests (decided 2026-11-30: a join that asks nothing skips `team.setup_cmd` and says how to run it. `ham join --non-interactive`; `--background` implies it. `ham up` asks nothing already and gets no flag) · (this commit)
+- [x] **M2.5** Rounds never halt for a person in `full` mode: an unclaimed round task is logged and announced; a
   planner that writes an invalid plan gets the schema error back and two more tries before the round closes;
   a held-back candidate gets a research task, preferring another model family · do · `engine.py`, `hub.py` ·
-  deps M2.1 · tests
-- [ ] **M2.6** Library trust tier `verified`: a finding that passed review by another model family, or a lesson
+  deps M2.1 · tests · (this commit)
+- [x] **M2.6** Library trust tier `verified`: a finding that passed review by another model family, or a lesson
   with `helped >= 3` and `hurt == 0`, reaches `AGENTS.md` beside `confirmed` entries, fenced with where it came
-  from · do · `library.py`, `instructions.py` · tests
-- [ ] **M2.7** Prompts and skills never tell an agent to ask or wait for a person; `skills/work` and
+  from · do · `library.py`, `instructions.py` · tests (not tied to `autonomy.mode`) · (this commit)
+- [x] **M2.7** Prompts and skills never tell an agent to ask or wait for a person; `skills/work` and
   `skills/run` hand tasks to the sandboxed `ham agent` runner · do · `prompts/`, `skills/` · tests
-  (`tests/test_prompts.py`)
+  (`tests/test_prompts.py`) · (this commit)
 
 ### M3: plan.md first
 
@@ -250,7 +250,7 @@ Critical and high findings first; these landed in `3441900`, with tests in `test
 
 ## Done Criteria
 
-- [ ] `python3 tests/run.py` passes on `main`, including `tests/test_security.py`, `tests/test_autonomy.py`,
+- [ ] `python3 tests/run.py` passes on `main`, including `tests/test_security.py`,
   `tests/test_plan_loop.py` and `tests/test_compute_cluster.py`.
 - [ ] A check or evaluator in the hub's sandbox cannot read anything in the run's `local/` directory or any home
   directory, cannot write to `.git`, and cannot change what the hub publishes as its output.

@@ -46,7 +46,7 @@ def until(cond, timeout=30, step=0.05):
         time.sleep(step)
 
 
-def board_project(tmp, wrap="sh -c {cmd}", board=None, scout=None, **_):
+def board_project(tmp, wrap="sh -c {cmd}", board=None, scout=None, autonomy=None, **_):
     """A project with a real check, no rounds, committed and pushed to a bare remote next to it."""
     remote, root = tmp / "remote.git", tmp / "hub"
     sh(tmp, "init", "-q", "--bare", str(remote))
@@ -67,6 +67,8 @@ def board_project(tmp, wrap="sh -c {cmd}", board=None, scout=None, **_):
         cfg = cfg.replace("[board]\n", f"[board]\n{key} = {json.dumps(value)}\n", 1)
     for key, value in (scout or {}).items():
         cfg = cfg.replace("[scout]\n", f"[scout]\n{key} = {json.dumps(value)}\n", 1)
+    for key, value in {"mode": "supervised", **(autonomy or {})}.items():     # a person is there, as above
+        cfg = cfg.replace("[autonomy]\n", f"[autonomy]\n{key} = {json.dumps(value)}\n", 1)
     ws.p("config.toml").write_text(cfg)
     ws.p("problem.md").write_text("# proj\n\nA calculator. Keep check.py passing.\n")
     ws = Workspace(root)
@@ -620,6 +622,15 @@ class Board(unittest.TestCase):
         t.hub.cycle(now=t.clock)
         self.assertEqual(t.nodes["alice"].next(2)["tasks"], [])
         self.assertEqual(t.board()["items"][a]["state"], "review")
+        # with nobody in the loop, a key that has not run out is not a reviewer at work: bob has not been heard
+        # from, so after autonomy.review_fallback_minutes alice's agent reviews it, in a fresh context
+        t.hub.ws.cfg["autonomy"]["mode"] = "full"
+        (got,) = t.nodes["alice"].next(1)["tasks"]
+        self.assertEqual(got["id"], f"{a}.review")
+        self.assertTrue(t.board()["tasks"][got["id"]]["self_check"])
+        t.hub.ws.cfg["autonomy"]["mode"] = "supervised"
+        t.nodes["alice"].release(got["id"])
+        t.clock += 3600                                         # its lease's backoff
         self.assertEqual(t.go()["items"][a]["reviews"][-1]["by"], "bob")
 
     def test_a_lone_owner_reviews_in_a_fresh_context_and_it_is_on_the_record(self):

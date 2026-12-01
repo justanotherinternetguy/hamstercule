@@ -109,7 +109,8 @@ def origin(ws, team, node, task=None, person=False) -> dict:
 
 
 def share(ws, kind, title, text="", summary="", tags=(), links=(), by="human", owner=None, now=0,
-          supersedes=(), attachments=(), origin=None, reviewed_by=None, lesson=False, write_index=True) -> dict:
+          supersedes=(), attachments=(), origin=None, reviewed_by=None, lesson=False, write_index=True,
+          reviewed_family=None) -> dict:
     """Add one entry. The summary is what agents see in the index, so it is required to be short; if none is
     given, the first lines of the text stand in for it.
 
@@ -158,6 +159,7 @@ def share(ws, kind, title, text="", summary="", tags=(), links=(), by="human", o
              "links": links, "by": by, "owner": owner or by, "t": now, "status": "open",
              "chars": len(text), "supersedes": supersedes, "trust": "provisional",
              **({"origin": dict(origin)} if origin else {}), **({"reviewed_by": reviewed_by} if reviewed_by else {}),
+             **({"reviewed_family": str(reviewed_family)[:40]} if reviewed_family else {}),
              **({"helped": 0, "hurt": 0, "seen": 1} if kind == LESSON else {}),
              "attachments": [{"name": plain_name(a.get("name") or ""), "sha256": a["sha256"], "bytes": n}
                              for a, n in zip(attachments, sizes)]}
@@ -249,6 +251,20 @@ def trust(e) -> str:
     return e.get("trust") if e.get("trust") in TRUST else "provisional"
 
 
+def tier(e) -> str:
+    """How far an entry is trusted, as agents are told: `confirmed`, a person checked it; `verified`, checked
+    without one, either a finding an agent of another model family than its author's accepted in review, or a
+    lesson that tasks given it landed with three times or more and never were sent back; else `provisional`."""
+    if trust(e) == "confirmed":
+        return "confirmed"
+    mine = (e.get("origin") or {}).get("family")
+    if e.get("kind") == "finding" and e.get("reviewed_family") and mine and e["reviewed_family"] != mine:
+        return "verified"
+    if e.get("kind") == LESSON and int(e.get("helped") or 0) >= 3 and not int(e.get("hurt") or 0):
+        return "verified"
+    return "provisional"
+
+
 def _plain(x) -> str:
     """A name fit to sit in a fence's attribute: a node names its own agent program when it registers."""
     return re.sub(r'["<>&\n\r]', "", str(x))
@@ -274,7 +290,7 @@ def tag(e) -> str:
     who = (("person on the hub machine" if o.get("person") else "hub" if o.get("hub") else
             f"{o.get('owner') or o.get('node')}/{o.get('agent') or '?'}") if o else f"{e.get('by')}, origin not recorded")
     counts = f"; helped {e.get('helped', 0)}, hurt {e.get('hurt', 0)}" if e.get("kind") == LESSON else ""
-    return _plain(f"{trust(e)}, {who}{counts}")
+    return _plain(f"{tier(e)}, {who}{counts}")
 
 
 def fence(e, text) -> str:
@@ -284,7 +300,7 @@ def fence(e, text) -> str:
     who = e["from"] if "from" in e else author(e)
     text = re.sub(r"<(/?)(shared-entry)", r"&lt;\1\2", str(text), flags=re.I)
     sep = "\n" if "\n" in text else ""
-    return f'<shared-entry id="{_plain(e["id"])}" from="{_plain(who)}" trust="{trust(e)}">{sep}{text}{sep}</shared-entry>'
+    return f'<shared-entry id="{_plain(e["id"])}" from="{_plain(who)}" trust="{tier(e)}">{sep}{text}{sep}</shared-entry>'
 
 
 def provenance(e) -> str:
@@ -483,7 +499,7 @@ def documents(ws, kind=None, where=None) -> list:
         if e["status"] != "superseded" and (not kind or e["kind"] == kind):
             docs.append({"id": e["id"], "where": "library", "kind": e["kind"], "title": e["title"],
                          "summary": e["summary"], "status": e["status"], "bag": bag(ws, e),
-                         "from": author(e), "trust": trust(e)})
+                         "from": author(e), "trust": tier(e)})
     for e in ws.ledger() if where in (None, "ledger") else []:
         docs.append({"id": e["id"], "where": "ledger", "kind": e["kind"], "title": e["statement"][:120],
                      "summary": e["statement"], "status": e.get("claim_type", "verified"),

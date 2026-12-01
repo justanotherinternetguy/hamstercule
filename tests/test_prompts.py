@@ -64,3 +64,28 @@ class Openings(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NoPersonInTheLoop(unittest.TestCase):
+    def test_nothing_an_agent_reads_tells_it_to_ask_or_wait_for_a_person(self):
+        import io
+        import re
+        from contextlib import redirect_stdout
+        from hamstercule import mcp
+        from hamstercule.node import Node
+        root = Path(__file__).resolve().parents[1]
+        said = re.compile(r"\bwaits? for (a|the) (person|human)|only a person can (answer|decide)"
+                          r"|\bask (a|the) person|waits for them|\bwait for (a|the) reply", re.I)
+        told = lambda text: [m.group(0) for m in said.finditer(text)                 # "never ask ..." is fine
+                             if "never" not in text[max(0, m.start() - 80):m.start()].lower()]
+        texts = {str(p.relative_to(root)): p.read_text() for p in [*(root / "hamstercule" / "prompts").glob("*.md"),
+                                                                 root / "skills" / "work" / "SKILL.md",
+                                                                 root / "skills" / "run" / "SKILL.md"]}
+        texts.update({f"MCP tool {name}": text for name, text, _ in mcp.TOOLS})
+        self.assertEqual({k: told(v) for k, v in texts.items() if told(v)}, {})
+        for skill in ("work", "run"):           # the work goes to the sandboxed runner where there is one
+            self.assertIn("Hand the work to the sandboxed runner first", texts[f"skills/{skill}/SKILL.md"])
+        out = io.StringIO()
+        with redirect_stdout(out):              # a join that asks nothing runs none of the run's commands
+            self.assertFalse(Node.consent("make setup", "", False))
+        self.assertIn("--run-setup", out.getvalue())

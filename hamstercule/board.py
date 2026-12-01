@@ -264,7 +264,8 @@ def replace(ws, st, old, new, by, now):
 
 
 def post(ws, st, title, body="", kind="do", check=None, deps=(), by="human", approved=True, now=0, scope=(),
-         difficulty=None, behaviours=(), supersedes=None, duplicates=None, target=None, compute=None) -> str:
+         difficulty=None, behaviours=(), supersedes=None, duplicates=None, target=None, compute=None,
+         last=False, avoid_family=None) -> str:
     """Put a task on the board. A proposal may name a live task it `duplicates`: then it is not added, the task it
     names is told, and `Duplicate` says which task stands for it. A proposal that `supersedes` a task replaces it
     once it is on the board, if nobody has taken that task and it is not done. A proposal that duplicates a task
@@ -321,7 +322,8 @@ def post(ws, st, title, body="", kind="do", check=None, deps=(), by="human", app
          **({"scope": norm_scope(scope)} if norm_scope(scope) else {}),
          **({"difficulty": difficulty} if difficulty else {}), **({"behaviours": behaviours} if behaviours else {}),
          **({"supersedes": supersedes} if supersedes else {}), **({"target": target} if target else {}),
-         **({"compute": compute} if compute and compute != "cpu-light" else {})}
+         **({"compute": compute} if compute and compute != "cpu-light" else {}),
+         **({"last": True} if last else {}), **({"avoid_family": str(avoid_family)[:40]} if avoid_family else {})}
     ws.write_json(ws.p("board", f"{item_id}.json"), d)
     st["items"][item_id] = {"state": "open" if approved else "proposed", "attempt": 0, "why": [], "reviews": [],
                             "approved": digest(d) if approved else None}
@@ -834,9 +836,12 @@ def steering(ws, st, now):
     or doubted its check, it waits for a task that will never land, it keeps being sent back, the hub could not
     move it on) is put to an orchestrator: an agent that reads its thread and the project, as the run's lead would,
     and answers it, which sends it back to work with that answer, or cancels it. One decision at a time for an item,
-    and at most `board.steer_max` for it: one that is still stuck after that many waits for a person after all."""
-    cfg = ws.cfg["board"]
-    if not cfg["orchestrate"]:
+    and at most `board.steer_max` for it. One still stuck after that many waits for a person, in a supervised run
+    (`autonomy.mode`). In a full one it gets a last decision, which may not answer: it splits the task into smaller
+    ones, reframes it as one that can be done, or cancels it; and if even that leaves it waiting, the hub cancels it
+    and keeps what is known of it in the library (`give_up`)."""
+    cfg, full = ws.cfg["board"], ws.autonomous()
+    if not (cfg["orchestrate"] or full):
         return
     kind = lambda i: (descriptor(ws, i) or {}).get("kind")
     pending = set()
@@ -853,16 +858,39 @@ def steering(ws, st, now):
         item = st["items"][item_id]
         if item["state"] != "input-required" or item_id in pending or kind(item_id) == "steer":
             continue
-        if item.get("steered", 0) >= int(cfg["steer_max"]):
+        n, most = item.get("steered", 0), int(cfg["steer_max"])
+        if n > most or n == most and not full:
+            if full:                            # its last decision did not settle it either: nobody is coming
+                give_up(ws, st, item_id, now, f"still stuck after {n} decisions of the orchestrator")
             continue                            # decided for that many times and still stuck: a person's to settle
         title = f"Decide for {item_id}: {(descriptor(ws, item_id) or {}).get('title', '')}"[:MAX_TITLE]
-        new = post(ws, st, title, "", "steer", None, (), "hub", True, now, target=item_id)
+        new = post(ws, st, title, "", "steer", None, (), "hub", True, now, target=item_id, last=n == most)
         st["items"][new]["auto"] = True
         item["steered"] = item.get("steered", 0) + 1
         ws.event("task_steered", task=item_id, by=new)
 
 
-STEER_ACTIONS = ("answer", "cancel")
+STEER_ACTIONS = ("answer", "cancel", "split")
+LAST_ACTIONS = ("split", "cancel")      # a last decision ends the waiting: no answer that could bring it back
+MAX_SPLIT = 5
+
+
+def give_up(ws, st, item_id, now, why):
+    """Cancel a task nobody can move on, with no person in the loop, and keep in the library what was known of it
+    (its text and thread), as an open problem a later planner or a person can take up."""
+    d = descriptor(ws, item_id) or {}
+    thread = messages.render(ws, item_id)
+    try:
+        library.share(ws, "problem", f"Not done: {d.get('title', item_id)}"[:200],
+                      text=f"{item_id} was canceled: {why}.\n\n{d.get('body', '')}\n\n{thread}"[:library.MAX_BODY],
+                      summary=f"{item_id} ({d.get('kind')}) was canceled with no person in the loop: {why}.",
+                      tags=["canceled"], links=[item_id], by="hub", owner="hub", now=now,
+                      origin=library.hub_origin(ws, f"{item_id}.do"))
+    except HamError:
+        pass                                    # the task is canceled all the same
+    messages.append(ws, item_id, "hub", "note", f"Canceled by the hub: {why}. What was known of it is in the "
+                    "library as an open problem.", now)
+    cancel(ws, st, item_id, by="hub")
 
 
 def check_steer(ws, st, t) -> list:
@@ -875,9 +903,27 @@ def check_steer(ws, st, t) -> list:
         return [f"{ws.rel(path)} is not valid JSON: {e}"]
     if not isinstance(out, dict):
         return ["the file is a JSON object with `action` and `text`"]
-    errs = []
-    if out.get("action") not in STEER_ACTIONS:
-        errs.append(f"action: one of {', '.join(STEER_ACTIONS)}")
+    errs, me = [], descriptor(ws, (getattr(t, "ctx", None) or {}).get("item")) or {}
+    allowed = LAST_ACTIONS if me.get("last") else STEER_ACTIONS
+    if out.get("action") not in allowed:
+        errs.append(f"action: one of {', '.join(allowed)}")
+    if out.get("action") == "split":
+        parts = out.get("tasks")
+        if not isinstance(parts, list) or not 1 <= len(parts) <= MAX_SPLIT:
+            errs.append(f"tasks: 1 to {MAX_SPLIT} tasks that together do what the task asked (one: the task, "
+                        "reframed so that it can be done)")
+        else:
+            for i, x in enumerate(parts):
+                if not isinstance(x, dict):
+                    errs.append(f"tasks[{i}]: an object with title and body")
+                    continue
+                errs += shape(x, f"tasks[{i}].")
+                if not str(x.get("title") or "").strip():
+                    errs.append(f"tasks[{i}].title: required")
+                if x.get("kind", "do") not in POSTABLE:
+                    errs.append(f"tasks[{i}].kind: one of {', '.join(POSTABLE)}")
+                if x.get("check") and x["check"] not in ws.cfg["board"]["checks"]:
+                    errs.append(f"tasks[{i}].check: one of {', '.join(ws.cfg['board']['checks']) or 'none'}")
     text = out.get("text")
     if not isinstance(text, str) or len(" ".join(text.split())) < 40:
         errs.append("text: the decision, as text: for `answer`, what the agent is to do and why, in enough detail to "
@@ -904,10 +950,36 @@ def apply_steer(ws, st, item_id, item, rec, t, now):
         return
     if action == "cancel":
         messages.append(ws, target, by, "note", f"The orchestrator canceled this task: {text}", now)
-        cancel(ws, st, target, by="hub")
+        if ws.autonomous():
+            give_up(ws, st, target, now, f"the orchestrator canceled it: {' '.join(text.split())[:300]}")
+        else:
+            cancel(ws, st, target, by="hub")
+    elif action == "split":
+        split(ws, st, target, out.get("tasks") or [], by, text, now)
     else:
         answer(ws, st, target, text, by, now)
     ws.event("steered", task=item_id, node=by, target=target, action=action)
+
+
+def split(ws, st, target, parts, by, why, now):
+    """Put the tasks a last decision split a stuck task into on the board, and let them stand in for it: the last
+    one waits for the others and replaces the task, so whatever waited for the task waits for all of them."""
+    d, made = descriptor(ws, target) or {}, []
+    for i, x in enumerate(parts):
+        last = i == len(parts) - 1
+        try:
+            made.append(post(ws, st, x["title"], x.get("body", ""), x.get("kind", "do"), x.get("check"),
+                             made if last else (), "hub", True, now,
+                             x.get("scope") if isinstance(x.get("scope"), list) else d.get("scope") or (),
+                             x.get("difficulty"), x.get("behaviours") or (), compute=d.get("compute")))
+        except HamError as e:
+            messages.append(ws, target, "hub", "refused", f"part {i + 1} of the split: {e}", now)
+    if not made:
+        give_up(ws, st, target, now, "the orchestrator split it, and none of the parts could be posted")
+        return
+    messages.append(ws, target, by, "note", f"The orchestrator split this task into {', '.join(made)}: {why}", now)
+    replace(ws, st, target, made[-1], by, now)
+    ws.event("task_split", task=target, into=made, by=by)
 
 
 def scouting(ws) -> dict | None:
@@ -1081,6 +1153,8 @@ def issue(ws, st, item_id, part, now, errors=()):
            "errors": list(errors)[:12], "last_node": old.get("node")}
     if part == "do" and item.get("failed_by"):      # for the hub's lease grant: see `Hub.on_want`
         rec["failed_by"] = [n for n in item["failed_by"] if n]
+    if part == "do" and d.get("avoid_family"):     # better done by a model of another family (see `Hub.on_want`)
+        rec["avoid_family"] = d["avoid_family"]
     if d["kind"] == "triage":
         rec.update(role="steward", cap="plan", judges=[], files=[f"{home}/plan.json"], prefixes=[], code=False,
                    minutes=cfg["research_minutes"])
@@ -1127,6 +1201,24 @@ def issue(ws, st, item_id, part, now, errors=()):
                    "outputs": {k: ws.rel(v) for k, v in t.outputs.items()}, "ctx": t.ctx})
 
 
+def held_research(ws, st, now):
+    """Post the research tasks the rounds asked for on candidates they held back (engine.look_into), once each.
+    The rounds' state is the engine's; it is read and written here under the same lock the step holds."""
+    rounds = ws.state()
+    todo = [x for x in rounds.get("held_research") or [] if not x.get("posted")]
+    if not todo:
+        return
+    for x in todo:
+        body = (f"The rounds held back the candidate {x['source']} (artifact `{x.get('artifact')}`, score "
+                f"{x.get('score')}) instead of promoting it. The reason, as the harness recorded it:\n\n"
+                f"{x['why']}\n\nFind out whether its gain is real: run the evaluator on it yourself, read how it "
+                "gets its score, and look for what the visible evaluator rewards that the problem does not ask for "
+                "(a leak, an overfit, a special case). Say plainly whether it should be promoted, and why.")
+        x["posted"] = post(ws, st, f"Is the held-back candidate {x['source']} a real gain?"[:MAX_TITLE], body,
+                           "research", by="hub", now=now, avoid_family=x.get("family"))
+    ws.save_state({k: v for k, v in rounds.items() if k != "tasks"})    # the lease table is the board's to save
+
+
 def step(ws, st, now):
     """Advance every item as far as it goes without running anything: issue tasks, read what came back."""
     bad = ws.tampered() if ws.p("frozen.json").exists() else []
@@ -1135,6 +1227,7 @@ def step(ws, st, now):
     if st["blocked"]:
         return
     retries = int(ws.cfg["board"]["retries"])
+    held_research(ws, st, now)
     if not ws.cfg["board"]["approval"]:     # nothing waits to be approved: what was proposed is let in
         for item_id in sorted(i for i, x in st["items"].items() if x["state"] == "proposed"):
             if descriptor(ws, item_id) is not None:
@@ -1414,7 +1507,8 @@ def keep_answer(ws, item_id, item, d, reviewer, now):
                               summary=f"Answer to {item_id}, accepted in review by {reviewer}. {said}"[:600],
                               links=[item_id], by=by, owner=messages.owner(team, by),
                               now=now, tags=["answer"], origin=library.origin(ws, team, by, f"{item_id}.do"),
-                              reviewed_by=reviewer)
+                              reviewed_by=reviewer,
+                              reviewed_family=((team.get("members") or {}).get(reviewer) or {}).get("family"))
         item["finding"] = entry["id"]
     except HamError:
         pass                # the answer is still on the board
@@ -1509,8 +1603,12 @@ def prompt(ws, st, t, errors) -> str:
         v.update(target=target, target_title=render.defuse(td.get("title", ""), "task-text"),
                  target_body=task_text(td) if td else "", target_kind=td.get("kind", ""),
                  target_by=td.get("posted_by", ""), target_why=why, target_thread=messages.render(ws, target),
-                 cancelable="was posted by a person: answer it" if td.get("posted_by") == "human"
-                 else "may be canceled if it should not be done")
+                 cancelable="was posted by a person: answer or split it" if td.get("posted_by") == "human"
+                 else "may be canceled if it should not be done",
+                 last="This is the last decision the run will ask for on it: answers have not moved it on, so "
+                      "**answer** is not one of the choices. Split it into tasks that can be done, or cancel it; "
+                      "a canceled task is kept in the library as an open problem.\n\n"
+                 if d.get("last") else "")
         return framed("board_steer.md")
     if d["kind"] == "scout":
         cfg = ws.cfg["scout"]
@@ -1641,7 +1739,7 @@ def inline_prompt(ws, st, t) -> str:
         lines += ["## What to do", "",
                   "Answer the question the task asks. Lead with the answer, then the evidence: files and lines "
                   "(`read_file` reads the published workspace), sources with links. Separate what you verified from "
-                  "what you infer, and say what you could not find out. If only a person can decide something, "
+                  "what you infer, and say what you could not find out. If something cannot be decided from the "
                   "call `task_ask` instead of guessing.", "",
                   "## Handing it in", "",
                   f"Call `task_submit` with task `{t.id}` and `output` set to the answer in Markdown."]

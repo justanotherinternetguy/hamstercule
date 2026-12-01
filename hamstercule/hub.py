@@ -53,7 +53,7 @@ WORK_ROLES = "plan,prove,verify,review,build,research"      # what an invitation
 EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 
 
-EVERYONE = {"ledger_added", "champion", "halted", "done", "round_closed", "shared"}
+EVERYONE = {"ledger_added", "champion", "halted", "done", "round_closed", "shared", "unclaimed"}
 ABOUT_A_TASK = {"task_approved", "task_asked", "task_answered", "task_canceled", "task_reopened", "task_reviewed",
                 "task_completed", "task_sent_back", "task_rereview", "task_failed", "submitted", "task_nearby",
                 "task_clash", "task_overlap", "task_outside_scope", "task_flagged", "task_superseded",
@@ -176,6 +176,8 @@ def log_line(e) -> str | None:
         "ledger_added": f"ledger {e.get('id')} ({e.get('what')}, {e.get('how')})",
         "round_closed": f"round {e.get('round')} closed, " + ("improved" if e.get("improved") else f"no improvement ({e.get('stall')} in a row)"),
         "halted": f"HALTED: {e.get('reason')}", "done": f"rounds finished: {e.get('reason')}",
+        "unclaimed": f"nobody has taken {e.get('task')} for {e.get('hours')} hours: it waits for an agent with the "
+                     f"role {e.get('cap')}",
         "step_failed": f"ERROR in {e.get('flow')}: {e.get('error')} (the hub goes on; this needs a person)",
         "push_failed": f"cannot push to the shared remote: {e.get('error', '')}"[:300],
         "mirror_refused": f"not publishing to {e.get('mirror')}: {e.get('error', '')}"[:600],
@@ -714,12 +716,25 @@ class Hub:
         # than the first. If nobody on the roster is independent, waiting helps no one: a fresh context is the
         # only independence available. Otherwise give the others time to turn up. Whoever could take the task
         # counts, with or without a clone.
-        live = self.reachable(now)
-        others = [n for n, x in team["members"].items() if self.owner(team, n) not in authors and n in live
-                  and cap in x.get("roles", []) and (x.get("qualified") or self.text_only(rec))]
-        if rec.get("strict"):               # never handed back to its author's owner just because time passed
-            return not others
-        return not others or now - rec.get("opened", now) > self.cfg("solo_fallback_minutes") * 60
+        others = [n for n in self.judges_around(st, team, rec, now)
+                  if team["members"][n].get("qualified") or self.text_only(rec)]
+        if others:
+            return not rec.get("strict") and now - rec.get("opened", now) > self.cfg("solo_fallback_minutes") * 60
+        if rec.get("strict") and self.ws.autonomous() and self.judges_around(st, team, rec, now, online=False):
+            # others hold keys but none is online: a fresh context of the author's owner, after a while
+            return now - rec.get("opened", now) > self.ws.cfg["autonomy"]["review_fallback_minutes"] * 60
+        return True
+
+    def judges_around(self, st, team, rec, now, online=True) -> list:
+        """The members of other owners than the authors of what this task judges who could take it. In a run with
+        no person in the loop (`autonomy.mode = "full"`) only those heard from in the last
+        `autonomy.review_online_window_seconds` count: a key that has not run out is not someone at work."""
+        authors, live = self.judged(st, team, rec), self.reachable(now)
+        if online and self.ws.autonomous():
+            seen, window = self.seen(), self.ws.cfg["autonomy"]["review_online_window_seconds"]
+            live = {n for n in live if now - (seen.get(n) or 0) <= window}
+        return [n for n, x in team["members"].items() if self.owner(team, n) not in authors and n in live
+                and rec.get("cap") in x.get("roles", [])]
 
     def clashes(self, turn, rec) -> bool:
         """Would this change touch what another change still in flight touches? Then it waits for that one to land,
@@ -764,7 +779,11 @@ class Hub:
         for tid, rec in list(turn.tasks.items()):
             if rec["state"] == "open" and "item" not in rec \
                     and now - rec.get("opened", now) > self.cfg("unclaimed_halt_hours") * 3600:
-                stale.append(tid)               # a round's task nobody takes; a board task waits as long as it takes
+                if not self.ws.autonomous():
+                    stale.append(tid)           # a round's task nobody takes; a board task waits as long as it takes
+                elif rec.get("announced") != rec.get("opened"):     # with nobody to resume it, it is said, once
+                    rec["announced"] = rec.get("opened")
+                    self.ws.event("unclaimed", task=tid, cap=rec.get("cap"), hours=self.cfg("unclaimed_halt_hours"))
             if rec["state"] != "leased":
                 continue
             beat = live.get(tid) if (live.get(tid) or {}).get("lease") == rec["lease"] else None
@@ -932,7 +951,8 @@ class Hub:
                 # to another owner who is around and could take it. The same goes for a check of work that a
                 # model of this node's own family wrote, when a node of another family is around.
                 group = self.twin(tid, rec)
-                wrote = {family(turn.tasks[j].get("node")) for j in rec.get("judges", []) if j in turn.tasks} - {None}
+                wrote = ({family(turn.tasks[j].get("node")) for j in rec.get("judges", []) if j in turn.tasks}
+                         | {rec.get("avoid_family")}) - {None}
                 better = [lambda n: self.owner(turn.team, n) != mine] if group in twins else []
                 if family(node) in wrote:
                     better.append(lambda n: family(n) and family(n) not in wrote)
@@ -1030,9 +1050,8 @@ class Hub:
         task = board.task(self.ws, st, tid) if "item" in rec else engine.task(self.ws, st, tid)
         if task is None:
             return {"ok": False, "error": f"{tid} is no longer a current task"}
-        judged, live = self.judged(st, turn.team, rec), self.reachable(now)
-        others = [n for n, m in turn.team["members"].items() if self.owner(turn.team, n) not in judged and n in live
-                  and rec.get("cap") in m.get("roles", [])]       # the same test as when the task was handed out
+        judged = self.judged(st, turn.team, rec)
+        others = self.judges_around(st, turn.team, rec, now)       # the same test as when the task was handed out
         if rec.get("strict") and self.owner(turn.team, node) in judged and others:
             return {"ok": False, "error": f"{tid} judges the work of {self.owner(turn.team, node)}'s own agents, "   # checked
                                           "and somebody else is on the run to judge it"}                          # again

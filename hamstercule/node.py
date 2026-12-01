@@ -513,6 +513,9 @@ class Node:
         """May the run's own commands run on this machine, outside any sandbox? `run_setup` answers when given;
         otherwise a person at a terminal is shown them and asked."""
         if run_setup is not None:
+            if not run_setup and (setup or evaluator):
+                print("The run's own commands (setup, or scoring the champion here) were not run: a join that asks "
+                      "nothing skips them. `ham join --run-setup` runs them.", flush=True)
             return bool(run_setup)
         what = ([f"  setup:     {setup}"] if setup else []) + ([f"  evaluator: {evaluator}  (to score the champion "
                                                                   "here)"] if evaluator else [])

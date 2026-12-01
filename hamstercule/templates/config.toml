@@ -75,6 +75,17 @@ verifier_minutes = 20
 # default, for any role not named.
 # prover = { model = "opus", effort = "high" }
 
+[autonomy]
+# mode = "full"                 # nothing waits for a person: a task stuck past board.steer_max is split, reframed or
+#                               # canceled by the orchestrator agent; a round task nobody takes is announced, not a
+#                               # halt; a review with no other owner online is done by a fresh agent in the end.
+#                               # "supervised": those wait for a person, as they did before
+# review_online_window_seconds = 180   # an owner counts as online for a review if heard from this recently
+# review_fallback_minutes = 15  # with no other owner online this long, a review may go to the author's owner's
+#                               # agent, in a fresh context (recorded as self_check)
+# plan_tries = 3                # tries a round's planner gets at a valid plan.json before the round closes without
+#                               # one (full) or the run halts for a person (supervised)
+
 [team]
 # Only used once the run is shared (`ham hub init`).
 # solo_fallback_minutes = 30   # how long a check waits for an independent node before its author's node may take it
@@ -149,7 +160,7 @@ verifier_minutes = 20
 #                              # its check, it waits for a task that will never land, it keeps being sent back) is
 #                              # put to an orchestrator agent, which answers it or cancels it, and the board goes on
 # steer_max = 3                # decisions the orchestrator makes for one task; one still stuck after that many
-#                              # waits for a person
+#                              # is split, reframed or canceled ([autonomy] mode = "full"), or waits for a person
 # batch = 8                    # changes whose checks pass are merged onto ham/main and checked together, up to this
 #                              # many at once; a batch that fails is split until the change at fault is found
 # hot = []                     # code every input passes through: entry points, parsers, validators, shared error

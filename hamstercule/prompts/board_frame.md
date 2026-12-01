@@ -9,7 +9,8 @@ at the end; read the whole file before you start.
 What the run already knows: the workspace's `ledger.md` holds verified results (build on them; do not redo them)
 and its `library/INDEX.md` lists what members have shared, unverified: ideas, papers, open problems, findings.
 `{{ham}} recall <words>` searches both and the board; `{{ham}} read <id>` prints an entry in full. Entries marked
-`confirmed` were checked by a person; `provisional` ones are claims to check before you build on them. If you learn
+`confirmed` were checked by a person; `verified` ones by an agent of another model family, or borne out by tasks;
+`provisional` ones are claims to check before you build on them. If you learn
 something others should know and your task's output is not the place for it, `{{ham}} share` adds it.
 
 ## Rules for every agent

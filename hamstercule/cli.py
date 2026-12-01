@@ -920,6 +920,9 @@ def cmd_join(args):
     hub_url = (args.hub or args.url or "").rstrip("/")
     if not hub_url:
         raise HamError("usage: HAM_PASSWORD=PASSWORD ham join <hub address> (the run's creator has both)")
+    headless = bool(args.background or getattr(args, "non_interactive", False) or os.environ.get("HAM_NO_ASK"))
+    if headless:                    # nothing below stops for an answer, here or in what it starts
+        os.environ["HAM_NO_ASK"] = "1"
     password = _secret(args.password, "HAM_PASSWORD", "the run's password")
     invite = _secret(args.invite, "HAM_INVITE", "your invite code")
     key = _secret(args.key, "HAM_KEY", "the key `ham hub key` printed")
@@ -962,7 +965,7 @@ def cmd_join(args):
         proj = nodemod.clone(hub_url, token, dest)
     n, reply = nodemod.join(proj, name, args.remote, hub_url, token, args.push or "", args.harness or "",
                             args.agent_cmd or "", "", "", who, code,
-                            run_setup=True if args.run_setup else None)
+                            run_setup=True if args.run_setup else False if headless else None)
     if not reply.get("ok"):
         raise HamError(reply.get("error", "the hub refused the registration"))
     if not reply.get("qualified"):
@@ -1463,7 +1466,7 @@ def cmd_read(args):
     where, x = _memory(args)
     e = x.read(args.id, fetch=True) if where == "node" else {**library.get(x, args.id), "text": library.body(x, args.id)}
     # The hub's facts outside the fence, the author's words (title, summary, text) inside it.
-    print(f"{e['id']} [{e['kind']}, {e['status']}, {library.trust(e)}]\n{library.provenance(e)}"
+    print(f"{e['id']} [{e['kind']}, {e['status']}, {library.tier(e)}]\n{library.provenance(e)}"
           + (f"\ntags: {', '.join(e['tags'])}" if e["tags"] else ""))
     for link in e.get("links", []):
         print(f"link: {link}")
@@ -1975,7 +1978,10 @@ def main(argv=None) -> int:
                                       "type it, so it is not on show in the process list")
     p.add_argument("--run-setup", action="store_true", help="run the project's setup command (team.setup_cmd) and "
                    "the champion's check here without asking (it runs code from the project on this machine)")
-    p.add_argument("--background", action="store_true", help="then work tasks in the background, without asking")
+    p.add_argument("--background", action="store_true", help="then work tasks in the background, without asking "
+                   "anything (as --non-interactive)")
+    p.add_argument("--non-interactive", action="store_true", help="ask nothing at a terminal (also HAM_NO_ASK=1): "
+                   "the run's setup command is not run unless --run-setup says so")
     p.add_argument("--no-background", action="store_true", help="then do not start working (and do not ask)")
     p.add_argument("--name", help="a name for this agent (default: your git user name); a UUID is added")
     p.add_argument("--owner", help="the person this agent works for (default: the name): one person's agents never "

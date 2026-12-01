@@ -781,6 +781,8 @@ def exit_reviews(ws, st):
 def exit_plan(ws, st):
     r, rd = st["round"], rdir(ws, st["round"])
     if f"{rid(r)}.plan" in st["failed"]:
+        if ws.autonomous():                 # nobody will write it by hand: the round closes with nothing done
+            return close_unplanned(ws, st)
         halt(ws, st, f"no valid plan for round {r}; write {rd / 'plan.json'} by hand (see the prompt in "
                      f"{ws.p('prompts', rid(r) + '.plan.md')}), then run `ham resume`")
         return None
@@ -1057,6 +1059,21 @@ def exit_verify(ws, st):
     return "plan"
 
 
+def close_unplanned(ws, st):
+    """Close a round whose planner wrote no valid plan in `autonomy.plan_tries` tries, in a run with no person to
+    write one: it counts as a round without improvement, and the next starts (or the run ends, its budget spent)."""
+    r = st["round"]
+    st["improved"], st["stall"] = False, st["stall"] + 1
+    ws.event("round_closed", round=r, improved=False, stall=st["stall"], unplanned=True)
+    why = stop_reason(ws, st)
+    if why:
+        st["stop_reason"] = why
+        return "rescore"
+    forget(st)
+    st["round"] += 1
+    return "plan"
+
+
 def learned(ws, st, entries):
     """What a closed round's verified drafts teach the run. A draft that passed verification counts as help for
     the lessons its prover was given and leaves the lessons its prover wrote down; a rejected one counts against
@@ -1110,6 +1127,7 @@ def hold(ws, st, e, families):
             e.update(status="rejected", held_back=why)
             e["objections"].append({"by": "heldout", "severity": "fatal", "text": why})
             ws.event("held_back", source=src, why="heldout", score=e["gate_score"], champion=champ.get("score"))
+            look_into(ws, st, e, src, why)
             return
     jump = surprise(ws, st, e["gate_score"])
     if not jump:
@@ -1131,6 +1149,18 @@ def hold(ws, st, e, families):
     ws.event("surprise", source=src, gain=jump["gain"], largest=jump["largest"], held=e["status"] == "rejected")
     if e["status"] == "rejected":
         ws.event("held_back", source=src, why="surprise", score=e["gate_score"], champion=champ.get("score"))
+        look_into(ws, st, e, src, e["held_back"], made)
+
+
+def look_into(ws, st, e, src, why, family=None):
+    """With no person in the loop, a held-back candidate is not left for one: a research task on the board asks
+    an agent, of another model family than its prover's where one is around, whether the gain is real. The board
+    posts it on its next step (board.held_research); the round goes on meanwhile."""
+    if not ws.autonomous():
+        return
+    family = family or (who(ws, st, f"{rid(e['round'])}.prove.{e['slot']}") or {}).get("family")
+    st.setdefault("held_research", []).append({"source": src, "why": why, "family": family,
+                                              "artifact": e.get("artifact"), "score": e.get("gate_score")})
 
 
 def enter_ledger(ws, st, verdicts, results) -> list:
@@ -1453,7 +1483,10 @@ def _step_locked(ws, now):
             rec["state"] = "done"
         issued = []
         for t, errs in pending:
-            if st["issued"].get(t.id, 0) <= retries:
+            # A planner is given what was wrong with its plan.json (the prompt of a retry lists it) and
+            # autonomy.plan_tries in all: without a plan the round has nothing to do.
+            tries = max(retries, int(ws.cfg["autonomy"]["plan_tries"]) - 1) if t.role == "planner" else retries
+            if st["issued"].get(t.id, 0) <= tries:
                 issued.append(issue(ws, st, t, errs, now))
             else:
                 st["failed"].append(t.id)

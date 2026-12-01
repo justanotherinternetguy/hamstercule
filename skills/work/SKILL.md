@@ -21,6 +21,16 @@ program cannot start subagents).
 Run `ham status`. If it says this is not a joined project, use the `hamstercule:join` skill. If the run is `done` or
 `halted`, tell the user what it says and stop.
 
+## Hand the work to the sandboxed runner first
+
+Where this machine can sandbox agents (Linux with bubblewrap), the work goes to Hamstercule's own runner, not to
+this session: run `ham agent --background --sandbox`. It takes tasks as they open and runs each as a fresh
+headless agent of this clone's program, inside a sandbox that can write only to that task's worktree, with no
+permission prompts and nobody to ask. Tell the user it is running and on whose usage, then follow it with
+`ham watch` (or `ham status` now and then) and relay what concerns them; do not also dispatch tasks yourself.
+`ham agent --stop` ends it. If the command says no sandbox can be had here (macOS, Windows, bubblewrap missing),
+or the user asks for this session to do the work, use the loop below instead.
+
 ## The loop
 
 Once, before the loop: start `ham watch` so that this session hears things as they happen. Run it the way your
@@ -67,7 +77,7 @@ When it prints `open for this node`, go to step 1 at once instead of waiting out
      Tell the user if this keeps happening: the limits in the run's configuration may be too short for this machine.
    - The agent reports that it ran `ham work ask …`: it needed a decision it could not make. The task now waits
      for an answer on the hub and is no longer held here: the run's orchestrator agent answers it (a person does
-     only where the run has `board.orchestrate = false`). Do not answer it yourself, do not restart the task, and
+     only in a run whose `[autonomy] mode` is "supervised"). Do not answer it yourself, do not restart the task, and
      do not stop to ask the user: go on to the next task, and mention the question in your next update.
    - The agent reports that it ran `ham work flag …`: it found the task's check wrong (it cannot be met honestly,
      or it tests something other than what the task asks). The task waits for a decision, as with `work ask`.

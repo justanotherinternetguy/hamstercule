@@ -38,8 +38,8 @@ DEFAULTS = {
     "limits": {"prover_minutes": 45, "verifier_minutes": 20},
     "models": {},
     "team": {"remote": "origin", "lease_slack": 2.0, "lease_floor_minutes": 30, "max_expiries": 3,
-             "solo_fallback_minutes": 30, "unclaimed_halt_hours": 48, "max_file_mb": 20, "blob_quota_mb": 500, "max_push_mb": 512,
-             "max_requests": 24, "poll_seconds": 30,
+             "solo_fallback_minutes": 30, "unclaimed_halt_hours": 48, "max_file_mb": 20, "blob_quota_mb": 500,
+             "max_push_mb": 512, "max_requests": 24, "poll_seconds": 30,
              "setup_cmd": "", "token_days": 30, "beat_minutes": 15, "stall_minutes": 90, "messages_per_hour": 30,
              "max_leases": 4,
              "public_status": False, "publish_seconds": 0.5, "spread_seconds": 15,
@@ -54,6 +54,7 @@ DEFAULTS = {
               "effort": {"easy": "medium", "hard": "high"}, "retry_elsewhere_seconds": 120,
               "acceptance_after": 5, "acceptance_range": [0.5, 2.0]},
     "runner": {"wrap": ""},
+    "autonomy": {"mode": "full", "review_online_window_seconds": 180, "review_fallback_minutes": 15, "plan_tries": 3},
     "scout": {"every_hours": 24, "after_tasks": 10, "topics": [], "x_accounts": [], "subreddits": [], "max_finds": 5,
               "since_days": 14},
     "lessons": {"per_task": 3, "retire_margin": 3},
@@ -265,6 +266,11 @@ class Workspace:
     def abs(self, path) -> Path:
         p = Path(path)
         return p if p.is_absolute() else self.root / p
+
+    def autonomous(self) -> bool:
+        """Does this run go on to its end with no person in the loop (`autonomy.mode = "full"`, the default)?
+        "supervised" lets work wait for a person where it always did."""
+        return str(self.cfg["autonomy"].get("mode") or "full").lower() != "supervised"
 
     def team(self) -> dict | None:
         """Team roster when a hub runs this workspace; None for a single-player run."""

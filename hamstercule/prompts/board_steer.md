@@ -23,7 +23,7 @@ Read, before you decide:
 - `{{ham}} task list` and `{{ham}} task show <id>` for the tasks it depends on or touches, and `{{ham}} recall
   <words>` for what the run already knows.
 
-Then decide one of two things:
+{{last}}Then decide one of these:
 
 - **answer**: the task goes back to work with your answer on its thread, for whoever takes it next. Give the
   decision itself, not a question back: what to do, which choice to make, where in the code, and why. Where the
@@ -32,9 +32,13 @@ Then decide one of two things:
   cannot pass. Where it waits for a task that will not land, say whether it can go ahead without it and how. Where
   the project gives no answer, choose what best serves the goal in `problem.md` and the README, and say that it is
   your choice. Small, reversible choices are yours to make; make them.
+- **split**: when the task is too big or too vague to be done as asked: replace it with 1 to 5 tasks that
+  together do what it asks, each small enough for one agent to finish and to be checked. One task is the task
+  reframed so that it can be done. List them in the order they can be done; the last one waits for the others
+  and takes the task's place, so whatever waited for the task waits for all of them.
 - **cancel**: only when the task should not be done at all: it is already done, it is impossible as asked, or it
-  works against the project's goal. Say why. A task a person posted is never canceled; answer it instead. This
-  one {{cancelable}}.
+  works against the project's goal. Say why. A task a person posted is never canceled; answer or split it
+  instead. This one {{cancelable}}.
 
 Never ask a question back, and never send it on to a person: deciding is your whole task.
 
@@ -42,4 +46,11 @@ Write `{{out_decision}}`:
 
 ```json
 {"action": "answer", "text": "What to do and why, in enough detail to act on without asking again."}
+```
+
+or, to split it (`kind` is `do` or `research`; `check`, `scope` and `behaviours` as on any task, all optional):
+
+```json
+{"action": "split", "text": "Why it is split this way.",
+ "tasks": [{"title": "...", "body": "...", "kind": "do", "check": "tests"}, {"title": "...", "body": "..."}]}
 ```

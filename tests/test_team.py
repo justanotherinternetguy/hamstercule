@@ -225,6 +225,14 @@ class Shared(unittest.TestCase):
     def test_a_vanished_node_loses_its_lease_and_a_late_submission_is_refused(self):
         t = self.team(names=("alice", "bob"), rounds=1)
         t.play(until=lambda v: v["phase"] == "prove")
+        t.hub.ws.cfg["team"]["unclaimed_halt_hours"] = 0.01     # nobody takes the round's tasks for a while: with
+        t.clock += 60                                           # nobody in the loop that is said, not a halt
+        t.hub.cycle(now=t.clock)
+        self.assertEqual(t.ws.state()["status"], "running")
+        self.assertEqual(len(t.events("unclaimed")), 3)         # once for each prover's task
+        t.hub.cycle(now=t.clock)
+        self.assertEqual(len(t.events("unclaimed")), 3)
+        t.hub.ws.cfg["team"]["unclaimed_halt_hours"] = 48
         a, b = t.nodes["alice"], t.nodes["bob"]
         task = a.next(1)["tasks"][0]
         fake_agent.act(task["prompt_file"][:-3] + ".json")       # alice does the work but never submits
