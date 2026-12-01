@@ -94,3 +94,4 @@
 {"t": 1796128233, "event": "task_completed", "task": "T006", "by": "codex-laptop-7104f128", "commit": "5fbd66d327aaf7efd0812b5a38f1496ca112dae7"}
 {"t": 1796128233, "event": "task_nearby", "task": "T004", "landed": "T006", "commit": "5fbd66d327aaf7efd0812b5a38f1496ca112dae7", "files": ["hamstercule/cli.py"]}
 {"t": 1796128233, "event": "leased", "task": "T009.do", "node": "agy-laptop-d7271a4f"}
+{"t": 1796128235, "event": "compute_done", "job": "J0f24b21affbd", "executor": "pve1-cpu", "exit": 1}
