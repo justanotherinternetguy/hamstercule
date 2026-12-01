@@ -1,0 +1,1 @@
+[{"title":"board.py already has a tracked(root, rel) helper","sentence":"Grep board.py for a name before adding a module-level function to it.","content":"T116 added tracked(ws) near the top of board.py; a later def tracked(root, rel) at ~line 1995 silently shadowed it and the post path crashed with a missing-argument TypeError only at test time.","pitfall":true}]
