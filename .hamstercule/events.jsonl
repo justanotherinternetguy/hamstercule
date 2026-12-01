@@ -924,3 +924,4 @@
 {"t": 1796143795, "event": "task_open", "task": "T046.do", "cap": "build"}
 {"t": 1796143795, "event": "task_canceled", "task": "T047", "by": "human"}
 {"t": 1796143796, "event": "task_reopened", "task": "T047", "by": "human"}
+{"t": 1796143796, "event": "task_open", "task": "T047.do", "cap": "build"}

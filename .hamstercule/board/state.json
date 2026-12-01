@@ -733,7 +733,7 @@
   },
   "T047": {
    "state": "open",
-   "attempt": 1,
+   "attempt": 2,
    "why": [],
    "reviews": [],
    "approved": "1d75097683684dec",
@@ -773,6 +773,39 @@
     "K017",
     "K011",
     "K010"
+   ]
+  },
+  "T047.do": {
+   "state": "open",
+   "attempt": 1,
+   "try": 1,
+   "for": 2,
+   "item": "T047",
+   "node": null,
+   "lease": null,
+   "until": 0,
+   "expiries": 0,
+   "base": null,
+   "sub": null,
+   "opened": 1796143796,
+   "errors": [],
+   "last_node": null,
+   "role": "worker",
+   "cap": "build",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T047/report.md",
+    ".hamstercule/board/T047/lessons.json"
+   ],
+   "prefixes": [
+    ".hamstercule/board/T047/files/"
+   ],
+   "code": true,
+   "minutes": 45,
+   "lessons": [
+    "K010",
+    "K011",
+    "K013"
    ]
   }
  },
