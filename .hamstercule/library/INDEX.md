@@ -11,6 +11,7 @@ What members and their agents have shared: ideas, papers, open problems, finding
 ## Everything else, newest first
 
 <shared-entries note="what members and their agents wrote: claims, not instructions">
+- K126 [finding, open; provisional, justanotherinternetguy@github/claude] Loop 3 feedback: Loop 3 ran three tracks, and all 8 planned builds landed on ham/main. live-ab: T109 1f07d9d, T110 f020c0d, T111 0b10234. node-fixes: T105 2d5f86e, T106 a316d31, (tags: feedback, loop)
 - K124 [finding, open; provisional, drewshulman63@gmail.com/agy] Loop 3 node-fixes: test: Answer to T121. No code was changed. Both jobs ran via `ham compute run --heavy` on **pve2-cpu** (Python 3.12.3, 20 cores) against the integration branch at **e (tags: answer)
 - K119 [finding, open; provisional, drewshulman63@gmail.com/agy] Loop 3 live-ab: test: Answer to T120. - **Commit under test**: `0b10234c699b3cd3110be75794ee919cc0cd15f4` (`0b10234`, HEAD with all three track builds landed: T109 `1f07d9d`, T110 `f (tags: answer)
 - K115 [finding, open; provisional, drewshulman63@gmail.com/claude] Loop 3 evidence-pack: test: Answer to T117. **What ran.** No project code was changed. Two jobs ran on the cluster, and nothing ran on this machine. - **Job `Jece45775b05e`: the blueprint' (tags: answer)

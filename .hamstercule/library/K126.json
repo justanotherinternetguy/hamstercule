@@ -1,0 +1,29 @@
+{
+ "id": "K126",
+ "kind": "finding",
+ "title": "Loop 3 feedback",
+ "summary": "Loop 3 ran three tracks, and all 8 planned builds landed on ham/main. live-ab: T109 1f07d9d, T110 f020c0d, T111 0b10234. node-fixes: T105 2d5f86e, T106 a316d31, T107 6ae93ee, T108 efd3c0f. evidence-pack: T113 85058f3. The tests give node-fixes 'works' (T121) and evidence-pack 'works' offline by its own criteria (T117). For evidence-pack, the only held-out score is in-sample: coverage 0.329 on the tasks it was designed on, but 0.097 on 7 fresh tasks, and it answers 2 of 37 real pre-edit read units. live-ab is 'partly' (T120). The instrument passes every trust check: frozen PREREG fa555fc75447,",
+ "tags": [
+  "feedback",
+  "loop"
+ ],
+ "links": [
+  "T122"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796165275,
+ "status": "open",
+ "chars": 11869,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T122.do",
+  "commit": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf"
+ },
+ "attachments": []
+}
