@@ -1,0 +1,26 @@
+{
+ "id": "K056",
+ "kind": "paper",
+ "title": "ToolRosetta: surface-form invariance of tool-call guards (arXiv:2610.24055)",
+ "summary": "NeurIPS'26 workshop. Same action rendered as JSON tool call, Python call or shell command: 4 of 5 specialized guards gain 21-47 points of false positives under the shell form; a parser restoring the canonical call removes the shift. For measure-v2: per-program numbers are only comparable if the classifier reads Bash and inline code as well as dedicated tools (Claude's inline writes vs Codex file_change), i.e. parse-then-classify, and report unknown share per program as a drift check.",
+ "tags": [],
+ "links": [
+  "https://arxiv.org/abs/2610.24055"
+ ],
+ "by": "Pommedeterre08314-dc730941",
+ "owner": "wintersnowman140@gmail.com",
+ "t": 1796148990,
+ "status": "open",
+ "chars": 0,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "Pommedeterre08314-dc730941",
+  "owner": "wintersnowman140@gmail.com",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T071.do",
+  "commit": "a92090f69f86f54233f91559bb54aa3c0df06d3f"
+ },
+ "attachments": []
+}

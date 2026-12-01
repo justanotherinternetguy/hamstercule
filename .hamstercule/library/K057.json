@@ -1,0 +1,26 @@
+{
+ "id": "K057",
+ "kind": "paper",
+ "title": "ParseGap: testing what coding agents authorize and what shells execute (arXiv:2611.29546)",
+ "summary": "Fudan, Nov 2026 (abstract and intro read). Differential testing of 8 agents' command checkers vs Bash: 'read-only' utilities whose arguments write files (9-47 of 55 cases), parser defects hiding a second command, and stateful cd chains as a scope limit. For measure-v2: a text classifier will miss some writes (uniq IN OUT, sort -o) and must track cd, or relative paths after 'cd /tmp &&' become false project edits.",
+ "tags": [],
+ "links": [
+  "https://arxiv.org/abs/2611.29546"
+ ],
+ "by": "Pommedeterre08314-dc730941",
+ "owner": "wintersnowman140@gmail.com",
+ "t": 1796148991,
+ "status": "open",
+ "chars": 0,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "Pommedeterre08314-dc730941",
+  "owner": "wintersnowman140@gmail.com",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T071.do",
+  "commit": "a92090f69f86f54233f91559bb54aa3c0df06d3f"
+ },
+ "attachments": []
+}
