@@ -1,0 +1,15 @@
+{
+ "id": "T023.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T023/report.md"
+ },
+ "ctx": {
+  "item": "T023",
+  "part": "do",
+  "kind": "do",
+  "title": "A worker agent can start copies of itself to work parts of its task at once",
+  "difficulty": "medium"
+ }
+}

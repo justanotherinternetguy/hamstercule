@@ -379,3 +379,5 @@
 {"t": 1796130538, "event": "task_open", "task": "T021.do", "cap": "build"}
 {"t": 1796131308, "event": "lease_expired", "task": "T017.do", "node": "agy-laptop-d7271a4f", "lapsed": true}
 {"t": 1796131368, "event": "lease_expired", "task": "T020.do", "node": "claude-laptop-3dcff640", "lapsed": true}
+{"t": 1796137637, "event": "task_posted", "task": "T023", "by": "claude-laptop-3dcff640", "approved": true}
+{"t": 1796137637, "event": "task_open", "task": "T023.do", "cap": "build"}

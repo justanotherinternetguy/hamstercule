@@ -318,6 +318,14 @@
     "exit": 0
    },
    "done": 1796130398
+  },
+  "T023": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "4fd2974a5a159915",
+   "auto": true
   }
  },
  "blocked": "",
@@ -452,6 +460,39 @@
    ],
    "prefixes": [
     ".hamstercule/board/T021/files/"
+   ],
+   "code": true,
+   "minutes": 45,
+   "lessons": [
+    "K010",
+    "K012",
+    "K011"
+   ]
+  },
+  "T023.do": {
+   "state": "open",
+   "attempt": 1,
+   "try": 1,
+   "for": 1,
+   "item": "T023",
+   "node": null,
+   "lease": null,
+   "until": 0,
+   "expiries": 0,
+   "base": null,
+   "sub": null,
+   "opened": 1796137637,
+   "errors": [],
+   "last_node": null,
+   "role": "worker",
+   "cap": "build",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T023/report.md",
+    ".hamstercule/board/T023/lessons.json"
+   ],
+   "prefixes": [
+    ".hamstercule/board/T023/files/"
    ],
    "code": true,
    "minutes": 45,
