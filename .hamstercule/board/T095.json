@@ -1,0 +1,22 @@
+{
+ "id": "T095",
+ "title": "A worker session that has reported its result is ended after a grace period with no real output, even if it left a background task running",
+ "body": "A worker's agent session that has reported its result must not hold its task open because of something it left running.\n\nWhat happened (2026-12-01, T091): the Claude worker wrote its report and its stream ended its turn with `{\"type\":\"result\",\"subtype\":\"success\"}` at 19:45 UTC. It had earlier started a background watcher (`tail -F <log> | grep ...`) and then moved that log, so the watcher could never end. Claude Code keeps a `-p --input-format stream-json` session alive while a background task of its own runs, and printed only `{\"type\":\"keep_alive\"}` lines from then on. `drive.run_task` (hamstercule/drive.py, the `while note is None` loop near line 350) closes stdin on the first result and then waits for the process to exit, bounded only by `[drive] task_timeout`. T091 was held for 8 minutes, until someone killed the `tail` by hand; with nobody watching it would have been held until the task timeout, with the loop's feedback stage waiting behind it.\n\nMake these true:\n1. In `run_task`, once the reader has seen a result and the input is closed, the run gets a grace period (a new `[drive]` key, default 300 s, defaulted in hamstercule/ws.py like the other `[drive]` keys; do not edit any run's .hamstercule/config.toml). Output that is real progress (a new assistant message, tool use, tool result, or another result: anything but `keep_alive` and other housekeeping events) restarts the grace period, so a second turn that a background task starts still finishes. When the grace period runs out with no real progress, the process group is ended (the existing `finally` already kills it) and the run counts as finished normally with its result, not as timed out or failed: the task is handed in as it would be had the process exited.\n2. The node's log says it in one line, e.g. `T091.do: ended 300 s after its result; it had left running: tail -F ... | grep ...` (the command lines of what was still in the session's process group, shortened), so a person can see why.\n3. Harnesses whose program exits by itself after its result (Codex, agy) behave as today.\n\nTest: one test in tests/test_stream.py with a fake streaming harness (a small script) that prints a Claude-style result line, then `keep_alive` lines forever and never exits after stdin closes. With the grace period set to about 2 s, `run_task` returns within a few seconds, with the result's outcome (not \"timed out\"), and the fake's process group is gone. Keep it to that one test.\n\nDone when `python3 tests/run.py -j 16` passes, through `ham compute run`.\n",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "claude-laptop-3dcff640",
+ "posted": 1796154943,
+ "owner": "justanotherinternetguy@github",
+ "scope": [
+  "hamstercule/drive.py",
+  "hamstercule/ws.py",
+  "tests/test_stream.py"
+ ],
+ "difficulty": "medium",
+ "behaviours": [
+  "A Claude session that printed its result and then only keep_alive lines is ended after the grace period, and its task is handed in with that result",
+  "A second turn started by a background task within the grace period still finishes and is kept",
+  "The node log names what the session had left running when it was ended"
+ ]
+}

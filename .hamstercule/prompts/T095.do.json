@@ -1,0 +1,15 @@
+{
+ "id": "T095.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T095/report.md"
+ },
+ "ctx": {
+  "item": "T095",
+  "part": "do",
+  "kind": "do",
+  "title": "A worker session that has reported its result is ended after a grace period with no real output, even if it left a background task running",
+  "difficulty": "medium"
+ }
+}
