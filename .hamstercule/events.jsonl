@@ -560,3 +560,4 @@
 {"t": 1796138956, "event": "task_open", "task": "T029.do", "cap": "build"}
 {"t": 1796138956, "event": "leased", "task": "T029.do", "node": "codex-laptop-7104f128"}
 {"t": 1796138956, "event": "agent_activity", "task": "T020.do", "node": "agy-laptop-d7271a4f", "calls": 9, "recent": ["read_file", "run_command: git grep -n \"compute_text\\|must_block\\|lessons_text\\|render\\.closing\\|problem_rules\\|p…", "read_file", "read_file", "read_file", "read_file"]}
+{"t": 1796138961, "event": "compute_done", "job": "J33146e317e3c", "executor": "pve2-cpu", "exit": 0}
