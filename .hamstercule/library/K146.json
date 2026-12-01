@@ -1,0 +1,29 @@
+{
+ "id": "K146",
+ "kind": "lesson",
+ "title": "seed replay --after SHA --select NAME scores a pack candidate on a commit slice with paired deltas",
+ "summary": "To score a pack-order candidate, add fn(ctx)->order to seed.SELECTORS and run `python3 -m hamstercule.seed replay --pack 4500 --after 85058f3 --select NAME`; read pack.paired.eval, not pooled coverage alone.",
+ "tags": [],
+ "links": [
+  "T133.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796166900,
+ "status": "open",
+ "chars": 271,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T133.do",
+  "commit": "f0b6199fd559e455c438805318adc4d9db1ca516"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}
