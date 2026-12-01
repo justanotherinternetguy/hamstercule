@@ -58,14 +58,17 @@ def user() -> str:
         return os.environ.get("USER") or ""
 
 
-def agent_args(harness="", parallel=1, idle=None) -> list:
+def agent_args(harness="", parallel=1, idle=None, sandbox=True, binds=()) -> list:
     """The `ham` arguments the background agent runs with, each checked: they end up in a service's environment
-    file and are split into words there."""
+    file and are split into words there. Its agents run in a sandbox unless `sandbox` is False (`--no-sandbox`,
+    kept in the service's flags so that a restart runs them the same way); `binds` are more paths they may read."""
     if harness and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", harness):
         raise HamError(f"--harness {harness!r} is not the name of an agent program (`ham join --help` lists them)")
     if isinstance(parallel, bool) or not isinstance(parallel, int) or parallel < 1:
         raise HamError(f"--parallel must be a whole number of at least 1, not {parallel!r}")
-    extra = [*flags(harness)]
+    extra = [*flags(harness), *([] if sandbox else ["--no-sandbox"])]
+    for b in binds or ():
+        extra += ["--bind", os.path.expanduser(str(b))]     # no shell in between to expand a ~
     if idle:
         if not isinstance(idle, (int, float)) or isinstance(idle, bool) or idle < 0:
             raise HamError(f"--idle must be a number of minutes, not {idle!r}")
@@ -116,14 +119,14 @@ def plist_data(proj, args, path) -> dict:
             "StandardOutPath": log, "StandardErrorPath": log}
 
 
-def start(proj, harness="", parallel=1, idle=None) -> str:
+def start(proj, harness="", parallel=1, idle=None, sandbox=True, binds=()) -> str:
     """Start the clone's standing agent in the background, to keep running. Returns what was done and how to stop.
     One started another way before (a process, then a service) is stopped first, so there is only ever one."""
     proj = Path(proj).resolve()
     node = proj / ".ham-node"
     if not (node / "node.json").exists():
         raise HamError(f"{proj} is not a joined clone: `ham join` first")
-    args = agent_args(harness, parallel, idle)
+    args = agent_args(harness, parallel, idle, sandbox, binds)
     path = os.environ.get("PATH", "")
     via = how()
     for other, fn in (("systemd", _stop_systemd), ("launchd", _stop_launchd), ("process", _stop_process)):

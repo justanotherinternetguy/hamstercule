@@ -222,10 +222,14 @@ max_build = 6               # tasks proposed by one track's blueprint, at most
 # wrap = "docker run --rm -v {dir}:{dir} -w {dir} python:3.12 sh -c {cmd}"
 
 [drive]
-# Unattended agents (`ham agent`) run every task as a headless `claude -p`, as the member's own user, with no
-# permission prompts: every agent is trusted. Each program gets its own flag for that (Claude Code
+# Unattended agents (`ham agent`) run every task as a headless `claude -p` with no permission prompts, inside a
+# bubblewrap sandbox on the member's machine: each can write only its task's worktree (and its program's own
+# login and transcripts), so the bypass is safe to give. Each program gets its own flag for that (Claude Code
 # --dangerously-skip-permissions, Codex --dangerously-bypass-approvals-and-sandbox, Antigravity
 # --dangerously-skip-permissions, ...), whatever `args` says; `args` adds flags of your own (a model setting).
+# The sandbox is each member's own choice, not the run's: with no bubblewrap, `ham agent` refuses to start rather
+# than run without it, and `ham agent --no-sandbox` (or `ham join --no-sandbox`, kept for the clone) runs the
+# agents as the member's own user on purpose. `--bind PATH` lets them read one more path (data, a toolchain).
 claude = "claude"
 args = []
 # Members choose their own agent program when they join or start an agent: `--harness codex`, `agy`, `pi`, `hermes`,

@@ -125,6 +125,164 @@ class WorkerCopies(unittest.TestCase):
             self.assertFalse(Path(pool.path).exists())
 
 
+def _bare_node(root, **cfg):
+    """A node with no hub: its settings (node.json) are `cfg`, the run's are the defaults."""
+    from hamstercule import node as nodemod
+    n = object.__new__(nodemod.Node)
+    n.proj, n.dir = root, root / ".ham-node"
+    n.var, n.host = n.dir / "var", n.dir / "host"
+    for d in (n.var, n.host, n.dir / "state" / ".hamstercule"):
+        d.mkdir(parents=True, exist_ok=True)
+    (n.dir / "state" / ".hamstercule" / "config.toml").write_text("")
+    n.cfg, n.harness = dict(cfg), drive.harness("codex")
+    n.sync = lambda wait=0: None
+    n.materialise = lambda *a, **k: None
+    n.setup_here = lambda *a, **k: None
+    return n
+
+
+class SandboxedAgents(unittest.TestCase):
+    """A node's agents run inside bubblewrap by default, with their program's bypass flags inside it; --no-sandbox
+    runs them bare; a machine with no sandbox refuses rather than run them bare."""
+
+    class WS:
+        cfg = {"drive": {"task_timeout": 5}}
+
+        def __init__(self, root):
+            self.root = Path(root)
+
+        def p(self, *a):
+            return self.root.joinpath(".hamstercule", *a)
+
+    def launch(self, root, box, probe=drive.Probe("full")):
+        """The command and environment run_task starts the agent with (Popen stands in for it)."""
+        seen, made = {}, []
+
+        def popen(cmd, **kw):
+            seen.update(cmd=cmd, env=kw["env"])
+            raise OSError("not started")
+
+        def sandbox(cwd, read=(), write=(), *a, **kw):
+            made.append({"cwd": cwd, "read": list(read), "write": list(write)})
+            drive.need_sandbox()
+            return ["bwrap", "--the-sandbox"]
+        with unittest.mock.patch.object(drive.subprocess, "Popen", popen), \
+                unittest.mock.patch.object(drive, "probe_sandbox", return_value=probe), \
+                unittest.mock.patch.object(drive, "sandbox", sandbox):
+            drive.run_task(self.WS(root), {"id": "T1.do", "attempt": 1, "prompt": PROMPT}, logs=root / "logs",
+                           h=drive.harness("codex"), box=box)
+        return seen, made
+
+    def test_by_default_the_agent_runs_in_the_sandbox_with_its_bypass_inside(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            n = _bare_node(root)
+            with unittest.mock.patch.object(drive, "probe_sandbox", return_value=drive.Probe("full")):
+                box = n.ready()
+            self.assertIsNotNone(box)
+            self.assertEqual(box["write"], [n.var])
+            self.assertIn(root, box["read"])
+            seen, made = self.launch(root, box)
+            cmd = seen["cmd"]
+            self.assertEqual(cmd[:2], ["bwrap", "--the-sandbox"])
+            inside = cmd[2:]
+            self.assertEqual(inside[0], "codex")
+            self.assertIn("--dangerously-bypass-approvals-and-sandbox", inside)
+            self.assertEqual(made[0]["cwd"], root)              # the task's worktree, writable
+            self.assertIn(n.var, made[0]["write"])
+            self.assertEqual(seen["env"]["TMPDIR"], "/tmp")     # the sandbox's own environment
+            for name in ("claude", "agy", "cursor", "copilot"):
+                h = drive.harness(name)
+                self.assertTrue(set(h.bypass) <= set(drive.trusted([], h)), name)
+
+    def test_no_sandbox_runs_the_agent_directly_and_is_kept_for_a_background_agent(self):
+        from hamstercule import service
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            missing = drive.Probe(error="bubblewrap (the `bwrap` command) is not installed here")
+            with unittest.mock.patch.object(drive, "probe_sandbox", return_value=missing):
+                self.assertIsNone(_bare_node(root).ready(False))                    # `ham agent --no-sandbox`
+                self.assertIsNone(_bare_node(root, sandbox=False).ready())          # `ham join --no-sandbox`
+            seen, made = self.launch(root, None, missing)
+            self.assertEqual(seen["cmd"][0], "codex")
+            self.assertIn("--dangerously-bypass-approvals-and-sandbox", seen["cmd"])
+            self.assertEqual(made, [])
+        self.assertIn("--no-sandbox", service.agent_args("codex", 2, sandbox=False))
+        self.assertNotIn("--no-sandbox", service.agent_args("codex", 2))
+        self.assertEqual(service.agent_args("", 1, binds=["/data/x"])[-2:], ["--bind", "/data/x"])
+        env_file = service.env_text(service.agent_args("codex", 2, sandbox=False, binds=["/data/x"]), "/usr/bin")
+        self.assertIn("--no-sandbox --bind /data/x", env_file)
+
+    def test_with_no_sandbox_to_be_had_the_node_refuses_rather_than_run_bare(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            missing = drive.Probe(error="bubblewrap (the `bwrap` command) is not installed here")
+            with unittest.mock.patch.object(drive, "probe_sandbox", return_value=missing):
+                with self.assertRaisesRegex(HamError, "not installed.*Install bubblewrap.*--no-sandbox"):
+                    _bare_node(root).ready()
+            with self.assertRaisesRegex(HamError, "--no-sandbox"):
+                self.launch(root, {"read": [], "write": [], "host": root / "host"}, missing)
+
+    def test_worker_copies_run_in_the_workers_sandbox(self):
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fake, wrap, boxes = root / "agent.py", root / "wrap.py", root / "boxes"
+            fake.write_text(
+                "import json, os, subprocess, sys\n"
+                "if 'HAM_COPY_SOCKET' in os.environ:\n"
+                " p = subprocess.run([sys.executable, '-m', 'hamstercule', 'copy', '--prompt', 'part'], "
+                "capture_output=True, text=True)\n"
+                " print(json.dumps({'result': p.stdout, 'code': p.returncode, 'err': p.stderr}))\n"
+                "else:\n"
+                " print(json.dumps({'result': 'copy done'}))\n")
+            # Stands in for bubblewrap: notes that it ran, then runs what it was given.
+            wrap.write_text("import os, sys\nopen(sys.argv[1], 'a').write('boxed\\n')\n"
+                            "os.execvp(sys.argv[2], sys.argv[2:])\n")
+            made = []
+
+            def sandbox(cwd, read=(), write=(), *a, **kw):
+                made.append(list(write))
+                return [sys.executable, str(wrap), str(boxes)]
+            ws = SimpleNamespace(root=root, p=lambda *a: root.joinpath(".hamstercule", *a),
+                                 cfg={"drive": {"task_timeout": 20, "stream": False,
+                                                "codex": {"exe": [sys.executable, str(fake)]}}, "board": {"copies": 2}})
+            box = {"read": [], "write": [root / "var"], "host": root / "host"}
+            (root / "host").mkdir()
+            env = {"PYTHONPATH": str(HERE.parent), "HAM_AGENT_ENV": "PYTHONPATH"}
+            with unittest.mock.patch.dict(os.environ, env), unittest.mock.patch.object(drive, "sandbox", sandbox):
+                done = drive.run_task(ws, {"id": "T1.do", "attempt": 1, "role": "worker", "prompt": "parent"},
+                                      logs=root / "logs", h=drive.harness("codex"), box=box)
+            parent = json.loads(done.log.read_text())
+            self.assertEqual(parent["code"], 0, parent)
+            self.assertEqual(json.loads(parent["result"])["result"], "copy done")
+            self.assertEqual(boxes.read_text().split(), ["boxed", "boxed"])      # the worker, then its copy
+            self.assertTrue(any(Path(w).name.startswith("ham-copy-") for w in made[0]))     # its socket reachable
+
+    @unittest.skipUnless(drive.probe_sandbox(fresh=True).level, "no bubblewrap sandbox on this machine")
+    def test_a_sandboxed_agent_writes_its_worktree_and_nothing_outside_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            wt, ro, beside = root / "wt", root / "clone", root / "beside"
+            for d in (wt, ro, beside):
+                d.mkdir()
+            home = Path.home() / f".ham-sandbox-test-{os.getpid()}"
+            mine = drive.harness(cmd="probe {prompt}")          # no program directories under the home directory
+            pre = drive.sandbox(wt, [ro, *drive.installed(sys.executable)], h=mine)
+            probe = ("import sys\nopen('inside.txt', 'w').write('ok')\n"
+                     "for p in sys.argv[1:]:\n"
+                     "    try:\n        open(p, 'w').write('x')\n        print('wrote', p)\n"
+                     "    except OSError as e:\n        print('refused', p, e.errno)\n")
+            targets = [ro / "f", beside / "f", home]
+            p = subprocess.run([*pre, sys.executable, "-c", probe, *map(str, targets)], capture_output=True,
+                               text=True)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertEqual((wt / "inside.txt").read_text(), "ok")
+            self.assertIn(f"refused {ro / 'f'}", p.stdout)                  # read-only where it may read
+            self.assertFalse((beside / "f").exists())                       # the rest of the machine: not reached
+            self.assertFalse(home.exists())
+
+
 class Programs(unittest.TestCase):
     def test_each_program_is_asked_in_its_own_terms(self):
         h = drive.harness

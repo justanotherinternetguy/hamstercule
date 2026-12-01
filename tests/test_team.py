@@ -952,7 +952,7 @@ class OneMachine(unittest.TestCase):
         sh(root, "add", "-A")
         sh(root, "commit", "-qm", "project")
         exe = str(HERE.parent / "bin" / "ham")
-        p = subprocess.run([exe, "-C", str(root), "up", "--agents", "2", "--until-done"], capture_output=True, text=True, timeout=400)
+        p = subprocess.run([exe, "-C", str(root), "up", "--agents", "2", "--until-done", "--no-sandbox"], capture_output=True, text=True, timeout=400)
         self.assertEqual(p.returncode, 0, p.stdout[-3000:] + p.stderr[-3000:])
         self.assertIn("node in ", p.stdout)
         self.assertIn("toy: done", p.stdout)
@@ -980,7 +980,7 @@ class OneMachine(unittest.TestCase):
         sh(root, "add", "-A")
         sh(root, "commit", "-qm", "project")
         mine = f"{sys.executable} {HERE / 'fake_agent.py'} -p {{prompt}}"
-        p = subprocess.run([str(HERE.parent / "bin" / "ham"), "-C", str(root), "adopt", "--until-done", "--agent-cmd", mine],
+        p = subprocess.run([str(HERE.parent / "bin" / "ham"), "-C", str(root), "adopt", "--until-done", "--no-sandbox", "--agent-cmd", mine],
                            capture_output=True, text=True, timeout=400)
         self.assertEqual(p.returncode, 0, p.stdout[-3000:] + p.stderr[-3000:])
         self.assertIn("check `tests`: python3 -m unittest discover -q -s tests", p.stdout)
@@ -1009,7 +1009,7 @@ class OneMachine(unittest.TestCase):
         sh(root, "commit", "-qm", "project")
         exe = str(HERE.parent / "bin" / "ham")
         mine = f"{sys.executable} {HERE / 'fake_agent.py'} -p {{prompt}}"
-        p = subprocess.run([exe, "-C", str(root), "up", "--agents", "2", "--until-done", "--agent-cmd", mine],
+        p = subprocess.run([exe, "-C", str(root), "up", "--agents", "2", "--until-done", "--no-sandbox", "--agent-cmd", mine],
                            capture_output=True, text=True, timeout=400)
         self.assertEqual(p.returncode, 0, p.stdout[-3000:] + p.stderr[-3000:])
         self.assertIn("agents: custom", p.stdout)

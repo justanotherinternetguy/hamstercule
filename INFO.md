@@ -409,10 +409,11 @@ Members' agents take board tasks in one of three ways:
   of usage, the node hands the task back and takes nothing until the reset time the agent reported (half an hour
   when it gave none).
   `deploy/ham-node@.service` keeps one running across reboots. This is what makes a board work itself.
-  A task's agent has to run commands with nobody there to approve them, so every agent runs as the member's
-  own user with its program's flag for no permission prompts (Claude Code `--dangerously-skip-permissions`, Codex
-  `--dangerously-bypass-approvals-and-sandbox`, Antigravity `--dangerously-skip-permissions`, ...): every agent on
-  a run is trusted. Each agent's own report (turns, tokens or cost, refused calls) is kept in `.ham-node/logs/`.
+  A task's agent has to run commands with nobody there to approve them, so every agent runs with its program's
+  flag for no permission prompts (Claude Code `--dangerously-skip-permissions`, Codex
+  `--dangerously-bypass-approvals-and-sandbox`, Antigravity `--dangerously-skip-permissions`, ...), and, by
+  default, inside a bubblewrap sandbox (see [The agents' sandbox](#the-agents-sandbox)) that is the limit of what
+  it can do. Each agent's own report (turns, tokens or cost, refused calls) is kept in `.ham-node/logs/`.
 - **An agent session**: the `work` skill, which has each task done by a fresh agent (a subagent where the
   program has them: Claude Code, Codex, Cursor, Kimi, Droid, ...; otherwise one task at a time in a fresh context)
   and reacts to `ham watch` as things happen.
@@ -795,8 +796,8 @@ ham agent --harness agy                          # this session only
 ham agent --agent-cmd 'my-agent --yes --prompt {prompt}'   # anything else
 ```
 
-Every agent runs as the member's own user, with no permission prompts: every agent on a run is trusted. `ham`
-adds each program's own flag for that, and takes out flags of the member's that would fight it.
+Every agent runs with no permission prompts, inside a sandbox by default (below). `ham` adds each program's own
+flag for that, and takes out flags of the member's that would fight it.
 
 | Program | Headless command | Runs with |
 |---|---|---|
@@ -817,8 +818,38 @@ adds each program's own flag for that, and takes out flags of the member's that 
 | Crush (`crush`) | `crush run -q …` | nothing: `run` approves everything |
 | anything else | your command with `{prompt}` (and `{model}`) | exactly as given |
 
-A task's agent can do anything the member's user account can. Aider is not supported: unattended, it declines
-every shell command, so it cannot run the evaluator or `ham check`.
+Aider is not supported: unattended, it declines every shell command, so it cannot run the evaluator or `ham check`.
+
+### The agents' sandbox
+
+`ham agent`, `ham up` and the background agent `ham join` starts run each task's agent inside a
+[bubblewrap](https://github.com/containers/bubblewrap) sandbox, with the flags above inside it: the agent asks
+nobody, and the sandbox is the limit. Inside it:
+
+- it can write only its task's worktree, the node's `.ham-node/var/` (where its `ham check`, `ham progress`,
+  `ham compute run` and `ham copy` keep the node's outbox) and its own program's login and transcripts
+  (`~/.claude`, `~/.codex`, ...), less what a later session would load or run there (settings, hooks, skills,
+  `CLAUDE.md`), which stay read-only; `~/.claude.json` and the like are a private copy;
+- it reads the system, the clone, Hamstercule's own code, the run's linked data, its program and the toolchains
+  under the home directory it runs (`~/.local/bin`, nvm, uv, cargo, ...); every other home directory, the rest
+  of this one, `/tmp` and `/run` are empty, and it sees no other process of the machine's;
+- it gets only the environment variables a program and its model provider need (`HAM_AGENT_ENV="NAME PREFIX_*"`
+  adds more), the network as it is, and the GPU devices only for a task tagged `compute = "gpu"`;
+- copies a worker starts with `ham copy` run in the same sandbox.
+
+What it does not keep in: what the agent can read (the clone, its program's login) can leave over the network.
+
+The sandbox needs Linux with bubblewrap (`apt install bubblewrap`, `dnf install bubblewrap`, `pacman -S
+bubblewrap`) and user namespaces (on Ubuntu 24.04 and later, an AppArmor profile for `/usr/bin/bwrap` with
+`userns,` in it). Where none can be made (macOS, Windows, a container that forbids it), `ham agent` refuses to
+start and says why; it never runs the agents outside one on its own. `ham doctor` says what this machine can do.
+
+- `--bind PATH` (on `ham agent`, `ham up`, `ham join`) lets the agents read one more path under the home directory
+  (data, a toolchain).
+- `--no-sandbox` runs them with no sandbox on purpose: each can then do anything the member's user account can.
+  On `ham agent` or `ham up` it holds for that process; `ham join --no-sandbox` keeps it for the clone
+  (`"sandbox": false` in `.ham-node/node.json`, which no agent can write), and its background agent is started
+  with it. A run's own config.toml cannot turn a member's sandbox off.
 
 - **Everything its program can do, the web included.** Each task tells its agent to use everything its program offers (its own web
   search and page reading, subagents, research skills, multi-agent workflows, MCP servers, a browser) and to search

@@ -250,6 +250,7 @@ class Node:
     tried = 0.0                     # when it last tried to move to the hub's code
     pinged = 0.0                    # when it last told the hub it drains with nothing at work
     hub_code = None                 # the commit the hub named in the last task list `idle` read
+    box = None                      # the sandbox its headless agents run in (see ready); None: none
 
     def __init__(self, proj):
         self.proj = Path(proj).resolve()
@@ -1344,7 +1345,7 @@ class Node:
             with contextlib.suppress(OSError, HamError):
                 self.sessions(t["id"], lease=t.get("lease"), harness=self.harness.name, state="running", **kw)
         ran = drive.run_task(ws, t, logs=self.dir / "logs", stop=stop, h=self.harness, activity=act, steer=steer,
-                             resume=resume, started=remember)
+                             resume=resume, started=remember, box=self.box)
         # The process has exited: its run's final measure (ended) goes to the hub now, before the work is handed in.
         # A beat that cannot be sent is kept in the outbox and sent ahead of the next envelope.
         with contextlib.suppress(HamError, OSError):
@@ -1392,10 +1393,22 @@ class Node:
             return None
         return sid if gone(rec.get("pid"), rec.get("start")) else None
 
-    def ready(self):
+    def sandboxed(self, sandbox=None) -> bool:
+        """Do this node's headless agents run in a sandbox? Yes unless said otherwise: `--no-sandbox` now
+        (`sandbox` False), or when the clone joined (`"sandbox": false` in node.json, which no agent can write)."""
+        return self.cfg.get("sandbox", True) is not False if sandbox is None else bool(sandbox)
+
+    def ready(self, sandbox=None, read=()):
         """Get ready to run headless agents: the run's settings as the hub has them now, not as of this node's last
         new lease (an edit on the hub, such as [drive] flags, reaches a restarted node and the tasks it resumes),
-        and a refusal now, not on every task, when its agent program cannot run here as it is."""
+        and a refusal now, not on every task, when its agent program cannot run here as it is.
+        Each agent runs inside a bubblewrap sandbox (drive.sandbox) unless `sandboxed` says not, still with no
+        permission prompts: it may write only its task's worktree and var/ (where its `ham` commands keep the
+        node's outbox), and read the clone, Hamstercule's own code, the run's linked data and `read`. With no
+        sandbox to be had here, this refuses at once and says how to get one or to opt out: never runs without."""
+        on = self.sandboxed(sandbox)
+        if on:
+            drive.need_sandbox()
         try:
             self.sync(wait=15)
             self.materialise(self.dir / "state", clean=True)
@@ -1406,6 +1419,20 @@ class Node:
         self.setup_here()
         drive.refuse_root(self.harness, drive.trusted(drive.flags(Workspace(self.dir / "state"), self.harness)[1],
                                                       self.harness))
+        self.box = None
+        if on:
+            from .selfupdate import HERE
+            # The run's linked data (round.link) is often kept outside the clone, behind a link of the member's own:
+            # what it leads to is readable too, or every task would find its data missing.
+            try:
+                links = Workspace(self.dir / "state").cfg["round"]["link"]
+            except HamError:                    # the run's settings not fetched yet: nothing linked
+                links = []
+            data = [Path(os.path.realpath(self.proj / x)) for x in links
+                    if (self.proj / x).is_symlink() and (self.proj / x).exists()]
+            read = [Path(os.path.expanduser(str(r))).resolve() for r in read or ()]
+            self.box = {"read": [self.proj, HERE, *read, *data], "write": [self.var], "host": self.host}
+        return self.box
 
     def progress(self, tid, text, milestone=False) -> dict:
         """Tell the team where a task stands: the hub records it and posts it to the run's Discord channel."""
@@ -1883,10 +1910,11 @@ def login(hub, password, name, owner, roles=None, invite=None) -> dict:
 
 
 def join(proj, name, remote="origin", hub="", token="", push="", harness="", agent_cmd="", password="", owner="",
-         who=None, code=False) -> tuple[Node, dict]:
+         who=None, code=False, sandbox=True) -> tuple[Node, dict]:
     """Make this clone a node of the run served at `hub`. Git is how the node's code reaches the hub and the
     hub's state reaches the node; everything else goes over HTTP. The run's setup command runs here
-    (Node.register)."""
+    (Node.register). With `sandbox` False (`--no-sandbox`), node.json says so, and this clone's headless agents
+    run with no sandbox until it joins again without it."""
     proj = Path(proj).resolve()
     if rev(proj, "HEAD") is None and git(proj, "rev-parse", "--git-dir", check=False) == "":
         raise HamError(f"{proj} is not a git repository; clone the project first")
@@ -1909,6 +1937,7 @@ def join(proj, name, remote="origin", hub="", token="", push="", harness="", age
                                                "token": token, "harness": harness or "claude",
                                                **({"agent_cmd": agent_cmd} if agent_cmd else {}),
                                                **({"code": True} if code else {}),
+                                               **({} if sandbox else {"sandbox": False}),
                                                **({"uuid": who["uuid"], "owner": who["owner"]} if who else {})},
                                               indent=1))
     node = Node(proj)               # a clone that joined before keeps its sequence number and its leases
