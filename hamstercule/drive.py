@@ -858,7 +858,7 @@ def run_task(ws, task, logs=None, box=None, stop=None, h: Harness | None = None,
                   {"session": session, "timeout": f"{max(60, int(limit) - 60)}s"})
     log = new_log(Path(logs) if logs else ws.p("logs"), f"{task['id']}.{task['attempt']}")
     errs = log.with_suffix(".err")
-    t0, limited, denied, feed = time.time(), None, [], None
+    t0, limited, denied, feed, login = time.time(), None, [], None, None
     reader = stream.Stream(h.stream, activity, int(cfg.get("loop_repeats", 3) or 0),
                            int(cfg.get("loop_window", 5) or 5), root=ws.root) if streaming else None
     try:
@@ -923,6 +923,7 @@ def run_task(ws, task, logs=None, box=None, stop=None, h: Harness | None = None,
                 out, err = fo.read().decode(errors="replace"), fe.read().decode(errors="replace")
                 evs = events(out)               # read once: the checks below all look at the same report
                 limited = usage_limit(evs if evs else out, err, p.returncode)
+                login = None if limited else login_needed(out, err, p.returncode)
                 denied = list(dict.fromkeys(denials(evs) + soft_denials(err)))
                 # Antigravity exits 0 when its turn did not succeed too (cancelled, interrupted, a call refused
                 # headless): its result's status says how the turn ended.
@@ -943,8 +944,11 @@ def run_task(ws, task, logs=None, box=None, stop=None, h: Harness | None = None,
                 errs.unlink()
     if limited:
         note += f"; usage limit reached, {limited['say']}"
+    if login:
+        note += f"; not logged in: {login}"
     line = f"{task['id']} {note} ({time.time() - t0:.0f}s)"
-    return Done(line, limited, denied, loop=reader.loop if reader is not None else None, session=session)
+    return Done(line, limited, denied, loop=reader.loop if reader is not None else None, session=session,
+                login=(login, box is not None) if login else None)
 
 
 class Feed:
@@ -1043,9 +1047,9 @@ class Done(str):
     (`limited`: when to try again, and what to say), which calls it was refused for lack of permission
     (`denied`, as the program named them; empty when it names none), why it was stopped as stuck (`loop`), and
     its session's id (`session`) when its program said one."""
-    def __new__(cls, line, limited=None, denied=(), loop=None, session=None):
+    def __new__(cls, line, limited=None, denied=(), loop=None, session=None, login=None):
         s = super().__new__(cls, line)
-        s.limited = limited
+        s.limited, s.login = limited, login
         s.denied = list(denied)
         s.loop, s.session = loop, session
         return s
@@ -1053,6 +1057,22 @@ class Done(str):
 
 LIMIT = re.compile(r"usage limit|hit your (usage )?limit|out of (usage|credits)|quota (exceeded|exhausted)|"
                    r"RESOURCE_EXHAUSTED|rate[- ]limit(ed)? (reached|exceeded)|exceeded your current quota", re.I)
+
+
+LOGIN = re.compile(r"authentication required|please visit the url to log ?in|not logged in|please (run|use) "
+                   r"/?login|login required|not authenticated|please log ?in|invalid api key|no credentials found|"
+                   r"waiting for authentication", re.I)
+
+
+def login_needed(out, err, code) -> str | None:
+    """Did the agent program stop because it is not logged in where it ran (it asked for a login nobody is there
+    to give)? Only a failed run is asked, and only its stderr and the end of what it printed: the line it said."""
+    if code == 0:
+        return None
+    for line in [*(err or "").splitlines(), *(out[-2000:] if isinstance(out, str) else "").splitlines()]:
+        if LOGIN.search(line):
+            return stream.redact(line.strip())[:160]
+    return None
 
 
 def usage_limit(out, err, code, now=None) -> dict | None:

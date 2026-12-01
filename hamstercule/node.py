@@ -875,6 +875,17 @@ class Node:
                             f"{limited['say']}")
                         self.release(t["id"])
                         return
+                    login = getattr(ran, "login", None)
+                    if login:           # every task would end the same: stop, and say what is wrong
+                        said, boxed = login
+                        out(f"{t['id']} handed back: {self.harness.name} is not logged in where its agents run "
+                            f"({said}). This node takes no more tasks. "
+                            + ("In the sandbox it cannot reach a login kept in a desktop keyring: give it an API key "
+                               "in the environment, or run `ham agent` without --sandbox. " if boxed else "")
+                            + f"Log {self.harness.name} in, then start the node again.")
+                        self.release(t["id"])
+                        stop.set()
+                        return
                     denied = list(getattr(ran, "denied", None) or [])
                     res = self.submit(t["id"])      # a refusal's problems go to the end of the prompt file
                     if res.get("ok") or not res.get("problems") or attempt == 2 or denied:

@@ -199,6 +199,25 @@ class Programs(unittest.TestCase):
         self.assertEqual(released, ["T001.do"])
         self.assertIn("out of usage", " ".join(lines))
         self.assertGreaterEqual(asked[1], until - 0.1)          # nothing asked for until the account reset
+        # a program not logged in where its agents run (Antigravity in the sandbox, its login in a keyring): the
+        # task goes back once and the node stops, saying why, instead of taking every task to fail it
+        said = ("Authentication required. Please visit the URL to log in:\n  https://accounts.example/x\n"
+                "Waiting for authentication (timeout 60s)...\n")
+        why = drive.login_needed("", said, 1)
+        self.assertIn("Authentication required", why)
+        self.assertIsNone(drive.login_needed("", said, 0))
+        asked.clear(), released.clear(), lines.clear()
+        stop = threading.Event()
+        n.paused = 0
+        agent = lambda t: drive.Done("T001.do exit 1", login=(why, True))
+        t = threading.Thread(target=n.serve, kwargs={"parallel": 1, "agent": agent, "out": lines.append, "stop": stop},
+                             daemon=True)
+        t.start()
+        t.join(10)
+        self.assertFalse(t.is_alive())
+        self.assertEqual((released, len(asked)), (["T001.do"], 1))
+        self.assertIn("not logged in", " ".join(lines))
+        self.assertIn("without --sandbox", " ".join(lines))
 
     def test_a_program_installed_under_the_home_directory_can_start_in_the_sandbox(self):
         home = Path(tempfile.mkdtemp())
