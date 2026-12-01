@@ -2350,3 +2350,4 @@
 {"t": 1796160044, "event": "compute_job", "job": "J7a0858d7ead6", "by": "CrippledJevil-fe6bf337", "gpu": false, "heavy": false, "task": "T116.do"}
 {"t": 1796160067, "event": "agent_activity", "task": "T120.do", "node": "CrippledJevil-59c78958", "calls": 1, "recent": ["read_file"], "measure": {"v": 2, "run": "c2917faee5e6", "seq": 8, "program": "agy", "elapsed_ms": 483096, "ended": false, "status": "", "calls": 44, "child": 0, "failed": 0, "kinds": {"read": 19, "search": 8, "edit": 6, "run": 0, "other": 4, "unknown": 2, "mixed": 5}, "contains": {"read": 21, "search": 10, "edit": 9, "run": 3}, "first_edit_attempt_ms": null, "first_edit_ms": null, "before_edit": null}}
 {"t": 1796160074, "event": "compute_done", "job": "J7a0858d7ead6", "executor": "pve2-cpu", "exit": 1}
+{"t": 1796160080, "event": "compute_job", "job": "Jbbf3f7603d26", "by": "CrippledJevil-fe6bf337", "gpu": false, "heavy": false, "task": "T116.do"}
