@@ -428,3 +428,4 @@
 {"t": 1796138011, "event": "steered", "task": "T024", "node": "agy-laptop-d7271a4f", "target": "T023", "action": "split"}
 {"t": 1796138012, "event": "task_open", "task": "T025.do", "cap": "build"}
 {"t": 1796138012, "event": "leased", "task": "T025.do", "node": "codex-laptop-7104f128"}
+{"t": 1796138055, "event": "compute_job", "job": "Jd11072ffe78f", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": true, "task": "T020.do"}
