@@ -1,0 +1,31 @@
+{
+ "id": "K147",
+ "kind": "lesson",
+ "title": "Agents call ham through a shell variable, so match $H after an assignment-only segment",
+ "summary": "When classing shell segments by program, remember assignment-only segments (H=/path/bin/ham) and substitute $H/${H} before taking the program's basename.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T130.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796166900,
+ "status": "open",
+ "chars": 183,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T130.do",
+  "commit": "813016ae854916ea294db1f0dbdf175be8d03f45"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

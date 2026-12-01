@@ -1,0 +1,20 @@
+{
+ "id": "T132.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T132/report.md"
+ },
+ "ctx": {
+  "item": "T132",
+  "part": "do",
+  "kind": "do",
+  "title": "The census reads agy logs and reports contains counts and heartbeat coverage per program from events.jsonl",
+  "difficulty": "medium",
+  "loop": {
+   "n": 4,
+   "track": "read-census",
+   "stage": "build"
+  }
+ }
+}

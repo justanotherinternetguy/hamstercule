@@ -1,0 +1,20 @@
+{
+ "id": "T131.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T131/report.md"
+ },
+ "ctx": {
+  "item": "T131",
+  "part": "do",
+  "kind": "do",
+  "title": "The census checks module reads against each task's seed and code map, and counts read bytes at the task's base commit",
+  "difficulty": "medium",
+  "loop": {
+   "n": 4,
+   "track": "read-census",
+   "stage": "build"
+  }
+ }
+}
