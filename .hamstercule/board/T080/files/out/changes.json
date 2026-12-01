@@ -1,0 +1,3150 @@
+{
+ "label_changes": [
+  {
+   "program": "claude",
+   "log": "T001.do.1.json",
+   "ordinal": 3,
+   "name": "Bash",
+   "v1": "mixed",
+   "v1_rule": "shell.cat+shell.ls+shell.python3+shell.redirect+\u2026",
+   "v2": "unknown",
+   "v2_rule": "shell.control-flow",
+   "v2_kinds": [
+    "unknown"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: cat .hamstercule/board/T002.json; ls tests; python3 --version; (timeout 900 python3 tests/run\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T001.do.1.json",
+   "ordinal": 22,
+   "name": "Bash",
+   "v1": "run",
+   "v1_rule": "shell.uv",
+   "v2": "unknown",
+   "v2_rule": "shell.control-flow",
+   "v2_kinds": [
+    "unknown"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: uv python find 3.11 2>/dev/null || (uv python install 3.11 >/dev/null 2>&1 && uv python find \u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T001.do.1.json",
+   "ordinal": 23,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "read",
+   "v2_rule": "shell.python-inline-read",
+   "v2_kinds": [
+    "read"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: PYTHONDONTWRITEBYTECODE=1 python3 -B - <<'EOF' import argparse, re, glob, sys sys.path.insert\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T001.do.1.json",
+   "ordinal": 24,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.control-flow",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-read+shell.python3.11-m",
+   "v2_kinds": [
+    "read",
+    "run"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: P=/home/thinkies/.local/share/uv/python/cpython-3.11-linux-x86_64-gnu/bin/python3.11; $P --ve\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T001.do.1.json",
+   "ordinal": 25,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "read",
+   "v2_rule": "shell.python-inline-read",
+   "v2_kinds": [
+    "read"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: PYTHONDONTWRITEBYTECODE=1 python3 -B - <<'EOF' import argparse, re, glob, sys sys.path.insert\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T001.do.1.json",
+   "ordinal": 30,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "read",
+   "v2_rule": "shell.python-inline-read",
+   "v2_kinds": [
+    "read"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: PYTHONDONTWRITEBYTECODE=1 python3 -B - <<'EOF' import sys,re,glob,subprocess sys.path.insert(\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T001.do.1.json",
+   "ordinal": 32,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.rm+shell.mkdir+shell.cp+\u2026",
+   "v2_kinds": [
+    "edit",
+    "read",
+    "run"
+   ],
+   "v2_paths": [
+    "/tmp/t001_py311",
+    "/tmp/t001_py311/",
+    "/tmp/t001_py311/hamstercule/cli.py"
+   ],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: cd /tmp && rm -rf t001_py311 && mkdir t001_py311 && cp -r /home/thinkies/NewGit/hamstercule-a\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T001.do.1.json",
+   "ordinal": 33,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.grep+shell.python-inline-read",
+   "v2_kinds": [
+    "read",
+    "search"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: grep -ohE '\\[\\s*\"(problem|eval|round|budget|limits|models|team|board|runner|autonomy|scout|le\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T001.do.1.json",
+   "ordinal": 41,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "read",
+   "v2_rule": "shell.python-inline-read",
+   "v2_kinds": [
+    "read"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: PYTHONDONTWRITEBYTECODE=1 python3 -B - <<'EOF' import sys,re sys.path.insert(0,'.') from hams\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T001.do.1.json",
+   "ordinal": 43,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-read+shell.cat+shell.python-inline-run",
+   "v2_kinds": [
+    "read",
+    "run"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: date +%s; python3 -c \" import json,datetime for l in open('.hamstercule/events.jsonl'): e=jso\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T001.do.1.json",
+   "ordinal": 52,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.control-flow",
+   "v2": "mixed",
+   "v2_rule": "shell.git-show+shell.diff+shell.wc+\u2026",
+   "v2_kinds": [
+    "read",
+    "search"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: for f in .hamstercule/team.json .hamstercule/frozen.json .hamstercule/prompts/T001.do.md; do \u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T001.do.1.json",
+   "ordinal": 58,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "read",
+   "v2_rule": "shell.python-inline-read+shell.head",
+   "v2_kinds": [
+    "read"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 -c \" import json; d=json.load(open('.hamstercule/local/people.json')); print(type(d).\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T001.do.1.json",
+   "ordinal": 60,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.control-flow",
+   "v2": "mixed",
+   "v2_rule": "shell.rm+shell.git-show+shell.redirect+shell.git-log",
+   "v2_kinds": [
+    "edit",
+    "read"
+   ],
+   "v2_paths": [
+    ".hamstercule/local"
+   ],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: rm -rf .hamstercule/local && for f in .hamstercule/team.json .hamstercule/frozen.json .hamste\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T001.do.1.json",
+   "ordinal": 70,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.control-flow",
+   "v2": "search",
+   "v2_rule": "shell.ls+shell.grep",
+   "v2_kinds": [
+    "search"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: ls tests | tr '\\n' ' '; echo; for t in status task_list task_show task_next read_file task_su\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T001.do.1.json",
+   "ordinal": 84,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.git-show+shell.python-inline-run",
+   "v2_kinds": [
+    "read",
+    "run"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: git fetch -q ham 2>&1 | head -2; git show ham/ham/state:.hamstercule/messages/T002.jsonl | py\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T001.do.1.json",
+   "ordinal": 100,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "read",
+   "v2_rule": "shell.python-inline-read",
+   "v2_kinds": [
+    "read"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: env -u HAM_ROOT python3 -c \" import sys; sys.path.insert(0,'.') from hamstercule import plan \u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T001.do.1.json",
+   "ordinal": 104,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-read+shell.grep",
+   "v2_kinds": [
+    "read",
+    "search"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: PYTHONDONTWRITEBYTECODE=1 python3 -B - <<'EOF' import sys,re,glob sys.path.insert(0,'.') from\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T001.do.1.json",
+   "ordinal": 113,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.mkdir+shell.python3",
+   "v2_kinds": [
+    "edit",
+    "run"
+   ],
+   "v2_paths": [
+    "/tmp/t001_intake_draft.py",
+    "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T001.do/.hamstercule/board/T001"
+   ],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: cd /tmp && python3 - <<'EOF' p='/tmp/t001_intake_draft.py'; s=open(p).read() lib_add = ''' DO\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T002.do.1.json",
+   "ordinal": 26,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.git-diff+shell.python3",
+   "v2_kinds": [
+    "edit",
+    "read",
+    "run"
+   ],
+   "v2_paths": [
+    "tests/test_fix_e.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' from pathlib import Path p = Path(\"tests/test_fix_e.py\"); s = p.read_text()\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T002.do.1.json",
+   "ordinal": 37,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.python3",
+   "v2_kinds": [
+    "edit",
+    "run"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' from pathlib import Path def edit(path, old, new): p = Path(path); s = p.re\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T002.do.1.json",
+   "ordinal": 47,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.control-flow",
+   "v2": "search",
+   "v2_rule": "shell.grep",
+   "v2_kinds": [
+    "search"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: until grep -q \"^rc=\" /tmp/t002_local_full.log; do sleep 3; done; grep -n \"==== FAILED\\|tests \u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T002.do.1.json",
+   "ordinal": 49,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.grep+shell.python-inline-edit+shell.git-diff",
+   "v2_kinds": [
+    "edit",
+    "read",
+    "search"
+   ],
+   "v2_paths": [
+    "tests/run.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: grep -n \"subprocess.run(\\[sys.executable\" tests/run.py && python3 - <<'EOF' from pathlib impo\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T002.do.1.json",
+   "ordinal": 51,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.grep+shell.python-inline-edit+shell.python3-m",
+   "v2_kinds": [
+    "edit",
+    "run",
+    "search"
+   ],
+   "v2_paths": [
+    "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T002.do/tests/test_board.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T002.do && grep -n \"^import\" \u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T002.do.1.json",
+   "ordinal": 52,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.python3-m",
+   "v2_kinds": [
+    "edit",
+    "run"
+   ],
+   "v2_paths": [
+    "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T002.do/tests/test_board.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T002.do && python3 - <<'EOF' \u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T002.do.1.json",
+   "ordinal": 56,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.control-flow",
+   "v2": "search",
+   "v2_rule": "shell.grep",
+   "v2_kinds": [
+    "search"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: until grep -q \"^rc=\" /tmp/t002_local_full2.log; do sleep 3; done; grep -n \"==== FAILED\\|tests\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T008.do.1.json",
+   "ordinal": 7,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.too-long",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.grep+shell.python-inline-read",
+   "v2_kinds": [
+    "edit",
+    "read",
+    "search"
+   ],
+   "v2_paths": [
+    "plan.md"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p='plan.md'; s=open(p).read() R=[ (\"\"\"Status on 2026-11-30: milestone 1 has\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T010.do.1.json",
+   "ordinal": 3,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.sed",
+   "v2_kinds": [
+    "edit",
+    "read"
+   ],
+   "v2_paths": [
+    "hamstercule/render.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' import re p='hamstercule/render.py'; s=open(p).read() old=s[s.index('\"\\\\n\\\\\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T010.do.1.json",
+   "ordinal": 4,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.git-diff+shell.sed+\u2026",
+   "v2_kinds": [
+    "edit",
+    "read",
+    "search"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p='hamstercule/render.py'; s=open(p).read() s=s.replace('''\"\\\\n\\\\nNo run ha\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T010.do.1.json",
+   "ordinal": 5,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.sed+shell.grep",
+   "v2_kinds": [
+    "edit",
+    "read",
+    "search"
+   ],
+   "v2_paths": [
+    "hamstercule/render.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p='hamstercule/render.py'; s=open(p).read() s=s.replace('''\"\\\\n\\\\nNo run \" \u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T013.do.1.json",
+   "ordinal": 16,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.grep",
+   "v2_kinds": [
+    "edit",
+    "search"
+   ],
+   "v2_paths": [
+    "hamstercule/compute.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' from pathlib import Path p = Path(\"hamstercule/compute.py\") s = p.read_text\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T013.do.1.json",
+   "ordinal": 19,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.too-long",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.python-inline-read",
+   "v2_kinds": [
+    "edit",
+    "read"
+   ],
+   "v2_paths": [
+    "hamstercule/executor.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' from pathlib import Path p = Path(\"hamstercule/executor.py\") s = p.read_tex\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T013.do.1.json",
+   "ordinal": 23,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.git-diff",
+   "v2_kinds": [
+    "edit",
+    "read"
+   ],
+   "v2_paths": [
+    "hamstercule/executor.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' from pathlib import Path p = Path(\"hamstercule/executor.py\") s = p.read_tex\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T013.do.1.json",
+   "ordinal": 28,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.too-long",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.sed+shell.grep",
+   "v2_kinds": [
+    "edit",
+    "read",
+    "search"
+   ],
+   "v2_paths": [
+    "deploy/proxmox-cluster-setup.sh"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' from pathlib import Path p = Path(\"deploy/proxmox-cluster-setup.sh\") s = p.\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T013.do.1.json",
+   "ordinal": 31,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.git-diff",
+   "v2_kinds": [
+    "edit",
+    "read"
+   ],
+   "v2_paths": [
+    "tests/test_compute_cluster.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' from pathlib import Path p = Path(\"tests/test_compute_cluster.py\") s = p.re\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T013.do.1.json",
+   "ordinal": 37,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.grep",
+   "v2_kinds": [
+    "edit",
+    "search"
+   ],
+   "v2_paths": [
+    ".hamstercule/board/T013/files/e2e/podman-static.sh"
+   ],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' from pathlib import Path p = Path(\".hamstercule/board/T013/files/e2e/podman\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T013.do.1.json",
+   "ordinal": 50,
+   "name": "Bash",
+   "v1": "read",
+   "v1_rule": "shell.git-log+shell.git-show",
+   "v2": "unknown",
+   "v2_rule": "shell.control-flow",
+   "v2_kinds": [
+    "unknown"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: git log --oneline -1 && (git show --stat fa5d961e3fb9 2>&1 | head -20; git show fa5d961e3fb9 \u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T013.do.2.json",
+   "ordinal": 3,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-read+shell.grep",
+   "v2_kinds": [
+    "read",
+    "search"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' import re for f in [\"hamstercule/compute.py\",\"hamstercule/executor.py\"]: s=\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T013.do.2.json",
+   "ordinal": 4,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.grep+shell.git-status+\u2026",
+   "v2_kinds": [
+    "edit",
+    "read",
+    "search"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p=\"hamstercule/compute.py\"; s=open(p).read() a='''<<<<<<< HEAD st[\"executor\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T013.do.2.json",
+   "ordinal": 6,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.grep+shell.sed+\u2026",
+   "v2_kinds": [
+    "edit",
+    "read",
+    "search"
+   ],
+   "v2_paths": [
+    "hamstercule/executor.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p=\"hamstercule/executor.py\"; s=open(p).read() i=s.index(\"<<<<<<< HEAD\\n sel\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T013.do.2.json",
+   "ordinal": 11,
+   "name": "Bash",
+   "v1": "mixed",
+   "v1_rule": "shell.mkdir+shell.ham-compute-run+shell.redirect+shell.cat",
+   "v2": "unknown",
+   "v2_rule": "shell.control-flow",
+   "v2_kinds": [
+    "unknown"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: mkdir -p /tmp/t013 && (/home/thinkies/NewGit/hamstercule-agents/claude/bin/ham compute run --\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T013.do.2.json",
+   "ordinal": 13,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.control-flow",
+   "v2": "mixed",
+   "v2_rule": "shell.grep+shell.tail",
+   "v2_kinds": [
+    "read",
+    "search"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: until grep -qE \"tests in .*s on|^(OK|FAILED)|ended|exit [0-9]|passed$|Traceback|error\" /tmp/t\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T013.do.2.json",
+   "ordinal": 17,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.control-flow",
+   "v2": "mixed",
+   "v2_rule": "shell.grep+shell.tail",
+   "v2_kinds": [
+    "read",
+    "search"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: until grep -qE \"tests in|Traceback|ended|exit\" /tmp/t013/suite.log; do sleep 5; done; tail -4\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T013.do.2.json",
+   "ordinal": 19,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.control-flow",
+   "v2": "search",
+   "v2_rule": "shell.grep",
+   "v2_kinds": [
+    "search"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: until grep -qE \"tests in|Traceback\" /tmp/t013/suite.log && grep -qE \"[0-9]+/[0-9]+ passed|Tra\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T013.do.2.json",
+   "ordinal": 29,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.ham-notes",
+   "v2_kinds": [
+    "edit",
+    "read"
+   ],
+   "v2_paths": [
+    "report.md"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p=\"report.md\"; s=open(p).read() i=s.index(\"## How it was checked\"); j=s.ind\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T014.do.1.json",
+   "ordinal": 1,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.control-flow",
+   "v2": "other",
+   "v2_rule": "shell.ham-task+shell.echo",
+   "v2_kinds": [
+    "other"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: H=/home/thinkies/NewGit/hamstercule-agents/claude/bin/ham; for t in T010 T013 T004; do $H tas\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T014.do.1.json",
+   "ordinal": 10,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.mkdir+shell.python-inline-edit+shell.ham-notes",
+   "v2_kinds": [
+    "edit",
+    "read"
+   ],
+   "v2_paths": [
+    ".hamstercule/board/T014",
+    ".hamstercule/board/T014/decision.json"
+   ],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: mkdir -p .hamstercule/board/T014 && python3 - <<'EOF' import json text = \"\"\"Decision: answer.\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T016.do.1.json",
+   "ordinal": 5,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "edit",
+   "v2_rule": "shell.mkdir+shell.python-inline-edit",
+   "v2_kinds": [
+    "edit"
+   ],
+   "v2_paths": [
+    ".hamstercule/board/T016",
+    ".hamstercule/board/T016/decision.json"
+   ],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: mkdir -p .hamstercule/board/T016 && python3 - <<'EOF' import json text = \"\"\"Yes. T013 may edi\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T017.do.1.json",
+   "ordinal": 25,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.grep",
+   "v2_kinds": [
+    "edit",
+    "search"
+   ],
+   "v2_paths": [
+    "hamstercule/selfupdate.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' import re p='hamstercule/selfupdate.py' s=open(p).read() s=s.replace(''' se\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T017.do.1.json",
+   "ordinal": 68,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.control-flow",
+   "v2": "read",
+   "v2_rule": "shell.git-rev-parse+shell.git-cat-file",
+   "v2_kinds": [
+    "read"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: git fetch -q 2>&1 | tail -2; git branch -a 2>/dev/null | grep -i \"ham/main\" | head; for r in \u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T020.do.1.2.json",
+   "ordinal": 2,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.control-flow",
+   "v2": "read",
+   "v2_rule": "shell.cat",
+   "v2_kinds": [
+    "read"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: for f in board_frame.md board_do.md board_research.md _frame.md; do echo \"=== $f\"; cat hamste\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T020.do.1.2.json",
+   "ordinal": 16,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "edit",
+   "v2_rule": "shell.mkdir+shell.redirect+shell.python-inline-edit",
+   "v2_kinds": [
+    "edit"
+   ],
+   "v2_paths": [
+    ".hamstercule/board/T020/files",
+    ".hamstercule/board/T020/files/measure.py",
+    ".hamstercule/board/T020/files/task_body.txt"
+   ],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: mkdir -p .hamstercule/board/T020/files && cat > .hamstercule/board/T020/files/measure.py <<'E\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T020.do.1.2.json",
+   "ordinal": 18,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.sed-i+shell.python-inline-edit+shell.ham-compute-run",
+   "v2_kinds": [
+    "edit",
+    "run"
+   ],
+   "v2_paths": [
+    ".hamstercule/board/T020/files/measure.py"
+   ],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: sed -i 's/t = BoardTeam(tmp)/t = BoardTeam(tmp, names=(\"alice\", \"bob\", \"carol\"))/; s/ for _ i\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T020.do.1.2.json",
+   "ordinal": 20,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.ham-compute-run",
+   "v2_kinds": [
+    "edit",
+    "run"
+   ],
+   "v2_paths": [
+    ".hamstercule/board/T020/files/measure.py"
+   ],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p='.hamstercule/board/T020/files/measure.py' s=open(p).read() s=s.replace('\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T020.do.1.2.json",
+   "ordinal": 26,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.grep",
+   "v2_kinds": [
+    "edit",
+    "search"
+   ],
+   "v2_paths": [
+    "hamstercule/prompts/board_frame.md"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p='hamstercule/prompts/board_frame.md' s=open(p).read() s=s.replace(\"\"\"prin\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T020.do.1.2.json",
+   "ordinal": 28,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.sed+shell.cat",
+   "v2_kinds": [
+    "edit",
+    "read"
+   ],
+   "v2_paths": [
+    "hamstercule/prompts/board_frame.md"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p='hamstercule/prompts/board_frame.md' s=open(p).read() old=s[s.index(\"`{{h\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T020.do.1.2.json",
+   "ordinal": 30,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.sed",
+   "v2_kinds": [
+    "edit",
+    "read"
+   ],
+   "v2_paths": [
+    "hamstercule/render.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p='hamstercule/render.py' s=open(p).read() a=s.index('def compute_text(ws) \u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T020.do.1.2.json",
+   "ordinal": 32,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.grep",
+   "v2_kinds": [
+    "edit",
+    "search"
+   ],
+   "v2_paths": [
+    "hamstercule/render.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p='hamstercule/render.py' s=open(p).read() old=''' out = [heading, \"\", \"Eve\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T020.do.1.2.json",
+   "ordinal": 33,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.sed",
+   "v2_kinds": [
+    "edit",
+    "read"
+   ],
+   "v2_paths": [
+    "hamstercule/board.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p='hamstercule/board.py' s=open(p).read() old=''' v[\"compute\"] = render.com\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T020.do.1.2.json",
+   "ordinal": 46,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.sed",
+   "v2_kinds": [
+    "edit",
+    "read"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p='hamstercule/board.py' s=open(p).read() a=s.index(''' ran = \"Check your c\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T020.do.1.2.json",
+   "ordinal": 47,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.sed",
+   "v2_kinds": [
+    "edit",
+    "read"
+   ],
+   "v2_paths": [
+    "hamstercule/render.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p='hamstercule/render.py' s=open(p).read() a=s.index(' return (\"## Compute:\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T020.do.1.2.json",
+   "ordinal": 48,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.rm+shell.ham-compute-run",
+   "v2_kinds": [
+    "edit",
+    "run"
+   ],
+   "v2_paths": [
+    "tests/test_prompts.py",
+    "compute-out/J39589986abad"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p='tests/test_prompts.py' s=open(p).read() old=''' self.assertIn(\"`pve9-gpu\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T020.do.1.2.json",
+   "ordinal": 50,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.redirect+shell.python-inline-edit+shell.grep",
+   "v2_kinds": [
+    "edit",
+    "search"
+   ],
+   "v2_paths": [
+    "hamstercule/prompts/board_frame.md",
+    "hamstercule/prompts/board_do.md",
+    "hamstercule/prompts/board_research.md"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: cat > hamstercule/prompts/board_frame.md <<'EOF' # A Hamstercule task You do one task from a \u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T020.do.1.2.json",
+   "ordinal": 51,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.grep+shell.sed-i+shell.python-inline-edit+\u2026",
+   "v2_kinds": [
+    "edit",
+    "read",
+    "search"
+   ],
+   "v2_paths": [
+    "hamstercule/prompts/board_do.md"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: grep -n \"^def render\" -A30 hamstercule/messages.py | grep -n \"return\" ; sed -i 's/^handed in.\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T020.do.1.2.json",
+   "ordinal": 52,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.rm+shell.git-status+\u2026",
+   "v2_kinds": [
+    "edit",
+    "read",
+    "run"
+   ],
+   "v2_paths": [
+    "hamstercule/prompts/board_frame.md",
+    "compute-out/Jd11072ffe78f"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p='hamstercule/prompts/board_frame.md' s=open(p).read() assert \"{{thread}}{\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T020.do.1.2.json",
+   "ordinal": 54,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "edit",
+   "v2_rule": "shell.redirect+shell.python-inline-edit",
+   "v2_kinds": [
+    "edit"
+   ],
+   "v2_paths": [
+    "hamstercule/prompts/board_frame.md",
+    "hamstercule/prompts/board_do.md"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: cat > hamstercule/prompts/board_frame.md <<'EOF' # A Hamstercule task You do one task from a \u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T020.do.1.2.json",
+   "ordinal": 56,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.rm+shell.ham-compute-run",
+   "v2_kinds": [
+    "edit",
+    "run"
+   ],
+   "v2_paths": [
+    "compute-out/Jc5ef08c42273"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p='tests/test_prompts.py' s=open(p).read() old=''' self.assertEqual(len(tex\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T020.do.1.2.json",
+   "ordinal": 57,
+   "name": "Bash",
+   "v1": "read",
+   "v1_rule": "shell.git-cat-file+shell.git-show",
+   "v2": "unknown",
+   "v2_rule": "shell.control-flow",
+   "v2_kinds": [
+    "unknown"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: (git cat-file -e b1d05ca847ba 2>/dev/null || git fetch -q origin 2>&1 | tail -2); git show b1\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T020.do.1.2.json",
+   "ordinal": 71,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.redirect+shell.python-inline-edit+shell.grep",
+   "v2_kinds": [
+    "edit",
+    "search"
+   ],
+   "v2_paths": [
+    "hamstercule/prompts/board_do.md",
+    "hamstercule/prompts/board_frame.md"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: cat > hamstercule/prompts/board_do.md <<'EOF' ## What to do Ship the change the task describe\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T020.do.1.2.json",
+   "ordinal": 74,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.git-diff+shell.redirect+shell.cp+shell.python-inline-edit+\u2026",
+   "v2_kinds": [
+    "edit",
+    "read",
+    "run"
+   ],
+   "v2_paths": [
+    "/tmp/t020-main.patch",
+    "$F/main.patch",
+    ".hamstercule/board/T020/files/measure.py",
+    "compute-out"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: F=.hamstercule/board/T020/files && git diff 845da66 b1d05ca847ba > /tmp/t020-main.patch && cp\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T020.do.1.2.json",
+   "ordinal": 75,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.mkdir+shell.mv+shell.rm+\u2026",
+   "v2_kinds": [
+    "edit",
+    "read"
+   ],
+   "v2_paths": [
+    ".hamstercule/board/T020/files/after",
+    "compute-out/Jce66a99d3147/after/*",
+    ".hamstercule/board/T020/files/after/",
+    "compute-out/Jce66a99d3147"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: git checkout -- compute-out/Jf63de1400ddb/probe.log && mkdir -p .hamstercule/board/T020/files\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T020.do.1.2.json",
+   "ordinal": 77,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.sed+shell.rm+\u2026",
+   "v2_kinds": [
+    "edit",
+    "read",
+    "run"
+   ],
+   "v2_paths": [
+    ".hamstercule/board/T020/files/measure.py",
+    "$F/after"
+   ],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: F=.hamstercule/board/T020/files && python3 - <<'EOF' p='.hamstercule/board/T020/files/measure\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T020.do.1.json",
+   "ordinal": 1,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.control-flow",
+   "v2": "mixed",
+   "v2_rule": "shell.cat+shell.grep",
+   "v2_kinds": [
+    "read",
+    "search"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: for f in board_frame board_do board_research _frame; do echo \"=== $f\"; cat hamstercule/prompt\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T020.do.1.json",
+   "ordinal": 4,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.control-flow",
+   "v2": "read",
+   "v2_rule": "shell.sed+shell.cat",
+   "v2_kinds": [
+    "read"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: sed -n 1190,1220p hamstercule/board.py; sed -n 140,200p hamstercule/render.py; sed -n 770,800\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T020.do.1.json",
+   "ordinal": 22,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.grep",
+   "v2_kinds": [
+    "edit",
+    "search"
+   ],
+   "v2_paths": [
+    "hamstercule/render.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' from pathlib import Path p = Path(\"hamstercule/render.py\") s = p.read_text(\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T020.do.1.json",
+   "ordinal": 23,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.grep",
+   "v2_kinds": [
+    "edit",
+    "search"
+   ],
+   "v2_paths": [
+    "hamstercule/render.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' from pathlib import Path p = Path(\"hamstercule/render.py\"); s = p.read_text\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T020.do.1.json",
+   "ordinal": 35,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.ls+shell.python-inline-run+shell.head+\u2026",
+   "v2_kinds": [
+    "read",
+    "run",
+    "search"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: ls .hamstercule/board/ | grep T020; python3 -c \"print('x')\" >/dev/null; head -c 400 .hamsterc\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T030.do.1.json",
+   "ordinal": 7,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.unrecognised:ssh",
+   "v2": "read",
+   "v2_rule": "shell.ssh",
+   "v2_kinds": [
+    "read"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: ssh -o ConnectTimeout=10 -o BatchMode=yes thinkies@pve1-cpu 'cd ~/hamstercule && git status -\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T030.do.1.json",
+   "ordinal": 11,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "edit",
+   "v2_rule": "shell.mkdir+shell.python-inline-edit",
+   "v2_kinds": [
+    "edit"
+   ],
+   "v2_paths": [
+    ".hamstercule/board/T030",
+    ".hamstercule/board/T030/decision.json"
+   ],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: mkdir -p .hamstercule/board/T030 && python3 - <<'EOF' import json text = \"\"\"Decision: nothing\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T032.do.1.json",
+   "ordinal": 4,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.control-flow",
+   "v2": "mixed",
+   "v2_rule": "shell.ls+shell.cat",
+   "v2_kinds": [
+    "read",
+    "search"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: ls .hamstercule/messages | grep -E \"T029|T030|T031|T032\"; for f in T029 T030 T031; do echo \"=\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T032.do.1.json",
+   "ordinal": 6,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.control-flow",
+   "v2": "read",
+   "v2_rule": "shell.git-show",
+   "v2_kinds": [
+    "read"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: for t in 1796138955 1796139042 1796139108 1796139149 1796139216 1796139287; do date -u -d @$t\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T032.do.1.json",
+   "ordinal": 20,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.git-log+shell.redirect+shell.python-inline-edit+\u2026",
+   "v2_kinds": [
+    "edit",
+    "read"
+   ],
+   "v2_paths": [
+    "/tmp/t032log"
+   ],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: f=.hamstercule/board/T032/files/evidence.txt && TZ=UTC git log --format='%h %cd %s' --date=fo\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T032.do.1.json",
+   "ordinal": 26,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.git-status",
+   "v2_kinds": [
+    "edit",
+    "read"
+   ],
+   "v2_paths": [
+    ".hamstercule/board/T032/report.md"
+   ],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p='.hamstercule/board/T032/report.md' s=open(p).read() old=\"Most likely the\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T033.do.1.json",
+   "ordinal": 1,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.control-flow",
+   "v2": "read",
+   "v2_rule": "shell.ham-read",
+   "v2_kinds": [
+    "read"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: H=/home/thinkies/NewGit/hamstercule-agents/claude/bin/ham; for k in K016 K015 K005 K006 K007 \u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T033.do.1.json",
+   "ordinal": 13,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.ham-notes",
+   "v2_kinds": [
+    "edit",
+    "read"
+   ],
+   "v2_paths": [
+    ".hamstercule/board/T033/plan.json"
+   ],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' import json;p='.hamstercule/board/T033/plan.json';d=json.load(open(p)) d[\"c\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T036.do.1.json",
+   "ordinal": 4,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.control-flow",
+   "v2": "read",
+   "v2_rule": "shell.cat",
+   "v2_kinds": [
+    "read"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T036.do/hamstercule/prompts &\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T036.do.1.json",
+   "ordinal": 13,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.grep",
+   "v2_kinds": [
+    "edit",
+    "search"
+   ],
+   "v2_paths": [
+    "hamstercule/loop.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' from pathlib import Path p = Path(\"hamstercule/loop.py\") s = p.read_text() \u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T036.do.1.json",
+   "ordinal": 21,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.too-long",
+   "v2": "edit",
+   "v2_rule": "shell.redirect",
+   "v2_kinds": [
+    "edit"
+   ],
+   "v2_paths": [
+    "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T036.do/hamstercule/prompts/loop_brainstorm.md",
+    "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T036.do/hamstercule/prompts/loop_research.md",
+    "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T036.do/hamstercule/prompts/loop_blueprint.md",
+    "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T036.do/hamstercule/prompts/loop_test.md"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T036.do/hamstercule/prompts &\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T036.do.1.json",
+   "ordinal": 23,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.grep",
+   "v2_kinds": [
+    "edit",
+    "search"
+   ],
+   "v2_paths": [
+    "tests/test_board_more.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' from pathlib import Path p = Path(\"tests/test_board_more.py\") s = p.read_te\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T036.do.1.json",
+   "ordinal": 28,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.cat",
+   "v2_kinds": [
+    "edit",
+    "read"
+   ],
+   "v2_paths": [
+    ".hamstercule/board/T036/files/render_stages.py"
+   ],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' from pathlib import Path p = Path(\".hamstercule/board/T036/files/render_sta\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T036.do.1.json",
+   "ordinal": 31,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.control-flow",
+   "v2": "mixed",
+   "v2_rule": "shell.sed+shell.grep",
+   "v2_kinds": [
+    "read",
+    "search"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T036.do/compute-out/Jd694f44c\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T037.do.1.json",
+   "ordinal": 24,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.sed",
+   "v2_kinds": [
+    "edit",
+    "read"
+   ],
+   "v2_paths": [
+    "hamstercule/board.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' import re p='hamstercule/board.py' s=open(p).read() a=s.index('PLAN_ROLES =\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T037.do.1.json",
+   "ordinal": 25,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.grep",
+   "v2_kinds": [
+    "edit",
+    "search"
+   ],
+   "v2_paths": [
+    "hamstercule/board.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p='hamstercule/board.py' s=open(p).read() s=s.replace(''' **({\"last\": True}\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T037.do.1.json",
+   "ordinal": 26,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "edit",
+   "v2_rule": "shell.python-inline-edit",
+   "v2_kinds": [
+    "edit"
+   ],
+   "v2_paths": [
+    "hamstercule/board.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p='hamstercule/board.py' s=open(p).read() old='''def text(ws, st) -> str: i\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T037.do.1.json",
+   "ordinal": 27,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.grep",
+   "v2_kinds": [
+    "edit",
+    "search"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p='hamstercule/board.py' s=open(p).read() old=''' mine = (getattr(t, \"ctx\",\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T037.do.1.json",
+   "ordinal": 30,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "edit",
+   "v2_rule": "shell.python-inline-edit",
+   "v2_kinds": [
+    "edit"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p='hamstercule/board.py' s=open(p).read() old=''' lc = ws.cfg[\"loop\"] v.upd\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T037.do.1.json",
+   "ordinal": 31,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.sed+shell.grep",
+   "v2_kinds": [
+    "edit",
+    "read",
+    "search"
+   ],
+   "v2_paths": [
+    "hamstercule/hub.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p='hamstercule/hub.py' s=open(p).read() old=''' if not errors and task.ctx.\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T037.do.1.json",
+   "ordinal": 33,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.git-rm+shell.git-status",
+   "v2_kinds": [
+    "edit",
+    "read"
+   ],
+   "v2_paths": [
+    "hamstercule/discord.py",
+    "hamstercule/plan.py",
+    "hamstercule/prompts/plan_architect.md",
+    "hamstercule/prompts/plan_final.md"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p='hamstercule/discord.py' s=open(p).read() old='''\"plan_ready\": 0x1ABC9C, \u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T037.do.1.json",
+   "ordinal": 34,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.grep",
+   "v2_kinds": [
+    "edit",
+    "search"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: git reset -q && python3 - <<'EOF' p='hamstercule/httpd.py' s=open(p).read() old=''' \"plan\": p\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T037.do.1.json",
+   "ordinal": 35,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.grep",
+   "v2_kinds": [
+    "edit",
+    "search"
+   ],
+   "v2_paths": [
+    "hamstercule/adopt.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p='hamstercule/adopt.py' s=open(p).read() a=s.index('def plan_first(root, p\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T037.do.1.json",
+   "ordinal": 36,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.sed",
+   "v2_kinds": [
+    "edit",
+    "read"
+   ],
+   "v2_paths": [
+    "hamstercule/adopt.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p='hamstercule/adopt.py' s=open(p).read() s=s.replace(\"\"\"library. R&D loop \u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T037.do.1.json",
+   "ordinal": 45,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "edit",
+   "v2_rule": "shell.python-inline-edit",
+   "v2_kinds": [
+    "edit"
+   ],
+   "v2_paths": [
+    "tests/fake_agent.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p='tests/fake_agent.py' s=open(p).read() old=''' Path(out[\"report\"]).parent\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T037.do.1.json",
+   "ordinal": 46,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "edit",
+   "v2_rule": "shell.python-inline-edit",
+   "v2_kinds": [
+    "edit"
+   ],
+   "v2_paths": [
+    "hamstercule/board.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p='hamstercule/board.py' s=open(p).read() old=''' if (st.get(\"loop\") or {})\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T037.do.1.json",
+   "ordinal": 49,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.sed",
+   "v2_kinds": [
+    "edit",
+    "read"
+   ],
+   "v2_paths": [
+    "hamstercule/cli.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p='hamstercule/cli.py' s=open(p).read() old=''' with ws.lock(): st, items =\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T037.do.1.json",
+   "ordinal": 50,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.grep",
+   "v2_kinds": [
+    "edit",
+    "search"
+   ],
+   "v2_paths": [
+    "hamstercule/cli.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p='hamstercule/cli.py' s=open(p).read() old=s[s.index('def cmd_launch(args)\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T037.do.1.json",
+   "ordinal": 52,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.grep",
+   "v2_kinds": [
+    "edit",
+    "search"
+   ],
+   "v2_paths": [
+    "hamstercule/cli.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p='hamstercule/cli.py' s=open(p).read() anchor='def cmd_doctor(args):' new=\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T037.do.1.json",
+   "ordinal": 53,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.sed",
+   "v2_kinds": [
+    "edit",
+    "read"
+   ],
+   "v2_paths": [
+    "hamstercule/cli.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p='hamstercule/cli.py' s=open(p).read() old=''' if args.action != \"status\":\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T037.do.1.json",
+   "ordinal": 54,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.grep",
+   "v2_kinds": [
+    "edit",
+    "search"
+   ],
+   "v2_paths": [
+    "hamstercule/board.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p='hamstercule/board.py' s=open(p).read() old=''' if intake_due(ws, st): ne\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T037.do.1.json",
+   "ordinal": 55,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.grep",
+   "v2_kinds": [
+    "edit",
+    "search"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p='tests/test_board.py' s=open(p).read() a=s.index(' def test_a_run_from_a_\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T037.do.1.json",
+   "ordinal": 56,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.python-inline-read+shell.grep",
+   "v2_kinds": [
+    "edit",
+    "read",
+    "search"
+   ],
+   "v2_paths": [
+    "hamstercule/templates/config.toml"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p='hamstercule/templates/config.toml' s=open(p).read() old=''' # project's \u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T037.do.1.json",
+   "ordinal": 57,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.sed-i+shell.sed+shell.python-inline-read+\u2026",
+   "v2_kinds": [
+    "edit",
+    "read",
+    "search"
+   ],
+   "v2_paths": [
+    "hamstercule/board.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: sed -i '816s/after = \\[made\\[a\\] in x.get/after = [made[a] for a in x.get/' hamstercule/board\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T038.do.1.json",
+   "ordinal": 10,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.grep",
+   "v2_kinds": [
+    "edit",
+    "search"
+   ],
+   "v2_paths": [
+    "INFO.md"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' from pathlib import Path p = Path(\"INFO.md\"); s = p.read_text() start = s.i\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T038.do.1.json",
+   "ordinal": 11,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.grep+shell.sed",
+   "v2_kinds": [
+    "edit",
+    "read",
+    "search"
+   ],
+   "v2_paths": [
+    "INFO.md"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' from pathlib import Path p = Path(\"INFO.md\"); s = p.read_text() old = \"in t\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T038.do.1.json",
+   "ordinal": 12,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.grep",
+   "v2_kinds": [
+    "edit",
+    "search"
+   ],
+   "v2_paths": [
+    "README.md"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' from pathlib import Path p = Path(\"README.md\"); s = p.read_text() old = \"\"\"\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T041.do.1.json",
+   "ordinal": 2,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.grep",
+   "v2_kinds": [
+    "edit",
+    "search"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p='hamstercule/selfupdate.py' s=open(p).read() old=''' if out: return f\"{d}\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T045.do.1.json",
+   "ordinal": 11,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.ls+shell.python-inline-read+shell.grep",
+   "v2_kinds": [
+    "read",
+    "search"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: ls .hamstercule/board | head; python3 -c \" import json;s=json.load(open('.hamstercule/board/s\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T045.do.1.json",
+   "ordinal": 13,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "read",
+   "v2_rule": "shell.python-inline-read",
+   "v2_kinds": [
+    "read"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 -c \" import json;print(json.load(open('.hamstercule/board/T040.json')).keys())\"; pyth\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T045.do.1.json",
+   "ordinal": 14,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.grep",
+   "v2_kinds": [
+    "edit",
+    "search"
+   ],
+   "v2_paths": [
+    "hamstercule/board.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' import re p='hamstercule/board.py'; s=open(p).read() old=''' \"attempt\": ite\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T045.do.1.json",
+   "ordinal": 15,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.git-diff",
+   "v2_kinds": [
+    "edit",
+    "read"
+   ],
+   "v2_paths": [
+    "hamstercule/httpd.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' p='hamstercule/httpd.py'; s=open(p).read() old='''LOOPBACK = (\"127.0.0.1\", \u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T046.do.1.json",
+   "ordinal": 25,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "edit",
+   "v2_rule": "shell.python-inline-edit",
+   "v2_kinds": [
+    "edit"
+   ],
+   "v2_paths": [
+    "hamstercule/httpd.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' from pathlib import Path p = Path(\"hamstercule/httpd.py\") t = p.read_text()\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T046.do.1.json",
+   "ordinal": 26,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.grep",
+   "v2_kinds": [
+    "edit",
+    "search"
+   ],
+   "v2_paths": [
+    "hamstercule/httpd.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' from pathlib import Path p = Path(\"hamstercule/httpd.py\") t = p.read_text()\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T046.do.1.json",
+   "ordinal": 27,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.grep",
+   "v2_kinds": [
+    "edit",
+    "search"
+   ],
+   "v2_paths": [
+    "hamstercule/httpd.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' from pathlib import Path p = Path(\"hamstercule/httpd.py\") t = p.read_text()\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T046.do.1.json",
+   "ordinal": 28,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.grep+shell.python-inline-edit",
+   "v2_kinds": [
+    "edit",
+    "search"
+   ],
+   "v2_paths": [
+    "hamstercule/httpd.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: grep -rn \"waiting for a task\\|class=busy\\|class=idle\\|min ago\\|working</span>\" tests/ | head;\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T046.do.1.json",
+   "ordinal": 30,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.git-diff",
+   "v2_kinds": [
+    "edit",
+    "read"
+   ],
+   "v2_paths": [
+    "hamstercule/httpd.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' from pathlib import Path p = Path(\"hamstercule/httpd.py\") t = p.read_text()\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T046.do.1.json",
+   "ordinal": 40,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.ham-compute-run",
+   "v2_kinds": [
+    "edit",
+    "run"
+   ],
+   "v2_paths": [
+    ".hamstercule/board/T046/files/shots.sh"
+   ],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' from pathlib import Path p = Path(\".hamstercule/board/T046/files/shots.sh\")\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T046.do.1.json",
+   "ordinal": 46,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.grep",
+   "v2_kinds": [
+    "edit",
+    "search"
+   ],
+   "v2_paths": [
+    "hamstercule/httpd.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' from pathlib import Path p = Path(\"hamstercule/httpd.py\") t = p.read_text()\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T048.do.1.json",
+   "ordinal": 9,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.unrecognised:ssh",
+   "v2": "search",
+   "v2_rule": "shell.ssh",
+   "v2_kinds": [
+    "search"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: timeout 20 ssh -o BatchMode=yes -o ConnectTimeout=8 pve1-cpu 'cd ~/ham-hub/hamstercule/.hamst\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T048.do.1.json",
+   "ordinal": 10,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.unrecognised:ssh",
+   "v2": "mixed",
+   "v2_rule": "shell.ssh",
+   "v2_kinds": [
+    "read",
+    "search"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: timeout 20 ssh -o BatchMode=yes -o ConnectTimeout=8 pve1-cpu 'cd ~/ham-hub/hamstercule/.hamst\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T048.do.1.json",
+   "ordinal": 23,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.too-long",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.grep",
+   "v2_kinds": [
+    "edit",
+    "search"
+   ],
+   "v2_paths": [
+    "hamstercule/hub.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' from pathlib import Path p = Path(\"hamstercule/hub.py\"); s = p.read_text() \u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T048.do.1.json",
+   "ordinal": 24,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.sed",
+   "v2_kinds": [
+    "edit",
+    "read"
+   ],
+   "v2_paths": [
+    "hamstercule/hub.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' from pathlib import Path p = Path(\"hamstercule/hub.py\"); s = p.read_text() \u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T048.do.1.json",
+   "ordinal": 26,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.git-diff",
+   "v2_kinds": [
+    "edit",
+    "read"
+   ],
+   "v2_paths": [
+    "hamstercule/node.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' from pathlib import Path p = Path(\"hamstercule/node.py\"); s = p.read_text()\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T048.do.1.json",
+   "ordinal": 28,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.git-diff+shell.grep",
+   "v2_kinds": [
+    "edit",
+    "read",
+    "search"
+   ],
+   "v2_paths": [
+    "hamstercule/node.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' from pathlib import Path p = Path(\"hamstercule/node.py\"); s = p.read_text()\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T048.do.1.json",
+   "ordinal": 29,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.sed",
+   "v2_kinds": [
+    "edit",
+    "read"
+   ],
+   "v2_paths": [
+    "hamstercule/cli.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' from pathlib import Path p = Path(\"hamstercule/cli.py\"); s = p.read_text() \u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T048.do.1.json",
+   "ordinal": 32,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.git-diff",
+   "v2_kinds": [
+    "edit",
+    "read"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' from pathlib import Path p = Path(\"tests/test_stream.py\"); s = p.read_text(\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T048.do.1.json",
+   "ordinal": 37,
+   "name": "Bash",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.grep",
+   "v2_kinds": [
+    "edit",
+    "search"
+   ],
+   "v2_paths": [
+    "tests/test_agents.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: python3 - <<'EOF' from pathlib import Path p = Path(\"tests/test_agents.py\"); s = p.read_text(\u2026"
+  },
+  {
+   "program": "codex",
+   "log": "T004.do.1.2.json",
+   "ordinal": 3,
+   "name": "command_execution",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "edit",
+   "v2_rule": "shell.python-inline-edit",
+   "v2_kinds": [
+    "edit"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "shell: /bedrock/cross/bin/zsh -lc \"python3 - <<'PY' from pathlib import Path p=Path('hamstercule/co\u2026"
+  },
+  {
+   "program": "codex",
+   "log": "T004.do.1.2.json",
+   "ordinal": 4,
+   "name": "command_execution",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.ham-compute-run",
+   "v2_kinds": [
+    "edit",
+    "run"
+   ],
+   "v2_paths": [
+    "tests/test_compute_cluster.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "shell: /bedrock/cross/bin/zsh -lc \"python3 - <<'PY' from pathlib import Path p=Path('tests/test_com\u2026"
+  },
+  {
+   "program": "codex",
+   "log": "T004.do.1.2.json",
+   "ordinal": 8,
+   "name": "command_execution",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.ham-compute-run",
+   "v2_kinds": [
+    "edit",
+    "run"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "shell: /bedrock/cross/bin/zsh -lc \"python3 - <<'PY' from pathlib import Path p=Path('tests/test_com\u2026"
+  },
+  {
+   "program": "codex",
+   "log": "T004.do.2.json",
+   "ordinal": 4,
+   "name": "command_execution",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "mixed",
+   "v2_rule": "shell.python-inline-edit+shell.ham-compute-run",
+   "v2_kinds": [
+    "edit",
+    "run"
+   ],
+   "v2_paths": [
+    "tests/test_compute_cluster.py"
+   ],
+   "v2_pe": true,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "shell: /bedrock/cross/bin/zsh -lc \"python3 - <<'PY' from pathlib import Path p=Path('tests/test_com\u2026"
+  },
+  {
+   "program": "codex",
+   "log": "T004.do.2.json",
+   "ordinal": 8,
+   "name": "command_execution",
+   "v1": "unknown",
+   "v1_rule": "shell.inline-script",
+   "v2": "edit",
+   "v2_rule": "shell.python-inline-edit",
+   "v2_kinds": [
+    "edit"
+   ],
+   "v2_paths": [
+    ".hamstercule/board/T004/report.md"
+   ],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "shell: /bedrock/cross/bin/zsh -lc \"python3 - <<'PY' from pathlib import Path p=Path('.hamstercule/b\u2026"
+  },
+  {
+   "program": "agy",
+   "log": "T024.do.1.json",
+   "ordinal": 18,
+   "name": "run_command",
+   "v1": "unknown",
+   "v1_rule": "shell.control-flow",
+   "v2": "other",
+   "v2_rule": "shell.echo+shell.ham-task",
+   "v2_kinds": [
+    "other"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T024.do && for t in T017 \u2026"
+  },
+  {
+   "program": "agy",
+   "log": "T024.do.1.json",
+   "ordinal": 31,
+   "name": "run_command",
+   "v1": "unknown",
+   "v1_rule": "shell.control-flow",
+   "v2": "search",
+   "v2_rule": "shell.grep",
+   "v2_kinds": [
+    "search"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T024.do && grep -n \"MAX_T\u2026"
+  },
+  {
+   "program": "agy",
+   "log": "T042.do.1.json",
+   "ordinal": 22,
+   "name": "run_command",
+   "v1": "unknown",
+   "v1_rule": "shell.control-flow",
+   "v2": "mixed",
+   "v2_rule": "shell.cat+shell.ls",
+   "v2_kinds": [
+    "read",
+    "search"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T042.do && for f in T001 \u2026"
+  }
+ ],
+ "project_edit_changes_same_label": [
+  {
+   "program": "claude",
+   "log": "T013.do.2.json",
+   "ordinal": 28,
+   "name": "Bash",
+   "v1": "mixed",
+   "v1_rule": "shell.cp+shell.git-mv+shell.mv+\u2026",
+   "v2": "mixed",
+   "v2_rule": "shell.cp+shell.git-mv+shell.mv+\u2026",
+   "v2_kinds": [
+    "edit",
+    "search"
+   ],
+   "v2_paths": [
+    "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T013.do/.hamstercule/board/T013/files/e2e-pve1-gpu.log",
+    "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T013.do/.hamstercule/board/T013/files/suite.log",
+    "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T013.do/.hamstercule/board/T013/report.2.md",
+    "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T013.do/.hamstercule/board/T013/report.md"
+   ],
+   "v2_pe": false,
+   "v1_pe": true,
+   "v1_rooted_pe": true,
+   "timed": true,
+   "line": "Bash: cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T013.do/.hamstercule/board/T0\u2026"
+  }
+ ],
+ "unexpected": [
+  {
+   "program": "claude",
+   "log": "T001.do.1.json",
+   "ordinal": 3,
+   "name": "Bash",
+   "v1": "mixed",
+   "v1_rule": "shell.cat+shell.ls+shell.python3+shell.redirect+\u2026",
+   "v2": "unknown",
+   "v2_rule": "shell.control-flow",
+   "v2_kinds": [
+    "unknown"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: cat .hamstercule/board/T002.json; ls tests; python3 --version; (timeout 900 python3 tests/run\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T001.do.1.json",
+   "ordinal": 22,
+   "name": "Bash",
+   "v1": "run",
+   "v1_rule": "shell.uv",
+   "v2": "unknown",
+   "v2_rule": "shell.control-flow",
+   "v2_kinds": [
+    "unknown"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: uv python find 3.11 2>/dev/null || (uv python install 3.11 >/dev/null 2>&1 && uv python find \u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T013.do.1.json",
+   "ordinal": 50,
+   "name": "Bash",
+   "v1": "read",
+   "v1_rule": "shell.git-log+shell.git-show",
+   "v2": "unknown",
+   "v2_rule": "shell.control-flow",
+   "v2_kinds": [
+    "unknown"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: git log --oneline -1 && (git show --stat fa5d961e3fb9 2>&1 | head -20; git show fa5d961e3fb9 \u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T013.do.2.json",
+   "ordinal": 11,
+   "name": "Bash",
+   "v1": "mixed",
+   "v1_rule": "shell.mkdir+shell.ham-compute-run+shell.redirect+shell.cat",
+   "v2": "unknown",
+   "v2_rule": "shell.control-flow",
+   "v2_kinds": [
+    "unknown"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: mkdir -p /tmp/t013 && (/home/thinkies/NewGit/hamstercule-agents/claude/bin/ham compute run --\u2026"
+  },
+  {
+   "program": "claude",
+   "log": "T020.do.1.2.json",
+   "ordinal": 57,
+   "name": "Bash",
+   "v1": "read",
+   "v1_rule": "shell.git-cat-file+shell.git-show",
+   "v2": "unknown",
+   "v2_rule": "shell.control-flow",
+   "v2_kinds": [
+    "unknown"
+   ],
+   "v2_paths": [],
+   "v2_pe": false,
+   "v1_pe": false,
+   "v1_rooted_pe": false,
+   "timed": true,
+   "line": "Bash: (git cat-file -e b1d05ca847ba 2>/dev/null || git fetch -q origin 2>&1 | tail -2); git show b1\u2026"
+  }
+ ]
+}

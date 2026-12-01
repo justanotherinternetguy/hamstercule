@@ -1,0 +1,29 @@
+{
+ "id": "K081",
+ "kind": "lesson",
+ "title": "Count null first edits only over runs that changed project files",
+ "summary": "When a target counts runs with no first edit, first remove the runs that never edited the project (answers, plans, reports under .hamstercule/).",
+ "tags": [],
+ "links": [
+  "T080.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796151249,
+ "status": "open",
+ "chars": 275,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T080.do",
+  "commit": "fcfe193aaf829a6d11a0739ad72ca96007f2351f"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

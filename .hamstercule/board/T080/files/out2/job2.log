@@ -1,0 +1,23 @@
+== host pve2-cpu  python Python 3.12.3
+== sha256
+7a9b619d32b7871a201dac656c61f45582a6b3777585ea18ae8680cad8005f22  .hamstercule/board/T080/files/out2/v1-1.jsonl
+eec0959485a49441f7a9f84ace72f8f20a801d2886608ff3eb8d0be5506f93e6  .hamstercule/board/T080/files/out2/v1-2.jsonl
+ae692d3f98cfb4368c5017dd22a0277d6598ee7a2c87f1b83acbc72f39343d2f  .hamstercule/board/T080/files/out2/v2-1.jsonl
+a3ac6aa4831c3fed1981c5c5d5a223449f628eebdac1c1486db664e856ad9238  .hamstercule/board/T080/files/out2/v2-2.jsonl
+6a71d7539854b24ccf2620328a4b2ec42f4f672637538b1eac8a14782a9d08d3  .hamstercule/board/T080/files/out2/v2-seed0.jsonl
+b1b50ee5284c19a84be5505067d33d2cf0550821e343fdbc643a3aaf91b9f11c  .hamstercule/board/T080/files/out/replay-v2.jsonl
+== differing keys
+  v2-1.jsonl vs v2-2.jsonl: 61 lines; keys differing (lines): {'run': 61}; identical once 'run' is removed: True
+  v1-1.jsonl vs v1-2.jsonl: 61 lines; keys differing (lines): {'run': 61}; identical once 'run' is removed: True
+  replay-v2.jsonl vs v2-1.jsonl: 61 lines; keys differing (lines): {'run': 61}; identical once 'run' is removed: True
+  v2-1.jsonl vs v2-seed0.jsonl: 61 lines; keys differing (lines): {'run': 61}; identical once 'run' is removed: True
+== (4) hand audit against the key
+  claude: v2 agrees 29/30 (wrong kind 0), v1 agrees 24/30 (wrong kind 0)
+     v2 miss: A093: v2 unknown [shell.substitution], hand search
+  codex: v2 agrees 29/30 (wrong kind 1), v1 agrees 29/30 (wrong kind 1)
+     v2 miss: A096: v2 other [shell.ham-task], hand read
+  agy: v2 agrees 28/30 (wrong kind 0), v1 agrees 28/30 (wrong kind 0)
+     v2 miss: A028: v2 unknown [shell.parse-error], hand run
+     v2 miss: A057: v2 unknown [shell.parse-error], hand run
+== new edit labels: 12/12 have edit in the hand label (precision 1.0); by rule {'shell.python-inline-edit': 7, 'shell.mkdir+shell.redirect+shell.python-inline-edit': 1, 'shell.mkdir+shell.python-inline-edit': 2, 'shell.redirect+shell.python-inline-edit': 1, 'shell.redirect': 1}; project edits among them 6
+== done

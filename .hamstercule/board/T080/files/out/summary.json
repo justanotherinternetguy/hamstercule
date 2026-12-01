@@ -1,0 +1,354 @@
+{
+ "programs": {
+  "claude": {
+   "v1": {
+    "logs": 22,
+    "calls": 886,
+    "kinds": {
+     "read": 172,
+     "search": 160,
+     "edit": 98,
+     "run": 18,
+     "other": 13,
+     "unknown": 161,
+     "mixed": 264
+    },
+    "unknown": 161,
+    "unknown_share": 0.18171557562076748,
+    "unknown_by_rule": {
+     "shell.inline-script": 103,
+     "shell.substitution": 28,
+     "shell.control-flow": 19,
+     "shell.unrecognised:ssh": 6,
+     "shell.too-long": 5
+    }
+   },
+   "v2": {
+    "logs": 22,
+    "calls": 886,
+    "kinds": {
+     "read": 184,
+     "search": 165,
+     "edit": 108,
+     "run": 17,
+     "other": 14,
+     "unknown": 37,
+     "mixed": 361
+    },
+    "unknown": 37,
+    "unknown_share": 0.0417607223476298,
+    "unknown_by_rule": {
+     "shell.substitution": 28,
+     "shell.control-flow": 5,
+     "shell.ssh": 3,
+     "shell.inline-script": 1
+    }
+   },
+   "census": 886,
+   "census_equal": true,
+   "root_sources": {
+    "init": 22
+   }
+  },
+  "codex": {
+   "v1": {
+    "logs": 26,
+    "calls": 352,
+    "kinds": {
+     "read": 69,
+     "search": 22,
+     "edit": 60,
+     "run": 23,
+     "other": 36,
+     "unknown": 8,
+     "mixed": 134
+    },
+    "unknown": 8,
+    "unknown_share": 0.022727272727272728,
+    "unknown_by_rule": {
+     "shell.inline-script": 6,
+     "shell.substitution": 2
+    }
+   },
+   "v2": {
+    "logs": 26,
+    "calls": 352,
+    "kinds": {
+     "read": 69,
+     "search": 22,
+     "edit": 62,
+     "run": 23,
+     "other": 36,
+     "unknown": 3,
+     "mixed": 137
+    },
+    "unknown": 3,
+    "unknown_share": 0.008522727272727272,
+    "unknown_by_rule": {
+     "shell.substitution": 2,
+     "shell.inline-script": 1
+    }
+   },
+   "census": 352,
+   "census_equal": true,
+   "root_sources": {
+    "path": 21,
+    "none": 5
+   }
+  },
+  "agy": {
+   "v1": {
+    "logs": 13,
+    "calls": 606,
+    "kinds": {
+     "read": 321,
+     "search": 118,
+     "edit": 106,
+     "run": 5,
+     "other": 20,
+     "unknown": 22,
+     "mixed": 14
+    },
+    "unknown": 22,
+    "unknown_share": 0.036303630363036306,
+    "unknown_by_rule": {
+     "shell.parse-error": 16,
+     "shell.substitution": 3,
+     "shell.control-flow": 3
+    }
+   },
+   "v2": {
+    "logs": 13,
+    "calls": 606,
+    "kinds": {
+     "read": 321,
+     "search": 119,
+     "edit": 106,
+     "run": 5,
+     "other": 21,
+     "unknown": 19,
+     "mixed": 15
+    },
+    "unknown": 19,
+    "unknown_share": 0.03135313531353135,
+    "unknown_by_rule": {
+     "shell.parse-error": 16,
+     "shell.substitution": 3
+    }
+   },
+   "census": 606,
+   "census_equal": true,
+   "root_sources": {
+    "path": 13
+   }
+  }
+ },
+ "sha": {
+  "identical": 61,
+  "n": 61,
+  "missing": [],
+  "differing": []
+ },
+ "kinds_sum_failures": {
+  "v1": [],
+  "v2": []
+ },
+ "census_failures": [],
+ "B": {
+  "T017.do.1.json": {
+   "target_ms": 391906,
+   "v2_first_edit_ms": 393261,
+   "v2_attempt_ms": 391421,
+   "v2_delta_ms": 1355,
+   "v1_first_edit_ms": 427769,
+   "v1_delta_ms": 35863,
+   "root_source": "init",
+   "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T017.do"
+  },
+  "T046.do.1.2.json": {
+   "target_ms": 114301,
+   "v2_first_edit_ms": 114436,
+   "v2_attempt_ms": 114186,
+   "v2_delta_ms": 135,
+   "v1_first_edit_ms": 227873,
+   "v1_delta_ms": 113572,
+   "root_source": "init",
+   "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T046.do"
+  }
+ },
+ "null_first_edit_claude_do": {
+  "v1": [
+   "T001.do.1.json",
+   "T002.do.1.json",
+   "T008.do.1.json",
+   "T010.do.1.json",
+   "T014.do.1.json",
+   "T016.do.1.json",
+   "T030.do.1.json",
+   "T032.do.1.json",
+   "T033.do.1.json",
+   "T037.do.1.json",
+   "T038.do.1.json",
+   "T041.do.1.json",
+   "T045.do.1.json"
+  ],
+  "v1_rooted": [
+   "T001.do.1.json",
+   "T002.do.1.json",
+   "T008.do.1.json",
+   "T010.do.1.json",
+   "T014.do.1.json",
+   "T016.do.1.json",
+   "T030.do.1.json",
+   "T032.do.1.json",
+   "T033.do.1.json",
+   "T037.do.1.json",
+   "T038.do.1.json",
+   "T041.do.1.json",
+   "T045.do.1.json"
+  ],
+  "v2": [
+   "T001.do.1.json",
+   "T014.do.1.json",
+   "T016.do.1.json",
+   "T030.do.1.json",
+   "T032.do.1.json",
+   "T033.do.1.json",
+   "T041.do.1.json"
+  ]
+ },
+ "T037": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T037.do",
+  "root_source": "init",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": 115652,
+   "first_edit_ms": 116183,
+   "elapsed_ms": 496320,
+   "ordinal": 24,
+   "call": {
+    "line": "Bash: python3 - <<'EOF' import re p='hamstercule/board.py' s=open(p).read() a=s.index('PLAN_ROLES =\u2026",
+    "label": "mixed",
+    "rule": "shell.python-inline-edit+shell.sed",
+    "paths": [
+     "hamstercule/board.py"
+    ],
+    "pe": true
+   },
+   "v1_label_of_that_call": "unknown",
+   "v1_rooted_pe_of_that_call": false
+  }
+ },
+ "null_first_edit_other": {
+  "codex": {
+   "v1": 26,
+   "v1_rooted": 26,
+   "v2": 26
+  },
+  "agy": {
+   "v1": 13,
+   "v1_rooted": 13,
+   "v2": 13
+  }
+ },
+ "label_changes": {
+  "agy|unknown->mixed|shell.cat+shell.ls": 1,
+  "agy|unknown->other|shell.echo+shell.ham-task": 1,
+  "agy|unknown->search|shell.grep": 1,
+  "claude|mixed->unknown|shell.control-flow": 2,
+  "claude|read->unknown|shell.control-flow": 2,
+  "claude|run->unknown|shell.control-flow": 1,
+  "claude|unknown->edit|shell.mkdir+shell.python-inline-edit": 2,
+  "claude|unknown->edit|shell.mkdir+shell.redirect+shell.python-inline-edit": 1,
+  "claude|unknown->edit|shell.python-inline-edit": 5,
+  "claude|unknown->edit|shell.redirect": 1,
+  "claude|unknown->edit|shell.redirect+shell.python-inline-edit": 1,
+  "claude|unknown->mixed|shell.cat+shell.grep": 1,
+  "claude|unknown->mixed|shell.git-diff+shell.redirect+shell.cp+shell.python-inline-edit+\u2026": 1,
+  "claude|unknown->mixed|shell.git-log+shell.redirect+shell.python-inline-edit+\u2026": 1,
+  "claude|unknown->mixed|shell.git-show+shell.diff+shell.wc+\u2026": 1,
+  "claude|unknown->mixed|shell.git-show+shell.python-inline-run": 1,
+  "claude|unknown->mixed|shell.grep+shell.python-inline-edit": 1,
+  "claude|unknown->mixed|shell.grep+shell.python-inline-edit+shell.git-diff": 1,
+  "claude|unknown->mixed|shell.grep+shell.python-inline-edit+shell.python3-m": 1,
+  "claude|unknown->mixed|shell.grep+shell.python-inline-read": 1,
+  "claude|unknown->mixed|shell.grep+shell.sed-i+shell.python-inline-edit+\u2026": 1,
+  "claude|unknown->mixed|shell.grep+shell.tail": 2,
+  "claude|unknown->mixed|shell.ls+shell.cat": 1,
+  "claude|unknown->mixed|shell.ls+shell.python-inline-read+shell.grep": 1,
+  "claude|unknown->mixed|shell.ls+shell.python-inline-run+shell.head+\u2026": 1,
+  "claude|unknown->mixed|shell.mkdir+shell.mv+shell.rm+\u2026": 1,
+  "claude|unknown->mixed|shell.mkdir+shell.python-inline-edit+shell.ham-notes": 1,
+  "claude|unknown->mixed|shell.python-inline-edit+shell.cat": 1,
+  "claude|unknown->mixed|shell.python-inline-edit+shell.git-diff": 6,
+  "claude|unknown->mixed|shell.python-inline-edit+shell.git-diff+shell.grep": 1,
+  "claude|unknown->mixed|shell.python-inline-edit+shell.git-diff+shell.python3": 1,
+  "claude|unknown->mixed|shell.python-inline-edit+shell.git-diff+shell.sed+\u2026": 1,
+  "claude|unknown->mixed|shell.python-inline-edit+shell.git-rm+shell.git-status": 1,
+  "claude|unknown->mixed|shell.python-inline-edit+shell.git-status": 1,
+  "claude|unknown->mixed|shell.python-inline-edit+shell.grep": 26,
+  "claude|unknown->mixed|shell.python-inline-edit+shell.grep+shell.git-status+\u2026": 1,
+  "claude|unknown->mixed|shell.python-inline-edit+shell.grep+shell.python-inline-read": 1,
+  "claude|unknown->mixed|shell.python-inline-edit+shell.grep+shell.sed": 1,
+  "claude|unknown->mixed|shell.python-inline-edit+shell.grep+shell.sed+\u2026": 1,
+  "claude|unknown->mixed|shell.python-inline-edit+shell.ham-compute-run": 2,
+  "claude|unknown->mixed|shell.python-inline-edit+shell.ham-notes": 2,
+  "claude|unknown->mixed|shell.python-inline-edit+shell.mkdir+shell.python3": 1,
+  "claude|unknown->mixed|shell.python-inline-edit+shell.python-inline-read": 1,
+  "claude|unknown->mixed|shell.python-inline-edit+shell.python-inline-read+shell.grep": 1,
+  "claude|unknown->mixed|shell.python-inline-edit+shell.python3": 1,
+  "claude|unknown->mixed|shell.python-inline-edit+shell.python3-m": 1,
+  "claude|unknown->mixed|shell.python-inline-edit+shell.rm+shell.git-status+\u2026": 1,
+  "claude|unknown->mixed|shell.python-inline-edit+shell.rm+shell.ham-compute-run": 2,
+  "claude|unknown->mixed|shell.python-inline-edit+shell.sed": 11,
+  "claude|unknown->mixed|shell.python-inline-edit+shell.sed+shell.cat": 1,
+  "claude|unknown->mixed|shell.python-inline-edit+shell.sed+shell.grep": 3,
+  "claude|unknown->mixed|shell.python-inline-edit+shell.sed+shell.rm+\u2026": 1,
+  "claude|unknown->mixed|shell.python-inline-read+shell.cat+shell.python-inline-run": 1,
+  "claude|unknown->mixed|shell.python-inline-read+shell.grep": 2,
+  "claude|unknown->mixed|shell.python-inline-read+shell.python3.11-m": 1,
+  "claude|unknown->mixed|shell.redirect+shell.python-inline-edit+shell.grep": 2,
+  "claude|unknown->mixed|shell.rm+shell.git-show+shell.redirect+shell.git-log": 1,
+  "claude|unknown->mixed|shell.rm+shell.mkdir+shell.cp+\u2026": 1,
+  "claude|unknown->mixed|shell.sed+shell.grep": 1,
+  "claude|unknown->mixed|shell.sed-i+shell.python-inline-edit+shell.ham-compute-run": 1,
+  "claude|unknown->mixed|shell.sed-i+shell.sed+shell.python-inline-read+\u2026": 1,
+  "claude|unknown->mixed|shell.ssh": 1,
+  "claude|unknown->other|shell.ham-task+shell.echo": 1,
+  "claude|unknown->read|shell.cat": 2,
+  "claude|unknown->read|shell.git-rev-parse+shell.git-cat-file": 1,
+  "claude|unknown->read|shell.git-show": 1,
+  "claude|unknown->read|shell.ham-read": 1,
+  "claude|unknown->read|shell.python-inline-read": 6,
+  "claude|unknown->read|shell.python-inline-read+shell.head": 1,
+  "claude|unknown->read|shell.sed+shell.cat": 1,
+  "claude|unknown->read|shell.ssh": 1,
+  "claude|unknown->search|shell.grep": 3,
+  "claude|unknown->search|shell.ls+shell.grep": 1,
+  "claude|unknown->search|shell.ssh": 1,
+  "codex|unknown->edit|shell.python-inline-edit": 2,
+  "codex|unknown->mixed|shell.python-inline-edit+shell.ham-compute-run": 3
+ },
+ "invariant": {
+  "label_changes": 142,
+  "from_non_unknown": 5,
+  "allowed_exceptions": 0,
+  "unexpected": 5,
+  "project_edit_flips_same_label": 1
+ },
+ "audit": {
+  "sampled": 102,
+  "random": 90,
+  "new_edit_total": 12,
+  "new_edit_sampled": 12
+ }
+}

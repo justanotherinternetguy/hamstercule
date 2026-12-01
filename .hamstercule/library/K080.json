@@ -1,0 +1,31 @@
+{
+ "id": "K080",
+ "kind": "lesson",
+ "title": "v1 labelled ( ... ) subshell groups; CLASSIFIER=2 makes them unknown",
+ "summary": "Before a blueprint says a v1 label 'stays' something, replay v1 on the corpus and check it.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T080.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796151249,
+ "status": "open",
+ "chars": 300,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T080.do",
+  "commit": "fcfe193aaf829a6d11a0739ad72ca96007f2351f"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

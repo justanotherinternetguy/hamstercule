@@ -1,0 +1,15 @@
+{"metrics": {
+  "claude_unknown_share_v1": 0.1817, "claude_unknown_share_v2": 0.0418,
+  "codex_unknown_share_v1": 0.0227, "codex_unknown_share_v2": 0.0085,
+  "agy_unknown_share_v1": 0.0363, "agy_unknown_share_v2": 0.0314,
+  "logs_kinds_sum_ok": 61, "logs_census_equal": 61,
+  "T017_first_edit_delta_ms": 1355, "T046_first_edit_delta_ms": 135,
+  "claude_null_first_edit_v1": 13, "claude_null_first_edit_v2": 7, "claude_false_null_first_edit_v2": 1,
+  "T037_first_edit_ms_v2": 116183,
+  "invariant_unexpected_label_changes": 5, "label_changes_total": 142,
+  "new_edit_precision": 1.0, "new_edit_n": 12, "false_project_first_edits": 0,
+  "audit_claude_agree_v2": 29, "audit_claude_agree_v1": 24, "audit_codex_agree_v2": 29, "audit_agy_agree_v2": 28,
+  "replays_byte_identical": 0, "replays_identical_without_run_id": 1,
+  "metrics_exit": 0},
+ "criteria": {"a": true, "b": true, "c": true, "d": false, "e": false, "f": true, "g": false, "h": "partly"},
+ "passed": false}

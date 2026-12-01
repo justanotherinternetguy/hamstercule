@@ -1,0 +1,1880 @@
+{
+ "claude/T001.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T001.do",
+  "root_source": "init",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": 362317,
+   "ordinal": null,
+   "call": null,
+   "v1_label_of_that_call": null,
+   "v1_rooted_pe_of_that_call": null
+  }
+ },
+ "claude/T002.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T002.do",
+  "root_source": "init",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": 133430,
+   "first_edit_ms": 133956,
+   "elapsed_ms": 542211,
+   "ordinal": 26,
+   "call": {
+    "line": "Bash: python3 - <<'EOF' from pathlib import Path p = Path(\"tests/test_fix_e.py\"); s = p.read_text()\u2026",
+    "label": "mixed",
+    "rule": "shell.python-inline-edit+shell.git-diff+shell.python3",
+    "paths": [
+     "tests/test_fix_e.py"
+    ],
+    "pe": true
+   },
+   "v1_label_of_that_call": "unknown",
+   "v1_rooted_pe_of_that_call": false
+  }
+ },
+ "claude/T008.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T008.do",
+  "root_source": "init",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": 87685,
+   "first_edit_ms": 89910,
+   "elapsed_ms": 112494,
+   "ordinal": 7,
+   "call": {
+    "line": "Bash: python3 - <<'EOF' p='plan.md'; s=open(p).read() R=[ (\"\"\"Status on 2026-11-30: milestone 1 has\u2026",
+    "label": "mixed",
+    "rule": "shell.python-inline-edit+shell.grep+shell.python-inline-read",
+    "paths": [
+     "plan.md"
+    ],
+    "pe": true
+   },
+   "v1_label_of_that_call": "unknown",
+   "v1_rooted_pe_of_that_call": false
+  }
+ },
+ "claude/T010.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T010.do",
+  "root_source": "init",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": 14556,
+   "first_edit_ms": 14799,
+   "elapsed_ms": 60951,
+   "ordinal": 3,
+   "call": {
+    "line": "Bash: python3 - <<'EOF' import re p='hamstercule/render.py'; s=open(p).read() old=s[s.index('\"\\\\n\\\\\u2026",
+    "label": "mixed",
+    "rule": "shell.python-inline-edit+shell.sed",
+    "paths": [
+     "hamstercule/render.py"
+    ],
+    "pe": true
+   },
+   "v1_label_of_that_call": "unknown",
+   "v1_rooted_pe_of_that_call": false
+  }
+ },
+ "claude/T013.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T013.do",
+  "root_source": "init",
+  "v1": {
+   "first_edit_attempt_ms": 269980,
+   "first_edit_ms": 270168,
+   "call": {
+    "line": "Bash: sed -i '56s/.*/ \"runner\": {\"wrap\": \"\"},\\n \"compute\": {\"dockerfile\": \"\", \"image\": \"\"},/' hamst\u2026",
+    "label": "mixed",
+    "rule": "shell.sed-i+shell.sed+shell.git-diff",
+    "paths": [
+     "hamstercule/ws.py"
+    ],
+    "pe": true
+   }
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": 269980,
+   "first_edit_ms": 270168,
+   "call": {
+    "line": "Bash: sed -i '56s/.*/ \"runner\": {\"wrap\": \"\"},\\n \"compute\": {\"dockerfile\": \"\", \"image\": \"\"},/' hamst\u2026",
+    "label": "mixed",
+    "rule": "shell.sed-i+shell.sed+shell.git-diff",
+    "paths": [
+     "hamstercule/ws.py"
+    ],
+    "pe": true
+   }
+  },
+  "v2": {
+   "first_edit_attempt_ms": 266721,
+   "first_edit_ms": 267060,
+   "elapsed_ms": 1245285,
+   "ordinal": 16,
+   "call": {
+    "line": "Bash: python3 - <<'EOF' from pathlib import Path p = Path(\"hamstercule/compute.py\") s = p.read_text\u2026",
+    "label": "mixed",
+    "rule": "shell.python-inline-edit+shell.grep",
+    "paths": [
+     "hamstercule/compute.py"
+    ],
+    "pe": true
+   },
+   "v1_label_of_that_call": "unknown",
+   "v1_rooted_pe_of_that_call": false
+  }
+ },
+ "claude/T013.do.2.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T013.do",
+  "root_source": "init",
+  "v1": {
+   "first_edit_attempt_ms": 227623,
+   "first_edit_ms": 227931,
+   "call": {
+    "line": "Bash: cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T013.do/.hamstercule/board/T0\u2026",
+    "label": "mixed",
+    "rule": "shell.cp+shell.git-mv+shell.mv+\u2026",
+    "paths": [
+     "files/e2e-pve1-gpu.log",
+     "files/suite.log",
+     "report.2.md",
+     "report.md"
+    ],
+    "pe": true
+   }
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": 227623,
+   "first_edit_ms": 227931,
+   "call": {
+    "line": "Bash: cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T013.do/.hamstercule/board/T0\u2026",
+    "label": "mixed",
+    "rule": "shell.cp+shell.git-mv+shell.mv+\u2026",
+    "paths": [
+     "files/e2e-pve1-gpu.log",
+     "files/suite.log",
+     "report.2.md",
+     "report.md"
+    ],
+    "pe": true
+   }
+  },
+  "v2": {
+   "first_edit_attempt_ms": 21697,
+   "first_edit_ms": 21977,
+   "elapsed_ms": 245934,
+   "ordinal": 6,
+   "call": {
+    "line": "Bash: python3 - <<'EOF' p=\"hamstercule/executor.py\"; s=open(p).read() i=s.index(\"<<<<<<< HEAD\\n sel\u2026",
+    "label": "mixed",
+    "rule": "shell.python-inline-edit+shell.grep+shell.sed+\u2026",
+    "paths": [
+     "hamstercule/executor.py"
+    ],
+    "pe": true
+   },
+   "v1_label_of_that_call": "unknown",
+   "v1_rooted_pe_of_that_call": false
+  }
+ },
+ "claude/T014.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T014.do",
+  "root_source": "init",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": 87345,
+   "ordinal": null,
+   "call": null,
+   "v1_label_of_that_call": null,
+   "v1_rooted_pe_of_that_call": null
+  }
+ },
+ "claude/T016.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T016.do",
+  "root_source": "init",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": 32229,
+   "ordinal": null,
+   "call": null,
+   "v1_label_of_that_call": null,
+   "v1_rooted_pe_of_that_call": null
+  }
+ },
+ "claude/T017.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T017.do",
+  "root_source": "init",
+  "v1": {
+   "first_edit_attempt_ms": 427551,
+   "first_edit_ms": 427769,
+   "call": {
+    "line": "Bash: sed -i 's/ why = follow.switch(restart\\[1\\])/ why = selfupdate.switch(follow.path, restart[1]\u2026",
+    "label": "mixed",
+    "rule": "shell.sed-i+shell.grep",
+    "paths": [
+     "hamstercule/httpd.py"
+    ],
+    "pe": true
+   }
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": 391421,
+   "first_edit_ms": 393261,
+   "call": {
+    "line": "Write: hamstercule/selfupdate.py",
+    "label": "edit",
+    "rule": "claude.Write",
+    "paths": [
+     "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T017.do/hamstercule/selfupdate.py"
+    ],
+    "pe": true
+   }
+  },
+  "v2": {
+   "first_edit_attempt_ms": 391421,
+   "first_edit_ms": 393261,
+   "elapsed_ms": 897767,
+   "ordinal": 23,
+   "call": {
+    "line": "Write: hamstercule/selfupdate.py",
+    "label": "edit",
+    "rule": "claude.Write",
+    "paths": [
+     "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T017.do/hamstercule/selfupdate.py"
+    ],
+    "pe": true
+   },
+   "v1_label_of_that_call": "edit",
+   "v1_rooted_pe_of_that_call": true
+  }
+ },
+ "claude/T020.do.1.2.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T020.do",
+  "root_source": "init",
+  "v1": {
+   "first_edit_attempt_ms": 134156,
+   "first_edit_ms": 134634,
+   "call": {
+    "line": "Bash: git status --short; mkdir -p .hamstercule/board/T020/files/before && mv compute-out/Jfdc77eb1\u2026",
+    "label": "mixed",
+    "rule": "shell.git-status+shell.mkdir+shell.mv+\u2026",
+    "paths": [
+     ".hamstercule/board/T020/files/before",
+     "compute-out/Jfdc77eb116c0/before/*",
+     ".hamstercule/board/T020/files/before/",
+     "compute-out"
+    ],
+    "pe": true
+   }
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": 134156,
+   "first_edit_ms": 134634,
+   "call": {
+    "line": "Bash: git status --short; mkdir -p .hamstercule/board/T020/files/before && mv compute-out/Jfdc77eb1\u2026",
+    "label": "mixed",
+    "rule": "shell.git-status+shell.mkdir+shell.mv+\u2026",
+    "paths": [
+     ".hamstercule/board/T020/files/before",
+     "compute-out/Jfdc77eb116c0/before/*",
+     ".hamstercule/board/T020/files/before/",
+     "compute-out"
+    ],
+    "pe": true
+   }
+  },
+  "v2": {
+   "first_edit_attempt_ms": 134156,
+   "first_edit_ms": 134634,
+   "elapsed_ms": 943996,
+   "ordinal": 21,
+   "call": {
+    "line": "Bash: git status --short; mkdir -p .hamstercule/board/T020/files/before && mv compute-out/Jfdc77eb1\u2026",
+    "label": "mixed",
+    "rule": "shell.git-status+shell.mkdir+shell.mv+\u2026",
+    "paths": [
+     ".hamstercule/board/T020/files/before",
+     "compute-out/Jfdc77eb116c0/before/*",
+     ".hamstercule/board/T020/files/before/",
+     "compute-out"
+    ],
+    "pe": true
+   },
+   "v1_label_of_that_call": "mixed",
+   "v1_rooted_pe_of_that_call": true
+  }
+ },
+ "claude/T020.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T020.do",
+  "root_source": "init",
+  "v1": {
+   "first_edit_attempt_ms": 224290,
+   "first_edit_ms": 224467,
+   "call": {
+    "line": "Bash: sed -i '1694s/ # machine notes: for a$/ # notes: GPU, heavy/' hamstercule/board.py && sed -n \u2026",
+    "label": "mixed",
+    "rule": "shell.sed-i+shell.sed",
+    "paths": [
+     "hamstercule/board.py"
+    ],
+    "pe": true
+   }
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": 150807,
+   "first_edit_ms": 150965,
+   "call": {
+    "line": "Write: hamstercule/prompts/board_frame.md",
+    "label": "edit",
+    "rule": "claude.Write",
+    "paths": [
+     "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T020.do/hamstercule/prompts/board_frame.md"
+    ],
+    "pe": true
+   }
+  },
+  "v2": {
+   "first_edit_attempt_ms": 150807,
+   "first_edit_ms": 150965,
+   "elapsed_ms": 695731,
+   "ordinal": 16,
+   "call": {
+    "line": "Write: hamstercule/prompts/board_frame.md",
+    "label": "edit",
+    "rule": "claude.Write",
+    "paths": [
+     "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T020.do/hamstercule/prompts/board_frame.md"
+    ],
+    "pe": true
+   },
+   "v1_label_of_that_call": "edit",
+   "v1_rooted_pe_of_that_call": true
+  }
+ },
+ "claude/T030.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T030.do",
+  "root_source": "init",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": 62297,
+   "ordinal": null,
+   "call": null,
+   "v1_label_of_that_call": null,
+   "v1_rooted_pe_of_that_call": null
+  }
+ },
+ "claude/T032.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T032.do",
+  "root_source": "init",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": 158549,
+   "ordinal": null,
+   "call": null,
+   "v1_label_of_that_call": null,
+   "v1_rooted_pe_of_that_call": null
+  }
+ },
+ "claude/T033.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T033.do",
+  "root_source": "init",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": 114579,
+   "ordinal": null,
+   "call": null,
+   "v1_label_of_that_call": null,
+   "v1_rooted_pe_of_that_call": null
+  }
+ },
+ "claude/T036.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T036.do",
+  "root_source": "init",
+  "v1": {
+   "first_edit_attempt_ms": 96561,
+   "first_edit_ms": 96793,
+   "call": {
+    "line": "Bash: sed -i 's/def check_tail(ws, item_id, item):/def check_tail(ws, item_id):/; s/tail = check_ta\u2026",
+    "label": "mixed",
+    "rule": "shell.sed-i+shell.git-diff",
+    "paths": [
+     "hamstercule/loop.py"
+    ],
+    "pe": true
+   }
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": 96561,
+   "first_edit_ms": 96793,
+   "call": {
+    "line": "Bash: sed -i 's/def check_tail(ws, item_id, item):/def check_tail(ws, item_id):/; s/tail = check_ta\u2026",
+    "label": "mixed",
+    "rule": "shell.sed-i+shell.git-diff",
+    "paths": [
+     "hamstercule/loop.py"
+    ],
+    "pe": true
+   }
+  },
+  "v2": {
+   "first_edit_attempt_ms": 91150,
+   "first_edit_ms": 91521,
+   "elapsed_ms": 286223,
+   "ordinal": 13,
+   "call": {
+    "line": "Bash: python3 - <<'EOF' from pathlib import Path p = Path(\"hamstercule/loop.py\") s = p.read_text() \u2026",
+    "label": "mixed",
+    "rule": "shell.python-inline-edit+shell.grep",
+    "paths": [
+     "hamstercule/loop.py"
+    ],
+    "pe": true
+   },
+   "v1_label_of_that_call": "unknown",
+   "v1_rooted_pe_of_that_call": false
+  }
+ },
+ "claude/T037.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T037.do",
+  "root_source": "init",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": 115652,
+   "first_edit_ms": 116183,
+   "elapsed_ms": 496320,
+   "ordinal": 24,
+   "call": {
+    "line": "Bash: python3 - <<'EOF' import re p='hamstercule/board.py' s=open(p).read() a=s.index('PLAN_ROLES =\u2026",
+    "label": "mixed",
+    "rule": "shell.python-inline-edit+shell.sed",
+    "paths": [
+     "hamstercule/board.py"
+    ],
+    "pe": true
+   },
+   "v1_label_of_that_call": "unknown",
+   "v1_rooted_pe_of_that_call": false
+  }
+ },
+ "claude/T038.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T038.do",
+  "root_source": "init",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": 48929,
+   "first_edit_ms": 49432,
+   "elapsed_ms": 92638,
+   "ordinal": 10,
+   "call": {
+    "line": "Bash: python3 - <<'EOF' from pathlib import Path p = Path(\"INFO.md\"); s = p.read_text() start = s.i\u2026",
+    "label": "mixed",
+    "rule": "shell.python-inline-edit+shell.grep",
+    "paths": [
+     "INFO.md"
+    ],
+    "pe": true
+   },
+   "v1_label_of_that_call": "unknown",
+   "v1_rooted_pe_of_that_call": false
+  }
+ },
+ "claude/T041.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T041.do",
+  "root_source": "init",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": 33953,
+   "ordinal": null,
+   "call": null,
+   "v1_label_of_that_call": null,
+   "v1_rooted_pe_of_that_call": null
+  }
+ },
+ "claude/T045.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T045.do",
+  "root_source": "init",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": 48367,
+   "first_edit_ms": 48731,
+   "elapsed_ms": 173924,
+   "ordinal": 14,
+   "call": {
+    "line": "Bash: python3 - <<'EOF' import re p='hamstercule/board.py'; s=open(p).read() old=''' \"attempt\": ite\u2026",
+    "label": "mixed",
+    "rule": "shell.python-inline-edit+shell.grep",
+    "paths": [
+     "hamstercule/board.py"
+    ],
+    "pe": true
+   },
+   "v1_label_of_that_call": "unknown",
+   "v1_rooted_pe_of_that_call": false
+  }
+ },
+ "claude/T046.do.1.2.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T046.do",
+  "root_source": "init",
+  "v1": {
+   "first_edit_attempt_ms": 227604,
+   "first_edit_ms": 227873,
+   "call": {
+    "line": "Bash: sed -i 's|\"<div class=card><p style=margin:0>This page|\"<div class=card><p>This page|' hamste\u2026",
+    "label": "mixed",
+    "rule": "shell.sed-i+shell.grep",
+    "paths": [
+     "hamstercule/httpd.py"
+    ],
+    "pe": true
+   }
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": 114186,
+   "first_edit_ms": 114436,
+   "call": {
+    "line": "Edit: hamstercule/httpd.py",
+    "label": "edit",
+    "rule": "claude.Edit",
+    "paths": [
+     "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T046.do/hamstercule/httpd.py"
+    ],
+    "pe": true
+   }
+  },
+  "v2": {
+   "first_edit_attempt_ms": 114186,
+   "first_edit_ms": 114436,
+   "elapsed_ms": 429001,
+   "ordinal": 13,
+   "call": {
+    "line": "Edit: hamstercule/httpd.py",
+    "label": "edit",
+    "rule": "claude.Edit",
+    "paths": [
+     "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T046.do/hamstercule/httpd.py"
+    ],
+    "pe": true
+   },
+   "v1_label_of_that_call": "edit",
+   "v1_rooted_pe_of_that_call": true
+  }
+ },
+ "claude/T046.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T046.do",
+  "root_source": "init",
+  "v1": {
+   "first_edit_attempt_ms": 602914,
+   "first_edit_ms": 620814,
+   "call": {
+    "line": "Bash: sed -i '80s/.*/ # Tables are cards that scroll sideways on a narrow screen; an empty one says\u2026",
+    "label": "mixed",
+    "rule": "shell.sed-i+shell.sed+shell.rm+\u2026",
+    "paths": [
+     "hamstercule/httpd.py",
+     "compute-out/J2ed6b2bd5320",
+     "compute-out/J284e7cf04144",
+     "compute-out/J049c6658483f"
+    ],
+    "pe": true
+   }
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": 176417,
+   "first_edit_ms": 176719,
+   "call": {
+    "line": "Edit: hamstercule/httpd.py",
+    "label": "edit",
+    "rule": "claude.Edit",
+    "paths": [
+     "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T046.do/hamstercule/httpd.py"
+    ],
+    "pe": true
+   }
+  },
+  "v2": {
+   "first_edit_attempt_ms": 176417,
+   "first_edit_ms": 176719,
+   "elapsed_ms": 635540,
+   "ordinal": 21,
+   "call": {
+    "line": "Edit: hamstercule/httpd.py",
+    "label": "edit",
+    "rule": "claude.Edit",
+    "paths": [
+     "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T046.do/hamstercule/httpd.py"
+    ],
+    "pe": true
+   },
+   "v1_label_of_that_call": "edit",
+   "v1_rooted_pe_of_that_call": true
+  }
+ },
+ "claude/T048.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T048.do",
+  "root_source": "init",
+  "v1": {
+   "first_edit_attempt_ms": 204729,
+   "first_edit_ms": 204884,
+   "call": {
+    "line": "Bash: sed -i 's/^GIVE_BACKS = 3 # unexplained give-backs of one task in a row by one node before ea\u2026",
+    "label": "mixed",
+    "rule": "shell.sed-i+shell.sed",
+    "paths": [
+     "hamstercule/hub.py"
+    ],
+    "pe": true
+   }
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": 204729,
+   "first_edit_ms": 204884,
+   "call": {
+    "line": "Bash: sed -i 's/^GIVE_BACKS = 3 # unexplained give-backs of one task in a row by one node before ea\u2026",
+    "label": "mixed",
+    "rule": "shell.sed-i+shell.sed",
+    "paths": [
+     "hamstercule/hub.py"
+    ],
+    "pe": true
+   }
+  },
+  "v2": {
+   "first_edit_attempt_ms": 193868,
+   "first_edit_ms": 194222,
+   "elapsed_ms": 430878,
+   "ordinal": 23,
+   "call": {
+    "line": "Bash: python3 - <<'EOF' from pathlib import Path p = Path(\"hamstercule/hub.py\"); s = p.read_text() \u2026",
+    "label": "mixed",
+    "rule": "shell.python-inline-edit+shell.grep",
+    "paths": [
+     "hamstercule/hub.py"
+    ],
+    "pe": true
+   },
+   "v1_label_of_that_call": "unknown",
+   "v1_rooted_pe_of_that_call": false
+  }
+ },
+ "codex/T004.do.1.2.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T004.do",
+  "root_source": "path",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": 4,
+   "call": {
+    "line": "shell: /bedrock/cross/bin/zsh -lc \"python3 - <<'PY' from pathlib import Path p=Path('tests/test_com\u2026",
+    "label": "mixed",
+    "rule": "shell.python-inline-edit+shell.ham-compute-run",
+    "paths": [
+     "tests/test_compute_cluster.py"
+    ],
+    "pe": true
+   },
+   "v1_label_of_that_call": "unknown",
+   "v1_rooted_pe_of_that_call": false
+  }
+ },
+ "codex/T004.do.1.json": {
+  "root": null,
+  "root_source": "none",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": null,
+   "call": null,
+   "v1_label_of_that_call": null,
+   "v1_rooted_pe_of_that_call": null
+  }
+ },
+ "codex/T004.do.2.json": {
+  "root": null,
+  "root_source": "none",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": 4,
+   "call": {
+    "line": "shell: /bedrock/cross/bin/zsh -lc \"python3 - <<'PY' from pathlib import Path p=Path('tests/test_com\u2026",
+    "label": "mixed",
+    "rule": "shell.python-inline-edit+shell.ham-compute-run",
+    "paths": [
+     "tests/test_compute_cluster.py"
+    ],
+    "pe": true
+   },
+   "v1_label_of_that_call": "unknown",
+   "v1_rooted_pe_of_that_call": false
+  }
+ },
+ "codex/T005.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T005.do",
+  "root_source": "path",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": null,
+   "call": null,
+   "v1_label_of_that_call": null,
+   "v1_rooted_pe_of_that_call": null
+  }
+ },
+ "codex/T006.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T006.do",
+  "root_source": "path",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": null,
+   "call": null,
+   "v1_label_of_that_call": null,
+   "v1_rooted_pe_of_that_call": null
+  }
+ },
+ "codex/T011.do.1.json": {
+  "root": null,
+  "root_source": "none",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": null,
+   "call": null,
+   "v1_label_of_that_call": null,
+   "v1_rooted_pe_of_that_call": null
+  }
+ },
+ "codex/T012.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T012.do",
+  "root_source": "path",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": null,
+   "call": null,
+   "v1_label_of_that_call": null,
+   "v1_rooted_pe_of_that_call": null
+  }
+ },
+ "codex/T013.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T013.do",
+  "root_source": "path",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": null,
+   "call": null,
+   "v1_label_of_that_call": null,
+   "v1_rooted_pe_of_that_call": null
+  }
+ },
+ "codex/T018.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T018.do",
+  "root_source": "path",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": null,
+   "call": null,
+   "v1_label_of_that_call": null,
+   "v1_rooted_pe_of_that_call": null
+  }
+ },
+ "codex/T019.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T019.do",
+  "root_source": "path",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": null,
+   "call": null,
+   "v1_label_of_that_call": null,
+   "v1_rooted_pe_of_that_call": null
+  }
+ },
+ "codex/T021.do.2.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T021.do",
+  "root_source": "path",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": null,
+   "call": null,
+   "v1_label_of_that_call": null,
+   "v1_rooted_pe_of_that_call": null
+  }
+ },
+ "codex/T022.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T022.do",
+  "root_source": "path",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": null,
+   "call": null,
+   "v1_label_of_that_call": null,
+   "v1_rooted_pe_of_that_call": null
+  }
+ },
+ "codex/T023.do.1.2.json": {
+  "root": null,
+  "root_source": "none",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": null,
+   "call": null,
+   "v1_label_of_that_call": null,
+   "v1_rooted_pe_of_that_call": null
+  }
+ },
+ "codex/T023.do.1.json": {
+  "root": null,
+  "root_source": "none",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": null,
+   "call": null,
+   "v1_label_of_that_call": null,
+   "v1_rooted_pe_of_that_call": null
+  }
+ },
+ "codex/T025.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T025.do",
+  "root_source": "path",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": null,
+   "call": null,
+   "v1_label_of_that_call": null,
+   "v1_rooted_pe_of_that_call": null
+  }
+ },
+ "codex/T026.do.2.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T026.do",
+  "root_source": "path",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": null,
+   "call": null,
+   "v1_label_of_that_call": null,
+   "v1_rooted_pe_of_that_call": null
+  }
+ },
+ "codex/T027.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T027.do",
+  "root_source": "path",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": null,
+   "call": null,
+   "v1_label_of_that_call": null,
+   "v1_rooted_pe_of_that_call": null
+  }
+ },
+ "codex/T028.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T028.do",
+  "root_source": "path",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": null,
+   "call": null,
+   "v1_label_of_that_call": null,
+   "v1_rooted_pe_of_that_call": null
+  }
+ },
+ "codex/T029.do.1.2.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T029.do",
+  "root_source": "path",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": null,
+   "call": null,
+   "v1_label_of_that_call": null,
+   "v1_rooted_pe_of_that_call": null
+  }
+ },
+ "codex/T029.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T029.do",
+  "root_source": "path",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": null,
+   "call": null,
+   "v1_label_of_that_call": null,
+   "v1_rooted_pe_of_that_call": null
+  }
+ },
+ "codex/T029.do.2.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T029.do",
+  "root_source": "path",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": null,
+   "call": null,
+   "v1_label_of_that_call": null,
+   "v1_rooted_pe_of_that_call": null
+  }
+ },
+ "codex/T031.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T031.do",
+  "root_source": "path",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": null,
+   "call": null,
+   "v1_label_of_that_call": null,
+   "v1_rooted_pe_of_that_call": null
+  }
+ },
+ "codex/T034.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T034.do",
+  "root_source": "path",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": null,
+   "call": null,
+   "v1_label_of_that_call": null,
+   "v1_rooted_pe_of_that_call": null
+  }
+ },
+ "codex/T034.do.2.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T034.do",
+  "root_source": "path",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": null,
+   "call": null,
+   "v1_label_of_that_call": null,
+   "v1_rooted_pe_of_that_call": null
+  }
+ },
+ "codex/T044.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T044.do",
+  "root_source": "path",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": {
+    "line": "shell: /bedrock/cross/bin/zsh -lc 'mkdir -p .hamstercule/board/T044/files mv compute-out/Jc84c9deaa\u2026",
+    "label": "edit",
+    "rule": "shell.mkdir+shell.mv+shell.rmdir",
+    "paths": [
+     ".hamstercule/board/T044/files",
+     "compute-out/Jc84c9deaa3c9/check.log",
+     ".hamstercule/board/T044/files/initial-check.log",
+     "compute-out/Jae69079544b2/check.log"
+    ],
+    "pe": true
+   }
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": {
+    "line": "shell: /bedrock/cross/bin/zsh -lc 'mkdir -p .hamstercule/board/T044/files mv compute-out/Jc84c9deaa\u2026",
+    "label": "edit",
+    "rule": "shell.mkdir+shell.mv+shell.rmdir",
+    "paths": [
+     ".hamstercule/board/T044/files",
+     "compute-out/Jc84c9deaa3c9/check.log",
+     ".hamstercule/board/T044/files/initial-check.log",
+     "compute-out/Jae69079544b2/check.log"
+    ],
+    "pe": true
+   }
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": 16,
+   "call": {
+    "line": "shell: /bedrock/cross/bin/zsh -lc 'mkdir -p .hamstercule/board/T044/files mv compute-out/Jc84c9deaa\u2026",
+    "label": "edit",
+    "rule": "shell.mkdir+shell.mv+shell.rmdir",
+    "paths": [
+     ".hamstercule/board/T044/files",
+     "compute-out/Jc84c9deaa3c9/check.log",
+     ".hamstercule/board/T044/files/initial-check.log",
+     "compute-out/Jae69079544b2/check.log"
+    ],
+    "pe": true
+   },
+   "v1_label_of_that_call": "edit",
+   "v1_rooted_pe_of_that_call": true
+  }
+ },
+ "codex/T049.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T049.do",
+  "root_source": "path",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": null,
+   "call": null,
+   "v1_label_of_that_call": null,
+   "v1_rooted_pe_of_that_call": null
+  }
+ },
+ "agy/T003.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T003.do",
+  "root_source": "path",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": null,
+   "call": null,
+   "v1_label_of_that_call": null,
+   "v1_rooted_pe_of_that_call": null
+  }
+ },
+ "agy/T007.do.1.json": {
+  "root": "///home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T007.do",
+  "root_source": "path",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": {
+    "line": "edit_file",
+    "label": "edit",
+    "rule": "agy.edit_file",
+    "paths": [
+     "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T007.do/hamstercule/ws.py"
+    ],
+    "pe": true
+   }
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": 54,
+   "call": {
+    "line": "edit_file",
+    "label": "edit",
+    "rule": "agy.edit_file",
+    "paths": [
+     "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T007.do/hamstercule/ws.py"
+    ],
+    "pe": true
+   },
+   "v1_label_of_that_call": "edit",
+   "v1_rooted_pe_of_that_call": true
+  }
+ },
+ "agy/T009.do.1.json": {
+  "root": "/cli.py](file:///home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T009.do",
+  "root_source": "path",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": null,
+   "call": null,
+   "v1_label_of_that_call": null,
+   "v1_rooted_pe_of_that_call": null
+  }
+ },
+ "agy/T015.do.1.json": {
+  "root": "///home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T015.do",
+  "root_source": "path",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": {
+    "line": "edit_file",
+    "label": "edit",
+    "rule": "agy.edit_file",
+    "paths": [
+     "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T015.do/hamstercule/httpd.py"
+    ],
+    "pe": true
+   }
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": 24,
+   "call": {
+    "line": "edit_file",
+    "label": "edit",
+    "rule": "agy.edit_file",
+    "paths": [
+     "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T015.do/hamstercule/httpd.py"
+    ],
+    "pe": true
+   },
+   "v1_label_of_that_call": "edit",
+   "v1_rooted_pe_of_that_call": true
+  }
+ },
+ "agy/T017.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T017.do",
+  "root_source": "path",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": {
+    "line": "write_file",
+    "label": "edit",
+    "rule": "agy.write_file",
+    "paths": [
+     "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T017.do/hamstercule/selfupdate.py"
+    ],
+    "pe": true
+   }
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": 51,
+   "call": {
+    "line": "write_file",
+    "label": "edit",
+    "rule": "agy.write_file",
+    "paths": [
+     "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T017.do/hamstercule/selfupdate.py"
+    ],
+    "pe": true
+   },
+   "v1_label_of_that_call": "edit",
+   "v1_rooted_pe_of_that_call": true
+  }
+ },
+ "agy/T020.do.2.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T020.do",
+  "root_source": "path",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": {
+    "line": "edit_file",
+    "label": "edit",
+    "rule": "agy.edit_file",
+    "paths": [
+     "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T020.do/hamstercule/render.py"
+    ],
+    "pe": true
+   }
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": 58,
+   "call": {
+    "line": "edit_file",
+    "label": "edit",
+    "rule": "agy.edit_file",
+    "paths": [
+     "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T020.do/hamstercule/render.py"
+    ],
+    "pe": true
+   },
+   "v1_label_of_that_call": "edit",
+   "v1_rooted_pe_of_that_call": true
+  }
+ },
+ "agy/T021.do.1.json": {
+  "root": "///home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T021.do",
+  "root_source": "path",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": {
+    "line": "edit_file",
+    "label": "edit",
+    "rule": "agy.edit_file",
+    "paths": [
+     "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T021.do/hamstercule/ws.py"
+    ],
+    "pe": true
+   }
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": 33,
+   "call": {
+    "line": "edit_file",
+    "label": "edit",
+    "rule": "agy.edit_file",
+    "paths": [
+     "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T021.do/hamstercule/ws.py"
+    ],
+    "pe": true
+   },
+   "v1_label_of_that_call": "edit",
+   "v1_rooted_pe_of_that_call": true
+  }
+ },
+ "agy/T024.do.1.json": {
+  "root": "///home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T024.do",
+  "root_source": "path",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": null,
+   "call": null,
+   "v1_label_of_that_call": null,
+   "v1_rooted_pe_of_that_call": null
+  }
+ },
+ "agy/T026.do.1.json": {
+  "root": "///home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T026.do",
+  "root_source": "path",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": {
+    "line": "edit_file",
+    "label": "edit",
+    "rule": "agy.edit_file",
+    "paths": [
+     "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T026.do/hamstercule/httpd.py"
+    ],
+    "pe": true
+   }
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": 30,
+   "call": {
+    "line": "edit_file",
+    "label": "edit",
+    "rule": "agy.edit_file",
+    "paths": [
+     "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T026.do/hamstercule/httpd.py"
+    ],
+    "pe": true
+   },
+   "v1_label_of_that_call": "edit",
+   "v1_rooted_pe_of_that_call": true
+  }
+ },
+ "agy/T035.do.1.json": {
+  "root": "///home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T035.do",
+  "root_source": "path",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": {
+    "line": "edit_file",
+    "label": "edit",
+    "rule": "agy.edit_file",
+    "paths": [
+     "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T035.do/hamstercule/web.py"
+    ],
+    "pe": true
+   }
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": 13,
+   "call": {
+    "line": "edit_file",
+    "label": "edit",
+    "rule": "agy.edit_file",
+    "paths": [
+     "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T035.do/hamstercule/web.py"
+    ],
+    "pe": true
+   },
+   "v1_label_of_that_call": "edit",
+   "v1_rooted_pe_of_that_call": true
+  }
+ },
+ "agy/T042.do.1.json": {
+  "root": "///home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T042.do",
+  "root_source": "path",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": {
+    "line": "edit_file",
+    "label": "edit",
+    "rule": "agy.edit_file",
+    "paths": [
+     "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T042.do/hamstercule/cli.py"
+    ],
+    "pe": true
+   }
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": 37,
+   "call": {
+    "line": "edit_file",
+    "label": "edit",
+    "rule": "agy.edit_file",
+    "paths": [
+     "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T042.do/hamstercule/cli.py"
+    ],
+    "pe": true
+   },
+   "v1_label_of_that_call": "edit",
+   "v1_rooted_pe_of_that_call": true
+  }
+ },
+ "agy/T043.do.1.json": {
+  "root": "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T043.do",
+  "root_source": "path",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": null,
+   "call": null,
+   "v1_label_of_that_call": null,
+   "v1_rooted_pe_of_that_call": null
+  }
+ },
+ "agy/T048.do.2.json": {
+  "root": "///home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T048.do",
+  "root_source": "path",
+  "v1": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": null
+  },
+  "v1_rooted": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "call": {
+    "line": "edit_file",
+    "label": "edit",
+    "rule": "agy.edit_file",
+    "paths": [
+     "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T048.do/hamstercule/hub.py"
+    ],
+    "pe": true
+   }
+  },
+  "v2": {
+   "first_edit_attempt_ms": null,
+   "first_edit_ms": null,
+   "elapsed_ms": null,
+   "ordinal": 49,
+   "call": {
+    "line": "edit_file",
+    "label": "edit",
+    "rule": "agy.edit_file",
+    "paths": [
+     "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T048.do/hamstercule/hub.py"
+    ],
+    "pe": true
+   },
+   "v1_label_of_that_call": "edit",
+   "v1_rooted_pe_of_that_call": true
+  }
+ }
+}

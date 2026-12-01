@@ -1,0 +1,28 @@
+Leases: 168 granted, 2 ran out (1%), 2 of those because the node went silent, 0 because the agent's work stopped changing.
+Board: 67 posted, 50 completed, 0 waiting for a person. Rework rate 14%: the hub sent back 8 (conflict 3, check 4, other 1). Duplicate work: 0.
+Agents told: of a change landed on their files 10, of another agent changing their files 7, of two waiting changes that conflict 0, changes outside their declared scope 12.
+1 check(s) flagged as wrong by the agent doing the task.
+Proposals: 3 replaced by a later one, 0 not added as duplicates; 0 deferral(s). Scouts: 0 after completed work, 0 on the timer.
+Rounds: 0 attempts, 0 accepted, 0 became champion. Verifiers disagreed on 0 of 0 drafts (n/a).
+Spread: 0 method families in all; 0 attempt(s) repeated an earlier approach (n/a). 0 attempt(s) started away from the champion; 0 of 0 champions came that way (n/a).
+Ledger: 0 entries (none), 0 superseded, 0 verified as a self-check (n/a).
+  justanotherinternetguy@github: messages 7, tasks handed in 62
+  wintersnowman140@gmail.com: tasks handed in 4
+Agents (per run, measured on the node):
+  no measured runs yet
+  Without measures (older nodes, not put down to a program): 58 task(s), 2171 call(s).
+  Baseline (.hamstercule/measure/baseline.jsonl: 61 log(s), 0 bad line(s) skipped), after - before:
+  Drift checks:
+    agy runs by version: none
+    agy rules digest: baseline 1ae79961fc0320d9, running 1ae79961fc0320d9 (same)
+    agy roots guessed from paths or none: 13 of 13 baseline logs (path 13)
+    claude runs by version: none
+    claude rules digest: baseline 1ae79961fc0320d9, running 1ae79961fc0320d9 (same)
+    claude roots guessed from paths or none: 0 of 22 baseline logs
+    codex runs by version: none
+    codex rules digest: baseline 1ae79961fc0320d9, running 1ae79961fc0320d9 (same)
+    codex roots guessed from paths or none: 26 of 26 baseline logs (none 5, path 21)
+Not measured here:
+  - catch rate on planted errors: plant a known-wrong change or entry and see whether review rejects it
+  - the same work by one agent on the same budget: the baseline every multi-agent number should be read against
+  - what the rounds add over plain sampling: run the same problem with round.control = "independent" (provers share nothing) and "random" (each sees three earlier accepted results drawn at random), and compare the champions at the same number of agent calls

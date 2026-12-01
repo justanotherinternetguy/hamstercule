@@ -1,0 +1,31 @@
+{
+ "id": "K079",
+ "kind": "lesson",
+ "title": "stream replay lines carry a random run id, so two replays are never byte-identical",
+ "summary": "Compare replay files with the `run` key removed, or the classifier's output will look non-deterministic when it is not.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T080.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796151249,
+ "status": "open",
+ "chars": 307,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T080.do",
+  "commit": "fcfe193aaf829a6d11a0739ad72ca96007f2351f"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

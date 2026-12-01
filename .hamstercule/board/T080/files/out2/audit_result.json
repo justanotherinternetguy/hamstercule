@@ -1,0 +1,79 @@
+{
+ "programs": {
+  "claude": {
+   "v1": {
+    "agree": 24,
+    "n": 30,
+    "wrong_kind": 0,
+    "disagreements": [
+     "A017: v1 unknown [shell.inline-script], hand read",
+     "A029: v1 unknown [shell.inline-script], hand mixed:read+search+edit",
+     "A073: v1 unknown [shell.inline-script], hand mixed:read+search+edit",
+     "A077: v1 unknown [shell.control-flow], hand search",
+     "A078: v1 unknown [shell.inline-script], hand mixed:edit+run",
+     "A093: v1 unknown [shell.substitution], hand search"
+    ]
+   },
+   "v2": {
+    "agree": 29,
+    "n": 30,
+    "wrong_kind": 0,
+    "disagreements": [
+     "A093: v2 unknown [shell.substitution], hand search"
+    ]
+   }
+  },
+  "codex": {
+   "v1": {
+    "agree": 29,
+    "n": 30,
+    "wrong_kind": 1,
+    "disagreements": [
+     "A096: v1 other [shell.ham-task], hand read"
+    ]
+   },
+   "v2": {
+    "agree": 29,
+    "n": 30,
+    "wrong_kind": 1,
+    "disagreements": [
+     "A096: v2 other [shell.ham-task], hand read"
+    ]
+   }
+  },
+  "agy": {
+   "v1": {
+    "agree": 28,
+    "n": 30,
+    "wrong_kind": 0,
+    "disagreements": [
+     "A028: v1 unknown [shell.parse-error], hand run",
+     "A057: v1 unknown [shell.parse-error], hand run"
+    ]
+   },
+   "v2": {
+    "agree": 28,
+    "n": 30,
+    "wrong_kind": 0,
+    "disagreements": [
+     "A028: v2 unknown [shell.parse-error], hand run",
+     "A057: v2 unknown [shell.parse-error], hand run"
+    ]
+   }
+  }
+ },
+ "new_edit": {
+  "n": 12,
+  "edit_in_hand": 12,
+  "precision": 1.0,
+  "false": [],
+  "project_edit": 6,
+  "by_rule": {
+   "shell.python-inline-edit": 7,
+   "shell.mkdir+shell.redirect+shell.python-inline-edit": 1,
+   "shell.mkdir+shell.python-inline-edit": 2,
+   "shell.redirect+shell.python-inline-edit": 1,
+   "shell.redirect": 1
+  }
+ }
+}

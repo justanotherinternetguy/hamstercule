@@ -1,0 +1,3477 @@
+{
+  "method": "conservative-v1; attempts; mixed retained; timestamps never synthesized",
+  "totals": {
+    "claude": {
+      "logs": 22,
+      "distinct_tasks": 19,
+      "calls": 886,
+      "categories": {
+        "mixed": 418,
+        "read": 129,
+        "other": 3,
+        "unknown": 221,
+        "search": 21,
+        "edit": 94
+      },
+      "hub_calls": 809,
+      "hub_recent_samples": 517
+    },
+    "codex": {
+      "logs": 26,
+      "distinct_tasks": 20,
+      "calls": 352,
+      "categories": {
+        "mixed": 149,
+        "unknown": 27,
+        "run": 18,
+        "read": 51,
+        "search": 24,
+        "other": 27,
+        "edit": 56
+      },
+      "hub_calls": 204,
+      "hub_recent_samples": 168
+    },
+    "agy": {
+      "logs": 13,
+      "distinct_tasks": 13,
+      "calls": 606,
+      "categories": {
+        "read": 311,
+        "search": 104,
+        "mixed": 33,
+        "edit": 106,
+        "unknown": 26,
+        "run": 5,
+        "other": 21
+      },
+      "hub_calls": 578,
+      "hub_recent_samples": 383
+    }
+  },
+  "raw_logs": [
+    {
+      "program": "claude",
+      "log": "T001.do.1.json",
+      "calls": 115,
+      "categories": {
+        "mixed": 66,
+        "read": 14,
+        "other": 1,
+        "unknown": 30,
+        "search": 3,
+        "edit": 1
+      },
+      "contains": {
+        "read": 77,
+        "search": 65,
+        "unknown": 49,
+        "run": 2,
+        "other": 5,
+        "edit": 2
+      },
+      "child_calls": 66,
+      "first_edit_call_ordinal": 65,
+      "first_event_epoch": 1796127787.497,
+      "first_recognized_edit_since_first_event_s": 171.788,
+      "timestamp_keys": [
+        "timestamp",
+        "written_at"
+      ],
+      "results": [
+        {
+          "duration_api_ms": 549092,
+          "total_cost_usd": 4.894627599999998,
+          "safety_stops": 0,
+          "is_error": false,
+          "num_turns": 50,
+          "subtype": "success",
+          "ttft_ms": 1134,
+          "duration_ms": 362466,
+          "ttft_stream_ms": 848,
+          "time_to_request_ms": 215,
+          "first_content_frame_ms": 848,
+          "queued_turn_count": 0,
+          "result_index": 0
+        }
+      ]
+    },
+    {
+      "program": "claude",
+      "log": "T002.do.1.json",
+      "calls": 60,
+      "categories": {
+        "mixed": 33,
+        "read": 6,
+        "search": 4,
+        "unknown": 17
+      },
+      "contains": {
+        "read": 37,
+        "search": 26,
+        "other": 1,
+        "unknown": 30,
+        "edit": 2,
+        "run": 1
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 15,
+      "first_event_epoch": 1796127787.56,
+      "first_recognized_edit_since_first_event_s": 73.506,
+      "timestamp_keys": [
+        "timestamp",
+        "written_at"
+      ],
+      "results": [
+        {
+          "duration_api_ms": 305223,
+          "total_cost_usd": 2.4177228000000004,
+          "safety_stops": 0,
+          "is_error": false,
+          "num_turns": 61,
+          "subtype": "success",
+          "ttft_ms": 1148,
+          "duration_ms": 542359,
+          "ttft_stream_ms": 806,
+          "time_to_request_ms": 186,
+          "first_content_frame_ms": 806,
+          "queued_turn_count": 0,
+          "result_index": 0
+        }
+      ]
+    },
+    {
+      "program": "claude",
+      "log": "T008.do.1.json",
+      "calls": 10,
+      "categories": {
+        "mixed": 6,
+        "read": 1,
+        "unknown": 3
+      },
+      "contains": {
+        "read": 7,
+        "search": 6,
+        "unknown": 3
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": null,
+      "first_event_epoch": 1796128171.935,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [
+        "timestamp",
+        "written_at"
+      ],
+      "results": [
+        {
+          "duration_api_ms": 101331,
+          "total_cost_usd": 0.8138137999999999,
+          "safety_stops": 0,
+          "is_error": false,
+          "num_turns": 11,
+          "subtype": "success",
+          "ttft_ms": 2194,
+          "duration_ms": 112648,
+          "ttft_stream_ms": 1108,
+          "time_to_request_ms": 102,
+          "first_content_frame_ms": 1108,
+          "queued_turn_count": 0,
+          "result_index": 0
+        }
+      ]
+    },
+    {
+      "program": "claude",
+      "log": "T010.do.1.json",
+      "calls": 8,
+      "categories": {
+        "mixed": 4,
+        "unknown": 4
+      },
+      "contains": {
+        "read": 4,
+        "search": 4,
+        "unknown": 5
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": null,
+      "first_event_epoch": 1796128505.496,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [
+        "timestamp",
+        "written_at"
+      ],
+      "results": [
+        {
+          "duration_api_ms": 42013,
+          "total_cost_usd": 0.445682,
+          "safety_stops": 0,
+          "is_error": false,
+          "num_turns": 9,
+          "subtype": "success",
+          "ttft_ms": 1860,
+          "duration_ms": 61049,
+          "ttft_stream_ms": 650,
+          "time_to_request_ms": 117,
+          "first_content_frame_ms": 650,
+          "queued_turn_count": 0,
+          "result_index": 0
+        }
+      ]
+    },
+    {
+      "program": "claude",
+      "log": "T013.do.1.json",
+      "calls": 59,
+      "categories": {
+        "mixed": 25,
+        "read": 7,
+        "unknown": 13,
+        "search": 2,
+        "edit": 11,
+        "other": 1
+      },
+      "contains": {
+        "read": 32,
+        "search": 18,
+        "unknown": 26,
+        "edit": 14,
+        "other": 1
+      },
+      "child_calls": 2,
+      "first_edit_call_ordinal": 18,
+      "first_event_epoch": 1796128757.706,
+      "first_recognized_edit_since_first_event_s": 270.371,
+      "timestamp_keys": [
+        "timestamp",
+        "written_at"
+      ],
+      "results": [
+        {
+          "duration_api_ms": 785979,
+          "total_cost_usd": 4.261174474999999,
+          "safety_stops": 0,
+          "is_error": false,
+          "num_turns": 58,
+          "subtype": "success",
+          "ttft_ms": 1869,
+          "duration_ms": 1245632,
+          "ttft_stream_ms": 1677,
+          "time_to_request_ms": 347,
+          "first_content_frame_ms": 1677,
+          "queued_turn_count": 0,
+          "result_index": 0
+        }
+      ]
+    },
+    {
+      "program": "claude",
+      "log": "T013.do.2.json",
+      "calls": 31,
+      "categories": {
+        "read": 7,
+        "mixed": 14,
+        "unknown": 10
+      },
+      "contains": {
+        "read": 19,
+        "other": 2,
+        "unknown": 20,
+        "search": 7,
+        "edit": 3
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 12,
+      "first_event_epoch": 1796138751.233,
+      "first_recognized_edit_since_first_event_s": 40.679,
+      "timestamp_keys": [
+        "timestamp",
+        "written_at"
+      ],
+      "results": [
+        {
+          "duration_api_ms": 99453,
+          "total_cost_usd": 1.1342516000000002,
+          "safety_stops": 0,
+          "is_error": false,
+          "num_turns": 32,
+          "subtype": "success",
+          "ttft_ms": 1399,
+          "duration_ms": 246046,
+          "ttft_stream_ms": 1058,
+          "time_to_request_ms": 224,
+          "first_content_frame_ms": 1058,
+          "queued_turn_count": 0,
+          "result_index": 0
+        }
+      ]
+    },
+    {
+      "program": "claude",
+      "log": "T014.do.1.json",
+      "calls": 11,
+      "categories": {
+        "mixed": 8,
+        "unknown": 2,
+        "read": 1
+      },
+      "contains": {
+        "read": 9,
+        "search": 8,
+        "unknown": 4
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": null,
+      "first_event_epoch": 1796128578.945,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [
+        "timestamp",
+        "written_at"
+      ],
+      "results": [
+        {
+          "duration_api_ms": 83985,
+          "total_cost_usd": 0.7161786,
+          "safety_stops": 0,
+          "is_error": false,
+          "num_turns": 12,
+          "subtype": "success",
+          "ttft_ms": 1327,
+          "duration_ms": 87423,
+          "ttft_stream_ms": 1043,
+          "time_to_request_ms": 97,
+          "first_content_frame_ms": 1044,
+          "queued_turn_count": 0,
+          "result_index": 0
+        }
+      ]
+    },
+    {
+      "program": "claude",
+      "log": "T016.do.1.json",
+      "calls": 6,
+      "categories": {
+        "mixed": 5,
+        "unknown": 1
+      },
+      "contains": {
+        "read": 5,
+        "unknown": 4,
+        "search": 4
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": null,
+      "first_event_epoch": 1796128721.728,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [
+        "timestamp",
+        "written_at"
+      ],
+      "results": [
+        {
+          "duration_api_ms": 28653,
+          "total_cost_usd": 0.3354014,
+          "safety_stops": 0,
+          "is_error": false,
+          "num_turns": 7,
+          "subtype": "success",
+          "ttft_ms": 1297,
+          "duration_ms": 32316,
+          "ttft_stream_ms": 987,
+          "time_to_request_ms": 100,
+          "first_content_frame_ms": 987,
+          "queued_turn_count": 0,
+          "result_index": 0
+        }
+      ]
+    },
+    {
+      "program": "claude",
+      "log": "T017.do.1.json",
+      "calls": 80,
+      "categories": {
+        "mixed": 30,
+        "read": 15,
+        "edit": 18,
+        "unknown": 14,
+        "search": 3
+      },
+      "contains": {
+        "read": 43,
+        "search": 28,
+        "unknown": 20,
+        "other": 1,
+        "edit": 21
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 24,
+      "first_event_epoch": 1796137643.382,
+      "first_recognized_edit_since_first_event_s": 391.906,
+      "timestamp_keys": [
+        "timestamp",
+        "written_at"
+      ],
+      "results": [
+        {
+          "duration_api_ms": 682183,
+          "total_cost_usd": 5.0495306000000015,
+          "safety_stops": 0,
+          "is_error": false,
+          "num_turns": 81,
+          "subtype": "success",
+          "ttft_ms": 2045,
+          "duration_ms": 898194,
+          "ttft_stream_ms": 1702,
+          "time_to_request_ms": 991,
+          "first_content_frame_ms": 1704,
+          "queued_turn_count": 0,
+          "result_index": 0
+        }
+      ]
+    },
+    {
+      "program": "claude",
+      "log": "T020.do.1.2.json",
+      "calls": 83,
+      "categories": {
+        "mixed": 28,
+        "read": 12,
+        "unknown": 33,
+        "edit": 10
+      },
+      "contains": {
+        "read": 39,
+        "search": 17,
+        "unknown": 44,
+        "edit": 12,
+        "other": 4
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 18,
+      "first_event_epoch": 1796137643.487,
+      "first_recognized_edit_since_first_event_s": 79.757,
+      "timestamp_keys": [
+        "timestamp",
+        "written_at"
+      ],
+      "results": [
+        {
+          "duration_api_ms": 605719,
+          "total_cost_usd": 4.4692292,
+          "safety_stops": 0,
+          "is_error": false,
+          "num_turns": 84,
+          "subtype": "success",
+          "ttft_ms": 1890,
+          "duration_ms": 944709,
+          "ttft_stream_ms": 1562,
+          "time_to_request_ms": 990,
+          "first_content_frame_ms": 1563,
+          "queued_turn_count": 0,
+          "result_index": 0
+        }
+      ]
+    },
+    {
+      "program": "claude",
+      "log": "T020.do.1.json",
+      "calls": 89,
+      "categories": {
+        "mixed": 31,
+        "unknown": 8,
+        "read": 10,
+        "edit": 39,
+        "search": 1
+      },
+      "contains": {
+        "read": 37,
+        "search": 29,
+        "unknown": 21,
+        "edit": 41,
+        "other": 1
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 17,
+      "first_event_epoch": 1796129788.838,
+      "first_recognized_edit_since_first_event_s": 150.888,
+      "timestamp_keys": [
+        "timestamp",
+        "written_at"
+      ],
+      "results": []
+    },
+    {
+      "program": "claude",
+      "log": "T030.do.1.json",
+      "calls": 12,
+      "categories": {
+        "mixed": 8,
+        "read": 2,
+        "unknown": 2
+      },
+      "contains": {
+        "read": 10,
+        "unknown": 8,
+        "search": 5
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": null,
+      "first_event_epoch": 1796139043.684,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [
+        "timestamp",
+        "written_at"
+      ],
+      "results": [
+        {
+          "duration_api_ms": 53061,
+          "total_cost_usd": 0.5488502,
+          "safety_stops": 0,
+          "is_error": false,
+          "num_turns": 13,
+          "subtype": "success",
+          "ttft_ms": 1201,
+          "duration_ms": 62446,
+          "ttft_stream_ms": 807,
+          "time_to_request_ms": 205,
+          "first_content_frame_ms": 807,
+          "queued_turn_count": 0,
+          "result_index": 0
+        }
+      ]
+    },
+    {
+      "program": "claude",
+      "log": "T032.do.1.json",
+      "calls": 27,
+      "categories": {
+        "mixed": 17,
+        "read": 3,
+        "unknown": 5,
+        "edit": 1,
+        "search": 1
+      },
+      "contains": {
+        "read": 20,
+        "search": 17,
+        "unknown": 8,
+        "edit": 1
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 25,
+      "first_event_epoch": 1796139288.614,
+      "first_recognized_edit_since_first_event_s": 144.37,
+      "timestamp_keys": [
+        "timestamp",
+        "written_at"
+      ],
+      "results": [
+        {
+          "duration_api_ms": 151712,
+          "total_cost_usd": 1.1844465999999998,
+          "safety_stops": 0,
+          "is_error": false,
+          "num_turns": 28,
+          "subtype": "success",
+          "ttft_ms": 1169,
+          "duration_ms": 158739,
+          "ttft_stream_ms": 707,
+          "time_to_request_ms": 181,
+          "first_content_frame_ms": 707,
+          "queued_turn_count": 0,
+          "result_index": 0
+        }
+      ]
+    },
+    {
+      "program": "claude",
+      "log": "T033.do.1.json",
+      "calls": 14,
+      "categories": {
+        "mixed": 9,
+        "unknown": 2,
+        "read": 2,
+        "edit": 1
+      },
+      "contains": {
+        "read": 11,
+        "other": 1,
+        "unknown": 6,
+        "search": 7,
+        "edit": 1
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 13,
+      "first_event_epoch": 1796139981.619,
+      "first_recognized_edit_since_first_event_s": 104.472,
+      "timestamp_keys": [
+        "timestamp",
+        "written_at"
+      ],
+      "results": [
+        {
+          "duration_api_ms": 107626,
+          "total_cost_usd": 0.8722376,
+          "safety_stops": 0,
+          "is_error": false,
+          "num_turns": 15,
+          "subtype": "success",
+          "ttft_ms": 2501,
+          "duration_ms": 114723,
+          "ttft_stream_ms": 1038,
+          "time_to_request_ms": 240,
+          "first_content_frame_ms": 1039,
+          "queued_turn_count": 0,
+          "result_index": 0
+        }
+      ]
+    },
+    {
+      "program": "claude",
+      "log": "T036.do.1.json",
+      "calls": 36,
+      "categories": {
+        "mixed": 18,
+        "read": 6,
+        "unknown": 10,
+        "edit": 1,
+        "search": 1
+      },
+      "contains": {
+        "read": 24,
+        "search": 16,
+        "unknown": 15,
+        "edit": 5,
+        "other": 1
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 15,
+      "first_event_epoch": 1796140668.126,
+      "first_recognized_edit_since_first_event_s": 97.415,
+      "timestamp_keys": [
+        "timestamp",
+        "written_at"
+      ],
+      "results": [
+        {
+          "duration_api_ms": 222357,
+          "total_cost_usd": 1.8246238000000001,
+          "safety_stops": 0,
+          "is_error": false,
+          "num_turns": 37,
+          "subtype": "success",
+          "ttft_ms": 1782,
+          "duration_ms": 286778,
+          "ttft_stream_ms": 1401,
+          "time_to_request_ms": 705,
+          "first_content_frame_ms": 1402,
+          "queued_turn_count": 0,
+          "result_index": 0
+        }
+      ]
+    },
+    {
+      "program": "claude",
+      "log": "T037.do.1.json",
+      "calls": 64,
+      "categories": {
+        "mixed": 25,
+        "read": 12,
+        "unknown": 25,
+        "search": 2
+      },
+      "contains": {
+        "read": 37,
+        "search": 25,
+        "unknown": 27
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": null,
+      "first_event_epoch": 1796141004.323,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [
+        "timestamp",
+        "written_at"
+      ],
+      "results": [
+        {
+          "duration_api_ms": 369290,
+          "total_cost_usd": 3.814095400000002,
+          "safety_stops": 0,
+          "is_error": false,
+          "num_turns": 65,
+          "subtype": "success",
+          "ttft_ms": 1385,
+          "duration_ms": 496528,
+          "ttft_stream_ms": 1030,
+          "time_to_request_ms": 334,
+          "first_content_frame_ms": 1030,
+          "queued_turn_count": 0,
+          "result_index": 0
+        }
+      ]
+    },
+    {
+      "program": "claude",
+      "log": "T038.do.1.json",
+      "calls": 17,
+      "categories": {
+        "mixed": 12,
+        "read": 1,
+        "unknown": 4
+      },
+      "contains": {
+        "read": 13,
+        "search": 12,
+        "unknown": 5
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": null,
+      "first_event_epoch": 1796141578.198,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [
+        "timestamp",
+        "written_at"
+      ],
+      "results": [
+        {
+          "duration_api_ms": 81526,
+          "total_cost_usd": 0.8814427999999997,
+          "safety_stops": 0,
+          "is_error": false,
+          "num_turns": 18,
+          "subtype": "success",
+          "ttft_ms": 2182,
+          "duration_ms": 92718,
+          "ttft_stream_ms": 908,
+          "time_to_request_ms": 273,
+          "first_content_frame_ms": 909,
+          "queued_turn_count": 0,
+          "result_index": 0
+        }
+      ]
+    },
+    {
+      "program": "claude",
+      "log": "T041.do.1.json",
+      "calls": 5,
+      "categories": {
+        "mixed": 2,
+        "read": 1,
+        "unknown": 2
+      },
+      "contains": {
+        "read": 3,
+        "search": 1,
+        "unknown": 3
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": null,
+      "first_event_epoch": 1796140099.084,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [
+        "timestamp",
+        "written_at"
+      ],
+      "results": [
+        {
+          "duration_api_ms": 26770,
+          "total_cost_usd": 0.328355,
+          "safety_stops": 0,
+          "is_error": false,
+          "num_turns": 6,
+          "subtype": "success",
+          "ttft_ms": 1689,
+          "duration_ms": 34087,
+          "ttft_stream_ms": 750,
+          "time_to_request_ms": 177,
+          "first_content_frame_ms": 751,
+          "queued_turn_count": 0,
+          "result_index": 0
+        }
+      ]
+    },
+    {
+      "program": "claude",
+      "log": "T045.do.1.json",
+      "calls": 23,
+      "categories": {
+        "mixed": 14,
+        "unknown": 8,
+        "read": 1
+      },
+      "contains": {
+        "read": 15,
+        "search": 14,
+        "unknown": 8
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": null,
+      "first_event_epoch": 1796141518.821,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [
+        "timestamp",
+        "written_at"
+      ],
+      "results": [
+        {
+          "duration_api_ms": 95323,
+          "total_cost_usd": 0.8134518,
+          "safety_stops": 0,
+          "is_error": false,
+          "num_turns": 24,
+          "subtype": "success",
+          "ttft_ms": 1121,
+          "duration_ms": 174050,
+          "ttft_stream_ms": 733,
+          "time_to_request_ms": 157,
+          "first_content_frame_ms": 733,
+          "queued_turn_count": 0,
+          "result_index": 0
+        }
+      ]
+    },
+    {
+      "program": "claude",
+      "log": "T046.do.1.2.json",
+      "calls": 38,
+      "categories": {
+        "mixed": 20,
+        "read": 4,
+        "search": 3,
+        "edit": 7,
+        "unknown": 3,
+        "other": 1
+      },
+      "contains": {
+        "read": 22,
+        "search": 19,
+        "unknown": 8,
+        "edit": 10,
+        "other": 1
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 14,
+      "first_event_epoch": 1796143916.3,
+      "first_recognized_edit_since_first_event_s": 114.301,
+      "timestamp_keys": [
+        "timestamp",
+        "written_at"
+      ],
+      "results": [
+        {
+          "duration_api_ms": 307792,
+          "total_cost_usd": 2.0419404,
+          "safety_stops": 0,
+          "is_error": false,
+          "num_turns": 39,
+          "subtype": "success",
+          "ttft_ms": 1167,
+          "duration_ms": 429069,
+          "ttft_stream_ms": 865,
+          "time_to_request_ms": 91,
+          "first_content_frame_ms": 865,
+          "queued_turn_count": 0,
+          "result_index": 0
+        }
+      ]
+    },
+    {
+      "program": "claude",
+      "log": "T046.do.1.json",
+      "calls": 53,
+      "categories": {
+        "mixed": 24,
+        "read": 10,
+        "unknown": 14,
+        "search": 1,
+        "edit": 4
+      },
+      "contains": {
+        "read": 31,
+        "search": 18,
+        "unknown": 26,
+        "other": 1,
+        "edit": 8
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 22,
+      "first_event_epoch": 1796141699.991,
+      "first_recognized_edit_since_first_event_s": 176.735,
+      "timestamp_keys": [
+        "timestamp",
+        "written_at"
+      ],
+      "results": []
+    },
+    {
+      "program": "claude",
+      "log": "T048.do.1.json",
+      "calls": 45,
+      "categories": {
+        "read": 14,
+        "mixed": 19,
+        "unknown": 11,
+        "edit": 1
+      },
+      "contains": {
+        "read": 33,
+        "search": 16,
+        "unknown": 16,
+        "edit": 5
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 26,
+      "first_event_epoch": 1796143916.265,
+      "first_recognized_edit_since_first_event_s": 204.834,
+      "timestamp_keys": [
+        "timestamp",
+        "written_at"
+      ],
+      "results": [
+        {
+          "duration_api_ms": 324309,
+          "total_cost_usd": 2.7198920000000006,
+          "safety_stops": 0,
+          "is_error": false,
+          "num_turns": 46,
+          "subtype": "success",
+          "ttft_ms": 1296,
+          "duration_ms": 430951,
+          "ttft_stream_ms": 1295,
+          "time_to_request_ms": 99,
+          "first_content_frame_ms": 1296,
+          "queued_turn_count": 0,
+          "result_index": 0
+        }
+      ]
+    },
+    {
+      "program": "codex",
+      "log": "T004.do.1.2.json",
+      "calls": 11,
+      "categories": {
+        "mixed": 5,
+        "unknown": 4,
+        "run": 1,
+        "read": 1
+      },
+      "contains": {
+        "read": 6,
+        "search": 5,
+        "unknown": 4,
+        "run": 1
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": null,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": []
+    },
+    {
+      "program": "codex",
+      "log": "T004.do.1.json",
+      "calls": 9,
+      "categories": {
+        "mixed": 4,
+        "search": 2,
+        "read": 2,
+        "unknown": 1
+      },
+      "contains": {
+        "read": 6,
+        "search": 6,
+        "unknown": 2
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": null,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": []
+    },
+    {
+      "program": "codex",
+      "log": "T004.do.2.json",
+      "calls": 9,
+      "categories": {
+        "mixed": 4,
+        "unknown": 4,
+        "read": 1
+      },
+      "contains": {
+        "read": 5,
+        "search": 3,
+        "unknown": 4,
+        "other": 1
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": null,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": []
+    },
+    {
+      "program": "codex",
+      "log": "T005.do.1.json",
+      "calls": 13,
+      "categories": {
+        "read": 4,
+        "mixed": 1,
+        "other": 4,
+        "search": 3,
+        "unknown": 1
+      },
+      "contains": {
+        "read": 5,
+        "search": 4,
+        "other": 4,
+        "unknown": 1
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": null,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": []
+    },
+    {
+      "program": "codex",
+      "log": "T006.do.1.json",
+      "calls": 10,
+      "categories": {
+        "mixed": 3,
+        "read": 1,
+        "unknown": 2,
+        "edit": 2,
+        "other": 2
+      },
+      "contains": {
+        "read": 4,
+        "search": 3,
+        "run": 1,
+        "unknown": 2,
+        "edit": 2,
+        "other": 2
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 6,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": []
+    },
+    {
+      "program": "codex",
+      "log": "T011.do.1.json",
+      "calls": 6,
+      "categories": {
+        "mixed": 4,
+        "search": 1,
+        "unknown": 1
+      },
+      "contains": {
+        "read": 4,
+        "search": 5,
+        "unknown": 1
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": null,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": []
+    },
+    {
+      "program": "codex",
+      "log": "T012.do.1.json",
+      "calls": 12,
+      "categories": {
+        "mixed": 8,
+        "edit": 2,
+        "unknown": 2
+      },
+      "contains": {
+        "read": 8,
+        "search": 8,
+        "edit": 2,
+        "other": 1,
+        "unknown": 2
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 6,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": []
+    },
+    {
+      "program": "codex",
+      "log": "T013.do.1.json",
+      "calls": 16,
+      "categories": {
+        "mixed": 7,
+        "search": 2,
+        "read": 4,
+        "run": 1,
+        "edit": 1,
+        "other": 1
+      },
+      "contains": {
+        "read": 11,
+        "search": 8,
+        "run": 1,
+        "other": 3,
+        "edit": 1
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 14,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": []
+    },
+    {
+      "program": "codex",
+      "log": "T018.do.1.json",
+      "calls": 27,
+      "categories": {
+        "mixed": 11,
+        "search": 2,
+        "edit": 6,
+        "read": 3,
+        "run": 2,
+        "other": 2,
+        "unknown": 1
+      },
+      "contains": {
+        "read": 13,
+        "search": 11,
+        "other": 4,
+        "run": 4,
+        "edit": 6,
+        "unknown": 1
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 10,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": []
+    },
+    {
+      "program": "codex",
+      "log": "T019.do.1.json",
+      "calls": 9,
+      "categories": {
+        "mixed": 4,
+        "edit": 2,
+        "run": 1,
+        "read": 1,
+        "other": 1
+      },
+      "contains": {
+        "read": 5,
+        "search": 3,
+        "edit": 2,
+        "run": 1,
+        "other": 2
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 4,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": []
+    },
+    {
+      "program": "codex",
+      "log": "T021.do.2.json",
+      "calls": 17,
+      "categories": {
+        "mixed": 7,
+        "unknown": 2,
+        "search": 5,
+        "edit": 2,
+        "run": 1
+      },
+      "contains": {
+        "read": 7,
+        "search": 10,
+        "unknown": 2,
+        "edit": 2,
+        "run": 1,
+        "other": 2
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 12,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": []
+    },
+    {
+      "program": "codex",
+      "log": "T022.do.1.json",
+      "calls": 17,
+      "categories": {
+        "mixed": 13,
+        "search": 1,
+        "edit": 3
+      },
+      "contains": {
+        "read": 12,
+        "search": 11,
+        "edit": 3,
+        "other": 2,
+        "run": 2
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 9,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": []
+    },
+    {
+      "program": "codex",
+      "log": "T023.do.1.2.json",
+      "calls": 3,
+      "categories": {
+        "mixed": 3
+      },
+      "contains": {
+        "read": 2,
+        "search": 3,
+        "run": 1
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": null,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": []
+    },
+    {
+      "program": "codex",
+      "log": "T023.do.1.json",
+      "calls": 6,
+      "categories": {
+        "mixed": 3,
+        "search": 1,
+        "read": 1,
+        "unknown": 1
+      },
+      "contains": {
+        "read": 4,
+        "search": 4,
+        "unknown": 1
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": null,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": []
+    },
+    {
+      "program": "codex",
+      "log": "T025.do.1.json",
+      "calls": 16,
+      "categories": {
+        "mixed": 7,
+        "edit": 6,
+        "run": 2,
+        "read": 1
+      },
+      "contains": {
+        "read": 8,
+        "search": 5,
+        "edit": 6,
+        "run": 2,
+        "other": 2
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 4,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": []
+    },
+    {
+      "program": "codex",
+      "log": "T026.do.2.json",
+      "calls": 10,
+      "categories": {
+        "mixed": 3,
+        "edit": 3,
+        "unknown": 1,
+        "run": 1,
+        "read": 1,
+        "other": 1
+      },
+      "contains": {
+        "read": 4,
+        "search": 3,
+        "run": 2,
+        "edit": 3,
+        "unknown": 1,
+        "other": 1
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 4,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": []
+    },
+    {
+      "program": "codex",
+      "log": "T027.do.1.json",
+      "calls": 15,
+      "categories": {
+        "mixed": 7,
+        "edit": 4,
+        "run": 2,
+        "read": 1,
+        "unknown": 1
+      },
+      "contains": {
+        "read": 8,
+        "search": 7,
+        "run": 3,
+        "other": 1,
+        "edit": 4,
+        "unknown": 1
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 8,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": []
+    },
+    {
+      "program": "codex",
+      "log": "T028.do.1.json",
+      "calls": 13,
+      "categories": {
+        "mixed": 6,
+        "search": 1,
+        "edit": 3,
+        "run": 1,
+        "read": 1,
+        "other": 1
+      },
+      "contains": {
+        "read": 6,
+        "search": 6,
+        "run": 2,
+        "edit": 4,
+        "other": 2
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 5,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": []
+    },
+    {
+      "program": "codex",
+      "log": "T029.do.1.2.json",
+      "calls": 11,
+      "categories": {
+        "read": 6,
+        "search": 1,
+        "edit": 2,
+        "other": 2
+      },
+      "contains": {
+        "read": 6,
+        "search": 1,
+        "edit": 2,
+        "other": 2
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 8,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": []
+    },
+    {
+      "program": "codex",
+      "log": "T029.do.1.json",
+      "calls": 11,
+      "categories": {
+        "mixed": 5,
+        "run": 1,
+        "other": 2,
+        "edit": 2,
+        "unknown": 1
+      },
+      "contains": {
+        "read": 5,
+        "search": 4,
+        "run": 2,
+        "other": 2,
+        "edit": 2,
+        "unknown": 1
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 8,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": []
+    },
+    {
+      "program": "codex",
+      "log": "T029.do.2.json",
+      "calls": 10,
+      "categories": {
+        "mixed": 2,
+        "search": 1,
+        "read": 3,
+        "edit": 2,
+        "other": 2
+      },
+      "contains": {
+        "read": 5,
+        "search": 3,
+        "edit": 2,
+        "other": 2
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 7,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": []
+    },
+    {
+      "program": "codex",
+      "log": "T031.do.1.json",
+      "calls": 18,
+      "categories": {
+        "read": 5,
+        "other": 5,
+        "search": 3,
+        "mixed": 4,
+        "edit": 1
+      },
+      "contains": {
+        "read": 9,
+        "other": 5,
+        "search": 7,
+        "edit": 1
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 16,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": []
+    },
+    {
+      "program": "codex",
+      "log": "T034.do.1.json",
+      "calls": 22,
+      "categories": {
+        "read": 4,
+        "mixed": 10,
+        "edit": 6,
+        "run": 2
+      },
+      "contains": {
+        "read": 14,
+        "search": 7,
+        "edit": 6,
+        "other": 3,
+        "run": 2
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 9,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": []
+    },
+    {
+      "program": "codex",
+      "log": "T034.do.2.json",
+      "calls": 24,
+      "categories": {
+        "read": 8,
+        "mixed": 8,
+        "unknown": 1,
+        "search": 1,
+        "other": 2,
+        "edit": 3,
+        "run": 1
+      },
+      "contains": {
+        "read": 16,
+        "search": 7,
+        "unknown": 1,
+        "other": 4,
+        "edit": 3,
+        "run": 1
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 15,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": []
+    },
+    {
+      "program": "codex",
+      "log": "T044.do.1.json",
+      "calls": 19,
+      "categories": {
+        "mixed": 9,
+        "edit": 4,
+        "run": 2,
+        "unknown": 2,
+        "read": 2
+      },
+      "contains": {
+        "read": 11,
+        "search": 9,
+        "run": 3,
+        "edit": 4,
+        "unknown": 2
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 7,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": []
+    },
+    {
+      "program": "codex",
+      "log": "T049.do.1.json",
+      "calls": 18,
+      "categories": {
+        "mixed": 11,
+        "edit": 2,
+        "other": 2,
+        "unknown": 2,
+        "read": 1
+      },
+      "contains": {
+        "read": 12,
+        "search": 11,
+        "run": 1,
+        "edit": 2,
+        "other": 2,
+        "unknown": 2
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 10,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": []
+    },
+    {
+      "program": "agy",
+      "log": "T003.do.1.json",
+      "calls": 22,
+      "categories": {
+        "read": 15,
+        "search": 7
+      },
+      "contains": {
+        "read": 15,
+        "search": 7
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": null,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": []
+    },
+    {
+      "program": "agy",
+      "log": "T007.do.1.json",
+      "calls": 67,
+      "categories": {
+        "read": 38,
+        "mixed": 5,
+        "search": 12,
+        "edit": 8,
+        "unknown": 4
+      },
+      "contains": {
+        "read": 43,
+        "search": 16,
+        "edit": 8,
+        "unknown": 4,
+        "other": 1
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 55,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": [
+        {
+          "status": "SUCCESS",
+          "duration_seconds": 698.691719792,
+          "num_turns": 1
+        }
+      ]
+    },
+    {
+      "program": "agy",
+      "log": "T009.do.1.json",
+      "calls": 31,
+      "categories": {
+        "read": 16,
+        "search": 4,
+        "run": 2,
+        "mixed": 3,
+        "edit": 6
+      },
+      "contains": {
+        "read": 19,
+        "search": 5,
+        "run": 3,
+        "edit": 6,
+        "other": 1
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 24,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": [
+        {
+          "status": "SUCCESS",
+          "duration_seconds": 194.760301268,
+          "num_turns": 1
+        }
+      ]
+    },
+    {
+      "program": "agy",
+      "log": "T015.do.1.json",
+      "calls": 37,
+      "categories": {
+        "read": 17,
+        "mixed": 4,
+        "search": 7,
+        "edit": 7,
+        "unknown": 2
+      },
+      "contains": {
+        "read": 21,
+        "search": 10,
+        "edit": 7,
+        "unknown": 2,
+        "other": 1
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 25,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": [
+        {
+          "status": "SUCCESS",
+          "duration_seconds": 384.634568246,
+          "num_turns": 1
+        }
+      ]
+    },
+    {
+      "program": "agy",
+      "log": "T017.do.1.json",
+      "calls": 91,
+      "categories": {
+        "read": 47,
+        "mixed": 2,
+        "search": 10,
+        "other": 4,
+        "edit": 28
+      },
+      "contains": {
+        "read": 49,
+        "search": 12,
+        "other": 4,
+        "edit": 28
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 52,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": []
+    },
+    {
+      "program": "agy",
+      "log": "T020.do.2.json",
+      "calls": 85,
+      "categories": {
+        "read": 45,
+        "search": 1,
+        "other": 11,
+        "unknown": 6,
+        "mixed": 2,
+        "edit": 20
+      },
+      "contains": {
+        "read": 47,
+        "search": 1,
+        "other": 13,
+        "unknown": 6,
+        "edit": 20
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 59,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": [
+        {
+          "status": "SUCCESS",
+          "duration_seconds": 911.743344979,
+          "num_turns": 1
+        }
+      ]
+    },
+    {
+      "program": "agy",
+      "log": "T021.do.1.json",
+      "calls": 44,
+      "categories": {
+        "read": 17,
+        "search": 18,
+        "unknown": 1,
+        "edit": 5,
+        "run": 2,
+        "other": 1
+      },
+      "contains": {
+        "read": 17,
+        "search": 18,
+        "unknown": 1,
+        "edit": 5,
+        "run": 2,
+        "other": 1
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 34,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": [
+        {
+          "status": "SUCCESS",
+          "duration_seconds": 403.894622927,
+          "num_turns": 1
+        }
+      ]
+    },
+    {
+      "program": "agy",
+      "log": "T024.do.1.json",
+      "calls": 34,
+      "categories": {
+        "read": 19,
+        "mixed": 6,
+        "search": 6,
+        "unknown": 2,
+        "edit": 1
+      },
+      "contains": {
+        "read": 24,
+        "other": 3,
+        "search": 9,
+        "unknown": 3,
+        "edit": 1
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 33,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": [
+        {
+          "status": "SUCCESS",
+          "duration_seconds": 326.283291292,
+          "num_turns": 1
+        }
+      ]
+    },
+    {
+      "program": "agy",
+      "log": "T026.do.1.json",
+      "calls": 35,
+      "categories": {
+        "read": 18,
+        "mixed": 3,
+        "search": 9,
+        "other": 2,
+        "edit": 2,
+        "unknown": 1
+      },
+      "contains": {
+        "read": 21,
+        "search": 11,
+        "other": 3,
+        "edit": 2,
+        "unknown": 1
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 31,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": [
+        {
+          "status": "SUCCESS",
+          "duration_seconds": 274.004342547,
+          "num_turns": 1
+        }
+      ]
+    },
+    {
+      "program": "agy",
+      "log": "T035.do.1.json",
+      "calls": 27,
+      "categories": {
+        "read": 11,
+        "search": 4,
+        "edit": 8,
+        "unknown": 3,
+        "other": 1
+      },
+      "contains": {
+        "read": 11,
+        "search": 4,
+        "edit": 8,
+        "unknown": 3,
+        "other": 1
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 14,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": [
+        {
+          "status": "SUCCESS",
+          "duration_seconds": 334.96509188,
+          "num_turns": 1
+        }
+      ]
+    },
+    {
+      "program": "agy",
+      "log": "T042.do.1.json",
+      "calls": 51,
+      "categories": {
+        "read": 26,
+        "search": 11,
+        "mixed": 3,
+        "unknown": 6,
+        "edit": 4,
+        "other": 1
+      },
+      "contains": {
+        "read": 29,
+        "search": 14,
+        "unknown": 6,
+        "edit": 4,
+        "other": 1
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 38,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": [
+        {
+          "status": "SUCCESS",
+          "duration_seconds": 463.391258776,
+          "num_turns": 1
+        }
+      ]
+    },
+    {
+      "program": "agy",
+      "log": "T043.do.1.json",
+      "calls": 11,
+      "categories": {
+        "read": 7,
+        "mixed": 1,
+        "unknown": 1,
+        "other": 1,
+        "search": 1
+      },
+      "contains": {
+        "read": 8,
+        "search": 2,
+        "unknown": 1,
+        "other": 1
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": null,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": []
+    },
+    {
+      "program": "agy",
+      "log": "T048.do.2.json",
+      "calls": 71,
+      "categories": {
+        "read": 35,
+        "search": 14,
+        "mixed": 4,
+        "edit": 17,
+        "run": 1
+      },
+      "contains": {
+        "read": 38,
+        "search": 17,
+        "edit": 18,
+        "run": 1,
+        "other": 1
+      },
+      "child_calls": 0,
+      "first_edit_call_ordinal": 50,
+      "first_event_epoch": null,
+      "first_recognized_edit_since_first_event_s": null,
+      "timestamp_keys": [],
+      "results": [
+        {
+          "status": "SUCCESS",
+          "duration_seconds": 526.475862633,
+          "num_turns": 1
+        }
+      ]
+    }
+  ],
+  "hub_rows": [
+    {
+      "task": "T001.do",
+      "node": "claude-laptop-3dcff640",
+      "program": "claude",
+      "leases": [
+        1796127786
+      ],
+      "submissions": [
+        1796128150
+      ],
+      "calls": 115,
+      "recent_samples": 35,
+      "first_files_beat": 1796128149,
+      "lease_to_submit_seconds": [
+        364
+      ],
+      "first_files_beat_since_latest_lease": 363
+    },
+    {
+      "task": "T002.do",
+      "node": "claude-laptop-3dcff640",
+      "program": "claude",
+      "leases": [
+        1796127786
+      ],
+      "submissions": [
+        1796128331
+      ],
+      "calls": 56,
+      "recent_samples": 37,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [
+        545
+      ],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T003.do",
+      "node": "agy-laptop-d7271a4f",
+      "program": "agy",
+      "leases": [
+        1796127986
+      ],
+      "submissions": [],
+      "calls": 21,
+      "recent_samples": 9,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T004.do",
+      "node": "codex-laptop-7104f128",
+      "program": "codex",
+      "leases": [
+        1796127986,
+        1796128096,
+        1796128326
+      ],
+      "submissions": [
+        1796128326,
+        1796128472
+      ],
+      "calls": 16,
+      "recent_samples": 16,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [
+        0,
+        146
+      ],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T005.do",
+      "node": "codex-laptop-7104f128",
+      "program": "codex",
+      "leases": [
+        1796128031
+      ],
+      "submissions": [
+        1796128096
+      ],
+      "calls": 12,
+      "recent_samples": 6,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [
+        65
+      ],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T006.do",
+      "node": "codex-laptop-7104f128",
+      "program": "codex",
+      "leases": [
+        1796128151
+      ],
+      "submissions": [
+        1796128233
+      ],
+      "calls": 5,
+      "recent_samples": 5,
+      "first_files_beat": 1796128196,
+      "lease_to_submit_seconds": [
+        82
+      ],
+      "first_files_beat_since_latest_lease": 45
+    },
+    {
+      "task": "T008.do",
+      "node": "claude-laptop-3dcff640",
+      "program": "claude",
+      "leases": [
+        1796128170
+      ],
+      "submissions": [
+        1796128286
+      ],
+      "calls": 9,
+      "recent_samples": 9,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [
+        116
+      ],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T009.do",
+      "node": "agy-laptop-d7271a4f",
+      "program": "agy",
+      "leases": [
+        1796128233
+      ],
+      "submissions": [
+        1796128433
+      ],
+      "calls": 29,
+      "recent_samples": 16,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [
+        200
+      ],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T007.do",
+      "node": "agy-laptop-d7271a4f",
+      "program": "agy",
+      "leases": [
+        1796128331
+      ],
+      "submissions": [
+        1796129033
+      ],
+      "calls": 65,
+      "recent_samples": 49,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [
+        702
+      ],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T010.do",
+      "node": "claude-laptop-3dcff640",
+      "program": "claude",
+      "leases": [
+        1796128502
+      ],
+      "submissions": [
+        1796128567
+      ],
+      "calls": 0,
+      "recent_samples": 0,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [
+        65
+      ],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T011.do",
+      "node": "codex-laptop-7104f128",
+      "program": "codex",
+      "leases": [
+        1796128502
+      ],
+      "submissions": [],
+      "calls": 2,
+      "recent_samples": 2,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T012.do",
+      "node": "codex-laptop-7104f128",
+      "program": "codex",
+      "leases": [
+        1796128575
+      ],
+      "submissions": [
+        1796128785
+      ],
+      "calls": 10,
+      "recent_samples": 10,
+      "first_files_beat": 1796128646,
+      "lease_to_submit_seconds": [
+        210
+      ],
+      "first_files_beat_since_latest_lease": 71
+    },
+    {
+      "task": "T013.do",
+      "node": "codex-laptop-7104f128",
+      "program": "codex",
+      "leases": [
+        1796128575
+      ],
+      "submissions": [],
+      "calls": 13,
+      "recent_samples": 11,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T014.do",
+      "node": "claude-laptop-3dcff640",
+      "program": "claude",
+      "leases": [
+        1796128576
+      ],
+      "submissions": [
+        1796128667
+      ],
+      "calls": 10,
+      "recent_samples": 6,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [
+        91
+      ],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T015.do",
+      "node": "agy-laptop-d7271a4f",
+      "program": "agy",
+      "leases": [
+        1796128667
+      ],
+      "submissions": [
+        1796129055
+      ],
+      "calls": 37,
+      "recent_samples": 33,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [
+        388
+      ],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T016.do",
+      "node": "claude-laptop-3dcff640",
+      "program": "claude",
+      "leases": [
+        1796128720
+      ],
+      "submissions": [
+        1796128755
+      ],
+      "calls": 0,
+      "recent_samples": 0,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [
+        35
+      ],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T013.do",
+      "node": "claude-laptop-3dcff640",
+      "program": "claude",
+      "leases": [
+        1796128755,
+        1796138749
+      ],
+      "submissions": [
+        1796130004,
+        1796138999
+      ],
+      "calls": 80,
+      "recent_samples": 64,
+      "first_files_beat": 1796129177,
+      "lease_to_submit_seconds": [
+        1249,
+        250
+      ],
+      "first_files_beat_since_latest_lease": 422
+    },
+    {
+      "task": "T017.do",
+      "node": "agy-laptop-d7271a4f",
+      "program": "agy",
+      "leases": [
+        1796129313
+      ],
+      "submissions": [],
+      "calls": 90,
+      "recent_samples": 60,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T018.do",
+      "node": "codex-laptop-7104f128",
+      "program": "codex",
+      "leases": [
+        1796129690
+      ],
+      "submissions": [
+        1796129992
+      ],
+      "calls": 20,
+      "recent_samples": 17,
+      "first_files_beat": 1796129827,
+      "lease_to_submit_seconds": [
+        302
+      ],
+      "first_files_beat_since_latest_lease": 137
+    },
+    {
+      "task": "T019.do",
+      "node": "codex-laptop-7104f128",
+      "program": "codex",
+      "leases": [
+        1796129690
+      ],
+      "submissions": [
+        1796129744
+      ],
+      "calls": 0,
+      "recent_samples": 0,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [
+        54
+      ],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T020.do",
+      "node": "claude-laptop-3dcff640",
+      "program": "claude",
+      "leases": [
+        1796129784,
+        1796137640
+      ],
+      "submissions": [
+        1796138589
+      ],
+      "calls": 167,
+      "recent_samples": 117,
+      "first_files_beat": 1796129981,
+      "lease_to_submit_seconds": [
+        949
+      ],
+      "first_files_beat_since_latest_lease": 197
+    },
+    {
+      "task": "T021.do",
+      "node": "agy-laptop-d7271a4f",
+      "program": "agy",
+      "leases": [
+        1796129992
+      ],
+      "submissions": [
+        1796130398
+      ],
+      "calls": 44,
+      "recent_samples": 35,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [
+        406
+      ],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T022.do",
+      "node": "codex-laptop-7104f128",
+      "program": "codex",
+      "leases": [
+        1796130004
+      ],
+      "submissions": [
+        1796130269
+      ],
+      "calls": 12,
+      "recent_samples": 12,
+      "first_files_beat": 1796130155,
+      "lease_to_submit_seconds": [
+        265
+      ],
+      "first_files_beat_since_latest_lease": 151
+    },
+    {
+      "task": "T017.do",
+      "node": "claude-laptop-3dcff640",
+      "program": "claude",
+      "leases": [
+        1796137640
+      ],
+      "submissions": [
+        1796138543
+      ],
+      "calls": 77,
+      "recent_samples": 56,
+      "first_files_beat": 1796138065,
+      "lease_to_submit_seconds": [
+        903
+      ],
+      "first_files_beat_since_latest_lease": 425
+    },
+    {
+      "task": "T021.do",
+      "node": "codex-laptop-7104f128",
+      "program": "codex",
+      "leases": [
+        1796137641
+      ],
+      "submissions": [
+        1796137756
+      ],
+      "calls": 10,
+      "recent_samples": 6,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [
+        115
+      ],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T023.do",
+      "node": "codex-laptop-7104f128",
+      "program": "codex",
+      "leases": [
+        1796137641
+      ],
+      "submissions": [],
+      "calls": 0,
+      "recent_samples": 0,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T024.do",
+      "node": "agy-laptop-d7271a4f",
+      "program": "agy",
+      "leases": [
+        1796137681
+      ],
+      "submissions": [
+        1796138011
+      ],
+      "calls": 34,
+      "recent_samples": 23,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [
+        330
+      ],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T025.do",
+      "node": "codex-laptop-7104f128",
+      "program": "codex",
+      "leases": [
+        1796138012
+      ],
+      "submissions": [
+        1796138235
+      ],
+      "calls": 9,
+      "recent_samples": 9,
+      "first_files_beat": 1796138086,
+      "lease_to_submit_seconds": [
+        223
+      ],
+      "first_files_beat_since_latest_lease": 74
+    },
+    {
+      "task": "T026.do",
+      "node": "agy-laptop-d7271a4f",
+      "program": "agy",
+      "leases": [
+        1796138194
+      ],
+      "submissions": [
+        1796138474
+      ],
+      "calls": 35,
+      "recent_samples": 21,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [
+        280
+      ],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T027.do",
+      "node": "codex-laptop-7104f128",
+      "program": "codex",
+      "leases": [
+        1796138320
+      ],
+      "submissions": [
+        1796138471
+      ],
+      "calls": 10,
+      "recent_samples": 9,
+      "first_files_beat": 1796138392,
+      "lease_to_submit_seconds": [
+        151
+      ],
+      "first_files_beat_since_latest_lease": 72
+    },
+    {
+      "task": "T020.do",
+      "node": "agy-laptop-d7271a4f",
+      "program": "agy",
+      "leases": [
+        1796138749
+      ],
+      "submissions": [
+        1796139665
+      ],
+      "calls": 82,
+      "recent_samples": 51,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [
+        916
+      ],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T026.do",
+      "node": "codex-laptop-7104f128",
+      "program": "codex",
+      "leases": [
+        1796138749
+      ],
+      "submissions": [
+        1796138840
+      ],
+      "calls": 6,
+      "recent_samples": 6,
+      "first_files_beat": 1796138816,
+      "lease_to_submit_seconds": [
+        91
+      ],
+      "first_files_beat_since_latest_lease": 67
+    },
+    {
+      "task": "T028.do",
+      "node": "codex-laptop-7104f128",
+      "program": "codex",
+      "leases": [
+        1796138831
+      ],
+      "submissions": [
+        1796138931
+      ],
+      "calls": 6,
+      "recent_samples": 6,
+      "first_files_beat": 1796138892,
+      "lease_to_submit_seconds": [
+        100
+      ],
+      "first_files_beat_since_latest_lease": 61
+    },
+    {
+      "task": "T029.do",
+      "node": "codex-laptop-7104f128",
+      "program": "codex",
+      "leases": [
+        1796138956,
+        1796139108,
+        1796139149
+      ],
+      "submissions": [
+        1796139149
+      ],
+      "calls": 8,
+      "recent_samples": 6,
+      "first_files_beat": 1796139030,
+      "lease_to_submit_seconds": [
+        0
+      ],
+      "first_files_beat_since_latest_lease": 74
+    },
+    {
+      "task": "T030.do",
+      "node": "claude-laptop-3dcff640",
+      "program": "claude",
+      "leases": [
+        1796139042
+      ],
+      "submissions": [
+        1796139108
+      ],
+      "calls": 12,
+      "recent_samples": 6,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [
+        66
+      ],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T031.do",
+      "node": "codex-laptop-7104f128",
+      "program": "codex",
+      "leases": [
+        1796139216
+      ],
+      "submissions": [
+        1796139287
+      ],
+      "calls": 8,
+      "recent_samples": 6,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [
+        71
+      ],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T032.do",
+      "node": "claude-laptop-3dcff640",
+      "program": "claude",
+      "leases": [
+        1796139287
+      ],
+      "submissions": [
+        1796139448
+      ],
+      "calls": 24,
+      "recent_samples": 12,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [
+        161
+      ],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T033.do",
+      "node": "claude-laptop-3dcff640",
+      "program": "claude",
+      "leases": [
+        1796139980
+      ],
+      "submissions": [
+        1796140097
+      ],
+      "calls": 10,
+      "recent_samples": 6,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [
+        117
+      ],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T034.do",
+      "node": "codex-laptop-7104f128",
+      "program": "codex",
+      "leases": [
+        1796140020,
+        1796140476
+      ],
+      "submissions": [
+        1796140428,
+        1796140616
+      ],
+      "calls": 29,
+      "recent_samples": 19,
+      "first_files_beat": 1796140244,
+      "lease_to_submit_seconds": [
+        408,
+        140
+      ],
+      "first_files_beat_since_latest_lease": 224
+    },
+    {
+      "task": "T035.do",
+      "node": "agy-laptop-d7271a4f",
+      "program": "agy",
+      "leases": [
+        1796140020
+      ],
+      "submissions": [
+        1796140361
+      ],
+      "calls": 23,
+      "recent_samples": 15,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [
+        341
+      ],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T041.do",
+      "node": "claude-laptop-3dcff640",
+      "program": "claude",
+      "leases": [
+        1796140097
+      ],
+      "submissions": [
+        1796140134
+      ],
+      "calls": 4,
+      "recent_samples": 4,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [
+        37
+      ],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T042.do",
+      "node": "agy-laptop-d7271a4f",
+      "program": "agy",
+      "leases": [
+        1796140407
+      ],
+      "submissions": [
+        1796140874
+      ],
+      "calls": 50,
+      "recent_samples": 32,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [
+        467
+      ],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T043.do",
+      "node": "agy-laptop-d7271a4f",
+      "program": "agy",
+      "leases": [
+        1796140664
+      ],
+      "submissions": [],
+      "calls": 0,
+      "recent_samples": 0,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T036.do",
+      "node": "claude-laptop-3dcff640",
+      "program": "claude",
+      "leases": [
+        1796140664
+      ],
+      "submissions": [
+        1796140956
+      ],
+      "calls": 32,
+      "recent_samples": 20,
+      "first_files_beat": 1796140796,
+      "lease_to_submit_seconds": [
+        292
+      ],
+      "first_files_beat_since_latest_lease": 132
+    },
+    {
+      "task": "T044.do",
+      "node": "codex-laptop-7104f128",
+      "program": "codex",
+      "leases": [
+        1796140847
+      ],
+      "submissions": [
+        1796141068
+      ],
+      "calls": 16,
+      "recent_samples": 16,
+      "first_files_beat": 1796140986,
+      "lease_to_submit_seconds": [
+        221
+      ],
+      "first_files_beat_since_latest_lease": 139
+    },
+    {
+      "task": "T037.do",
+      "node": "claude-laptop-3dcff640",
+      "program": "claude",
+      "leases": [
+        1796141001
+      ],
+      "submissions": [
+        1796141502
+      ],
+      "calls": 62,
+      "recent_samples": 37,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [
+        501
+      ],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T045.do",
+      "node": "claude-laptop-3dcff640",
+      "program": "claude",
+      "leases": [
+        1796141516
+      ],
+      "submissions": [
+        1796141693
+      ],
+      "calls": 20,
+      "recent_samples": 10,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [
+        177
+      ],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T038.do",
+      "node": "Pommedeterre08314-bfbf1c9f",
+      "program": "claude",
+      "leases": [
+        1796141551
+      ],
+      "submissions": [],
+      "calls": 0,
+      "recent_samples": 0,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T038.do",
+      "node": "claude-laptop-3dcff640",
+      "program": "claude",
+      "leases": [
+        1796141576
+      ],
+      "submissions": [
+        1796141672
+      ],
+      "calls": 12,
+      "recent_samples": 6,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [
+        96
+      ],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T046.do",
+      "node": "Pommedeterre08314-bfbf1c9f",
+      "program": "claude",
+      "leases": [
+        1796141663,
+        1796141669,
+        1796141674,
+        1796141683,
+        1796142354,
+        1796142361,
+        1796142388,
+        1796142415,
+        1796142442,
+        1796142469,
+        1796142496,
+        1796142522,
+        1796142549,
+        1796142575,
+        1796142601,
+        1796142628,
+        1796142655,
+        1796142681,
+        1796142707,
+        1796142734,
+        1796142761,
+        1796142787,
+        1796142813,
+        1796142839,
+        1796142866,
+        1796142892,
+        1796142919,
+        1796142946,
+        1796142972,
+        1796142998,
+        1796143024,
+        1796143051,
+        1796143078,
+        1796143104,
+        1796143131,
+        1796143157,
+        1796143183,
+        1796143210,
+        1796143237,
+        1796143263,
+        1796143290,
+        1796143316,
+        1796143343,
+        1796143369,
+        1796143396,
+        1796143423,
+        1796143449,
+        1796143475,
+        1796143501,
+        1796143528,
+        1796143554,
+        1796143580,
+        1796143607,
+        1796143638,
+        1796143647,
+        1796143657,
+        1796143667,
+        1796143676,
+        1796143685,
+        1796143695,
+        1796143704,
+        1796143713,
+        1796143722,
+        1796143731,
+        1796143741,
+        1796143750,
+        1796143757,
+        1796143765
+      ],
+      "submissions": [],
+      "calls": 0,
+      "recent_samples": 0,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T046.do",
+      "node": "claude-laptop-3dcff640",
+      "program": "claude",
+      "leases": [
+        1796141698,
+        1796143915
+      ],
+      "submissions": [
+        1796144347
+      ],
+      "calls": 79,
+      "recent_samples": 61,
+      "first_files_beat": 1796141902,
+      "lease_to_submit_seconds": [
+        432
+      ],
+      "first_files_beat_since_latest_lease": 204
+    },
+    {
+      "task": "T047.do",
+      "node": "Pommedeterre08314-bfbf1c9f",
+      "program": "claude",
+      "leases": [
+        1796143633,
+        1796143643,
+        1796143652,
+        1796143662,
+        1796143671,
+        1796143681,
+        1796143690,
+        1796143699,
+        1796143709,
+        1796143718,
+        1796143727,
+        1796143736,
+        1796143746,
+        1796143750,
+        1796143757,
+        1796143765
+      ],
+      "submissions": [],
+      "calls": 0,
+      "recent_samples": 0,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T048.do",
+      "node": "claude-laptop-3dcff640",
+      "program": "claude",
+      "leases": [
+        1796143915
+      ],
+      "submissions": [
+        1796144349
+      ],
+      "calls": 40,
+      "recent_samples": 31,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [
+        434
+      ],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T048.do",
+      "node": "agy-laptop-d7271a4f",
+      "program": "agy",
+      "leases": [
+        1796144398
+      ],
+      "submissions": [
+        1796144930
+      ],
+      "calls": 68,
+      "recent_samples": 39,
+      "first_files_beat": null,
+      "lease_to_submit_seconds": [
+        532
+      ],
+      "first_files_beat_since_latest_lease": null
+    },
+    {
+      "task": "T049.do",
+      "node": "codex-laptop-7104f128",
+      "program": "codex",
+      "leases": [
+        1796144621
+      ],
+      "submissions": [
+        1796144746
+      ],
+      "calls": 12,
+      "recent_samples": 6,
+      "first_files_beat": 1796144691,
+      "lease_to_submit_seconds": [
+        125
+      ],
+      "first_files_beat_since_latest_lease": 70
+    }
+  ],
+  "sent_back_events": [
+    {
+      "t": 1796128326,
+      "event": "task_sent_back",
+      "task": "T004",
+      "why": [
+        "it no longer merges onto the integration branch, which moved while you worked: conflicts in tests/test_compute_cluster.py"
+      ]
+    },
+    {
+      "t": 1796130538,
+      "event": "task_sent_back",
+      "task": "T021",
+      "why": [
+        "the check `tests` failed on your change merged onto the integration branch (exit 1): while this hub was pushing' not found in \"git push -q --atomic failed: e info)\\nerror: failed to push some refs to '/home/ham/.cache/hamstercule/executor/ham-job-J2536e067825b-n0ztj9ec/home/tmpdgveifuh/remote.git'\\nhint: Updates were rejected because a pushed branch tip is behind its remote\\nhint: counterpart. If you want to integrate the remote changes, use 'git pull'\\nhint: before pushing again.\\nhint: See the 'Note about fast-forwards' in 'git push --help' for details.\" ---------------------------------------------------------------------- Ran 1 test in 1.512s FAILED (failures=1) FAILED (1)"
+      ]
+    },
+    {
+      "t": 1796138749,
+      "event": "task_sent_back",
+      "task": "T020",
+      "why": [
+        "the check `tests` failed on your change merged onto the integration branch (exit 1): ect).\\n\\n## Must / Must not\\n\\n`checked`: the hub checks it in code at hand-in.\\n\\nMust not:\\n- Push, merge or publish anything: the hub hands the work in and publishes it. (the hub)\\n- Change the protected files (check.py) or the harness\\'s own files. (config.toml `eval.protected`; checked)\\n\\n## Output files\\n\\n- `.hamstercule/board/T001/plan.json`\\n\\nBefore you stop, read `ham notes T001.do` (notes since you started), then run `ham check T001.do` until\\nit prints OK.\\n' ---------------------------------------------------------------------- Ran 1 test in 1.107s FAILED (failures=1) FAILED (1)"
+      ]
+    },
+    {
+      "t": 1796138749,
+      "event": "task_sent_back",
+      "task": "T013",
+      "why": [
+        "it no longer merges onto the integration branch, which moved while you worked: conflicts in hamstercule/compute.py, hamstercule/executor.py"
+      ]
+    },
+    {
+      "t": 1796138749,
+      "event": "task_sent_back",
+      "task": "T026",
+      "why": [
+        "it no longer merges onto the integration branch, which moved while you worked: conflicts in hamstercule/httpd.py"
+      ]
+    },
+    {
+      "t": 1796139149,
+      "event": "task_sent_back",
+      "task": "T029",
+      "why": [
+        "the submission changes nothing outside the workspace"
+      ]
+    },
+    {
+      "t": 1796140475,
+      "event": "task_sent_back",
+      "task": "T034",
+      "why": [
+        "the check `tests` failed on your change merged onto the integration branch (exit 1): while this hub was pushing' not found in \"git push -q --atomic failed: e info)\\nerror: failed to push some refs to '/home/ham/.cache/hamstercule/executor/ham-job-J91da8de70733-o55trm21/home/tmpbwli1ixv/remote.git'\\nhint: Updates were rejected because a pushed branch tip is behind its remote\\nhint: counterpart. If you want to integrate the remote changes, use 'git pull'\\nhint: before pushing again.\\nhint: See the 'Note about fast-forwards' in 'git push --help' for details.\" ---------------------------------------------------------------------- Ran 1 test in 0.487s FAILED (failures=1) FAILED (1)"
+      ]
+    },
+    {
+      "t": 1796144398,
+      "event": "task_sent_back",
+      "task": "T048",
+      "why": [
+        "the check `tests` failed on your change merged onto the integration branch (exit 1): le \"/home/ham/.cache/hamstercule/executor/ham-job-Jdaa36fc0de60-qcw8di7z/files/tests/test_fix_a.py\", line 54, in call c.endheaders(raw) File \"/usr/lib/python3.12/http/client.py\", line 1360, in endheaders self._send_output(message_body, encode_chunked=encode_chunked) File \"/usr/lib/python3.12/http/client.py\", line 1159, in _send_output self.send(chunk) File \"/usr/lib/python3.12/http/client.py\", line 1084, in send self.sock.sendall(data) BrokenPipeError: [Errno 32] Broken pipe ---------------------------------------------------------------------- Ran 1 test in 0.748s FAILED (errors=1) FAILED (1)"
+      ]
+    }
+  ],
+  "tools": {
+    "claude": {
+      "Bash": 758,
+      "Agent": 2,
+      "Read": 27,
+      "Write": 36,
+      "ToolSearch": 2,
+      "Edit": 58,
+      "WebFetch": 2,
+      "Monitor": 1
+    },
+    "codex": {
+      "command_execution": 291,
+      "file_change": 54,
+      "web_search": 7
+    },
+    "agy": {
+      "read_file": 275,
+      "run_command": 210,
+      "edit_file": 90,
+      "write_file": 16,
+      "update_steps": 4,
+      "search_web": 11
+    }
+  },
+  "manifest": [
+    {
+      "program": "claude",
+      "log": "T001.do.1.json",
+      "bytes": 1290704,
+      "sha256": "b63155655c5a17ac7ed1e1403744c9be78b2860ad40502f267e5eda047591182"
+    },
+    {
+      "program": "claude",
+      "log": "T002.do.1.json",
+      "bytes": 674388,
+      "sha256": "967fd02566d39c55e1256f9b6a8e821109518dcc9b3e6a32db5031004f5de136"
+    },
+    {
+      "program": "claude",
+      "log": "T008.do.1.json",
+      "bytes": 270214,
+      "sha256": "a99ad29296459e16fd895e34d30456e8735ea1f4ff446f6939cc542d20acc3f5"
+    },
+    {
+      "program": "claude",
+      "log": "T010.do.1.json",
+      "bytes": 134845,
+      "sha256": "0696ba4368c41fc842c26c22fd1d2bf222265e6f2e56890b430faddd83abf0d5"
+    },
+    {
+      "program": "claude",
+      "log": "T013.do.1.json",
+      "bytes": 1356959,
+      "sha256": "605e57a2f224431288f32744a43e33e3238ee79ec803781319583e1dc91c0bc9"
+    },
+    {
+      "program": "claude",
+      "log": "T013.do.2.json",
+      "bytes": 402564,
+      "sha256": "46e030d24aed141afcd9195b62b928b33fe085180d519ab7c8b3a28d1cd49ef7"
+    },
+    {
+      "program": "claude",
+      "log": "T014.do.1.json",
+      "bytes": 244359,
+      "sha256": "bfc3273f0c382afcf34b84caafdb9d6c9256ff89cd70ef9e94df0e954e5d6ce8"
+    },
+    {
+      "program": "claude",
+      "log": "T016.do.1.json",
+      "bytes": 90611,
+      "sha256": "3918aac1fd1bd80e366cda7f963d1400f6aab49422cc58c8d5d97182ce7cd1f9"
+    },
+    {
+      "program": "claude",
+      "log": "T017.do.1.json",
+      "bytes": 2229830,
+      "sha256": "03dad40440f4d9d08bd4a1db06903406f42735a873c91fcfa612b3bf75f1d92e"
+    },
+    {
+      "program": "claude",
+      "log": "T020.do.1.2.json",
+      "bytes": 1604303,
+      "sha256": "8371c75bfbddaf5bc5fd86c8acb2ef918f939fbc28f48b415b8894768a156ac1"
+    },
+    {
+      "program": "claude",
+      "log": "T020.do.1.json",
+      "bytes": 2966308,
+      "sha256": "fa8458c9731992d6999813ac83213797208525a117f5432c77a01cc022b7f22b"
+    },
+    {
+      "program": "claude",
+      "log": "T030.do.1.json",
+      "bytes": 165272,
+      "sha256": "006a914672ad74ece8fd39cd9a43726d550fbe741583f379c88221102095a166"
+    },
+    {
+      "program": "claude",
+      "log": "T032.do.1.json",
+      "bytes": 351338,
+      "sha256": "dba4dfe5bbad043079e06031b6015e277963018187544445cf9981abe0a533e4"
+    },
+    {
+      "program": "claude",
+      "log": "T033.do.1.json",
+      "bytes": 331818,
+      "sha256": "815ad40a69c7947bdb66cd1ade93d6f8bb61777d39e39757a0302222afbcf6de"
+    },
+    {
+      "program": "claude",
+      "log": "T036.do.1.json",
+      "bytes": 756038,
+      "sha256": "1e572cd17c2e14f958ed00c1496f34fdcae459baa1ce69bb854d6365ac13663d"
+    },
+    {
+      "program": "claude",
+      "log": "T037.do.1.json",
+      "bytes": 1119797,
+      "sha256": "480e042a7f5df6bec5bdbb754a1dad8be9389e7a8a47a67ce85b805601cf2506"
+    },
+    {
+      "program": "claude",
+      "log": "T038.do.1.json",
+      "bytes": 307727,
+      "sha256": "a2b083e8e7629e4c5513803494cb7facec94df940d334213d55a8278c63d8723"
+    },
+    {
+      "program": "claude",
+      "log": "T041.do.1.json",
+      "bytes": 79466,
+      "sha256": "4b4eaf97375ff62f5ff589a3aae49f589bbeea5f93d2489f8c88e3c3d4cf6f3b"
+    },
+    {
+      "program": "claude",
+      "log": "T045.do.1.json",
+      "bytes": 294635,
+      "sha256": "cf030c6dd3f1949ca4bc9f3c1a123619e1652b8dc32f5c2b59baa033b449a62a"
+    },
+    {
+      "program": "claude",
+      "log": "T046.do.1.2.json",
+      "bytes": 844503,
+      "sha256": "b15dcb31f00d3eb5199abd7433cc62f2b6c2e1235365271985b67ea5c3c69a0a"
+    },
+    {
+      "program": "claude",
+      "log": "T046.do.1.json",
+      "bytes": 4837012,
+      "sha256": "87b65d172dc655b2300b97bb3689196918874db7be4b65113fa8139ebc9669fa"
+    },
+    {
+      "program": "claude",
+      "log": "T048.do.1.json",
+      "bytes": 805886,
+      "sha256": "9ca67a67b90f6e9f50f5422717e8d7d4048f15b34ef00a1ee650e921bd62f1cd"
+    },
+    {
+      "program": "codex",
+      "log": "T004.do.1.2.json",
+      "bytes": 118321,
+      "sha256": "c419851edda4309d50ae9401369886bc7d6f7b0d1739b3919b8decd212cf81e9"
+    },
+    {
+      "program": "codex",
+      "log": "T004.do.1.json",
+      "bytes": 97393,
+      "sha256": "eed880083d5f56ce7eba3be4ebce87a125b85fc764ff2ad7287e046038309e16"
+    },
+    {
+      "program": "codex",
+      "log": "T004.do.2.json",
+      "bytes": 67063,
+      "sha256": "7324f1c63ae1183fc7006611bd187d988bf43ea836319094dcc247671aa5d37b"
+    },
+    {
+      "program": "codex",
+      "log": "T005.do.1.json",
+      "bytes": 48223,
+      "sha256": "69c91c75609fb0e7a95649d68ee48f080780465c4cebcbb69637c5d35842ab64"
+    },
+    {
+      "program": "codex",
+      "log": "T006.do.1.json",
+      "bytes": 50686,
+      "sha256": "0878e69ca14a07035514080fb13bbe8bc0a2fe3e8224f3bf3485af99b1bb4132"
+    },
+    {
+      "program": "codex",
+      "log": "T011.do.1.json",
+      "bytes": 71631,
+      "sha256": "84f32a7fc823b7c3a34af5effa101877447701f54dd566b682eb6798bcb37cbb"
+    },
+    {
+      "program": "codex",
+      "log": "T012.do.1.json",
+      "bytes": 107351,
+      "sha256": "68e18cf439c80901b7d51190b30966f905d813343badebbb3f93a11f1d66f803"
+    },
+    {
+      "program": "codex",
+      "log": "T013.do.1.json",
+      "bytes": 192672,
+      "sha256": "465f7a17b2abdcaa104183814e2ee60cf1d0dfbb73fab5d5e3758c64e3230138"
+    },
+    {
+      "program": "codex",
+      "log": "T018.do.1.json",
+      "bytes": 155837,
+      "sha256": "b4a72606e5d29213a3e6b5fc6ceced5ca21a5f6acd17c5080b39406d6853f5bd"
+    },
+    {
+      "program": "codex",
+      "log": "T019.do.1.json",
+      "bytes": 39644,
+      "sha256": "d91b56fd1d74e7d22ec3ffb1c4d15ceaa86d3a948a064333e8154095229a61cf"
+    },
+    {
+      "program": "codex",
+      "log": "T021.do.2.json",
+      "bytes": 611090,
+      "sha256": "38c1ff1f069a512f9819df60f76db069483ff40da1900d64d9f89e28b90c1151"
+    },
+    {
+      "program": "codex",
+      "log": "T022.do.1.json",
+      "bytes": 168765,
+      "sha256": "8d3fe3da7c902e4dd48a166ce0c7782b53722e66a7be4904ed93012a370cb885"
+    },
+    {
+      "program": "codex",
+      "log": "T023.do.1.2.json",
+      "bytes": 69504,
+      "sha256": "f3d77c27f529b3bc88fe3e1e6033db3f6ed601f96ff52a95bbb6e76f716c7fa3"
+    },
+    {
+      "program": "codex",
+      "log": "T023.do.1.json",
+      "bytes": 87503,
+      "sha256": "5b80ade520c8f40341b8aba33afd005d1d7aebd043edd8459a1c842e8ea48df6"
+    },
+    {
+      "program": "codex",
+      "log": "T025.do.1.json",
+      "bytes": 111627,
+      "sha256": "936c4a9ae81ecfa1ed911b87c0fe82da3e7a848696e7e76b592d965c1590340d"
+    },
+    {
+      "program": "codex",
+      "log": "T026.do.2.json",
+      "bytes": 48575,
+      "sha256": "3b120365bf2fe2b8666acc7bd067ec8c5ea22edf5f4f1e2743189cbaceaf439e"
+    },
+    {
+      "program": "codex",
+      "log": "T027.do.1.json",
+      "bytes": 100387,
+      "sha256": "f6f14b27c113787d4ea168ec348711322303421c122b8b2f78a0d40fb54057e6"
+    },
+    {
+      "program": "codex",
+      "log": "T028.do.1.json",
+      "bytes": 74716,
+      "sha256": "78d090725c3b055fb124045248ed548d08f7b669228467df49bfc658e2da897d"
+    },
+    {
+      "program": "codex",
+      "log": "T029.do.1.2.json",
+      "bytes": 27247,
+      "sha256": "d914959a9f899be5788a9a9ab896550751931a5cdc8fb1291fd2d3cd738cd5e9"
+    },
+    {
+      "program": "codex",
+      "log": "T029.do.1.json",
+      "bytes": 67229,
+      "sha256": "c77c3a5de8270016f12ead08c6049f6b188c394ef0333309b5682822d9d42e17"
+    },
+    {
+      "program": "codex",
+      "log": "T029.do.2.json",
+      "bytes": 50193,
+      "sha256": "94aa0ce04500ec892f144c814aaabb8950e906a20bbd75443b6cf1ae69478baa"
+    },
+    {
+      "program": "codex",
+      "log": "T031.do.1.json",
+      "bytes": 72078,
+      "sha256": "4636b97c23219b46319cf0552c27b57b25c4ae57a768d2c933e8e8fda4cbdff7"
+    },
+    {
+      "program": "codex",
+      "log": "T034.do.1.json",
+      "bytes": 270255,
+      "sha256": "01b6df0687dc62967eafaec4af824659b65a6d9c7c6379384db2ba776cb9261c"
+    },
+    {
+      "program": "codex",
+      "log": "T034.do.2.json",
+      "bytes": 202778,
+      "sha256": "b74c3e102c9a73e5e33d56c00a9bf2309886591170bc7edf51c5688311bd5af9"
+    },
+    {
+      "program": "codex",
+      "log": "T044.do.1.json",
+      "bytes": 138672,
+      "sha256": "29992b8a961dd7c3df1a507552b3b53630464f91b487e687c27489d9f6f66b2c"
+    },
+    {
+      "program": "codex",
+      "log": "T049.do.1.json",
+      "bytes": 102351,
+      "sha256": "2de6296a5ed9c6800da133bd45a9f994e8379f051dce07284076d15a4c53dc25"
+    },
+    {
+      "program": "agy",
+      "log": "T003.do.1.json",
+      "bytes": 35116,
+      "sha256": "4b3662f7db7c30a8fb2dc55483322b23cc3072ec6f3d59fa91356ec114e220e7"
+    },
+    {
+      "program": "agy",
+      "log": "T007.do.1.json",
+      "bytes": 191951,
+      "sha256": "961c16502ed3f6c20c912bd9eac6f8b47d5c329884d06594a876b17cb01084b0"
+    },
+    {
+      "program": "agy",
+      "log": "T009.do.1.json",
+      "bytes": 65444,
+      "sha256": "230d1233bdc2ed9ec5d3b51573d279a850b8939c69bb8f9e086274cf0543dc8b"
+    },
+    {
+      "program": "agy",
+      "log": "T015.do.1.json",
+      "bytes": 92647,
+      "sha256": "ac9135f7b876d725e2941c76ebb588d9474b4d5a9dd44c9aca98548d11319367"
+    },
+    {
+      "program": "agy",
+      "log": "T017.do.1.json",
+      "bytes": 124417,
+      "sha256": "fc171d0d0d4f18f7634a84f911ce99336b2428fc60121243431960b4ada3ab88"
+    },
+    {
+      "program": "agy",
+      "log": "T020.do.2.json",
+      "bytes": 155308,
+      "sha256": "77eca36fdc97761af3a60fe417766c8e20fd21bf0b2299e3996e2b1514507e3e"
+    },
+    {
+      "program": "agy",
+      "log": "T021.do.1.json",
+      "bytes": 80831,
+      "sha256": "68a97c8e26692ca4d8d5ba702a1b273ad23dab6b3bd96ddf6130d83d9c4ecd17"
+    },
+    {
+      "program": "agy",
+      "log": "T024.do.1.json",
+      "bytes": 128283,
+      "sha256": "712db4707dfc2e0940d6524a527d0bf2f48bc51b8159f0009b0a7a6649f250f4"
+    },
+    {
+      "program": "agy",
+      "log": "T026.do.1.json",
+      "bytes": 115419,
+      "sha256": "888003b32818196202e57541073dd0e03d73a290d258901ba52603ce567247b6"
+    },
+    {
+      "program": "agy",
+      "log": "T035.do.1.json",
+      "bytes": 67468,
+      "sha256": "520093e8431e68496ecac0952763c5a17c2cc2fb884537956dc52ce9d7269e89"
+    },
+    {
+      "program": "agy",
+      "log": "T042.do.1.json",
+      "bytes": 100852,
+      "sha256": "e8f449f9d4caadc96335a7baf2c9270fbd78437cb393b9d10d9a09c4d78a0be7"
+    },
+    {
+      "program": "agy",
+      "log": "T043.do.1.json",
+      "bytes": 24857,
+      "sha256": "4ca97c7d47f8a88de649d92d4adfffff7a85a1ad942cf673592953bab25ce391"
+    },
+    {
+      "program": "agy",
+      "log": "T048.do.2.json",
+      "bytes": 155138,
+      "sha256": "fd9a1f8feb654c2ec436d813b4dc9131ad8d2f6444d016ff0ed37ea3a1c0998c"
+    }
+  ],
+  "events_sha256": "e0aadf4022e5ba80dd4a136b917c63f1f7844b8db9036b2f5ccf772f49ebdc33"
+}

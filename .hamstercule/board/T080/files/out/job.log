@@ -1,0 +1,144 @@
+== host pve2-cpu  python Python 3.12.3
+== v2 classifier 2 1ae79961fc0320d9
+== stream.py sha256 d63de5bbbf1a474b  metrics.py 42748894b9cffce5
+== (2) sha256 of the two v2 replays:
+b1b50ee5284c19a84be5505067d33d2cf0550821e343fdbc643a3aaf91b9f11c  .hamstercule/board/T080/files/out/replay-v2.jsonl
+0692d8567f7b807ae6f644031de36b269ab3d8a12afe8c87a5020b03b24f55f4  .hamstercule/board/T080/files/out/replay-v2b.jsonl
+   byte-identical: NO
+== v1 CLASSIFIER 1, v2 CLASSIFIER 2, v2 RULES_DIGEST 1ae79961fc0320d9
+== (0) sha256: 61/61 identical to the manifest; missing []; differing []
+== replay lines: v1 61, v2 61; errors v1 0, v2 0
+  claude: logs 22; calls v1 886 v2 886 census 886; unknown v1 161 (18.2%) -> v2 37 (4.2%); root_source {'init': 22}
+     v2 unknown by rule: [('shell.substitution', 28), ('shell.control-flow', 5), ('shell.ssh', 3), ('shell.inline-script', 1)]
+     v2 kinds {'read': 184, 'search': 165, 'edit': 108, 'run': 17, 'other': 14, 'unknown': 37, 'mixed': 361}
+  codex: logs 26; calls v1 352 v2 352 census 352; unknown v1 8 (2.3%) -> v2 3 (0.9%); root_source {'path': 21, 'none': 5}
+     v2 unknown by rule: [('shell.substitution', 2), ('shell.inline-script', 1)]
+     v2 kinds {'read': 69, 'search': 22, 'edit': 62, 'run': 23, 'other': 36, 'unknown': 3, 'mixed': 137}
+  agy: logs 13; calls v1 606 v2 606 census 606; unknown v1 22 (3.6%) -> v2 19 (3.1%); root_source {'path': 13}
+     v2 unknown by rule: [('shell.parse-error', 16), ('shell.substitution', 3)]
+     v2 kinds {'read': 321, 'search': 119, 'edit': 106, 'run': 5, 'other': 21, 'unknown': 19, 'mixed': 15}
+== (3b) kinds != calls (or trace length != calls): v1 [], v2 []; logs whose v2 calls differ from T051's census: []
+== capture: traces differing from the replay lines: []; v2 calls whose args were not paired: 0
+== (3c) claude first edits, v2 replay without --root, against T051
+  T017.do.1.json: v2 393261 ms (delta 1355 ms, attempt 391421), root_source init; v1 427769 (delta 35863)
+  T046.do.1.2.json: v2 114436 ms (delta 135 ms, attempt 114186), root_source init; v1 227873 (delta 113572)
+== (3d) claude do logs with null first_edit_ms: v1 13 ['T001.do.1.json', 'T002.do.1.json', 'T008.do.1.json', 'T010.do.1.json', 'T014.do.1.json', 'T016.do.1.json', 'T030.do.1.json', 'T032.do.1.json', 'T033.do.1.json', 'T037.do.1.json', 'T038.do.1.json', 'T041.do.1.json', 'T045.do.1.json']; v1 with v2's root 13 ['T001.do.1.json', 'T002.do.1.json', 'T008.do.1.json', 'T010.do.1.json', 'T014.do.1.json', 'T016.do.1.json', 'T030.do.1.json', 'T032.do.1.json', 'T033.do.1.json', 'T037.do.1.json', 'T038.do.1.json', 'T041.do.1.json', 'T045.do.1.json']; v2 7 ['T001.do.1.json', 'T014.do.1.json', 'T016.do.1.json', 'T030.do.1.json', 'T032.do.1.json', 'T033.do.1.json', 'T041.do.1.json']
+  T037: v1 None, v2 116183 ms
+  codex: null first edits {'v1': 26, 'v1_rooted': 26, 'v2': 26}
+  agy: null first edits {'v1': 13, 'v1_rooted': 13, 'v2': 13}
+== (3f) label changes v1 -> v2: 142 calls
+     26  claude: unknown -> mixed  [shell.python-inline-edit+shell.grep]
+     11  claude: unknown -> mixed  [shell.python-inline-edit+shell.sed]
+      6  claude: unknown -> mixed  [shell.python-inline-edit+shell.git-diff]
+      6  claude: unknown -> read  [shell.python-inline-read]
+      5  claude: unknown -> edit  [shell.python-inline-edit]
+      3  claude: unknown -> mixed  [shell.python-inline-edit+shell.sed+shell.grep]
+      3  claude: unknown -> search  [shell.grep]
+      3  codex: unknown -> mixed  [shell.python-inline-edit+shell.ham-compute-run]
+      2  claude: mixed -> unknown  [shell.control-flow]
+      2  claude: read -> unknown  [shell.control-flow]
+      2  claude: unknown -> edit  [shell.mkdir+shell.python-inline-edit]
+      2  claude: unknown -> mixed  [shell.grep+shell.tail]
+      2  claude: unknown -> mixed  [shell.python-inline-edit+shell.ham-compute-run]
+      2  claude: unknown -> mixed  [shell.python-inline-edit+shell.ham-notes]
+      2  claude: unknown -> mixed  [shell.python-inline-edit+shell.rm+shell.ham-compute-run]
+      2  claude: unknown -> mixed  [shell.python-inline-read+shell.grep]
+      2  claude: unknown -> mixed  [shell.redirect+shell.python-inline-edit+shell.grep]
+      2  claude: unknown -> read  [shell.cat]
+      2  codex: unknown -> edit  [shell.python-inline-edit]
+      1  agy: unknown -> mixed  [shell.cat+shell.ls]
+      1  agy: unknown -> other  [shell.echo+shell.ham-task]
+      1  agy: unknown -> search  [shell.grep]
+      1  claude: run -> unknown  [shell.control-flow]
+      1  claude: unknown -> edit  [shell.mkdir+shell.redirect+shell.python-inline-edit]
+      1  claude: unknown -> edit  [shell.redirect]
+      1  claude: unknown -> edit  [shell.redirect+shell.python-inline-edit]
+      1  claude: unknown -> mixed  [shell.cat+shell.grep]
+      1  claude: unknown -> mixed  [shell.git-diff+shell.redirect+shell.cp+shell.python-inline-edit+…]
+      1  claude: unknown -> mixed  [shell.git-log+shell.redirect+shell.python-inline-edit+…]
+      1  claude: unknown -> mixed  [shell.git-show+shell.diff+shell.wc+…]
+      1  claude: unknown -> mixed  [shell.git-show+shell.python-inline-run]
+      1  claude: unknown -> mixed  [shell.grep+shell.python-inline-edit]
+      1  claude: unknown -> mixed  [shell.grep+shell.python-inline-edit+shell.git-diff]
+      1  claude: unknown -> mixed  [shell.grep+shell.python-inline-edit+shell.python3-m]
+      1  claude: unknown -> mixed  [shell.grep+shell.python-inline-read]
+      1  claude: unknown -> mixed  [shell.grep+shell.sed-i+shell.python-inline-edit+…]
+      1  claude: unknown -> mixed  [shell.ls+shell.cat]
+      1  claude: unknown -> mixed  [shell.ls+shell.python-inline-read+shell.grep]
+      1  claude: unknown -> mixed  [shell.ls+shell.python-inline-run+shell.head+…]
+      1  claude: unknown -> mixed  [shell.mkdir+shell.mv+shell.rm+…]
+      1  claude: unknown -> mixed  [shell.mkdir+shell.python-inline-edit+shell.ham-notes]
+      1  claude: unknown -> mixed  [shell.python-inline-edit+shell.cat]
+      1  claude: unknown -> mixed  [shell.python-inline-edit+shell.git-diff+shell.grep]
+      1  claude: unknown -> mixed  [shell.python-inline-edit+shell.git-diff+shell.python3]
+      1  claude: unknown -> mixed  [shell.python-inline-edit+shell.git-diff+shell.sed+…]
+      1  claude: unknown -> mixed  [shell.python-inline-edit+shell.git-rm+shell.git-status]
+      1  claude: unknown -> mixed  [shell.python-inline-edit+shell.git-status]
+      1  claude: unknown -> mixed  [shell.python-inline-edit+shell.grep+shell.git-status+…]
+      1  claude: unknown -> mixed  [shell.python-inline-edit+shell.grep+shell.python-inline-read]
+      1  claude: unknown -> mixed  [shell.python-inline-edit+shell.grep+shell.sed]
+      1  claude: unknown -> mixed  [shell.python-inline-edit+shell.grep+shell.sed+…]
+      1  claude: unknown -> mixed  [shell.python-inline-edit+shell.mkdir+shell.python3]
+      1  claude: unknown -> mixed  [shell.python-inline-edit+shell.python-inline-read]
+      1  claude: unknown -> mixed  [shell.python-inline-edit+shell.python-inline-read+shell.grep]
+      1  claude: unknown -> mixed  [shell.python-inline-edit+shell.python3]
+      1  claude: unknown -> mixed  [shell.python-inline-edit+shell.python3-m]
+      1  claude: unknown -> mixed  [shell.python-inline-edit+shell.rm+shell.git-status+…]
+      1  claude: unknown -> mixed  [shell.python-inline-edit+shell.sed+shell.cat]
+      1  claude: unknown -> mixed  [shell.python-inline-edit+shell.sed+shell.rm+…]
+      1  claude: unknown -> mixed  [shell.python-inline-read+shell.cat+shell.python-inline-run]
+      1  claude: unknown -> mixed  [shell.python-inline-read+shell.python3.11-m]
+      1  claude: unknown -> mixed  [shell.rm+shell.git-show+shell.redirect+shell.git-log]
+      1  claude: unknown -> mixed  [shell.rm+shell.mkdir+shell.cp+…]
+      1  claude: unknown -> mixed  [shell.sed+shell.grep]
+      1  claude: unknown -> mixed  [shell.sed-i+shell.python-inline-edit+shell.ham-compute-run]
+      1  claude: unknown -> mixed  [shell.sed-i+shell.sed+shell.python-inline-read+…]
+      1  claude: unknown -> mixed  [shell.ssh]
+      1  claude: unknown -> other  [shell.ham-task+shell.echo]
+      1  claude: unknown -> read  [shell.git-rev-parse+shell.git-cat-file]
+      1  claude: unknown -> read  [shell.git-show]
+      1  claude: unknown -> read  [shell.ham-read]
+      1  claude: unknown -> read  [shell.python-inline-read+shell.head]
+      1  claude: unknown -> read  [shell.sed+shell.cat]
+      1  claude: unknown -> read  [shell.ssh]
+      1  claude: unknown -> search  [shell.ls+shell.grep]
+      1  claude: unknown -> search  [shell.ssh]
+== (3g) v1-subset invariant: {'label_changes': 142, 'from_non_unknown': 5, 'allowed_exceptions': 0, 'unexpected': 5, 'project_edit_flips_same_label': 1}
+   UNEXPECTED claude T001.do.1.json 3 mixed -> unknown shell.control-flow Bash: cat .hamstercule/board/T002.json; ls tests; python3 --version; (timeout 900 python3 tests/run…
+   UNEXPECTED claude T001.do.1.json 22 run -> unknown shell.control-flow Bash: uv python find 3.11 2>/dev/null || (uv python install 3.11 >/dev/null 2>&1 && uv python find …
+   UNEXPECTED claude T013.do.1.json 50 read -> unknown shell.control-flow Bash: git log --oneline -1 && (git show --stat fa5d961e3fb9 2>&1 | head -20; git show fa5d961e3fb9 …
+   UNEXPECTED claude T013.do.2.json 11 mixed -> unknown shell.control-flow Bash: mkdir -p /tmp/t013 && (/home/thinkies/NewGit/hamstercule-agents/claude/bin/ham compute run --…
+   UNEXPECTED claude T020.do.1.2.json 57 read -> unknown shell.control-flow Bash: (git cat-file -e b1d05ca847ba 2>/dev/null || git fetch -q origin 2>&1 | tail -2); git show b1…
+   project-edit flip (same label) claude T013.do.2.json 28 mixed shell.cp+shell.git-mv+shell.mv+… v1_rooted_pe True v2_pe False ['/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T013.do/.hamstercule/board/T013/files/e2e-pve1-gpu.log', '/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T013.do/.hamstercule/board/T013/files/suite.log', '/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T013.do/.hamstercule/board/T013/report.2.md', '/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T013.do/.hamstercule/board/T013/report.md'] Bash: cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T013.do/.hamstercule/board/T0…
+== (4) audit sample: {'sampled': 102, 'random': 90, 'new_edit_total': 12, 'new_edit_sampled': 12} (labels in audit_key.json, not printed)
+== metrics exit 0
+== metrics --json exit 0
+== ham metrics, Agents block:
+Agents told: of a change landed on their files 10, of another agent changing their files 7, of two waiting changes that conflict 0, changes outside their declared scope 12.
+1 check(s) flagged as wrong by the agent doing the task.
+Proposals: 3 replaced by a later one, 0 not added as duplicates; 0 deferral(s). Scouts: 0 after completed work, 0 on the timer.
+Rounds: 0 attempts, 0 accepted, 0 became champion. Verifiers disagreed on 0 of 0 drafts (n/a).
+Spread: 0 method families in all; 0 attempt(s) repeated an earlier approach (n/a). 0 attempt(s) started away from the champion; 0 of 0 champions came that way (n/a).
+Ledger: 0 entries (none), 0 superseded, 0 verified as a self-check (n/a).
+  justanotherinternetguy@github: messages 7, tasks handed in 62
+  wintersnowman140@gmail.com: tasks handed in 4
+Agents (per run, measured on the node):
+  no measured runs yet
+  Without measures (older nodes, not put down to a program): 58 task(s), 2171 call(s).
+  Baseline (.hamstercule/measure/baseline.jsonl: 61 log(s), 0 bad line(s) skipped), after - before:
+  Drift checks:
+    agy runs by version: none
+    agy rules digest: baseline 1ae79961fc0320d9, running 1ae79961fc0320d9 (same)
+    agy roots guessed from paths or none: 13 of 13 baseline logs (path 13)
+    claude runs by version: none
+    claude rules digest: baseline 1ae79961fc0320d9, running 1ae79961fc0320d9 (same)
+    claude roots guessed from paths or none: 0 of 22 baseline logs
+    codex runs by version: none
+    codex rules digest: baseline 1ae79961fc0320d9, running 1ae79961fc0320d9 (same)
+    codex roots guessed from paths or none: 26 of 26 baseline logs (none 5, path 21)
+Not measured here:
+  - catch rate on planted errors: plant a known-wrong change or entry and see whether review rejects it
+  - the same work by one agent on the same budget: the baseline every multi-agent number should be read against
+  - what the rounds add over plain sampling: run the same problem with round.control = "independent" (provers share nothing) and "random" (each sees three earlier accepted results drawn at random), and compare the champions at the same number of agent calls
+== metrics stderr:
+== done

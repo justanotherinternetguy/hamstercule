@@ -1,0 +1,1847 @@
+{
+ "A000": {
+  "program": "agy",
+  "log": "T017.do.1.json",
+  "ordinal": 8,
+  "random": true,
+  "new_edit": false,
+  "v1": "read",
+  "v1_rule": "agy.read_file",
+  "v2": "read",
+  "v2_rule": "agy.read_file",
+  "v2_kinds": [
+   "read"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A001": {
+  "program": "codex",
+  "log": "T031.do.1.json",
+  "ordinal": 12,
+  "random": true,
+  "new_edit": false,
+  "v1": "mixed",
+  "v1_rule": "shell.rg+shell.sed",
+  "v2": "mixed",
+  "v2_rule": "shell.rg+shell.sed",
+  "v2_kinds": [
+   "read",
+   "search"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A002": {
+  "program": "claude",
+  "log": "T046.do.1.json",
+  "ordinal": 25,
+  "random": false,
+  "new_edit": true,
+  "v1": "unknown",
+  "v1_rule": "shell.inline-script",
+  "v2": "edit",
+  "v2_rule": "shell.python-inline-edit",
+  "v2_kinds": [
+   "edit"
+  ],
+  "v2_paths": [
+   "hamstercule/httpd.py"
+  ],
+  "v2_pe": true,
+  "v1_rooted_pe": false
+ },
+ "A003": {
+  "program": "codex",
+  "log": "T018.do.1.json",
+  "ordinal": 4,
+  "random": true,
+  "new_edit": false,
+  "v1": "mixed",
+  "v1_rule": "shell.cat+shell.sed+shell.rg+\u2026",
+  "v2": "mixed",
+  "v2_rule": "shell.cat+shell.sed+shell.rg+\u2026",
+  "v2_kinds": [
+   "read",
+   "search"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A004": {
+  "program": "agy",
+  "log": "T017.do.1.json",
+  "ordinal": 13,
+  "random": true,
+  "new_edit": false,
+  "v1": "read",
+  "v1_rule": "agy.read_file",
+  "v2": "read",
+  "v2_rule": "agy.read_file",
+  "v2_kinds": [
+   "read"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A005": {
+  "program": "claude",
+  "log": "T036.do.1.json",
+  "ordinal": 16,
+  "random": true,
+  "new_edit": false,
+  "v1": "search",
+  "v1_rule": "shell.grep+shell.ls",
+  "v2": "search",
+  "v2_rule": "shell.grep+shell.ls",
+  "v2_kinds": [
+   "search"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A006": {
+  "program": "agy",
+  "log": "T017.do.1.json",
+  "ordinal": 70,
+  "random": true,
+  "new_edit": false,
+  "v1": "edit",
+  "v1_rule": "agy.edit_file",
+  "v2": "edit",
+  "v2_rule": "agy.edit_file",
+  "v2_kinds": [
+   "edit"
+  ],
+  "v2_paths": [
+   "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T017.do/hamstercule/httpd.py"
+  ],
+  "v2_pe": true,
+  "v1_rooted_pe": true
+ },
+ "A007": {
+  "program": "agy",
+  "log": "T020.do.2.json",
+  "ordinal": 62,
+  "random": true,
+  "new_edit": false,
+  "v1": "edit",
+  "v1_rule": "agy.edit_file",
+  "v2": "edit",
+  "v2_rule": "agy.edit_file",
+  "v2_kinds": [
+   "edit"
+  ],
+  "v2_paths": [
+   "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T020.do/hamstercule/board.py"
+  ],
+  "v2_pe": true,
+  "v1_rooted_pe": true
+ },
+ "A008": {
+  "program": "agy",
+  "log": "T035.do.1.json",
+  "ordinal": 26,
+  "random": true,
+  "new_edit": false,
+  "v1": "other",
+  "v1_rule": "shell.ham-check",
+  "v2": "other",
+  "v2_rule": "shell.ham-check",
+  "v2_kinds": [
+   "other"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A009": {
+  "program": "agy",
+  "log": "T042.do.1.json",
+  "ordinal": 28,
+  "random": true,
+  "new_edit": false,
+  "v1": "read",
+  "v1_rule": "agy.read_file",
+  "v2": "read",
+  "v2_rule": "agy.read_file",
+  "v2_kinds": [
+   "read"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A010": {
+  "program": "agy",
+  "log": "T035.do.1.json",
+  "ordinal": 10,
+  "random": true,
+  "new_edit": false,
+  "v1": "read",
+  "v1_rule": "agy.read_file",
+  "v2": "read",
+  "v2_rule": "agy.read_file",
+  "v2_kinds": [
+   "read"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A011": {
+  "program": "agy",
+  "log": "T043.do.1.json",
+  "ordinal": 3,
+  "random": true,
+  "new_edit": false,
+  "v1": "mixed",
+  "v1_rule": "shell.ls+shell.ham-notes",
+  "v2": "mixed",
+  "v2_rule": "shell.ls+shell.ham-notes",
+  "v2_kinds": [
+   "read",
+   "search"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A012": {
+  "program": "codex",
+  "log": "T029.do.1.2.json",
+  "ordinal": 8,
+  "random": true,
+  "new_edit": false,
+  "v1": "other",
+  "v1_rule": "shell.ham-check",
+  "v2": "other",
+  "v2_rule": "shell.ham-check",
+  "v2_kinds": [
+   "other"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A013": {
+  "program": "agy",
+  "log": "T024.do.1.json",
+  "ordinal": 32,
+  "random": true,
+  "new_edit": false,
+  "v1": "edit",
+  "v1_rule": "agy.write_file",
+  "v2": "edit",
+  "v2_rule": "agy.write_file",
+  "v2_kinds": [
+   "edit"
+  ],
+  "v2_paths": [
+   "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T024.do/.hamstercule/board/T024/decision.json"
+  ],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A014": {
+  "program": "codex",
+  "log": "T013.do.1.json",
+  "ordinal": 14,
+  "random": true,
+  "new_edit": false,
+  "v1": "read",
+  "v1_rule": "shell.ham-notes",
+  "v2": "read",
+  "v2_rule": "shell.ham-notes",
+  "v2_kinds": [
+   "read"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A015": {
+  "program": "agy",
+  "log": "T021.do.1.json",
+  "ordinal": 26,
+  "random": true,
+  "new_edit": false,
+  "v1": "other",
+  "v1_rule": "agy.search_web",
+  "v2": "other",
+  "v2_rule": "agy.search_web",
+  "v2_kinds": [
+   "other"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A016": {
+  "program": "claude",
+  "log": "T048.do.1.json",
+  "ordinal": 39,
+  "random": true,
+  "new_edit": false,
+  "v1": "mixed",
+  "v1_rule": "shell.sed-i+shell.sed+shell.ham-compute-run+shell.redirect+\u2026",
+  "v2": "mixed",
+  "v2_rule": "shell.sed-i+shell.sed+shell.ham-compute-run+shell.redirect+\u2026",
+  "v2_kinds": [
+   "edit",
+   "read",
+   "run"
+  ],
+  "v2_paths": [
+   "tests/test_agents.py",
+   ".hamstercule/board/T048/files/tests-all.log"
+  ],
+  "v2_pe": true,
+  "v1_rooted_pe": true
+ },
+ "A017": {
+  "program": "claude",
+  "log": "T045.do.1.json",
+  "ordinal": 13,
+  "random": true,
+  "new_edit": false,
+  "v1": "unknown",
+  "v1_rule": "shell.inline-script",
+  "v2": "read",
+  "v2_rule": "shell.python-inline-read",
+  "v2_kinds": [
+   "read"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A018": {
+  "program": "agy",
+  "log": "T020.do.2.json",
+  "ordinal": 37,
+  "random": true,
+  "new_edit": false,
+  "v1": "read",
+  "v1_rule": "agy.read_file",
+  "v2": "read",
+  "v2_rule": "agy.read_file",
+  "v2_kinds": [
+   "read"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A019": {
+  "program": "claude",
+  "log": "T020.do.1.2.json",
+  "ordinal": 16,
+  "random": false,
+  "new_edit": true,
+  "v1": "unknown",
+  "v1_rule": "shell.inline-script",
+  "v2": "edit",
+  "v2_rule": "shell.mkdir+shell.redirect+shell.python-inline-edit",
+  "v2_kinds": [
+   "edit"
+  ],
+  "v2_paths": [
+   ".hamstercule/board/T020/files",
+   ".hamstercule/board/T020/files/measure.py",
+   ".hamstercule/board/T020/files/task_body.txt"
+  ],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A020": {
+  "program": "codex",
+  "log": "T049.do.1.json",
+  "ordinal": 11,
+  "random": true,
+  "new_edit": false,
+  "v1": "run",
+  "v1_rule": "shell.ham-compute-run",
+  "v2": "run",
+  "v2_rule": "shell.ham-compute-run",
+  "v2_kinds": [
+   "run"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A021": {
+  "program": "claude",
+  "log": "T016.do.1.json",
+  "ordinal": 5,
+  "random": false,
+  "new_edit": true,
+  "v1": "unknown",
+  "v1_rule": "shell.inline-script",
+  "v2": "edit",
+  "v2_rule": "shell.mkdir+shell.python-inline-edit",
+  "v2_kinds": [
+   "edit"
+  ],
+  "v2_paths": [
+   ".hamstercule/board/T016",
+   ".hamstercule/board/T016/decision.json"
+  ],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A022": {
+  "program": "codex",
+  "log": "T004.do.1.2.json",
+  "ordinal": 3,
+  "random": false,
+  "new_edit": true,
+  "v1": "unknown",
+  "v1_rule": "shell.inline-script",
+  "v2": "edit",
+  "v2_rule": "shell.python-inline-edit",
+  "v2_kinds": [
+   "edit"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A023": {
+  "program": "claude",
+  "log": "T020.do.1.2.json",
+  "ordinal": 0,
+  "random": true,
+  "new_edit": false,
+  "v1": "mixed",
+  "v1_rule": "shell.git-status+shell.git-log+shell.ls+\u2026",
+  "v2": "mixed",
+  "v2_rule": "shell.git-status+shell.git-log+shell.ls+\u2026",
+  "v2_kinds": [
+   "read",
+   "search"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A024": {
+  "program": "claude",
+  "log": "T013.do.1.json",
+  "ordinal": 24,
+  "random": true,
+  "new_edit": false,
+  "v1": "edit",
+  "v1_rule": "claude.Edit",
+  "v2": "edit",
+  "v2_rule": "claude.Edit",
+  "v2_kinds": [
+   "edit"
+  ],
+  "v2_paths": [
+   "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T013.do/hamstercule/cli.py"
+  ],
+  "v2_pe": true,
+  "v1_rooted_pe": true
+ },
+ "A025": {
+  "program": "claude",
+  "log": "T020.do.1.2.json",
+  "ordinal": 54,
+  "random": false,
+  "new_edit": true,
+  "v1": "unknown",
+  "v1_rule": "shell.inline-script",
+  "v2": "edit",
+  "v2_rule": "shell.redirect+shell.python-inline-edit",
+  "v2_kinds": [
+   "edit"
+  ],
+  "v2_paths": [
+   "hamstercule/prompts/board_frame.md",
+   "hamstercule/prompts/board_do.md"
+  ],
+  "v2_pe": true,
+  "v1_rooted_pe": false
+ },
+ "A026": {
+  "program": "agy",
+  "log": "T042.do.1.json",
+  "ordinal": 25,
+  "random": true,
+  "new_edit": false,
+  "v1": "search",
+  "v1_rule": "shell.grep",
+  "v2": "search",
+  "v2_rule": "shell.grep",
+  "v2_kinds": [
+   "search"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A027": {
+  "program": "claude",
+  "log": "T037.do.1.json",
+  "ordinal": 12,
+  "random": true,
+  "new_edit": false,
+  "v1": "mixed",
+  "v1_rule": "shell.sed+shell.grep",
+  "v2": "mixed",
+  "v2_rule": "shell.sed+shell.grep",
+  "v2_kinds": [
+   "read",
+   "search"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A028": {
+  "program": "agy",
+  "log": "T035.do.1.json",
+  "ordinal": 19,
+  "random": true,
+  "new_edit": false,
+  "v1": "unknown",
+  "v1_rule": "shell.parse-error",
+  "v2": "unknown",
+  "v2_rule": "shell.parse-error",
+  "v2_kinds": [
+   "unknown"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A029": {
+  "program": "claude",
+  "log": "T048.do.1.json",
+  "ordinal": 28,
+  "random": true,
+  "new_edit": false,
+  "v1": "unknown",
+  "v1_rule": "shell.inline-script",
+  "v2": "mixed",
+  "v2_rule": "shell.python-inline-edit+shell.git-diff+shell.grep",
+  "v2_kinds": [
+   "edit",
+   "read",
+   "search"
+  ],
+  "v2_paths": [
+   "hamstercule/node.py"
+  ],
+  "v2_pe": true,
+  "v1_rooted_pe": false
+ },
+ "A030": {
+  "program": "codex",
+  "log": "T031.do.1.json",
+  "ordinal": 10,
+  "random": true,
+  "new_edit": false,
+  "v1": "read",
+  "v1_rule": "shell.ham-notes",
+  "v2": "read",
+  "v2_rule": "shell.ham-notes",
+  "v2_kinds": [
+   "read"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A031": {
+  "program": "codex",
+  "log": "T004.do.1.json",
+  "ordinal": 3,
+  "random": true,
+  "new_edit": false,
+  "v1": "read",
+  "v1_rule": "shell.cat",
+  "v2": "read",
+  "v2_rule": "shell.cat",
+  "v2_kinds": [
+   "read"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A032": {
+  "program": "claude",
+  "log": "T020.do.1.2.json",
+  "ordinal": 61,
+  "random": true,
+  "new_edit": false,
+  "v1": "mixed",
+  "v1_rule": "shell.sed+shell.grep",
+  "v2": "mixed",
+  "v2_rule": "shell.sed+shell.grep",
+  "v2_kinds": [
+   "read",
+   "search"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A033": {
+  "program": "codex",
+  "log": "T028.do.1.json",
+  "ordinal": 10,
+  "random": true,
+  "new_edit": false,
+  "v1": "edit",
+  "v1_rule": "shell.cp",
+  "v2": "edit",
+  "v2_rule": "shell.cp",
+  "v2_kinds": [
+   "edit"
+  ],
+  "v2_paths": [
+   ".hamstercule/board/T028/files/probe.log"
+  ],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A034": {
+  "program": "codex",
+  "log": "T018.do.1.json",
+  "ordinal": 7,
+  "random": true,
+  "new_edit": false,
+  "v1": "other",
+  "v1_rule": "codex.web_search",
+  "v2": "other",
+  "v2_rule": "codex.web_search",
+  "v2_kinds": [
+   "other"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A035": {
+  "program": "codex",
+  "log": "T027.do.1.json",
+  "ordinal": 3,
+  "random": true,
+  "new_edit": false,
+  "v1": "mixed",
+  "v1_rule": "shell.rg+shell.sed+shell.ham-notes",
+  "v2": "mixed",
+  "v2_rule": "shell.rg+shell.sed+shell.ham-notes",
+  "v2_kinds": [
+   "read",
+   "search"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A036": {
+  "program": "agy",
+  "log": "T042.do.1.json",
+  "ordinal": 18,
+  "random": true,
+  "new_edit": false,
+  "v1": "read",
+  "v1_rule": "agy.read_file",
+  "v2": "read",
+  "v2_rule": "agy.read_file",
+  "v2_kinds": [
+   "read"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A037": {
+  "program": "claude",
+  "log": "T001.do.1.json",
+  "ordinal": 57,
+  "random": true,
+  "new_edit": false,
+  "v1": "search",
+  "v1_rule": "shell.grep",
+  "v2": "search",
+  "v2_rule": "shell.grep",
+  "v2_kinds": [
+   "search"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A038": {
+  "program": "agy",
+  "log": "T035.do.1.json",
+  "ordinal": 21,
+  "random": true,
+  "new_edit": false,
+  "v1": "edit",
+  "v1_rule": "agy.edit_file",
+  "v2": "edit",
+  "v2_rule": "agy.edit_file",
+  "v2_kinds": [
+   "edit"
+  ],
+  "v2_paths": [
+   "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T035.do/hamstercule/web.py"
+  ],
+  "v2_pe": true,
+  "v1_rooted_pe": true
+ },
+ "A039": {
+  "program": "codex",
+  "log": "T004.do.1.json",
+  "ordinal": 1,
+  "random": true,
+  "new_edit": false,
+  "v1": "search",
+  "v1_rule": "shell.ham-recall",
+  "v2": "search",
+  "v2_rule": "shell.ham-recall",
+  "v2_kinds": [
+   "search"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A040": {
+  "program": "codex",
+  "log": "T021.do.2.json",
+  "ordinal": 15,
+  "random": true,
+  "new_edit": false,
+  "v1": "edit",
+  "v1_rule": "codex.file_change",
+  "v2": "edit",
+  "v2_rule": "codex.file_change",
+  "v2_kinds": [
+   "edit"
+  ],
+  "v2_paths": [
+   "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T021.do/.hamstercule/board/T021/files/focused-check.txt",
+   "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T021.do/.hamstercule/board/T021/report.md"
+  ],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A041": {
+  "program": "agy",
+  "log": "T043.do.1.json",
+  "ordinal": 6,
+  "random": true,
+  "new_edit": false,
+  "v1": "read",
+  "v1_rule": "agy.read_file",
+  "v2": "read",
+  "v2_rule": "agy.read_file",
+  "v2_kinds": [
+   "read"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A042": {
+  "program": "codex",
+  "log": "T034.do.1.json",
+  "ordinal": 17,
+  "random": true,
+  "new_edit": false,
+  "v1": "edit",
+  "v1_rule": "codex.file_change",
+  "v2": "edit",
+  "v2_rule": "codex.file_change",
+  "v2_kinds": [
+   "edit"
+  ],
+  "v2_paths": [
+   "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T034.do/hamstercule/hub.py",
+   "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T034.do/hamstercule/loop.py"
+  ],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A043": {
+  "program": "claude",
+  "log": "T036.do.1.json",
+  "ordinal": 21,
+  "random": false,
+  "new_edit": true,
+  "v1": "unknown",
+  "v1_rule": "shell.too-long",
+  "v2": "edit",
+  "v2_rule": "shell.redirect",
+  "v2_kinds": [
+   "edit"
+  ],
+  "v2_paths": [
+   "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T036.do/hamstercule/prompts/loop_brainstorm.md",
+   "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T036.do/hamstercule/prompts/loop_research.md",
+   "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T036.do/hamstercule/prompts/loop_blueprint.md",
+   "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T036.do/hamstercule/prompts/loop_test.md"
+  ],
+  "v2_pe": true,
+  "v1_rooted_pe": false
+ },
+ "A044": {
+  "program": "claude",
+  "log": "T033.do.1.json",
+  "ordinal": 4,
+  "random": true,
+  "new_edit": false,
+  "v1": "mixed",
+  "v1_rule": "shell.sed+shell.ls+shell.grep",
+  "v2": "mixed",
+  "v2_rule": "shell.sed+shell.ls+shell.grep",
+  "v2_kinds": [
+   "read",
+   "search"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A045": {
+  "program": "claude",
+  "log": "T046.do.1.json",
+  "ordinal": 34,
+  "random": true,
+  "new_edit": false,
+  "v1": "mixed",
+  "v1_rule": "shell.mkdir+shell.git-show+shell.redirect+shell.redirect+\u2026",
+  "v2": "mixed",
+  "v2_rule": "shell.mkdir+shell.git-show+shell.redirect+shell.redirect+\u2026",
+  "v2_kinds": [
+   "edit",
+   "read"
+  ],
+  "v2_paths": [
+   ".hamstercule/board/T046/files/base",
+   ".hamstercule/board/T046/files/base/httpd.py",
+   ".hamstercule/board/T046/files/base/hubs.py",
+   ".hamstercule/board/T046/files/render_sample.py"
+  ],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A046": {
+  "program": "claude",
+  "log": "T013.do.2.json",
+  "ordinal": 5,
+  "random": true,
+  "new_edit": false,
+  "v1": "search",
+  "v1_rule": "shell.grep",
+  "v2": "search",
+  "v2_rule": "shell.grep",
+  "v2_kinds": [
+   "search"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A047": {
+  "program": "claude",
+  "log": "T037.do.1.json",
+  "ordinal": 45,
+  "random": false,
+  "new_edit": true,
+  "v1": "unknown",
+  "v1_rule": "shell.inline-script",
+  "v2": "edit",
+  "v2_rule": "shell.python-inline-edit",
+  "v2_kinds": [
+   "edit"
+  ],
+  "v2_paths": [
+   "tests/fake_agent.py"
+  ],
+  "v2_pe": true,
+  "v1_rooted_pe": false
+ },
+ "A048": {
+  "program": "claude",
+  "log": "T001.do.1.json",
+  "ordinal": 93,
+  "random": true,
+  "new_edit": false,
+  "v1": "search",
+  "v1_rule": "shell.grep",
+  "v2": "search",
+  "v2_rule": "shell.grep",
+  "v2_kinds": [
+   "search"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A049": {
+  "program": "codex",
+  "log": "T025.do.1.json",
+  "ordinal": 1,
+  "random": true,
+  "new_edit": false,
+  "v1": "mixed",
+  "v1_rule": "shell.sed+shell.rg+shell.head+\u2026",
+  "v2": "mixed",
+  "v2_rule": "shell.sed+shell.rg+shell.head+\u2026",
+  "v2_kinds": [
+   "read",
+   "search"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A050": {
+  "program": "agy",
+  "log": "T048.do.2.json",
+  "ordinal": 8,
+  "random": true,
+  "new_edit": false,
+  "v1": "read",
+  "v1_rule": "agy.read_file",
+  "v2": "read",
+  "v2_rule": "agy.read_file",
+  "v2_kinds": [
+   "read"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A051": {
+  "program": "codex",
+  "log": "T023.do.1.json",
+  "ordinal": 4,
+  "random": true,
+  "new_edit": false,
+  "v1": "read",
+  "v1_rule": "shell.sed+shell.cat+shell.head+\u2026",
+  "v2": "read",
+  "v2_rule": "shell.sed+shell.cat+shell.head+\u2026",
+  "v2_kinds": [
+   "read"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A052": {
+  "program": "agy",
+  "log": "T048.do.2.json",
+  "ordinal": 40,
+  "random": true,
+  "new_edit": false,
+  "v1": "read",
+  "v1_rule": "shell.git-show",
+  "v2": "read",
+  "v2_rule": "shell.git-show",
+  "v2_kinds": [
+   "read"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A053": {
+  "program": "claude",
+  "log": "T046.do.1.2.json",
+  "ordinal": 3,
+  "random": true,
+  "new_edit": false,
+  "v1": "mixed",
+  "v1_rule": "shell.ls+shell.grep+shell.cat",
+  "v2": "mixed",
+  "v2_rule": "shell.ls+shell.grep+shell.cat",
+  "v2_kinds": [
+   "read",
+   "search"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A054": {
+  "program": "claude",
+  "log": "T002.do.1.json",
+  "ordinal": 58,
+  "random": true,
+  "new_edit": false,
+  "v1": "edit",
+  "v1_rule": "shell.redirect",
+  "v2": "edit",
+  "v2_rule": "shell.redirect",
+  "v2_kinds": [
+   "edit"
+  ],
+  "v2_paths": [
+   ".hamstercule/board/T002/report.md",
+   ".hamstercule/board/T002/lessons.json"
+  ],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A055": {
+  "program": "claude",
+  "log": "T020.do.1.2.json",
+  "ordinal": 22,
+  "random": true,
+  "new_edit": false,
+  "v1": "search",
+  "v1_rule": "shell.grep",
+  "v2": "search",
+  "v2_rule": "shell.grep",
+  "v2_kinds": [
+   "search"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A056": {
+  "program": "claude",
+  "log": "T037.do.1.json",
+  "ordinal": 46,
+  "random": false,
+  "new_edit": true,
+  "v1": "unknown",
+  "v1_rule": "shell.inline-script",
+  "v2": "edit",
+  "v2_rule": "shell.python-inline-edit",
+  "v2_kinds": [
+   "edit"
+  ],
+  "v2_paths": [
+   "hamstercule/board.py"
+  ],
+  "v2_pe": true,
+  "v1_rooted_pe": false
+ },
+ "A057": {
+  "program": "agy",
+  "log": "T042.do.1.json",
+  "ordinal": 46,
+  "random": true,
+  "new_edit": false,
+  "v1": "unknown",
+  "v1_rule": "shell.parse-error",
+  "v2": "unknown",
+  "v2_rule": "shell.parse-error",
+  "v2_kinds": [
+   "unknown"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A058": {
+  "program": "codex",
+  "log": "T004.do.1.json",
+  "ordinal": 7,
+  "random": true,
+  "new_edit": false,
+  "v1": "mixed",
+  "v1_rule": "shell.sed+shell.rg+shell.ls+\u2026",
+  "v2": "mixed",
+  "v2_rule": "shell.sed+shell.rg+shell.ls+\u2026",
+  "v2_kinds": [
+   "read",
+   "search"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A059": {
+  "program": "codex",
+  "log": "T029.do.1.json",
+  "ordinal": 8,
+  "random": true,
+  "new_edit": false,
+  "v1": "other",
+  "v1_rule": "shell.ham-check",
+  "v2": "other",
+  "v2_rule": "shell.ham-check",
+  "v2_kinds": [
+   "other"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A060": {
+  "program": "agy",
+  "log": "T020.do.2.json",
+  "ordinal": 84,
+  "random": true,
+  "new_edit": false,
+  "v1": "read",
+  "v1_rule": "shell.ham-notes",
+  "v2": "read",
+  "v2_rule": "shell.ham-notes",
+  "v2_kinds": [
+   "read"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A061": {
+  "program": "codex",
+  "log": "T034.do.2.json",
+  "ordinal": 12,
+  "random": true,
+  "new_edit": false,
+  "v1": "read",
+  "v1_rule": "shell.sed",
+  "v2": "read",
+  "v2_rule": "shell.sed",
+  "v2_kinds": [
+   "read"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A062": {
+  "program": "codex",
+  "log": "T026.do.2.json",
+  "ordinal": 3,
+  "random": true,
+  "new_edit": false,
+  "v1": "edit",
+  "v1_rule": "codex.file_change",
+  "v2": "edit",
+  "v2_rule": "codex.file_change",
+  "v2_kinds": [
+   "edit"
+  ],
+  "v2_paths": [
+   "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T026.do/hamstercule/httpd.py"
+  ],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A063": {
+  "program": "codex",
+  "log": "T019.do.1.json",
+  "ordinal": 5,
+  "random": true,
+  "new_edit": false,
+  "v1": "read",
+  "v1_rule": "shell.sed+shell.git-diff",
+  "v2": "read",
+  "v2_rule": "shell.sed+shell.git-diff",
+  "v2_kinds": [
+   "read"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A064": {
+  "program": "codex",
+  "log": "T012.do.1.json",
+  "ordinal": 11,
+  "random": true,
+  "new_edit": false,
+  "v1": "edit",
+  "v1_rule": "shell.cp+shell.redirect",
+  "v2": "edit",
+  "v2_rule": "shell.cp+shell.redirect",
+  "v2_kinds": [
+   "edit"
+  ],
+  "v2_paths": [
+   ".hamstercule/board/T012/files/probe.log",
+   ".hamstercule/board/T012/report.md"
+  ],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A065": {
+  "program": "agy",
+  "log": "T048.do.2.json",
+  "ordinal": 46,
+  "random": true,
+  "new_edit": false,
+  "v1": "read",
+  "v1_rule": "agy.read_file",
+  "v2": "read",
+  "v2_rule": "agy.read_file",
+  "v2_kinds": [
+   "read"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A066": {
+  "program": "claude",
+  "log": "T001.do.1.json",
+  "ordinal": 36,
+  "random": true,
+  "new_edit": false,
+  "v1": "other",
+  "v1_rule": "shell.env",
+  "v2": "other",
+  "v2_rule": "shell.env",
+  "v2_kinds": [
+   "other"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A067": {
+  "program": "agy",
+  "log": "T042.do.1.json",
+  "ordinal": 43,
+  "random": true,
+  "new_edit": false,
+  "v1": "read",
+  "v1_rule": "agy.read_file",
+  "v2": "read",
+  "v2_rule": "agy.read_file",
+  "v2_kinds": [
+   "read"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A068": {
+  "program": "codex",
+  "log": "T031.do.1.json",
+  "ordinal": 17,
+  "random": true,
+  "new_edit": false,
+  "v1": "read",
+  "v1_rule": "shell.ham-notes",
+  "v2": "read",
+  "v2_rule": "shell.ham-notes",
+  "v2_kinds": [
+   "read"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A069": {
+  "program": "claude",
+  "log": "T048.do.1.json",
+  "ordinal": 33,
+  "random": true,
+  "new_edit": false,
+  "v1": "mixed",
+  "v1_rule": "shell.sed-i+shell.grep",
+  "v2": "mixed",
+  "v2_rule": "shell.sed-i+shell.grep",
+  "v2_kinds": [
+   "edit",
+   "search"
+  ],
+  "v2_paths": [
+   "tests/test_progress.py"
+  ],
+  "v2_pe": true,
+  "v1_rooted_pe": true
+ },
+ "A070": {
+  "program": "claude",
+  "log": "T037.do.1.json",
+  "ordinal": 26,
+  "random": false,
+  "new_edit": true,
+  "v1": "unknown",
+  "v1_rule": "shell.inline-script",
+  "v2": "edit",
+  "v2_rule": "shell.python-inline-edit",
+  "v2_kinds": [
+   "edit"
+  ],
+  "v2_paths": [
+   "hamstercule/board.py"
+  ],
+  "v2_pe": true,
+  "v1_rooted_pe": false
+ },
+ "A071": {
+  "program": "claude",
+  "log": "T030.do.1.json",
+  "ordinal": 11,
+  "random": false,
+  "new_edit": true,
+  "v1": "unknown",
+  "v1_rule": "shell.inline-script",
+  "v2": "edit",
+  "v2_rule": "shell.mkdir+shell.python-inline-edit",
+  "v2_kinds": [
+   "edit"
+  ],
+  "v2_paths": [
+   ".hamstercule/board/T030",
+   ".hamstercule/board/T030/decision.json"
+  ],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A072": {
+  "program": "claude",
+  "log": "T017.do.1.json",
+  "ordinal": 69,
+  "random": true,
+  "new_edit": false,
+  "v1": "read",
+  "v1_rule": "shell.git-rev-parse+shell.git-cat-file",
+  "v2": "read",
+  "v2_rule": "shell.git-rev-parse+shell.git-cat-file",
+  "v2_kinds": [
+   "read"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A073": {
+  "program": "claude",
+  "log": "T037.do.1.json",
+  "ordinal": 56,
+  "random": true,
+  "new_edit": false,
+  "v1": "unknown",
+  "v1_rule": "shell.inline-script",
+  "v2": "mixed",
+  "v2_rule": "shell.python-inline-edit+shell.python-inline-read+shell.grep",
+  "v2_kinds": [
+   "edit",
+   "read",
+   "search"
+  ],
+  "v2_paths": [
+   "hamstercule/templates/config.toml"
+  ],
+  "v2_pe": true,
+  "v1_rooted_pe": false
+ },
+ "A074": {
+  "program": "codex",
+  "log": "T034.do.1.json",
+  "ordinal": 0,
+  "random": true,
+  "new_edit": false,
+  "v1": "read",
+  "v1_rule": "shell.cat+shell.ham-read",
+  "v2": "read",
+  "v2_rule": "shell.cat+shell.ham-read",
+  "v2_kinds": [
+   "read"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A075": {
+  "program": "agy",
+  "log": "T020.do.2.json",
+  "ordinal": 7,
+  "random": true,
+  "new_edit": false,
+  "v1": "read",
+  "v1_rule": "agy.read_file",
+  "v2": "read",
+  "v2_rule": "agy.read_file",
+  "v2_kinds": [
+   "read"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A076": {
+  "program": "codex",
+  "log": "T028.do.1.json",
+  "ordinal": 6,
+  "random": true,
+  "new_edit": false,
+  "v1": "mixed",
+  "v1_rule": "shell.sed+shell.rg",
+  "v2": "mixed",
+  "v2_rule": "shell.sed+shell.rg",
+  "v2_kinds": [
+   "read",
+   "search"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A077": {
+  "program": "claude",
+  "log": "T002.do.1.json",
+  "ordinal": 47,
+  "random": true,
+  "new_edit": false,
+  "v1": "unknown",
+  "v1_rule": "shell.control-flow",
+  "v2": "search",
+  "v2_rule": "shell.grep",
+  "v2_kinds": [
+   "search"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A078": {
+  "program": "claude",
+  "log": "T046.do.1.json",
+  "ordinal": 40,
+  "random": true,
+  "new_edit": false,
+  "v1": "unknown",
+  "v1_rule": "shell.inline-script",
+  "v2": "mixed",
+  "v2_rule": "shell.python-inline-edit+shell.ham-compute-run",
+  "v2_kinds": [
+   "edit",
+   "run"
+  ],
+  "v2_paths": [
+   ".hamstercule/board/T046/files/shots.sh"
+  ],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A079": {
+  "program": "claude",
+  "log": "T037.do.1.json",
+  "ordinal": 44,
+  "random": true,
+  "new_edit": false,
+  "v1": "read",
+  "v1_rule": "shell.sed",
+  "v2": "read",
+  "v2_rule": "shell.sed",
+  "v2_kinds": [
+   "read"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A080": {
+  "program": "claude",
+  "log": "T048.do.1.json",
+  "ordinal": 42,
+  "random": true,
+  "new_edit": false,
+  "v1": "read",
+  "v1_rule": "shell.git-diff",
+  "v2": "read",
+  "v2_rule": "shell.git-diff",
+  "v2_kinds": [
+   "read"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A081": {
+  "program": "claude",
+  "log": "T030.do.1.json",
+  "ordinal": 5,
+  "random": true,
+  "new_edit": false,
+  "v1": "mixed",
+  "v1_rule": "shell.sed+shell.grep",
+  "v2": "mixed",
+  "v2_rule": "shell.sed+shell.grep",
+  "v2_kinds": [
+   "read",
+   "search"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A082": {
+  "program": "claude",
+  "log": "T048.do.1.json",
+  "ordinal": 14,
+  "random": true,
+  "new_edit": false,
+  "v1": "mixed",
+  "v1_rule": "shell.sed+shell.grep",
+  "v2": "mixed",
+  "v2_rule": "shell.sed+shell.grep",
+  "v2_kinds": [
+   "read",
+   "search"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A083": {
+  "program": "claude",
+  "log": "T036.do.1.json",
+  "ordinal": 15,
+  "random": true,
+  "new_edit": false,
+  "v1": "edit",
+  "v1_rule": "claude.Edit",
+  "v2": "edit",
+  "v2_rule": "claude.Edit",
+  "v2_kinds": [
+   "edit"
+  ],
+  "v2_paths": [
+   "/home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T036.do/hamstercule/board.py"
+  ],
+  "v2_pe": true,
+  "v1_rooted_pe": true
+ },
+ "A084": {
+  "program": "codex",
+  "log": "T019.do.1.json",
+  "ordinal": 7,
+  "random": true,
+  "new_edit": false,
+  "v1": "edit",
+  "v1_rule": "codex.file_change",
+  "v2": "edit",
+  "v2_rule": "codex.file_change",
+  "v2_kinds": [
+   "edit"
+  ],
+  "v2_paths": [
+   "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T019.do/.hamstercule/board/T019/report.md"
+  ],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A085": {
+  "program": "claude",
+  "log": "T037.do.1.json",
+  "ordinal": 30,
+  "random": false,
+  "new_edit": true,
+  "v1": "unknown",
+  "v1_rule": "shell.inline-script",
+  "v2": "edit",
+  "v2_rule": "shell.python-inline-edit",
+  "v2_kinds": [
+   "edit"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A086": {
+  "program": "agy",
+  "log": "T042.do.1.json",
+  "ordinal": 37,
+  "random": true,
+  "new_edit": false,
+  "v1": "edit",
+  "v1_rule": "agy.edit_file",
+  "v2": "edit",
+  "v2_rule": "agy.edit_file",
+  "v2_kinds": [
+   "edit"
+  ],
+  "v2_paths": [
+   "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T042.do/hamstercule/cli.py"
+  ],
+  "v2_pe": true,
+  "v1_rooted_pe": true
+ },
+ "A087": {
+  "program": "codex",
+  "log": "T026.do.2.json",
+  "ordinal": 5,
+  "random": true,
+  "new_edit": false,
+  "v1": "edit",
+  "v1_rule": "codex.file_change",
+  "v2": "edit",
+  "v2_rule": "codex.file_change",
+  "v2_kinds": [
+   "edit"
+  ],
+  "v2_paths": [
+   "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T026.do/.hamstercule/board/T026/files/check_dashboard.py"
+  ],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A088": {
+  "program": "codex",
+  "log": "T004.do.2.json",
+  "ordinal": 8,
+  "random": false,
+  "new_edit": true,
+  "v1": "unknown",
+  "v1_rule": "shell.inline-script",
+  "v2": "edit",
+  "v2_rule": "shell.python-inline-edit",
+  "v2_kinds": [
+   "edit"
+  ],
+  "v2_paths": [
+   ".hamstercule/board/T004/report.md"
+  ],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A089": {
+  "program": "agy",
+  "log": "T020.do.2.json",
+  "ordinal": 26,
+  "random": true,
+  "new_edit": false,
+  "v1": "read",
+  "v1_rule": "agy.read_file",
+  "v2": "read",
+  "v2_rule": "agy.read_file",
+  "v2_kinds": [
+   "read"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A090": {
+  "program": "codex",
+  "log": "T029.do.1.2.json",
+  "ordinal": 9,
+  "random": true,
+  "new_edit": false,
+  "v1": "edit",
+  "v1_rule": "codex.file_change",
+  "v2": "edit",
+  "v2_rule": "codex.file_change",
+  "v2_kinds": [
+   "edit"
+  ],
+  "v2_paths": [
+   "/home/thinkies/NewGit/hamstercule-agents/codex/.ham-node/wt/T029.do/.hamstercule/board/T029/report.md"
+  ],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A091": {
+  "program": "agy",
+  "log": "T048.do.2.json",
+  "ordinal": 35,
+  "random": true,
+  "new_edit": false,
+  "v1": "read",
+  "v1_rule": "agy.read_file",
+  "v2": "read",
+  "v2_rule": "agy.read_file",
+  "v2_kinds": [
+   "read"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A092": {
+  "program": "codex",
+  "log": "T018.do.1.json",
+  "ordinal": 2,
+  "random": true,
+  "new_edit": false,
+  "v1": "mixed",
+  "v1_rule": "shell.ham-read+shell.sed+shell.rg",
+  "v2": "mixed",
+  "v2_rule": "shell.ham-read+shell.sed+shell.rg",
+  "v2_kinds": [
+   "read",
+   "search"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A093": {
+  "program": "claude",
+  "log": "T001.do.1.json",
+  "ordinal": 86,
+  "random": true,
+  "new_edit": false,
+  "v1": "unknown",
+  "v1_rule": "shell.substitution",
+  "v2": "unknown",
+  "v2_rule": "shell.substitution",
+  "v2_kinds": [
+   "unknown"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A094": {
+  "program": "claude",
+  "log": "T017.do.1.json",
+  "ordinal": 15,
+  "random": true,
+  "new_edit": false,
+  "v1": "mixed",
+  "v1_rule": "shell.git-count-objects+shell.grep+shell.sed",
+  "v2": "mixed",
+  "v2_rule": "shell.git-count-objects+shell.grep+shell.sed",
+  "v2_kinds": [
+   "read",
+   "search"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A095": {
+  "program": "codex",
+  "log": "T026.do.2.json",
+  "ordinal": 0,
+  "random": true,
+  "new_edit": false,
+  "v1": "mixed",
+  "v1_rule": "shell.cat+shell.git-status+shell.git-show+\u2026",
+  "v2": "mixed",
+  "v2_rule": "shell.cat+shell.git-status+shell.git-show+\u2026",
+  "v2_kinds": [
+   "read",
+   "search"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A096": {
+  "program": "codex",
+  "log": "T031.do.1.json",
+  "ordinal": 6,
+  "random": true,
+  "new_edit": false,
+  "v1": "other",
+  "v1_rule": "shell.ham-task",
+  "v2": "other",
+  "v2_rule": "shell.ham-task",
+  "v2_kinds": [
+   "other"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A097": {
+  "program": "agy",
+  "log": "T042.do.1.json",
+  "ordinal": 39,
+  "random": true,
+  "new_edit": false,
+  "v1": "edit",
+  "v1_rule": "agy.edit_file",
+  "v2": "edit",
+  "v2_rule": "agy.edit_file",
+  "v2_kinds": [
+   "edit"
+  ],
+  "v2_paths": [
+   "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T042.do/hamstercule/cli.py"
+  ],
+  "v2_pe": true,
+  "v1_rooted_pe": true
+ },
+ "A098": {
+  "program": "claude",
+  "log": "T020.do.1.json",
+  "ordinal": 58,
+  "random": true,
+  "new_edit": false,
+  "v1": "mixed",
+  "v1_rule": "shell.sed+shell.grep",
+  "v2": "mixed",
+  "v2_rule": "shell.sed+shell.grep",
+  "v2_kinds": [
+   "read",
+   "search"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A099": {
+  "program": "agy",
+  "log": "T021.do.1.json",
+  "ordinal": 29,
+  "random": true,
+  "new_edit": false,
+  "v1": "search",
+  "v1_rule": "shell.grep",
+  "v2": "search",
+  "v2_rule": "shell.grep",
+  "v2_kinds": [
+   "search"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A100": {
+  "program": "agy",
+  "log": "T021.do.1.json",
+  "ordinal": 37,
+  "random": true,
+  "new_edit": false,
+  "v1": "search",
+  "v1_rule": "shell.grep",
+  "v2": "search",
+  "v2_rule": "shell.grep",
+  "v2_kinds": [
+   "search"
+  ],
+  "v2_paths": [],
+  "v2_pe": false,
+  "v1_rooted_pe": false
+ },
+ "A101": {
+  "program": "agy",
+  "log": "T020.do.2.json",
+  "ordinal": 68,
+  "random": true,
+  "new_edit": false,
+  "v1": "edit",
+  "v1_rule": "agy.edit_file",
+  "v2": "edit",
+  "v2_rule": "agy.edit_file",
+  "v2_kinds": [
+   "edit"
+  ],
+  "v2_paths": [
+   "/home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T020.do/tests/test_handoffs.py"
+  ],
+  "v2_pe": true,
+  "v1_rooted_pe": true
+ }
+}

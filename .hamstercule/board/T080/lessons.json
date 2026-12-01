@@ -1,0 +1,12 @@
+[{"title": "stream replay lines carry a random run id, so two replays are never byte-identical",
+  "sentence": "Compare replay files with the `run` key removed, or the classifier's output will look non-deterministic when it is not.",
+  "content": "Activity.begin sets run = uuid4().hex[:12] and replay writes it into every line through measure(), in a92090f (v1) and in CLASSIFIER=2 alike. In T080, two v2 replays of the 61-log corpus differed on all 61 lines in `run` only; with it removed they, the v1 pair and a PYTHONHASHSEED=0 run were all identical.",
+  "pitfall": true},
+ {"title": "v1 labelled ( ... ) subshell groups; CLASSIFIER=2 makes them unknown",
+  "sentence": "Before a blueprint says a v1 label 'stays' something, replay v1 on the corpus and check it.",
+  "content": "T076's blueprint said subshell groups stay unknown, but a92090f's stream.py labelled them (read, run, mixed). In T080 that broke the v1-subset invariant on 5 Claude calls (T001 #3, #22; T013.do.1 #50; T013.do.2 #11; T020.do.1.2 #57). The v1-subset test table had no such command, so the tests passed.",
+  "pitfall": true},
+ {"title": "Count null first edits only over runs that changed project files",
+  "sentence": "When a target counts runs with no first edit, first remove the runs that never edited the project (answers, plans, reports under .hamstercule/).",
+  "content": "In T080, 6 of the 7 Claude do logs that CLASSIFIER=2 leaves without a first edit (T001, T014, T016, T030, T032, T033) only wrote under .hamstercule/ or /tmp. The one real miss is T041, whose inline script reassigns `p` between two writes, which T075's rule leaves unresolved.",
+  "pitfall": false}]

@@ -1,0 +1,140 @@
+{
+ "leases": {
+  "granted": 168,
+  "expired": 2,
+  "of_which_silent_node": 2,
+  "of_which_stalled": 0,
+  "expiry_rate": 0.012
+ },
+ "board": {
+  "posted": 67,
+  "completed": 50,
+  "waiting_for_a_person": 0,
+  "sent_back_by_the_hub": {
+   "conflict": 3,
+   "check": 4,
+   "other": 1
+  },
+  "rework_rate": 0.138,
+  "duplicate_work": 0,
+  "agents_told": {
+   "of_a_change_landed_on_their_files": 10,
+   "of_another_agent_changing_their_files": 7,
+   "of_two_waiting_changes_that_conflict": 0,
+   "changes_outside_their_declared_scope": 12
+  },
+  "by_difficulty": {},
+  "checks_flagged_as_wrong": 1,
+  "proposals": {
+   "replaced_by_a_later_one": 3,
+   "not_added_as_duplicates": 0,
+   "deferred": 0
+  },
+  "scouts": {
+   "after_completed_work": 0,
+   "on_the_timer": 0
+  }
+ },
+ "proposers": {},
+ "rounds": {
+  "attempts": 0,
+  "accepted": 0,
+  "champions": 0,
+  "drafts_verified": 0,
+  "drafts_where_verifiers_disagreed": 0,
+  "verifier_disagreement_rate": null,
+  "method_families": 0,
+  "method_families_per_round": {},
+  "attempts_repeating_an_earlier_approach": 0,
+  "repeat_rate": null,
+  "started_away_from_the_champion": 0,
+  "champions_that_started_away": 0,
+  "share_of_champions_that_started_away": null
+ },
+ "ledger": {
+  "entries": 0,
+  "superseded": 0,
+  "by_how_known": {},
+  "verified_as_a_self_check": 0,
+  "self_check_share": null
+ },
+ "owners": {
+  "justanotherinternetguy@github": {
+   "messages": 7,
+   "tasks_handed_in": 62
+  },
+  "wintersnowman140@gmail.com": {
+   "tasks_handed_in": 4
+  }
+ },
+ "agents": {
+  "runs": [],
+  "by_program": {},
+  "by_program_other_kinds": {},
+  "ab": {},
+  "ab_pooled": {},
+  "legacy": {
+   "tasks": 58,
+   "calls": 2171
+  },
+  "baseline": {
+   "path": ".hamstercule/measure/baseline.jsonl",
+   "lines": 61,
+   "skipped": 0,
+   "programs": {
+    "agy": {
+     "classifier": 2,
+     "rules_digest": "1ae79961fc0320d9",
+     "rules_digests": 1,
+     "logs": 13,
+     "other_classifier_logs": 0,
+     "first_edit_ms": null,
+     "before_edit_read": 25,
+     "calls": 37,
+     "unknown_share": 0.0,
+     "no_first_edit": 13,
+     "root_sources": {
+      "path": 13
+     }
+    },
+    "claude": {
+     "classifier": 2,
+     "rules_digest": "1ae79961fc0320d9",
+     "rules_digests": 1,
+     "logs": 22,
+     "other_classifier_logs": 0,
+     "first_edit_ms": 116183,
+     "before_edit_read": 10,
+     "calls": 33.5,
+     "unknown_share": 0.024269005847953218,
+     "no_first_edit": 7,
+     "root_sources": {
+      "init": 22
+     }
+    },
+    "codex": {
+     "classifier": 2,
+     "rules_digest": "1ae79961fc0320d9",
+     "rules_digests": 1,
+     "logs": 26,
+     "other_classifier_logs": 0,
+     "first_edit_ms": null,
+     "before_edit_read": 5.0,
+     "calls": 12.5,
+     "unknown_share": 0.0,
+     "no_first_edit": 26,
+     "root_sources": {
+      "path": 21,
+      "none": 5
+     }
+    }
+   },
+   "before_after": {}
+  }
+ },
+ "not_measured": [
+  "catch rate on planted errors: plant a known-wrong change or entry and see whether review rejects it",
+  "the same work by one agent on the same budget: the baseline every multi-agent number should be read against",
+  "what the rounds add over plain sampling: run the same problem with round.control = \"independent\" (provers share nothing) and \"random\" (each sees three earlier accepted results drawn at random), and compare the champions at the same number of agent calls"
+ ]
+}
