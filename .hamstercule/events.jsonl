@@ -166,3 +166,5 @@
 {"t": 1796128576, "event": "leased", "task": "T014.do", "node": "claude-laptop-3dcff640"}
 {"t": 1796128586, "event": "agent_activity", "task": "T012.do", "node": "codex-laptop-7104f128", "calls": 1, "recent": ["shell: /bedrock/cross/bin/zsh -lc 'pwd; cat .hamstercule/problem.md; rg --files -g AGENTS.md -g CLA…"]}
 {"t": 1796128586, "event": "agent_activity", "task": "T013.do", "node": "codex-laptop-7104f128", "calls": 2, "recent": ["shell: /bedrock/cross/bin/zsh -lc \"pwd; cat .hamstercule/problem.md; rg --files -g AGENTS.md -g CLA…", "shell: /bedrock/cross/bin/zsh -lc '/home/thinkies/NewGit/hamstercule-agents/codex/bin/ham recall co…"]}
+{"t": 1796128607, "event": "task_posted", "task": "T015", "by": "human", "approved": true}
+{"t": 1796128607, "event": "task_open", "task": "T015.do", "cap": "build"}
