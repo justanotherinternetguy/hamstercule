@@ -1,0 +1,26 @@
+{
+ "id": "T140",
+ "title": "Each A/B block reports the pre-specified sensitivity split at 1667ea0, masked like its block",
+ "body": "Context: hamstercule/metrics.py carries `AMEND` (pinned digest). Its `sensitivity` field pre-specifies a second analysis: the primary and secondary effects again, with strata period x difficulty in place of difficulty alone. Period is `before` or `after` t 1796163266, when T119 (commit 1667ea0, sandboxed agents) landed (the `task_completed` event of T119 in events.jsonl). An item's period comes from the `t` of its first `leased` event. Every unit before the extension leased before that time, so the split separates the old units from the extension's units exactly (T124 report, Prior art). The result is reported beside the primary result and never replaces it. The estimator, `effect()`, already drops strata that have only one side.\n\nWhat to build:\n1. `AMEND_SPLIT_T = 1796163266`. In `agents()`, record for each run `r['leased_t']`: the `t` of the first `leased` event whose task's item (`str(task).split('.')[0]`) is the run's item, or None when no such event has a numeric `t`. `period(r)` returns `before` if `leased_t < AMEND_SPLIT_T`, `after` if it is at or past that time, and `unknown` if it is None.\n2. Each per-program block in `a['ab'][prog][v]` gets `sensitivity = {'label': 'sensitivity (AMEND)', 'periods': {'before': n, 'after': n, 'unknown': n}, 'effects': ..., 'verdict': ...}`. Its effects and verdict come from `ab_block(us, strata_of=lambda r: f\"{period(r)}/{r.get('difficulty', 'unlabelled')}\", prereg=<same as the block>)`, with the same `window_ended` as the block. Do not add it to the pooled block.\n3. `mask()` masks `sensitivity` exactly when it masks the block it sits in: effects with a ratio become `masked until final (AMEND <digest>)`, and so do the verdicts.\n4. Text: in `agent_lines.block`, after the block's own verdict lines, print `    sensitivity (AMEND <digest>), strata period x difficulty (before n=.., after n=.., unknown n=..):`. Then print the ten effect lines through the existing `effect_line` with two more spaces of indent, then `      seed verdict (first edit): ...` and the same for map. Any reader can tell from these lines that this is the secondary analysis.\nDo not change `PREREG`, `AMEND`, their digests or the estimator.\n\nTests in tests/test_metrics.py, with the `Arms.run_` helper (give its leased events a `t`) and the 20-unit frozen fixture where useful:\n(a) `period()` gives before, after and unknown at t 1796163265, 1796163266 and no t.\n(b) With 20 final units, 10 before and 10 after, balanced over cells, `sensitivity.periods` reads 10/10/0, its seed first_edit_ms effect has a ratio, and the text contains `sensitivity (AMEND `.\n(c) With an interim block, the sensitivity effects are masked in `compute()` output.\n(d) The block's own effects and verdict are identical with and without the sensitivity key: compare them to `ab_block` called directly.\nExisting assertions still pass unchanged. Run the suite through `ham compute run -- python3 tests/run.py -j 16`.",
+ "kind": "do",
+ "check": "tests",
+ "deps": [
+  "T139"
+ ],
+ "posted_by": "hub",
+ "posted": 1796166788,
+ "scope": [
+  "hamstercule/metrics.py",
+  "tests/test_metrics.py"
+ ],
+ "difficulty": "medium",
+ "behaviours": [
+  "Each per-program A/B block in ham metrics ends with a 'sensitivity (AMEND <digest>), strata period x difficulty' section with its own effects and verdicts.",
+  "That section is masked whenever its block is interim."
+ ],
+ "loop": {
+  "n": 4,
+  "track": "ab-final",
+  "stage": "build"
+ }
+}

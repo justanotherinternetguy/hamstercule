@@ -1,0 +1,20 @@
+{
+ "id": "T135.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T135/report.md"
+ },
+ "ctx": {
+  "item": "T135",
+  "part": "do",
+  "kind": "do",
+  "title": "ham metrics carries a pinned AMEND record and masks every interim A/B estimate",
+  "difficulty": "medium",
+  "loop": {
+   "n": 4,
+   "track": "ab-final",
+   "stage": "build"
+  }
+ }
+}
