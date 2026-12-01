@@ -930,13 +930,13 @@
    "try": 1,
    "for": 1,
    "item": "T056",
-   "node": "codex-laptop-7104f128",
-   "lease": "997b1517",
-   "until": 1796149581,
-   "expiries": 0,
+   "node": "claude-laptop-3dcff640",
+   "lease": "d21a2405",
+   "until": 1796149682,
+   "expiries": 1,
    "base": "f4179fb456aae90671633ef7c30a4ebcea077d1a",
    "sub": null,
-   "opened": 1796145981,
+   "opened": 1796146082,
    "errors": [],
    "last_node": "codex-laptop-7104f128",
    "role": "architect",
@@ -950,7 +950,13 @@
    "minutes": 30,
    "self_check": false,
    "given_back": {
-    "codex-laptop-7104f128": 2
+    "codex-laptop-7104f128": 3
+   },
+   "expired_in_a_row": 1,
+   "not_before": 1796146092,
+   "not_before_node": "codex-laptop-7104f128",
+   "node_not_before": {
+    "codex-laptop-7104f128": 1796146092
    }
   },
   "T058.do": {
