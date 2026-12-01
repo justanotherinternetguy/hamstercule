@@ -2036,3 +2036,4 @@
 {"t": 1796157750, "event": "lease_released", "task": "T095.do", "node": "codex-laptop-7104f128", "why": "this node's codex account is out of usage"}
 {"t": 1796157750, "event": "lease_released", "task": "T101.do", "node": "codex-laptop-7104f128", "why": "this node's codex account is out of usage"}
 {"t": 1796157750, "event": "leased", "task": "T095.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796157753, "event": "compute_job", "job": "J8e3610c59c6c", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T092.do"}
