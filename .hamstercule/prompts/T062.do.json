@@ -1,0 +1,20 @@
+{
+ "id": "T062.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T062/report.md"
+ },
+ "ctx": {
+  "item": "T062",
+  "part": "do",
+  "kind": "research",
+  "title": "Loop 1 codemap: test",
+  "compute": "cpu-heavy",
+  "loop": {
+   "n": 1,
+   "track": "codemap",
+   "stage": "test"
+  }
+ }
+}
