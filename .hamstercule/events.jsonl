@@ -108,3 +108,8 @@
 {"t": 1796128286, "event": "task_completed", "task": "T008", "by": "claude-laptop-3dcff640", "commit": "0165191f583a47a79e0f3a30fd6d02cefcde5d8d"}
 {"t": 1796128296, "event": "agent_activity", "task": "T009.do", "node": "agy-laptop-d7271a4f", "calls": 17, "recent": ["read_file", "read_file", "read_file", "read_file", "read_file", "run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T009.do && grep -n \"behav…"]}
 {"t": 1796128315, "event": "progress", "node": "codex-laptop-7104f128", "owner": "justanotherinternetguy@github", "task": "T004.do", "role": "worker", "title": "Executors run several light jobs at once", "text": "Five focused cluster tests pass, including actual two-job overlap through /usr/bin/tsp, slots 2/2 status, hub-last placement and independent host/card exclusion.", "milestone": true}
+{"t": 1796128326, "event": "submitted", "task": "T004.do", "node": "codex-laptop-7104f128", "sha": "f990e0046946073ebbf52afd78b51078a7017399"}
+{"t": 1796128326, "event": "task_outside_scope", "task": "T004", "files": ["hamstercule/cli.py", "tests/test_compute_cluster.py"]}
+{"t": 1796128326, "event": "task_sent_back", "task": "T004", "why": ["it no longer merges onto the integration branch, which moved while you worked: conflicts in tests/test_compute_cluster.py"]}
+{"t": 1796128326, "event": "task_open", "task": "T004.do", "cap": "build"}
+{"t": 1796128326, "event": "leased", "task": "T004.do", "node": "codex-laptop-7104f128"}
