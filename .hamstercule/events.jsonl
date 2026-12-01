@@ -965,3 +965,6 @@
 {"t": 1796144462, "event": "agent_activity", "task": "T048.do", "node": "agy-laptop-d7271a4f", "calls": 11, "recent": ["read_file", "run_command: ls -la .hamstercule/ .hamstercule/board/T048/ && /home/thinkies/NewGit/hamstercule/bin…", "read_file", "read_file", "read_file", "run_command: grep -E 'T046|T047|Pommedeterre|T044' .hamstercule/events.jsonl | head -n 100"]}
 {"t": 1796144533, "event": "agent_activity", "task": "T048.do", "node": "agy-laptop-d7271a4f", "calls": 14, "recent": ["read_file", "read_file", "run_command: grep -n -C 5 'h\\.handle(\\[\\])' hamstercule/cli.py", "run_command: grep -n -C 10 'board\\.cancel\\|board\\.reopen' hamstercule/cli.py", "run_command: grep -n -A 25 'def lock(' hamstercule/engine.py", "run_command: grep -rn -A 25 'def lock(' hamstercule/"]}
 {"t": 1796144594, "event": "agent_activity", "task": "T048.do", "node": "agy-laptop-d7271a4f", "calls": 9, "recent": ["run_command: grep -n -C 2 '\\.release(' hamstercule/node.py", "run_command: grep -n -A 25 'def release(' hamstercule/node.py", "read_file", "read_file", "read_file", "read_file"]}
+{"t": 1796144621, "event": "task_posted", "task": "T049", "by": "human", "approved": true}
+{"t": 1796144621, "event": "task_open", "task": "T049.do", "cap": "build"}
+{"t": 1796144621, "event": "leased", "task": "T049.do", "node": "codex-laptop-7104f128"}
