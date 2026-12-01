@@ -129,7 +129,8 @@ class Compute(unittest.TestCase):
                           D: ("not_handed_in", None)})
         self.assertEqual((runs[A]["seq"], runs[A]["calls"], runs[A]["ended"]), (6, 10, True))   # measure wins the tie
         self.assertEqual((runs[A]["kind"], runs[D]["kind"]), ("do", "review"))
-        c = m["agents"]["by_program"]["claude"]
+        self.assertEqual(m["agents"]["by_program"]["claude"]["versions"], {"v1": 3})
+        c = m["agents"]["by_program"]["claude"]["v1"]
         self.assertEqual({k: c[k] for k in ("runs", "ended", "with_edit", "no_edit", "landed", "sent_back", "settled",
                                             "rework_rate")},
                          {"runs": 3, "ended": 3, "with_edit": 2, "no_edit": 1, "landed": 1, "sent_back": 1,
@@ -142,11 +143,91 @@ class Compute(unittest.TestCase):
         self.assertEqual(m["agents"]["legacy"], {"tasks": 1, "calls": 9})
         out = metrics.text(m)
         self.assertIn("Agents (per run, measured on the node):", out)
-        self.assertIn("  claude: 3 runs (3 ended), first edit median 40s p90 60s (n=2), elapsed median 200s", out)
+        self.assertIn("  claude v1: 3 runs (3 ended), first edit median 40s p90 60s (n=2), elapsed median 200s", out)
         self.assertIn("before first edit median 7 reads, 4 searches (n=2); unknown 10%; sent back 1 of 2 settled (50%)",
                       out)
         self.assertIn("T002.do | claude | n/a | 300 | 30 | 10/5/6/4/3/2/10 | sent_back (check)", out)
         json.dumps(m)                                       # `ham metrics --json` can print it
+
+
+class Arms(unittest.TestCase):
+    """Classifier versions never pooled, and the seed x code-map A/B arms read from events, never from parity."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.ws, _ = board_project(Path(tmp.name), board={"triage": False})
+
+    def run_(self, n, task, arms=None, v=2, fe=60000, el=100000, read=7, land=True, **kw):
+        tid = f"{task}.do"
+        ev = [{"event": "task_open", "task": tid, **({"arms": arms} if arms is not None else {})}]
+        ev.append({"event": "agent_measure", "task": tid, "node": "n1",
+                   **M(run=f"{n:012x}", v=v, seq=1, ended=True, first_edit_ms=fe, elapsed_ms=el,
+                       before_edit={"calls": 9, "read": read, "search": 1, "run": 0}, **kw)})
+        ev += [{"event": "submitted", "task": tid, "node": "n1"},
+               {"event": "task_completed" if land else "task_sent_back", "task": task, "why": ["the check x"]}]
+        return ev
+
+    def test_versions_are_kept_apart(self):
+        ev = self.run_(1, "T101", v=1) + self.run_(2, "T102", v=2) + self.run_(3, "T103", v=2)
+        a = metrics.agents(self.ws, ev)
+        c = a["by_program"]["claude"]
+        self.assertEqual(c["versions"], {"v1": 1, "v2": 2})
+        self.assertEqual((c["v1"]["runs"], c["v2"]["runs"]), (1, 2))
+        self.assertEqual(c["v1"]["runs"] + c["v2"]["runs"], len(a["runs"]))
+        self.assertEqual(sorted(r["v"] for r in a["runs"]), [1, 2, 2])
+        out = "\n".join(metrics.agent_lines(a))
+        self.assertIn("  claude v1: 1 runs", out)
+        self.assertIn("  claude v2: 2 runs", out)
+        self.assertNotIn("  claude: ", out)
+
+    def test_arms_from_task_open_then_seed_scored_else_unknown(self):
+        ev = (self.run_(1, "T101", arms={"seed": True, "map": False})
+              + self.run_(2, "T102", arms={"seed": "yes", "map": 1})                # not bools: not taken
+              + [{"event": "seed_scored", "task": "T102", "off": True},
+                 {"event": "seed_scored", "task": "T103", "off": False},
+                 {"event": "task_open", "task": "T101.do", "arms": {"seed": False, "map": True}}]  # after the run
+              + self.run_(3, "T103") + self.run_(4, "T104"))
+        runs = {r["task"]: r["arms"] for r in metrics.agents(self.ws, ev)["runs"]}
+        self.assertEqual(runs, {"T101.do": {"seed": "on", "map": "off"}, "T102.do": {"seed": "off", "map": "unknown"},
+                                "T103.do": {"seed": "on", "map": "unknown"},
+                                "T104.do": {"seed": "unknown", "map": "unknown"}})
+
+    def test_effects_need_five_a_side_and_the_p_value_is_fixed(self):
+        def ev_for(per_side):
+            ev, n = [], 0
+            for i in range(per_side):
+                for seed in (True, False):
+                    n += 1
+                    ev += self.run_(n, f"T{n:03d}", arms={"seed": seed, "map": i % 2 == 0},
+                                    fe=(30000 if seed else 60000) + 1000 * i, land=i != 0)
+            return ev
+        small = metrics.agents(self.ws, ev_for(4))
+        b = small["ab"]["claude"]["v2"]
+        self.assertEqual({k: c["n"] for k, c in b["cells"].items()},
+                         {"seed_on/map_on": 2, "seed_on/map_off": 2, "seed_off/map_on": 2, "seed_off/map_off": 2,
+                          "unknown": 0})
+        for f in ("seed", "map"):
+            self.assertIsNone(b["effects"][f]["delta"])
+            self.assertEqual(b["effects"][f]["why"], "n too small")
+        self.assertIn("n too small", "\n".join(metrics.agent_lines(small)))
+        big = metrics.agents(self.ws, ev_for(5))
+        e = big["ab"]["claude"]["v2"]["effects"]["seed"]
+        self.assertEqual((e["on"]["n"], e["off"]["n"]), (5, 5))
+        self.assertEqual(e["delta"]["first_edit_ms"], -30000)
+        self.assertEqual(e["delta"]["elapsed_ms"], 0)
+        self.assertEqual(big["ab"]["claude"]["v2"]["cells"]["seed_on/map_on"]["sent_back"], 1)
+        pooled = big["ab_pooled"]["v2"]
+        self.assertEqual(pooled["label"], "exploratory")
+        p = pooled["effects"]["seed"]["p_first_edit"]
+        self.assertTrue(0 < p < 0.05)
+        self.assertEqual(metrics.agents(self.ws, ev_for(5))["ab_pooled"]["v2"]["effects"]["seed"]["p_first_edit"], p)
+        self.ws.p("events.jsonl").write_text("".join(json.dumps({"t": 1, **x}) + "\n" for x in ev_for(5)))
+        m = metrics.compute(self.ws)
+        out = metrics.text(m)
+        self.assertIn("claude v2 A/B cells (ended do runs): seed_on/map_on 3, seed_on/map_off 2", out)
+        self.assertIn("delta -30s, exploratory p=", out)
+        json.dumps(m)
 
 
 if __name__ == "__main__":

@@ -9,6 +9,7 @@ from __future__ import annotations
 import bisect
 import json
 import math
+import random
 import statistics
 from collections import Counter
 
@@ -57,7 +58,7 @@ def agents(ws, ev) -> dict:
     run with the highest seq, from `agent_measure` events (the final one, which wins a tie) and the `measure` inside
     `agent_activity`; what became of the work it was part of; and totals per program. `agent_activity` from nodes
     too old to measure is only counted, since it cannot be put down to a program."""
-    best, last, legacy = {}, {}, {}
+    best, first, last, legacy = {}, {}, {}, {}
     for i, e in enumerate(ev):
         if e["event"] == "agent_measure":
             m, final = measure(e), 1
@@ -71,6 +72,7 @@ def agents(ws, ev) -> dict:
             continue
         if not m:
             continue
+        first.setdefault(m["run"], i)
         last[m["run"]] = i
         if m["run"] not in best or (m["seq"], final) >= best[m["run"]][0]:
             best[m["run"]] = ((m["seq"], final), {"task": e.get("task"), "node": e.get("node"), **m})
@@ -81,12 +83,21 @@ def agents(ws, ev) -> dict:
             handed.setdefault((e.get("task"), e.get("node")), []).append(i)
         elif e["event"] in ("task_completed", "task_sent_back"):
             verdicts.setdefault(e.get("task"), []).append(i)
+    opened, scored = {}, {}
+    for i, e in enumerate(ev):
+        if e["event"] in ("task_open", "leased"):
+            opened.setdefault(e.get("task"), []).append((i, e.get("arms")))
+        elif e["event"] == "seed_scored" and isinstance(e.get("off"), bool):
+            scored[e.get("task")] = e["off"]
     after = lambda idx, i: idx[bisect.bisect_right(idx, i)] if idx and idx[-1] > i else None
     runs = []
     for run, (_, r) in sorted(best.items(), key=lambda kv: last[kv[0]]):
-        r = {k: r[k] for k in ("task", "node", "program", "run", "ended", "elapsed_ms", "calls", "child", "failed",
+        r = {k: r[k] for k in ("v", "task", "node", "program", "run", "ended", "elapsed_ms", "calls", "child", "failed",
                                "kinds", "contains", "first_edit_attempt_ms", "first_edit_ms", "before_edit")}
+        r["v"] = r["v"] if isinstance(r["v"], int) and not isinstance(r["v"], bool) else 0
         r["kind"], r["seq"] = task_kind(ws, r["task"]), best[run][1]["seq"]
+        if r["kind"] == "do":
+            r["arms"] = arms_of(opened, scored, r["task"], first[run])
         r["outcome"] = "not_handed_in"
         j = after(handed.get((r["task"], r["node"])), last[run])
         if j is not None and ev[j]["event"] == "submitted":
@@ -103,31 +114,120 @@ def agents(ws, ev) -> dict:
     def totals(group):
         out = {}
         for prog in sorted({r["program"] for r in group}):
-            mine = [r for r in group if r["program"] == prog]
-            done = [r for r in mine if r["ended"]]
-            landed = sum(r["outcome"] == "landed" for r in mine)
-            back = [r for r in mine if r["outcome"] == "sent_back"]
-            before = [r["before_edit"] for r in done if r["before_edit"]]
-            kinds = {k: sum(r["kinds"][k] for r in mine) for k in MEASURE_KINDS}
-            calls = sum(r["calls"] for r in mine)
-            out[prog] = {"runs": len(mine), "ended": len(done),
-                         "with_edit": sum(r["first_edit_ms"] is not None for r in mine),
-                         "no_edit": sum(r["first_edit_ms"] is None for r in done),
-                         "landed": landed, "sent_back": len(back), "settled": landed + len(back),
-                         "rework_rate": rate(len(back), landed + len(back)),
-                         "sent_back_why": dict(Counter(r["reason"] for r in back)),
-                         "pending": sum(r["outcome"] == "pending" for r in mine),
-                         "not_handed_in": sum(r["outcome"] == "not_handed_in" for r in mine),
-                         **{k: spread(r[k] for r in done if r[k] is not None)
-                            for k in ("elapsed_ms", "first_edit_ms", "calls")},
-                         "before_edit": {**{k: spread(b[k] for b in before)["median"]
-                                            for k in ("calls", "read", "search")}, "n": len(before)},
-                         "kinds": kinds, "calls_total": calls, "unknown_share": rate(kinds["unknown"], calls)}
+            out[prog] = {f"v{v}": tally([r for r in group if r["program"] == prog and r["v"] == v])
+                         for v in sorted({r["v"] for r in group if r["program"] == prog})}
+            out[prog]["versions"] = {k: t["runs"] for k, t in out[prog].items()}
         return out
 
+    def tally(mine):
+        done = [r for r in mine if r["ended"]]
+        landed = sum(r["outcome"] == "landed" for r in mine)
+        back = [r for r in mine if r["outcome"] == "sent_back"]
+        before = [r["before_edit"] for r in done if r["before_edit"]]
+        kinds = {k: sum(r["kinds"][k] for r in mine) for k in MEASURE_KINDS}
+        calls = sum(r["calls"] for r in mine)
+        return {"runs": len(mine), "ended": len(done),
+                "with_edit": sum(r["first_edit_ms"] is not None for r in mine),
+                "no_edit": sum(r["first_edit_ms"] is None for r in done),
+                "landed": landed, "sent_back": len(back), "settled": landed + len(back),
+                "rework_rate": rate(len(back), landed + len(back)),
+                "sent_back_why": dict(Counter(r["reason"] for r in back)),
+                "pending": sum(r["outcome"] == "pending" for r in mine),
+                "not_handed_in": sum(r["outcome"] == "not_handed_in" for r in mine),
+                **{k: spread(r[k] for r in done if r[k] is not None)
+                   for k in ("elapsed_ms", "first_edit_ms", "calls")},
+                "before_edit": {**{k: spread(b[k] for b in before)["median"]
+                                   for k in ("calls", "read", "search")}, "n": len(before)},
+                "kinds": kinds, "calls_total": calls, "unknown_share": rate(kinds["unknown"], calls)}
+
+    ab, pooled = {}, {}
+    ended_do = [r for r in runs if r["kind"] == "do" and r["ended"]]
+    for v in sorted({r["v"] for r in ended_do}):
+        mine = [r for r in ended_do if r["v"] == v]
+        for prog in sorted({r["program"] for r in mine}):
+            ab.setdefault(prog, {})[f"v{v}"] = ab_block([r for r in mine if r["program"] == prog])
+        pooled[f"v{v}"] = {"label": "exploratory", **ab_block(mine, p_values=True)}
     return {"runs": runs, "by_program": totals([r for r in runs if r["kind"] == "do"]),
             "by_program_other_kinds": totals([r for r in runs if r["kind"] != "do"]),
+            "ab": ab, "ab_pooled": pooled,
             "legacy": {"tasks": len(legacy), "calls": sum(legacy.values())}}
+
+
+ARMS = ("seed", "map")
+CELLS = tuple(f"seed_{s}/map_{m}" for s in ("on", "off") for m in ("on", "off"))
+MIN_SIDE = 5            # runs on each side of a factor before its main effect is given
+SHUFFLES = 2000
+
+
+def arms_of(opened, scored, task, upto) -> dict:
+    """Which A/B arm a `do` run was in, for the seed and the code map: from the `arms` of the latest `task_open` or
+    `leased` event of its task at or before the run started (`opened`: task -> [(index, arms)]), else (seed only)
+    from its item's `seed_scored.off` (`scored`: item -> off), else unknown. Never from the task number: the
+    switches can change between loops, and parity would confound the two arms."""
+    item = str(task).split(".")[0]
+    out = {a: "unknown" for a in ARMS}
+    seen = sorted(opened.get(task, []) + (opened.get(item, []) if item != task else []))
+    k = bisect.bisect_right([i for i, _ in seen], upto)
+    if k and isinstance(seen[k - 1][1], dict):
+        for a in ARMS:
+            if isinstance(seen[k - 1][1].get(a), bool):
+                out[a] = "on" if seen[k - 1][1][a] else "off"
+    if out["seed"] == "unknown" and item in scored:
+        out["seed"] = "off" if scored[item] else "on"
+    return out
+
+
+def side(rs) -> dict:
+    med = lambda xs: statistics.median(xs) if xs else None
+    return {"n": len(rs), "first_edit_ms": med([r["first_edit_ms"] for r in rs if r["first_edit_ms"] is not None]),
+            "elapsed_ms": med([r["elapsed_ms"] for r in rs if r["elapsed_ms"] is not None]),
+            "before_edit_read": med([r["before_edit"]["read"] for r in rs if r["before_edit"]])}
+
+
+def permutation_p(on, off) -> float | None:
+    """Two-sided permutation p-value of the difference in medians, seeded so that it is the same every time."""
+    if not on or not off:
+        return None
+    obs = abs(statistics.median(on) - statistics.median(off))
+    xs, rng, hits = list(on) + list(off), random.Random(0), 0
+    for _ in range(SHUFFLES):
+        rng.shuffle(xs)
+        hits += abs(statistics.median(xs[:len(on)]) - statistics.median(xs[len(on):])) >= obs - 1e-9
+    return round((hits + 1) / (SHUFFLES + 1), 4)
+
+
+def ab_block(rs, p_values=False) -> dict:
+    """The seed x code-map 2x2 over ended `do` runs: the four cells (and those whose arm is unknown), and each
+    factor's main effect pooled over the other, given only when each side has MIN_SIDE runs."""
+    cells = {}
+    for key in CELLS + ("unknown",):
+        mine = [r for r in rs if key == ("unknown" if "unknown" in r["arms"].values()
+                                         else f"seed_{r['arms']['seed']}/map_{r['arms']['map']}")]
+        landed = sum(r["outcome"] == "landed" for r in mine)
+        back = sum(r["outcome"] == "sent_back" for r in mine)
+        before = [r["before_edit"]["read"] for r in mine if r["before_edit"]]
+        cells[key] = {"n": len(mine), "first_edit_ms": spread(r["first_edit_ms"] for r in mine
+                                                               if r["first_edit_ms"] is not None),
+                      "before_edit_read": statistics.median(before) if before else None,
+                      "elapsed_ms": spread(r["elapsed_ms"] for r in mine if r["elapsed_ms"] is not None),
+                      "landed": landed, "sent_back": back, "rework_rate": rate(back, landed + back)}
+    effects = {}
+    for a in ARMS:
+        on = [r for r in rs if r["arms"][a] == "on"]
+        off = [r for r in rs if r["arms"][a] == "off"]
+        e = {"on": side(on), "off": side(off), "delta": None}
+        if len(on) >= MIN_SIDE and len(off) >= MIN_SIDE:
+            e["delta"] = {k: None if e["on"][k] is None or e["off"][k] is None else e["on"][k] - e["off"][k]
+                          for k in ("first_edit_ms", "elapsed_ms", "before_edit_read")}
+            if p_values:
+                e["p_first_edit"] = permutation_p([r["first_edit_ms"] for r in on if r["first_edit_ms"] is not None],
+                                                  [r["first_edit_ms"] for r in off if r["first_edit_ms"] is not None])
+        else:
+            e["why"] = "n too small"
+            if p_values:
+                e["p_first_edit"] = None
+        effects[a] = e
+    return {"cells": cells, "effects": effects}
 
 
 def compute(ws) -> dict:
@@ -324,13 +424,36 @@ def agent_lines(a) -> list:
                 f"(n={be['n']}); unknown {pct(p['unknown_share'])}; sent back {p['sent_back']} of {p['settled']} "
                 f"settled ({pct(p['rework_rate'])})")
 
+    def per_version(by):
+        return [(f"{prog} {v}", p) for prog, vs in by.items() for v, p in vs.items() if v != "versions"]
+
+    def effect(name, e, p=None):
+        if e["delta"] is None:
+            return f"    {name}: {e['why']} (on n={e['on']['n']}, off n={e['off']['n']})"
+        d, o, f = e["delta"], e["on"], e["off"]
+        return (f"    {name}: first edit median on {sec(o['first_edit_ms'])}s vs off {sec(f['first_edit_ms'])}s "
+                f"(delta {sec(d['first_edit_ms'])}s{'' if p is None else f', exploratory p={p}'}), elapsed on "
+                f"{sec(o['elapsed_ms'])}s vs off {sec(f['elapsed_ms'])}s (delta {sec(d['elapsed_ms'])}s), reads "
+                f"before edit on {num(o['before_edit_read'])} vs off {num(f['before_edit_read'])} "
+                f"(delta {num(d['before_edit_read'])}) (on n={o['n']}, off n={f['n']})")
+
+    def block(name, b, pooled=False):
+        out = [f"  {name} A/B cells (ended do runs): " + ", ".join(f"{k} {c['n']}" for k, c in b["cells"].items())]
+        return out + [effect(f, b["effects"][f], b["effects"][f].get("p_first_edit") if pooled else None)
+                      for f in ARMS]
+
     lines = ["Agents (per run, measured on the node):"]
     if not a["runs"]:
         lines.append("  no measured runs yet")
-    lines += [line(prog, p) for prog, p in a["by_program"].items()]
+    lines += [line(name, p) for name, p in per_version(a["by_program"])]
     if a["by_program_other_kinds"]:
         lines.append("  Other kinds of task (research, review, ...):")
-        lines += ["  " + line(prog, p) for prog, p in a["by_program_other_kinds"].items()]
+        lines += ["  " + line(name, p) for name, p in per_version(a["by_program_other_kinds"])]
+    for prog, vs in a.get("ab", {}).items():
+        for v, b in vs.items():
+            lines += block(f"{prog} {v}", b)
+    for v, b in a.get("ab_pooled", {}).items():
+        lines += block(f"all programs {v} ({b['label']})", b, pooled=True)
     if a["runs"]:
         lines.append("  task | program | first edit s | elapsed s | calls | R/S/E/X/O/U/M | outcome")
     for r in a["runs"][-20:][::-1]:
