@@ -1139,3 +1139,4 @@
 {"t": 1796145956, "event": "task_posted", "task": "T061", "by": "hub", "approved": true}
 {"t": 1796145956, "event": "task_open", "task": "T061.do", "cap": "build"}
 {"t": 1796145956, "event": "leased", "task": "T061.do", "node": "Pommedeterre08314-dc730941"}
+{"t": 1796145959, "event": "progress", "node": "codex-laptop-7104f128", "owner": "justanotherinternetguy@github", "task": "T056.do", "role": "architect", "title": "Loop 1 measure: blueprint", "text": "Read T051 report in full and inspected scoped implementation plus transport/lifecycle call sites. Confirmed hub.activity drops new fields, on_beat caps events, node.beat resets before send, and drive owns process launch. Reliable per-attempt metrics need scope expansion; no code changed. Hand-in check reports missing blueprint pending scope resolution.", "milestone": true}
