@@ -1,1 +1,4 @@
 {"t": 1796127616, "event": "init", "name": "hamstercule", "mode": "none"}
+{"t": 1796127687, "event": "team_init", "remote": "ham-code", "base": "4abc1d49a2864e18758226bcf15e4d3e4de9ff09"}
+{"t": 1796127687, "event": "task_posted", "task": "T001", "by": "hub", "approved": true}
+{"t": 1796127687, "event": "task_open", "task": "T001.do", "cap": "plan"}

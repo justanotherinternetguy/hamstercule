@@ -1,0 +1,14 @@
+{
+ "id": "T001.do",
+ "role": "intake",
+ "attempt": 1,
+ "outputs": {
+  "intake": ".hamstercule/board/T001/intake.json"
+ },
+ "ctx": {
+  "item": "T001",
+  "part": "do",
+  "kind": "intake",
+  "title": "Read the project and put its first work on the board"
+ }
+}

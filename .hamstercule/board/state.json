@@ -1,6 +1,42 @@
 {
  "version": 1,
- "items": {},
+ "items": {
+  "T001": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "d90b76372265dba8",
+   "auto": true
+  }
+ },
  "blocked": "",
- "tasks": {}
+ "tasks": {
+  "T001.do": {
+   "state": "open",
+   "attempt": 1,
+   "try": 1,
+   "for": 1,
+   "item": "T001",
+   "node": null,
+   "lease": null,
+   "until": 0,
+   "expiries": 0,
+   "base": null,
+   "sub": null,
+   "opened": 1796127687,
+   "errors": [],
+   "last_node": null,
+   "role": "intake",
+   "cap": "plan",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T001/intake.json"
+   ],
+   "prefixes": [],
+   "code": false,
+   "minutes": 45
+  }
+ },
+ "intaken": 1796127687
 }
