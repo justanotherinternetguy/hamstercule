@@ -545,3 +545,4 @@
 {"t": 1796138831, "event": "leased", "task": "T028.do", "node": "codex-laptop-7104f128"}
 {"t": 1796138840, "event": "submitted", "task": "T026.do", "node": "codex-laptop-7104f128", "sha": "359f529aafaab3b161cd8d5c7f01133718731d6e"}
 {"t": 1796138840, "event": "task_completed", "task": "T026", "by": "codex-laptop-7104f128", "commit": "aa56c22ef1cee23281b19ba69cc9d727df8ad6f0"}
+{"t": 1796138845, "event": "self_update_failed", "commit": "aa56c22ef1cee23281b19ba69cc9d727df8ad6f0", "error": "/home/thinkies/hamstercule has uncommitted changes (amstercule/gitio.py, hamstercule/hub.py)"}
