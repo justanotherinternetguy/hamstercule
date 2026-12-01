@@ -371,11 +371,19 @@
    "approved": "20f6dc10d3257546"
   },
   "T027": {
-   "state": "open",
+   "state": "checking",
    "attempt": 1,
    "why": [],
    "reviews": [],
-   "approved": "8fe93850b15ba119"
+   "approved": "8fe93850b15ba119",
+   "briefed": [
+    "K010",
+    "K012",
+    "K011"
+   ],
+   "sub": "ed3f74dcc6682fc382ae62f22e9d63c777ee876e",
+   "base": "b1d05ca847ba58d2961c14c862d468b43000f9dc",
+   "by": "codex-laptop-7104f128"
   }
  },
  "blocked": "",
@@ -517,17 +525,17 @@
    "self_check": false
   },
   "T027.do": {
-   "state": "leased",
+   "state": "done",
    "attempt": 1,
    "try": 1,
    "for": 1,
    "item": "T027",
    "node": "codex-laptop-7104f128",
    "lease": "07d0e7ee",
-   "until": 1796143720,
+   "until": 0,
    "expiries": 0,
    "base": "b1d05ca847ba58d2961c14c862d468b43000f9dc",
-   "sub": null,
+   "sub": "ed3f74dcc6682fc382ae62f22e9d63c777ee876e",
    "opened": 1796138320,
    "errors": [],
    "last_node": null,
@@ -548,7 +556,8 @@
     "K012",
     "K011"
    ],
-   "self_check": false
+   "self_check": false,
+   "expired_in_a_row": 0
   }
  },
  "intaken": 1796127687

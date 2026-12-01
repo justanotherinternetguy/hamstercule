@@ -1,0 +1,7 @@
+Compute job: J6e67b9deac4f
+Command: env -u HAM_ROOT python3 tests/run.py -j 2 test_team.ServedCode.test_completed_answers_and_landed_retries_retire_but_keep_local_evidence test_team.ServedCode.test_completed_task_branches_retire_only_after_their_landing_reaches_upstream
+Captured output:
+..
+2 tests in 0s on 2 workers; slowest: test_completed_task_branches_retire_only_after_the 0s, test_completed_answers_and_landed_retries_retire_b 0s
+OK
+Exit code: 0
