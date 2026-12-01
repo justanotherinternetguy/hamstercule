@@ -27,7 +27,7 @@
     "cpus": 16,
     "gpus": []
    },
-   "load": 1.24
+   "load": 1.2
   },
   "codex-laptop-7104f128": {
    "roles": [
