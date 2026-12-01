@@ -1119,3 +1119,4 @@
 {"t": 1796145870, "event": "compute_done", "job": "J068e111e1a69", "executor": "pve2-cpu", "exit": 0}
 {"t": 1796145874, "event": "lease_released", "task": "T056.do", "node": "codex-laptop-7104f128"}
 {"t": 1796145874, "event": "leased", "task": "T056.do", "node": "codex-laptop-7104f128"}
+{"t": 1796145879, "event": "compute_job", "job": "J76b0b96a271a", "by": "Pommedeterre08314-dc730941", "gpu": false, "heavy": true, "task": "T057.do"}
