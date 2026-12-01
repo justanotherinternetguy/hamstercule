@@ -1,0 +1,20 @@
+{
+ "id": "T111.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T111/report.md"
+ },
+ "ctx": {
+  "item": "T111",
+  "part": "do",
+  "kind": "do",
+  "title": "The replay baseline is do-only: stratified before/after for the control cell and all units, an A/A line, no live runs: not compared, and deterministic replay run ids",
+  "difficulty": "hard",
+  "loop": {
+   "n": 3,
+   "track": "live-ab",
+   "stage": "build"
+  }
+ }
+}

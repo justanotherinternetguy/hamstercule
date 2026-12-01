@@ -1,0 +1,31 @@
+{
+ "id": "K113",
+ "kind": "lesson",
+ "title": "Git pathspecs are relative to cwd inside package directories",
+ "summary": "When running `git log -- <file>` with cwd=Path(__file__).resolve().parent, pass Path(__file__).resolve().name (e.g. metrics.py), not hamstercule/metrics.py.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T109.do"
+ ],
+ "by": "CrippledJevil-59c78958",
+ "owner": "drewshulman63@gmail.com",
+ "t": 1796158479,
+ "status": "open",
+ "chars": 173,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "CrippledJevil-59c78958",
+  "owner": "drewshulman63@gmail.com",
+  "agent": "agy",
+  "family": "gemini",
+  "task": "T109.do",
+  "commit": "1f07d9d8bb0de06488000d5ee152afd045b43c05"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

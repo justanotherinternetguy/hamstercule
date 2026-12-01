@@ -1,0 +1,31 @@
+{
+ "id": "K112",
+ "kind": "lesson",
+ "title": "Run full tests/run.py on the cluster with --heavy so it lands on a CPU executor",
+ "summary": "Pass --heavy to `ham compute run` when running `python3 tests/run.py -j 16`, matching config.toml's cpu-heavy check.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T109.do"
+ ],
+ "by": "CrippledJevil-59c78958",
+ "owner": "drewshulman63@gmail.com",
+ "t": 1796158479,
+ "status": "open",
+ "chars": 237,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "CrippledJevil-59c78958",
+  "owner": "drewshulman63@gmail.com",
+  "agent": "agy",
+  "family": "gemini",
+  "task": "T109.do",
+  "commit": "1f07d9d8bb0de06488000d5ee152afd045b43c05"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

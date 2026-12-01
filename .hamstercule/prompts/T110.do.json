@@ -1,0 +1,20 @@
+{
+ "id": "T110.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T110/report.md"
+ },
+ "ctx": {
+  "item": "T110",
+  "part": "do",
+  "kind": "do",
+  "title": "The A/B block shows whether to trust it: exact sample-ratio and attrition by cell, difficulty balance, unit medians, sent-back guardrail, interim/final and the pre-registered verdict",
+  "difficulty": "medium",
+  "loop": {
+   "n": 3,
+   "track": "live-ab",
+   "stage": "build"
+  }
+ }
+}
