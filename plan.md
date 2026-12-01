@@ -4,7 +4,7 @@ This is the working plan for the next stage of Hamstercule. Agents on a Hamsterc
 task list: each milestone lists tasks with an id, a kind, the files in scope, the check that decides them, and
 the behaviour that shows they are done. A task marked `[x]` has landed; the commit is named.
 
-Status on 2026-11-30: milestone 1 has landed (`3441900`, `fdeb219`, `c3ae64a`, `36a2831`) but for M1.10, the macOS sandbox. Milestones 2 to 5 have landed but for M5.4, the live test on the real cluster, which a person runs; M4 and M5 are tested against a mocked cluster only. M1.10 (macOS) is open.
+Status on 2026-12-01: milestone 1 has landed (`3441900`, `fdeb219`, `c3ae64a`, `36a2831`). Milestones 2 to 5 have landed but for M5.4, the live test on the real cluster, which a person runs; M4 and M5 are tested against a mocked cluster only. `56bd294` (2026-12-01) removed the bwrap sandbox that M1 built: every agent is trusted and runs as its member's user with no permission prompts, and checks, the evaluator and executor jobs run as they are, or inside a `[runner] wrap` someone sets. That decision retired M1.10 (the macOS sandbox) and done criteria 2 and 3 as written; the notes on M1's tasks say what of each is gone.
 
 ## Goal & Non-Goals
 
@@ -16,9 +16,10 @@ Status on 2026-11-30: milestone 1 has landed (`3441900`, `fdeb219`, `c3ae64a`, `
 2. **plan.md first.** Before any application code is written, a `plan.md` in the shape of this file (and a
    machine-readable `.hamstercule/plan.json`) is on `ham/main`: written by a planning agent from the prompt, or
    read from the repository when one is already there. It is kept up to date as milestones land.
-3. **Hardening.** Code written by members' agents (checks, evaluators, agents in the sandbox) cannot reach the
-   hub's secrets or the member's credentials, cannot plant something a later session loads, and no member's
-   agent program ever stops to ask its user for permission.
+3. **Hardening.** No member's agent program ever stops to ask its user for permission, and the hub limits what
+   members send it (M1.15 to M1.19). (Changed by `56bd294`: this goal also said that code written by members'
+   agents (checks, evaluators, agents in the sandbox) cannot reach the hub's secrets or the member's credentials
+   and cannot plant something a later session loads. The sandbox that did that was removed: every agent is trusted.)
 4. **Cluster compute.** A hub on an always-on machine sends GPU training, GPU evaluations and heavy CPU work to
    machines that have the hardware, without overloading two guests that share one physical host.
 
@@ -48,14 +49,19 @@ hub keeps 4 GB and 4 cores to itself.
 
 - **The hub is the only scheduler.** Tasks, leases, checks and the merge queue stay in the hub. The compute
   broker places jobs on executors; it never decides what work exists.
-- **One sandbox line for every piece of members' code the hub runs.** Checks and the evaluator both run in
-  `[runner] wrap` with `{tmp}/home` as their only writable scratch, `{hide}` (the run's `local/` directory
-  shown empty, the checkout's `.git` read-only) and no network. A hub with no wrap runs no check and scores no
-  candidate. Executors run the same line, adapted to the host (see M1.9).
-- **Agents get what their program needs, nothing else.** Inside the sandbox an agent sees its task's worktree,
-  its program's own directory (with everything a later session loads made read-only), and the environment
-  variables its program reads. A member's cloud credentials pass only when the program is configured to reach
-  its model through that cloud.
+- **Every agent is trusted** (`56bd294`, 2026-12-01). Each agent runs as its member's user with its program's
+  own flag for no permission prompts (Claude Code and Antigravity `--dangerously-skip-permissions`, Codex
+  `--dangerously-bypass-approvals-and-sandbox`, ...). Checks, the evaluator and executor jobs run as they are,
+  or inside a `[runner] wrap` someone sets (a container, a remote shell). This replaced two decisions, kept here
+  struck as the record of what M1 built:
+  - ~~**One sandbox line for every piece of members' code the hub runs.** Checks and the evaluator both run in
+    `[runner] wrap` with `{tmp}/home` as their only writable scratch, `{hide}` (the run's `local/` directory
+    shown empty, the checkout's `.git` read-only) and no network. A hub with no wrap runs no check and scores no
+    candidate. Executors run the same line, adapted to the host (see M1.9).~~ Removed by `56bd294`.
+  - ~~**Agents get what their program needs, nothing else.** Inside the sandbox an agent sees its task's worktree,
+    its program's own directory (with everything a later session loads made read-only), and the environment
+    variables its program reads. A member's cloud credentials pass only when the program is configured to reach
+    its model through that cloud.~~ Removed by `56bd294`: the sandbox is gone and agents get the node's environment.
 - **plan.json is what the hub reads; plan.md is what people and agents read.** The hub never parses prose to
   create tasks.
 - **Autonomy has guardrails.** With no person in the loop, flood limits (`board.proposals_per_day`,
@@ -72,8 +78,8 @@ flowchart LR
     A --> L["plan.md lands on ham/main;<br/>bootstrap checks registered"]
     L --> Q["Board seeded from plan.json"]
     I --> Q
-    Q --> W["Workers in the sandbox<br/>(+ compute broker for GPU/CPU jobs)"]
-    W --> C["Check in the hub's sandbox<br/>+ review where no check vouches"]
+    Q --> W["Trusted workers, no prompts<br/>(+ compute broker for GPU/CPU jobs)"]
+    W --> C["Check (in [runner] wrap if set)<br/>+ review where no check vouches"]
     C -- "pass" --> M["Lands on ham/main"]
     C -- "fail / stuck" --> O["Orchestrator: answer,<br/>split or cancel the task"]
     O --> W
@@ -86,9 +92,9 @@ flowchart LR
 
 - **Checks.** `tests = "python3 tests/run.py"` runs the whole suite (about 460 tests, under two minutes on eight
   workers). Every task below names the test file that proves it; a task adds its tests to that file.
-- **Sandbox tests** need a working `bwrap` and skip themselves without one. A change to the sandbox, to a
-  harness's flags or to `drive.agent_env` is also run live once, with one real agent program, before it is
-  called done (the unit tests cannot show that a program still logs in and writes its transcripts).
+- **Live runs.** A change to a harness's flags or to `drive.agent_env` is also run live once, with one real
+  agent program, before it is called done (the unit tests cannot show that a program still logs in and writes
+  its transcripts). (The sandbox tests, which needed a working `bwrap`, were removed with the sandbox in `56bd294`.)
 - **Compute tags.** A task or check may say `compute = "cpu-light" | "cpu-heavy" | "gpu"` and `vram_gb = N`.
   Until M4 lands every task is `cpu-light` and runs where it is taken.
 - **Cluster tests** (M4) run against a mocked inventory of the four guests; M5 adds one live smoke test on the
@@ -102,42 +108,44 @@ Each task is one line: `- [ ] **id** what · kind · scope · check · behaviour
 ### M1: Hardening and agents that never ask for permission
 
 Critical and high findings first; these landed in `3441900`, with tests in `tests/test_security.py`,
-`tests/test_progress.py` and `tests/test_agents.py`.
+`tests/test_progress.py` and `tests/test_agents.py`. `56bd294` later removed the sandbox these tasks built; the
+"removed by `56bd294`" notes below say what of each is gone. The rest stands.
 
 - [x] **M1.1** A board check's output is read from the file the hub opened, and the sandbox line gives the
   check only `{tmp}/home` · do · `board.py`, `adopt.py` · tests · a check that swaps its output for a link to a
-  secret publishes only what it printed · `3441900`
+  secret publishes only what it printed (removed by `56bd294`: the sandbox line; a check's output is still read from the file the hub opened) · `3441900`
 - [x] **M1.2** `{hide}` in `[runner] wrap`: `local/` empty and `.git` read-only for checks and evaluators; held-out
   and final evaluators still read the person's data in `local/` · do · `gate.py`, `board.py`, `adopt.py` · tests
-  · an evaluator in the sandbox reads no secret and writes no hook · `3441900`
+  · an evaluator in the sandbox reads no secret and writes no hook (removed by `56bd294`: `{hide}` is gone) · `3441900`
 - [x] **M1.3** A hub scores no candidate without a wrap; `ham doctor` prints the sandbox line · do · `gate.py`,
-  `hub.py`, `cli.py` · tests · `3441900`
+  `hub.py`, `cli.py` · tests (removed by `56bd294`: with no wrap a hub runs and scores as it is, and `ham doctor` prints no sandbox line) · `3441900`
 - [x] **M1.4** Sandboxed agents get cloud credentials only when their program uses that cloud, and never the
-  run's join secrets (`HAM_PASSWORD`, `HAM_INVITE`, `HAM_KEY`) · do · `drive.py` · tests · `3441900`
+  run's join secrets (`HAM_PASSWORD`, `HAM_INVITE`, `HAM_KEY`) · do · `drive.py` · tests (removed by `56bd294`: an agent gets the node's environment) · `3441900`
 - [x] **M1.5** Claude Code's `rules/` guarded; `projects/` read-only but for the task's own transcript folder,
   whose `memory/` stays read-only; Antigravity's `trustedFolders.json` and `~/.gemini/antigravity` guarded · do
-  · `drive.py` · tests, plus one live `claude -p` in the sandbox (done) · `3441900`
+  · `drive.py` · tests, plus one live `claude -p` in the sandbox (done; removed by `56bd294` with the sandbox) · `3441900`
 - [x] **M1.6** An agent refused calls it needed, on any task, is handed back with the hub's backoff and counts
   toward `max_expiries` · do · `node.py`, `hub.py` · tests · `3441900`
 - [x] **M1.7** Already on `main` before this plan: the Tailscale login header is believed only with
   `--trust-tailscale-headers` or `team.trust_tailscale_headers`; secrets can come from `HAM_PASSWORD`,
   `HAM_INVITE`, `HAM_KEY` instead of the command line; `drive.hold` never creates an ambiguous name like
-  `config`; `ham adopt` sandboxes checks by default.
+  `config`; `ham adopt` sandboxes checks by default (that last part removed by `56bd294`).
 - [x] **M1.8** Sandbox probe: replace each `shutil.which("bwrap")` with `drive.probe_sandbox()`, which tries the
   full line, then a line without `--proc /proc` and without `--unshare-pid` for unprivileged LXC guests
   (LXCFS), and reports which one this machine gets · do · `drive.py`, `service.py`, `adopt.py`, `cli.py` ·
-  tests · `ham doctor` names the level; an LXC guest runs agents in the reduced line instead of none · `fdeb219`
+  tests · `ham doctor` names the level; an LXC guest runs agents in the reduced line instead of none (removed by `56bd294`: no sandbox, no probe) · `fdeb219`
 - [x] **M1.9** GPU devices for the sandbox: `--dev-bind` the `/dev/nvidia*` devices only for a task or job
   tagged `compute = "gpu"` · do · `drive.py`, `adopt.py` · deps M1.8 · tests · `nvidia-smi` works inside, and a
-  CPU task sees no GPU device · `fdeb219`
-- [ ] **M1.10** macOS sandbox: `sandbox_macos.py` writes a per-task Seatbelt profile for `sandbox-exec` that
+  CPU task sees no GPU device (removed by `56bd294` with the sandbox) · `fdeb219`
+- ~~**M1.10** macOS sandbox: `sandbox_macos.py` writes a per-task Seatbelt profile for `sandbox-exec` that
   allows writes only to the worktree, the task's var directory and `/tmp`, and denies reads of `~/.ssh`,
   `~/.aws`, `~/.gnupg`, `~/.kube`, `~/.config/gh`, `~/.config/hamstercule` and the keychains · do ·
-  `sandbox_macos.py` (new), `drive.py` · tests (profile text; live run on a Mac by a person)
+  `sandbox_macos.py` (new), `drive.py` · tests (profile text; live run on a Mac by a person)~~ Retired, never
+  built: `56bd294` decided Hamstercule has no sandbox on any platform.
 - [x] **M1.11** Refuse `claude --permission-mode bypassPermissions` as root with an error that says to run as a
   non-root user · do · `drive.py`, `node.py` · tests · `fdeb219`
 - [x] **M1.12** Per-task caches: a task's agent writes to its own cache directory, over a read-only shared one,
-  so one task cannot leave something in a cache another task runs · do · `drive.py` · tests (as built: each task has caches of its own, reused by its later attempts and removed after three unused days; no shared layer, since nothing trusted fills one) · `fdeb219`
+  so one task cannot leave something in a cache another task runs · do · `drive.py` · tests (as built: each task has caches of its own, reused by its later attempts and removed after three unused days; no shared layer, since nothing trusted fills one; removed by `56bd294` with the sandbox) · `fdeb219`
 - [x] **M1.13** Verify each harness's unattended flags against the program's current docs and fix what is
   wrong (start with copilot's `--sandbox` handling in `strip` and hermes's `always_runs`) · research, then do ·
   `drive.py` · tests · one finding per program in the library (as built: findings are recorded beside each program in `drive.HARNESSES`, not in a run's library) · `c3ae64a`
@@ -171,7 +179,7 @@ Critical and high findings first; these landed in `3441900`, with tests in `test
   recorded as `self_check` · do · `hub.py` · deps M2.1 · tests (as built: the 15-minute wait applies only when other owners hold keys but none is online; with no other owner at all the review goes at once, as before. The family preference is the existing wait for another family) · `e8fb37b`
 - [x] **M2.4** No terminal prompts in headless flows: `HAM_NO_ASK=1` / `--non-interactive` for `ham join
   --background` and `ham up`. **Open decision for the owner:** today `ham join` asks y/N before running
-  `team.setup_cmd` (decided 2026-11-30). Running it automatically inside the sandbox is proposed; until the
+  `team.setup_cmd` (decided 2026-11-30). Running it automatically inside the sandbox (since removed) is proposed; until the
   owner decides, a headless join skips it and says so · do · `node.py`, `cli.py` · tests (decided 2026-11-30: a join that asks nothing skips `team.setup_cmd` and says how to run it. `ham join --non-interactive`; `--background` implies it. `ham up` asks nothing already and gets no flag) · `e8fb37b`
 - [x] **M2.5** Rounds never halt for a person in `full` mode: an unclaimed round task is logged and announced; a
   planner that writes an invalid plan gets the schema error back and two more tries before the round closes;
@@ -182,7 +190,7 @@ Critical and high findings first; these landed in `3441900`, with tests in `test
   from · do · `library.py`, `instructions.py` · tests (not tied to `autonomy.mode`) · `e8fb37b`
 - [x] **M2.7** Prompts and skills never tell an agent to ask or wait for a person; `skills/work` and
   `skills/run` hand tasks to the sandboxed `ham agent` runner · do · `prompts/`, `skills/` · tests
-  (`tests/test_prompts.py`) · `e8fb37b`
+  (`tests/test_prompts.py`; the runner is no longer sandboxed since `56bd294`) · `e8fb37b`
 
 ### M3: plan.md first
 
@@ -198,7 +206,7 @@ Critical and high findings first; these landed in `3441900`, with tests in `test
 - [x] **M3.4** Board phases `planning → active → verifying → completed`: while planning, only plan tasks are
   handed out; no `do` task starts before plan.md is on `ham/main` · do · `board.py`, `hub.py` · deps M3.1 · tests · `a2ffb82`
 - [x] **M3.5** Bootstrap: a new project's first milestone sets up its skeleton and tests; once that lands, the hub
-  tries the new check in its sandbox and registers it in `[board.checks]` · do · `adopt.py`, `board.py` · deps
+  tries the new check in its sandbox (since `56bd294`, as it is or in its wrap) and registers it in `[board.checks]` · do · `adopt.py`, `board.py` · deps
   M3.4 · tests (as built: the checks are the `- check: name = command` lines of the plan's Compute & Verification Strategy, tried in the hub's slow work after the first milestone) · `a2ffb82`
 - [x] **M3.6** `plan_sync` runs when a milestone's tasks are all done, when ready tasks fall below
   `board.min_ready`, or when a round closes; when every milestone and done criterion is ticked, a
@@ -219,7 +227,7 @@ Critical and high findings first; these landed in `3441900`, with tests in `test
   with `mutual_exclude_heavy` a GPU job and a heavy CPU job never run on the same host at once · do ·
   `compute.py` · deps M4.1 · tests (also each guest's own RAM) · `6e33d5f`
 - [x] **M4.4** `hamstercule/executor.py` (`ham executor serve`): fetches the commit from the hub, makes a scratch
-  worktree with the run's linked data, runs the command in the sandbox line for its host (M1.8, M1.9) with no
+  worktree with the run's linked data, runs the command in the sandbox line for its host (M1.8, M1.9; since `56bd294`, as it is) with no
   network unless the job allows it, kills the process group on timeout or cancel, streams the log and uploads
   declared outputs as blobs · do · `executor.py` (new) · deps M1.8, M1.9 · tests (as built: a job's files reach the executor as a tar the hub keeps as a blob, not a git fetch; outputs come back as blobs of at most `team.max_file_mb` each) · `6e33d5f`
 - [x] **M4.5** Hub API: `POST /v1/compute/jobs` (a member holding a lease), `GET /v1/compute/jobs/<id>` and
@@ -227,7 +235,7 @@ Critical and high findings first; these landed in `3441900`, with tests in `test
   `httpd.py`, `hub.py` · deps M4.1 · tests (as built: also `POST /v1/compute/beat` and `/v1/compute/jobs/<id>/log` for executors; a job whose lease ended is stopped at the next beat, within 15 s) · `6e33d5f`
 - [x] **M4.6** `ham compute run --gpu [--vram N] [--heavy] [--timeout S] [--out DIR] -- <cmd>` pushes the
   worktree to a job branch, waits, streams the log and brings `--out` back; MCP `compute_run`; `ham compute
-  status` · do · `cli.py`, `mcp.py`, `node.py` · deps M4.5 · tests (as built: no job branch: an agent in the sandbox cannot commit, so the worktree goes up as a tar; MCP `compute_run` runs on the task's own commit, and `compute_job` follows it) · `6e33d5f`
+  status` · do · `cli.py`, `mcp.py`, `node.py` · deps M4.5 · tests (as built: no job branch: an agent in the sandbox (removed by `56bd294`) could not commit, so the worktree goes up as a tar; MCP `compute_run` runs on the task's own commit, and `compute_job` follows it) · `6e33d5f`
 - [x] **M4.7** Structured checks and evaluator offload: `[board.checks] name = { cmd = "...", compute = "gpu",
   vram_gb = 6, timeout = 600 }` and `[eval] compute = "gpu"` go to the broker; plain string checks run as today
   · do · `board.py`, `gate.py`, `ws.py` · deps M4.5 · tests (held-out and final evaluators, which read `local/`, always run on the hub) · `6e33d5f`
@@ -240,7 +248,7 @@ Critical and high findings first; these landed in `3441900`, with tests in `test
 - [x] **M5.1** `deploy/ham-broker.service` (hub machine, loopback only) and `deploy/ham-executor.service` (the
   three executors, as a non-root `ham` user with access to the GPU devices) · do · `deploy/` · deps M4.4 (as built: no `ham-broker.service`: the hub places jobs itself, so only `deploy/ham-executor.service`, a system service under the user `ham` in the `video` and `render` groups) · `173ae4f`
 - [x] **M5.2** `deploy/proxmox-cluster-setup.sh`: idempotent; makes the `ham` user, checks the NVIDIA driver,
-  CUDA and the sandbox probe on each GPU guest, makes the executors' tokens, writes `cluster.toml`, enables the
+  CUDA and the sandbox probe (dropped by `56bd294`) on each GPU guest, makes the executors' tokens, writes `cluster.toml`, enables the
   services, ends with `ham cluster doctor` · do · `deploy/` · deps M5.1 (as built: `hub`, `executor` and `doctor` steps; keys come from `ham cluster keys`, which writes each executor's agent id into cluster.toml; it checks rather than installs the NVIDIA driver) · `173ae4f`
 - [x] **M5.3** A cluster panel on the hub's status page and the index (each guest's VRAM, temperature, load and
   jobs) and plan.md progress; milestone notices to Discord · do · `web.py`, `hubs.py`, `discord.py` · deps M4.1,
@@ -251,11 +259,12 @@ Critical and high findings first; these landed in `3441900`, with tests in `test
 ## Done Criteria
 
 - [ ] `python3 tests/run.py` passes on `main`, including `tests/test_security.py` and `tests/test_compute_cluster.py`.
-- [ ] A check or evaluator in the hub's sandbox cannot read anything in the run's `local/` directory or any home
-  directory, cannot write to `.git`, and cannot change what the hub publishes as its output.
-- [ ] A sandboxed agent of each tested program (Claude Code, Codex, Antigravity) works a board task with no
-  permission prompt, and cannot write anything a later session of its program, or of the member's own
-  sessions, loads.
+- ~~A check or evaluator in the hub's sandbox cannot read anything in the run's `local/` directory or any home
+  directory, cannot write to `.git`, and cannot change what the hub publishes as its output.~~ Retired by
+  `56bd294`: checks and the evaluator run as they are, or in a `[runner] wrap` someone sets.
+- [ ] An agent of each tested program (Claude Code, Codex, Antigravity) works a board task with no permission
+  prompt. (Changed by `56bd294`: this criterion also asked for a sandboxed agent that cannot write anything a
+  later session of its program, or of the member's own sessions, loads; with no sandbox that part is retired.)
 - [ ] From an empty directory and a three-sentence prompt, `ham launch` lands a plan.md, builds the first
   milestone with no person acting, and ticks it off in plan.md.
 - [ ] From a repository that already has plan.md, `ham launch` starts the first milestone's tasks without a
