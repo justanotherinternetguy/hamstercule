@@ -9,6 +9,7 @@ named files. A task that names no file fuses a fourth list instead, BM25 over ea
 terms, and weighs history more (T072's measurement). Measure it on landed tasks with
 
     python3 -m hamstercule.seed replay --repo REPO_OR_BUNDLE --board DIR [--out FILE.json] [--pack BYTES]
+        [--after SHA] [--select NAME]
 
 Off by default (`[board] seed_pack = 0`), a seed can also carry a function-level evidence pack: the code of the symbols
 the task names first, then of its best word matches, each whole when it is at most 80 lines and else its signature
@@ -811,22 +812,27 @@ def _overlaps(lo_s, hi_s, a, n) -> bool:
     return lo_s <= hi_h and lo_h <= hi_s
 
 
-def _pack_row(repo, t, sd, files, budget) -> dict:
-    """The pack a task would have been given, and how much of what it then changed the pack showed."""
+def _pack_inputs(repo, t, sd, files):
+    """What every pack of one task is cut from and scored against: the seed's chosen files' texts at the parent, the
+    test files to link, and the (path, old_start, old_count) hunks the task changed."""
     chosen = [f["path"] for f in sd["files"]]
     texts = _read_texts(repo, t["parent"], chosen)
-    entries = pack(sd["order"], texts, budget, files=files,
-                   tests=_missing_tests(files, chosen, repo=repo, head=t["parent"], files_text=texts))
+    tests = _missing_tests(files, chosen, repo=repo, head=t["parent"], files_text=texts)
+    hk = {p: v for p, v in _hunks(repo, t["parent"], t["sha"]).items() if p in files}
+    return texts, tests, [(p, a, n) for p, v in hk.items() for a, n in v]
+
+
+def _pack_row(t, order, files, budget, texts, tests, allh) -> dict:
+    """The pack cut from `order` that a task would have been given, and how much of what it then changed it showed."""
+    entries = pack(order, texts, budget, files=files, tests=tests)
     pbytes = len(pack_text({"head": t["parent"], "pack": entries}).encode())
     shown = defaultdict(list)
     for e in entries:
         if e["line"] > 0:
             shown[e["path"]].append((e["line"], e.get("shown_end", e["end"])))
-    hk = {p: v for p, v in _hunks(repo, t["parent"], t["sha"]).items() if p in files}
-    allh = [(p, a, n) for p, v in hk.items() for a, n in v]
     cov = sum(_hunk_in(shown.get(p, []), a, n) for p, a, n in allh)
     split = {p: _lines(x) for p, x in texts.items()}
-    func_order = [item for item in sd["order"] if _is_func(split.get(item[0], []), item[2])]
+    func_order = [item for item in order if _is_func(split.get(item[0], []), item[2])]
 
     def hit(k):
         return any(p == item[0] and _overlaps(item[2], item[3], a, n) for item in func_order[:k] for p, a, n in allh)
@@ -837,8 +843,9 @@ def _pack_row(repo, t, sd, files, budget) -> dict:
             "top": [f"{p}:{q}" for p, q, *_ in func_order[:3]]}
 
 
-def _pack_slice(rows, keep) -> dict:
-    rs = [r["pack"] for r in rows if keep(int(re.sub(r"\D", "", r["id"]) or 0)) and r["pack"]["hunks"] > 0]
+def _pack_slice(packs) -> dict:
+    """The summary of a slice's pack rows (`row["pack"]`, or its `["cand"]`); rows with no hunks are left out."""
+    rs = [p for p in packs if p["hunks"] > 0]
     n, hunks, cov = len(rs), sum(r["hunks"] for r in rs), sum(r["hunks_covered"] for r in rs)
     h1, h3 = sum(r["func_hit_at_1"] for r in rs), sum(r["func_hit_at_3"] for r in rs)
     return {"n": n, "hunks": hunks, "hunks_covered": cov,
@@ -849,11 +856,61 @@ def _pack_slice(rows, keep) -> dict:
             "func_hit_at_3": h3, "func_hit_at_3_rate": round(h3 / n, 3) if n else None}
 
 
-def replay(repo, board, pack_budget=0):
+def _paired(rows) -> dict:
+    """Per-task deltas of the candidate pack against today's (`pack` against `pack["cand"]`), in commit order, so
+    that one large task cannot hide behind a pooled number."""
+    rs = [r for r in rows if r["pack"]["hunks"] > 0]
+    d = [r["pack"]["cand"]["hunks_covered"] - r["pack"]["hunks_covered"] for r in rs]
+    net = sum(d)
+    gain = max(range(len(rs)), key=lambda i: (d[i], -i), default=None)
+    big = max(range(len(rs)), key=lambda i: (rs[i]["pack"]["hunks"], -i), default=None)
+    rest = [r for i, r in enumerate(rs) if i != big]
+    hunks = sum(r["pack"]["hunks"] for r in rest)
+
+    def pooled(get):
+        return round(sum(get(r)["hunks_covered"] for r in rest) / hunks, 3) if hunks else None
+    return {"n": len(rs), "up": sum(x > 0 for x in d), "down": sum(x < 0 for x in d), "net_hunks": net,
+            "largest_gain_task": rs[gain]["id"] if rs else None,
+            "net_without_largest_gain": net - max(max(d, default=0), 0),
+            "largest_task": rs[big]["id"] if rs else None,
+            "net_without_largest_task": net - (d[big] if rs else 0),
+            "base_pooled_without_largest_task": pooled(lambda r: r["pack"]),
+            "cand_pooled_without_largest_task": pooled(lambda r: r["pack"]["cand"])}
+
+
+def _sel_bm25(ctx):
+    """Today's order: the named symbols, then the chosen files' symbols by BM25 over the task text."""
+    return list(ctx["seed"]["order"])
+
+
+# replay --select NAME: fn(ctx) -> [[path, q, line, end], ...], which starts with exactly ctx["named"]. ctx holds
+# "repo", "task", "earlier" (the landed tasks before it), "seed" (rank()'s result), "files" (the index at the task's
+# parent), "texts" ({path: text} of the seed's chosen files there) and "named" (_named_first's prefix).
+SELECTORS = {"bm25": _sel_bm25}
+
+
+def _after(repo, sha):
+    """The full sha of `sha` and the set of commits it contains (itself and its ancestors)."""
+    rc, full, _ = gitio.git_rc(repo, "rev-parse", "--verify", "--quiet", f"{sha}^{{commit}}")
+    if rc or not full:
+        raise ValueError(f"--after {sha}: no such commit in {repo}")
+    return full, set(gitio.git(repo, "rev-list", full).split())
+
+
+def replay(repo, board, pack_budget=0, after=None, select=None):
     """Rank every landed task from what was known before it, and score the ranking against what it changed. With a
-    `pack_budget`, also cut each task's pack and score it against the hunks the task changed."""
+    `pack_budget`, also cut each task's pack and score it against the hunks the task changed. `after` (a commit) adds
+    an "eval" slice of the tasks whose commit it does not contain; `select` (a SELECTORS name, needs a pack) cuts a
+    second, candidate pack per task from the selector's order and pairs it with today's."""
+    if select is not None:
+        if pack_budget <= 0:
+            raise ValueError("--select needs --pack BYTES")
+        if select not in SELECTORS:
+            raise ValueError(f"--select {select}: not one of {', '.join(sorted(SELECTORS))}")
+    if after is not None:
+        after, before = _after(repo, after)
     tasks = landed_tasks(repo, board)
-    rows, biggest = [], 0
+    rows, biggest, evals = [], 0, []
     for i, t in enumerate(tasks):
         files = index(repo, t["parent"])
         gold = [p for p in t["changed"] if p in files]
@@ -864,17 +921,41 @@ def replay(repo, board, pack_budget=0):
         biggest = max(biggest, len(text(seed).encode()))       # today's section alone, never the pack
         rows.append({"id": t["id"], "gold": gold, "top5": seed["ranked"][:5], "named": seed["named"],
                      "fused": metrics(seed["ranked"], gold), "baseline": metrics(seed["named"], gold)})
+        if after is not None and t["sha"] not in before:
+            evals.append(rows[-1])
         if pack_budget > 0:
-            rows[-1]["pack"] = _pack_row(repo, t, seed, files, pack_budget)
+            texts, tests, allh = _pack_inputs(repo, t, seed, files)
+            rows[-1]["pack"] = _pack_row(t, seed["order"], files, pack_budget, texts, tests, allh)
+            if select is not None:
+                chosen = [f["path"] for f in seed["files"]]
+                ctx = {"repo": repo, "task": t, "earlier": tasks[:i], "seed": seed, "files": files, "texts": texts,
+                       "named": _named_first(f"{t['title']}\n{t['title']}\n{t['body']}", chosen, files)}
+                order = SELECTORS[select](ctx)
+                if [list(x) for x in order[:len(ctx["named"])]] != ctx["named"]:
+                    raise ValueError(f"selector {select} dropped the named prefix on {t['id']}")
+                rows[-1]["pack"]["cand"] = _pack_row(t, order, files, pack_budget, texts, tests, allh)
     keys = ("R@5", "hit@5", "P@5", "MRR")
     res = {"n": len(rows),
            "fused": {k: _mean([r["fused"] for r in rows], k) for k in keys},
            "named": {k: _mean([r["baseline"] for r in rows], k) for k in keys},
            "max_text_bytes": biggest, "tasks": rows}
+    if after is not None:
+        res["after"] = after
+        res["eval_ids"] = [r["id"] for r in evals]
+        res["eval"] = {"n": len(evals), "fused": {k: _mean([r["fused"] for r in evals], k) for k in keys},
+                       "named": {k: _mean([r["baseline"] for r in evals], k) for k in keys}}
     if pack_budget > 0:
-        res["pack"] = {"budget": pack_budget, "all": _pack_slice(rows, lambda n: True),
-                       "held_out": _pack_slice(rows, lambda n: n > PACK_CUT),
-                       "post_t089": _pack_slice(rows, lambda n: n > 89)}
+        def num(r):
+            return int(re.sub(r"\D", "", r["id"]) or 0)
+        slices = {"all": rows, "held_out": [r for r in rows if num(r) > PACK_CUT],
+                  "post_t089": [r for r in rows if num(r) > 89]}
+        if after is not None:
+            slices["eval"] = evals
+        res["pack"] = {"budget": pack_budget, **{s: _pack_slice(r["pack"] for r in rs) for s, rs in slices.items()}}
+        if select is not None:
+            res["pack"]["select"] = select
+            res["pack"]["cand"] = {s: _pack_slice(r["pack"]["cand"] for r in rs) for s, rs in slices.items()}
+            res["pack"]["paired"] = {s: _paired(rs) for s, rs in slices.items()}
     return res
 
 
@@ -887,7 +968,13 @@ def main(argv=None):
     r.add_argument("--out", help="write the result here as JSON too")
     r.add_argument("--pack", type=int, default=0,
                    help="score a function-level evidence pack at this byte budget (e.g. 6000)")
+    r.add_argument("--after", metavar="SHA",
+                   help="also score an \"eval\" slice: the landed tasks whose commit SHA does not contain")
+    r.add_argument("--select", metavar="NAME", choices=sorted(SELECTORS),
+                   help="pair today's pack with one cut from this selector's order (needs --pack)")
     a = ap.parse_args(argv)
+    if a.select is not None and a.pack <= 0:
+        r.error("--select needs --pack BYTES")
     tmp = None
     try:
         repo = Path(a.repo)
@@ -895,7 +982,10 @@ def main(argv=None):
             tmp = tempfile.mkdtemp(prefix="seed_replay_")
             subprocess.run(["git", "clone", "-q", str(repo), str(Path(tmp) / "r")], check=True)
             repo = Path(tmp) / "r"
-        res = replay(repo, a.board, pack_budget=a.pack)
+        try:
+            res = replay(repo, a.board, pack_budget=a.pack, after=a.after, select=a.select)
+        except ValueError as e:
+            r.error(str(e))
     finally:
         if tmp:
             shutil.rmtree(tmp, ignore_errors=True)

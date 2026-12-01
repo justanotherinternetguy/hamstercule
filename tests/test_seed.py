@@ -523,6 +523,102 @@ class EvidencePack(unittest.TestCase):
             if has:
                 self.assertEqual(p, out["pack"])
 
+    def test_replay_slices_by_commit_with_after_and_pairs_a_selected_pack(self):
+        import contextlib
+        import io
+        repo, bd = self.root / "rp", self.root / "rb"
+        repo.mkdir()
+        bd.mkdir()
+        git(repo, "init", "-q", "-b", "main")
+        commit(repo, "start", {"mod.py": MOD})
+        steps = (("T001", "parse_rows drops empty lines", "Fix parse_rows in mod.py so empty lines are skipped.",
+                  ('        rows.append(line.split(","))\n',
+                   '        if line.strip():\n            rows.append(line.split(","))\n')),
+                 ("T009", "render_table pads columns", "render_table in mod.py should pad each cell.",
+                  ('out.append(" | ".join(row))', 'out.append(" | ".join(c.ljust(8) for c in row))')),
+                 ("T005", "unrelated triples", "unrelated in mod.py should triple x.", ("x * 2", "x * 3")),
+                 ("T012", "parse_rows strips cells", "parse_rows in mod.py should strip each cell.",
+                  ('line.split(",")', '[c.strip() for c in line.split(",")]')))
+        shas = {}
+        for tid, title, body, (old, new) in steps:
+            cur = (repo / "mod.py").read_text()
+            shas[tid] = commit(repo, f"{tid}: {title}", {"mod.py": cur.replace(old, new)})
+            (bd / f"{tid}.json").write_text(json.dumps({"title": title, "body": body}))
+
+        def cli(*argv):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(io.StringIO()):
+                rc = seed.main(["replay", "--repo", str(repo), "--board", str(bd), *argv])
+            return rc, buf.getvalue()
+
+        # no new flag: the keys of before, nothing more, and main prints exactly the summary
+        for budget in (0, 6000):
+            res = seed.replay(repo, bd, pack_budget=budget)
+            self.assertEqual(["n", "fused", "named", "max_text_bytes", "tasks"] + (["pack"] if budget else []),
+                             list(res))
+            self.assertEqual(["T001", "T009", "T005", "T012"], [r["id"] for r in res["tasks"]])
+            for r in res["tasks"]:
+                self.assertEqual(["id", "gold", "top5", "named", "fused", "baseline"] + (["pack"] if budget else []),
+                                 list(r))
+                if budget:
+                    self.assertEqual(["bytes", "hunks", "hunks_covered", "hunk_coverage", "func_hit_at_1",
+                                      "func_hit_at_3", "full", "sig", "tests", "top"], list(r["pack"]))
+            if budget:
+                self.assertEqual(["budget", "all", "held_out", "post_t089"], list(res["pack"]))
+            rc, out = cli(*(["--pack", str(budget)] if budget else []))
+            self.assertEqual(0, rc)
+            self.assertEqual(json.dumps({k: v for k, v in res.items() if k != "tasks"}, indent=1) + "\n", out)
+
+        # --after: by commit, not by number: T005 landed after T009
+        res = seed.replay(repo, bd, pack_budget=6000, after=shas["T009"][:7])
+        self.assertEqual(shas["T009"], res["after"])
+        self.assertEqual(["T005", "T012"], res["eval_ids"])
+        ev = [r for r in res["tasks"] if r["id"] in ("T005", "T012")]
+        self.assertEqual(2, res["eval"]["n"])
+        self.assertEqual(seed._mean([r["fused"] for r in ev], "MRR"), res["eval"]["fused"]["MRR"])
+        self.assertEqual(seed._pack_slice(r["pack"] for r in ev), res["pack"]["eval"])
+        self.assertEqual(2, res["pack"]["eval"]["n"])
+        self.assertEqual(4, res["pack"]["all"]["n"])
+        self.assertEqual(seed.replay(repo, bd, pack_budget=6000)["pack"],
+                         {k: v for k, v in res["pack"].items() if k != "eval"})
+        self.assertNotIn("pack", seed.replay(repo, bd, after=shas["T009"]))
+
+        # --select bm25: the candidate is today's pack, and every paired delta is zero
+        res = seed.replay(repo, bd, pack_budget=6000, after=shas["T009"], select="bm25")
+        self.assertEqual("bm25", res["pack"]["select"])
+        for r in res["tasks"]:
+            self.assertEqual({k: v for k, v in r["pack"].items() if k != "cand"}, r["pack"]["cand"])
+        self.assertEqual(["all", "held_out", "post_t089", "eval"], list(res["pack"]["paired"]))
+        for s, pr in res["pack"]["paired"].items():
+            self.assertEqual(res["pack"][s], res["pack"]["cand"][s])
+            self.assertEqual((0, 0, 0, 0, 0), (pr["up"], pr["down"], pr["net_hunks"], pr["net_without_largest_gain"],
+                                               pr["net_without_largest_task"]), s)
+            self.assertEqual(pr["base_pooled_without_largest_task"], pr["cand_pooled_without_largest_task"])
+        self.assertEqual("T005", res["pack"]["paired"]["eval"]["largest_gain_task"])     # first on ties
+        rc, out = cli("--pack", "6000", "--after", shas["T009"], "--select", "bm25")
+        self.assertEqual(0, rc)
+        self.assertEqual(res["pack"], json.loads(out)["pack"])
+
+        # the paired summary of a candidate that differs
+        rows = [{"id": "T1", "pack": {"hunks": 2, "hunks_covered": 0, "cand": {"hunks": 2, "hunks_covered": 2}}},
+                {"id": "T2", "pack": {"hunks": 5, "hunks_covered": 3, "cand": {"hunks": 5, "hunks_covered": 2}}},
+                {"id": "T3", "pack": {"hunks": 0, "hunks_covered": 0, "cand": {"hunks": 0, "hunks_covered": 0}}},
+                {"id": "T4", "pack": {"hunks": 3, "hunks_covered": 1, "cand": {"hunks": 3, "hunks_covered": 3}}}]
+        self.assertEqual({"n": 3, "up": 2, "down": 1, "net_hunks": 3, "largest_gain_task": "T1",
+                          "net_without_largest_gain": 1, "largest_task": "T2", "net_without_largest_task": 4,
+                          "base_pooled_without_largest_task": 0.2, "cand_pooled_without_largest_task": 1.0},
+                         seed._paired(rows))
+
+        # what fails
+        with self.assertRaises(ValueError):
+            seed.replay(repo, bd, select="bm25")
+        with self.assertRaises(ValueError):
+            seed.replay(repo, bd, after="0123456789abcdef0123456789abcdef01234567")
+        for argv in (["--select", "bm25"], ["--after", "nosuchcommit"], ["--pack", "6000", "--select", "nope"]):
+            with self.assertRaises(SystemExit) as cm:
+                cli(*argv)
+            self.assertNotEqual(0, cm.exception.code, argv)
+
 
 if __name__ == "__main__":
     unittest.main()
