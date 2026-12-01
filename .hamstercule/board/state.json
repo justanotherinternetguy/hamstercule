@@ -581,16 +581,16 @@
    "self_check": false
   },
   "T035.do": {
-   "state": "open",
+   "state": "leased",
    "attempt": 1,
    "try": 1,
    "for": 1,
    "item": "T035",
-   "node": null,
-   "lease": null,
-   "until": 0,
+   "node": "agy-laptop-d7271a4f",
+   "lease": "3d0a0420",
+   "until": 1796145420,
    "expiries": 0,
-   "base": null,
+   "base": "02d22631721a578c1d83bdf9afe266ac7dc1da5a",
    "sub": null,
    "opened": 1796140020,
    "errors": [],
@@ -611,7 +611,8 @@
     "K010",
     "K013",
     "K011"
-   ]
+   ],
+   "self_check": false
   }
  },
  "intaken": 1796127687,
