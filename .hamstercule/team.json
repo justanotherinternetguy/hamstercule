@@ -66,13 +66,19 @@
    "maintainer": false,
    "remote": null,
    "owner": "justanotherinternetguy@github",
-   "qualified": false,
+   "qualified": true,
    "uuid": "d7271a4f-214d-43a3-9afc-e33a7647aec2",
    "label": "agy-laptop",
    "joined": 1796127777,
    "login": "justanotherinternetguy@github",
    "verified": true,
-   "person": "justanotherinternetguy"
+   "person": "justanotherinternetguy",
+   "agent": "agy",
+   "family": "gemini",
+   "hardware": {
+    "cpus": 16,
+    "gpus": []
+   }
   }
  },
  "serves_code": true,
