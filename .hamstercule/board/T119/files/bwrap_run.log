@@ -1,0 +1,33 @@
+Jfba038f3bb9a: queued, next to start
+Jfba038f3bb9a: placed on pve1-gpu
+/home/ham/.cache/hamstercule/executor/ham-job-Jfba038f3bb9a-lipnn105/home/tmp.o0OyhyqsNp/x/usr/bin/bwrap
+probe: Probe(level='full', drop=(), error='')
+$ /usr/bin/python3 /home/ham/.cache/hamstercule/executor/ham-job-Jfba038f3bb9a-lipnn105/files/bin/ham --help -> 1
+  File "/home/ham/.cache/hamstercule/executor/ham-job-Jfba038f3bb9a-lipnn105/files/bin/ham", line 7
+    case "$link" in /*) self=$link ;; *) self=$(dirname -- "$self")/$link ;; esac
+                      ^
+SyntaxError: unmatched ')'
+
+$ sh -c echo hi > inside.txt && cat inside.txt && (echo x > $HOME/escape.txt; ls -la $HOME) -> 0
+hi
+total 4
+drwx------ 3 ham ham 80 Dec  1 21:59 .
+drwxr-xr-x 3 ham ham 60 Dec  1 21:59 ..
+drwx------ 3 ham ham 60 Dec  1 21:59 .cache
+-rw-r--r-- 1 ham ham  2 Dec  1 21:59 escape.txt
+
+host escape file exists: False
+test_a_sandboxed_agent_writes_its_worktree_and_nothing_outside_it (tests.test_agents.SandboxedAgents.test_a_sandboxed_agent_writes_its_worktree_and_nothing_outside_it) ... ok
+test_by_default_the_agent_runs_in_the_sandbox_with_its_bypass_inside (tests.test_agents.SandboxedAgents.test_by_default_the_agent_runs_in_the_sandbox_with_its_bypass_inside) ... ok
+test_no_sandbox_runs_the_agent_directly_and_is_kept_for_a_background_agent (tests.test_agents.SandboxedAgents.test_no_sandbox_runs_the_agent_directly_and_is_kept_for_a_background_agent) ... ok
+test_with_no_sandbox_to_be_had_the_node_refuses_rather_than_run_bare (tests.test_agents.SandboxedAgents.test_with_no_sandbox_to_be_had_the_node_refuses_rather_than_run_bare) ... ok
+test_worker_copies_run_in_the_workers_sandbox (tests.test_agents.SandboxedAgents.test_worker_copies_run_in_the_workers_sandbox) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 1.082s
+
+OK
+Jfba038f3bb9a: running on pve1-gpu
+......................................................................................................................
+118 tests in 10s on 8 workers; slowest: test_a_session_kept_up_by_what_it_left_running_is_ 6s, test_a_run_that_repeats_itself_is_stopped 4s, test_a_run_stopped_as_stuck_is_handed_back_with_it 3s, test_the_final_measure_of_a_run_reaches_the_hub_be 3s, test_one_agent_works_several_projects_within_one_l 3s
+OK

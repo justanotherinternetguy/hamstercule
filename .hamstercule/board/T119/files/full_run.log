@@ -1,0 +1,55 @@
+J9e05bf61ebe0: queued, next to start
+J9e05bf61ebe0: placed on pve1-gpu
+=== full suite, no bwrap ===
+no bwrap on PATH
+J9e05bf61ebe0: running on pve1-gpu
+    self._a_chunked_request_that_is_not_a_push_is_read_whole()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/home/ham/.cache/hamstercule/executor/ham-job-J9e05bf61ebe0-sefywpi3/files/tests/test_fix_a.py", line 107, in _a_chunked_request_that_is_not_a_push_is_read_whole
+    self.assertEqual(self.call("POST", "/v1/envelope", raw=big, headers={"Transfer-Encoding": "chunked"})[0], 413)
+                     ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ham/.cache/hamstercule/executor/ham-job-J9e05bf61ebe0-sefywpi3/files/tests/test_fix_a.py", line 54, in call
+    c.endheaders(raw)
+    ~~~~~~~~~~~~^^^^^
+  File "/usr/lib/python3.13/http/client.py", line 1362, in endheaders
+    self._send_output(message_body, encode_chunked=encode_chunked)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/http/client.py", line 1161, in _send_output
+    self.send(chunk)
+    ~~~~~~~~~^^^^^^^
+  File "/usr/lib/python3.13/http/client.py", line 1086, in send
+    self.sock.sendall(data)
+    ~~~~~~~~~~~~~~~~~^^^^^^
+BrokenPipeError: [Errno 32] Broken pipe
+
+----------------------------------------------------------------------
+Ran 1 test in 0.887s
+
+FAILED (errors=1)
+
+FAILED (1)
+=== with bwrap: /home/ham/.cache/hamstercule/executor/ham-job-J9e05bf61ebe0-sefywpi3/home/tmp.ZjSNWmeWo6/x/usr/bin/bwrap ===
+probe: Probe(level='full', drop=(), error='')
+$ /home/ham/.cache/hamstercule/executor/ham-job-J9e05bf61ebe0-sefywpi3/files/bin/ham --help -> 0
+usage: ham [-h] [-C DIR]
+           {copy,adopt,launch,loop,compute,cluster,executor,init,doctor,freeze,baseline,up,check,approach,score,status,record,ledger,direction,extend,stop,resume,metrics,hub,join,login,work,task,msg,share,capture,search,fetch,recall,read,library,watch,agent,notes,progress,guide,skills,hooks,inbox} ...
+
+Hamstercule: multi-agent prove-verify rounds with a verified ledger
+
+positional arguments:
+  {copy,adopt,launch,loop,compute,cluster,executor,init,doctor,freeze,baseline,up,check,approach,score,status,record,ledger,direction,extend,stop,resume,metrics,hub,join,login,work
+$ sh -c echo hi > inside.txt && cat inside.txt && (echo x > $HOME/escape.txt; ls -la $HOME) -> 0
+hi
+total 4
+drwx------ 3 ham ham 80 Dec  1 22:02 .
+drwxr-xr-x 3 ham ham 60 Dec  1 22:02 ..
+drwx------ 3 ham ham 60 Dec  1 22:02 .cache
+-rw-r--r-- 1 ham ham  2 Dec  1 22:02 escape.txt
+
+host escape file exists: False
+...........................................................................................................................
+123 tests in 11s on 8 workers; slowest: test_a_session_kept_up_by_what_it_left_running_is_ 6s, test_a_run_that_repeats_itself_is_stopped 4s, test_a_run_stopped_as_stuck_is_handed_back_with_it 3s, test_the_final_measure_of_a_run_reaches_the_hub_be 3s, test_one_agent_works_several_projects_within_one_l 3s
+OK
+...
+3 tests in 36s on 3 workers; slowest: test_one_command_serves_a_run_and_works_it_with_lo 36s, test_any_agent_program_that_takes_a_prompt_can_wor 33s, test_an_existing_project_is_adopted_and_its_first_ 32s
+OK

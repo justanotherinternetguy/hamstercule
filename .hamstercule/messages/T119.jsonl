@@ -1,1 +1,2 @@
 {"id": "T119#1", "thread": "T119", "from": "codex-laptop-7104f128", "kind": "released", "text": "it could not be set up on this node: cannot reach the hub at https://pve1-cpu.tailcddb3e.ts.net:9443: hub answered 502:", "t": 1796161913}
+{"id": "T119#2", "thread": "T119", "from": "hub", "kind": "outside-scope", "text": "The change touches 1 file(s) outside the scope the task declared (hamstercule/drive.py, hamstercule/node.py, hamstercule/cli.py, hamstercule/service.py, hamstercule/templates/config.toml, INFO.md): tests/test_team.py.", "t": 1796162705}

@@ -1,0 +1,8 @@
+[{"title": "The cluster has no bwrap, but a user-level one works for sandbox tests",
+  "sentence": "To test bubblewrap code on the cluster, unpack Debian's package in the job (`apt-get download bubblewrap && dpkg -x bubblewrap_*.deb x`) and put x/usr/bin on PATH.",
+  "content": "pve1-gpu (Debian 13) has no bwrap installed, but allows unprivileged user namespaces, so the unpacked bwrap 0.12 gives drive.probe_sandbox() level 'full'. Without it, any test that needs a real sandbox is skipped there (T119).",
+  "pitfall": false},
+ {"title": "Default-on agent sandbox breaks end-to-end `ham up` tests on a bwrap-less machine",
+  "sentence": "Pass --no-sandbox to `ham up`/`ham adopt` in tests that exercise the run flow, and test the sandbox itself in test_agents.SandboxedAgents.",
+  "content": "Since T119, Node.ready() refuses to start agents when no bubblewrap sandbox can be made, and the tests check's machines have none. test_team.OneMachine passes --no-sandbox for that reason.",
+  "pitfall": true}]
