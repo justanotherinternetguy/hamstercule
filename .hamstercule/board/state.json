@@ -144,7 +144,7 @@
    "done": 1796128567
   },
   "T011": {
-   "state": "open",
+   "state": "canceled",
    "attempt": 2,
    "why": [],
    "reviews": [],
@@ -225,40 +225,8 @@
    "auto": true
   }
  },
- "blocked": "",
+ "blocked": "protected files changed since `ham freeze`: .hamstercule/config.toml (changed). Restore them, or `ham freeze` if the change is yours.",
  "tasks": {
-  "T011.do": {
-   "state": "open",
-   "attempt": 1,
-   "try": 1,
-   "for": 2,
-   "item": "T011",
-   "node": null,
-   "lease": null,
-   "until": 0,
-   "expiries": 0,
-   "base": null,
-   "sub": null,
-   "opened": 1796128667,
-   "errors": [],
-   "last_node": null,
-   "role": "worker",
-   "cap": "build",
-   "judges": [],
-   "files": [
-    ".hamstercule/board/T011/report.md",
-    ".hamstercule/board/T011/lessons.json"
-   ],
-   "prefixes": [
-    ".hamstercule/board/T011/files/"
-   ],
-   "code": true,
-   "minutes": 45,
-   "lessons": [
-    "K010",
-    "K011"
-   ]
-  },
   "T013.do": {
    "state": "leased",
    "attempt": 1,
