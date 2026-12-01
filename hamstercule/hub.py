@@ -775,7 +775,8 @@ class Hub:
     @staticmethod
     def text_only(rec) -> bool:
         """A task whose whole output is text the hub can take in a call: no clone, evaluator or data needed."""
-        return not rec.get("code") and "item" in rec and rec.get("role") not in ("steward", "scout", "intake", "orchestrator")
+        return not rec.get("code") and "item" in rec and rec.get("role") not in (
+            "steward", "scout", "intake", "orchestrator", "brainstormer", "architect", "analyst")
 
     def eligible(self, st, team, node, tid, rec, now, inline=False) -> bool:
         """May this node be given this task now? A member without a clone has no evaluator to qualify with: it
@@ -1729,12 +1730,17 @@ class Hub:
                 self.mirror_tasks()
                 specs = ["+refs/ham/mirror-tries/*:refs/heads/ham/try/*"
                          if s == "+refs/heads/ham/try/*:refs/heads/ham/try/*" else s for s in specs]
-                git(self.root, "push", "-q", "--atomic", "--prune", f"--force-with-lease={STATE}:{seen}", mirror,
-                    *specs, "+refs/ham/mirror-tasks/*:refs/heads/ham/tasks/*", env={"GIT_TERMINAL_PROMPT": "0"},
-                    timeout=NET)
+                rc, _, err = git_rc(self.root, "push", "-q", "--atomic", "--prune",
+                                    f"--force-with-lease={STATE}:{seen}", mirror, *specs,
+                                    "+refs/ham/mirror-tasks/*:refs/heads/ham/tasks/*",
+                                    env={"GIT_TERMINAL_PROMPT": "0"}, timeout=NET)
+                if rc:
+                    # Classify the full diagnostic: long remote paths and git's hints can push the lease
+                    # rejection outside git()'s last 400 characters.
+                    why = ("ham/state there moved while this hub was pushing: another hub publishes there too"
+                           if "stale info" in err else f"git push -q --atomic failed: {err[-400:]}")
             except HamError as e:
-                why = ("ham/state there moved while this hub was pushing: another hub publishes there too"
-                       if "stale info" in str(e) else str(e))
+                why = str(e)
         if why != self.mirror_error:
             self.ws.event("mirror_refused" if why else "mirror_recovered", mirror=mirror, error=why[:600])
         self.mirror_error = why
@@ -1993,11 +1999,12 @@ class Hub:
         return {**got, "seconds": round(time.time() - t0, 1)}
 
     def plan_checks(self) -> bool:
-        """Try the checks a plan.md names, once its first milestone has landed (board.plans), each on ham/main,
-        and register those that pass in [board.checks]: from then on every change runs them.
+        """Try checks proposed by plan.md or a loop blueprint once their first work has landed, on ham/main,
+        and register those that pass in [board.checks].
         One that fails is left out, and said."""
         st = board.load(self.ws)
-        want = (st.get("plan") or {}).get("pending_checks")
+        source = "loop" if (st.get("loop") or {}).get("pending_checks") else "plan"
+        want = (st.get(source) or {}).get("pending_checks")
         if not want:
             return False
         main, got = rev(self.root, board.MAIN), {}
@@ -2014,7 +2021,12 @@ class Hub:
                 else:
                     self.ws.event("check_not_registered", check=name, cmd=want[name],
                                   tail=str(res.get("tail") or "")[-400:])
-            st.get("plan", {}).pop("pending_checks", None)
+            pending = st.get(source, {}).get("pending_checks", {})
+            for name, cmd in want.items():
+                if pending.get(name) == cmd:
+                    pending.pop(name)
+            if not pending:
+                st.get(source, {}).pop("pending_checks", None)
             board.save(self.ws, st)
         return True
 

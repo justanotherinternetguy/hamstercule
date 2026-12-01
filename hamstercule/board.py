@@ -37,9 +37,9 @@ from .ws import WS, HamError, globbed, norm_pattern
 
 MAIN = "refs/heads/ham/main"
 KINDS = {"do": "build", "research": "research", "triage": "plan", "scout": "research", "intake": "plan",
-         "steer": "plan"}
+         "steer": "plan", "brainstorm": "plan", "blueprint": "plan", "feedback": "plan"}
 POSTABLE = ("do", "research")                           # what a member may post; the other kinds are the hub's
-HOUSEKEEPING = ("triage", "scout", "intake", "steer")   # the hub's own items: their result is what they made or decided
+HOUSEKEEPING = ("triage", "scout", "intake", "steer", "brainstorm", "blueprint", "feedback")
 FIND_KINDS = ("idea", "paper", "problem", "note")       # what a scout may bring into the library
 LIVE = ("open", "checking", "review", "integrating", "input-required")
 SETTLED = ("completed", "failed", "canceled")
@@ -1110,6 +1110,10 @@ def check_report(ws, st, t) -> list:
     errs = [] if len(text) >= need else [f"{ws.rel(path)} is too short to be useful ({len(text)} characters)"]
     if t.ctx["kind"] == "do":
         errs += sections(path, REPORT_SECTIONS)
+    elif t.ctx.get("loop", {}).get("stage") == "research":
+        errs += sections(path, ("Short answer", "Approaches compared", "Recommendation", "Sources"))
+    elif t.ctx.get("loop", {}).get("stage") == "test":
+        errs += sections(path, ("Results", "Verdict"))
     return errs + library.check_lessons(ws, Path(path).with_name("lessons.json"))
 
 
@@ -1118,6 +1122,7 @@ REPORT_SECTIONS = ("What changed", "How it was checked")      # what a reader of
 
 def task(ws, st, tid):
     """The leased task `T007.do` as the node and the checker see it, or None if it is not current."""
+    from . import loop
     item_id, _, part = tid.rpartition(".")
     rec, item, d = st["tasks"].get(tid), st["items"].get(item_id), descriptor(ws, item_id)
     if not (rec and item and d) or rec["state"] in ("done", "failed"):
@@ -1126,7 +1131,10 @@ def task(ws, st, tid):
     ctx = {"item": item_id, "part": part, "kind": d["kind"], "title": d["title"],
            **({"difficulty": d["difficulty"]} if d.get("difficulty") else {}),
            **({"compute": d["compute"]} if d.get("compute") in COMPUTE else {}),
-           **({"plan": d["plan"]} if d.get("plan") else {})}
+           **({"plan": d["plan"]} if d.get("plan") else {}),
+           **({"loop": d["loop"]} if d.get("loop") else {})}
+    if d["kind"] in loop.ROLES:
+        return Task(tid, loop.ROLES[d["kind"]], {d["kind"]: out}, loop.CHECKERS[d["kind"]], ctx)
     if d["kind"] == "triage":
         return Task(tid, "steward", {"plan": out}, check_triage, ctx)
     if d["kind"] == "scout":
@@ -1140,6 +1148,7 @@ def task(ws, st, tid):
 
 def issue(ws, st, item_id, part, now, errors=()):
     """Open (or reopen) one leased task of an item, with everything the hub needs to lease and accept it."""
+    from . import loop
     d, item, cfg = descriptor(ws, item_id), st["items"][item_id], ws.cfg["board"]
     tid, home = f"{item_id}.{part}", ws.rel(ws.p("board", item_id))
     old = st["tasks"].get(tid) or {}
@@ -1154,7 +1163,10 @@ def issue(ws, st, item_id, part, now, errors=()):
         rec["avoid_family"] = d["avoid_family"]
     if part == "do" and d.get("compute"):           # better done on a machine that has it (see `Hub.on_want`)
         rec["compute"] = d["compute"]
-    if d["kind"] == "triage":
+    if d["kind"] in loop.ROLES:
+        rec.update(role=loop.ROLES[d["kind"]], cap="plan", judges=[], files=[f"{home}/{d['kind']}.json"],
+                   prefixes=[], code=False, minutes=cfg["research_minutes"])
+    elif d["kind"] == "triage":
         rec.update(role="steward", cap="plan", judges=[], files=[f"{home}/plan.json"], prefixes=[], code=False,
                    minutes=cfg["research_minutes"])
     elif d["kind"] == "intake":
@@ -1372,11 +1384,12 @@ def step(ws, st, now):
                 st["items"][item_id]["auto"] = True
     adopt(ws, st, now)
     planned = bool(st.get("plan"))          # a run that works from plan.md: the plan, not intake or triage, says
+    looping = st.get("loop") is not None and st["loop"].get("phase") != "done"
     if not planned and intake_due(ws, st):  # what comes next (plans)
         new = post(ws, st, "Read the project and put its first work on the board", "", "intake", None, (), "hub",
                    True, now)
         st["items"][new]["auto"], st["intaken"] = True, now
-    if not planned and triage_due(ws, st, now):
+    if not planned and not looping and triage_due(ws, st, now):
         new = post(ws, st, "Turn what members have shared into tasks", "", "triage", None, (), "hub", True, now)
         st["items"][new]["auto"], st["triaged"] = True, now
     why = scout_due(ws, st, now)
@@ -1387,6 +1400,8 @@ def step(ws, st, now):
     steering(ws, st, now)
     if planned:
         plans(ws, st, now)
+    from .loop import loops
+    loops(ws, st, now)
     for item_id in sorted(st["items"]):
         # What `advance` may change of this item, kept, so that one that raises is put back as it was: nothing of
         # it is half applied. It is then set aside for a person, and every other item goes on.
@@ -1424,6 +1439,7 @@ def setaside(ws, st, item_id, was, error, now):
 
 def advance(ws, st, item_id, now, retries):
     """One item of `step`."""
+    from . import loop
     item = st["items"][item_id]
     if item["state"] not in LIVE:
         if item["state"] != "proposed":             # finished for good: its leased tasks are history
@@ -1492,6 +1508,9 @@ def advance(ws, st, item_id, now, retries):
             item.update(state="failed", why=[f"{tid} never produced acceptable output: " + "; ".join(errs[:3])])
             rec["state"] = "failed"
             ws.event("task_failed", task=tid, problems=errs[:5])
+        elif d["kind"] in loop.ROLES:
+            rec["state"] = "done"
+            loop.apply(ws, st, item_id, item, rec, t, now)
         elif d["kind"] == "triage":
             rec["state"] = "done"
             apply_triage(ws, st, item_id, item, rec, t, now)

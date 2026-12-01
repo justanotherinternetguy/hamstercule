@@ -58,6 +58,7 @@ DEFAULTS = {
     "runner": {"wrap": ""},
     "compute": {"dockerfile": "", "image": ""},
     "autonomy": {"mode": "full", "review_online_window_seconds": 180, "plan_tries": 3},
+    "loop": {"tracks": 3, "max_loops": 5, "max_build": 6},
     "scout": {"every_hours": 24, "after_tasks": 10, "topics": [], "x_accounts": [], "subreddits": [], "max_finds": 5,
               "since_days": 14},
     "lessons": {"per_task": 3, "retire_margin": 3},

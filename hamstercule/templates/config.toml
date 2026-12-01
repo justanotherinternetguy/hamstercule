@@ -74,7 +74,7 @@ verifier_minutes = 20
 [models]
 # Optional per-role model and effort, used by the drivers. Roles of the rounds: planner, reviewer, prover, verifier,
 # writer, final_auditor. Roles of the task board: worker, steward (triage), scout, intake,
-# orchestrator (steer). And
+# orchestrator (steer), brainstormer (brainstorm), architect (blueprint), analyst (feedback). And
 # default, for any role not named.
 # prover = { model = "opus", effort = "high" }
 # orchestrator = { model = "sonnet", codex_model = "gpt-6-luna", agy_model = "flash", effort = "low" }
@@ -179,6 +179,11 @@ verifier_minutes = 20
 # [board.checks]
 # tests = "python3 -m pytest -q"
 # train = { cmd = "python3 train.py --smoke", compute = "gpu", vram_gb = 6, timeout = 600 }   # on the cluster
+
+[loop]
+tracks = 3                  # independent tracks proposed by one brainstorm, at most
+max_loops = 5               # stop at this loop even if feedback asks to continue
+max_build = 6               # tasks proposed by one track's blueprint, at most
 
 [scout]
 # A scout task, posted by the hub every `every_hours` and after every `after_tasks` completed tasks (0 turns either

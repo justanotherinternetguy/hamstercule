@@ -251,6 +251,125 @@ class Behaviours(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
 
+    def test_two_tracks_repeat_with_feedback_then_stop(self):
+        from hamstercule import library, loop
+
+        t = BoardTeam(self.tmp.name, board={"triage": False})
+        self.addCleanup(t.close)
+        plain = t.post("An ordinary answer", kind="research")
+        t.go({"worker": {plain: {"write": {}}}})
+        self.assertNotIn("loop", t.board())
+        self.assertEqual(t.board()["items"][plain]["state"], "completed")
+        t.hub.ws.cfg["loop"].update(tracks=2, max_loops=3, max_build=2)
+        t.human(lambda ws, st: st.update(loop={"n": 1, "phase": "brainstorm"}))
+        t.hub.ws.cfg["board"]["triage"] = True
+        held, independent, seen, first_feedback = None, False, [], ""
+
+        def finish(node, task):
+            nonlocal independent, first_feedback
+            sidecar = Path(task["prompt_file"]).with_suffix(".json")
+            desc = json.loads(sidecar.read_text())
+            ctx, outputs = desc["ctx"], desc["outputs"]
+            n, key, stage = (ctx["loop"][k] for k in ("n", "track", "stage"))
+            seen.append((n, key, stage))
+            out = sidecar.parent.parent.parent / next(iter(outputs.values()))
+            out.parent.mkdir(parents=True, exist_ok=True)
+            if stage == "brainstorm":
+                if n == 2:
+                    self.assertIn(first_feedback, Path(task["prompt_file"]).read_text())
+                data = {"overview": "Compare two independent calculator extensions.", "notes": "Two tracks.",
+                        "tracks": [{"key": k, "title": k, "question": f"How should {k} work?",
+                                    "why": "Test a separate approach", "builds_on": [], "search_hints": [],
+                                    "scope": [f"parts/{k}"]} for k in ("a", "b")]}
+            elif stage == "research":
+                out.write_text("## Short answer\nUse simple functions.\n## Approaches compared\n"
+                               "Compare direct arithmetic with a lookup table: arithmetic is simpler and "
+                               "covers all integers.\n## Recommendation\nUse arithmetic and measure it.\n"
+                               "## Sources\nRead calc.py in this repository.\n")
+                data = None
+            elif stage == "blueprint":
+                if n == 1 and key == "a":
+                    b = t.board()["loop"]["tracks"]["b"]["research"]
+                    self.assertNotEqual(t.board()["items"][b]["state"], "completed")
+                    independent = True
+                data = {"approach": f"Implement {key} independently.",
+                        "tasks": [{"title": f"Loop {n} {key} piece {i}", "body": "Write the arithmetic notes.",
+                                   "kind": "do", "check": "tests", "scope": [f"parts/{key}"],
+                                   "after": [0] if i else []} for i in range(2)],
+                        "test": {"what": "The two pieces", "how": "Read the landed notes", "success": "Both exist",
+                                 "compute": "cpu-heavy"}, "checks": []}
+            elif stage == "build":
+                fake_agent.act(str(sidecar), {"worker": {ctx["item"]: {
+                    "write": {f"parts/{key}/{ctx['item']}.txt": f"Loop {n} works.\n"}}}})
+                data = None
+            elif stage == "test":
+                tr = t.board()["loop"]["tracks"][key]
+                self.assertTrue(all(t.board()["items"][i].get("landed") for i in tr["builds"]))
+                self.assertEqual(ctx["compute"], "cpu-heavy")
+                self.assertEqual(board.descriptor(t.ws, tr["builds"][1])["deps"], [tr["builds"][0]])
+                out.write_text("## Results\nBoth independent pieces landed on ham/main and the calculator check "
+                               "passed. The notes in each track describe the working arithmetic and were read "
+                               "from the integration branch.\n## Verdict\nworks: the requested pieces exist.\n")
+                data = None
+            else:
+                self.assertEqual(stage, "feedback")
+                self.assertTrue(all(tr["stage"] == "done" for tr in t.board()["loop"]["tracks"].values()))
+                data = {"summary": f"Loop {n} found two working approaches; preserve this full feedback.",
+                        "tracks": {k: {"verdict": "works", "evidence": "Both pieces landed and tests passed.",
+                                       "keep": ["arithmetic"], "drop": []} for k in ("a", "b")},
+                        "lessons": ["Keep the tracks separate."], "next": ["Refine the notes."],
+                        "continue": n == 1, "why": "Refine once, then finish."}
+            if data is not None:
+                out.write_text(json.dumps(data))
+                check = types.SimpleNamespace(outputs={ctx["kind"]: out}, ctx=ctx)
+                self.assertEqual(loop.CHECKERS[ctx["kind"]](t.hub.ws, t.board(), check), [])
+                if stage == "feedback" and n == 1:
+                    first_feedback = loop.feedback_text(1, data)
+                # Malformed structured outputs are refused before the real hand-in.
+                bad = dict(data)
+                if stage == "brainstorm":
+                    bad["tracks"] = [data["tracks"][0], data["tracks"][0]]
+                elif stage == "blueprint":
+                    bad["tasks"] = data["tasks"] * 2
+                else:
+                    bad.pop("continue")
+                out.write_text(json.dumps(bad))
+                self.assertTrue(loop.CHECKERS[ctx["kind"]](t.hub.ws, t.board(), check))
+                out.write_text(json.dumps(data))
+            reply = node.submit(task["id"])
+            self.assertTrue(reply.get("ok"), reply)
+
+        for _ in range(100):
+            t.hub.cycle(now=t.clock)
+            if t.board()["loop"]["phase"] == "done":
+                break
+            for node in t.nodes.values():
+                for task in node.next(1)["tasks"]:
+                    tag = board.descriptor(t.ws, task["id"].split(".")[0]).get("loop")
+                    self.assertIsNotNone(tag)       # triage stays off even with new library findings
+                    if (tag["n"], tag["track"], tag["stage"]) == (1, "b", "research") and not independent:
+                        held = (node, task)
+                    else:
+                        finish(node, task)
+            if held and independent:
+                finish(*held)
+                held = None
+        st = t.board()
+        self.assertEqual((st["loop"]["n"], st["loop"]["phase"]), (2, "done"))
+        self.assertTrue(independent)
+        self.assertEqual(len(seen), len(set(seen)) + 4)  # two builds per track; all other stages occur once
+        self.assertEqual(len(seen), 24)
+        self.assertEqual([h["continue"] for h in st["loop"]["history"]], [True, False])
+        for history in st["loop"]["history"]:
+            self.assertIn(history["feedback_entry"], {e["id"] for e in library.entries(t.ws)})
+            self.assertTrue(t.ws.p("loops", f"L{history['n']:03}", "feedback.md").exists())
+        loop_items = [x for i, x in st["items"].items() if board.descriptor(t.ws, i).get("loop")]
+        self.assertTrue(all(x["state"] == "completed" and x.get("absorbed") and x["auto"] for x in loop_items))
+        before = json.dumps(st, sort_keys=True)
+        loop.loops(t.ws, st, t.clock)
+        self.assertEqual(json.dumps(st, sort_keys=True), before)
+        self.assertEqual(len(t.events("loop_done")), 1)
+
     def test_the_behaviours_a_task_lists_reach_its_author(self):
         t = BoardTeam(self.tmp.name)
         self.addCleanup(t.close)
