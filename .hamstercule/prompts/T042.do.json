@@ -1,0 +1,15 @@
+{
+ "id": "T042.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T042/report.md"
+ },
+ "ctx": {
+  "item": "T042",
+  "part": "do",
+  "kind": "do",
+  "title": "ham task show works for the hub's own tasks (triage, scout, intake, steer)",
+  "difficulty": "easy"
+ }
+}

@@ -579,6 +579,14 @@
    "sub": "de74ca40535190b90f1a99316be0f8872a07f237",
    "base": "02d22631721a578c1d83bdf9afe266ac7dc1da5a",
    "by": "claude-laptop-3dcff640"
+  },
+  "T042": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "7224c19d70f66298",
+   "auto": true
   }
  },
  "blocked": "",
@@ -685,6 +693,39 @@
    ],
    "self_check": false,
    "expired_in_a_row": 0
+  },
+  "T042.do": {
+   "state": "open",
+   "attempt": 1,
+   "try": 1,
+   "for": 1,
+   "item": "T042",
+   "node": null,
+   "lease": null,
+   "until": 0,
+   "expiries": 0,
+   "base": null,
+   "sub": null,
+   "opened": 1796140146,
+   "errors": [],
+   "last_node": null,
+   "role": "worker",
+   "cap": "build",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T042/report.md",
+    ".hamstercule/board/T042/lessons.json"
+   ],
+   "prefixes": [
+    ".hamstercule/board/T042/files/"
+   ],
+   "code": true,
+   "minutes": 45,
+   "lessons": [
+    "K010",
+    "K013",
+    "K011"
+   ]
   }
  },
  "intaken": 1796127687,
