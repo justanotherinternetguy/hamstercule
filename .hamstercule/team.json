@@ -54,7 +54,7 @@
     "cpus": 16,
     "gpus": []
    },
-   "load": 1.67
+   "load": 0.93
   },
   "agy-laptop-d7271a4f": {
    "roles": [
@@ -81,7 +81,7 @@
     "cpus": 16,
     "gpus": []
    },
-   "load": 1.67
+   "load": 0.93
   },
   "Pommedeterre08314-bfbf1c9f": {
    "roles": [
