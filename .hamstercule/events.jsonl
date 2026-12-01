@@ -2831,3 +2831,4 @@
 {"t": 1796167287, "event": "task_posted", "task": "T141", "by": "hub", "approved": true}
 {"t": 1796167287, "event": "task_open", "task": "T141.do", "cap": "research"}
 {"t": 1796167287, "event": "leased", "task": "T141.do", "node": "Pommedeterre08314-dc730941"}
+{"t": 1796167294, "event": "compute_job", "job": "J5383e7bef614", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T131.do"}
