@@ -467,3 +467,4 @@
 {"t": 1796138282, "event": "task_completed", "task": "T025", "by": "codex-laptop-7104f128", "commit": "b1d05ca847ba58d2961c14c862d468b43000f9dc"}
 {"t": 1796138282, "event": "task_nearby", "task": "T017", "landed": "T025", "commit": "b1d05ca847ba58d2961c14c862d468b43000f9dc", "files": ["hamstercule/cli.py", "hamstercule/templates/config.toml", "hamstercule/ws.py"]}
 {"t": 1796138282, "event": "task_nearby", "task": "T020", "landed": "T025", "commit": "b1d05ca847ba58d2961c14c862d468b43000f9dc", "files": ["hamstercule/prompts/board_do.md"]}
+{"t": 1796138298, "event": "compute_done", "job": "J100359a10c9f", "executor": "pve1-gpu", "exit": 0}
