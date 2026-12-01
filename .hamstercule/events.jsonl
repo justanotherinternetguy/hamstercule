@@ -274,3 +274,10 @@
 {"t": 1796129774, "event": "task_posted", "task": "T022", "by": "human", "approved": true}
 {"t": 1796129774, "event": "agent_activity", "task": "T017.do", "node": "agy-laptop-d7271a4f", "calls": 2, "recent": ["run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T017.do && grep -rn \"stat…", "run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T017.do && grep -rn \"pane…"]}
 {"t": 1796129783, "event": "compute_done", "job": "Jc998ff6f25d1", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796129784, "event": "checked", "task": "T019", "name": "tests", "ok": true, "seconds": 40.0}
+{"t": 1796129784, "event": "task_completed", "task": "T019", "by": "codex-laptop-7104f128", "commit": "fa5d961e3fb9ec38e3329b663af987248e1339a1"}
+{"t": 1796129784, "event": "task_nearby", "task": "T013", "landed": "T019", "commit": "fa5d961e3fb9ec38e3329b663af987248e1339a1", "files": ["tests/test_compute_cluster.py"]}
+{"t": 1796129784, "event": "task_open", "task": "T020.do", "cap": "build"}
+{"t": 1796129784, "event": "task_open", "task": "T021.do", "cap": "build"}
+{"t": 1796129784, "event": "task_open", "task": "T022.do", "cap": "build"}
+{"t": 1796129784, "event": "leased", "task": "T020.do", "node": "claude-laptop-3dcff640"}

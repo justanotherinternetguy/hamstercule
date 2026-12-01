@@ -1,0 +1,15 @@
+{
+ "id": "T020.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T020/report.md"
+ },
+ "ctx": {
+  "item": "T020",
+  "part": "do",
+  "kind": "do",
+  "title": "A board task's prompt carries only what applies to that task",
+  "difficulty": "medium"
+ }
+}
