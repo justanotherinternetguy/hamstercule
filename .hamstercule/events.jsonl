@@ -2340,3 +2340,4 @@
 {"t": 1796159886, "event": "agent_activity", "task": "T120.do", "node": "CrippledJevil-59c78958", "calls": 4, "recent": ["update_steps", "read_file", "read_file", "read_file"], "measure": {"v": 2, "run": "c2917faee5e6", "seq": 5, "program": "agy", "elapsed_ms": 301844, "ended": false, "status": "", "calls": 38, "child": 0, "failed": 0, "kinds": {"read": 18, "search": 7, "edit": 3, "run": 0, "other": 4, "unknown": 2, "mixed": 4}, "contains": {"read": 20, "search": 9, "edit": 5, "run": 2}, "first_edit_attempt_ms": null, "first_edit_ms": null, "before_edit": null}}
 {"t": 1796159907, "event": "lease_expired", "task": "T102.do", "node": "claude-laptop-3dcff640", "lapsed": true}
 {"t": 1796159907, "event": "leased", "task": "T116.do", "node": "CrippledJevil-fe6bf337"}
+{"t": 1796159928, "event": "lease_expired", "task": "T106.do", "node": "agy-laptop-d7271a4f", "lapsed": true}
