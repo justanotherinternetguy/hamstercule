@@ -1,0 +1,26 @@
+{
+ "id": "K034",
+ "kind": "paper",
+ "title": "Handoff Debt: The Rediscovery Cost When Coding Agents Take Over Interrupted Tasks",
+ "summary": "Successors taking over an interrupted task: raw trace cuts median agent events 57-59%, summary/structured notes 20-46%, vs repository only; solved-rate effects small. Same task, not a new one. For task-seed (T053): hand-off notes cut rediscovery; relevant to a retried or re-issued task more than to a fresh task on the same files.",
+ "tags": [],
+ "links": [
+  "https://arxiv.org/abs/2606.02875v2"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796145544,
+ "status": "open",
+ "chars": 0,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T053.do",
+  "commit": "c5798a0911192b58f69a9871456dafe53b4f94f1"
+ },
+ "attachments": []
+}

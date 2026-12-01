@@ -1,0 +1,26 @@
+{
+ "id": "K032",
+ "kind": "paper",
+ "title": "SWE Context Bench: A Benchmark for Context Learning in Coding",
+ "summary": "Related-task reuse: oracle ~217-token summaries of the related earlier task raise resolution 26.3->34.3% (Lite) and cut Claude Code tool calls 44.7->36.2; summaries the agent picks itself drop it to 22.2%. For task-seed (T053): short notes from the right earlier task help, wrong ones hurt, so match precision matters more than volume.",
+ "tags": [],
+ "links": [
+  "https://arxiv.org/abs/2602.08316v3"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796145544,
+ "status": "open",
+ "chars": 0,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T053.do",
+  "commit": "c5798a0911192b58f69a9871456dafe53b4f94f1"
+ },
+ "attachments": []
+}

@@ -1,0 +1,26 @@
+{
+ "id": "K033",
+ "kind": "paper",
+ "title": "MemDev-Bench: Does Memory Help Code Agents? Benchmarking Memory Systems over Real Repository Histories",
+ "summary": "555 tasks with relevance-controlled histories: memory systems raise resolved 35.3->~40% but harm 5-10% of tasks; noisy history raises harm; memory helps line/edit localization more than file recall (NoMem file recall already 74%); raw trajectories cut steps 185->113-142. For task-seed (T053): file-level pointers add little where agents already find files; line-level pointers and process notes may add more; label notes as unchecked.",
+ "tags": [],
+ "links": [
+  "https://arxiv.org/abs/2610.27524v1"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796145544,
+ "status": "open",
+ "chars": 0,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T053.do",
+  "commit": "c5798a0911192b58f69a9871456dafe53b4f94f1"
+ },
+ "attachments": []
+}
