@@ -1,0 +1,20 @@
+{
+ "id": "T082.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T082/report.md"
+ },
+ "ctx": {
+  "item": "T082",
+  "part": "do",
+  "kind": "do",
+  "title": "The hub offers its commit and bundle to every member, records each node's reported commit, and shows stale nodes on /v1/status, the dashboard, ham status and a node_stale event",
+  "difficulty": "hard",
+  "loop": {
+   "n": 2,
+   "track": "node-update",
+   "stage": "build"
+  }
+ }
+}

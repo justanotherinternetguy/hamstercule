@@ -1606,3 +1606,9 @@
 {"t": 1796151117, "event": "submitted", "task": "T081.do", "node": "claude-laptop-3dcff640", "sha": "08e635aec37959ce939378b09e481cb1dfefcb15"}
 {"t": 1796151118, "event": "compute_job", "job": "J59e4f35af329", "by": "hub", "gpu": false, "heavy": true, "task": null}
 {"t": 1796151159, "event": "agent_activity", "task": "T080.do", "node": "claude-laptop-3dcff640", "calls": 8, "recent": ["Bash: cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T080.do; F=.hamstercule/board…", "Bash: cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T080.do; F=.hamstercule/board…", "Bash: cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T080.do; F=.hamstercule/board…", "Bash: cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T080.do; F=.hamstercule/board…", "Bash: cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T080.do; F=.hamstercule/board…", "Bash: cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T080.do; F=.hamstercule/board…"]}
+{"t": 1796151163, "event": "compute_done", "job": "J59e4f35af329", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796151164, "event": "checked", "task": "T081", "name": "tests", "ok": true, "seconds": 46.1}
+{"t": 1796151164, "event": "task_completed", "task": "T081", "by": "claude-laptop-3dcff640", "commit": "fcfe193aaf829a6d11a0739ad72ca96007f2351f"}
+{"t": 1796151164, "event": "seed_scored", "task": "T081", "files": ["hamstercule/node.py", "hamstercule/selfupdate.py", "hamstercule/stream.py", "hamstercule/hub.py", "hamstercule/executor.py"], "changed": ["hamstercule/selfupdate.py"], "recall5": 1.0, "hit": true, "off": false}
+{"t": 1796151164, "event": "task_open", "task": "T082.do", "cap": "build"}
+{"t": 1796151164, "event": "leased", "task": "T082.do", "node": "agy-laptop-d7271a4f"}
