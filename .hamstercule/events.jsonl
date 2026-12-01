@@ -686,3 +686,4 @@
 {"t": 1796140358, "event": "compute_done", "job": "J18f2e968dac8", "executor": "pve2-cpu", "exit": 0}
 {"t": 1796140361, "event": "submitted", "task": "T035.do", "node": "agy-laptop-d7271a4f", "sha": "160ead1982b6314e66889784f502608cb5280a72"}
 {"t": 1796140361, "event": "compute_job", "job": "J05dc03b95582", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796140381, "event": "agent_activity", "task": "T034.do", "node": "codex-laptop-7104f128", "calls": 3, "failed": 2, "recent": ["shell: /bedrock/cross/bin/zsh -lc 'git diff --stat; git diff -- hamstercule/board.py hamstercule/hu…", "shell: /bedrock/cross/bin/zsh -lc '/home/thinkies/NewGit/hamstercule-agents/codex/bin/ham compute r…", "shell: /bedrock/cross/bin/zsh -lc 'git status --short; git diff --check; /home/thinkies/NewGit/hams…"], "files": ["tests/test_board_more.py", "hamstercule/hub.py", "hamstercule/loop.py"]}
