@@ -26,7 +26,7 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import quote
 
-from . import board, drive, instructions, library, messages, render, stream
+from . import board, drive, instructions, library, messages, render, selfupdate, stream
 from .gitio import IDENT, NET, git, git_rc, rev
 from .hub import PROTO
 from .ws import WS, HamError, Workspace, fingerprint, fresh, write_private
@@ -52,10 +52,17 @@ LITTER = ("__pycache__/**", "*.pyc", ".pytest_cache/**", ".DS_Store",       # ne
 
 class Pool:
     """Task slots and one usage pause, shared by the nodes of several projects that one `ham agent` works: the
-    person's account runs out once, not once per project, and `--parallel` counts tasks across all of them."""
+    person's account runs out once, not once per project, and `--parallel` counts tasks across all of them.
+
+    Also what the process's code is doing: `active` (a selfupdate.Active, set by `ham agent`) is held while any task
+    runs, so no process moves the code clone under it; `want_code` is the newest commit the hub named, and while
+    `draining` no node of the process takes a task, so a `ham agent DIR1 DIR2` restarts onto new code as one."""
 
     def __init__(self, slots):
         self.slots, self.used, self.paused, self.lock = slots, 0, 0.0, threading.Lock()
+        self.active, self.want_code, self.draining = None, None, False
+        self.waiting = None             # the commit a sibling process's task holds this one off, once said
+        self.moving = threading.Lock()  # one node of the process moves the code at a time
 
     def room(self) -> int:
         with self.lock:
@@ -63,14 +70,18 @@ class Pool:
 
     def take(self) -> bool:
         with self.lock:
-            if self.used >= self.slots:
+            if self.used >= self.slots or self.draining:
                 return False
             self.used += 1
+            if self.used == 1 and self.active is not None:
+                self.active.acquire()
             return True
 
     def give(self):
         with self.lock:
             self.used -= 1
+            if self.used == 0 and self.active is not None:
+                self.active.release()
 
     def pause(self, until):
         """Take no task until `until`: the account the agents run on is out of usage."""
@@ -178,8 +189,17 @@ def unpack(data, dest):
         raise HamError(f"the hub's published state could not be unpacked into {dest}: {e}")
 
 
+_HEAD: dict = {}
+
+
 class Node:
     RETRY = 15                      # seconds a standing agent waits after a pass that went wrong
+    keep = None                     # selfupdate.Keep: this process follows the hub's code (`ham agent` only)
+    draining = False                # taking no task until it has moved to the hub's code
+    well = False                    # a first cycle of `serve` reached the hub: new code that got this far stays
+    tried = 0.0                     # when it last tried to move to the hub's code
+    pinged = 0.0                    # when it last told the hub it drains with nothing at work
+    hub_code = None                 # the commit the hub named in the last task list `idle` read
 
     def __init__(self, proj):
         self.proj = Path(proj).resolve()
@@ -475,6 +495,33 @@ class Node:
     def push_remote(self):
         return self.cfg.get("push") or self.cfg["remote"]
 
+    # ---- the code this node runs -------------------------------------------
+    def code_report(self) -> dict:
+        """What the hub is told of the code this process runs: its commit, and when it follows the hub's code, a
+        commit it could not take and why it cannot move (`Keep.report`)."""
+        if self.keep is not None:
+            return self.keep.report()
+        if "commit" not in _HEAD:               # it does not change while the process runs
+            _HEAD["commit"] = selfupdate.head(selfupdate.HERE)
+        return {"commit": _HEAD["commit"]}
+
+    @staticmethod
+    def named(reply) -> str | None:
+        """The commit a hub reply names as the code the hub runs (its `"code": {"commit": ...}`), or None."""
+        code = reply.get("code") if isinstance(reply, dict) else None
+        commit = code.get("commit") if isinstance(code, dict) else None
+        return commit if isinstance(commit, str) and HEX40.fullmatch(commit) else None
+
+    def get_code(self) -> bytes:
+        """The commit the hub runs, as a git bundle."""
+        req = urllib.request.Request(self.cfg["hub"].rstrip("/") + "/v1/code",
+                                     headers={"Authorization": f"Bearer {self.cfg.get('token', '')}"})
+        try:
+            with urllib.request.urlopen(req, timeout=600) as r:
+                return r.read()
+        except (urllib.error.URLError, OSError) as e:
+            raise HamError(f"could not fetch the hub's code: {getattr(e, 'reason', e)}")
+
     def net(self) -> dict:
         """What a git fetch or push to the hub carries: this agent's key, for this one command only, never written
         into the clone's git config."""
@@ -508,7 +555,8 @@ class Node:
                                        "family": os.environ.get("HAM_FAMILY") or h.family,     # model sees more
                                        "hardware": {"cpus": mine["cpus"],
                                                     "gpus": [{k: g.get(k) for k in ("name", "vram_gb", "arch")}
-                                                             for g in mine["gpus"]]}})
+                                                             for g in mine["gpus"]]},
+                                       "code": self.code_report(), "draining": self.draining})
         if reply and reply.get("acked"):
             with self.edit() as cfg:        # a fresh clone of a known node: carry on after its last number
                 cfg["seq"] = max(cfg["seq"], reply["acked"])
@@ -643,9 +691,13 @@ class Node:
             return False
         try:
             now = self.http("GET", "/v1/tasks?wait=0")
+            if self.moves_to(now):          # the hub runs new code: drain, even with nothing open
+                return True
             listed = set(now.get("open") or [])
             if listed <= getattr(self, "listed", set()) and now.get("status") == "running":
                 now = self.http("GET", f"/v1/tasks?since={now['version']}&wait={min(seconds, 25):.0f}")
+                if self.moves_to(now):
+                    return True
             self.listed = set(now.get("open") or [])
             return bool(now.get("open")) or now.get("status") != "running"
         except Unauthorized:
@@ -654,11 +706,18 @@ class Node:
             time.sleep(min(seconds, 20))    # the hub is restarting or out of reach: try again shortly
             return True
 
+    def moves_to(self, reply) -> bool:
+        """Keep the commit a task list names (`hub_code`), and say whether this process moves to it."""
+        commit = self.named(reply)
+        if commit:
+            self.hub_code = commit
+        return bool(commit and self.keep is not None and self.keep.wants(commit))
+
     def ask(self, n=1, skip=()) -> dict:
         """One request for work: `n` is how many leases this node wants to hold in all, counting those it holds.
         `skip` names tasks already being worked on in this process: their worktrees are left alone. A lease whose
         worktree cannot be made is reported under `failed`, and the others go ahead."""
-        reply = self.send("want", {"n": n})
+        reply = self.send("want", {"n": n, "code": self.code_report(), "draining": self.draining})
         if not reply.get("ok"):
             raise HamError(reply.get("error", "the hub refused"))
         if reply.get("duplicate"):          # not an answer about leases: change nothing on it
@@ -687,7 +746,8 @@ class Node:
             except Exception as e:          # one lease that cannot be set up here must not keep the others back
                 failed.append({"id": t, "error": f"{type(e).__name__}: {e}" if not isinstance(e, HamError) else str(e)})
         return {"tasks": out, "reason": reply.get("reason", ""), "status": reply.get("status"),
-                "unqualified": reply.get("qualified") is False, **({"failed": failed} if failed else {})}
+                "unqualified": reply.get("qualified") is False, **({"failed": failed} if failed else {}),
+                "code": self.named(reply)}
 
     def prepare(self, lease, held=False, tar=None) -> dict:
         """The worktree and prompt of a lease. A lease this node already holds is left exactly as it is: an agent
@@ -960,6 +1020,16 @@ class Node:
                     done[0] += 1
                 self.done_with(t["id"])
 
+        def heard(commit):                  # the hub named the commit it runs
+            if commit:
+                pool.want_code = commit
+
+        def reached():                      # a round trip to the hub went through: new code that got here stays
+            if not self.well:
+                self.well = True
+                if self.keep is not None:
+                    selfupdate.healthy(self.keep.path, self.keep.d)
+
         beat_at, quiet_since, renew_at = 0.0, time.time(), 0.0
         try:
             while not stop.is_set() and not fatal.is_set() and not getattr(self, "closing", False):
@@ -982,6 +1052,15 @@ class Node:
                         every = [r["every"] for r in replies.values() if isinstance(r, dict) and r.get("every")]
                         self.beat_every = min(every) if every else self.beat_every   # as often as the hub asks
                         beat_at = time.time()                                        # (`team.beat_minutes`)
+                        for r in replies.values():
+                            heard(self.named(r))
+                        if replies:
+                            reached()
+                    if self.keep is not None:
+                        wait = self.drain(pool, busy, out)
+                        if wait:                        # taking no task until it has moved to the hub's code
+                            stop.wait(wait)
+                            continue
                     if len(busy) >= parallel or pool.room() <= 0:
                         stop.wait(2 if len(busy) >= parallel else 0.3)      # other projects free slots any moment
                         continue
@@ -991,6 +1070,8 @@ class Node:
                         continue
                     # the hub counts what it hands out against the leases held: the ones at work, and the room left
                     got = self.ask(len(busy) + min(parallel - len(busy), pool.room()), skip=busy)
+                    reached()
+                    heard(got.get("code"))
                     for f in got.get("failed", []):     # handed back, not held (and beaten for) with nobody at it
                         out(f"{f['id']} could not be set up here: {f['error']}")
                         try:
@@ -1016,6 +1097,7 @@ class Node:
                         break
                     if not fresh:                           # nothing new: wait until the hub says something opened
                         self.idle(20 if idle is None else max(0.0, min(20, idle - (time.time() - quiet_since))))
+                        heard(self.hub_code)
                 except Unauthorized as e:
                     unauthorized(e)
                     break
@@ -1023,12 +1105,70 @@ class Node:
                     out(f"hub out of reach ({e}); trying again")
                     stop.wait(self.RETRY)
                 except Exception as e:      # a full disk, a git that failed: the agents at work are still this
+                    if self.keep is not None and not self.well and selfupdate.starting(self.keep.path):
+                        raise               # new code failing its first cycle: `ham agent` goes back to the old
                     out(f"this node's loop failed: {type(e).__name__}: {e}; trying again")  # node's to look after
                     stop.wait(self.RETRY)
         finally:
             if running:                             # stopped with agents at work: end them, hand their tasks back
                 self.shutdown()
         return done[0]
+
+    def drain(self, pool, busy, out) -> float:
+        """While the hub runs a commit this process should move to, take no task (every node of the process alike),
+        and once none runs move to it and restart (`Keep.take`). Returns how long to wait before the next pass
+        while draining, or 0 to go on working: nothing to move to, or the move failed (the next report says why)."""
+        want = pool.want_code
+        if not self.keep.wants(want):
+            if pool.draining:
+                out(f"not moving to the hub's code {str(want)[:10]}: back to work")
+            pool.draining = self.draining = False
+            return 0
+        if not pool.draining:
+            out(f"the hub runs {want[:10]}: taking no new task, and restarting onto it once the tasks at work end")
+        pool.draining = self.draining = True
+        if not busy and time.time() - self.pinged >= self.beat_every:      # nothing at work, so no beat: say it
+            self.pinged = time.time()
+            got = self.send("ping", {"code": self.code_report(), "draining": True})
+            commit = self.named(got)
+            if commit:
+                pool.want_code = want = commit
+        if pool.room() != pool.slots:
+            return 2
+        wait = self.move(pool, want, out)
+        if self.keep.wants(want):
+            return wait
+        pool.draining = self.draining = False
+        return 0
+
+    def move(self, pool, want, out) -> float:
+        """No task runs in this process: move the code clone to `want` and restart, once no sibling process on the
+        same clone runs a task either. Returns only when it did not, with how long to wait before trying again."""
+        if not pool.moving.acquire(blocking=False):    # another node of this process is at it
+            return 2
+        try:
+            if pool.room() != pool.slots or time.time() - self.tried < 60:    # a failed try: again a minute later
+                return 2
+            if pool.active is not None:
+                pool.active.release()
+            fd = selfupdate.try_exclusive_active(self.keep.d)
+            if fd is None:
+                if pool.waiting != want:
+                    pool.waiting = want
+                    out(f"waiting for another ham process in {self.keep.d} to finish its task before updating to "
+                        f"{want[:10]}")
+                return 3
+            pool.waiting = None
+            self.tried = time.time()
+            try:
+                why = self.keep.take(want, self.get_code)      # returns only when it did not restart
+            finally:
+                selfupdate.release_exclusive(fd)
+            if why and self.keep.wants(want):
+                out(f"could not move to the hub's code {want[:10]} yet: {why}")
+            return 2
+        finally:
+            pool.moving.release()
 
     def shutdown(self, wait=30):
         """End every agent at work for this node and hand its task back, at once. A node that stops otherwise
@@ -1168,7 +1308,8 @@ class Node:
                 said = " ".join(self.progress_file(t).decode(errors="replace").split())[:300]
             files, digest = self.scan(t, lease)
             body = {"task": t, "lease": lease["lease"], "note": said, "files": files,
-                    **({"load": os.getloadavg()[0]} if hasattr(os, "getloadavg") else {})}
+                    **({"load": os.getloadavg()[0]} if hasattr(os, "getloadavg") else {}),
+                    "code": self.code_report(), "draining": self.draining}
             if digest:
                 body["progress"] = digest
             act = (getattr(self, "activity", None) or {}).get(t)

@@ -1860,40 +1860,112 @@ def cmd_agent(args):
         dirs += found
     if not dirs:
         dirs = [nodemod.find_node(args.C)]
-    nodes = [nodemod.Node(nodemod.find_node(d)) for d in dict.fromkeys(Path(d).resolve() for d in dirs)]
-    if not nodes:
+    from . import selfupdate
+    roots = list(dict.fromkeys(nodemod.find_node(d) for d in dict.fromkeys(Path(d).resolve() for d in dirs)))
+    if not roots:
         raise HamError("no joined clone found")
-    pool, stop, counts = nodemod.Pool(args.parallel), threading.Event(), {}
-    for n in nodes:
-        h = n.use(args.harness, args.agent_cmd)
-        n.ready()
-        emit(f"{n.cfg['name']} ({n.proj.name}): standing by for work from {n.cfg['hub']}, each task done by {h.name}")
-    emit(f"up to {args.parallel} task(s) at once" + (f" across {len(nodes)} projects" if len(nodes) > 1 else ""))
+    # The node's code follows the hub's (selfupdate.Keep): the hub names a commit only on a run whose project is
+    # Hamstercule. The marker is private to this node process, never in var/ (agents' `ham` writes there).
+    off = ("--no-self-update" if getattr(args, "no_self_update", False) else
+           "HAM_SELF_UPDATE=0" if os.environ.get("HAM_SELF_UPDATE", "").strip() in ("0", "false", "no", "off") else "")
+    mark = None if off else roots[0] / nodemod.DIR / "host" / selfupdate.MARK
+    if mark is not None:
+        selfupdate.boot(mark, out=emit)             # restarted onto the hub's code: still starting, or failed
+    try:
+        nodes, pool = _agent_nodes(args, roots, mark, off, emit)
+    except (KeyboardInterrupt, nodemod.Unauthorized):
+        if mark is not None:
+            selfupdate.interrupted(mark)
+        raise
+    except Exception as e:
+        if mark is not None:
+            selfupdate.crashed(mark, e, out=emit)
+        raise
+    stop, counts = threading.Event(), {}
     say = (lambda n: (lambda line: emit(f"[{n.proj.name}] {line}"))) if len(nodes) > 1 else (lambda n: emit)
 
     def run(n):
         counts[n.cfg["name"]] = n.serve(parallel=args.parallel, out=say(n), stop=stop, pool=pool,
                                         idle=args.idle * 60 if args.idle else None)
-    threads = [threading.Thread(target=run, args=(n,), daemon=True) for n in nodes]
     _term_is_interrupt()
-    for th in threads:
-        th.start()
-    try:
-        for th in threads:
-            while th.is_alive():
-                th.join(1)
-    except KeyboardInterrupt:
-        stop.set()
+    _serve_nodes(nodes, run, stop, mark, out=emit)
+    emit(f"stopped after {sum(counts.values())} task(s)")
+    return 0
+
+
+def _agent_nodes(args, roots, mark, off, emit):
+    """The nodes of `ham agent`, ready to serve, and their shared Pool. With `mark` (self-update is not `off`),
+    every node shares one selfupdate.Keep: the code of this process follows the hub's."""
+    from . import node as nodemod, selfupdate
+    nodes = [nodemod.Node(r) for r in roots]
+    pool = nodemod.Pool(args.parallel)
+    pool.active = selfupdate.Active(selfupdate.HERE)    # held while tasks run: no process moves the code under them
+    keep = None
+    if mark is not None:
+        here = selfupdate.HERE.resolve()
+        proj = next((n.proj for n in nodes if n.proj.resolve() == here), nodes[0].proj)
+        keep = selfupdate.Keep(mark.parent, selfupdate.HERE, out=emit, proj=proj)
+    for n in nodes:
+        n.keep = keep
+        h = n.use(args.harness, args.agent_cmd)
+        n.ready()
+        emit(f"{n.cfg['name']} ({n.proj.name}): standing by for work from {n.cfg['hub']}, each task done by {h.name}")
+    commit = (keep.commit if keep else selfupdate.head(selfupdate.HERE)) or "not a git clone"
+    why = off or (keep.why_unmovable() if keep else "")
+    emit(f"up to {args.parallel} task(s) at once" + (f" across {len(nodes)} projects" if len(nodes) > 1 else "")
+         + f" (code {commit[:10]}; " + (f"does not follow: {why})" if why else "follows the hub)"))
+    return nodes, pool
+
+
+def _serve_nodes(nodes, run, stop, mark=None, out=print):
+    """Run `run(node)` for every node in a thread of its own until all have ended. Ctrl-C (or SIGTERM) stops them
+    all. With `mark` (the node's selfupdate marker): an exception from a node's loop reaches here and, while new
+    code is starting, puts the old code back (selfupdate.crashed); a stop, or a hub that rejects the node's key,
+    never does."""
+    import threading
+    from . import node as nodemod, selfupdate
+    errors = []
+
+    def go(n):
+        try:
+            run(n)
+        except BaseException as e:      # noqa: BLE001  said in the main thread
+            errors.append(e)
+            stop.set()
+    threads = [threading.Thread(target=go, args=(n,), daemon=True) for n in nodes]
+
+    def down():
         # The agents at work stop too, and their tasks go back: every clone at once, so stopping several takes
         # as long as stopping one, within the minute a service manager waits before it kills.
+        stop.set()
         downs = [threading.Thread(target=n.shutdown, daemon=True) for n in nodes]
         for th in downs:
             th.start()
         deadline = time.time() + 45
         for th in downs + threads:
-            th.join(max(0.0, deadline - time.time()))
-    emit(f"stopped after {sum(counts.values())} task(s)")
-    return 0
+            if th.ident is not None:            # started (a stop can come before they all are)
+                th.join(max(0.0, deadline - time.time()))
+    try:
+        for th in threads:
+            th.start()
+        for th in threads:
+            while th.is_alive():
+                th.join(1)
+    except KeyboardInterrupt:
+        down()
+        if mark is not None:
+            selfupdate.interrupted(mark)
+        return
+    err = errors[0] if errors else None
+    if err is not None:
+        down()
+    if mark is not None:
+        if err is None or isinstance(err, (KeyboardInterrupt, nodemod.Unauthorized)):
+            selfupdate.interrupted(mark)            # ended without failing: the next start counts as the first
+        else:
+            selfupdate.crashed(mark, err, out=out)
+    if err is not None:
+        raise err
 
 
 def cmd_guide(args):
@@ -2418,6 +2490,9 @@ def main(argv=None) -> int:
     p.add_argument("--background", action="store_true", help="keep this clone's agent running in the background "
                                                               "(a service)")
     p.add_argument("--stop", action="store_true", help="stop the background agent of this clone and take it away")
+    p.add_argument("--no-self-update", action="store_true",
+                   help="keep this process's code as it is, even when the hub runs a newer commit "
+                        "(also HAM_SELF_UPDATE=0)")
     harness_flags(p)
     p = add("notes", cmd_notes, "notes left on the board task(s) this node holds since they were last read")
     p.add_argument("task", nargs="?")

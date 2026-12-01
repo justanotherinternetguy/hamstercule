@@ -232,18 +232,24 @@ class HubCodeOffer(unittest.TestCase):
         self.assertEqual(self.stale_events("alice"), [])
 
     def test_a_legacy_want_is_accepted_and_the_member_shows_stale(self):
-        reply = self.send("want", {"n": 1}, who="bob")
+        # a node from before code reports: the Team fixture's nodes register with their code, so a member that
+        # registers without one stands for it
+        from hamstercule import hub as hubmod
+        self.t.tokens["dave"] = self.t.hub.invite("dave", list(hubmod.WORK_ROLES.split(",")))
+        self.t.hub.handle([], now=self.t.clock)
+        self.send("register", {"hashes": {}, "agent": "claude"}, who="dave")
+        reply = self.send("want", {"n": 1}, who="dave")
         self.assertTrue(reply["ok"])
-        code = self.member("bob")
+        code = self.member("dave")
         self.assertTrue(code["stale"])
         self.assertEqual(code["stale_why"], "no code commit reported (pre-update node)")
         self.assertEqual(code["short"], None)
-        self.assertEqual(len(self.stale_events("bob")), 1)
-        page = self.call("/", who="bob")[1].decode()
-        self.assertIn("bob (no code commit reported (pre-update node))", page)
+        self.assertEqual(len(self.stale_events("dave")), 1)
+        page = self.call("/", who="dave")[1].decode()
+        self.assertIn("dave (no code commit reported (pre-update node))", page)
         self.assertIn("unknown</span> <span class='pill p-warn'", page)
         self.assertFalse((self.t.ws.p("local", "node_code.json")).exists() and
-                         "bob" in self.t.ws.read_json(self.t.ws.p("local", "node_code.json"), {}))
+                         "dave" in self.t.ws.read_json(self.t.ws.p("local", "node_code.json"), {}))
 
     def test_repeated_beats_log_one_node_stale_event(self):
         for _ in range(4):
@@ -289,6 +295,248 @@ class HubCodeOffer(unittest.TestCase):
 
 
 # ==== 3. node client: drain and self-update ====
+
+
+class StubHub:
+    """A hub that runs `offer`: every reply names it, and GET /v1/code gives `bundle`. Keeps what nodes sent."""
+
+    def __init__(self, test, offer, bundle):
+        import json
+        import threading
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        self.offer, self.bundle, self.got, self.gets = offer, bundle, [], []
+        hub = self
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def answer(self, data, kind="application/json"):
+                data = data if isinstance(data, bytes) else json.dumps(data).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", kind)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def code(self):
+                return {"code": {"commit": hub.offer}} if hub.offer else {}
+
+            def do_GET(self):
+                hub.gets.append(self.path)
+                if self.path == "/v1/code":
+                    return self.answer(hub.bundle, "application/octet-stream")
+                return self.answer({"open": [], "status": "running", "version": 1, **self.code()})
+
+            def do_POST(self):
+                env = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                if self.path == "/v1/envelope":
+                    hub.got.append((env["type"], env["body"]))
+                    return self.answer({"ok": True, "leases": [], "status": "running", **self.code()})
+                return self.answer({"ok": True})
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        test.addCleanup(self.server.server_close)
+        test.addCleanup(self.server.shutdown)
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
+
+    def sent(self, kind):
+        return [b for k, b in self.got if k == kind]
+
+
+class NodeFollowsTheHub(unittest.TestCase):
+    """A standing node on old code finishes its task, takes no new one, fetches the hub's code and restarts onto
+    it; new code whose first cycle fails goes back; a clone it cannot move is said, not drained on forever."""
+
+    def setUp(self):
+        import json
+        from hamstercule import node as nodemod
+        self.nodemod = nodemod
+        self.d = d = tmpdir(self)
+        self.hubcode, self.land = hamstercule_project(d)            # the hub's code clone
+        self.c1 = self.land("X = 1\n")
+        self.code = d / "code"                                      # HERE of the node process
+        sh(d, "clone", "-q", str(self.hubcode), str(self.code))
+        self.c2 = self.land("X = 2\n")
+        sh(self.hubcode, "bundle", "create", str(d / "hub.bundle"), "HEAD")
+        self.hub = StubHub(self, self.c2, (d / "hub.bundle").read_bytes())
+        self.proj = d / "joined"
+        (self.proj / nodemod.DIR).mkdir(parents=True)
+        (self.proj / nodemod.DIR / "node.json").write_text(json.dumps(
+            {"name": "n1", "hub": self.hub.url, "token": "k", "remote": "origin"}))
+
+    def node(self, proj=None):
+        n = self.nodemod.Node(self.proj)
+        n.keep = selfupdate.Keep(n.host, self.code, out=QUIET, proj=proj or n.proj)
+        n.RETRY = 0.05
+        return n
+
+    def pool(self, slots=2):
+        pool = self.nodemod.Pool(slots)
+        pool.active = selfupdate.Active(self.code)
+        return pool
+
+    def head(self):
+        return sh(self.code, "rev-parse", "HEAD")
+
+    def test_a_running_task_ends_then_the_node_moves_restarts_and_its_first_cycle_keeps_it(self):
+        import threading
+        import time
+        n, pool, asked = self.node(), self.pool(), []
+
+        def ask(k, skip=()):
+            asked.append(k)
+            return {"tasks": [{"id": "T001.do", "role": "worker", "worktree": "/w", "lease": "L1"}] if
+                    len(asked) == 1 else [], "code": None}
+
+        def agent(t):                       # at work until the node has heard of the new code
+            deadline = time.time() + 20
+            while not pool.draining and time.time() < deadline:
+                time.sleep(0.05)
+            return "T001.do ok"
+        n.ask, n.idle, n.beat_every = ask, (lambda s: time.sleep(0.05)), 0
+        n.beat = lambda *a, **k: {"T001.do": {"ok": True, "code": {"commit": self.c2}}}
+        lines = []
+        with patch.object(selfupdate, "exec_again", side_effect=SystemExit("exec")):
+            with self.assertRaises(SystemExit):
+                n.serve(parallel=2, agent=agent, out=lines.append, stop=threading.Event(), pool=pool)
+        self.assertEqual(asked, [2])                                    # no new lease once the hub named c2
+        self.assertIn("/v1/code", self.hub.gets)
+        self.assertEqual(self.head(), self.c2)
+        m = selfupdate.read(n.host / selfupdate.MARK)
+        self.assertEqual((m["phase"], m["from"], m["to"], m["moved_head"]), ("switching", self.c1, self.c2, True))
+        ping = self.hub.sent("ping")[-1]                               # nothing at work: said it drains
+        self.assertEqual((ping["code"]["commit"], ping["draining"]), (self.c1, True))
+        self.assertTrue(any("taking no new task" in x for x in lines), lines)
+
+        # the restarted process: boot, then a first cycle that reaches the hub keeps the new code
+        selfupdate.boot(n.host / selfupdate.MARK, self.code, out=QUIET)
+        self.assertTrue(selfupdate.starting(n.host / selfupdate.MARK))
+        again, stop = self.node(), threading.Event()
+        self.assertEqual(again.keep.commit, self.c2)
+        again.ask = lambda k, skip=(): (stop.set(), {"tasks": [], "code": self.c2})[1]
+        again.idle = lambda s: None
+        again.serve(parallel=1, out=QUIET, stop=stop, pool=self.pool(1))
+        m = selfupdate.read(n.host / selfupdate.MARK)
+        self.assertEqual((m["phase"], m["running"]), ("ok", self.c2))
+        self.assertTrue(again.well)
+
+    def test_an_idle_node_wakes_on_the_hubs_commit_with_nothing_open(self):
+        n = self.node()
+        self.assertTrue(n.idle(30))
+        self.assertEqual(n.hub_code, self.c2)
+        self.hub.offer = None
+        self.assertFalse(n.idle(1.5))
+        self.hub.offer = self.c1                                        # the commit it runs: nothing to do
+        self.assertFalse(n.idle(1.5))
+
+    def test_new_code_failing_its_first_cycle_goes_back_and_says_so(self):
+        import threading
+        from hamstercule import cli
+        n = self.node()
+        mark = n.host / selfupdate.MARK
+        with patch.object(selfupdate, "exec_again", side_effect=SystemExit("exec")):
+            with self.assertRaises(SystemExit):
+                n.keep.take(self.c2, n.get_code)
+        selfupdate.boot(mark, self.code, out=QUIET)
+        new = self.node()
+        new.ask = lambda k, skip=(): (_ for _ in ()).throw(RuntimeError("broken new code"))
+        new.idle = lambda s: None
+        stop = threading.Event()
+        with self.assertRaises(RuntimeError):                            # not retried every 15 s
+            new.serve(parallel=1, out=QUIET, stop=stop, pool=self.pool(1))
+
+        # in `ham agent`, the exception reaches the main thread, and the clone goes back to c1
+        stop = threading.Event()
+        real = selfupdate.crashed
+        with patch.object(selfupdate, "exec_again", side_effect=SystemExit("exec")), \
+                patch.object(selfupdate, "crashed", lambda path, err, out=print: real(path, err, self.code, out)):
+            with self.assertRaises(SystemExit):
+                cli._serve_nodes([new], lambda x: x.serve(parallel=1, out=QUIET, stop=stop, pool=self.pool(1)),
+                                 stop, mark, out=QUIET)
+        self.assertEqual(self.head(), self.c1)
+        failed = self.node().keep.report()["failed"]                    # what its next request says
+        self.assertEqual(failed["commit"], self.c2)
+        self.assertIn("broken new code", failed["why"])
+        self.assertFalse(self.node().keep.wants(self.c2))                # and it is not tried again
+
+    @unittest.skipIf(selfupdate.fcntl is None, "no flock on this platform")
+    def test_a_sibling_process_at_work_holds_the_move_off_without_failing_it(self):
+        import threading
+        import time
+        sibling = selfupdate.Active(self.code)
+        sibling.acquire()
+        self.addCleanup(sibling.release)
+        n, pool, stop, lines = self.node(), self.pool(1), threading.Event(), []
+        n.ask = lambda k, skip=(): {"tasks": [], "code": self.c2}
+        n.idle = lambda s: None
+        th = threading.Thread(target=n.serve, kwargs={"parallel": 1, "out": lines.append, "stop": stop,
+                                                      "pool": pool}, daemon=True)
+        with patch.object(selfupdate, "exec_again", side_effect=AssertionError("must not restart")):
+            th.start()
+            deadline = time.time() + 20
+            while not any("waiting for another ham process" in x for x in lines) and time.time() < deadline:
+                time.sleep(0.05)
+            time.sleep(0.5)
+            stop.set()
+            th.join(20)
+        self.assertFalse(th.is_alive())
+        said = [x for x in lines if "waiting for another ham process" in x]
+        self.assertEqual(len(said), 1, lines)                           # said once
+        self.assertIn(self.c2[:10], said[0])
+        self.assertEqual(self.head(), self.c1)
+        self.assertNotIn("/v1/code", self.hub.gets)
+        self.assertIsNone(selfupdate.read(n.host / selfupdate.MARK).get("failed"))
+        self.assertTrue(n.keep.wants(self.c2))
+
+    def test_a_dirty_or_project_clone_stays_and_says_why_in_its_want(self):
+        for case in ("project", "dirty"):
+            with self.subTest(case):
+                self.hub.got.clear()
+                if case == "dirty":
+                    (self.code / "hamstercule" / "hub.py").write_text("X = 9\n")
+                    n = self.node()
+                else:
+                    n = self.node(proj=self.code)
+                pool = self.pool(1)
+                n.serve(parallel=1, out=QUIET, pool=pool, idle=1)        # stops after a second with nothing
+                wants = self.hub.sent("want")
+                self.assertGreaterEqual(len(wants), 2)                   # asked again: it does not drain
+                self.assertIn("joined project clone itself" if case == "project" else "uncommitted changes",
+                              wants[-1]["code"]["unmovable"])
+                self.assertEqual((wants[-1]["code"]["commit"], wants[-1]["draining"]), (self.c1, False))
+                self.assertFalse(pool.draining or n.draining)
+                self.assertNotIn("/v1/code", self.hub.gets)
+                self.assertEqual(self.head(), self.c1)
+
+    def test_a_stop_while_starting_does_not_go_back(self):
+        import _thread
+        import threading
+        import time
+        from hamstercule import cli
+        n = self.node()
+        mark = n.host / selfupdate.MARK
+        with patch.object(selfupdate, "exec_again", side_effect=SystemExit("exec")):
+            with self.assertRaises(SystemExit):
+                n.keep.take(self.c2, n.get_code)
+        selfupdate.boot(mark, self.code, out=QUIET)
+        stop = threading.Event()
+
+        def interrupted(x):
+            time.sleep(0.2)
+            _thread.interrupt_main()                                    # Ctrl-C, or SIGTERM in a service
+            stop.wait(20)
+        with patch.object(selfupdate, "exec_again", side_effect=AssertionError("must not restart")):
+            cli._serve_nodes([self.node()], interrupted, stop, mark, out=QUIET)
+            self.assertEqual((self.head(), selfupdate.read(mark)["phase"]), (self.c2, "switching"))
+            selfupdate.boot(mark, self.code, out=QUIET)                 # the next start counts as the first
+
+            def rejected(x):
+                raise self.nodemod.Unauthorized("hub answered 401")
+            with self.assertRaises(self.nodemod.Unauthorized):
+                cli._serve_nodes([self.node()], rejected, threading.Event(), mark, out=QUIET)
+        self.assertEqual((self.head(), selfupdate.read(mark)["phase"]), (self.c2, "switching"))
+        self.assertNotIn("failed", selfupdate.read(mark))
 
 
 # (section end)
