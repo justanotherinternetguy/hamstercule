@@ -7,10 +7,19 @@ evenly over them. The first project edit is found as hamstercule.stream finds it
 included, the first that did not fail and that stream.Activity.project_edit says changes the project), and the index
 is checked against stream.replay's before_edit.calls for the same log: they must agree.
 
-    python3 -m hamstercule.census LOG... [--root DIR]
+    python3 -m hamstercule.census LOG... [--root DIR] [--repo DIR|BUNDLE] [--state PATH] [--prompts DIR]
+                                         [--events PATH]
 
 prints one JSON line per log and a last line with the summary over all of them: units by target class, and how many
 pre-edit calls an `answerable` predicate wholly answers (a call counts only when every unit in it is answered).
+
+With the board's inputs it also says whether the hub had already named what was read, and what the reads cost (the
+method of board/T125/report.md, 'Data and method'): --prompts gives each task's prompt and so its seed ('## Where to
+start'), --events the task_open arms {seed, map} (a task with arms is in the A/B window), --state each task's base
+commit and --repo the history holding it. A read is then clamped to its file at the base and costs those lines'
+bytes; a search, list, ham or git unit costs its call's result bytes shared over the call's units. Module reads are
+checked against the seed and against the code map the task saw, rebuilt at its base with that commit's own
+codemap.py. A field whose input was not given is null or absent, never guessed.
 """
 from __future__ import annotations
 
@@ -21,7 +30,10 @@ import json
 import os
 import re
 import shlex
+import shutil
+import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -414,23 +426,274 @@ def pre_edit(log, root=None):
     return _pre_edit(log, root)[:3]
 
 
-def row(task, log, root=None) -> dict:
-    """One log's census: its pre-edit calls, its first edit and one dict per unit of every pre-edit call."""
+def _clamp(lo, hi, n):
+    """[lo, hi] of a read clamped to a file of n lines; a negative lo counts from the end."""
+    return [max(1, n + lo + 1 if lo < 0 else lo), min(n, hi)]
+
+
+def _line_bytes(lines, lo, hi):
+    """The bytes of lines lo..hi (1-based, inclusive) of `lines`, each with its newline."""
+    return sum(len(x) + 1 for x in lines[max(1, lo) - 1:max(0, hi)])
+
+
+def row(task, log, root=None, src=None) -> dict:
+    """One log's census: its pre-edit calls, its first edit and one dict per unit of every pre-edit call. With
+    `src` (a Sources) each read gets its clamped 'lines' and every read/search/list/ham/git unit its 'bytes' at the
+    task's base, and each module read what the seed and the code map named (`named`)."""
     root, calls, first, before = _pre_edit(log, root)
     pre = calls[:first] if first is not None else calls
-    out = []
+    ctx = src.task(task) if src is not None else {}
+    base = ctx.get("base")
+    out, spans = [], collections.defaultdict(set)
     for ci, c in enumerate(pre if root is not None else []):
-        for u in units(c["name"], c["args"], root):
-            out.append({"call": ci, "child": c["child"], "tool": c["name"], "kind": u.kind, "detail": u.detail,
-                        "paths": list(u.paths), "lo": u.lo, "hi": u.hi, "targets": targets(u)})
+        us = units(c["name"], c["args"], root)
+        share = c["out_bytes"] / max(1, sum(1 for u in us if u.kind in RS))
+        for u in us:
+            rec = {"call": ci, "child": c["child"], "tool": c["name"], "kind": u.kind, "detail": u.detail,
+                   "paths": list(u.paths), "lo": u.lo, "hi": u.hi, "targets": targets(u)}
+            if base and u.kind == "read" and u.paths:
+                L = src.repo.file_lines(base, u.paths[0])
+                if L is not None:
+                    lo, hi = rec["lines"] = _clamp(u.lo, u.hi, len(L))
+                    rec["bytes"] = _line_bytes(L, lo, hi)
+                    rec["whole"] = lo == 1 and hi == len(L)
+                    spans[u.paths[0]].update(range(lo, hi + 1))
+                else:                                   # not a file at the base: what the call returned
+                    rec["bytes"] = share
+            elif base and u.kind in RS:
+                rec["bytes"] = share
+            if u.kind == "read" and rec["targets"].get("module"):
+                rec.update(seed_on=ctx.get("seed_on"), map_on=ctx.get("map_on"),
+                           **named(rec, ctx.get("seed_idx"), ctx.get("map_idx")))
+            out.append(rec)
     fe = calls[first] if first is not None else None
     paths = []
     if fe is not None:
         paths = [os.path.relpath(os.path.normpath(os.path.join(root, p)), root)
                  for p in stream.classify(fe["name"], fe["args"]).paths if isinstance(p, str)]
-    return {"task": task, "log": Path(log).name, "root": root, "calls_total": len(calls), "pre_calls": len(pre),
-            "first_edit_call": first, "first_edit_tool": fe["name"] if fe else None, "first_edit_paths": paths,
-            "replay_before": before, "units": out}
+    r = {"task": task, "log": Path(log).name, "root": root, "calls_total": len(calls), "pre_calls": len(pre),
+         "first_edit_call": first, "first_edit_tool": fe["name"] if fe else None, "first_edit_paths": paths,
+         "first_edit_file_read_before": bool(paths) and any(u["kind"] == "read" and u["paths"]
+                                                             and u["paths"][0] in paths for u in out),
+         "replay_before": before, "base": base, "arms": ctx.get("arms"), "window": ctx.get("window"),
+         "seed_on": ctx.get("seed_on"), "map_on": ctx.get("map_on"), "units": out}
+    if base:
+        dist = collections.Counter()
+        for p in sorted(spans):
+            L = src.repo.file_lines(base, p)
+            dist[target(p)] += sum(len(L[i - 1]) + 1 for i in spans[p])
+        r["distinct_read_bytes"] = dict(sorted(dist.items()))
+    return r
+
+
+# ---------------------------------------------------------------- what the hub named: seed and code map
+WHERE = re.compile(r"^## Where to start[ \t]*$(.*?)(?=^## |\Z)", re.S | re.M)
+ITEM = re.compile(r"^- `([^`]+)`")
+SEED_SYM = re.compile(r"`[^`]+` :(\d+)")
+MAP_SYM = re.compile(r"(?<![\w.])[A-Za-z_][\w.]*:(\d+)")
+
+
+def where_to_start(prompt_text) -> str:
+    """The body of a prompt's '## Where to start' section (up to the next '## ' heading), stripped; '' if none."""
+    m = WHERE.search(prompt_text or "")
+    return m.group(1).strip() if m else ""
+
+
+def seed_index(prompt_text) -> dict:
+    """{path: [lines]} a prompt's seed names, in hamstercule/seed.py text()'s format:
+    - `path` (why): `sym` :12, `other` :40"""
+    out = {}
+    for line in where_to_start(prompt_text).split("\n"):
+        m = ITEM.match(line)
+        if m:
+            out[m.group(1)] = [int(n) for n in SEED_SYM.findall(line[m.end():])]
+    return out
+
+
+def map_index(map_text) -> dict:
+    """{path: [lines]} a code map names, in hamstercule/codemap.py build()'s format: a line - `path` (NL) — doc,
+    then indented lines of `name:line` items."""
+    out, cur = {}, None
+    for line in (map_text or "").split("\n"):
+        m = ITEM.match(line)
+        if m:
+            cur = m.group(1)
+            out[cur] = []
+        elif cur is not None and line.startswith("  "):
+            out[cur] += [int(n) for n in MAP_SYM.findall(line)]
+        else:
+            cur = None
+    return out
+
+
+def named(unit, seed_idx, map_idx) -> dict:
+    """For a module read (a census row's unit dict, or a Unit): seed_file / map_file, its path is in the index;
+    seed_sym / map_sym, a line the index names for that path falls inside the read's range (its clamped 'lines'
+    when it has them). None where the index is not known (None), or the range is not (a read from the end of a
+    file whose length is not known)."""
+    get = unit.get if isinstance(unit, dict) else (lambda k, d=None: getattr(unit, k, d))
+    paths = list(get("paths") or ())
+    lo, hi = get("lines") or (get("lo"), get("hi"))
+    out = {}
+    for name, idx in (("seed", seed_idx), ("map", map_idx)):
+        if idx is None or not paths:
+            out[f"{name}_file"] = out[f"{name}_sym"] = None
+        elif paths[0] not in idx:
+            out[f"{name}_file"], out[f"{name}_sym"] = False, False
+        else:
+            out[f"{name}_file"] = True
+            out[f"{name}_sym"] = any(lo <= s <= hi for s in idx[paths[0]]) if lo is not None and lo > 0 else None
+    return out
+
+
+# ---------------------------------------------------------------- inputs: base commits, prompts, events
+def _git(repo, *a, **kw):
+    return subprocess.run(["git", "-C", str(repo), *a], capture_output=True, **kw)
+
+
+MAP_CODE = ("import sys; sys.path.insert(0, '.'); from pathlib import Path; from hamstercule import codemap, "
+            "instructions as i; sys.stdout.write(codemap.build(Path('.'), getattr(i, 'MAP_BUDGET', None) or 5000))")
+
+
+class Repo:
+    """A git history holding every task's base: a repository, or a bundle cloned into a temporary directory."""
+
+    def __init__(self, path):
+        self._tmp = None
+        path = Path(path)
+        if path.is_file():
+            self._tmp = tempfile.mkdtemp(prefix="census-repo-")
+            self.path = Path(self._tmp) / "repo.git"
+            r = _git(".", "clone", "-q", "--mirror", str(path.resolve()), str(self.path), text=True)
+            if r.returncode:
+                self.close()
+                raise OSError(f"cannot clone {path}: {r.stderr.strip()}")
+        else:
+            self.path = path
+        self._lines, self._maps, self._has = {}, {}, {}
+
+    def close(self):
+        if self._tmp:
+            shutil.rmtree(self._tmp, ignore_errors=True)
+            self._tmp = None
+
+    def has(self, base, path=None) -> bool:
+        """Is `base` a commit here (and `path` a file in it)?"""
+        k = (base, path)
+        if k not in self._has:
+            spec = f"{base}^{{commit}}" if path is None else f"{base}:{path}"
+            r = _git(self.path, "cat-file", "-t", spec, text=True)
+            self._has[k] = r.returncode == 0 and r.stdout.strip() == ("commit" if path is None else "blob")
+        return self._has[k]
+
+    def file_lines(self, base, path):
+        """The lines (bytes, no newline) of `path` at `base` (git show base:path), cached; None for no such file."""
+        k = (base, path)
+        if k not in self._lines:
+            L = None
+            if path != "<outside>" and not os.path.normpath(path).startswith("..") and self.has(base, path):
+                r = _git(self.path, "show", f"{base}:{path}")
+                if r.returncode == 0:
+                    L = r.stdout.split(b"\n")
+                    if L and L[-1] == b"":
+                        L.pop()
+            self._lines[k] = L
+        return self._lines[k]
+
+    def code_map(self, base):
+        """The code map a task at `base` saw, built with that commit's own hamstercule/codemap.py in a detached
+        worktree (removed after); None when that commit had no codemap.py or the build failed."""
+        if base not in self._maps:
+            self._maps[base] = None
+            if self.has(base, "hamstercule/codemap.py"):
+                tmp = tempfile.mkdtemp(prefix="census-map-")
+                wt = Path(tmp) / "wt"
+                try:
+                    r = _git(self.path, "worktree", "add", "-q", "--detach", str(wt), base, text=True)
+                    if r.returncode == 0:
+                        env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+                        env["PYTHONDONTWRITEBYTECODE"] = "1"
+                        b = subprocess.run([sys.executable, "-c", MAP_CODE], cwd=wt, capture_output=True, text=True,
+                                           env=env, timeout=600)
+                        if b.returncode == 0:
+                            self._maps[base] = b.stdout
+                        else:
+                            print(f"census: code map at {base[:12]} failed: {b.stderr.strip()[-300:]}",
+                                  file=sys.stderr)
+                finally:
+                    _git(self.path, "worktree", "remove", "--force", str(wt))
+                    shutil.rmtree(tmp, ignore_errors=True)
+                    _git(self.path, "worktree", "prune")
+        return self._maps[base]
+
+
+class Sources:
+    """What the census knows of each task beyond its log: base commit (--state, --repo), prompt (--prompts) and
+    A/B arms (--events). Each is None where its input was not given."""
+
+    def __init__(self, repo=None, state=None, prompts=None, events=None):
+        self.repo = Repo(repo) if repo else None
+        self.items = None
+        if state:
+            self.items = (json.loads(Path(state).read_text()) or {}).get("items") or {}
+        self.prompts = Path(prompts) if prompts else None
+        self.arms = None
+        if events:
+            self.arms = {}
+            for raw in Path(events).read_bytes().split(b"\n"):
+                try:
+                    e = json.loads(raw)
+                except ValueError:
+                    continue
+                if isinstance(e, dict) and e.get("event") == "task_open" and isinstance(e.get("task"), str) \
+                        and isinstance(e.get("arms"), dict):
+                    self.arms[e["task"].split(".")[0]] = e["arms"]
+
+    def close(self):
+        if self.repo:
+            self.repo.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+
+    def base(self, tid):
+        """The task's base commit when --state names it and --repo holds it; else None."""
+        if self.items is None or self.repo is None:
+            return None
+        b = (self.items.get(tid) or {}).get("base")
+        if not isinstance(b, str) or not b:
+            return None
+        if not self.repo.has(b):
+            print(f"census: {tid}'s base {b[:12]} is not in the repository", file=sys.stderr)
+            return None
+        return b
+
+    def task(self, tid) -> dict:
+        """{base, arms, window, seed_on, seed_idx, map_on, map_idx} of a task."""
+        base, arms = self.base(tid), None
+        window = None
+        if self.arms is not None:
+            arms = self.arms.get(tid)
+            window = arms is not None
+        seed_on = seed_idx = None
+        if self.prompts is not None and (self.prompts / f"{tid}.do.md").is_file():
+            text = (self.prompts / f"{tid}.do.md").read_text(errors="replace")
+            seed_on, seed_idx = bool(where_to_start(text)), seed_index(text)
+        map_on = map_idx = None
+        if arms is not None:
+            map_on = bool(arms.get("map"))
+        elif window is False and base:                  # before the A/B: on wherever codemap.py had landed
+            map_on = self.repo.has(base, "hamstercule/codemap.py")
+        if map_on is False:
+            map_idx = {}
+        elif map_on and base:
+            cmap = self.repo.code_map(base)
+            map_idx = map_index(cmap) if cmap is not None else None
+        return {"base": base, "arms": arms, "window": window, "seed_on": seed_on, "seed_idx": seed_idx,
+                "map_on": map_on, "map_idx": map_idx}
 
 
 # ---------------------------------------------------------------- what a hub could answer
@@ -525,8 +788,64 @@ def summary(rows, answerable=LIGHT) -> dict:
             "segment_units_vs_contains": {"segment_units_read_search_list": seg, "contains_read_plus_search": con,
                                           "ratio": round(seg / max(1, con), 2)},
             "first_edit": {"tool": dict(sorted(collections.Counter(str(r.get("first_edit_tool"))
-                                                                   for r in rows).items()))},
+                                                                   for r in rows).items())),
+                           "file_read_before": sum(bool(r.get("first_edit_file_read_before")) for r in rows)},
+            **_named_summary(rows), **_bytes_summary(rows),
             "per_task": per_task}
+
+
+def _is(u, k):
+    return sum(1 for x in u if x.get(k) is True)
+
+
+def _named_summary(rows) -> dict:
+    """Module reads against what the seed and the code map named: a count only of reads where it is known (True);
+    `unknown_seed` / `unknown_map` count the reads where it is not (an input was not given)."""
+    mods = [u for r in rows for u in r["units"] if u["kind"] == "read" and u["targets"].get("module")]
+    seeded = [u for r in rows if r.get("seed_on") is True for u in r["units"]
+              if u["kind"] == "read" and u["targets"].get("module")]
+    return {"module_reads": {
+                "n": len(mods), "in_seeded_task": _is(mods, "seed_on"), "seed_named_file": _is(mods, "seed_file"),
+                "seed_named_symbol_in_range": _is(mods, "seed_sym"), "in_map_task": _is(mods, "map_on"),
+                "map_named_file": _is(mods, "map_file"), "map_named_symbol_in_range": _is(mods, "map_sym"),
+                "neither_named_file": sum(1 for u in mods if u.get("seed_file") is False
+                                          and u.get("map_file") is False),
+                "unknown_seed": sum(1 for u in mods if u.get("seed_file") is None),
+                "unknown_map": sum(1 for u in mods if u.get("map_file") is None)},
+            "module_reads_seeded_tasks": {"n": len(seeded), "seed_file": _is(seeded, "seed_file"),
+                                          "seed_symbol_in_range": _is(seeded, "seed_sym")}}
+
+
+def _bytes_summary(rows) -> dict:
+    """What the reads cost, over the rows read at their base commit (the others have no bytes)."""
+    rows = [r for r in rows if r.get("base")]
+    per = {k: [] for k in CLASSES}
+    harness = []
+    for r in rows:
+        b = collections.Counter()
+        for u in r["units"]:
+            if u["kind"] in RS:
+                for k, w in u["targets"].items():
+                    b[k] += w * float(u.get("bytes") or 0)
+        for k in CLASSES:
+            per[k].append(round(b[k]))
+        harness.append(round(sum(b[k] for k in HARNESS)))
+    out = {"tasks_at_base": len(rows),
+           "bytes_per_task": {k: spread(per[k]) for k in CLASSES},
+           "harness_bytes_per_task": spread(harness),
+           "distinct_read_bytes_per_task": {k: spread([(r.get("distinct_read_bytes") or {}).get(k, 0) for r in rows])
+                                            for k in ("module", "tests")}}
+    for cls in ("module", "tests"):
+        rr = [u for r in rows for u in r["units"] if u["kind"] == "read" and u.get("lines") and target(u["paths"][0])
+              == cls]
+        files = [len({u["paths"][0] for u in r["units"] if u["kind"] == "read" and u["paths"]
+                      and target(u["paths"][0]) == cls}) for r in rows]
+        out[f"{cls}_read_shape"] = {
+            "n": len(rr), "whole_file": sum(1 for u in rr if u.get("whole")),
+            "from_line_1_partial": sum(1 for u in rr if u["lines"][0] == 1 and not u.get("whole")),
+            "range_lines": spread([max(0, u["lines"][1] - u["lines"][0] + 1) for u in rr]),
+            "distinct_files_per_task": spread(files)}
+    return out
 
 
 # ---------------------------------------------------------------- command line
@@ -548,13 +867,22 @@ def main(argv=None, out=sys.stdout) -> int:
     p = argparse.ArgumentParser(prog="python3 -m hamstercule.census", description=__doc__.split("\n")[0])
     p.add_argument("logs", nargs="+", metavar="LOG", help="saved Claude stream-json logs (task id: the name's T<n>)")
     p.add_argument("--root", metavar="DIR", help="the worktree every log ran in (default: each log's init cwd)")
+    p.add_argument("--repo", metavar="DIR", help="a git repository, or a bundle file, holding every task's base")
+    p.add_argument("--state", metavar="PATH", help="a board state.json: items[tid]['base'] is the task's base")
+    p.add_argument("--prompts", metavar="DIR", help="the tasks' prompts, DIR/<tid>.do.md")
+    p.add_argument("--events", metavar="PATH", help="an events.jsonl: the task_open events' arms")
     a = p.parse_args(argv)
+    with Sources(a.repo, a.state, a.prompts, a.events) as src:
+        return _main(a, src, out)
+
+
+def _main(a, src, out) -> int:
     rows, skipped, differ = [], [], []
     for log in a.logs:
         m = re.match(r"T\d+", Path(log).name)
         task = m.group(0) if m else Path(log).name
         try:
-            r = row(task, log, a.root)
+            r = row(task, log, a.root, src)
         except CensusError as e:
             differ.append({"task": task, "log": Path(log).name, "pre_calls": e.first, "replay_calls": e.replay_calls})
             _say({"task": task, "log": Path(log).name, "error": str(e)}, out)
@@ -569,7 +897,12 @@ def main(argv=None, out=sys.stdout) -> int:
         else:
             rows.append(r)
             _say(r, out)
-    _say({"summary": summary(rows), "skipped": skipped,
+    splits = {"all": rows, "window": [r for r in rows if r.get("window") is True],
+              "prewindow": [r for r in rows if r.get("window") is False]}
+    for k in ("seed", "map"):
+        splits[f"{k}_on"] = [r for r in rows if r.get(f"{k}_on") is True]
+        splits[f"{k}_off"] = [r for r in rows if r.get(f"{k}_on") is False]
+    _say({"summary": summary(rows), "skipped": skipped, "splits": {k: summary(v) for k, v in splits.items()},
           "replay_agreement": {"same": len(rows), "n": len(rows) + len(differ), "differ": differ}}, out)
     if differ:
         print(f"census: first edit differs from stream.replay on {', '.join(d['log'] for d in differ)}",

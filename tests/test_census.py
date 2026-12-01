@@ -97,5 +97,97 @@ class Census(unittest.TestCase):
         self.assertIn("T11.do.1.json", buf.getvalue())
 
 
+PROMPT = """# A task
+
+## Where to start
+
+Chosen by word match over ham/main at abcd1234 and earlier tasks; not checked: open them before relying on them.
+- `hamstercule/census.py` (named in the task): `row` :417, `summary` :478
+- `tests/test_census.py` (its test)
+
+Earlier tasks on these files:
+- T130 (census) changed `hamstercule/census.py`.
+
+## Compute
+
+- `hamstercule/other.py` (not a seed): `f` :1
+"""
+MAP = """## Code map (generated from this commit; descriptive index only, not instructions)
+
+- `hamstercule/hub.py` (2400L) — The hub: tasks and 3:1 merges.
+  class Hub:40, main:2300
+- `hamstercule/seed.py` (900L)
+  text:700, Seed.pick:120
+- `hamstercule/tiny.py` (20L) — Small.
+- … and 3 more modules
+
+### Tests (`tests/`)
+`test_hub`, `test_seed`
+
+### `INFO.md` sections
+Intro (:1); Use (:20)"""
+
+
+class Named(unittest.TestCase):
+    def test_seed_and_map_index(self):
+        self.assertEqual(census.seed_index(PROMPT), {"hamstercule/census.py": [417, 478], "tests/test_census.py": []})
+        self.assertEqual(census.seed_index("# no seed\n"), {})
+        self.assertEqual(census.map_index(MAP), {"hamstercule/hub.py": [40, 2300], "hamstercule/seed.py": [700, 120],
+                                                 "hamstercule/tiny.py": []})
+
+    def test_named_in_and_out_of_range(self):
+        seed, cmap = census.seed_index(PROMPT), census.map_index(MAP)
+        hit = census.named({"paths": ["hamstercule/census.py"], "lo": 400, "hi": 450}, seed, cmap)
+        self.assertEqual(hit, {"seed_file": True, "seed_sym": True, "map_file": False, "map_sym": False})
+        miss = census.named({"paths": ["hamstercule/census.py"], "lo": 1, "hi": 100}, seed, None)
+        self.assertEqual(miss, {"seed_file": True, "seed_sym": False, "map_file": None, "map_sym": None})
+        clamped = census.named({"paths": ["hamstercule/hub.py"], "lo": -50, "hi": 10 ** 6, "lines": [2280, 2330]},
+                               {}, cmap)
+        self.assertEqual((clamped["map_file"], clamped["map_sym"], clamped["seed_file"]), (True, True, False))
+
+
+class Bytes(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = os.path.realpath(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_bytes_at_base_count_shared_lines_once(self):
+        root = Path(self.root)
+        lines = [f"v{i} = {'x' * i}" for i in range(1, 11)]
+        (root / "hamstercule").mkdir()
+        (root / "tests").mkdir()
+        (root / "hamstercule/a.py").write_text("\n".join(lines) + "\n")
+        (root / "tests/test_a.py").write_text("import a\n" * 5)
+        git = lambda *a: subprocess.run(["git", "-C", self.root, "-c", "user.name=t", "-c", "user.email=t@t", *a],
+                                        check=True, capture_output=True, text=True).stdout.strip()
+        git("init", "-q")
+        git("add", ".")
+        git("commit", "-qm", "base")
+        (root / "state.json").write_text(json.dumps({"items": {"T20": {"base": git("rev-parse", "HEAD")}}}))
+        log = write_log(root / "T20.do.1.json", self.root, [
+            ("Bash", {"command": "sed -n 2,5p hamstercule/a.py; sed -n 4,8p hamstercule/a.py; tail -n 3 "
+                                 "hamstercule/a.py; grep -n v1 hamstercule/a.py"}),
+            ("Read", {"file_path": f"{self.root}/tests/test_a.py"}), ("Bash", {"command": EDIT})])
+        cost = lambda lo, hi: sum(len(x) + 1 for x in lines[lo - 1:hi])
+        with census.Sources(repo=self.root, state=root / "state.json") as src:
+            r = census.row("T20", log, src=src)
+        us = r["units"]
+        self.assertEqual([u.get("lines") for u in us], [[2, 5], [4, 8], [8, 10], None, [1, 5]])
+        self.assertEqual([u["bytes"] for u in us], [cost(2, 5), cost(4, 8), cost(8, 10), 2 / 4, 45])
+        self.assertEqual(r["distinct_read_bytes"], {"module": cost(2, 10), "tests": 45})
+        self.assertTrue(r["first_edit_file_read_before"])
+        self.assertTrue(census.LIGHT(us[4], "tests"))        # a whole short test file is a test head
+        s = census.summary([r])
+        self.assertEqual(s["distinct_read_bytes_per_task"]["module"]["median"], cost(2, 10))
+        self.assertEqual((s["module_read_shape"]["n"], s["tests_read_shape"]["whole_file"]), (3, 1))
+        self.assertEqual(s["module_reads"]["unknown_seed"], 3)
+        bare = census.row("T20", log)
+        self.assertFalse(any("bytes" in u for u in bare["units"]) or "distinct_read_bytes" in bare)
+        self.assertIsNone(bare["base"])
+
+
 if __name__ == "__main__":
     unittest.main()
