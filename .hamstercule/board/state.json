@@ -105,11 +105,18 @@
    "done": 1796128286
   },
   "T009": {
-   "state": "open",
+   "state": "completed",
    "attempt": 1,
    "why": [],
    "reviews": [],
-   "approved": "e36a55ed86b0387e"
+   "approved": "e36a55ed86b0387e",
+   "sub": "bf8388e5fae73401506688db761387ef7b60edf0",
+   "base": "5fbd66d327aaf7efd0812b5a38f1496ca112dae7",
+   "by": "agy-laptop-d7271a4f",
+   "cand": "ede7ce99a64c2b6f4d57771d977d03f05d0db68c",
+   "main_at": "f660d22559ec2e0ce271d2a8183de9ef181611ec",
+   "landed": "ede7ce99a64c2b6f4d57771d977d03f05d0db68c",
+   "done": 1796128433
   }
  },
  "blocked": "",
@@ -170,36 +177,6 @@
    ],
    "prefixes": [
     ".hamstercule/board/T007/files/"
-   ],
-   "code": true,
-   "minutes": 45,
-   "lessons": [],
-   "self_check": false
-  },
-  "T009.do": {
-   "state": "leased",
-   "attempt": 1,
-   "try": 1,
-   "for": 1,
-   "item": "T009",
-   "node": "agy-laptop-d7271a4f",
-   "lease": "d5d22125",
-   "until": 1796133633,
-   "expiries": 0,
-   "base": "5fbd66d327aaf7efd0812b5a38f1496ca112dae7",
-   "sub": null,
-   "opened": 1796128150,
-   "errors": [],
-   "last_node": null,
-   "role": "worker",
-   "cap": "build",
-   "judges": [],
-   "files": [
-    ".hamstercule/board/T009/report.md",
-    ".hamstercule/board/T009/lessons.json"
-   ],
-   "prefixes": [
-    ".hamstercule/board/T009/files/"
    ],
    "code": true,
    "minutes": 45,

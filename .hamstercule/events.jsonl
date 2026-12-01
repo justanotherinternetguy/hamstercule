@@ -127,3 +127,6 @@
 {"t": 1796128418, "event": "agent_activity", "task": "T009.do", "node": "agy-laptop-d7271a4f", "calls": 8, "recent": ["edit_file", "edit_file", "edit_file", "edit_file", "edit_file", "run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T009.do && python3 -m ham…"]}
 {"t": 1796128418, "event": "task_overlap", "task": "T009", "other": "T004", "files": ["hamstercule/cli.py"]}
 {"t": 1796128418, "event": "agent_activity", "task": "T007.do", "node": "agy-laptop-d7271a4f", "calls": 12, "recent": ["read_file", "read_file", "read_file", "run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T007.do && grep -rn \"def …", "read_file", "read_file"]}
+{"t": 1796128433, "event": "submitted", "task": "T009.do", "node": "agy-laptop-d7271a4f", "sha": "bf8388e5fae73401506688db761387ef7b60edf0"}
+{"t": 1796128433, "event": "task_completed", "task": "T009", "by": "agy-laptop-d7271a4f", "commit": "ede7ce99a64c2b6f4d57771d977d03f05d0db68c"}
+{"t": 1796128433, "event": "task_nearby", "task": "T004", "landed": "T009", "commit": "ede7ce99a64c2b6f4d57771d977d03f05d0db68c", "files": ["hamstercule/cli.py"]}
