@@ -1172,3 +1172,4 @@
 {"t": 1796146216, "event": "task_completed", "task": "T059", "by": "claude-laptop-3dcff640", "commit": "a0e687934ca348010f71ba45b7ebf3482b5bff9d"}
 {"t": 1796146216, "event": "task_open", "task": "T060.do", "cap": "build"}
 {"t": 1796146216, "event": "leased", "task": "T060.do", "node": "codex-laptop-7104f128"}
+{"t": 1796146222, "event": "compute_done", "job": "J2c38e959fc0e", "executor": "pve2-cpu", "exit": 0}
