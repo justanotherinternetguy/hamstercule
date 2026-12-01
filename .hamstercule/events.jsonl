@@ -1197,3 +1197,11 @@
 {"t": 1796146389, "event": "agent_activity", "task": "T060.do", "node": "Pommedeterre08314-dc730941", "calls": 9, "recent": ["Bash: cd '/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T060.do'; sed -n 1,40p tests/test_…", "Bash: cd '/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T060.do'; grep -n \"^MAIN\\|self.roo…", "Bash: cd '/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T060.do'; python3 - <<'EOF' from p…", "Bash: cd '/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T060.do'; python3 - <<'EOF' from p…", "Bash: cd '/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T060.do'; python3 - <<'EOF' from p…", "Bash: cd '/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T060.do'; sed -i '' 's/test_no_see…"]}
 {"t": 1796146389, "event": "agent_activity", "task": "T056.do", "node": "claude-laptop-3dcff640", "calls": 5, "recent": ["Bash: mkdir -p /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T056.do/.hamstercule/bo…", "Bash: grep -o \"git status|diff|show|log|blame, ham read|notes|recall? (ham read/notes -> read)\" .ha…", "Read: .hamstercule/board/T056/blueprint.json", "Edit: .hamstercule/board/T056/blueprint.json", "Bash: /home/thinkies/NewGit/hamstercule/bin/ham notes T056.do; /home/thinkies/NewGit/hamstercule/bi…"], "files": [".hamstercule/board/T056/blueprint.json"]}
 {"t": 1796146389, "event": "compute_job", "job": "J54d19bd1409f", "by": "Pommedeterre08314-dc730941", "gpu": false, "heavy": false, "task": "T060.do"}
+{"t": 1796146393, "event": "submitted", "task": "T056.do", "node": "claude-laptop-3dcff640", "sha": "90d2aaf2a144a1d5180a47c647820e42aa66260f"}
+{"t": 1796146393, "event": "task_completed", "task": "T056", "by": "claude-laptop-3dcff640"}
+{"t": 1796146393, "event": "task_posted", "task": "T063", "by": "hub", "approved": true}
+{"t": 1796146393, "event": "task_posted", "task": "T064", "by": "hub", "approved": true}
+{"t": 1796146393, "event": "task_posted", "task": "T065", "by": "hub", "approved": true}
+{"t": 1796146393, "event": "task_open", "task": "T063.do", "cap": "build"}
+{"t": 1796146393, "event": "task_open", "task": "T065.do", "cap": "build"}
+{"t": 1796146393, "event": "leased", "task": "T063.do", "node": "claude-laptop-3dcff640"}

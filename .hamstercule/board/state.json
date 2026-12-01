@@ -864,12 +864,15 @@
    "absorbed": true
   },
   "T056": {
-   "state": "open",
+   "state": "completed",
    "attempt": 1,
    "why": [],
    "reviews": [],
    "approved": "31f4f6b67abe9714",
-   "auto": true
+   "auto": true,
+   "done": 1796146393,
+   "by": "claude-laptop-3dcff640",
+   "absorbed": true
   },
   "T057": {
    "state": "completed",
@@ -955,45 +958,34 @@
    "reviews": [],
    "approved": "aaf503ebffa0a5f7",
    "auto": true
+  },
+  "T063": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "91a7d8296fa04838",
+   "auto": true
+  },
+  "T064": {
+   "state": "open",
+   "attempt": 0,
+   "why": [],
+   "reviews": [],
+   "approved": "ccf5a2a661d3dda9",
+   "auto": true
+  },
+  "T065": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "01fddd56136b87a0",
+   "auto": true
   }
  },
  "blocked": "",
  "tasks": {
-  "T056.do": {
-   "state": "leased",
-   "attempt": 1,
-   "try": 1,
-   "for": 1,
-   "item": "T056",
-   "node": "claude-laptop-3dcff640",
-   "lease": "d21a2405",
-   "until": 1796149682,
-   "expiries": 1,
-   "base": "f4179fb456aae90671633ef7c30a4ebcea077d1a",
-   "sub": null,
-   "opened": 1796146082,
-   "errors": [],
-   "last_node": "codex-laptop-7104f128",
-   "role": "architect",
-   "cap": "plan",
-   "judges": [],
-   "files": [
-    ".hamstercule/board/T056/blueprint.json"
-   ],
-   "prefixes": [],
-   "code": false,
-   "minutes": 30,
-   "self_check": false,
-   "given_back": {
-    "codex-laptop-7104f128": 3
-   },
-   "expired_in_a_row": 1,
-   "not_before": 1796146092,
-   "not_before_node": "codex-laptop-7104f128",
-   "node_not_before": {
-    "codex-laptop-7104f128": 1796146092
-   }
-  },
   "T058.do": {
    "state": "leased",
    "attempt": 1,
@@ -1102,6 +1094,73 @@
    "given_back": {
     "codex-laptop-7104f128": 1
    }
+  },
+  "T063.do": {
+   "state": "leased",
+   "attempt": 1,
+   "try": 1,
+   "for": 1,
+   "item": "T063",
+   "node": "claude-laptop-3dcff640",
+   "lease": "b5ea3be9",
+   "until": 1796157193,
+   "expiries": 0,
+   "base": "49a0e4e4cd4a16cfeb5d8774a236d3f5c018f466",
+   "sub": null,
+   "opened": 1796146393,
+   "errors": [],
+   "last_node": null,
+   "role": "worker",
+   "cap": "build",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T063/report.md",
+    ".hamstercule/board/T063/lessons.json"
+   ],
+   "prefixes": [
+    ".hamstercule/board/T063/files/"
+   ],
+   "code": true,
+   "minutes": 90,
+   "lessons": [
+    "K039",
+    "K010",
+    "K036"
+   ],
+   "self_check": false
+  },
+  "T065.do": {
+   "state": "open",
+   "attempt": 1,
+   "try": 1,
+   "for": 1,
+   "item": "T065",
+   "node": null,
+   "lease": null,
+   "until": 0,
+   "expiries": 0,
+   "base": null,
+   "sub": null,
+   "opened": 1796146393,
+   "errors": [],
+   "last_node": null,
+   "role": "worker",
+   "cap": "build",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T065/report.md",
+    ".hamstercule/board/T065/lessons.json"
+   ],
+   "prefixes": [
+    ".hamstercule/board/T065/files/"
+   ],
+   "code": true,
+   "minutes": 45,
+   "lessons": [
+    "K010",
+    "K039",
+    "K018"
+   ]
   }
  },
  "intaken": 1796127687,
@@ -1137,10 +1196,14 @@
       "tests/test_metrics.py"
      ]
     },
-    "stage": "blueprint",
+    "stage": "builds",
     "research": "T051",
     "blueprint": "T056",
-    "builds": [],
+    "builds": [
+     "T063",
+     "T064",
+     "T065"
+    ],
     "test": null,
     "verdict": null
    },
