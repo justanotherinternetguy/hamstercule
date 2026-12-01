@@ -4,7 +4,7 @@ This is the working plan for the next stage of Hamstercule. Agents on a Hamsterc
 task list: each milestone lists tasks with an id, a kind, the files in scope, the check that decides them, and
 the behaviour that shows they are done. A task marked `[x]` has landed; the commit is named.
 
-Status on 2026-11-30: milestone 1's critical fixes landed in `3441900`. Milestones 2 to 5 have not started.
+Status on 2026-11-30: milestone 1 has landed (`3441900`, `fdeb219`, `c3ae64a`, `36a2831`) but for M1.10, the macOS sandbox. Milestones 2 to 5 have not started.
 
 ## Goal & Non-Goals
 
@@ -123,40 +123,40 @@ Critical and high findings first; these landed in `3441900`, with tests in `test
   `--trust-tailscale-headers` or `team.trust_tailscale_headers`; secrets can come from `HAM_PASSWORD`,
   `HAM_INVITE`, `HAM_KEY` instead of the command line; `drive.hold` never creates an ambiguous name like
   `config`; `ham adopt` sandboxes checks by default.
-- [ ] **M1.8** Sandbox probe: replace each `shutil.which("bwrap")` with `drive.probe_sandbox()`, which tries the
+- [x] **M1.8** Sandbox probe: replace each `shutil.which("bwrap")` with `drive.probe_sandbox()`, which tries the
   full line, then a line without `--proc /proc` and without `--unshare-pid` for unprivileged LXC guests
   (LXCFS), and reports which one this machine gets · do · `drive.py`, `service.py`, `adopt.py`, `cli.py` ·
-  tests · `ham doctor` names the level; an LXC guest runs agents in the reduced line instead of none
-- [ ] **M1.9** GPU devices for the sandbox: `--dev-bind` the `/dev/nvidia*` devices only for a task or job
+  tests · `ham doctor` names the level; an LXC guest runs agents in the reduced line instead of none · `fdeb219`
+- [x] **M1.9** GPU devices for the sandbox: `--dev-bind` the `/dev/nvidia*` devices only for a task or job
   tagged `compute = "gpu"` · do · `drive.py`, `adopt.py` · deps M1.8 · tests · `nvidia-smi` works inside, and a
-  CPU task sees no GPU device
+  CPU task sees no GPU device · `fdeb219`
 - [ ] **M1.10** macOS sandbox: `sandbox_macos.py` writes a per-task Seatbelt profile for `sandbox-exec` that
   allows writes only to the worktree, the task's var directory and `/tmp`, and denies reads of `~/.ssh`,
   `~/.aws`, `~/.gnupg`, `~/.kube`, `~/.config/gh`, `~/.config/hamstercule` and the keychains · do ·
   `sandbox_macos.py` (new), `drive.py` · tests (profile text; live run on a Mac by a person)
-- [ ] **M1.11** Refuse `claude --permission-mode bypassPermissions` as root with an error that says to run as a
-  non-root user · do · `drive.py`, `node.py` · tests
-- [ ] **M1.12** Per-task caches: a task's agent writes to its own cache directory, over a read-only shared one,
-  so one task cannot leave something in a cache another task runs · do · `drive.py` · tests
-- [ ] **M1.13** Verify each harness's unattended flags against the program's current docs and fix what is
+- [x] **M1.11** Refuse `claude --permission-mode bypassPermissions` as root with an error that says to run as a
+  non-root user · do · `drive.py`, `node.py` · tests · `fdeb219`
+- [x] **M1.12** Per-task caches: a task's agent writes to its own cache directory, over a read-only shared one,
+  so one task cannot leave something in a cache another task runs · do · `drive.py` · tests (as built: each task has caches of its own, reused by its later attempts and removed after three unused days; no shared layer, since nothing trusted fills one) · `fdeb219`
+- [x] **M1.13** Verify each harness's unattended flags against the program's current docs and fix what is
   wrong (start with copilot's `--sandbox` handling in `strip` and hermes's `always_runs`) · research, then do ·
-  `drive.py` · tests · one finding per program in the library
-- [ ] **M1.14** Refusal parsing for the programs that have none yet (`drive.denials`, `stream.on_agy`) · do ·
-  `drive.py`, `stream.py` · tests
-- [ ] **M1.15** Untrusted text stays fenced: task titles, rework objections, a check's tail, MCP file reads and
+  `drive.py` · tests · one finding per program in the library (as built: findings are recorded beside each program in `drive.HARNESSES`, not in a run's library) · `c3ae64a`
+- [x] **M1.14** Refusal parsing for the programs that have none yet (`drive.denials`, `stream.on_agy`) · do ·
+  `drive.py`, `stream.py` · tests · `c3ae64a`
+- [x] **M1.15** Untrusted text stays fenced: task titles, rework objections, a check's tail, MCP file reads and
   `ham fetch` output reach agents inside markers, and a poster's "must" sentences stay in the task text instead
-  of the hub's own Must / Must-not block · do · `render.py`, `board.py`, `mcp.py`, `prompts/` · tests
-- [ ] **M1.16** Hub request limits: a per-owner byte quota and garbage collection for blobs, a maximum push size,
-  and a per-member limit on concurrent requests · do · `httpd.py`, `hub.py` · tests
-- [ ] **M1.17** Logins: verify `team.token_days` on every path that issues a token, add a token refresh for
+  of the hub's own Must / Must-not block · do · `render.py`, `board.py`, `mcp.py`, `prompts/` · tests · `36a2831`
+- [x] **M1.16** Hub request limits: a per-owner byte quota and garbage collection for blobs, a maximum push size,
+  and a per-member limit on concurrent requests · do · `httpd.py`, `hub.py` · tests · `36a2831`
+- [x] **M1.17** Logins: verify `team.token_days` on every path that issues a token, add a token refresh for
   standing nodes, make invite codes single-use, and match people case-insensitively in `remove_person` · do ·
-  `hub.py`, `httpd.py`, `cli.py` · tests
-- [ ] **M1.18** Submission paths: compare `.git` and `.hamstercule` case-insensitively in `Hub.scan` (a hub on a
-  case-insensitive filesystem) · do · `hub.py` · tests
-- [ ] **M1.19** Loopback trust: with `trust_tailscale_headers` on, any program on the hub machine can claim to be
+  `hub.py`, `httpd.py`, `cli.py` · tests (as built: an invite used with a Tailscale login stays bound to that login; one used without a login is spent) · `fdeb219`
+- [x] **M1.18** Submission paths: compare `.git` and `.hamstercule` case-insensitively in `Hub.scan` (a hub on a
+  case-insensitive filesystem) · do · `hub.py` · tests · `fdeb219`
+- [x] **M1.19** Loopback trust: with `trust_tailscale_headers` on, any program on the hub machine can claim to be
   any member. Add a shared secret between the proxy and the hub (or a Unix socket), and have `ham doctor` warn
   when agents run on the hub machine with header trust on · do · `httpd.py`, `hubs.py`, `cli.py`,
-  `deploy/ham-hub@.service` · tests
+  `deploy/ham-hub@.service` · tests (as built: on Linux the hub believes the header only from a connection whose socket belongs to tailscaled's user, read from /proc/net/tcp; `tailscale serve` to a Unix socket needs root) · `c3ae64a`
 
 ### M2: No person in the loop
 

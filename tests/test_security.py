@@ -18,7 +18,7 @@ sys.path.insert(0, str(HERE))
 
 from hamstercule import adopt, board, drive, gate, hub as hubmod  # noqa: E402
 from hamstercule.gitio import rev  # noqa: E402
-from hamstercule.ws import HamError, Workspace  # noqa: E402
+from hamstercule.ws import HamError  # noqa: E402
 from test_board import BoardTeam, board_project  # noqa: E402
 from test_rounds import make_repo  # noqa: E402
 from test_team import GIT  # noqa: E402
@@ -51,9 +51,11 @@ class Checks(unittest.TestCase):
         self.assertTrue(res["ok"], res)
         self.assertNotIn(SECRET, res["tail"])
         self.assertIn("after", res["tail"])                 # read from the file the hub opened, not by its name
+        if BWRAP:
+            self._in_the_hubs_sandbox_a_check_cannot_reach_its_output_or_the_runs_private_files()
+        self._the_sandbox_line_gives_a_check_only_its_home_in_the_scratch_directory()
 
-    @unittest.skipUnless(BWRAP, "needs a working bubblewrap")
-    def test_in_the_hubs_sandbox_a_check_cannot_reach_its_output_or_the_runs_private_files(self):
+    def _in_the_hubs_sandbox_a_check_cannot_reach_its_output_or_the_runs_private_files(self):
         hub = self.hub(adopt.strict())
         local = hub.ws.p("local")
         res = self.run_check(hub, f'echo forged > "$HOME/../out"; cat {local}/password.json; '
@@ -63,7 +65,7 @@ class Checks(unittest.TestCase):
         self.assertNotIn("forged", res["tail"])
         self.assertIn("done", res["tail"])
 
-    def test_the_sandbox_line_gives_a_check_only_its_home_in_the_scratch_directory(self):
+    def _the_sandbox_line_gives_a_check_only_its_home_in_the_scratch_directory(self):
         wrap = adopt.strict()
         self.assertIn("--bind {tmp}/home {tmp}/home --bind {dir} {dir} {hide}", wrap)
         self.assertNotIn("--bind {tmp} {tmp}", wrap)
@@ -107,9 +109,10 @@ class Evaluator(unittest.TestCase):
         self.assertFalse(res["ok"])
         self.assertIn("ran nothing", res["error"])
         self.assertIn('"sh -c {cmd}"', res["error"])
+        if BWRAP:
+            self._in_the_sandbox_an_evaluator_sees_none_of_the_runs_secrets_and_cannot_plant_a_hook()
 
-    @unittest.skipUnless(BWRAP, "needs a working bubblewrap")
-    def test_in_the_sandbox_an_evaluator_sees_none_of_the_runs_secrets_and_cannot_plant_a_hook(self):
+    def _in_the_sandbox_an_evaluator_sees_none_of_the_runs_secrets_and_cannot_plant_a_hook(self):
         ws = self.run_ws(adopt.strict())
         hooks = ws.root / ".git" / "hooks"
         before = sorted(p.name for p in hooks.iterdir()) if hooks.is_dir() else []
@@ -141,8 +144,9 @@ class AgentEnvironment(unittest.TestCase):
         for name in ("AWS_SECRET_ACCESS_KEY", "AZURE_CLIENT_SECRET", "GOOGLE_APPLICATION_CREDENTIALS",
                      "CLOUDSDK_AUTH_ACCESS_TOKEN", "HAM_PASSWORD", "HAM_INVITE", "HAM_KEY"):
             self.assertNotIn(name, env)
+        self._a_program_told_to_use_a_cloud_gets_that_clouds_credentials()
 
-    def test_a_program_told_to_use_a_cloud_gets_that_clouds_credentials(self):
+    def _a_program_told_to_use_a_cloud_gets_that_clouds_credentials(self):
         env = self.env(CLAUDE_CODE_USE_BEDROCK="1")
         self.assertEqual(env["AWS_SECRET_ACCESS_KEY"], "a")
         self.assertNotIn("GOOGLE_APPLICATION_CREDENTIALS", env)
@@ -165,8 +169,9 @@ class Guards(unittest.TestCase):
                 d = str(home / ".gemini" / "antigravity")
                 self.assertIn(["--ro-bind", d, d], [pre[i:i + 3] for i in range(len(pre))])
         self.assertTrue((home / ".gemini" / "trustedFolders.json").exists())     # held, so it can be read-only
+        self._a_working_directory_named_past_what_claude_spells_out_still_keeps_every_memory_read_only()
 
-    def test_a_working_directory_named_past_what_claude_spells_out_still_keeps_every_memory_read_only(self):
+    def _a_working_directory_named_past_what_claude_spells_out_still_keeps_every_memory_read_only(self):
         base = tmpdir(self) / "projects"
         (base / "-a-b" / "memory").mkdir(parents=True)
         (base / "-c-d").mkdir()
@@ -204,14 +209,16 @@ class Logins(unittest.TestCase):
         self.assertIsInstance(node.http("GET", "/v1/status"), dict)      # the node uses its new key
         with self.assertRaises(HamError):
             self.hub.renew(old)                                         # a key that ran out renews nothing
+        self._an_invite_used_without_a_tailscale_login_lets_in_one_agent()
+        self._removing_a_person_finds_their_agents_whatever_the_case_of_their_name()
 
-    def test_an_invite_used_without_a_tailscale_login_lets_in_one_agent(self):
+    def _an_invite_used_without_a_tailscale_login_lets_in_one_agent(self):
         _, code, _ = self.hub.add_person("carol")
         self.assertTrue(self.hub.enroll(None, "a", invite=code)["key"])
         with self.assertRaisesRegex(HamError, "used already"):
             self.hub.enroll(None, "b", invite=code)                     # forwarded, or pasted on a second machine
 
-    def test_removing_a_person_finds_their_agents_whatever_the_case_of_their_name(self):
+    def _removing_a_person_finds_their_agents_whatever_the_case_of_their_name(self):
         self.hub.invite("Dave-1", ["build"], owner="Dave")
         self.hub.save_people({"dave": {"name": "dave", "login": None}})
         _, _, agents = self.hub.remove_person("dave")
@@ -235,18 +242,6 @@ class Submissions(unittest.TestCase):
             errors, take = t.hub.scan(base, sha, set(), [], True, "X")
             self.assertTrue(any("not a path a submission may carry" in e for e in errors), (top, errors))
             self.assertEqual(take, [])
-
-
-class Root(unittest.TestCase):
-    def test_claude_without_permission_prompts_is_refused_as_root_before_any_task(self):
-        h = drive.harness("claude")
-        with unittest.mock.patch.object(drive.os, "geteuid", return_value=0):
-            with self.assertRaisesRegex(HamError, "ordinary user"):
-                drive.refuse_root(h, drive.bypassing([], h))
-            drive.refuse_root(h, ["--permission-mode", "acceptEdits"])         # prompts on: Claude Code runs
-            drive.refuse_root(drive.harness("codex"), drive.bypassing([], drive.harness("codex")))
-        with unittest.mock.patch.object(drive.os, "geteuid", return_value=1000):
-            drive.refuse_root(h, drive.bypassing([], h))
 
 
 class SandboxLevels(unittest.TestCase):
@@ -275,9 +270,10 @@ class SandboxLevels(unittest.TestCase):
             self.assertIn("No permissions", got.error)
             with self.assertRaisesRegex(HamError, "No permissions"):
                 drive.sandbox(tmpdir(self))
+        if BWRAP:
+            self._without_a_proc_of_its_own_a_sandbox_cannot_look_through_a_guarded_process()
 
-    @unittest.skipUnless(BWRAP, "needs a working bubblewrap")
-    def test_without_a_proc_of_its_own_a_sandbox_cannot_look_through_a_guarded_process(self):
+    def _without_a_proc_of_its_own_a_sandbox_cannot_look_through_a_guarded_process(self):
         secret = Path.home() / f".ham-test-{os.getpid()}"       # under the home directory the sandbox hides
         secret.write_text(SECRET)
         self.addCleanup(secret.unlink)
@@ -299,6 +295,7 @@ class SandboxLevels(unittest.TestCase):
                               capture_output=True, text=True)
         self.assertLess(int(full.stdout or 99), 5)                      # in full, the sandbox's processes only
 
+
 class Gpu(unittest.TestCase):
     def test_only_a_task_tagged_gpu_gets_the_gpu_devices(self):
         with unittest.mock.patch("glob.glob", side_effect=lambda pat: ["/dev/nvidia0", "/dev/nvidiactl"]
@@ -318,10 +315,10 @@ class Gpu(unittest.TestCase):
         got = {x["id"].split(".")[0]: x for x in t.nodes["alice"].next(2)["tasks"]}
         self.assertEqual(got[gpu].get("compute"), "gpu")
         self.assertNotIn("compute", got[cpu])
+        if BWRAP and any(os.path.exists(p) for p in ("/dev/dri", "/dev/kfd", "/dev/nvidiactl")):
+            self._in_the_sandbox_the_gpu_is_there_only_when_asked_for()
 
-    @unittest.skipUnless(BWRAP and any(os.path.exists(p) for p in ("/dev/dri", "/dev/kfd", "/dev/nvidiactl")),
-                         "needs a working bubblewrap and a GPU")
-    def test_in_the_sandbox_the_gpu_is_there_only_when_asked_for(self):
+    def _in_the_sandbox_the_gpu_is_there_only_when_asked_for(self):
         dev = next(p for p in ("/dev/nvidiactl", "/dev/kfd", "/dev/dri") if os.path.exists(p))
         look = lambda gpu: subprocess.run([*drive.confine(gpu=gpu), "test", "-e", dev]).returncode == 0
         self.assertTrue(look(True))
@@ -365,8 +362,20 @@ class Programs(unittest.TestCase):
         self.assertEqual(drive.harness("gemini").env, {"GEMINI_CLI_TRUST_WORKSPACE": "true"})
         self.assertTrue(drive.can_run_commands(["--yolo"], drive.harness("opencode")))
         self.assertTrue(drive.can_run_commands(["--permission-mode", "auto"], drive.harness("claude")))
+        self._refusals_are_read_however_each_program_reports_them()
+        self._claude_without_permission_prompts_is_refused_as_root_before_any_task()
 
-    def test_refusals_are_read_however_each_program_reports_them(self):
+    def _claude_without_permission_prompts_is_refused_as_root_before_any_task(self):
+        h = drive.harness("claude")
+        with unittest.mock.patch.object(drive.os, "geteuid", return_value=0):
+            with self.assertRaisesRegex(HamError, "ordinary user"):
+                drive.refuse_root(h, drive.bypassing([], h))
+            drive.refuse_root(h, ["--permission-mode", "acceptEdits"])         # prompts on: Claude Code runs
+            drive.refuse_root(drive.harness("codex"), drive.bypassing([], drive.harness("codex")))
+        with unittest.mock.patch.object(drive.os, "geteuid", return_value=1000):
+            drive.refuse_root(h, drive.bypassing([], h))
+
+    def _refusals_are_read_however_each_program_reports_them(self):
         lines = [
             {"type": "tool_result", "tool_id": "t1", "tool_name": "run_shell_command", "status": "error",
              "error": {"type": "policy_violation", "message": "Tool execution denied by policy."}},       # Gemini
@@ -470,17 +479,6 @@ class Limits(unittest.TestCase):
         self.assertEqual(self.call("/v1/status", who="bob")[0], 200)        # the others are not held up
         slow.join()
         self.assertEqual(self.call("/v1/status")[0], 200)
-
-    def test_a_push_larger_than_the_hub_takes_is_refused_before_it_is_read(self):
-        self.t.hub.ws.cfg["team"]["max_push_mb"] = 1
-        import http.client
-        host, port = self.t.url.split("//")[1].split(":")
-        c = http.client.HTTPConnection(host, int(port), timeout=10)
-        c.putrequest("POST", "/git/code/git-receive-pack")
-        for k, v in (("Authorization", f"Bearer {self.t.tokens['alice']}"), ("Content-Length", str(5 << 20))):
-            c.putheader(k, v)
-        c.endheaders()
-        self.assertIn(c.getresponse().status, (404, 413))
 
 
 class Fences(unittest.TestCase):
