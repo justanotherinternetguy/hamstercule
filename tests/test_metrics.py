@@ -1,6 +1,8 @@
 """What a node measures of its agent's runs: kept by the hub from heartbeats, reported by `ham metrics`."""
 import json
+import math
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -159,14 +161,23 @@ class Arms(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.ws, _ = board_project(Path(tmp.name), board={"triage": False})
 
-    def run_(self, n, task, arms=None, v=2, fe=60000, el=100000, read=7, land=True, **kw):
+    def run_(self, n, task, arms=None, v=2, fe=60000, el=100000, read=7, land=True, calls=None, difficulty=None, **kw):
         tid = f"{task}.do"
-        ev = [{"event": "task_open", "task": tid, **({"arms": arms} if arms is not None else {})}]
+        if difficulty is not None:
+            self.ws.write_json(self.ws.p("board", f"{task}.json"),
+                               {"id": task, "kind": "do", "title": task, "difficulty": difficulty})
+        if calls is not None:
+            kw["calls"] = calls
+        ev = [{"event": "task_open", "task": tid, **({"arms": arms} if arms is not None else {})},
+              {"event": "leased", "task": tid, "node": "n1"}]
         ev.append({"event": "agent_measure", "task": tid, "node": "n1",
                    **M(run=f"{n:012x}", v=v, seq=1, ended=True, first_edit_ms=fe, elapsed_ms=el,
                        before_edit={"calls": 9, "read": read, "search": 1, "run": 0}, **kw)})
-        ev += [{"event": "submitted", "task": tid, "node": "n1"},
-               {"event": "task_completed" if land else "task_sent_back", "task": task, "why": ["the check x"]}]
+        if land is not None:
+            ev.append({"event": "submitted", "task": tid, "node": "n1"})
+            if land != "pending":
+                ev.append({"event": "task_completed" if land else "task_sent_back", "task": task,
+                           "why": ["the check x"]})
         return ev
 
     def test_versions_are_kept_apart(self):
@@ -181,6 +192,9 @@ class Arms(unittest.TestCase):
         self.assertIn("  claude v1: 1 runs", out)
         self.assertIn("  claude v2: 2 runs", out)
         self.assertNotIn("  claude: ", out)
+        self.assertFalse(a["ab"]["claude"]["v1"]["prereg"])
+        self.assertTrue(a["ab"]["claude"]["v2"]["prereg"])
+        self.assertIn("claude v1 (not pre-registered) A/B cells (first settled attempts):", out)
 
     def test_arms_from_task_open_then_seed_scored_else_unknown(self):
         ev = (self.run_(1, "T101", arms={"seed": True, "map": False})
@@ -193,6 +207,113 @@ class Arms(unittest.TestCase):
         self.assertEqual(runs, {"T101.do": {"seed": "on", "map": "off"}, "T102.do": {"seed": "off", "map": "unknown"},
                                 "T103.do": {"seed": "on", "map": "unknown"},
                                 "T104.do": {"seed": "unknown", "map": "unknown"}})
+        # An arms-less task_open still resets arms to unknown, unlike an arms-less leased.
+        reset_ev = ([{"event": "task_open", "task": "T105.do", "arms": {"seed": True, "map": True}}]
+                    + self.run_(5, "T105"))
+        self.assertEqual(metrics.agents(self.ws, reset_ev)["runs"][0]["arms"],
+                         {"seed": "unknown", "map": "unknown"})
+
+    def test_exclusions_attempts_and_units(self):
+        on = {"seed": True, "map": True}
+        ev = (self.run_(1, "T101", arms=on, calls=0, difficulty="easy")                # never started
+              + self.run_(2, "T102", arms=on, land=False, difficulty="medium")         # attempt 1, sent back (kept)
+              + self.run_(3, "T102", arms=on, land=True)                               # attempt 2 after sent_back
+              + self.run_(4, "T103", arms=on, land=None, difficulty="hard")            # not handed in
+              + [{"event": "lease_expired", "task": "T103.do", "node": "n1"}]          # lease expired before reissue
+              + self.run_(5, "T103", arms=on, land=True)                               # reissued attempt 1 (kept)
+              + self.run_(6, "T104", arms=on, land="pending")                          # pending, unlabelled
+              + self.run_(7, "T105", land=True)                                        # arms unknown
+              + self.run_(8, "T92", arms=on, land=True)                                # kept, sorts before T102 by int
+              + self.run_(9, "T92", arms=on, land=True))                               # duplicate settled attempt 1
+        a = metrics.agents(self.ws, ev)
+        by_run = {r["run"]: r for r in a["runs"]}
+        self.assertFalse(by_run["000000000001"]["started"])
+        self.assertEqual((by_run["000000000001"]["item"], by_run["000000000001"]["difficulty"]), ("T101", "easy"))
+        self.assertEqual((by_run["000000000002"]["attempt"], by_run["000000000003"]["attempt"]), (1, 2))
+        self.assertEqual((by_run["000000000004"]["attempt"], by_run["000000000005"]["attempt"]), (1, 1))
+        self.assertEqual(by_run["000000000006"]["difficulty"], "unlabelled")
+        b = a["ab"]["claude"]["v2"]
+        self.assertEqual(b["units"], ["T92", "T102", "T103"])
+        self.assertEqual(b["excluded"], {"never started": 1, "arms unknown": 1, "attempt > 1": 1,
+                                         "not handed in": 1, "pending": 1, "duplicate": 1})
+        kept_no_arms, excl_no_arms = metrics.units(a["runs"], "claude", 2, need_arms=False)
+        self.assertEqual([r["item"] for r in kept_no_arms], ["T92", "T102", "T103", "T105"])
+        self.assertEqual(excl_no_arms["arms unknown"], 0)
+        out = "\n".join(metrics.agent_lines(a))
+        self.assertIn("    excluded: never started 1, arms unknown 1, attempt > 1 1, not handed in 1, pending 1, "
+                      "duplicate 1", out)
+
+    def test_effect_stratified_exact_dropped_and_sampled(self):
+        # 3 strata x 6 units (3 on, 3 off): 20^3 = 8000 <= 20000 exact relabellings, known x0.5 shift.
+        y, on, strata = [], [], []
+        for s, base in (("easy", 10.0), ("medium", 11.0), ("hard", 12.0)):
+            for j, off_v in enumerate((base - 0.1, base, base + 0.1)):
+                y.extend([off_v + math.log(0.5), off_v])
+                on.extend([True, False])
+                strata.extend([s, s])
+        res = metrics.effect(y, on, strata)
+        self.assertTrue(res["exact"])
+        self.assertEqual((res["relabellings"], res["n_on"], res["n_off"], res["dropped"]), (8000, 9, 9, []))
+        self.assertEqual(res["ratio"], 0.5)
+        self.assertIsNotNone(res["ci"])
+        self.assertTrue(res["ci"][0] <= 0.5 <= res["ci"][1] < 1.0)
+        self.assertLess(res["p"], 0.05)
+        # Adding a one-sided stratum drops it without changing n_on, n_off, ratio or p.
+        res2 = metrics.effect(y + [15.0, 16.0], on + [True, True], strata + ["unlabelled", "unlabelled"])
+        self.assertEqual(res2["dropped"], ["unlabelled"])
+        self.assertEqual((res2["n_on"], res2["n_off"], res2["ratio"], res2["p"]), (9, 9, res["ratio"], res["p"]))
+        # 30 units in 3 strata of 10 (5 on, 5 off each): comb(10,5)^3 > 20000 -> sampled path, reproducible.
+        sy, son, ss = [], [], []
+        for s, base in (("easy", 10.0), ("medium", 11.0), ("hard", 12.0)):
+            for j in range(5):
+                sy.extend([base + 0.05 * j + math.log(0.5), base + 0.05 * j])
+                son.extend([True, False])
+                ss.extend([s, s])
+        samp1 = metrics.effect(sy, son, ss)
+        samp2 = metrics.effect(sy, son, ss)
+        self.assertFalse(samp1["exact"])
+        self.assertEqual(samp1["relabellings"], metrics.SAMPLE_DRAWS + 1)
+        self.assertEqual(samp1, samp2)
+        self.assertEqual(samp1["ratio"], 0.5)
+        # value() works on both live runs and replay baseline rows, returning None for missing values.
+        row = replayed(1, calls=40, fe=None, read=6)
+        self.assertIsNone(metrics.value(row, "first_edit_ms"))
+        self.assertAlmostEqual(metrics.value(row, "elapsed_ms"), math.log(200000))
+        self.assertAlmostEqual(metrics.value(row, "calls"), math.log1p(40))
+        self.assertAlmostEqual(metrics.value(row, "before_read"), math.log1p(6))
+        self.assertAlmostEqual(metrics.value(row, "before_search"), math.log1p(1))
+
+    def test_prereg_digest_is_pinned(self):
+        # PREREG_DIGEST pins PREREG so any edit during the A/B window fails the suite;
+        # it may change only by a deliberate re-registration before the window.
+        self.assertEqual(metrics.PREREG_DIGEST, "fa555fc75447")
+        self.assertIsInstance(metrics.prereg_commit(), str)
+        self.assertTrue(len(metrics.prereg_commit()) > 0)
+
+    def test_agents_json_is_deterministic_across_hash_seeds(self):
+        ev = []
+        diffs = ("easy", "medium", "hard")
+        n = 0
+        for i in range(6):
+            for seed in (True, False):
+                n += 1
+                ev += self.run_(n, f"T{n:03d}", arms={"seed": seed, "map": i % 2 == 0},
+                                fe=(30000 if seed else 60000) + 1000 * i, land=i != 0,
+                                difficulty=diffs[i % 3])
+        ev += self.run_(99, "T099", arms={"seed": True, "map": True}, calls=0, difficulty="easy")
+        j1 = json.dumps(metrics.agents(self.ws, ev), sort_keys=True)
+        j2 = json.dumps(metrics.agents(self.ws, ev), sort_keys=True)
+        self.assertEqual(j1, j2)
+        self.ws.p("events.jsonl").write_text("".join(json.dumps({"t": 1, **x}) + "\n" for x in ev))
+        code = (f"import json, sys; sys.path.insert(0, {str(HERE.parent)!r}); "
+                f"from hamstercule import metrics; from hamstercule.ws import Workspace; "
+                f"ws = Workspace({str(self.ws.root)!r}); "
+                f"ev = [e for e in ws.read_jsonl(ws.p('events.jsonl')) if isinstance(e, dict) and 'event' in e]; "
+                f"sys.stdout.write(json.dumps(metrics.agents(ws, ev), sort_keys=True))")
+        outs = [subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True,
+                               env={**os.environ, "PYTHONHASHSEED": s}).stdout for s in ("1", "2")]
+        self.assertEqual(outs[0], outs[1])
+        self.assertEqual(outs[0], j1)
 
     def test_effects_need_five_a_side_and_the_p_value_is_fixed(self):
         def ev_for(per_side):
@@ -209,25 +330,34 @@ class Arms(unittest.TestCase):
                          {"seed_on/map_on": 2, "seed_on/map_off": 2, "seed_off/map_on": 2, "seed_off/map_off": 2,
                           "unknown": 0})
         for f in ("seed", "map"):
-            self.assertIsNone(b["effects"][f]["delta"])
-            self.assertEqual(b["effects"][f]["why"], "n too small")
+            for m_name in metrics.METRICS:
+                self.assertEqual(b["effects"][f][m_name]["why"], "n too small")
+                self.assertEqual((b["effects"][f][m_name]["n_on"], b["effects"][f][m_name]["n_off"]), (4, 4))
         self.assertIn("n too small", "\n".join(metrics.agent_lines(small)))
         big = metrics.agents(self.ws, ev_for(5))
-        e = big["ab"]["claude"]["v2"]["effects"]["seed"]
-        self.assertEqual((e["on"]["n"], e["off"]["n"]), (5, 5))
-        self.assertEqual(e["delta"]["first_edit_ms"], -30000)
-        self.assertEqual(e["delta"]["elapsed_ms"], 0)
+        e = big["ab"]["claude"]["v2"]["effects"]["seed"]["first_edit_ms"]
+        self.assertEqual((e["n_on"], e["n_off"]), (5, 5))
+        self.assertTrue(0.45 < e["ratio"] < 0.55)
+        self.assertTrue(e["exact"])
+        self.assertEqual(e["relabellings"], 252)
+        self.assertEqual(e["p"], round(2 / 252, 4))
+        self.assertTrue(0 < e["p"] < 0.05)
+        self.assertEqual(big["ab"]["claude"]["v2"]["effects"]["seed"]["elapsed_ms"]["ratio"], 1.0)
         self.assertEqual(big["ab"]["claude"]["v2"]["cells"]["seed_on/map_on"]["sent_back"], 1)
         pooled = big["ab_pooled"]["v2"]
         self.assertEqual(pooled["label"], "exploratory")
-        p = pooled["effects"]["seed"]["p_first_edit"]
+        p = pooled["effects"]["seed"]["first_edit_ms"]["p"]
         self.assertTrue(0 < p < 0.05)
-        self.assertEqual(metrics.agents(self.ws, ev_for(5))["ab_pooled"]["v2"]["effects"]["seed"]["p_first_edit"], p)
+        self.assertEqual(metrics.agents(self.ws, ev_for(5))["ab_pooled"]["v2"]["effects"]["seed"]["first_edit_ms"]["p"], p)
         self.ws.p("events.jsonl").write_text("".join(json.dumps({"t": 1, **x}) + "\n" for x in ev_for(5)))
         m = metrics.compute(self.ws)
         out = metrics.text(m)
-        self.assertIn("claude v2 A/B cells (ended do runs): seed_on/map_on 3, seed_on/map_off 2", out)
-        self.assertIn("delta -30s, exploratory p=", out)
+        self.assertIn(f"A/B pre-registered: PREREG {metrics.PREREG_DIGEST}", out)
+        self.assertIn("claude v2 A/B cells (first settled attempts): seed_on/map_on 3, seed_on/map_off 2", out)
+        self.assertIn("    excluded: never started 0, arms unknown 0, attempt > 1 0, not handed in 0, pending 0, "
+                      "duplicate 0", out)
+        self.assertIn("    seed first_edit_ms: ratio ", out)
+        self.assertIn("(model-based: the arms follow task-number bits)", out)
         json.dumps(m)
 
 

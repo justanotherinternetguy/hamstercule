@@ -7,13 +7,18 @@ collaboration between agents of different owners, so a run has to measure itself
 from __future__ import annotations
 
 import bisect
+import functools
+import hashlib
+import itertools
 import json
 import math
 import random
+import re
 import statistics
 from collections import Counter
+from pathlib import Path
 
-from . import board, stream
+from . import board, gitio, stream
 from .engine import family, superseded
 from .hub import MEASURE_KINDS, measure
 
@@ -77,15 +82,17 @@ def agents(ws, ev) -> dict:
         if m["run"] not in best or (m["seq"], final) >= best[m["run"]][0]:
             best[m["run"]] = ((m["seq"], final), {"task": e.get("task"), "node": e.get("node"), **m})
     # where each task's work went, in the order of the log (`t` is whole seconds, so it ties)
-    handed, verdicts = {}, {}
+    handed, verdicts, sent_back = {}, {}, {}
     for i, e in enumerate(ev):
         if e["event"] in ("submitted", "lease_released", "lease_expired"):
             handed.setdefault((e.get("task"), e.get("node")), []).append(i)
         elif e["event"] in ("task_completed", "task_sent_back"):
             verdicts.setdefault(e.get("task"), []).append(i)
+            if e["event"] == "task_sent_back":
+                sent_back.setdefault(e.get("task"), []).append(i)
     opened, scored = {}, {}
     for i, e in enumerate(ev):
-        if e["event"] in ("task_open", "leased"):
+        if e["event"] == "task_open" or (e["event"] == "leased" and isinstance(e.get("arms"), dict)):
             opened.setdefault(e.get("task"), []).append((i, e.get("arms")))
         elif e["event"] == "seed_scored" and isinstance(e.get("off"), bool):
             scored[e.get("task")] = e["off"]
@@ -95,13 +102,19 @@ def agents(ws, ev) -> dict:
         r = {k: r[k] for k in ("v", "task", "node", "program", "run", "ended", "elapsed_ms", "calls", "child", "failed",
                                "kinds", "contains", "first_edit_attempt_ms", "first_edit_ms", "before_edit")}
         r["v"] = r["v"] if isinstance(r["v"], int) and not isinstance(r["v"], bool) else 0
+        item = str(r["task"]).split(".")[0]
+        r["item"] = item
+        r["started"] = r["calls"] > 0
+        diff = (board.descriptor(ws, item) or {}).get("difficulty")
+        r["difficulty"] = diff if diff in DIFFICULTIES else "unlabelled"
+        r["attempt"] = (1 + bisect.bisect_left(sent_back.get(item, ()), first[run])
+                        + bisect.bisect_left(sent_back.get(f"{item}.do", ()), first[run]))
         r["kind"], r["seq"] = task_kind(ws, r["task"]), best[run][1]["seq"]
         if r["kind"] == "do":
             r["arms"] = arms_of(opened, scored, r["task"], first[run])
         r["outcome"] = "not_handed_in"
         j = after(handed.get((r["task"], r["node"])), last[run])
         if j is not None and ev[j]["event"] == "submitted":
-            item = str(r["task"]).split(".")[0]        # a board task's verdict names the item, not the lease
             k = after(sorted(set(verdicts.get(item, [])) | set(verdicts.get(r["task"], []))), j)
             if k is None:
                 r["outcome"] = "pending"
@@ -141,12 +154,27 @@ def agents(ws, ev) -> dict:
                 "kinds": kinds, "calls_total": calls, "unknown_share": rate(kinds["unknown"], calls)}
 
     ab, pooled = {}, {}
-    ended_do = [r for r in runs if r["kind"] == "do" and r["ended"]]
-    for v in sorted({r["v"] for r in ended_do}):
-        mine = [r for r in ended_do if r["v"] == v]
+    do_runs = [r for r in runs if r["kind"] == "do"]
+    for v in sorted({r["v"] for r in do_runs}):
+        mine = [r for r in do_runs if r["v"] == v]
+        all_u, all_excl = [], Counter({k: 0 for k in EXCLUDE_REASONS})
         for prog in sorted({r["program"] for r in mine}):
-            ab.setdefault(prog, {})[f"v{v}"] = ab_block([r for r in mine if r["program"] == prog])
-        pooled[f"v{v}"] = {"label": "exploratory", **ab_block(mine, p_values=True)}
+            us, excl = units(runs, prog, v)
+            ab.setdefault(prog, {})[f"v{v}"] = {
+                **ab_block(us),
+                "units": [r["item"] for r in us],
+                "excluded": dict(excl),
+                "prereg": v == stream.CLASSIFIER,
+            }
+            all_u.extend(us)
+            all_excl.update(excl)
+        pooled[f"v{v}"] = {
+            "label": "exploratory",
+            **ab_block(all_u, strata_of=lambda r: f"{r['program']}/{r['difficulty']}"),
+            "units": [r["item"] for r in all_u],
+            "excluded": dict(all_excl),
+            "prereg": v == stream.CLASSIFIER,
+        }
     return {"runs": runs, "by_program": totals([r for r in runs if r["kind"] == "do"]),
             "by_program_other_kinds": totals([r for r in runs if r["kind"] != "do"]),
             "ab": ab, "ab_pooled": pooled,
@@ -155,8 +183,47 @@ def agents(ws, ev) -> dict:
 
 ARMS = ("seed", "map")
 CELLS = tuple(f"seed_{s}/map_{m}" for s in ("on", "off") for m in ("on", "off"))
-MIN_SIDE = 5            # runs on each side of a factor before its main effect is given
-SHUFFLES = 2000
+MIN_SIDE = 5            # units on each side of a factor before its main effect is given
+DIFFICULTIES = ("easy", "medium", "hard")
+EXCLUDE_REASONS = ("never started", "arms unknown", "attempt > 1", "not handed in", "pending", "duplicate")
+METRICS = ("first_edit_ms", "elapsed_ms", "calls", "before_read", "before_search")
+EXACT_CAP = 20000
+SAMPLE_DRAWS = 10000
+
+PREREG = {
+    "window": "do tasks whose first task_open carries arms, from T092 (t=1796153477) to the loop-3 test stage",
+    "unit": "first settled attempt of each do item (landed or sent back), per program and classifier version",
+    "exclude": ["kind != do", "classifier v != CLASSIFIER", "calls == 0 (never started)", "not handed in",
+                "pending", "attempt > 1", "arms unknown"],
+    "primary": "seed main effect on log first_edit_ms, difficulty-stratified, two-sided, alpha 0.10",
+    "secondary": ["map main effect on log first_edit_ms",
+                  "both factors on log elapsed_ms, log1p calls, log1p before_edit.read, log1p before_edit.search"],
+    "strata": "descriptor difficulty (easy/medium/hard/unlabelled)",
+    "final_at": "n >= 16 settled units with >= 3 in every cell, or the test stage, whichever is first; one look",
+    "success": "ratio on/off <= 0.80 and the 90% interval upper end < 1.00",
+    "harm": "the 90% interval lower end > 1.00 on the primary metric",
+    "guardrail": "sent back (on side) - sent back (off side) <= 1 task, and the on side rate <= 25%",
+    "otherwise": "not shown: report the estimate and interval, and claim no effect",
+    "estimator": ("difference in means of the transformed metric, on minus off, within difficulty strata, weighted "
+                  "by stratum size, over strata with both sides; two-sided randomization p from exact relabellings "
+                  "within strata when there are at most 20000, else 10000 draws of random.Random(0); 90% interval "
+                  "by test inversion over shifts on a 0.02 log grid"),
+    "assignment": ("task-number bits in board.issue: alternation by posting order, not randomization, so p and "
+                   "interval are model-based"),
+}
+PREREG_DIGEST = hashlib.sha256(json.dumps(PREREG, sort_keys=True).encode()).hexdigest()[:12]
+
+
+@functools.lru_cache(maxsize=1)
+def prereg_commit() -> str:
+    """Short sha of the commit that added `PREREG = {` to hamstercule/metrics.py, computed once per process."""
+    try:
+        rc, out, _ = gitio.git_rc(Path(__file__).resolve().parent, "log", "--format=%h", "-SPREREG = {", "--",
+                                  Path(__file__).resolve().name)
+    except OSError:
+        return "unknown"
+    lines = [line.strip() for line in out.splitlines() if line.strip()]
+    return lines[-1] if rc == 0 and lines else "unknown"
 
 
 def arms_of(opened, scored, task, upto) -> dict:
@@ -177,31 +244,181 @@ def arms_of(opened, scored, task, upto) -> dict:
     return out
 
 
-def side(rs) -> dict:
-    med = lambda xs: statistics.median(xs) if xs else None
-    return {"n": len(rs), "first_edit_ms": med([r["first_edit_ms"] for r in rs if r["first_edit_ms"] is not None]),
-            "elapsed_ms": med([r["elapsed_ms"] for r in rs if r["elapsed_ms"] is not None]),
-            "before_edit_read": med([r["before_edit"]["read"] for r in rs if r["before_edit"]])}
+def _item_key(item: str) -> tuple:
+    s = str(item)
+    m = re.fullmatch(r"([A-Za-z]*)(\d+)", s)
+    return (0, m.group(1), int(m.group(2)), s) if m else (1, "", 0, s)
 
 
-def permutation_p(on, off) -> float | None:
-    """Two-sided permutation p-value of the difference in medians, seeded so that it is the same every time."""
-    if not on or not off:
+def units(runs, program, v, need_arms=True) -> tuple[list, Counter]:
+    """First settled attempt of each `do` item for one program and classifier version, and counts of excluded runs."""
+    excl = Counter({k: 0 for k in EXCLUDE_REASONS})
+    kept, seen = [], set()
+    for r in runs:
+        if r.get("program") != program or r.get("v") != v or r.get("kind") != "do":
+            continue
+        if not r.get("started"):
+            excl["never started"] += 1
+        elif need_arms and any((r.get("arms") or {}).get(a, "unknown") == "unknown" for a in ARMS):
+            excl["arms unknown"] += 1
+        elif r.get("attempt", 1) > 1:
+            excl["attempt > 1"] += 1
+        elif r.get("outcome") == "not_handed_in":
+            excl["not handed in"] += 1
+        elif r.get("outcome") == "pending":
+            excl["pending"] += 1
+        elif r["item"] in seen:
+            excl["duplicate"] += 1
+        else:
+            seen.add(r["item"])
+            kept.append(r)
+    kept.sort(key=lambda r: _item_key(r["item"]))
+    return kept, excl
+
+
+def value(run, metric) -> float | None:
+    """Transformed metric value for a live run or replay baseline row, or None when missing or not a number."""
+    if not isinstance(run, dict):
         return None
-    obs = abs(statistics.median(on) - statistics.median(off))
-    xs, rng, hits = list(on) + list(off), random.Random(0), 0
-    for _ in range(SHUFFLES):
-        rng.shuffle(xs)
-        hits += abs(statistics.median(xs[:len(on)]) - statistics.median(xs[len(on):])) >= obs - 1e-9
-    return round((hits + 1) / (SHUFFLES + 1), 4)
+    if metric in ("first_edit_ms", "elapsed_ms"):
+        x = run.get(metric)
+        return math.log(max(x, 1)) if _num(x) and math.isfinite(x) else None
+    if metric == "calls":
+        x = run.get("calls")
+        return math.log1p(x) if _num(x) and math.isfinite(x) and x >= 0 else None
+    if metric in ("before_read", "before_search"):
+        be = run.get("before_edit")
+        if not isinstance(be, dict):
+            return None
+        x = be.get("read" if metric == "before_read" else "search")
+        return math.log1p(x) if _num(x) and math.isfinite(x) and x >= 0 else None
+    return None
 
 
-def ab_block(rs, p_values=False) -> dict:
-    """The seed x code-map 2x2 over ended `do` runs: the four cells (and those whose arm is unknown), and each
-    factor's main effect pooled over the other, given only when each side has MIN_SIDE runs."""
+def _strata_split(on, strata):
+    """Group indices by stratum (sorted); separate two-sided strata from one-sided dropped strata."""
+    by = {}
+    for i, s in enumerate(strata):
+        by.setdefault(s, []).append(i)
+    kept, dropped, n_on, n_off = [], [], 0, 0
+    for s in sorted(by):
+        ii = by[s]
+        m = sum(1 for i in ii if on[i])
+        if 0 < m < len(ii):
+            kept.append((ii, m))
+            n_on += m
+            n_off += len(ii) - m
+        else:
+            dropped.append(s)
+    return kept, dropped, n_on, n_off
+
+
+def _r4(x: float) -> float:
+    v = round(x, 4)
+    return 0.0 if v == 0 else v
+
+
+def effect(y, on, strata, alpha=0.10) -> dict:
+    """Stratified mean difference of y (on minus off, strata weighted by size, strata with both sides only),
+    two-sided randomization p (exact up to EXACT_CAP relabellings, else SAMPLE_DRAWS from random.Random(0)),
+    and a (1 - alpha) interval by test inversion over constant shifts on a 0.02 grid."""
+    y = [float(v) for v in y]
+    on = [bool(v) for v in on]
+    kept, dropped, n_on, n_off = _strata_split(on, strata)
+    w = n_on + n_off
+    if not w:
+        return {"est": None, "ratio": None, "ci": None, "p": None, "relabellings": 0, "exact": True,
+                "n_on": 0, "n_off": 0, "dropped": dropped}
+
+    a_base = b_base = est = 0.0
+    stratum_data = []
+    total = 1
+    for ii, m in kept:
+        n = len(ii)
+        c = (n * n) / (w * m * (n - m))
+        ys = [y[i] for i in ii]
+        gs = [1.0 if on[i] else 0.0 for i in ii]
+        wy = [c * v for v in ys]
+        wg = [c * g for g in gs]
+        a_base -= (n / (w * (n - m))) * sum(ys)
+        b_base -= (n * m) / (w * (n - m))
+        est += sum(v for v, g in zip(wy, gs) if g)
+        stratum_data.append((n, m, wy, wg))
+        total *= math.comb(n, m)
+    est += a_base
+
+    if total <= EXACT_CAP:
+        exact = True
+        acc = [(a_base, b_base)]
+        for n, m, wy, wg in stratum_data:
+            combos = []
+            for comb in itertools.combinations(range(n), m):
+                sy = sg = 0.0
+                for j in comb:
+                    sy += wy[j]
+                    sg += wg[j]
+                combos.append((sy, sg))
+            acc = [(a + sy, b + sg) for a, b in acc for sy, sg in combos]
+        pairs = acc
+    else:
+        exact = False
+        rng = random.Random(0)
+        pairs = [(est, 1.0)]
+        for _ in range(SAMPLE_DRAWS):
+            sy, sg = a_base, b_base
+            for n, m, wy, wg in stratum_data:
+                for j in rng.sample(range(n), m):
+                    sy += wy[j]
+                    sg += wg[j]
+            pairs.append((sy, sg))
+
+    n_rel = len(pairs)
+
+    def p_at(d: float) -> float:
+        thresh = abs(est - d) - 1e-12
+        hits = 0
+        for a, b in pairs:
+            if abs(a - d * b) >= thresh:
+                hits += 1
+        return hits / n_rel
+
+    p0 = p_at(0.0)
+    ci = None
+    if p_at(est) > alpha:
+        lo = hi = est
+        for k in range(1, 151):
+            d = est + 0.02 * k
+            if p_at(d) > alpha:
+                hi = d
+            else:
+                break
+        for k in range(1, 151):
+            d = est - 0.02 * k
+            if p_at(d) > alpha:
+                lo = d
+            else:
+                break
+        ci = [_r4(math.exp(lo)), _r4(math.exp(hi))]
+    return {
+        "est": _r4(est),
+        "ratio": _r4(math.exp(est)),
+        "ci": ci,
+        "p": _r4(p0),
+        "relabellings": n_rel,
+        "exact": exact,
+        "n_on": n_on,
+        "n_off": n_off,
+        "dropped": dropped,
+    }
+
+
+def ab_block(us, strata_of=None) -> dict:
+    """The seed x code-map 2x2 over first settled attempts: the four cells (and unknown), and each factor's
+    stratified main effect across METRICS when each side has at least MIN_SIDE units in two-sided strata."""
+    strata_of = strata_of or (lambda r: r.get("difficulty", "unlabelled"))
     cells = {}
     for key in CELLS + ("unknown",):
-        mine = [r for r in rs if key == ("unknown" if "unknown" in r["arms"].values()
+        mine = [r for r in us if key == ("unknown" if "unknown" in r["arms"].values()
                                          else f"seed_{r['arms']['seed']}/map_{r['arms']['map']}")]
         landed = sum(r["outcome"] == "landed" for r in mine)
         back = sum(r["outcome"] == "sent_back" for r in mine)
@@ -212,21 +429,19 @@ def ab_block(rs, p_values=False) -> dict:
                       "elapsed_ms": spread(r["elapsed_ms"] for r in mine if r["elapsed_ms"] is not None),
                       "landed": landed, "sent_back": back, "rework_rate": rate(back, landed + back)}
     effects = {}
-    for a in ARMS:
-        on = [r for r in rs if r["arms"][a] == "on"]
-        off = [r for r in rs if r["arms"][a] == "off"]
-        e = {"on": side(on), "off": side(off), "delta": None}
-        if len(on) >= MIN_SIDE and len(off) >= MIN_SIDE:
-            e["delta"] = {k: None if e["on"][k] is None or e["off"][k] is None else e["on"][k] - e["off"][k]
-                          for k in ("first_edit_ms", "elapsed_ms", "before_edit_read")}
-            if p_values:
-                e["p_first_edit"] = permutation_p([r["first_edit_ms"] for r in on if r["first_edit_ms"] is not None],
-                                                  [r["first_edit_ms"] for r in off if r["first_edit_ms"] is not None])
-        else:
-            e["why"] = "n too small"
-            if p_values:
-                e["p_first_edit"] = None
-        effects[a] = e
+    for f in ARMS:
+        effects[f] = {}
+        for m in METRICS:
+            pts = [(v, r["arms"][f] == "on", strata_of(r)) for r in us
+                   if r["arms"][f] in ("on", "off") and (v := value(r, m)) is not None]
+            ys = [p[0] for p in pts]
+            ons = [p[1] for p in pts]
+            ss = [p[2] for p in pts]
+            _, _, n_on, n_off = _strata_split(ons, ss)
+            if n_on >= MIN_SIDE and n_off >= MIN_SIDE:
+                effects[f][m] = effect(ys, ons, ss)
+            else:
+                effects[f][m] = {"why": "n too small", "n_on": n_on, "n_off": n_off}
     return {"cells": cells, "effects": effects}
 
 
@@ -528,20 +743,23 @@ def agent_lines(a) -> list:
     def per_version(by):
         return [(f"{prog} {v}", p) for prog, vs in by.items() for v, p in vs.items() if v != "versions"]
 
-    def effect(name, e, p=None):
-        if e["delta"] is None:
-            return f"    {name}: {e['why']} (on n={e['on']['n']}, off n={e['off']['n']})"
-        d, o, f = e["delta"], e["on"], e["off"]
-        return (f"    {name}: first edit median on {sec(o['first_edit_ms'])}s vs off {sec(f['first_edit_ms'])}s "
-                f"(delta {sec(d['first_edit_ms'])}s{'' if p is None else f', exploratory p={p}'}), elapsed on "
-                f"{sec(o['elapsed_ms'])}s vs off {sec(f['elapsed_ms'])}s (delta {sec(d['elapsed_ms'])}s), reads "
-                f"before edit on {num(o['before_edit_read'])} vs off {num(f['before_edit_read'])} "
-                f"(delta {num(d['before_edit_read'])}) (on n={o['n']}, off n={f['n']})")
+    def effect_line(factor, metric, e):
+        if "why" in e:
+            return f"    {factor} {metric}: {e['why']} (on n={e['n_on']}, off n={e['n_off']})"
+        ci = f"{e['ci'][0]:.2f}-{e['ci'][1]:.2f}" if e.get("ci") else "n/a"
+        dropped = (", dropped strata: " + ", ".join(
+            "/".join(map(str, d)) if isinstance(d, (list, tuple)) else str(d) for d in e["dropped"]
+        )) if e.get("dropped") else ""
+        return (f"    {factor} {metric}: ratio {e['ratio']:.2f} (90% CI {ci}), p={e['p']:.3f} "
+                f"(model-based: the arms follow task-number bits), on n={e['n_on']} / off n={e['n_off']}{dropped}")
 
-    def block(name, b, pooled=False):
-        out = [f"  {name} A/B cells (ended do runs): " + ", ".join(f"{k} {c['n']}" for k, c in b["cells"].items())]
-        return out + [effect(f, b["effects"][f], b["effects"][f].get("p_first_edit") if pooled else None)
-                      for f in ARMS]
+    def block(name, b):
+        tag = "" if b.get("prereg", True) else " (not pre-registered)"
+        out = [f"  {name}{tag} A/B cells (first settled attempts): "
+               + ", ".join(f"{k} {c['n']}" for k, c in b["cells"].items())]
+        excl = b.get("excluded") or {}
+        out.append("    excluded: " + ", ".join(f"{k} {excl.get(k, 0)}" for k in EXCLUDE_REASONS))
+        return out + [effect_line(f, m, b["effects"][f][m]) for f in ARMS for m in METRICS]
 
     lines = ["Agents (per run, measured on the node):"]
     if not a["runs"]:
@@ -550,11 +768,14 @@ def agent_lines(a) -> list:
     if a["by_program_other_kinds"]:
         lines.append("  Other kinds of task (research, review, ...):")
         lines += ["  " + line(name, p) for name, p in per_version(a["by_program_other_kinds"])]
+    if a.get("ab") or a.get("ab_pooled"):
+        lines.append(f"  A/B pre-registered: PREREG {PREREG_DIGEST} (landed in {prereg_commit()}); "
+                     f"primary: {PREREG['primary']}")
     for prog, vs in a.get("ab", {}).items():
         for v, b in vs.items():
             lines += block(f"{prog} {v}", b)
     for v, b in a.get("ab_pooled", {}).items():
-        lines += block(f"all programs {v} ({b['label']})", b, pooled=True)
+        lines += block(f"all programs {v} ({b['label']})", b)
     if a["runs"]:
         lines.append("  task | program | first edit s | elapsed s | calls | R/S/E/X/O/U/M | outcome")
     for r in a["runs"][-20:][::-1]:
