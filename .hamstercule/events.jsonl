@@ -611,3 +611,4 @@
 {"t": 1796139287, "event": "steered", "task": "T031", "node": "codex-laptop-7104f128", "target": "T029", "action": "split"}
 {"t": 1796139287, "event": "task_open", "task": "T032.do", "cap": "research"}
 {"t": 1796139287, "event": "leased", "task": "T032.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796139309, "event": "agent_activity", "task": "T020.do", "node": "agy-laptop-d7271a4f", "calls": 2, "recent": ["read_file", "run_command: /home/thinkies/NewGit/hamstercule-agents/agy/bin/ham compute run -- python3 -c ' impor…"]}
