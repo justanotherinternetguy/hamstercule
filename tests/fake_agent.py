@@ -151,7 +151,12 @@ def act(sidecar, scenario=None):
             for path in plan.get("remove", []):
                 (root / path).unlink()
         Path(out["report"]).parent.mkdir(parents=True, exist_ok=True)
-        Path(out["report"]).write_text(f"# {tid}\n\n## What changed\n\n{FILLER}\n\n## How it was checked\n\nscripted\n")
+        stage = (ctx.get("loop") or {}).get("stage")
+        heads = {"research": ("Short answer", "Prior art", "Approaches compared", "Recommendation", "Sources"),
+                 "test": ("Results", "Verdict", "What to change")}.get(stage, ("What changed", "How it was checked"))
+        Path(out["report"]).write_text(f"# {tid}\n\n" + "\n\n".join(
+            f"## {h}\n\n" + ("works" if h == "Verdict" else FILLER if i == 0 else "scripted")
+            for i, h in enumerate(heads)) + "\n")
         if plan.get("lessons") is not None:                     # what this worker leaves for later ones
             jdump(Path(out["report"]).with_name("lessons.json"), plan["lessons"])
         for name, text in plan.get("files", {}).items():       # what the report relies on, handed in with it
@@ -177,6 +182,26 @@ def act(sidecar, scenario=None):
                       {"title": "Add mul(a, b)", "kind": "do", "after": [0], "source": 1,
                        "body": "calc.mul(a, b) returns a * b; tests/test_calc.py covers it; README mentions it."}],
             "notes": "scripted"})
+
+    elif role == "brainstormer":        # an R&D loop's stages, scripted: one track that adds mul(), then stop
+        jdump(out["brainstorm"], sc.get("brainstorm") or {
+            "overview": "One track: the multiplication the README asks for.", "notes": "scripted",
+            "tracks": [{"key": "mul", "title": "mul(a, b)", "question": "How should calc multiply?",
+                        "why": "the README asks for it", "builds_on": [], "search_hints": [], "scope": ["calc.py"]}]})
+
+    elif role == "architect":
+        jdump(out["blueprint"], sc.get("blueprint") or {
+            "approach": "Add mul(a, b) beside add().",
+            "tasks": [{"title": "Add mul(a, b)", "kind": "do", "scope": ["calc.py"],
+                       "body": "calc.mul(a, b) returns a * b, beside add() in calc.py."}],
+            "test": {"what": "mul()", "how": "call it", "success": "mul(2, 3) == 6"}, "checks": []})
+
+    elif role == "analyst":
+        prompt = Path(sidecar).with_suffix(".md").read_text()
+        jdump(out["feedback"], sc.get("feedback") or {
+            "summary": "The track worked.", "lessons": [], "next": [], "continue": False, "why": "scripted: one loop",
+            "tracks": {k: {"verdict": "works", "evidence": "it landed", "keep": "all", "drop": "nothing"}
+                       for k in dict.fromkeys(re.findall(r"### Track `([^`]+)`", prompt))}})
 
     elif role == "orchestrator":
         jdump(out["decision"], sc.get("orchestrator") or {

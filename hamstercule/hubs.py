@@ -67,13 +67,13 @@ def runs(root=ROOT) -> list:
             live = {r.get("member") for r in keys.values() if not r.get("expires") or r["expires"] >= now}
         except (OSError, ValueError, AttributeError, TypeError):
             live = set(team.get("members", {}))
-        plan = board.get("plan") or {}
+        loop = board.get("loop") or {}
         try:
             cluster = json.loads((d / WS / "local" / "compute.json").read_text()).get("executors", {})
         except (OSError, ValueError, AttributeError):
             cluster = {}
         out.append({"name": d.name, "dir": str(d), "url": team.get("url"), "port": port,
-                    "plan": plan.get("phase") or "", "executors": sum(1 for x in cluster.values() if isinstance(x, dict)
+                    "loop": f"{loop.get('n', 1)}: {loop.get('phase', 'brainstorm')}" if loop else "", "executors": sum(1 for x in cluster.values() if isinstance(x, dict)
                                                                        and now - (x.get("t") or 0) <= 60),
                     "status": st.get("status"), "members": len(live & set(team.get("members", {}))),
                     "open": count("open"), "working": count("checking", "review", "integrating"),
@@ -277,9 +277,9 @@ def index_html(items, host=None) -> str:
         rows.append(f"<tr><td>{name}</td>"
                     f"<td>{html.escape(str(r['status'] or ''))}</td><td>{r['members']}</td>"
                     f"<td>{r['open']} open, {r['working']} in progress, {r['done']} done</td>"
-                    f"<td>{html.escape(r.get('plan') or '')}</td><td>{r.get('executors') or ''}</td>"
+                    f"<td>{html.escape(r.get('loop') or '')}</td><td>{r.get('executors') or ''}</td>"
                     f"<td>{html.escape(r.get('upstream') or '')} {pr}</td></tr>")
-    body = ("<table><tr><th>Run</th><th>Rounds</th><th>Agents</th><th>Board</th><th>Plan</th>"
+    body = ("<table><tr><th>Run</th><th>Rounds</th><th>Agents</th><th>Board</th><th>R&amp;D loop</th>"
             "<th>Executors online</th><th>GitHub</th></tr>"
             + "".join(rows) + "</table>") if rows else "<p>No runs here yet: <code>ham hub new &lt;repo&gt;</code>.</p>"
     from .httpd import THEME_CSS, THEME_SCRIPT, THEME_TOGGLE

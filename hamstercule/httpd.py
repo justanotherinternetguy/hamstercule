@@ -146,7 +146,7 @@ def status_json(hub) -> dict:
                         for e in library.entries(ws) if e["status"] == "open"][-20:],
             "attempts": [{k: e.get(k) for k in ("round", "slot", "direction", "status", "gate_score", "node", "champion")}
                          for e in ws.record()[-30:]],
-            "plan": plan_progress(ws),
+            "loop": loop_line(ws),
             "cluster": hub.compute.panel() if compute.inventory_path(ws) else [],
             "code": selfupdate.status(hub),
             **agents_now(hub, team, seen, now)}
@@ -223,9 +223,10 @@ def agents_now(hub, team, seen, now) -> dict:
     return {"agents": agents, "feed": feed}
 
 
-def plan_progress(ws) -> dict:
-    from . import plan as planmod
-    return planmod.progress(planmod.read_json(ws), board.load(ws))
+def loop_line(ws) -> str:
+    """The run's R&D loop in one line, or "" when it has none."""
+    from . import loop
+    return loop.line(board.load(ws))
 
 
 def status_html(hub) -> str:
@@ -268,10 +269,7 @@ def status_html(hub) -> str:
         "<h2>What happened</h2><table class=feed>",
         "".join(f"<tr><td>{esc(f['time'])} ({esc(f['minutes'])} min ago)</td><td>{esc(f['text'])}</td></tr>"
                 for f in s["feed"][:25]), "</table>",
-        *([f"<h2>Plan: {esc(s['plan']['phase'])}</h2><table>", head(["milestone", "title", "tasks done"]),
-           rows([{**m, "of": f"{m['done']} of {m['tasks']}"} for m in s["plan"]["milestones"]], ["id", "title", "of"]),
-           "</table>", f"<p>Done criteria met: {s['plan'].get('criteria_met', 0)} of {s['plan'].get('criteria', 0)}</p>"]
-          if s["plan"]["phase"] else []),
+        *([f"<p>{esc(s['loop'])}</p>"] if s["loop"] else []),
         *(["<h2>Compute cluster</h2><table>", head(["executor", "host", "online", "GPUs", "load", "free RAM (GB)",
                                                    "jobs", "code"]),
            rows(s["cluster"], ["executor", "host", "online", "gpus", "load", "free_ram_gb", "jobs", "code"]), "</table>"]

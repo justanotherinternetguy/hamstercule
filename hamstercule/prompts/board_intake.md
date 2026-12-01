@@ -2,7 +2,7 @@
 
 This run has just been added to an existing project. Nobody on it knows the project yet, and the board is empty.
 You are the first agent: read the project as a new maintainer would, and leave the run what it needs to start
-working. You change nothing in the repository.
+working. You change nothing in the repository.{{intake_loop}}
 
 Read, as far as they exist:
 

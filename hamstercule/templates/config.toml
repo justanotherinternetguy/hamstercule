@@ -109,7 +109,7 @@ verifier_minutes = 20
 #                              # background; requests themselves never wait for git
 # poll_seconds = 30            # how often `ham hub serve` lets the clock act (leases running out)
 # setup_cmd = ""               # run in each member's clone when they join and whenever it changes (install the
-                               # project's libraries, fetch data, build); plan.md's `- setup:` line sets it
+                               # project's libraries, fetch data, build)
 # max_leases = 4               # tasks all of one owner's nodes may hold at once
 # spread_seconds = 15          # a round's parallel tasks (two drafts, two briefings) go to different owners when
 #                              # another owner's node is around: the second waits this long for one. 0: first come
@@ -132,8 +132,7 @@ verifier_minutes = 20
 # The task board of a shared run (`ham task add`). A task never carries a command: it names one of these checks,
 # which the hub runs on the task's change merged onto the integration branch ham/main. A change lands as soon as it
 # merges and its check passes (one that names no check: as soon as it merges); no agent reviews it, so the checks
-# are what protect ham/main. A written answer is kept as handed in. A plan.md run works its first milestone alone,
-# then puts every other milestone's tasks on the board at once, with one plan.md update at the end.
+# are what protect ham/main. A written answer is kept as handed in.
 # do_minutes = 45              # guidance for one task, and what its lease is sized from
 # research_minutes = 30
 # retries = 2                  # re-issues of a task whose output files are missing or malformed

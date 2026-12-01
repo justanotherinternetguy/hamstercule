@@ -986,8 +986,14 @@ class OneMachine(unittest.TestCase):
         ws = Workspace(root)
         st = board.load(ws)
         done = {board.descriptor(ws, i)["title"]: x["state"] for i, x in st["items"].items()}
-        self.assertEqual(done, {"Read the project and put its first work on the board": "completed",
-                                "Test add() on negative numbers": "completed", "Add mul(a, b)": "completed"})
+        # The intake reads the project and hands in its overview; its tasks are left out, and R&D loop 1 decides
+        # the first work, from a brainstorm whose text carries that overview.
+        for title in ("Read the project and write its overview", "Loop 1 brainstorm", "Loop 1 mul: research",
+                      "Loop 1 mul: blueprint", "Add mul(a, b)", "Loop 1 mul: test", "Loop 1 feedback"):
+            self.assertEqual(done.get(title), "completed", (title, done))
+        self.assertNotIn("Test add() on negative numbers", done)
+        self.assertEqual((st["loop"]["n"], st["loop"]["phase"]), (1, "done"))
+        self.assertIn("Project overview, from intake", board.descriptor(ws, st["loop"]["brainstorm"])["body"])
         self.assertEqual(library.get(ws, "K001")["title"], "Project overview")
         self.assertEqual(sh(root, "status", "--porcelain"), "")             # nothing of the run in the project's own tree
 

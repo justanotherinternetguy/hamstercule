@@ -57,8 +57,8 @@ WORK_ROLES = "plan,prove,verify,review,build,research"      # what an invitation
 EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 
 
-EVERYONE = {"ledger_added", "champion", "halted", "done", "round_closed", "shared", "unclaimed", "plan_ready",
-            "milestone_done", "plan_completed", "plan_failed", "check_registered", "setup_registered"}
+EVERYONE = {"ledger_added", "champion", "halted", "done", "round_closed", "shared", "unclaimed", "loop_done",
+            "check_registered", "setup_registered"}
 ABOUT_A_TASK = {"task_approved", "task_asked", "task_answered", "task_canceled", "task_reopened", "task_reviewed",
                 "task_completed", "task_sent_back", "task_rereview", "task_failed", "submitted", "task_nearby",
                 "task_clash", "task_overlap", "task_outside_scope", "task_flagged", "task_superseded",
@@ -235,12 +235,7 @@ def log_line(e) -> str | None:
         "ledger_added": f"ledger {e.get('id')} ({e.get('what')}, {e.get('how')})",
         "round_closed": f"round {e.get('round')} closed, " + ("improved" if e.get("improved") else f"no improvement ({e.get('stall')} in a row)"),
         "halted": f"HALTED: {e.get('reason')}", "done": f"rounds finished: {e.get('reason')}",
-        "plan_ready": f"plan.md is on the integration branch ({e.get('milestones')} milestones): the board starts on "
-                      "the first",
-        "milestone_done": f"milestone {e.get('milestone')} ({e.get('title')}) is over: {e.get('landed')} of "
-                          f"{e.get('tasks')} tasks landed; plan.md is being brought up to date",
-        "plan_completed": "every milestone of plan.md is over, and the final audit is in: the plan is done",
-        "plan_failed": f"no plan.md the run can work from after {e.get('tries')} tries: a person should look",
+        "loop_done": f"the R&D loops are over after loop {e.get('n')}: {e.get('reason')}",
         "check_registered": f"the check `{e.get('check')}` passed on the hub and now runs on every change",
         "setup_registered": f"members' machines now set themselves up with `{e.get('cmd')}`",
         "task_split": f"the orchestrator split {e.get('task')} into {', '.join(e.get('into') or [])}",
@@ -1424,21 +1419,7 @@ class Hub:
         if not errors:
             blobs = dict(take)
             errors = self.vet(task, lambda path: content.get(blobs[path]) if path in blobs else None)
-        if not errors and task.ctx.get("plan") in board.PLAN_ROLES:
-            errors = self.plan_errors(base, sha)
         return errors, take, content
-
-    def plan_errors(self, base, sha) -> list:
-        """A task that writes plan.md hands in a plan.md the run can work from, and no other change."""
-        from . import plan as planmod
-        other = [f for f in git(self.root, "diff", "--name-only", base, sha).splitlines()
-                 if f != "plan.md" and not f.startswith(WS + "/")]
-        if other:
-            return [f"this task changes plan.md and nothing else of the project: {', '.join(other[:8])}"]
-        code, text, _ = git_rc(self.root, "show", f"{sha}:plan.md")
-        if code:
-            return ["plan.md is not in the change"]
-        return [f"plan.md: {e}" for e in planmod.validate(text, list(self.ws.cfg["board"]["checks"]))]
 
     @staticmethod
     def inspection_key(task, rec, sha) -> str:
@@ -2014,11 +1995,10 @@ class Hub:
         return {**got, "seconds": round(time.time() - t0, 1)}
 
     def plan_checks(self) -> bool:
-        """Try checks proposed by plan.md or a loop blueprint once their first work has landed, on ham/main,
-        and register those that pass in [board.checks].
-        One that fails is left out, and said."""
+        """Try the checks an R&D loop's blueprint proposed (`checks[]`), once the track's first build has landed,
+        on ham/main, and register those that pass in [board.checks]. One that fails is left out, and said."""
         st = board.load(self.ws)
-        source = "loop" if (st.get("loop") or {}).get("pending_checks") else "plan"
+        source = "loop"
         want = (st.get(source) or {}).get("pending_checks")
         if not want:
             return False

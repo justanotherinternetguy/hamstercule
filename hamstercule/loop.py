@@ -8,6 +8,65 @@ from pathlib import Path
 from . import board, library, messages
 
 ROLES = {"brainstorm": "brainstormer", "blueprint": "architect", "feedback": "analyst"}
+PHASES = ("intake", "brainstorm", "tracks", "feedback", "done")
+
+
+def limit(ws, st, name) -> int:
+    """One of [loop]'s numbers (tracks, max_loops, max_build) for this run: `ham loop start --tracks K
+    --max-loops N` keeps its own in the loop's state (`limits`), over the config's."""
+    got = ((st.get("loop") or {}).get("limits") or {}).get(name)
+    return int(got) if got else int(ws.cfg["loop"][name])
+
+
+def live(st) -> bool:
+    """Is an R&D loop posting its stages: started, not done, not stopped?"""
+    p = st.get("loop")
+    return p is not None and p.get("phase") != "done" and not p.get("stopped")
+
+
+def start(st, tracks=None, max_loops=None) -> dict:
+    """Begin an R&D loop on this board: a stopped one goes on from where it was; otherwise a new loop at
+    brainstorm, numbered after any the run had. `tracks` and `max_loops` override [loop] for this run."""
+    p = st.get("loop")
+    limits = {k: v for k, v in (("tracks", tracks), ("max_loops", max_loops)) if v}
+    if p and p.get("phase") != "done":
+        p.pop("stopped", None)
+    else:
+        history = (p or {}).get("history", [])
+        p = st["loop"] = {"n": (p or {}).get("n", 0) + 1 if p else 1, "phase": "brainstorm", "history": history,
+                          **({"limits": p["limits"]} if p and p.get("limits") else {})}
+    if limits:
+        p["limits"] = {**p.get("limits", {}), **limits}
+    return p
+
+
+def stop(st) -> bool:
+    """Post no new stage of the loop; what is live finishes. False when there is no loop running."""
+    if not live(st):
+        return False
+    st["loop"]["stopped"] = True
+    return True
+
+
+def feedback_path(ws, st) -> str | None:
+    """The latest loop's feedback.md, relative to the repository, or None before any feedback is in."""
+    for h in reversed((st.get("loop") or {}).get("history", [])):
+        f = ws.p("loops", f"L{h['n']:03}", "feedback.md")
+        if f.exists():
+            return ws.rel(f)
+    return None
+
+
+def line(st) -> str:
+    """The loop in one line, for `ham status`, the board's text and the status page."""
+    p = st.get("loop")
+    if not p:
+        return ""
+    phase = "stopped (live tasks finish; `ham loop start` goes on)" if p.get("stopped") and p.get("phase") != "done" \
+        else p.get("phase", "brainstorm")
+    tracks = p.get("tracks") or {}
+    stages = ", ".join(f"{k} {tr.get('stage')}" for k, tr in tracks.items()) if p.get("phase") == "tracks" else ""
+    return f"R&D loop {p.get('n', 1)}: {phase}" + (f" ({stages})" if stages else "")
 
 
 def read_output(ws, item_id, name):
@@ -40,7 +99,7 @@ def check_brainstorm(ws, st, t):
         return errs
     errs += required_text(data, ("overview",))
     tracks = data.get("tracks")
-    cap = ws.cfg["loop"]["tracks"]
+    cap = limit(ws, st, "tracks")
     if not isinstance(tracks, list) or not 1 <= len(tracks) <= cap:
         return errs + [f"tracks: between 1 and {cap} tracks required"]
     keys, scopes = set(), []
@@ -77,8 +136,8 @@ def check_blueprint(ws, st, t):
     tasks = data.get("tasks")
     if not isinstance(tasks, list):
         return errs + ["tasks: a list required"]
-    if len(tasks) > ws.cfg["loop"]["max_build"]:
-        errs.append(f"tasks: at most {ws.cfg['loop']['max_build']} tasks")
+    if len(tasks) > limit(ws, st, "max_build"):
+        errs.append(f"tasks: at most {limit(ws, st, 'max_build')} tasks")
     for i, x in enumerate(tasks):
         w = f"tasks[{i}]."
         if not isinstance(x, dict):
@@ -293,14 +352,14 @@ def loop_body(ws, st, stage, track=None):
 def loops(ws, st, now):
     """Post only missing stages; tracks advance independently, and settled builds never block testing."""
     p = st.get("loop")
-    if p is None or p.get("phase") == "done":
+    if p is None or not live(st):
         return
     for key, value in {"n": 1, "phase": "brainstorm", "tracks": {}, "brainstorm": None,
                        "feedback": None, "history": []}.items():
         p.setdefault(key, value)
     if p["phase"] == "intake":
         intake = [x for i, x in st["items"].items() if (board.descriptor(ws, i) or {}).get("kind") == "intake"]
-        if not intake or any(x["state"] not in board.SETTLED for x in intake):
+        if any(x["state"] not in board.SETTLED for x in intake) or not intake and board.intake_due(ws, st):
             return
         p["phase"] = "brainstorm"
 
@@ -397,7 +456,7 @@ def loops(ws, st, now):
         p["history"].append({"n": p["n"], "feedback": p["feedback"],
                              "feedback_entry": st["items"][p["feedback"]].get("finding"),
                              "continue": fb.get("continue", False)})
-        if fb.get("continue") and p["n"] < ws.cfg["loop"]["max_loops"]:
+        if fb.get("continue") and p["n"] < limit(ws, st, "max_loops"):
             p.update(n=p["n"] + 1, phase="brainstorm", tracks={}, brainstorm=None, feedback=None)
         else:
             finish("max_loops" if fb.get("continue") else "feedback stopped")

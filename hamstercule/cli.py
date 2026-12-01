@@ -210,16 +210,15 @@ def cmd_executor(args):
 
 
 def cmd_launch(args):
-    """Start a run from a goal, plan.md first: an empty folder becomes a repository with a first commit; a
-    project with no plan.md gets an architect task that writes one before any code; one with plan.md starts on its
-    first milestone. Then as `ham adopt`."""
+    """Start a run from a goal, in R&D loops: an empty folder becomes a repository with a first commit, the goal
+    goes into problem.md, and loop 1 starts at its brainstorm (no intake). Then as `ham adopt`."""
     from . import adopt
     root = Path(args.path or args.C or ".").expanduser().resolve()
     root.mkdir(parents=True, exist_ok=True)
-    if not (root / "plan.md").exists() and not (args.prompt or "").strip():
-        raise HamError('ham launch needs --prompt "<the goal, in two to four sentences>" where there is no plan.md')
+    if not (args.prompt or "").strip():
+        raise HamError('ham launch needs --prompt "<the goal, in two to four sentences>"')
     adopt.first_commit(root, args.prompt or "", args.name, out=lambda line: print(line, flush=True))
-    args.C, args.plan_first = str(root), True
+    args.C, args.loop_first = str(root), True
     return cmd_adopt(args)
 
 
@@ -230,8 +229,8 @@ def cmd_adopt(args):
     root = Path(args.C or ".").resolve()
     say = lambda line: print(line, flush=True)
     found = adopt.adopt(root, args.name, args.check, args.link, out=say)
-    if getattr(args, "plan_first", False):
-        adopt.plan_first(root, getattr(args, "prompt", "") or "", out=say)
+    if getattr(args, "loop_first", False):
+        adopt.loop_first(root, getattr(args, "prompt", "") or "", out=say)
     say(f"\n{found['name']}: {', '.join(found['stack']) or 'stack not recognised'}, {found['files']} tracked files")
     for k, v in found["kept"].items():
         say(f"  check `{k}`: {v}   ({found['why'].get(k, 'given by hand')})")
@@ -245,9 +244,10 @@ def cmd_adopt(args):
     if found["dirty"]:
         say("  NOTE: you have uncommitted changes. Agents start from your last commit and do not see them.")
     say(f"  set up in {root / '.hamstercule'} (kept out of your commits); the project's own branches are never touched.\n"
-        + ("  The run works from plan.md: see above for its first task." if getattr(args, "plan_first", False) else
-           "  The first task is an agent reading the project and putting its overview, known problems and first "
-           "tasks on the board."))
+        + ("  The run works in R&D loops: brainstorm, research, plan, build, test, feedback; `ham loop status` "
+           "shows where it is." if getattr(args, "loop_first", False) else
+           "  The first task is an agent reading the project and putting its overview and known problems in the "
+           "library; then R&D loop 1 starts from that overview (`ham loop status`)."))
     if args.no_start:
         say("\nStart it with `ham up` (one machine), or share it with other people: `ham hub init`, "
             "`ham hub password --url <address>`, `ham hub serve`.")
@@ -255,6 +255,54 @@ def cmd_adopt(args):
     say("")
     args.C, args._ws = str(root), None
     return cmd_up(args)
+
+
+def cmd_loop(args):
+    """`ham loop status|start|stop`: the run's R&D loop. start begins one on any run (or lets a stopped one go
+    on), with --tracks and --max-loops kept for this run over [loop]; stop posts no new stage and lets what is
+    live finish."""
+    from . import loop
+    try:
+        where, x, ws = _board_view(args)
+    except HamError:                    # a run on its own, not served yet (`ham adopt --no-start`)
+        where, x, ws = "local", None, _ws(args)
+    if any(v is not None and v < 1 for v in (args.tracks, args.max_loops)):
+        raise HamError("--tracks and --max-loops are 1 or more")
+    if args.action != "status":
+        if where == "node":
+            _hub_only(where, f"`ham loop {args.action}`")
+        with ws.lock():
+            st = board.load(ws)
+            if args.action == "start":
+                p = loop.start(st, args.tracks, args.max_loops)
+                said = f"R&D loop {p['n']}: {p['phase']}"
+            elif loop.stop(st):
+                said = (f"R&D loop {st['loop']['n']} stopped: no new stage is posted, and the tasks it has live "
+                        "finish. `ham loop start` goes on from here.")
+            else:
+                raise HamError("no R&D loop is running on this run (`ham loop start` begins one)")
+            board.save(ws, st)
+        if x is not None:
+            x.handle([])
+        print(said)
+        return 0
+    st = board.load(ws)
+    p = st.get("loop")
+    if not p:
+        print("no R&D loop on this run: `ham loop start [--tracks K] [--max-loops N]` begins one")
+        return 0
+    print(loop.line(st))
+    print(f"  tracks at most {loop.limit(ws, st, 'tracks')}, loops at most {loop.limit(ws, st, 'max_loops')}, "
+          f"builds per track at most {loop.limit(ws, st, 'max_build')}")
+    for key, tr in (p.get("tracks") or {}).items():
+        idea = tr.get("idea") or {}
+        print(f"  track {key}: {idea.get('title', '')}; stage {tr.get('stage')}"
+              + (f"; verdict: {' '.join(str(tr['verdict']).split())[:200]}" if tr.get("verdict") else ""))
+    for h in p.get("history", []):
+        print(f"  loop {h['n']}: feedback {h.get('feedback_entry') or h.get('feedback')}, "
+              + ("continue" if h.get("continue") else "stop"))
+    print(f"  feedback: {loop.feedback_path(ws, st) or 'none yet'}")
+    return 0
 
 
 def cmd_doctor(args):
@@ -469,6 +517,7 @@ def cmd_up(args):
     node.ready()
     print(f"agents: {h.name}", flush=True)
     stop = threading.Event()
+    from . import loop as loopmod
 
     def watch():
         """Nothing left to do means the rounds are over and nothing on the board moves. With --until-done that
@@ -478,8 +527,10 @@ def cmd_up(args):
         quiet = False
         while not stop.wait(2):
             with ws.lock():
-                st, items = ws.state(), board.load(ws)["items"]
-            busy = any(x["state"] in ("open", "checking", "review", "integrating") for x in items.values())
+                st, bst = ws.state(), board.load(ws)
+            # An R&D loop that is not over posts its next stage on the hub's next step: not idle in between.
+            busy = loopmod.live(bst) or any(x["state"] in ("open", "checking", "review", "integrating")
+                                            for x in bst["items"].values())
             idle = st["status"] != "running" and not busy and not st["tasks"]
             if idle and args.until_done:
                 if quiet:
@@ -2078,18 +2129,22 @@ def main(argv=None) -> int:
     p.add_argument("--until-done", action="store_true", help="stop once the first work is done (default: keep serving)")
     p.add_argument("--port", type=int, default=0)
     harness_flags(p)
-    p = add("launch", cmd_launch, "start a run from a goal, plan.md first: an architect agent writes the plan, then "
-                                  "the board builds it milestone by milestone")
+    p = add("launch", cmd_launch, "start a run from a goal, in R&D loops: brainstorm, research, plan, build, test "
+                                  "and feedback, repeated until the feedback says stop")
     p.add_argument("path", nargs="?", help="the project's folder (default: here); an empty one is made a repository")
-    p.add_argument("--prompt", help="the goal, in two to four sentences (needed where there is no plan.md yet)")
+    p.add_argument("--prompt", help="the goal, in two to four sentences")
     p.add_argument("--name", help="the run's name (default: the folder's)")
     p.add_argument("--check", action="append", metavar="NAME=COMMAND", help="a check to add to those found")
     p.add_argument("--link", action="append", metavar="PATH", help="an untracked path every task needs (data, a build)")
     p.add_argument("--no-start", action="store_true", help="set up only; start later with `ham up`")
     p.add_argument("--agents", type=int, default=2, help="tasks worked on at once")
-    p.add_argument("--until-done", action="store_true", help="stop once the plan is done (default: keep serving)")
+    p.add_argument("--until-done", action="store_true", help="stop once the loops are done (default: keep serving)")
     p.add_argument("--port", type=int, default=0)
     harness_flags(p)
+    p = add("loop", cmd_loop, "the run's R&D loop: status | start [--tracks K] [--max-loops N] | stop")
+    p.add_argument("action", nargs="?", default="status", choices=("status", "start", "stop"))
+    p.add_argument("--tracks", type=int, help="start: tracks per loop, for this run (default: [loop] tracks)")
+    p.add_argument("--max-loops", type=int, help="start: loops at most, for this run (default: [loop] max_loops)")
     p = add("compute", cmd_compute, "the hub's compute cluster: run -- COMMAND (from any joined folder) | status | "
                                     "cancel JOB")
     p.add_argument("action", choices=("run", "status", "cancel"))

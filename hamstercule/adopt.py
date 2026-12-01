@@ -4,9 +4,9 @@
 test, lint and typecheck commands, the dependency directories tasks need), tries each command the way the hub
 will run it, and keeps only those that pass on the project as it is: a check that already fails would send every
 task back. It writes the run's setup from that, freezes it, and turns on the intake: the hub's first task is an
-agent reading the project as a new maintainer would and putting its overview, its known problems and its first
-tasks on the board. What needs judgement is that agent's; what decides what lands (the checks) is fixed here,
-where the person adopting the project can see it."""
+agent reading the project as a new maintainer would and putting its overview and its known problems in the
+library. R&D loop 1's brainstorm then starts from that overview. What needs judgement is that agent's; what
+decides what lands (the checks) is fixed here, where the person adopting the project can see it."""
 from __future__ import annotations
 
 import json
@@ -177,10 +177,10 @@ def first_commit(root, prompt, name=None, out=print):
     out("made the first commit")
 
 
-def plan_first(root, prompt, out=print):
-    """Turn an adopted run into one that works from plan.md: no intake (the plan says what comes first), the goal
-    in problem.md, and the board in its planning phase until a plan.md that validates is on ham/main."""
-    from . import board, plan as planmod
+def loop_first(root, prompt, out=print):
+    """Turn an adopted run into one that starts from a goal: no intake (there is nothing to read yet, or the goal
+    says what comes first), the goal in problem.md, and the board at R&D loop 1's brainstorm."""
+    from . import board
     from .ws import Workspace
     ws = Workspace(root)
     cfg = ws.p("config.toml").read_text().replace("[board]\nintake = true\n", "[board]\n", 1)
@@ -193,17 +193,10 @@ def plan_first(root, prompt, out=print):
     Workspace(root).freeze()
     with ws.lock():
         st = board.load(ws)
-        st["plan"] = {"phase": "planning"}
+        st["loop"] = {"n": 1, "phase": "brainstorm"}
         board.save(ws, st)
-    existing = root / "plan.md"
-    if not existing.exists():
-        out("no plan.md yet: the first task is an architect agent writing one, from the goal, before any code")
-    elif planmod.validate(existing.read_text(), list(ws.cfg["board"]["checks"])):
-        out("plan.md is not in the run's format: the first task restates it in that format, keeping what it says")
-    else:
-        out("plan.md is in the run's format: the board starts on its first milestone")
-    if existing.exists() and _git(root, "status", "--porcelain", "plan.md"):
-        out("NOTE: plan.md has uncommitted changes; the run works from the last commit of it")
+    out("R&D loop 1 starts at its brainstorm: an agent splits the goal into tracks, each researched, planned, "
+        "built and tested")
 
 
 def adopt(root, name=None, extra_checks=None, links=None, out=print) -> dict:
@@ -264,6 +257,11 @@ def adopt(root, name=None, extra_checks=None, links=None, out=print) -> dict:
         stack=", ".join(found["stack"]) or "not recognised", readme=f"`{found['readme']}`" if found["readme"] else "none",
         checks="\n".join(lines)))
     Workspace(root).freeze()
+    from . import board
+    with ws.lock():                     # intake reads the project first; then R&D loop 1's brainstorm, from it
+        st = board.load(ws)
+        st["loop"] = {"n": 1, "phase": "intake"}
+        board.save(ws, st)
     from .node import exclude_locally
     exclude_locally(root, WS)
     found["dirty"] = bool(_git(root, "status", "--porcelain", "--untracked-files=no"))
