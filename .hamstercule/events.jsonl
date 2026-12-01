@@ -1436,3 +1436,4 @@
 {"t": 1796149646, "event": "task_completed", "task": "T077", "by": "Pommedeterre08314-dc730941", "commit": "ee51576eb9f469b8251c61ffd3fb5c77d20c2774"}
 {"t": 1796149646, "event": "seed_scored", "task": "T077", "files": ["hamstercule/metrics.py", "hamstercule/hub.py", "tests/test_metrics.py", "hamstercule/board.py", "hamstercule/engine.py"], "changed": ["hamstercule/metrics.py", "tests/test_metrics.py"], "recall5": 1.0, "hit": true, "off": false}
 {"t": 1796149646, "event": "task_open", "task": "T078.do", "cap": "build"}
+{"t": 1796149654, "event": "compute_job", "job": "J219c2b80e4a5", "by": "Pommedeterre08314-dc730941", "gpu": false, "heavy": false, "task": "T075.do"}
