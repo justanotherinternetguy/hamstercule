@@ -264,3 +264,4 @@
 {"t": 1796129690, "event": "leased", "task": "T018.do", "node": "codex-laptop-7104f128"}
 {"t": 1796129690, "event": "leased", "task": "T019.do", "node": "codex-laptop-7104f128"}
 {"t": 1796129717, "event": "compute_job", "job": "J20c761b9722e", "by": "claude-laptop-3dcff640", "gpu": true, "heavy": false, "task": "T013.do"}
+{"t": 1796129719, "event": "compute_job", "job": "J2b6abd242377", "by": "codex-laptop-7104f128", "gpu": false, "heavy": true, "task": "T019.do"}
