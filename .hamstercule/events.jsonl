@@ -749,3 +749,5 @@
 {"t": 1796140918, "event": "compute_done", "job": "Jead8bd8c16d7", "executor": "pve1-gpu", "exit": 0}
 {"t": 1796140919, "event": "checked", "task": "T042", "name": "tests", "ok": true, "seconds": 44.1}
 {"t": 1796140919, "event": "task_completed", "task": "T042", "by": "agy-laptop-d7271a4f", "commit": "e8b7837aec61340888647a09fefbc0cf49aee50f"}
+{"t": 1796140922, "event": "compute_job", "job": "Jc84c9deaa3c9", "by": "codex-laptop-7104f128", "gpu": false, "heavy": false, "task": "T044.do"}
+{"t": 1796140923, "event": "agent_activity", "task": "T036.do", "node": "claude-laptop-3dcff640", "calls": 2, "recent": ["Bash: sed -i 's/\"brainstorm\": \"Propose at most 2 tracks\"/\"brainstorm\": \"tracks, each a distinct dir…", "Bash: cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T036.do/compute-out/Jd694f44c…"]}
