@@ -472,3 +472,6 @@
 {"t": 1796138306, "event": "agent_activity", "task": "T020.do", "node": "claude-laptop-3dcff640", "calls": 3, "recent": ["Bash: python3 - <<'EOF' p='tests/test_prompts.py' s=open(p).read() old=''' self.assertEqual(len(tex…", "Bash: (git cat-file -e b1d05ca847ba 2>/dev/null || git fetch -q origin 2>&1 | tail -2); git show b1…", "Bash: git remote -v; git branch -a 2>/dev/null | head; ../../../bin/ham --help 2>&1 | grep -i -E \"s…"]}
 {"t": 1796138307, "event": "compute_done", "job": "Jd1ea0e970687", "executor": "pve2-cpu", "exit": 0}
 {"t": 1796138312, "event": "compute_job", "job": "Jb2b827f86df1", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T017.do"}
+{"t": 1796138320, "event": "task_posted", "task": "T027", "by": "human", "approved": true}
+{"t": 1796138320, "event": "task_open", "task": "T027.do", "cap": "build"}
+{"t": 1796138320, "event": "leased", "task": "T027.do", "node": "codex-laptop-7104f128"}

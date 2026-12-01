@@ -369,6 +369,13 @@
    "why": [],
    "reviews": [],
    "approved": "20f6dc10d3257546"
+  },
+  "T027": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "8fe93850b15ba119"
   }
  },
  "blocked": "",
@@ -506,6 +513,40 @@
    "minutes": 45,
    "lessons": [
     "K010"
+   ],
+   "self_check": false
+  },
+  "T027.do": {
+   "state": "leased",
+   "attempt": 1,
+   "try": 1,
+   "for": 1,
+   "item": "T027",
+   "node": "codex-laptop-7104f128",
+   "lease": "07d0e7ee",
+   "until": 1796143720,
+   "expiries": 0,
+   "base": "b1d05ca847ba58d2961c14c862d468b43000f9dc",
+   "sub": null,
+   "opened": 1796138320,
+   "errors": [],
+   "last_node": null,
+   "role": "worker",
+   "cap": "build",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T027/report.md",
+    ".hamstercule/board/T027/lessons.json"
+   ],
+   "prefixes": [
+    ".hamstercule/board/T027/files/"
+   ],
+   "code": true,
+   "minutes": 45,
+   "lessons": [
+    "K010",
+    "K012",
+    "K011"
    ],
    "self_check": false
   }

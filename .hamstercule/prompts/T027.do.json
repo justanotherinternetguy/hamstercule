@@ -1,0 +1,14 @@
+{
+ "id": "T027.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T027/report.md"
+ },
+ "ctx": {
+  "item": "T027",
+  "part": "do",
+  "kind": "do",
+  "title": "clean up the remote github repo, there are so many branches. allow for the merging +deletion of task branches once the tasks are completely done"
+ }
+}
