@@ -2853,3 +2853,9 @@
 {"t": 1796167388, "event": "submitted", "task": "T131.do", "node": "claude-laptop-3dcff640", "sha": "516e0b70dcdfee145267e8cddb1884a145670d2e"}
 {"t": 1796167388, "event": "compute_job", "job": "J63fc449eb4b8", "by": "hub", "gpu": false, "heavy": true, "task": null}
 {"t": 1796167410, "event": "agent_activity", "task": "T141.do", "node": "Pommedeterre08314-dc730941", "calls": 4, "recent": ["Bash: cd \"/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T141.do\"; python3 -c \"import json;…", "Bash: cd \"/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T141.do\"; git log --oneline -3; ca…", "ToolSearch: usage", "Bash: cd \"/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T141.do\"; grep -n \"reads\" .hamster…"]}
+{"t": 1796167437, "event": "compute_done", "job": "J63fc449eb4b8", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796167437, "event": "checked", "task": "T131", "name": "tests", "ok": true, "seconds": 49.2}
+{"t": 1796167437, "event": "task_completed", "task": "T131", "by": "claude-laptop-3dcff640", "commit": "d02b6bfcff412a7212f7249eaf2664f7a491bc1f"}
+{"t": 1796167437, "event": "seed_scored", "task": "T131", "files": ["hamstercule/census.py", "hamstercule/codemap.py", "tests/test_census.py", "hamstercule/seed.py", "hamstercule/stream.py"], "changed": ["hamstercule/census.py", "tests/test_census.py"], "recall5": 1.0, "hit": true, "off": true}
+{"t": 1796167437, "event": "lesson", "id": "K152", "what": "lesson", "title": "A census job on all saved Claude logs exceeds ham compute's 20 MB packed cap", "summary": "Leave out the few largest logs (T097, T124, T046 are 21 MB of 63 MB) or strip them, and pass --output for any file you need back; job.sh's stdout is all that returns by default.", "node": "claude-laptop-3dcff640"}
+{"t": 1796167437, "event": "leased", "task": "T132.do", "node": "codex-laptop-7104f128"}

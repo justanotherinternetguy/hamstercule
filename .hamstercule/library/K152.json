@@ -1,0 +1,31 @@
+{
+ "id": "K152",
+ "kind": "lesson",
+ "title": "A census job on all saved Claude logs exceeds ham compute's 20 MB packed cap",
+ "summary": "Leave out the few largest logs (T097, T124, T046 are 21 MB of 63 MB) or strip them, and pass --output for any file you need back; job.sh's stdout is all that returns by default.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T131.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796167388,
+ "status": "open",
+ "chars": 218,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T131.do",
+  "commit": "d02b6bfcff412a7212f7249eaf2664f7a491bc1f"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}
