@@ -281,23 +281,26 @@
    "approved": "294940b4f000dc47"
   },
   "T021": {
-   "state": "open",
+   "state": "checking",
    "attempt": 2,
-   "why": [
-    "the check `tests` failed on your change merged onto the integration branch (exit 1): while this hub was pushing' not found in \"git push -q --atomic failed: e info)\\nerror: failed to push some refs to '/home/ham/.cache/hamstercule/executor/ham-job-J2536e067825b-n0ztj9ec/home/tmpdgveifuh/remote.git'\\nhint: Updates were rejected because a pushed branch tip is behind its remote\\nhint: counterpart. If you want to integrate the remote changes, use 'git pull'\\nhint: before pushing again.\\nhint: See the 'Note about fast-forwards' in 'git push --help' for details.\" ---------------------------------------------------------------------- Ran 1 test in 1.512s FAILED (failures=1) FAILED (1)"
-   ],
+   "why": [],
    "reviews": [],
    "approved": "43296992db3b43b9",
-   "sub": "f4db1b38ce93c35a00b21ccb6840d0c440916976",
-   "base": "30cdff60e107d3206aaa74f6c5103db8911e569f",
-   "by": "agy-laptop-d7271a4f",
+   "sub": "307ec28d80b23bb0e09aae4618acf6ebc3cd65bf",
+   "base": "845da660a4b3219a5ea3030643733f4ce774ec04",
+   "by": "codex-laptop-7104f128",
    "check": {
     "ok": false,
     "name": "tests",
     "unchecked": null,
     "exit": 1
    },
-   "bounces": 1
+   "bounces": 1,
+   "briefed": [
+    "K010",
+    "K012",
+    "K011"
+   ]
   },
   "T022": {
    "state": "completed",
@@ -445,17 +448,17 @@
    "not_before": 1796131378
   },
   "T021.do": {
-   "state": "leased",
+   "state": "done",
    "attempt": 2,
    "try": 1,
    "for": 2,
    "item": "T021",
    "node": "codex-laptop-7104f128",
    "lease": "b3fa62d6",
-   "until": 1796143041,
+   "until": 0,
    "expiries": 0,
    "base": "845da660a4b3219a5ea3030643733f4ce774ec04",
-   "sub": null,
+   "sub": "307ec28d80b23bb0e09aae4618acf6ebc3cd65bf",
    "opened": 1796130538,
    "errors": [
     "the check `tests` failed on your change merged onto the integration branch (exit 1): while this hub was pushing' not found in \"git push -q --atomic failed: e info)\\nerror: failed to push some refs to '/home/ham/.cache/hamstercule/executor/ham-job-J2536e067825b-n0ztj9ec/home/tmpdgveifuh/remote.git'\\nhint: Updates were rejected because a pushed branch tip is behind its remote\\nhint: counterpart. If you want to integrate the remote changes, use 'git pull'\\nhint: before pushing again.\\nhint: See the 'Note about fast-forwards' in 'git push --help' for details.\" ---------------------------------------------------------------------- Ran 1 test in 1.512s FAILED (failures=1) FAILED (1)"
@@ -478,7 +481,8 @@
     "K012",
     "K011"
    ],
-   "self_check": false
+   "self_check": false,
+   "expired_in_a_row": 0
   },
   "T024.do": {
    "state": "leased",

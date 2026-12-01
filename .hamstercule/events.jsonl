@@ -402,3 +402,4 @@
 {"t": 1796137744, "event": "agent_activity", "task": "T024.do", "node": "agy-laptop-d7271a4f", "calls": 4, "recent": ["read_file", "read_file", "run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T024.do && /home/thinkies…", "run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T024.do && ls -la && ls -…"]}
 {"t": 1796137751, "event": "compute_done", "job": "J797e15a69187", "executor": "pve2-cpu", "exit": 1}
 {"t": 1796137752, "event": "progress", "node": "codex-laptop-7104f128", "owner": "justanotherinternetguy@github", "task": "T021.do", "role": "worker", "title": "Steer decisions run on a fast model by default", "text": "Both focused cluster checks passed: steer defaults/config overrides and the Git mirror regression implicated in the earlier rejection.", "milestone": true}
+{"t": 1796137756, "event": "submitted", "task": "T021.do", "node": "codex-laptop-7104f128", "sha": "307ec28d80b23bb0e09aae4618acf6ebc3cd65bf"}

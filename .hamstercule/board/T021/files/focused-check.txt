@@ -1,0 +1,6 @@
+Compute job Jdb41cdb273d6, pve2-cpu, 2026-12-01.
+Command: ham compute run --heavy -- python3 tests/run.py test_board.Board.test_steer_tasks_default_to_a_fast_model_at_low_effort_and_config_overrides_it test_team.ServedCode.test_joining_with_an_address_and_a_password_and_working_through_the_hub_alone
+
+..
+2 tests in 11s on 8 workers; slowest: test_joining_with_an_address_and_a_password_and_wo 11s, test_steer_tasks_default_to_a_fast_model_at_low_ef 1s
+OK
