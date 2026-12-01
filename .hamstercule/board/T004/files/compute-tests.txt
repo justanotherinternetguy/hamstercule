@@ -1,0 +1,8 @@
+Command: /home/thinkies/NewGit/hamstercule-agents/codex/bin/ham compute run --heavy -- env -u HAM_ROOT -u PYTHONPATH python3 tests/run.py test_compute_cluster -j 2
+Job: J2abd3bb6a087
+Placement: pve2-cpu
+Output:
+.....
+5 tests in 5s on 2 workers; slowest: test_checks_evaluations_gpu_tasks_and_mcp_agents_u 5s, test_two_light_jobs_overlap_and_status_shows_slots 3s, test_a_job_runs_on_an_executor_for_a_task_its_node 2s, test_each_job_goes_where_the_rules_say 0s, test_light_slots_host_exclusion_and_one_job_per_ca 0s
+OK
+Exit code: 0

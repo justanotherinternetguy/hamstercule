@@ -39,24 +39,25 @@
    "approved": "e94ef1febe36d0b0"
   },
   "T004": {
-   "state": "open",
+   "state": "completed",
    "attempt": 3,
-   "why": [
-    "it no longer merges onto the integration branch, which moved while you worked: conflicts in tests/test_compute_cluster.py"
-   ],
+   "why": [],
    "reviews": [],
    "approved": "66f9b8fe6eac2497",
    "asked_by": "codex-laptop-7104f128",
    "steered": 1,
    "bounces": 0,
-   "sub": "f990e0046946073ebbf52afd78b51078a7017399",
-   "base": "bd614e9ef6528d9aad0ed85bc456297ffb47f34b",
+   "sub": "1309cc88bd3d6914719fe4349ddb6219447bdc2c",
+   "base": "0165191f583a47a79e0f3a30fd6d02cefcde5d8d",
    "by": "codex-laptop-7104f128",
    "outside": [
     "hamstercule/cli.py",
     "tests/test_compute_cluster.py"
    ],
-   "conflicts": 1
+   "cand": "cba13480c25a3625f3053ba743813f539c6e37b2",
+   "main_at": "ede7ce99a64c2b6f4d57771d977d03f05d0db68c",
+   "landed": "cba13480c25a3625f3053ba743813f539c6e37b2",
+   "done": 1796128472
   },
   "T005": {
    "state": "completed",
@@ -121,38 +122,6 @@
  },
  "blocked": "",
  "tasks": {
-  "T004.do": {
-   "state": "leased",
-   "attempt": 2,
-   "try": 1,
-   "for": 3,
-   "item": "T004",
-   "node": "codex-laptop-7104f128",
-   "lease": "9743d55f",
-   "until": 1796133726,
-   "expiries": 0,
-   "base": "0165191f583a47a79e0f3a30fd6d02cefcde5d8d",
-   "sub": null,
-   "opened": 1796128326,
-   "errors": [
-    "it no longer merges onto the integration branch, which moved while you worked: conflicts in tests/test_compute_cluster.py"
-   ],
-   "last_node": "codex-laptop-7104f128",
-   "role": "worker",
-   "cap": "build",
-   "judges": [],
-   "files": [
-    ".hamstercule/board/T004/report.md",
-    ".hamstercule/board/T004/lessons.json"
-   ],
-   "prefixes": [
-    ".hamstercule/board/T004/files/"
-   ],
-   "code": true,
-   "minutes": 45,
-   "lessons": [],
-   "self_check": false
-  },
   "T007.do": {
    "state": "leased",
    "attempt": 1,
