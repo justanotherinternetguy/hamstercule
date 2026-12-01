@@ -1,0 +1,31 @@
+{
+ "id": "K149",
+ "kind": "lesson",
+ "title": "BM25.scores is not bit-stable across PYTHONHASHSEED",
+ "summary": "Round BM25 scores (e.g. round(h, 9)) before ranking or summing them in any offline candidate that must be deterministic.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T134.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796167239,
+ "status": "open",
+ "chars": 243,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T134.do",
+  "commit": "a680712fd773b25b92276afad9db62c0061d1189"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

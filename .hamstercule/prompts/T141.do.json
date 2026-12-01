@@ -1,0 +1,19 @@
+{
+ "id": "T141.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T141/report.md"
+ },
+ "ctx": {
+  "item": "T141",
+  "part": "do",
+  "kind": "research",
+  "title": "Loop 4 pack-select: test",
+  "loop": {
+   "n": 4,
+   "track": "pack-select",
+   "stage": "test"
+  }
+ }
+}

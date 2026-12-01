@@ -1,0 +1,29 @@
+{
+ "id": "K150",
+ "kind": "lesson",
+ "title": "simtask selector is net negative on the eval slice at 4500 B",
+ "summary": "Do not promote seed replay --select simtask to the live pack on T126's development gain alone.",
+ "tags": [],
+ "links": [
+  "T134.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796167239,
+ "status": "open",
+ "chars": 152,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T134.do",
+  "commit": "a680712fd773b25b92276afad9db62c0061d1189"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}
