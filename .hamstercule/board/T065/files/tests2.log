@@ -1,0 +1,20 @@
+J4e6b8c87c8d3: queued, next to start
+J4e6b8c87c8d3: placed on pve1-gpu
+........F
+9 tests in 3s on 16 workers; slowest: test_a_run_stopped_as_stuck_is_handed_back_with_it 3s, test_a_beat_carries_the_agents_activity_to_the_eve 1s, test_an_urgent_note_goes_to_a_streaming_program_an 1s, test_an_ended_run_is_logged_once_past_the_activity 1s, test_a_plain_release_is_logged_and_does_not_count_ 1s
+
+==== FAILED unittest.loader._FailedTest.test_metrics
+---- its errors
+E
+======================================================================
+ERROR: test_metrics (unittest.loader._FailedTest.test_metrics)
+----------------------------------------------------------------------
+AttributeError: type object '_FailedTest' has no attribute 'test_metrics'
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+FAILED (errors=1)
+
+FAILED (1)
+/usr/bin/python3: No module named pyflakes

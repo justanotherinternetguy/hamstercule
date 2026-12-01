@@ -991,12 +991,20 @@
    "auto": true
   },
   "T065": {
-   "state": "open",
+   "state": "checking",
    "attempt": 1,
    "why": [],
    "reviews": [],
    "approved": "01fddd56136b87a0",
-   "auto": true
+   "auto": true,
+   "briefed": [
+    "K010",
+    "K039",
+    "K018"
+   ],
+   "sub": "d4972ae60e1261a4219dbaff5b6a38de4151fa46",
+   "base": "49a0e4e4cd4a16cfeb5d8774a236d3f5c018f466",
+   "by": "claude-laptop-3dcff640"
   },
   "T066": {
    "state": "open",
@@ -1116,17 +1124,17 @@
    "self_check": false
   },
   "T065.do": {
-   "state": "leased",
+   "state": "done",
    "attempt": 1,
    "try": 1,
    "for": 1,
    "item": "T065",
    "node": "claude-laptop-3dcff640",
    "lease": "5edee1aa",
-   "until": 1796151808,
+   "until": 0,
    "expiries": 0,
    "base": "49a0e4e4cd4a16cfeb5d8774a236d3f5c018f466",
-   "sub": null,
+   "sub": "d4972ae60e1261a4219dbaff5b6a38de4151fa46",
    "opened": 1796146393,
    "errors": [],
    "last_node": null,
@@ -1147,7 +1155,11 @@
     "K039",
     "K018"
    ],
-   "self_check": false
+   "self_check": false,
+   "expired_in_a_row": 0,
+   "given_back": {},
+   "node_not_before": {},
+   "not_before_node": null
   },
   "T066.do": {
    "state": "leased",

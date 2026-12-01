@@ -1,0 +1,6 @@
+Jded2489ae4dd: queued, next to start
+Jded2489ae4dd: placed on pve1-gpu
+Jded2489ae4dd: running on pve1-gpu
+...................................................
+51 tests in 26s on 16 workers; slowest: test_standing_agents_work_the_board_with_nobody_dr 26s, test_two_tracks_repeat_with_feedback_then_stop 8s, test_a_run_stopped_as_stuck_is_handed_back_with_it 3s, test_the_board_from_the_command_line 3s, test_messages_are_rate_limited_per_owner 2s
+OK
