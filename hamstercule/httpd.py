@@ -21,6 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 from . import board, engine, library, mcp, render
+from . import peers
 from .hub import CODE, Turn
 from .ws import HamError
 
@@ -186,9 +187,15 @@ def make_handler(hub):
         def caller_login(self) -> str:
             """Who Tailscale says is calling: set by `tailscale serve`, which strips any copy a client sends. Only
             believed when the hub was told it sits behind `tailscale serve` (`--trust-tailscale-headers`, or
-            team.trust_tailscale_headers): any program on the machine can reach a loopback port and send the header
-            itself."""
-            return self.headers.get("Tailscale-User-Login", "").strip() if hub.trust_identity else ""
+            team.trust_tailscale_headers), and only from Tailscale itself: any program on the machine can reach a
+            loopback port and send the header, so on Linux the connection must come from tailscaled's user
+            (peers.from_tailscale)."""
+            if not hub.trust_identity:
+                return ""
+            login = self.headers.get("Tailscale-User-Login", "").strip()
+            if login and getattr(self, "_proxied", None) is None:      # one look per connection
+                self._proxied = peers.from_tailscale(self.client_address, self.server.server_address)
+            return login if login and self._proxied else ""
 
         def from_internet(self) -> bool:
             """A request Tailscale Funnel brought in from the public internet: never served. Serve marks them."""
@@ -615,6 +622,10 @@ def serve(hub, host="127.0.0.1", port=8790, every=None, out=None, trust_headers=
     every = every or hub.cfg("poll_seconds")
     hub.serve_alone()
     hub.trust_identity = bool(trust_headers or hub.cfg("trust_tailscale_headers"))
+    if hub.trust_identity and not peers.told_apart():
+        out("warning: believing the Tailscale-User-Login header, and this machine cannot tell tailscaled's "
+            "connections from other programs': any program of this user here can claim to be any member. Run no "
+            "agents on this machine, or run tailscaled as root (Linux)")
     if not hub.trust_identity and not local:
         out("note: the hub does not read callers' Tailscale logins, so it takes each agent's word for its owner. "
             "Behind `tailscale serve`, listening on 127.0.0.1, start it with `ham hub serve --trust-tailscale-headers` "

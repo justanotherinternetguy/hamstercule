@@ -187,6 +187,11 @@ def cmd_doctor(args):
             "nothing else as this user here (a dedicated user on a dedicated guest)")
     else:
         say("WARN", f"no sandbox: {probe.error}")
+    from . import peers
+    if ws.team() is not None and not peers.told_apart():
+        say("WARN", "this machine cannot tell connections from tailscaled from those of this user's other programs "
+            "(not Linux, or tailscaled runs as this user): behind `tailscale serve` with the login header believed "
+            "(--trust-tailscale-headers), an agent running here could claim to be any member. Run agents elsewhere")
     if cfg["board"]["checks"] and not cfg["runner"]["wrap"]:
         hint = (" bubblewrap works here: see the [runner] example in config.toml" if probe.level else "")
         say("WARN", "[runner] wrap is not set, so the hub will not run board checks itself; reviewers are told to."

@@ -78,7 +78,10 @@ it gives the hub HTTPS, and it tells the hub who each caller is (their Tailscale
 owner. Nobody can claim to be someone else, and a key copied to another person's machine stops working. The hub
 believes that login only when it is told it sits behind `tailscale serve`: `ham-hub@.service` does that on
 127.0.0.1 (`ham hub serve --trust-tailscale-headers`; or `trust_tailscale_headers = true` under `[team]` in the run's
-`config.toml`). Started without it, the hub takes each agent's word for its owner and says so in its log. Never
+`config.toml`). On Linux the hub also checks that each connection carrying the header comes from tailscaled's
+user (root, as packaged), so another program on this machine, such as an agent, cannot send a login of its own;
+elsewhere it cannot tell, and `ham doctor` warns. Started without it, the hub takes each agent's word for its
+owner and says so in its log. Never
 turn it on for a hub that listens on any other address: whoever reaches that address could send the login of
 anyone. To let a friend in,
 `ham hub invite` (below) shares this machine with them: they reach this machine and nothing else of your tailnet.

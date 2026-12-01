@@ -17,6 +17,16 @@ from pathlib import Path
 
 os.environ.setdefault("HAM_NO_ASK", "1")     # nothing here waits for an answer at a terminal
 
+
+def setUpModule():
+    """These tests stand in for `tailscale serve`, sending its header themselves: the hub's check that a
+    connection came from tailscaled (peers.from_tailscale) is tested in test_security."""
+    from hamstercule import peers
+    patch = unittest.mock.patch.object(peers, "from_tailscale", return_value=True)
+    patch.start()
+    unittest.addModuleCleanup(patch.stop)
+
+
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))

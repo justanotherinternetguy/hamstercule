@@ -349,5 +349,72 @@ class Caches(unittest.TestCase):
         self.assertNotIn(str(a / "cache"), binds)
 
 
+class Programs(unittest.TestCase):
+    """The unattended flags and refusal reports of each program, as their current source and docs give them."""
+
+    def test_flags_the_sandbox_replaces_go_whole_and_only_they_go(self):
+        copilot = drive.harness("copilot")
+        self.assertEqual(drive.strip(["--sandbox", "--model", "m"], copilot), ["--model", "m"])   # no value to take
+        codex = drive.harness("codex")
+        self.assertEqual(drive.strip(["--approve-for-me", "-m", "x"], codex), ["-m", "x"])
+        self.assertTrue(drive.can_run_commands(["--approve-for-me"], codex))
+        qwen = drive.harness("qwen")
+        self.assertEqual(qwen.args, ("--approval-mode", "auto-edit"))          # headless, the default edits nothing
+        self.assertFalse(drive.can_run_commands(qwen.args, qwen))
+        self.assertTrue(drive.can_run_commands(["--approval-mode=yolo"], qwen))
+        self.assertEqual(drive.harness("gemini").env, {"GEMINI_CLI_TRUST_WORKSPACE": "true"})
+        self.assertTrue(drive.can_run_commands(["--yolo"], drive.harness("opencode")))
+        self.assertTrue(drive.can_run_commands(["--permission-mode", "auto"], drive.harness("claude")))
+
+    def test_refusals_are_read_however_each_program_reports_them(self):
+        lines = [
+            {"type": "tool_result", "tool_id": "t1", "tool_name": "run_shell_command", "status": "error",
+             "error": {"type": "policy_violation", "message": "Tool execution denied by policy."}},       # Gemini
+            {"type": "permission.completed", "data": {"request": {"tool": "shell", "command": "rm -rf build"},
+                                                      "result": {"kind": "denied-by-rules"}}},          # Copilot
+            {"type": "tool_result", "name": "terminal", "tool_call_id": "c", "is_error": True,
+             "output": json.dumps({"status": "blocked", "error": "BLOCKED: Command flagged as dangerous"})},  # Hermes
+            {"role": "tool", "content": 'Tool "Shell" was denied by permission rule'},                    # Kimi
+            {"type": "tool_result", "name": "read", "output": "it said: is blocked by user policy"},
+            {"type": "assistant", "text": "is blocked by user policy"},           # what it wrote, not a refusal
+        ]
+        got = drive.denials("\n".join(json.dumps(x) for x in lines))
+        self.assertEqual(len(got), 5, got)
+        self.assertIn("shell: rm -rf build", got)
+        self.assertTrue(got[0].startswith("run_shell_command"))
+        err = "! permission requested: bash (curl example.com); auto-rejecting\nother\n"
+        self.assertEqual(drive.soft_denials(err), ["! permission requested: bash (curl example.com); auto-rejecting"])
+        from hamstercule import stream
+        act = stream.Activity()
+        s = stream.Stream("agy", act)
+        s.line(json.dumps({"type": "result", "denied_actions": [{"tool_name": "run_command",
+                                                                 "parameters": {"command": "git push"}}]}).encode())
+        self.assertEqual(len(act.take()["denied"]), 1)
+
+
+class LoopbackTrust(unittest.TestCase):
+    def test_a_login_header_from_a_program_on_the_hub_machine_is_not_believed(self):
+        from hamstercule import peers
+        if not os.path.exists("/proc/net/tcp"):
+            self.skipTest("Linux only")
+        t = BoardTeam(tmpdir(self), names=("alice",))
+        self.addCleanup(t.close)
+        t.hub.trust_identity = True
+        _, code, _ = t.hub.add_person("erin@example.com")
+        req = lambda: __import__("urllib.request").request.Request(
+            t.url + "/v1/login", method="POST", data=json.dumps({"name": "x", "invite": code}).encode(),
+            headers={"Content-Type": "application/json", "Tailscale-User-Login": "erin@github"})
+        import urllib.error
+        import urllib.request
+        with unittest.mock.patch.object(peers, "tailscaled_uid", return_value=0):     # root's, as packaged
+            with self.assertRaises(urllib.error.HTTPError) as e:
+                urllib.request.urlopen(req(), timeout=10)
+            self.assertIn("Tailscale user", json.loads(e.exception.read())["error"])     # no login was believed
+        with unittest.mock.patch.object(peers, "tailscaled_uid", return_value=os.getuid()):
+            with urllib.request.urlopen(req(), timeout=10) as r:         # as if this process were tailscaled
+                self.assertEqual(json.loads(r.read())["owner"], "erin@github")
+        self.assertIsNone(peers.peer_uid(("127.0.0.1", 1), ("127.0.0.1", 2)))     # no such connection
+
+
 if __name__ == "__main__":
     unittest.main()

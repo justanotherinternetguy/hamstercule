@@ -260,6 +260,10 @@ class Stream:
         elif t == "result":
             self.results += 1
             self.status = e.get("status") or self.status
+        for d in e.get("denied_actions") if isinstance(e.get("denied_actions"), list) else ():
+            if isinstance(d, dict) and self.mark(("denied", digest(d))):    # refused without asking (`auto`)
+                name = str(d.get("tool_name") or d.get("action") or d.get("name") or "tool")
+                self.activity.refused(brief(name, d.get("parameters") or d.get("args") or {}, self.root))
 
     # ---- Codex -------------------------------------------------------------
     def on_codex(self, e):

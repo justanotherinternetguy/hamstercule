@@ -333,7 +333,11 @@ def serve_index(root=ROOT, host="127.0.0.1", port=INDEX_PORT):
             if self.headers.get("Tailscale-Funnel-Request"):
                 data, code = b"not on the public internet", 403
             elif path in ("", "/runs.json"):
-                items = visible(runs(root), self.headers.get("Tailscale-User-Login", "").strip(), owner)
+                from . import peers
+                login = self.headers.get("Tailscale-User-Login", "").strip()
+                if login and not peers.from_tailscale(self.client_address, self.server.server_address):
+                    login = ""          # a program on this machine, not Tailscale, sent it
+                items = visible(runs(root), login, owner)
                 if path:            # no local port or folder: they are this machine's business
                     data, ctype = json.dumps([{k: v for k, v in r.items() if k not in ("dir", "port")}
                                               for r in items]).encode(), "application/json"

@@ -48,6 +48,7 @@ class Harness:
     args: tuple = ()
     bypass: tuple = ()
     strip: tuple = ()
+    drop: tuple = ()                # flags without a value that go inside the sandbox (they clash with `bypass`)
     unset: tuple = ()               # `-c key=value` settings of its own sandbox, dropped inside ours
     runs: tuple = ()                # any of these in its flags lets it run commands unattended
     state: tuple = ()
@@ -91,7 +92,8 @@ HARNESSES = {h.name: h for h in (
                     "--replay-user-messages", "--resume", "{session}", "{args}"),
             args=("--permission-mode", "acceptEdits"), bypass=("--permission-mode", "bypassPermissions"),
             strip=("--permission-mode",),
-            runs=("bypassPermissions", "--dangerously-skip-permissions", "--allowedTools", "--allowed-tools"),
+            runs=("bypassPermissions", "--dangerously-skip-permissions", "--allowedTools", "--allowed-tools",
+                  "auto"),         # `--permission-mode auto`: a classifier of its own approves commands
             state=("$CLAUDE_CONFIG_DIR|~/.claude",),
             guarded=("settings.json", "settings.local.json", "CLAUDE.md", "hooks", "plugins", "skills", "agents",
                      "commands", "rules", "keybindings.json", "local"),  # local/: the program, when installed there
@@ -109,9 +111,10 @@ HARNESSES = {h.name: h for h in (
             args=("-c", 'sandbox_mode="workspace-write"', "-c", "sandbox_workspace_write.network_access=true",
                   "-c", 'web_search="live"'),     # headless, it does not search the web unless told to
             bypass=("--dangerously-bypass-approvals-and-sandbox",), strip=("--sandbox", "-s"), unset=("sandbox_",),
+            drop=("--approve-for-me", "--not-so-yolo"),     # refused together with the bypass flag
             runs=("workspace-write", 'sandbox_mode="workspace-write"', "danger-full-access",
                   'sandbox_mode="danger-full-access"', "--dangerously-bypass-approvals-and-sandbox",
-                  "--full-auto", "--yolo"),
+                  "--full-auto", "--yolo", "--approve-for-me", "--not-so-yolo"),
             state=("$CODEX_HOME|~/.codex",),
             guarded=("config.toml", "hooks.json", "AGENTS.md", "AGENTS.override.md", "rules", "skills", "prompts",
                      "plugins", "agents"),
@@ -140,6 +143,8 @@ HARNESSES = {h.name: h for h in (
             run=("-p", "{prompt}", "--output-format", "json", "{args}"), model=("--model", "{}"),
             args=("--approval-mode", "auto_edit"), bypass=("--approval-mode", "yolo"), strip=("--approval-mode",),
             runs=("yolo", "--approval-mode=yolo", "--yolo", "-y"),
+            # Headless, it stops at once in a folder it has not been told to trust, and every task's worktree is new.
+            env={"GEMINI_CLI_TRUST_WORKSPACE": "true"},
             state=("~/.gemini",),
             guarded=("settings.json", "GEMINI.md", "AGENTS.md", "commands", "extensions", "skills", "config",
                      "trustedFolders.json", "antigravity-cli/settings.json", "antigravity"),
@@ -149,7 +154,7 @@ HARNESSES = {h.name: h for h in (
     Harness("opencode", "opencode", "opencode",
             run=("run", "--format", "json", "{args}", "{prompt}"), model=("--model", "{}"),
             args=("--standalone",), bypass=("--standalone", "--auto"),
-            runs=("--auto",),
+            runs=("--auto", "--yolo", "--dangerously-skip-permissions"),
             state=("~/.local/share/opencode", "~/.local/state/opencode", "~/.cache/opencode"),
             read=("~/.config/opencode",),
             note="as shipped, OpenCode agents run with OpenCode's own permission settings; use --sandbox"),
@@ -161,20 +166,24 @@ HARNESSES = {h.name: h for h in (
                      "AGENTS.override.md", "CLAUDE.md", "SYSTEM.md", "APPEND_SYSTEM.md", "extensions", "skills",
                      "prompts", "themes"),
             efforts=CLAUDE_EFFORTS, note="pi " + UNCONFINED),
-    Harness("omp", "omp", "pi", always_runs=True,           # oh-my-pi: pi's fork, approving everything by default
+    # oh-my-pi, pi's fork: it approves calls by default, but for what the member's own deny rules and restricted
+    # folders refuse, which it refuses headless without asking.
+    Harness("omp", "omp", "pi", always_runs=True,
             run=("-p", "{prompt}", "--mode", "json", "{args}"), model=("--model", "{}"), effort=("--thinking", "{}"),
             bypass=("--yolo",), state=("~/.omp/agent",),
             guarded=("config.yml", "models.yml", "mcp.json", "extensions", "skills", "rules", "AGENTS.md", "CLAUDE.md"),
             efforts=CLAUDE_EFFORTS, note="omp " + UNCONFINED),
-    # Hermes judges each command with a model call of its own headless: ordinary ones run, dangerous ones are
-    # refused. Its program lives in its own directory (hermes-agent/), which an agent must not rewrite.
+    # Hermes, given one query (`-q`), runs ordinary commands and refuses at once those its dangerous-command
+    # patterns match (`approvals.single_query_mode`, `deny` as shipped); `--yolo` lets those run too, but never its
+    # "hardline" ones or the member's `approvals.deny` rules. Its program lives in its own directory
+    # (hermes-agent/), which an agent must not rewrite.
     Harness("hermes", "hermes", "hermes", always_runs=True,
             run=("chat", "-q", "{prompt}", "--oneshot", "--format", "stream-json", "{args}"), model=("-m", "{}"),
             bypass=("--yolo",), state=("$HERMES_HOME|~/.hermes",),
             guarded=("config.yaml", ".env", "SOUL.md", "memories", "skills", "plugins", "hooks", "cron",
                      "hermes-agent"),
-            note="Hermes runs the commands its own check judges safe, with no sandbox of its own, and refuses the "
-                 "rest without asking; use --sandbox"),
+            note="Hermes runs ordinary commands with no sandbox of its own, and refuses without asking those it "
+                 "rates dangerous; use --sandbox"),
     Harness("cursor", "cursor-agent", "cursor",
             run=("-p", "{prompt}", "--output-format", "json", "--trust", "{args}"), model=("--model", "{}"),
             bypass=("--force", "--sandbox", "disabled"), strip=("--sandbox",),
@@ -187,7 +196,7 @@ HARNESSES = {h.name: h for h in (
     Harness("copilot", "copilot", "copilot",
             run=("-p", "{prompt}", "--output-format", "json", "--no-ask-user", "{args}"), model=("--model", "{}"),
             effort=("--effort", "{}"), efforts=CLAUDE_EFFORTS,
-            bypass=("--allow-all", "--no-sandbox"), strip=("--sandbox",),
+            bypass=("--allow-all", "--no-sandbox"), drop=("--sandbox",),     # a flag with no value
             runs=("--allow-all", "--yolo", "--allow-all-tools", "--allow-tool"),
             state=("$COPILOT_HOME|~/.copilot",), read=("~/.agents",),
             passes=("GH_TOKEN", "GITHUB_TOKEN", "GH_HOST", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"),
@@ -197,11 +206,13 @@ HARNESSES = {h.name: h for h in (
             note="as shipped, Copilot CLI agents run no command they were not allowed; use --sandbox"),
     Harness("qwen", "qwen", "qwen",
             run=("-p", "{prompt}", "--output-format", "json", "{args}"), model=("-m", "{}"),
-            bypass=("--approval-mode", "yolo"), strip=("--approval-mode",), runs=("yolo", "--yolo"),
+            # Headless, its `default` and `auto` modes take away the shell and the tools that edit files.
+            args=("--approval-mode", "auto-edit"), bypass=("--approval-mode", "yolo"), strip=("--approval-mode",),
+            runs=("yolo", "--yolo", "-y", "--approval-mode=yolo"),
             state=("$QWEN_HOME|~/.qwen",),
             guarded=("settings.json", ".env", "QWEN.md", "AGENTS.md", "extensions", "skills", "agents", "commands",
                      "hooks"),
-            note="as shipped, Qwen Code decides with its own approval mode which commands run headless; use --sandbox"),
+            note="as shipped, Qwen Code agents may edit files but run no command; use --sandbox"),
     Harness("droid", "droid", "factory",
             run=("exec", "-o", "json", "{args}", "{prompt}"), model=("-m", "{}"), effort=("-r", "{}"),
             efforts=CLAUDE_EFFORTS, args=("--auto", "medium"), bypass=("--skip-permissions-unsafe",), strip=("--auto",),
@@ -210,6 +221,7 @@ HARNESSES = {h.name: h for h in (
                      "droids", "commands"),
             note="at `--auto medium` Droid stops at a command it rates riskier, and the task ends there; use "
                  "--sandbox, or `[drive.droid] args = [\"--auto\", \"high\"]`"),
+    # Kimi Code asks nothing in prompt mode, and refuses `-p` together with `--yolo` or `--auto`: no bypass.
     Harness("kimi", "kimi", "kimi", always_runs=True,
             run=("-p", "{prompt}", "--output-format", "stream-json", "{args}"), model=("-m", "{}"),
             state=("$KIMI_CODE_HOME|~/.kimi-code",), read=("~/.agents",),
@@ -752,12 +764,14 @@ def task_model(h: Harness, task) -> tuple[str | None, str | None]:
 
 def strip(args, h: Harness) -> list:
     """The member's flags without those the sandbox replaces: each of `h.strip` with its value (`--flag value` or
-    `--flag=value`), and each `-c key=value` of the program's own sandbox."""
+    `--flag=value`), each of `h.drop` alone, and each `-c key=value` of the program's own sandbox."""
     args, out, i = list(args), [], 0
     while i < len(args):
         w = str(args[i])
         if w in h.strip:
             i += 2
+        elif w in h.drop:
+            i += 1
         elif any(w.startswith(f + "=") for f in h.strip if f.startswith("--")):
             i += 1
         elif w == "-c" and i + 1 < len(args) and any(str(args[i + 1]).startswith(u) for u in h.unset):
@@ -1127,14 +1141,36 @@ def usage(stdout) -> str:
 
 
 REJECTED = re.compile(r"rejected by user|declined by (the )?user|approval (was )?(denied|declined)", re.I)
+# What programs that keep no list of refusals put in the result of a call they refused headless (oh-my-pi, Hermes,
+# Kimi Code, Goose), from their own source (2026-11). Looked for only in a tool's result, never in what it printed.
+TOOL_REFUSED = re.compile(r"requires approval but no interactive UI available|is blocked by user policy"
+                          r"|BLOCKED: Command flagged as dangerous|was denied by permission rule"
+                          r"|Tool approval required in non-interactive mode")
+
+
+def tool_refusal(e) -> str:
+    """A refused call as a short line, when this event is a tool's result that says it was refused; else ""."""
+    if not (e.get("type") in ("tool_result", "tool_execution_end") or e.get("role") == "tool"):
+        return ""
+    said = []
+    for k in ("output", "content", "result", "error"):
+        v = e.get(k)
+        said.append(v if isinstance(v, str) else json.dumps(v)[:4000] if v is not None else "")
+    m = TOOL_REFUSED.search(" ".join(said))
+    if not m:
+        return ""
+    name = next((str(e[k]) for k in ("name", "tool_name", "toolName", "tool") if isinstance(e.get(k), str)), "tool")
+    return called({"tool": name, **({"args": e["args"]} if isinstance(e.get("args"), dict) else {})}) + f" ({m.group(0)})"
 
 
 def denials(stdout, unique=True) -> list:
     """The calls an agent program says it refused its agent for lack of permission, each as a short line (the
     command, or the tool and what it was given), without repeats. Each program says it its own way, when at all:
-    Claude Code lists `permission_denials` on its result; Antigravity's result has a `denied_actions` field (found
-    in its program, not yet seen in a run); Codex reports a command it declined, or one that failed with output
-    saying the approval settings rejected it; Gemini CLI counts rejected calls per tool in `stats`. A program
+    Claude Code (and Qwen Code) list `permission_denials` on the result; Antigravity's result has a
+    `denied_actions` field (found in its program, not yet seen in a run); Codex reports a command it declined, or
+    one that failed with output saying the approval settings rejected it; Gemini CLI counts rejected calls per tool
+    in `stats`, and streaming marks a refused call's result `policy_violation`; Copilot CLI ends a refused request
+    `denied-…`; and some say it only in the refused call's result (TOOL_REFUSED). A program
     that says none of these gives an empty list, which is not a claim that nothing was refused. `unique=False`
     keeps every one, for counting."""
     out, ids = [], set()
@@ -1152,6 +1188,14 @@ def denials(stdout, unique=True) -> list:
                 str(item.get("status")).lower() in ("declined", "rejected", "denied")
                 or item.get("status") == "failed" and REJECTED.search(str(item.get("aggregated_output") or "")[-2000:])):
             out.append(called(item))
+        err = e.get("error") if isinstance(e.get("error"), dict) else {}
+        if e.get("type") == "tool_result" and err.get("type") == "policy_violation":      # Gemini CLI, streaming
+            out.append(called({"tool": e.get("tool_name") or e.get("tool_id") or "tool"}))
+        data = e.get("data") if isinstance(e.get("data"), dict) else e
+        kind = (data.get("result") or {}).get("kind") if isinstance(data.get("result"), dict) else None
+        if e.get("type") == "permission.completed" and str(kind).startswith("denied"):     # Copilot CLI
+            out.append(called(data.get("request") if isinstance(data.get("request"), dict) else data))
+        out.append(tool_refusal(e))
         tools = e["stats"].get("tools") if isinstance(e.get("stats"), dict) else None
         by = tools.get("byName") if isinstance(tools, dict) else None
         for name, tool in (by.items() if isinstance(by, dict) else ()):
@@ -1162,13 +1206,13 @@ def denials(stdout, unique=True) -> list:
     return list(dict.fromkeys(out))[:50] if unique else out
 
 
-SOFT_DENIED = re.compile(r"headless mode cannot prompt for")
+SOFT_DENIED = re.compile(r"headless mode cannot prompt for|^! permission requested: .*auto-rejecting")
 
 
 def soft_denials(stderr) -> list:
-    """Calls Antigravity refused headless without asking. It goes on and exits 0, and says so only on stderr, one
-    line each ("... required approval that headless mode cannot prompt for, so ... auto-denied ..."; the wording
-    is from agy 1.5's own program text, not its documentation)."""
+    """Calls Antigravity or OpenCode refused headless without asking. Each goes on, and says so only on stderr,
+    one line each (agy: "... required approval that headless mode cannot prompt for, so ... auto-denied ...", from
+    agy 1.5's own program text; OpenCode: "! permission requested: <action> (<what>); auto-rejecting")."""
     return [stream.redact(line)[:200] for line in (stderr or "").splitlines() if SOFT_DENIED.search(line)][:50]
 
 
