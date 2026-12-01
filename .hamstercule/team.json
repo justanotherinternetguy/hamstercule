@@ -148,11 +148,17 @@
    "maintainer": false,
    "remote": null,
    "owner": "wintersnowman140@gmail.com",
-   "qualified": false,
+   "qualified": true,
    "uuid": "dc730941-cab5-4744-b772-b20098c3ce89",
    "label": "Pommedeterre08314",
    "joined": 1796144513,
-   "issued": true
+   "issued": true,
+   "agent": "claude",
+   "family": "claude",
+   "hardware": {
+    "cpus": 8,
+    "gpus": []
+   }
   }
  },
  "serves_code": true,
