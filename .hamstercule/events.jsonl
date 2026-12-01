@@ -2280,3 +2280,4 @@
 {"t": 1796159015, "event": "agent_activity", "task": "T106.do", "node": "agy-laptop-d7271a4f", "calls": 1, "recent": ["run_command: grep -rn \"selfupdate\\.Keep\\|keep\\.commit\" hamstercule/"], "measure": {"v": 2, "run": "0e2b9ca93606", "seq": 2, "program": "agy", "elapsed_ms": 125007, "ended": false, "status": "", "calls": 9, "child": 0, "failed": 0, "kinds": {"read": 6, "search": 2, "edit": 0, "run": 0, "other": 0, "unknown": 0, "mixed": 1}, "contains": {"read": 7, "search": 3, "edit": 0, "run": 0}, "first_edit_attempt_ms": null, "first_edit_ms": null, "before_edit": null}}
 {"t": 1796159037, "event": "compute_job", "job": "J7452b1e05427", "by": "CrippledJevil-fe6bf337", "gpu": false, "heavy": false, "task": "T117.do"}
 {"t": 1796159043, "event": "compute_done", "job": "J7452b1e05427", "executor": "pve1-gpu", "exit": 0}
+{"t": 1796159055, "event": "compute_done", "job": "J768df006bb4c", "executor": "pve2-cpu", "exit": 0}
