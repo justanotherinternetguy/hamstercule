@@ -1172,15 +1172,15 @@
    "try": 1,
    "for": 1,
    "item": "T071",
-   "node": "codex-laptop-7104f128",
-   "lease": "fc202c7c",
-   "until": 1796152299,
+   "node": "Pommedeterre08314-dc730941",
+   "lease": "ea430cf8",
+   "until": 1796152304,
    "expiries": 0,
    "base": "a92090f69f86f54233f91559bb54aa3c0df06d3f",
    "sub": null,
-   "opened": 1796148699,
+   "opened": 1796148704,
    "errors": [],
-   "last_node": null,
+   "last_node": "codex-laptop-7104f128",
    "role": "worker",
    "cap": "research",
    "judges": [],
@@ -1198,7 +1198,10 @@
     "K051",
     "K045"
    ],
-   "self_check": false
+   "self_check": false,
+   "given_back": {
+    "codex-laptop-7104f128": 1
+   }
   },
   "T072.do": {
    "state": "leased",

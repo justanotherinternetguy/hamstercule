@@ -1365,3 +1365,5 @@
 {"t": 1796148699, "event": "leased", "task": "T070.do", "node": "agy-laptop-d7271a4f"}
 {"t": 1796148699, "event": "leased", "task": "T071.do", "node": "codex-laptop-7104f128"}
 {"t": 1796148699, "event": "leased", "task": "T072.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796148704, "event": "lease_released", "task": "T071.do", "node": "codex-laptop-7104f128"}
+{"t": 1796148704, "event": "leased", "task": "T071.do", "node": "Pommedeterre08314-dc730941"}
