@@ -200,13 +200,19 @@
    "maintainer": false,
    "remote": null,
    "owner": "drewshulman63@gmail.com",
-   "qualified": false,
+   "qualified": true,
    "uuid": "59c78958-c401-46b9-a997-255f31f2f831",
    "label": "CrippledJevil",
    "joined": 1796155450,
    "login": "drewshulman63@gmail.com",
    "verified": true,
-   "person": "drewshulman63"
+   "person": "drewshulman63",
+   "agent": "agy",
+   "family": "gemini",
+   "hardware": {
+    "cpus": 16,
+    "gpus": []
+   }
   }
  },
  "serves_code": true,
