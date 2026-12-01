@@ -302,3 +302,4 @@
 {"t": 1796129921, "event": "agent_activity", "task": "T020.do", "node": "claude-laptop-3dcff640", "calls": 2, "recent": ["Bash: grep -rn \"Library entries checked without a person\\|What this run trusts\" hamstercule/*.py | …", "Bash: sed -n 40,130p hamstercule/instructions.py; grep -n \"def pick\" -A30 hamstercule/library.py"]}
 {"t": 1796129922, "event": "mirror_refused", "mirror": "github", "error": "git push -q --atomic failed: "}
 {"t": 1796129923, "event": "mirror_refused", "mirror": "github", "error": "ham/state there moved while this hub was pushing: another hub publishes there too"}
+{"t": 1796129931, "event": "compute_done", "job": "Jfa7a4bcfadc4", "executor": "pve1-cpu", "exit": 0}
