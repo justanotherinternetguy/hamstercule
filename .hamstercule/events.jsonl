@@ -104,3 +104,5 @@
 {"t": 1796128275, "event": "compute_done", "job": "J626f48fa117f", "executor": "pve1-cpu", "exit": 0}
 {"t": 1796128281, "event": "upstream_landed", "branch": "main", "commit": "a6afb08e8bb32a232d5baf63b236d9ad94d3be91"}
 {"t": 1796128285, "event": "compute_done", "job": "J27b7ac8c2ec1", "executor": "pve1-cpu", "exit": 0}
+{"t": 1796128286, "event": "submitted", "task": "T008.do", "node": "claude-laptop-3dcff640", "sha": "0e8f122c5c9ead3ee11fbc4246f4c9e3d29691c8"}
+{"t": 1796128286, "event": "task_completed", "task": "T008", "by": "claude-laptop-3dcff640", "commit": "0165191f583a47a79e0f3a30fd6d02cefcde5d8d"}
