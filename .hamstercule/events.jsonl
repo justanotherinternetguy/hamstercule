@@ -1289,3 +1289,4 @@
 {"t": 1796147201, "event": "compute_done", "job": "J3e87be57baa9", "executor": "pve2-cpu", "exit": 0}
 {"t": 1796147242, "event": "agent_activity", "task": "T063.do", "node": "claude-laptop-3dcff640", "calls": 4, "recent": ["Bash: python3 - <<'EOF' p='hamstercule/stream.py'; s=open(p).read() a=''' listing = any(a == \"--lis…", "Bash: F=.hamstercule/board/T063/files; sed -i 's/ print(\" \", x)/ print(\" \", x[:600])/' $F/debug.py;…", "Bash: O=$(ls -d compute-out/*/.hamstercule/board/T063/files); for p in claude agy codex; do jq -s -…", "Bash: O=$(ls -d compute-out/*/.hamstercule/board/T063/files); jq -r '.trace[] | select(.[1]==\"other…"]}
 {"t": 1796147261, "event": "compute_job", "job": "Jdda6668d3bd5", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T063.do"}
+{"t": 1796147277, "event": "compute_done", "job": "Jdda6668d3bd5", "executor": "pve2-cpu", "exit": 0}
