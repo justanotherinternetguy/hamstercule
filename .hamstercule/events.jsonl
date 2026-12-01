@@ -509,3 +509,4 @@
 {"t": 1796138501, "event": "compute_done", "job": "J96fa5aad559a", "executor": "pve2-cpu", "exit": 0}
 {"t": 1796138531, "event": "progress", "node": "claude-laptop-3dcff640", "owner": "justanotherinternetguy@github", "task": "T017.do", "role": "worker", "title": "Landed work reaches the running hub and executors", "text": "Landed ham/main now reaches the hub's ~/hamstercule and the executors' clones: it is tried for imports, the hub restarts at a moment when no check runs, a failed start rolls back, and the dashboard shows each commit. bin/ham no longer imports from the cwd. Needs one manual pull and restart to bootstrap.", "milestone": true}
 {"t": 1796138541, "event": "compute_done", "job": "J25b6b9dab423", "executor": "pve1-gpu", "exit": 0}
+{"t": 1796138543, "event": "submitted", "task": "T017.do", "node": "claude-laptop-3dcff640", "sha": "61d27b34e7d8c8d6436a9b870dc1d2434d997c25"}

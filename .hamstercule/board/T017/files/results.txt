@@ -1,0 +1,13 @@
+Cluster runs (ham compute run, pve2-cpu, Python 3.12.3, git 2.43.0)
+
+check.sh on this worktree:
+  compile ok
+  bin/ham --help from a dir that holds a broken hamstercule/ package: ok (the cwd copy is not imported)
+  bin/ham --help with PYTHONSAFEPATH=1: ok
+
+check-merged.sh on this change merged onto ham/main b1d05ca (T021, T025 in), tree faaef3e:
+  test_compute_cluster  Ran 6 tests   OK   (includes the new SelfUpdate test)
+  test_fix_f            Ran 23 tests  OK   (config template vs ws.DEFAULTS)
+  test_http             Ran 6 tests   OK
+  test_security         Ran 10 tests  OK
+  test_agents           Ran 54 tests  OK
