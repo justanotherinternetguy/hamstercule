@@ -350,6 +350,13 @@
    "why": [],
    "reviews": [],
    "approved": "8cf80d1c14817bee"
+  },
+  "T026": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "20f6dc10d3257546"
   }
  },
  "blocked": "",
@@ -526,6 +533,38 @@
     "K010",
     "K012",
     "K011"
+   ],
+   "self_check": false
+  },
+  "T026.do": {
+   "state": "leased",
+   "attempt": 1,
+   "try": 1,
+   "for": 1,
+   "item": "T026",
+   "node": "agy-laptop-d7271a4f",
+   "lease": "75467351",
+   "until": 1796143594,
+   "expiries": 0,
+   "base": "845da660a4b3219a5ea3030643733f4ce774ec04",
+   "sub": null,
+   "opened": 1796138194,
+   "errors": [],
+   "last_node": null,
+   "role": "worker",
+   "cap": "build",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T026/report.md",
+    ".hamstercule/board/T026/lessons.json"
+   ],
+   "prefixes": [
+    ".hamstercule/board/T026/files/"
+   ],
+   "code": true,
+   "minutes": 45,
+   "lessons": [
+    "K010"
    ],
    "self_check": false
   }
