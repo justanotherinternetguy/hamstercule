@@ -968,3 +968,4 @@
 {"t": 1796144621, "event": "task_posted", "task": "T049", "by": "human", "approved": true}
 {"t": 1796144621, "event": "task_open", "task": "T049.do", "cap": "build"}
 {"t": 1796144621, "event": "leased", "task": "T049.do", "node": "codex-laptop-7104f128"}
+{"t": 1796144663, "event": "agent_activity", "task": "T048.do", "node": "agy-laptop-d7271a4f", "calls": 3, "recent": ["run_command: grep -n -C 10 'revoke\\|remove_person\\|\"remove\"' tests/test_agents.py tests/test_team.py", "read_file", "run_command: grep -n -C 5 'self\\.changed' hamstercule/hub.py"]}
