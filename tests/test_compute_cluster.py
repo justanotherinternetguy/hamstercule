@@ -136,7 +136,11 @@ class Cluster(unittest.TestCase):
         alice = t.nodes["alice"]
         (task,) = alice.next(1)["tasks"]
         wt = Path(task["worktree"])
+        own = wt / ".hamstercule" / "board" / task["id"].split(".")[0] / "files"
+        own.mkdir(parents=True, exist_ok=True)
+        (own / "probe.txt").write_text("mine")                       # the task's own files go with the job
         (wt / "train.py").write_text("import os\nprint('epoch 1', os.environ['HAM_JOB'][:1])\n"
+                                     f"print(open('.hamstercule/board/{task['id'].split('.')[0]}/files/probe.txt').read())\n"
                                      "open('model.txt', 'w').write('weights')\n"
                                      "os.makedirs('ckpt/sub'); open('ckpt/sub/best.pt', 'w').write('b')\n")
         said, dest = [], tmpdir(self) / "back"
@@ -144,6 +148,7 @@ class Cluster(unittest.TestCase):
             "model.txt", "ckpt", "nothing.txt"], "out": str(dest)}, out=said.append, poll=0.2)
         self.assertEqual(rc, 0, said)
         self.assertIn("epoch 1 J", "\n".join(said))                     # its output, as it ran
+        self.assertIn("mine", "\n".join(said))
         self.assertTrue(any("on pve1-gpu" in s for s in said))
         self.assertTrue((dest / "model.txt").exists(), (said, lines, t.hub.compute.load()["jobs"]))
         self.assertEqual((dest / "model.txt").read_text(), "weights")

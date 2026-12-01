@@ -1271,6 +1271,9 @@ class Node:
         wt = self.dir / "wt" / tid
         files = [f for f in git(wt, "ls-files", "-co", "--exclude-standard", "-z").split("\0")
                  if f and not f.startswith(WS + "/")] + list(opts.get("include") or [])
+        own = wt / WS / "board" / tid.split(".")[0] / "files"      # where the task keeps its scripts and results:
+        files += [x.relative_to(wt).as_posix() for x in sorted(own.rglob("*"))      # they go with every job
+                  if x.is_file() and not x.is_symlink()] if own.is_dir() else []
         tar = compute.tar_files(wt, files)
         cap = 20 << 20
         if len(tar) > cap:
