@@ -1350,15 +1350,15 @@
    "try": 1,
    "for": 1,
    "item": "T080",
-   "node": "codex-laptop-7104f128",
-   "lease": "5d2693bd",
-   "until": 1796154294,
+   "node": "claude-laptop-3dcff640",
+   "lease": "a13fa0d8",
+   "until": 1796154303,
    "expiries": 0,
    "base": "6f24ee759e682d7c4bccf3131a928a5eb229667d",
    "sub": null,
-   "opened": 1796150694,
+   "opened": 1796150703,
    "errors": [],
-   "last_node": null,
+   "last_node": "codex-laptop-7104f128",
    "compute": "cpu-heavy",
    "role": "worker",
    "cap": "research",
@@ -1377,7 +1377,10 @@
     "K068",
     "K067"
    ],
-   "self_check": false
+   "self_check": false,
+   "given_back": {
+    "codex-laptop-7104f128": 1
+   }
   }
  },
  "intaken": 1796127687,
