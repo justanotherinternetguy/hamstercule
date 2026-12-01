@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import re
@@ -1075,6 +1076,10 @@ def _claude_plugin() -> str:
     """Install Hamstercule's plugin into Claude Code: its skills and hooks. Says what happened."""
     if not shutil.which("claude"):
         return "run " + " && ".join(" ".join(c) for c in CLAUDE_PLUGIN)
+    with contextlib.suppress(OSError, subprocess.TimeoutExpired):     # there already, from wherever (a local
+        listed = subprocess.run(["claude", "plugin", "list"], capture_output=True, text=True, timeout=60)  # checkout
+        if "hamstercule@" in listed.stdout:                             # too): adding it again would only clash
+            return "the hamstercule plugin is installed already"
     for cmd in CLAUDE_PLUGIN:
         try:
             p = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
