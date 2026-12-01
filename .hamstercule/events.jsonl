@@ -2450,3 +2450,5 @@
 {"t": 1796161604, "event": "node_stale", "node": "CrippledJevil-fe6bf337", "commit": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064", "offer": "733548419be7875748d6e1940eb62727d34ba7a7", "why": "running 53bc0b3c6c, hub runs 733548419b"}
 {"t": 1796161609, "event": "node_stale", "node": "agy-laptop-d7271a4f", "commit": "a434bbcc33e1b3e50c31efa46e1c903230edacde", "offer": "733548419be7875748d6e1940eb62727d34ba7a7", "why": "running a434bbcc33, hub runs 733548419b"}
 {"t": 1796161609, "event": "node_stale", "node": "CrippledJevil-59c78958", "commit": "a434bbcc33e1b3e50c31efa46e1c903230edacde", "offer": "733548419be7875748d6e1940eb62727d34ba7a7", "why": "running a434bbcc33, hub runs 733548419b"}
+{"t": 1796161610, "event": "node_stale", "node": "codex-laptop-7104f128", "commit": "a434bbcc33e1b3e50c31efa46e1c903230edacde", "offer": "733548419be7875748d6e1940eb62727d34ba7a7", "why": "running a434bbcc33, hub runs 733548419b"}
+{"t": 1796161610, "event": "node_stale", "node": "claude-laptop-3dcff640", "commit": "a434bbcc33e1b3e50c31efa46e1c903230edacde", "offer": "733548419be7875748d6e1940eb62727d34ba7a7", "why": "running a434bbcc33, hub runs 733548419b"}
