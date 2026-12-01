@@ -1593,3 +1593,4 @@
 {"t": 1796151007, "event": "agent_activity", "task": "T081.do", "node": "claude-laptop-3dcff640", "calls": 2, "recent": ["Bash: sed -n 1,60p tests/run.py", "Bash: python3 - <<'EOF' from pathlib import Path p = Path(\"hamstercule/selfupdate.py\") s = p.read_t…"]}
 {"t": 1796151027, "event": "agent_activity", "task": "T086.do", "node": "agy-laptop-d7271a4f", "calls": 6, "recent": ["run_command: grep -n \"instructions\" tests/test_skills.py tests/test_board.py tests/test_prompts.py …", "run_command: grep -rn \"load_config\" hamstercule/ tests/", "read_file", "run_command: grep -rn '\"leased\"' hamstercule/ tests/test_metrics.py", "read_file", "run_command: /home/thinkies/NewGit/hamstercule/bin/ham task list"]}
 {"t": 1796151045, "event": "compute_job", "job": "J654f8d468837", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T081.do"}
+{"t": 1796151052, "event": "compute_done", "job": "J654f8d468837", "executor": "pve2-cpu", "exit": 0}
