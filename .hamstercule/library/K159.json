@@ -2,28 +2,46 @@
  "id": "K159",
  "kind": "lesson",
  "title": "census.py leaves $VAR paths unexpanded, so H=.hamstercule reads count as other-project",
- "summary": "When auditing or extending hamstercule/census.py, expand simple NAME=value assignments into later paths in the same call.",
+ "summary": "Expect F=.hamstercule/board/X/files; ls $F to class as board; $(...) or backtick values stay unexpanded.",
  "tags": [],
  "links": [
   "T142.do"
  ],
- "by": "Pommedeterre08314-dc730941",
- "owner": "wintersnowman140@gmail.com",
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
  "t": 1796168762,
  "status": "open",
  "chars": 240,
  "supersedes": [],
  "trust": "provisional",
  "origin": {
-  "node": "Pommedeterre08314-dc730941",
-  "owner": "wintersnowman140@gmail.com",
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
   "agent": "claude",
   "family": "claude",
-  "task": "T142.do",
-  "commit": "e4ef1ce0a82f1c576e896fa7bec6fd1ca084bb55"
+  "task": "T147.do",
+  "commit": "458cd3a9a810a316bc4bc1e97306298eafbdc45f"
  },
  "helped": 0,
  "hurt": 0,
  "seen": 1,
- "attachments": []
+ "attachments": [],
+ "amended": [
+  {
+   "was": "When auditing or extending hamstercule/census.py, expand simple NAME=value assignments into later paths in the same call.",
+   "task": "T147.do",
+   "t": 1796169419,
+   "by": "Pommedeterre08314-dc730941",
+   "origin": {
+    "node": "Pommedeterre08314-dc730941",
+    "owner": "wintersnowman140@gmail.com",
+    "agent": "claude",
+    "family": "claude",
+    "task": "T142.do",
+    "commit": "e4ef1ce0a82f1c576e896fa7bec6fd1ca084bb55"
+   },
+   "helped": 1,
+   "hurt": 0
+  }
+ ]
 }

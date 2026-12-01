@@ -3079,3 +3079,7 @@
 {"t": 1796169419, "event": "compute_job", "job": "J9f077f587058", "by": "hub", "gpu": false, "heavy": true, "task": null}
 {"t": 1796169427, "event": "compute_job", "job": "J596f3c273440", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T146.do"}
 {"t": 1796169451, "event": "compute_done", "job": "J596f3c273440", "executor": "pve1-gpu", "exit": 0}
+{"t": 1796169467, "event": "compute_done", "job": "J9f077f587058", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796169467, "event": "checked", "task": "T147", "name": "tests", "ok": true, "seconds": 48.1}
+{"t": 1796169467, "event": "task_completed", "task": "T147", "by": "claude-laptop-3dcff640", "commit": "458cd3a9a810a316bc4bc1e97306298eafbdc45f"}
+{"t": 1796169467, "event": "seed_scored", "task": "T147", "files": ["hamstercule/census.py", "hamstercule/templates/config.toml", "hamstercule/stream.py", "tests/test_stream.py", "tests/test_census.py"], "changed": ["hamstercule/census.py", "tests/test_census.py"], "recall5": 1.0, "hit": true, "off": false}
