@@ -2842,3 +2842,8 @@
 {"t": 1796167334, "event": "lesson", "id": "K151", "what": "lesson", "title": "metrics.units() is shared by the A/B and the live-vs-baseline comparison", "summary": "Gate a new A/B-only exclusion in metrics.units() on need_arms, so before_after's need_arms=False live sample does not change.", "node": "claude-laptop-3dcff640"}
 {"t": 1796167334, "event": "task_open", "task": "T137.do", "cap": "build", "arms": {"seed": false, "map": true}}
 {"t": 1796167334, "event": "leased", "task": "T137.do", "node": "CrippledJevil-fe6bf337"}
+{"t": 1796167362, "event": "node_stale", "node": "claude-laptop-3dcff640", "commit": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf", "offer": "53779a28363b79c9d10f4e3a26b9e7f0f3dce9a6", "why": "running 1667ea0ab5, hub runs 53779a2836"}
+{"t": 1796167362, "event": "node_stale", "node": "codex-laptop-7104f128", "commit": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf", "offer": "53779a28363b79c9d10f4e3a26b9e7f0f3dce9a6", "why": "running 1667ea0ab5, hub runs 53779a2836"}
+{"t": 1796167362, "event": "node_stale", "node": "Pommedeterre08314-dc730941", "commit": null, "offer": "53779a28363b79c9d10f4e3a26b9e7f0f3dce9a6", "why": "no code commit reported (pre-update node)"}
+{"t": 1796167362, "event": "node_stale", "node": "CrippledJevil-fe6bf337", "commit": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064", "offer": "53779a28363b79c9d10f4e3a26b9e7f0f3dce9a6", "why": "running 53bc0b3c6c, hub runs 53779a2836"}
+{"t": 1796167362, "event": "node_stale", "node": "CrippledJevil-59c78958", "commit": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf", "offer": "53779a28363b79c9d10f4e3a26b9e7f0f3dce9a6", "why": "running 1667ea0ab5, hub runs 53779a2836"}
