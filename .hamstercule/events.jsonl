@@ -1477,3 +1477,4 @@
 {"t": 1796150130, "event": "submitted", "task": "T078.do", "node": "claude-laptop-3dcff640", "sha": "6bd8d0d902f694e6aa257c9bd60e8bd0dd949cba"}
 {"t": 1796150130, "event": "compute_job", "job": "Jfe226d955a91", "by": "hub", "gpu": false, "heavy": true, "task": null}
 {"t": 1796150132, "event": "compute_done", "job": "Jb9b9932fe615", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796150145, "event": "compute_job", "job": "J1f6dfc132719", "by": "Pommedeterre08314-dc730941", "gpu": false, "heavy": false, "task": "T075.do"}
