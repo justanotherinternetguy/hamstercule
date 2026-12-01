@@ -1,0 +1,7 @@
+.....................
+21 tests in 4s on 16 workers; slowest: test_a_run_that_repeats_itself_is_stopped 4s, test_a_run_stopped_as_stuck_is_handed_back_with_it 3s, test_an_urgent_note_is_given_into_the_running_sess 1s, test_claude_code_streams_its_prompt_on_stdin_with_ 1s, test_an_urgent_note_reaches_a_working_claude_code_ 1s
+OK
+tests exit 0
+replay claude exit 0
+replay agy exit 0
+replay codex exit 0
