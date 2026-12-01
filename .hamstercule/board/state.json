@@ -8,6 +8,13 @@
    "reviews": [],
    "approved": "d90b76372265dba8",
    "auto": true
+  },
+  "T002": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "7831c789399e4c79"
   }
  },
  "blocked": "",
@@ -36,6 +43,35 @@
    "prefixes": [],
    "code": false,
    "minutes": 45
+  },
+  "T002.do": {
+   "state": "open",
+   "attempt": 1,
+   "try": 1,
+   "for": 1,
+   "item": "T002",
+   "node": null,
+   "lease": null,
+   "until": 0,
+   "expiries": 0,
+   "base": null,
+   "sub": null,
+   "opened": 1796127709,
+   "errors": [],
+   "last_node": null,
+   "role": "worker",
+   "cap": "build",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T002/report.md",
+    ".hamstercule/board/T002/lessons.json"
+   ],
+   "prefixes": [
+    ".hamstercule/board/T002/files/"
+   ],
+   "code": true,
+   "minutes": 45,
+   "lessons": []
   }
  },
  "intaken": 1796127687
