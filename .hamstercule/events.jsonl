@@ -2900,3 +2900,10 @@
 {"t": 1796167766, "event": "task_completed", "task": "T141", "by": "Pommedeterre08314-dc730941"}
 {"t": 1796167766, "event": "lesson", "id": "K154", "what": "lesson", "title": "simtask (task-history RRF) loses hunks on fresh tasks despite raising hit@1", "summary": "Do not put the simtask pack order forward; on the fresh set E at 4500 B it covers 40/198 vs today's 44/198 (net -4, -5 without its largest gain).", "node": "Pommedeterre08314-dc730941"}
 {"t": 1796167784, "event": "compute_job", "job": "J2a83e968e2ea", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T137.do"}
+{"t": 1796167791, "event": "compute_done", "job": "J627c1a793afd", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796167792, "event": "checked", "task": "T132", "name": "tests", "ok": true, "seconds": 47.1}
+{"t": 1796167792, "event": "task_completed", "task": "T132", "by": "claude-laptop-3dcff640", "commit": "8b88075c1d3cda45df8d302224bfd8d31ea3b015"}
+{"t": 1796167792, "event": "seed_scored", "task": "T132", "files": ["hamstercule/census.py", "hamstercule/stream.py", "tests/test_census.py", "hamstercule/metrics.py", "tests/run.py"], "changed": ["hamstercule/census.py", "tests/test_census.py"], "recall5": 1.0, "hit": true, "off": false}
+{"t": 1796167792, "event": "lesson", "id": "K155", "what": "lesson", "title": "agy's first edit is the first step to end well, counted in start order", "summary": "When finding agy's first project edit from a saved log, pick the first tool step that ends DONE and edits the project, and take its index in start order; do not take the first edit in log order.", "node": "claude-laptop-3dcff640"}
+{"t": 1796167792, "event": "task_posted", "task": "T142", "by": "hub", "approved": true}
+{"t": 1796167792, "event": "task_open", "task": "T142.do", "cap": "research"}

@@ -1,0 +1,31 @@
+{
+ "id": "K155",
+ "kind": "lesson",
+ "title": "agy's first edit is the first step to end well, counted in start order",
+ "summary": "When finding agy's first project edit from a saved log, pick the first tool step that ends DONE and edits the project, and take its index in start order; do not take the first edit in log order.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T132.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796167744,
+ "status": "open",
+ "chars": 270,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T132.do",
+  "commit": "8b88075c1d3cda45df8d302224bfd8d31ea3b015"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

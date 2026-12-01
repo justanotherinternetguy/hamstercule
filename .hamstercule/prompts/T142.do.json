@@ -1,0 +1,19 @@
+{
+ "id": "T142.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T142/report.md"
+ },
+ "ctx": {
+  "item": "T142",
+  "part": "do",
+  "kind": "research",
+  "title": "Loop 4 read-census: test",
+  "loop": {
+   "n": 4,
+   "track": "read-census",
+   "stage": "test"
+  }
+ }
+}
