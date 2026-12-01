@@ -1,0 +1,12 @@
+{
+ "id": "T058",
+ "title": "A node stops, and says why, when its agent cannot sign in or the hub rejects its token",
+ "body": "Seen on 2026-12-01: the claude CLI's OAuth had expired, so every agent run exited in ~2s ('Failed to authenticate: OAuth session expired'), no report.md was written, and the node gave the task back and took it again every ~26s (T046 136 times, T047 too). After the node's token was revoked, it then logged 'hub out of reach (hub answered 401 ...); trying again' indefinitely. T048 may cover the hub side; this is the node side. Done when: a harness auth failure (e.g. claude's authentication_failed / is_api_error_message) is recognised, the task is released with that reason and the node pauses or stops with a clear message instead of re-taking work; a 401 from the hub is treated as fatal (stop and say to rejoin) rather than as 'out of reach'; tests cover both.",
+ "kind": "do",
+ "check": null,
+ "deps": [],
+ "posted_by": "Pommedeterre08314-dc730941",
+ "posted": 1796145781,
+ "owner": "wintersnowman140@gmail.com",
+ "difficulty": "medium"
+}

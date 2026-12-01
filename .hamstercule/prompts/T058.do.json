@@ -1,0 +1,15 @@
+{
+ "id": "T058.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T058/report.md"
+ },
+ "ctx": {
+  "item": "T058",
+  "part": "do",
+  "kind": "do",
+  "title": "A node stops, and says why, when its agent cannot sign in or the hub rejects its token",
+  "difficulty": "medium"
+ }
+}
