@@ -690,6 +690,45 @@ say({{'type': 'result', 'subtype': 'success', 'num_turns': 2, 'total_cost_usd': 
         self.assertEqual(told[0]["session"], ran.session)
         self.assertEqual(len(ran.session), 36)
 
+    def test_a_session_kept_up_by_what_it_left_running_is_ended_after_its_result(self):
+        # Claude Code stays up while a background task of its own runs, saying only keep_alive. A second turn within
+        # the grace period (each step 1 s apart, 3.3 s in all: more than the 2 s grace) restarts it and is kept.
+        fake = program(self.d, "claude", """
+import subprocess
+sys.stdin.readline()
+subprocess.Popen(['sh', '-c', 'sleep 600 | cat'])           # left running in its process group
+say({'type': 'system', 'subtype': 'init', 'session_id': 'S7'})
+say({'type': 'result', 'subtype': 'success', 'num_turns': 1, 'session_id': 'S7'})
+t0 = time.time()
+for at, e in ((1.0, {'type': 'assistant', 'parent_tool_use_id': None, 'message': {'content': [
+                   {'type': 'tool_use', 'id': 'u1', 'name': 'Bash', 'input': {'command': 'ls'}}]}}),
+              (2.0, {'type': 'user', 'parent_tool_use_id': None, 'message': {'content': [
+                   {'type': 'tool_result', 'tool_use_id': 'u1', 'content': 'a.py'}]}}),
+              (3.3, {'type': 'result', 'subtype': 'success', 'num_turns': 2, 'session_id': 'S7'}),
+              (1e9, None)):
+    while time.time() - t0 < at:
+        say({'type': 'keep_alive'})
+        time.sleep(0.2)
+    say(e)
+""")
+        told, out, t0 = [], io.StringIO(), time.time()
+        with contextlib.redirect_stdout(out):
+            ran = drive.run_task(WS(self.d, claude=fake, args=[], result_grace=2),
+                                 {"id": "T1.do", "attempt": 1, "prompt": "go"}, logs=self.d / "logs",
+                                 started=lambda **kw: told.append(kw))
+        self.assertLess(time.time() - t0, 15)
+        self.assertIn("T1.do ok, 2 turns", ran)                   # handed in with its last result, not timed out
+        self.assertRegex(out.getvalue(),             # what it left running, named in one line
+                         r"T1\.do: ended \d s after its result; it had left running: sh -c sleep 600 \| cat\n")
+        for _ in range(30):                                        # its process group is gone
+            try:
+                os.killpg(told[0]["pid"], 0)
+            except ProcessLookupError:
+                break
+            time.sleep(0.1)
+        else:
+            self.fail("the fake's process group is still there")
+
     def test_without_streaming_it_runs_as_before(self):
         fake = program(self.d, "claude", "print(json.dumps({'argv': sys.argv[1:], 'num_turns': 1, 'stdin': sys.stdin.read()}))\n")
         ran = drive.run_task(WS(self.d, claude=fake, args=[], stream=False), {"id": "T1.do", "attempt": 1, "prompt": "go"},

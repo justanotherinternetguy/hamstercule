@@ -65,7 +65,7 @@ DEFAULTS = {
     "lessons": {"per_task": 3, "retire_margin": 3},
     "drive": {"claude": "claude", "args": [], "task_timeout": 10800,
               "stream": True, "loop_repeats": 3, "loop_window": 5, "resume": True, "steer": True,
-              "activity_events": 200},
+              "activity_events": 200, "result_grace": 300},
 }
 
 

@@ -323,6 +323,8 @@ def run_task(ws, task, logs=None, stop=None, h: Harness | None = None, activity=
     log = new_log(Path(logs) if logs else ws.p("logs"), f"{task['id']}.{task['attempt']}")
     errs = log.with_suffix(".err")
     t0, limited, denied, feed, login = time.time(), None, [], None, None
+    grace = float(cfg.get("result_grace", 300) or 0)
+    quiet, idle, rest = None, None, b""     # since when it has shown no progress after its result; how long it did
     pool = None
     env = agent_env(h, ws.root)
     env.pop("HAM_COPY_SOCKET", None)
@@ -349,7 +351,12 @@ def run_task(ws, task, logs=None, stop=None, h: Harness | None = None, activity=
                 note, sent, given = None, {}, 0
                 while note is None:
                     if reader is not None:
-                        reader.feed(tail.read())
+                        data = tail.read()
+                        reader.feed(data)
+                        if quiet is not None:
+                            *lines, rest = (rest + data).split(b"\n")
+                            if any(map(progress, lines)) or len(rest) > 1 << 20:     # no keep_alive is that long
+                                quiet, rest = time.time(), b"" if len(rest) > 1 << 20 else rest
                         if reader.session and reader.session != session:
                             session = reader.session
                             if started:
@@ -359,8 +366,13 @@ def run_task(ws, task, logs=None, stop=None, h: Harness | None = None, activity=
                         if feed and reader.results:
                             # A turn has ended. With its input closed, the program finishes what it still has (another
                             # turn that a background task starts, a note it has read) and exits: the first result is not
-                            # always the last, so the run is over when the process is, not before.
+                            # always the last, so the run is over when the process is, not before. Unless all it
+                            # still has is something of its own left running (Claude Code stays up while a background
+                            # task does, saying only `keep_alive`): with no progress for `result_grace` seconds the run
+                            # is over, with its result, and its group is ended below.
                             feed.close()
+                            if quiet is None and grace > 0:
+                                quiet = time.time()
                         elif feed and steer and given < STEER_MAX:
                             for ids, text in steer.due()[:STEER_MAX - given]:
                                 u = str(uuid.uuid4())
@@ -370,6 +382,12 @@ def run_task(ws, task, logs=None, stop=None, h: Harness | None = None, activity=
                         note = ""
                     elif reader is not None and reader.loop:
                         note = f"stopped: {reader.loop}"
+                    elif quiet is not None and time.time() - quiet > grace:
+                        note, idle = "", time.time() - quiet
+                        left = left_running(p.pid)
+                        print(f"  {task['id']}: ended {idle:.0f} s after its result; it had left running: "
+                              + ("; ".join(left[:5]) + (" …" if len(left) > 5 else "") if left else "nothing"),
+                              flush=True)
                     elif time.time() - t0 > limit:
                         note = "timed out"
                     elif stop is not None and stop.is_set():
@@ -392,14 +410,16 @@ def run_task(ws, task, logs=None, stop=None, h: Harness | None = None, activity=
                 fe.seek(0)
                 out, err = fo.read().decode(errors="replace"), fe.read().decode(errors="replace")
                 evs = events(out)               # read once: the checks below all look at the same report
-                limited = usage_limit(evs if evs else out, err, p.returncode)
-                login = None if limited else login_needed(out, err, p.returncode, evs=evs)
+                # Ended here after its result (`result_grace`): it finished as its result says, not as killed.
+                rc = p.returncode if idle is None else 0 if str(reader.status or "success").lower() == "success" else 1
+                limited = usage_limit(evs if evs else out, err, rc)
+                login = None if limited else login_needed(out, err, rc, evs=evs)
                 denied = list(dict.fromkeys(denials(evs) + soft_denials(err)))
                 # Antigravity exits 0 when its turn did not succeed too (cancelled, interrupted, a call refused
                 # headless): its result's status says how the turn ended.
                 status = str(reader.status or "") if reader is not None and h.stream == "agy" else ""
-                ok = p.returncode == 0 and not limited and not login and (not status or status.upper() == "SUCCESS")
-                note = ("ok" if ok else f"exit {p.returncode}" if p.returncode else f"ended {status or 'error'}") + usage(evs)
+                ok = rc == 0 and not limited and not login and (not status or status.upper() == "SUCCESS")
+                note = ("ok" if ok else f"exit {rc}" if rc else f"ended {status or 'error'}") + usage(evs)
                 if denied:
                     note += "; refused: " + "; ".join(denied[:5]) + (" …" if len(denied) > 5 else "")
     except OSError as e:
@@ -576,6 +596,39 @@ def new_log(d, stem) -> Path:
         if not (os.path.lexists(log) or os.path.lexists(log.with_suffix(".err"))):
             return log
         k += 1
+
+
+HOUSEKEEPING = {"keep_alive", "system", "rate_limit_event"}
+
+
+def progress(line: bytes) -> bool:
+    """Is this line of a streaming program real progress (a message, a tool call or its result, another result),
+    not housekeeping (`keep_alive`, a system notice) nor a stray line?"""
+    try:
+        e = json.loads(line)
+    except ValueError:
+        return False
+    return isinstance(e, dict) and isinstance(e.get("type"), str) and e["type"] not in HOUSEKEEPING
+
+
+def left_running(group) -> list:
+    """The command lines of what is still in process group `group` other than its leader, shortened, each once: a
+    command that another one listed holds (`tail` of `sh -c 'tail -F x | grep y'`) is not said again."""
+    cmds = []
+    with contextlib.suppress(OSError):
+        for d in sorted((d for d in Path("/proc").iterdir() if d.name.isdigit()), key=lambda d: int(d.name)):
+            if int(d.name) == group:
+                continue
+            try:
+                if int((d / "stat").read_bytes().rsplit(b")", 1)[1].split()[2]) != group:
+                    continue
+                words = [w.decode(errors="replace") for w in (d / "cmdline").read_bytes().split(b"\0") if w]
+            except (OSError, ValueError, IndexError):
+                continue
+            if words:
+                cmds.append(" ".join(words))
+    cmds = [c for c in dict.fromkeys(cmds) if not any(c != o and c in o for o in cmds)]
+    return [c if len(c) <= 100 else c[:99] + "…" for c in cmds]
 
 
 def ended(p) -> bool:
