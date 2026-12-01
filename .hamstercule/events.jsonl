@@ -1559,3 +1559,4 @@
 {"t": 1796150717, "event": "task_posted", "task": "T084", "by": "hub", "approved": true}
 {"t": 1796150717, "event": "task_posted", "task": "T085", "by": "hub", "approved": true}
 {"t": 1796150717, "event": "task_open", "task": "T081.do", "cap": "build"}
+{"t": 1796150718, "event": "leased", "task": "T081.do", "node": "Pommedeterre08314-dc730941"}
