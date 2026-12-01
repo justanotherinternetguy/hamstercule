@@ -122,6 +122,32 @@ class Placement(unittest.TestCase):
         self.assertEqual(len(got), 2)                                   # one slot each: the third waits
         self.assertIn("no GPU of the cluster has 16 GB", compute.fits({**self.job(11, gpu=True, vram_gb=16)}, inv))
 
+    def test_a_project_image_is_cached_by_its_inputs_and_runs_only_where_a_runtime_is(self):
+        d = tmpdir(self)
+        (d / "Dockerfile").write_text('FROM python:3.12\n# COPY notes.txt /\nCOPY --chown=1:1 req.txt \\\n'
+                                      '  src/ /app/\nCOPY --from=build /x /y\nADD ["conf/*.toml", "/etc/"]\n')
+        for rel, text in {"req.txt": "numpy", "src/a.py": "1", "conf/a.toml": "a", "notes.txt": "n", "x": "x"}.items():
+            (d / rel).parent.mkdir(exist_ok=True)
+            (d / rel).write_text(text)
+        self.assertEqual(executor.copied((d / "Dockerfile").read_text()), ["req.txt", "src/", "conf/*.toml"])
+        first = executor.context_hash(d, "Dockerfile")
+        (d / "notes.txt").write_text("not copied")
+        (d / "x").write_text("not from this context")
+        self.assertEqual(executor.context_hash(d, "Dockerfile"), first)
+        for rel in ("src/a.py", "conf/b.toml", "req.txt"):                 # a copied file, a new one a glob takes
+            (d / rel).write_text("changed")
+            self.assertNotEqual(executor.context_hash(d, "Dockerfile"), first, rel)
+            first = executor.context_hash(d, "Dockerfile")
+        ws = SimpleNamespace(cfg={"compute": {"dockerfile": "", "image": ""}})
+        self.assertEqual(compute.container(ws, {"Dockerfile", "a.py"}), {"dockerfile": "Dockerfile"})
+        self.assertEqual(compute.container(ws, {"a.py"}), {})
+        inv, now = self.inv(), 1000
+        live = {n: {"t": now} for n in NAMES.values()}
+        boxed = self.job(1, container={"dockerfile": "Dockerfile"})
+        self.assertEqual(compute.place({boxed["id"]: boxed}, inv, live, now), [])
+        live["pve1-gpu"]["runtime"] = "podman version 5.4.2"
+        self.assertEqual(compute.place({boxed["id"]: boxed}, inv, live, now), [(boxed["id"], "pve1-gpu", None)])
+
 
     def test_light_slots_host_exclusion_and_one_job_per_card(self):
         inv, now = self.inv(), 1000

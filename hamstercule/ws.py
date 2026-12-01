@@ -56,6 +56,7 @@ DEFAULTS = {
               "effort": {"easy": "medium", "hard": "high"},
               "acceptance_after": 5, "acceptance_range": [0.5, 2.0]},
     "runner": {"wrap": ""},
+    "compute": {"dockerfile": "", "image": ""},
     "autonomy": {"mode": "full", "review_online_window_seconds": 180, "plan_tries": 3},
     "scout": {"every_hours": 24, "after_tasks": 10, "topics": [], "x_accounts": [], "subreddits": [], "max_finds": 5,
               "since_days": 14},

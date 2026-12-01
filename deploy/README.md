@@ -242,6 +242,37 @@ Jobs run as `ham`, so what they need is installed where `ham` can use it: a Pyth
 `/opt/ham-py`, owned by `ham`, named in each executor's `note`. On a guest, `sudo -u ham tsp -l` shows the job that
 runs and the ones that wait there.
 
+### Jobs in the project's container
+
+The guests differ (Ubuntu VMs, Debian LXC guests), so a project can declare the one environment its jobs run in:
+a `Dockerfile` at the root of the repository, or in the run's `.hamstercule/config.toml`:
+
+```toml
+[compute]
+dockerfile = "docker/Dockerfile"    # another Dockerfile; the build context is still the repository's root
+# image = "docker.io/library/python:3.12-slim"   # or a ready image, pulled on the guest: no build
+```
+
+Without either, jobs run as before. With one, every job of the run goes only to an executor that has a container
+runtime, and runs there in the image: the executor builds it on its own guest (never on a member's machine), as
+the first part of the job's own command in the guest's task-spooler queue, so the build waits its turn and its
+output starts the job's log. The image is tagged `ham-env:<hash>`, the hash of the Dockerfile, the
+`.dockerignore` and every file its COPY and ADD lines take, so the next job with the same inputs starts at once.
+The job's files are mounted at the same path as on the guest and its working directory is there; the run's linked
+data is mounted where its links lead. A GPU job gets its card: `--device nvidia.com/gpu=<index>` (CDI) with
+Podman, `--gpus device=<index>` with Docker. The job's result (`GET /v1/compute/jobs/<job>`) has `image`: its tag,
+id and digest, and the log says it too; `ham compute status` lists the images each executor keeps.
+
+Step 3 installs the runtime: rootless Podman, from the distribution (`--no-containers` skips it). Rootless Podman
+has no daemon and runs nothing as root, where Docker's daemon is root and its group gives root to whoever is in
+it; it runs in an unprivileged LXC guest with `nesting=1` as it does in a VM. In such a guest the script also gives
+`ham` subordinate ids inside the 65536 the guest maps (useradd's 100000 and up lie outside it, and Podman then
+fails), and lets images whose files belong to ids past those unpack as root's. On a guest with `nvidia-smi` it
+installs NVIDIA's container toolkit from NVIDIA's apt repository and writes the CDI spec of the card. Rerun the
+script after a driver update (toolkit 1.18 and later refresh the spec themselves). Check a guest by hand:
+`sudo -u ham podman info` and, on a GPU guest, `nvidia-ctk cdi list`. An executor where Docker is installed and
+Podman is not uses Docker.
+
 ### A first live test
 
 Run by a person, once the steps above pass, from a member's joined clone holding a task (any task: `ham task add

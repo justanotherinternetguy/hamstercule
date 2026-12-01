@@ -122,6 +122,9 @@ def cmd_compute(args):
             print(f"{name} ({e['host']}): {'online' if e['online'] else 'not heard from'}, load {seen.get('load', '?')}, "
                   f"{seen.get('free_ram_gb', '?')} GB RAM free, {gpus}; "
                   f"slots: {e.get('slots_used', '?')}/{e.get('slots', '?')} used; jobs: {', '.join(e['jobs']) or 'none'}")
+            if "images" in seen:                # an executor with a container runtime: the images it keeps
+                from .compute import images_text
+                print(f"  images ({seen.get('runtime') or 'runtime'}): {images_text(seen['images'])}")
         print(f"queued: {', '.join(st['queued']) or 'none'}")
         jobs = dict.fromkeys([*st["queued"], *(j for e in st["executors"].values() for j in e["jobs"])])
         for jid in jobs:

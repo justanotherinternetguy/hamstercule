@@ -8,12 +8,22 @@ gives it slots and no more, and `tsp -l` on the machine lists them; a job's time
 not from when it joins the queue. Its whole process group is ended at its time limit or when the hub says stop.
 Its output streams to the hub as it comes; the files it declared come back as blobs. The executor logs in with a
 key of its own (`ham cluster keys`), whose sha256 the hub's cluster.toml keeps.
+
+A job the hub gives a `container` runs in the project's image (compute.py: `container`). The image is built here,
+on this machine, never on a member's: inside the job's own queued command, so the build waits its turn in the
+queue like the job, and its output is the start of the job's log. It is tagged by a hash of the Dockerfile and of
+the files its COPY and ADD lines take (`context_hash`), so a second job with the same inputs uses it as it is. The
+job then runs in it with its files mounted at the same path as here, as `ham` (rootless Podman: the container's
+root is `ham`; Docker: --user), a GPU job with its card (Podman: CDI, `nvidia.com/gpu=<index>`; Docker: --gpus).
+The result names the image by its digest; each beat lists the images this machine keeps (`images`).
 """
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import os
+import re
 import shlex
 import shutil
 import signal
@@ -29,10 +39,91 @@ from . import compute, gate, selfupdate
 from .ws import HamError
 
 OUTPUT_FILES = 200        # files one --output folder brings back at most
+RUNTIMES = ("podman", "docker")     # the container runtime, the first found: rootless Podman where it is installed
+IMAGE_REPO = "ham-env"              # the images built here: ham-env:<the start of their inputs' hash>
+IMAGES_EVERY = 60                   # seconds between two listings of the images, unless a job ended
+
+
+def copied(dockerfile: str) -> list:
+    """The sources of a Dockerfile's COPY and ADD lines that come from the build context: not those of another
+    stage or image (--from), a URL, or a here-document, whose content is in the Dockerfile itself."""
+    lines, cur = [], ""
+    for raw in dockerfile.splitlines():
+        st = raw.strip()
+        if st.startswith("#") or (not st and not cur):
+            continue
+        if st.endswith("\\"):
+            cur += st[:-1] + " "
+            continue
+        lines.append(cur + st)
+        cur = ""
+    if cur:
+        lines.append(cur)
+    out = []
+    for line in lines:
+        parts = line.split(None, 1)
+        if len(parts) < 2 or parts[0].upper() not in ("COPY", "ADD"):
+            continue
+        m = re.match(r"((?:--\S+\s+)*)(.*)", parts[1], re.S)
+        if re.search(r"(^|\s)--from=", m.group(1)):
+            continue
+        rest = m.group(2).strip()
+        try:
+            words = json.loads(rest) if rest.startswith("[") else rest.split()
+        except ValueError:
+            words = rest.split()
+        out += [w for w in words[:-1] if isinstance(w, str) and not w.startswith("<<") and "://" not in w
+                and not w.startswith("git@")]
+    return out
+
+
+def context_hash(root, dockerfile) -> str:
+    """The sha256 an image is cached by: the Dockerfile, the .dockerignore, and every file its COPY and ADD lines
+    take from `root` (a folder: all the files in it; a link: where it points, not followed). It takes in more
+    than the build may use (.dockerignore is not applied), so a change can only cause a build, never miss one."""
+    root = Path(root).resolve()
+    text = (root / dockerfile).read_bytes()
+    h = hashlib.sha256(b"ham-env 1\0" + text + b"\0")
+    ignore = root / ".dockerignore"
+    h.update(ignore.read_bytes() if ignore.is_file() else b"")
+    files = set()
+    for src in copied(text.decode(errors="replace")):
+        src = src.strip("/") or "."
+        found = sorted(root.glob(src)) if any(c in src for c in "*?[") else [root / src]
+        for f in found:
+            if not os.path.lexists(f) or not Path(os.path.abspath(f)).is_relative_to(root):
+                continue
+            if f.is_dir() and not f.is_symlink():
+                for d, dirs, names in os.walk(f):
+                    files.update(Path(d, n) for n in names + [x for x in dirs if Path(d, x).is_symlink()])
+            else:
+                files.add(f)
+    for f in sorted(files):
+        rel = Path(os.path.abspath(f)).relative_to(root).as_posix()
+        body = ("-> " + os.readlink(f)).encode() if f.is_symlink() else hashlib.sha256(f.read_bytes()).digest()
+        h.update(rel.encode() + b"\0" + body + b"\0")
+    return h.hexdigest()
+
+
+def image_of(info, runtime) -> dict:
+    """What a job's result and a beat say of an image, from `<runtime> image inspect`: its tag, id, digest (the
+    manifest's where the runtime has one, else the id, itself the sha256 of the image's config), the hash of
+    its inputs, size and when it was built."""
+    iid = str(info.get("Id") or "")
+    iid = iid if not iid or iid.startswith("sha256:") else "sha256:" + iid
+    repo = [d.split("@", 1)[1] for d in info.get("RepoDigests") or [] if "@" in d]
+    digest = str(info.get("Digest") or "") or (repo[0] if repo else iid)
+    labels = (info.get("Config") or {}).get("Labels") or info.get("Labels") or {}
+    tags = info.get("RepoTags") or []
+    ref = next((t for t in tags if IMAGE_REPO + ":" in t), tags[0] if tags else iid[:19])
+    size = info.get("Size")
+    return {"ref": ref, "id": iid, "digest": digest, "hash": str(labels.get("ham.hash") or ""), "runtime": runtime,
+            "size_mb": round(size / 1e6) if isinstance(size, (int, float)) else None,
+            "built": str(info.get("Created") or "")[:19]}
 
 
 class Executor:
-    def __init__(self, hub, key, workdir=None, wrap=None, out=print, data=None):
+    def __init__(self, hub, key, workdir=None, wrap=None, out=print, data=None, runtime=None):
         self.hub, self.key = hub.rstrip("/"), key
         self.dir = Path(workdir or Path.home() / ".cache" / "hamstercule" / "executor")
         self.dir.mkdir(parents=True, exist_ok=True)
@@ -49,6 +140,22 @@ class Executor:
         self.keep = selfupdate.Keep(self.dir, out=out)     # the code the hub runs, which this one follows
         self.draining, self.tried = False, 0.0  # on other code than the hub: no new job, then move to its code
         self.well = False
+        # The container runtime: given, else the first of RUNTIMES installed (none under a test's wrap).
+        found = runtime if runtime is not None else "" if wrap else next(filter(None, map(shutil.which, RUNTIMES)), "")
+        self.runtime = found or None
+        self.docker = bool(found) and "docker" in Path(found).name
+        self.version, self.images_seen, self.images_t, self.pulled = None, [], 0.0, set()
+        if self.runtime:
+            run_dir = Path(f"/run/user/{os.getuid()}")        # rootless Podman's own, where linger made it
+            if not self.env.get("XDG_RUNTIME_DIR") and run_dir.is_dir() and os.access(run_dir, os.W_OK):
+                self.env["XDG_RUNTIME_DIR"] = str(run_dir)
+            with contextlib.suppress(OSError, subprocess.SubprocessError):
+                got = subprocess.run([self.runtime, "--version"], capture_output=True, text=True, timeout=30,
+                                     env=self.env)
+                self.version = got.stdout.strip() or None if got.returncode == 0 else None
+            if not self.version:
+                self.out(f"{self.runtime} does not answer `--version`: jobs here run without containers")
+                self.runtime = None
 
     # ---- the hub -----------------------------------------------------------
     def http(self, method, path, body=None, raw=None, timeout=60):
@@ -72,7 +179,9 @@ class Executor:
             running = list(self.running)
         try:
             return self.http("POST", "/v1/compute/beat", {**compute.here(), "running": running, "finished": done,
-                                                            "code": self.keep.report(), "draining": self.draining})
+                                                           "code": self.keep.report(), "draining": self.draining,
+                                                           **({"runtime": self.version, "images": self.images()}
+                                                              if self.runtime else {})})
         except HamError:
             with self.mu:                       # told again next time
                 self.finished = done + self.finished
@@ -140,7 +249,7 @@ class Executor:
             if r:
                 r["stopped"] = True
                 if r["proc"] is not None:
-                    self.kill(r["proc"], r.get("kids") or ())
+                    self.kill(r["proc"], r.get("kids") or (), jid if r.get("container") else None)
 
     @staticmethod
     def kids(p) -> list:
@@ -152,21 +261,101 @@ class Executor:
             got = subprocess.run(["pgrep", "-P", str(p.pid)], capture_output=True, text=True).stdout.split()
             return [int(x) for x in got if x.isdigit()]
 
-    def kill(self, p, kids=()):
-        """End everything of one job: its process group, and the groups of what it started (see `kids`)."""
+    def kill(self, p, kids=(), jid=None):
+        """End everything of one job: its process group, the groups of what it started (see `kids`), and its
+        container (`jid`), which runs under the runtime's own processes, not under the job's. The container goes
+        first, while the runtime's client still runs: killed first, it can leave the container locked."""
+        if jid and self.runtime:
+            rm = [self.runtime, "rm", "-f", *([] if self.docker else ["-t", "0"]), f"ham-{jid}"]
+            with contextlib.suppress(OSError, subprocess.SubprocessError, ValueError):
+                got = subprocess.run(rm, capture_output=True, text=True, timeout=60, env=self.env)
+                if got.returncode and "no such container" not in got.stderr.lower():
+                    # The runtime could not stop it: its first process is ham's (rootless), so ended here, by
+                    # its pid, and the container removed again.
+                    pid = subprocess.run([self.runtime, "inspect", "--format", "{{.State.Pid}}", f"ham-{jid}"],
+                                         capture_output=True, text=True, timeout=60, env=self.env).stdout.strip()
+                    if pid.isdigit() and int(pid) > 1:
+                        with contextlib.suppress(OSError):
+                            os.kill(int(pid), signal.SIGKILL)
+                        time.sleep(1)
+                    got = subprocess.run(rm, capture_output=True, text=True, timeout=60, env=self.env)
+                    if got.returncode and "no such container" not in got.stderr.lower():
+                        self.out(f"{jid}: its container was not removed: {got.stderr.strip()[-300:]}")
         for pid in {*kids, *self.kids(p), p.pid}:
             with contextlib.suppress(OSError):
                 os.killpg(pid, signal.SIGKILL)
 
+    # ---- images ------------------------------------------------------------
+    def images(self) -> list:
+        """The images this machine keeps for jobs: those built here (label ham.hash) and those pulled for one;
+        listed again at most every IMAGES_EVERY seconds, and after each job that ran in one."""
+        if time.time() - self.images_t < IMAGES_EVERY:
+            return self.images_seen
+        self.images_t = time.time()
+        try:
+            ids = subprocess.run([self.runtime, "images", "-q", "--no-trunc", "--filter", "label=ham.hash"],
+                                 capture_output=True, text=True, timeout=60, env=self.env).stdout.split()
+            got = subprocess.run([self.runtime, "image", "inspect", *dict.fromkeys(ids + sorted(self.pulled))],
+                                 capture_output=True, text=True, timeout=60, env=self.env) if ids or self.pulled else None
+            infos = json.loads(got.stdout or "[]") if got else []
+        except (OSError, subprocess.SubprocessError, ValueError):
+            return self.images_seen
+        name = Path(self.runtime).name
+        self.images_seen = [image_of(i, name) for i in infos if isinstance(i, dict)][:50]
+        return self.images_seen
+
+    def in_container(self, job, wt, tmp, data) -> str:
+        """The shell lines that make the job's image here (build it, or pull it, unless this machine has it) and
+        run its command in it. The image's `inspect` is left in tmp/image.json for the result."""
+        c, rt, jid, wt = job["container"], self.runtime, job["id"], wt.resolve()
+        q = shlex.quote
+        if c.get("image"):
+            ref = c["image"]
+            self.pulled.add(ref)
+            make = f"{q(rt)} pull {q(ref)}"
+        else:
+            df = (wt / c["dockerfile"]).resolve()
+            if not df.is_file() or not df.is_relative_to(wt):
+                raise HamError(f"no Dockerfile {c['dockerfile']} in the job's files")
+            h = context_hash(wt, c["dockerfile"])
+            ref = f"{IMAGE_REPO}:{h[:24]}"
+            say = f"[ham] building {ref} from {c['dockerfile']} here: no job on this machine has used it yet"
+            build = [rt, "build", "--network", "host", "--tag", ref, "--label", f"ham.hash={h}", "-f", str(df), str(wt)]
+            make = f"echo {q(say)} && {shlex.join(build)}"
+        have = f"{q(rt)} image inspect {q(ref)} >/dev/null 2>&1"
+        make = f"{have} || {{ {make}; }}"
+        if shutil.which("flock"):                       # one build of an image at a time; the others wait for it
+            (self.dir / "images").mkdir(exist_ok=True)
+            lock = self.dir / "images" / (hashlib.sha256(ref.encode()).hexdigest()[:24] + ".lock")
+            make = f"flock {q(str(lock))} sh -c {q(make)}"
+        run = [rt, "run", "--rm", "--name", f"ham-{jid}", "--pull", "never", "--network", "host",
+               "-v", f"{wt}:{wt}", "-w", str(wt), "-e", f"HAM_JOB={jid}", "-e", "TMPDIR=/tmp"]
+        if data and data.is_dir():                     # where the links to the run's data lead, as they name it
+            run += ["-v", f"{os.path.abspath(data)}:{os.path.abspath(data)}"]
+        if self.docker:                                 # files it writes stay ham's
+            run += ["--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp"]
+        if job.get("gpu"):
+            i = job.get("gpu_index")
+            run += (["--gpus", f"device={i}" if i is not None else "all"] if self.docker else
+                    ["--device", f"nvidia.com/gpu={i if i is not None else 'all'}", "--security-opt", "label=disable"])
+        fmt = "{{.Id}}" if self.docker else "{{.Digest}}"
+        return "\n".join([
+            f"{make} || {{ echo {q(f'[ham] the image {ref} could not be made here')} >&2; exit 125; }}",
+            f"{q(rt)} image inspect {q(ref)} > {q(str(tmp / 'image.json'))} || exit 125",
+            f"echo \"[ham] runs in {ref}, $({q(rt)} image inspect --format {q(fmt)} {q(ref)})\"",
+            f"exec {shlex.join([*run, ref, 'sh', '-c', job['cmd']])}"])
+
     # ---- one job -----------------------------------------------------------
-    def line(self, job, wt, tmp) -> list | str:
-        """The command line a job runs: its command in its files' folder, through the machine's task-spooler queue
-        where there is one (`-f`: we wait for it; `-n`: its output comes to us, not to a file of tsp's). The first
-        thing it does is leave `started`, which is when its time starts to count."""
+    def line(self, job, wt, tmp, data=None) -> list | str:
+        """The command line a job runs: its command in its files' folder (or in its image: `in_container`),
+        through the machine's task-spooler queue where there is one (`-f`: we wait for it; `-n`: its output comes
+        to us, not to a file of tsp's). The first thing it does is leave `started`, which is when its time starts
+        to count, the image's build included."""
         if self.wrap:
             return gate.fill(self.wrap, dir=shlex.quote(str(wt)), tmp=shlex.quote(str(tmp)),
                              cmd=shlex.quote(job["cmd"]))
-        sh = ["sh", "-c", f": > {shlex.quote(str(tmp / 'started'))}\n{job['cmd']}"]
+        cmd = self.in_container(job, wt, tmp, data) if job.get("container") else job["cmd"]
+        sh = ["sh", "-c", f": > {shlex.quote(str(tmp / 'started'))}\n{cmd}"]
         return [self.tsp, "-n", "-f", "-L", job["id"], *sh] if self.tsp else sh
 
     def run(self, job):
@@ -184,15 +373,21 @@ class Executor:
                     (wt / name).parent.mkdir(parents=True, exist_ok=True)
                     (wt / name).symlink_to(src)
             env = {**self.env, "TMPDIR": str(tmp / "home"), "HAM_JOB": jid}
+            boxed = bool(job.get("container")) and not self.wrap
+            if boxed and not self.runtime:
+                raise HamError("the job runs in its project's container, and this machine has no container runtime "
+                               "(deploy/proxmox-cluster-setup.sh installs one)")
+            with self.mu:
+                self.running[jid]["container"] = boxed
             with open(tmp / "log", "x+b") as log, open(tmp / "log", "rb") as tail:
-                cmd = self.line(job, wt, tmp)
+                cmd = self.line(job, wt, tmp, data)
                 p = subprocess.Popen(cmd, shell=isinstance(cmd, str), cwd=wt, env=env, stdout=log,
                                      stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
                 with self.mu:
                     self.running[jid]["proc"] = p
                     stopped = self.running[jid]["stopped"]
                 if stopped:
-                    self.kill(p)
+                    self.kill(p, (), jid if boxed else None)
                 end, sent, kids = None, time.time(), ()
                 while p.poll() is None:
                     if end is None and (self.wrap or (tmp / "started").exists()):     # out of the queue: it runs
@@ -200,7 +395,7 @@ class Executor:
                         with self.mu:
                             self.running[jid]["kids"] = kids
                     if end and time.time() > end:
-                        self.kill(p, kids)
+                        self.kill(p, kids, jid if boxed else None)
                         result["timed_out"] = True
                         break
                     time.sleep(0.2)
@@ -208,9 +403,17 @@ class Executor:
                         self.send_log(jid, tail)
                         sent = time.time()
                 p.wait()
-                self.kill(p, kids)                      # what it left running ends with it
+                self.kill(p, kids, jid if boxed else None)      # what it left running ends with it
                 self.send_log(jid, tail)
                 result["exit"] = None if result.get("timed_out") else p.returncode
+            if boxed:
+                self.images_t = 0                       # listed again at the next beat
+                try:
+                    result["image"] = image_of(json.loads((tmp / "image.json").read_text())[0],
+                                               Path(self.runtime).name)
+                except (OSError, ValueError, IndexError, KeyError, TypeError):
+                    result["error"] = (f"its image ({job['container']}) was not built or pulled here: the job's log "
+                                       "says why")
             if self.running.get(jid, {}).get("stopped"):
                 result["error"] = "stopped by the hub"
             outs = {}

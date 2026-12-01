@@ -23,6 +23,12 @@ On the executor's machine a job runs through task-spooler (`tsp`) where it is in
 with as many jobs at once as cluster.toml gives the executor `slots` (cores/4, at least one, unless told).
 So the hub decides which machine a job goes to and when, and the machine never runs more at once than it should, whatever else was put in
 its queue by hand.
+
+A project that declares its environment runs every job in it (`container`): a Dockerfile at the root of the job's
+files, or the one `[compute] dockerfile` names, or a ready image, `[compute] image`. Such a job goes only to an
+executor whose beat says it has a container runtime (executor.py builds the image there, in the job's own queue
+slot, and runs the job inside it); without one, jobs run as they are. Each job's result names the image it ran in
+by its digest, and each beat lists the images the executor keeps.
 """
 from __future__ import annotations
 
@@ -208,6 +214,32 @@ def request(body, ws) -> dict:
             "links": [str(x) for x in ws.cfg["round"]["link"]]}
 
 
+def tar_names(ws, sha) -> set:
+    """The paths in a job's tar, as the hub keeps it; an empty set when it has no such blob or cannot read it."""
+    import tarfile
+    from . import library
+    try:
+        with tarfile.open(library.blob_path(ws, sha), mode="r:*") as tf:
+            return {n.removeprefix("./") for n in tf.getnames()}
+    except (OSError, tarfile.TarError, HamError):
+        return set()
+
+
+def container(ws, names) -> dict:
+    """The environment a job runs in, from the run's [compute] section and the job's files (`names`):
+    {"image": ref}, {"dockerfile": path in the files}, or {} (none: the job runs as it is)."""
+    cfg = ws.cfg.get("compute") or {}
+    image, dockerfile = str(cfg.get("image") or "").strip(), str(cfg.get("dockerfile") or "").strip()
+    if image:
+        return {"image": image}
+    if dockerfile:
+        dockerfile = dockerfile.removeprefix("./")
+        if dockerfile not in names:
+            raise HamError(f"[compute] dockerfile = {dockerfile!r} is not among the job's files")
+        return {"dockerfile": dockerfile}
+    return {"dockerfile": "Dockerfile"} if "Dockerfile" in names else {}
+
+
 def fits(job, inv) -> str:
     """Why no executor of the inventory could ever take this job, or ""."""
     exes = inv["executors"].values()
@@ -256,6 +288,8 @@ def place(jobs, inv, live, now) -> list:
                 continue                                # the guest's own memory, as well as its host's
             if "heavy" in kinds[ex["host"]] or (job["heavy"] and not job["gpu"] and kinds[ex["host"]]):
                 continue
+            if job.get("container") and not beat.get("runtime"):
+                continue                                # its image is built and run only where a runtime is
             if job["gpu"]:
                 seen = {g.get("index"): g for g in beat.get("gpus") or [] if isinstance(g, dict)}
                 for i, g in enumerate(ex["gpus"]):
@@ -337,6 +371,11 @@ class Broker:
         why = fits(job, inventory(self.ws))
         if why:
             raise HamError(why)
+        job["container"] = container(self.ws, tar_names(self.ws, job["tar"]))
+        if job["container"] and not any(e.get("runtime") for e in self.load()["executors"].values()):
+            raise HamError(f"this project runs its jobs in a container ({job['container']}), and no executor of the "
+                           "cluster has a container runtime yet: install one on a guest with `sh "
+                           "deploy/proxmox-cluster-setup.sh executor --hub <address>` (deploy/README.md)")
         job.update(id="J" + secrets.token_hex(6), by=by, task=task, lease=lease, state="queued",
                    priority=priority if priority in PRIORITY else "train", t=self.clock(), executor=None,
                    gpu_index=None, exit=None, outputs={}, error="")
@@ -353,7 +392,8 @@ class Broker:
         now = self.clock()
         with self.ws.lock():
             st = self.load()
-            st["executors"][name] = {**{k: seen.get(k) for k in ("load", "free_ram_gb", "gpus", "cpus", "code", "draining")
+            st["executors"][name] = {**{k: seen.get(k) for k in ("load", "free_ram_gb", "gpus", "cpus", "code", "draining",
+                                                                  "runtime", "images")
                                         if k in seen}, "t": now}
             for f in finished or ():
                 j = st["jobs"].get(str(f.get("id")))
@@ -388,6 +428,9 @@ class Broker:
         j.update(state="done" if f.get("exit") == 0 else "failed", exit=f.get("exit"), ended=now,
                  outputs={str(k): str(v) for k, v in outs.items() if re.fullmatch(r"[0-9a-f]{64}", str(v))},
                  error=str(f.get("error") or "")[:500], timed_out=bool(f.get("timed_out")))
+        image = f.get("image") if isinstance(f.get("image"), dict) else None
+        if image:                                       # what it ran in, by digest
+            j["image"] = {k: str(image[k])[:200] for k in ("ref", "id", "digest", "hash", "runtime") if image.get(k)}
         self.ws.event("compute_done", job=j["id"], executor=j.get("executor"), exit=j["exit"])
 
     def append_log(self, name, jid, data: bytes) -> bool:
@@ -455,6 +498,7 @@ class Broker:
             gpus = seen.get("gpus") or [{"name": g["name"], "vram_gb": g["vram_gb"]} for g in e["gpus"]]
             rows.append({"executor": n, "host": e["host"], "online": e["online"], "load": seen.get("load"),
                          "free_ram_gb": seen.get("free_ram_gb"), "jobs": ", ".join(e["jobs"]), "code": code_of(seen),
+                         "images": images_text(seen.get("images")),
                          "gpus": "; ".join(f"{g.get('name')}: {g.get('free_vram_gb', '?')}/{g.get('vram_gb')} GB free, "
                                            f"{g.get('temp_c', '?')}C, {g.get('util', '?')}%" for g in gpus) or "none"})
         return rows
@@ -474,6 +518,14 @@ class Broker:
         """Blobs the jobs still use: their inputs and outputs, kept while the jobs are."""
         st = self.load()
         return {j["tar"] for j in st["jobs"].values()} | {s for j in st["jobs"].values() for s in j["outputs"].values()}
+
+
+def images_text(images) -> str:
+    """An executor's images in one line: the tag and the start of the digest of each."""
+    if not isinstance(images, list):
+        return ""
+    return ", ".join(f"{i.get('ref')} {str(i.get('digest') or i.get('id') or '?')[:19]}"
+                     for i in images if isinstance(i, dict)) or "none"
 
 
 def dumps(x) -> str:
