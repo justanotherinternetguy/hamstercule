@@ -157,7 +157,11 @@ def agents(ws, ev) -> dict:
     # Opened `do` items per cell, run-wide: items whose FIRST `task_open` carries a dict `arms` with bool values,
     # and precedes the end of the A/B window (AMEND window_end). Later items are after the window: their runs are
     # excluded from the units and the items from the SRM counts.
+    # Items the board canceled or replaced (supersede or split) never ran as A/B items: they are left out of the
+    # opened and not-settled counts. Failed and sent-back items stay in: they are real attrition.
     wend = window_end(ws, ev)
+    dropped = {str(e["task"]).split(".")[0] for e in ev
+               if e.get("event") in ("task_canceled", "task_superseded") and e.get("task")}
     first_open, opened_items = {}, {}
     for i, e in enumerate(ev):
         if e["event"] != "task_open" or not e.get("task") or task_kind(ws, e["task"]) != "do":
@@ -166,7 +170,7 @@ def agents(ws, ev) -> dict:
         if item in first_open:
             continue
         first_open[item] = i
-        if wend is not None and i > wend:
+        if (wend is not None and i > wend) or item in dropped:
             continue
         arms = e.get("arms")
         if isinstance(arms, dict) and all(isinstance(arms.get(a), bool) for a in ARMS):

@@ -534,6 +534,26 @@ class ABTrust(unittest.TestCase):
         self.assertIn(" SRM: do not read the effects", out)
         json.dumps(a)
 
+    def test_srm_leaves_out_canceled_and_superseded_items(self):
+        on, off = {"seed": True, "map": True}, {"seed": False, "map": True}
+        ev = self.run_(1, "T201", arms=on) + self.run_(2, "T202", arms=off)
+        # (a) T205 opened with arms, then superseded by T206, no run: neither opened nor not settled.
+        ev += [{"event": "task_open", "task": "T205.do", "arms": off},
+               {"event": "task_superseded", "task": "T205", "by": "n1", "replacement": "T206"}]
+        # (b) T207 opened with arms, then canceled (task field with the .do suffix): left out the same way.
+        ev += [{"event": "task_open", "task": "T207.do", "arms": on},
+               {"event": "task_canceled", "task": "T207.do", "by": "n1"}]
+        # (c) T208 opened with arms and failed without a settled run: real attrition, still counted.
+        ev += [{"event": "task_open", "task": "T208.do", "arms": {"seed": False, "map": False}},
+               {"event": "task_failed", "task": "T208", "why": ["x"]}]
+        srm = metrics.agents(self.ws, ev)["ab"]["claude"]["v2"]["srm"]
+        self.assertEqual(srm["opened"], {"seed_on/map_on": 1, "seed_on/map_off": 0,
+                                         "seed_off/map_on": 1, "seed_off/map_off": 1})
+        self.assertEqual(srm["not_settled"], {"seed_on/map_on": 0, "seed_on/map_off": 0,
+                                              "seed_off/map_on": 0, "seed_off/map_off": 1})
+        self.assertEqual(srm["units"], {"seed_on/map_on": 1, "seed_on/map_off": 0,
+                                        "seed_off/map_on": 1, "seed_off/map_off": 0})
+
     def test_balance_guardrail_and_no_live_units(self):
         specs = [
             (True, True, "easy", False),    # sent back (seed_on)
