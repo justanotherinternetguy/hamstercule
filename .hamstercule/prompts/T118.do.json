@@ -1,0 +1,15 @@
+{
+ "id": "T118.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T118/report.md"
+ },
+ "ctx": {
+  "item": "T118",
+  "part": "do",
+  "kind": "do",
+  "title": "Opt-in agent sandboxing so headless agents do not require --dangerously-skip-permissions",
+  "difficulty": "hard"
+ }
+}
