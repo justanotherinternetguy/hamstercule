@@ -2544,3 +2544,7 @@
 {"t": 1796163214, "event": "compute_job", "job": "J1a400ad806ca", "by": "hub", "gpu": false, "heavy": true, "task": null}
 {"t": 1796163220, "event": "lease_expired", "task": "T121.do", "node": "agy-laptop-d7271a4f", "lapsed": true}
 {"t": 1796163241, "event": "leased", "task": "T121.do", "node": "CrippledJevil-59c78958"}
+{"t": 1796163265, "event": "compute_done", "job": "J1a400ad806ca", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796163266, "event": "checked", "task": "T119", "name": "tests", "ok": true, "seconds": 51.1}
+{"t": 1796163266, "event": "task_completed", "task": "T119", "by": "CrippledJevil-59c78958", "commit": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf"}
+{"t": 1796163266, "event": "seed_scored", "task": "T119", "files": ["hamstercule/drive.py", "tests/test_agents.py", "hamstercule/cli.py", "INFO.md", "hamstercule/templates/config.toml"], "changed": ["INFO.md", "hamstercule/cli.py", "hamstercule/drive.py", "hamstercule/node.py", "hamstercule/service.py", "hamstercule/templates/config.toml", "tests/test_agents.py", "tests/test_team.py"], "recall5": 0.625, "hit": true, "off": true}
