@@ -864,6 +864,14 @@
    "reviews": [],
    "approved": "31f4f6b67abe9714",
    "auto": true
+  },
+  "T057": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "034cf13be0d2feb6",
+   "auto": true
   }
  },
  "blocked": "",
@@ -944,6 +952,40 @@
    "prefixes": [],
    "code": false,
    "minutes": 30,
+   "self_check": false
+  },
+  "T057.do": {
+   "state": "leased",
+   "attempt": 1,
+   "try": 1,
+   "for": 1,
+   "item": "T057",
+   "node": "Pommedeterre08314-dc730941",
+   "lease": "81918611",
+   "until": 1796151174,
+   "expiries": 0,
+   "base": "c5798a0911192b58f69a9871456dafe53b4f94f1",
+   "sub": null,
+   "opened": 1796145774,
+   "errors": [],
+   "last_node": null,
+   "role": "worker",
+   "cap": "build",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T057/report.md",
+    ".hamstercule/board/T057/lessons.json"
+   ],
+   "prefixes": [
+    ".hamstercule/board/T057/files/"
+   ],
+   "code": true,
+   "minutes": 45,
+   "lessons": [
+    "K039",
+    "K010",
+    "K037"
+   ],
    "self_check": false
   }
  },

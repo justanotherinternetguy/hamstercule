@@ -1,0 +1,15 @@
+{
+ "id": "T057.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T057/report.md"
+ },
+ "ctx": {
+  "item": "T057",
+  "part": "do",
+  "kind": "do",
+  "title": "ham join with a new HAM_KEY uses that key, not the old token in node.json",
+  "difficulty": "easy"
+ }
+}
