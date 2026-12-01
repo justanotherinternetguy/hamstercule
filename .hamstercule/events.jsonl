@@ -1182,3 +1182,5 @@
 {"t": 1796146290, "event": "task_completed", "task": "T061", "by": "Pommedeterre08314-dc730941", "commit": "49a0e4e4cd4a16cfeb5d8774a236d3f5c018f466"}
 {"t": 1796146290, "event": "task_posted", "task": "T062", "by": "hub", "approved": true}
 {"t": 1796146290, "event": "task_open", "task": "T062.do", "cap": "research"}
+{"t": 1796146309, "event": "compute_job", "job": "J1ab3d6c7058e", "by": "codex-laptop-7104f128", "gpu": false, "heavy": false, "task": "T060.do"}
+{"t": 1796146310, "event": "leased", "task": "T062.do", "node": "codex-laptop-7104f128"}

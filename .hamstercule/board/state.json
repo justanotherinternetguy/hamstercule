@@ -1063,16 +1063,16 @@
    "self_check": false
   },
   "T062.do": {
-   "state": "open",
+   "state": "leased",
    "attempt": 1,
    "try": 1,
    "for": 1,
    "item": "T062",
-   "node": null,
-   "lease": null,
-   "until": 0,
+   "node": "codex-laptop-7104f128",
+   "lease": "2d7a7747",
+   "until": 1796149910,
    "expiries": 0,
-   "base": null,
+   "base": "49a0e4e4cd4a16cfeb5d8774a236d3f5c018f466",
    "sub": null,
    "opened": 1796146290,
    "errors": [],
@@ -1094,7 +1094,8 @@
     "K037",
     "K010",
     "K039"
-   ]
+   ],
+   "self_check": false
   }
  },
  "intaken": 1796127687,
