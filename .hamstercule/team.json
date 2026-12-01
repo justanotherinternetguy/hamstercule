@@ -158,7 +158,8 @@
    "hardware": {
     "cpus": 8,
     "gpus": []
-   }
+   },
+   "load": 3.72
   }
  },
  "serves_code": true,
