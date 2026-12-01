@@ -1,0 +1,34 @@
+1796154004.81 b-7a69b1fe (b): standing by for work from http://127.0.0.1:56301, each task done by claude
+1796154004.81 up to 1 task(s) at once (code 60ac54e2ce; follows the hub)
+1796154006.31 T002.do (worker) started in /home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/b/.ham-node/wt/T002.do
+1796154026.84   T002.do ok (21s)
+1796154026.91 T002.do handed in
+1796154028.35 the hub runs 0090f9cef5: taking no new task, and restarting onto it once the tasks at work end
+1796154028.84 moving to 0090f9cef5, the hub's code, and restarting
+1796154028.91 running 0090f9cef5 (moved forward from 60ac54e2ce), starting
+1796154028.95 b-7a69b1fe (b): standing by for work from http://127.0.0.1:56301, each task done by claude
+1796154028.96 up to 1 task(s) at once (code 0090f9cef5; follows the hub)
+1796154029.93 T003.do (worker) started in /home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/b/.ham-node/wt/T003.do
+1796154050.47   T003.do ok (21s)
+1796154050.55 T003.do handed in
+1796154052.92 T004.do (worker) started in /home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/b/.ham-node/wt/T004.do
+1796154073.47   T004.do ok (21s)
+1796154073.54 T004.do handed in
+1796154106.92 stopped after 0 task(s)
+1796154155.94 b-7a69b1fe (b): standing by for work from http://127.0.0.1:56301, each task done by claude
+1796154155.94 up to 1 task(s) at once (code 0090f9cef5; follows the hub)
+1796154156.93 T010.do (worker) started in /home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/b/.ham-node/wt/T010.do
+1796154177.47   T010.do ok (21s)
+1796154177.55 T010.do handed in
+1796154178.98 the hub runs 985232ebf8: taking no new task, and restarting onto it once the tasks at work end
+1796154179.45 moving to 985232ebf8, the hub's code, and restarting
+1796154179.55 running 985232ebf8 (moved forward from 0090f9cef5), starting
+1796154179.60 b-7a69b1fe (b): standing by for work from http://127.0.0.1:56301, each task done by claude
+1796154179.60 up to 1 task(s) at once (code 985232ebf8; follows the hub)
+1796154179.61 985232ebf8 failed while starting: RuntimeError: T091 C3: this commit fails its first serve cycle. Back on 0090f9cef5
+1796154179.70 b-7a69b1fe (b): standing by for work from http://127.0.0.1:56301, each task done by claude
+1796154179.71 up to 1 task(s) at once (code 0090f9cef5; follows the hub)
+1796154196.27 T012.do (worker) started in /home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/b/.ham-node/wt/T012.do
+1796154216.81   T012.do ok (21s)
+1796154216.89 T012.do handed in
+1796154217.50 stopped after 1 task(s)

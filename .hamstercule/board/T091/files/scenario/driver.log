@@ -1,0 +1,43 @@
+     0.2s C0 a74e79dbcf C1 60ac54e2ce
+     0.3s created /home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/proj/.hamstercule for a task board (no rounds)
+next: 1. write /home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/proj/.hamstercule/problem.md: what the project is and its rules
+      2. in /home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/proj/.hamstercule/config.toml: eval.protected, [board.checks], [runner] wrap
+      3. ham doctor && ham freeze
+      4. ham hub init, ham hub password --url <address>, ham hub serve
+      5. ham task add --title ... --check ...
+     0.3s froze 2 protected file(s)
+     0.6s shared run created; the hub serves its code to members itself.
+next: ham hub password --url <address members reach>   then   ham hub serve
+     0.7s ham/main after hub init 60ac54e2ce
+     1.2s hub up at http://127.0.0.1:56301 [(1796154003.3102124, 'running Hamstercule 60ac54e2ce from /home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/hubcode; it follows ham/main')]
+     1.5s joined a as a-afb38b91
+     1.6s joined b as b-7a69b1fe
+     2.6s a: [(1796154004.3085434, 'up to 1 task(s) at once (code 60ac54e2ce; follows the hub)')] b: [(1796154004.8117182, 'up to 1 task(s) at once (code 60ac54e2ce; follows the hub)')]
+     2.8s task add: T001 is on the board
+     2.8s task add: T002 is on the board
+     2.9s task add: T003 is on the board
+     3.0s task add: T004 is on the board
+     3.0s posted ['T001', 'T002', 'T003', 'T004']
+     9.0s landed 0090f9cef5 on ham/main over 60ac54e2ce : T091 C2: a comment-only change
+     9.0s running at landing: 2 remaining s: 14.7
+    71.5s part 2a: {"t_land": 1796154011.5851877, "running_at_landing": 2, "remaining_s": 14.7, "hub_restart_line": [[1796154012.824023, "restarting onto 0090f9cef5, which landed on ham/main"]], "t_offer": 1796154013.31, "offer_after_s": 1.7, "a_reports_C2_after_s": 41.6, "b_reports_C2_after_s": 17.4, "both_C2": true, "limit_s": 74.7, "leases_after_offer": [{"task": "T003.do", "node": "b-7a69b1fe", "t": 1796154028, "node_code": "0090f9cef5"}, {"task": "T004.do", "node": "b-7a69b1fe", "t": 1796154051, "node_code": "0090f9cef5"}], "leases_to_C1_after_offer": [], "tasks": {"T001": "completed", "T002": "completed", "T003": "completed", "T004": "completed"}, "trouble": {"events": [], "node_lines": {}, "agents_started_not_ended": []}, "moved_head_true": 1, "here_head": "0090f9cef563cdadf4d0ddf78c33a412d01bfbbb", "here_is_C2": true, "hubcode_head": "0090f9cef563cdadf4d0ddf78c33a412d01bfbbb"}
+    72.1s joined legacy as legacy-82a05ffd
+    72.5s joined dirty as dirty-6928b22d
+    81.8s task add: T005 is on the board
+    81.8s task add: T006 is on the board
+note: similar task(s) already there: T005
+    81.8s posted ['T005', 'T006']
+   104.4s task add: T007 is on the board
+   104.5s task add: T008 is on the board
+   104.5s posted ['T007', 'T008']
+   147.1s part 3: {"status_members": {"a": {"commit": "0090f9cef563cdadf4d0ddf78c33a412d01bfbbb", "short": "0090f9cef5", "draining": false, "unmovable": null, "failed": null, "stale": false, "stale_why": ""}, "b": {"commit": "0090f9cef563cdadf4d0ddf78c33a412d01bfbbb", "short": "0090f9cef5", "draining": false, "unmovable": null, "failed": null, "stale": false, "stale_why": ""}, "legacy": {"commit": null, "short": null, "draining": false, "unmovable": null, "failed": null, "stale": true, "stale_why": "no code commit reported (pre-update node)"}, "dirty": {"commit": "0090f9cef563cdadf4d0ddf78c33a412d01bfbbb", "short": "0090f9cef5", "draining": false, "unmovable": "/home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/dirtycode has uncommitted changes (hamstercule/gitio.py)", "failed": null, "stale": false, "stale_why": ""}}, "dashboard_has": {"no code commit reported": true, "dirty:": true, "uncommitted": true, "stale": true}, "ham_status_hub_has": {"no code commit reported": false, "uncommitted": false, "stale": false}, "ham_status_node_has": {"no code commit reported": false, "uncommitted": false, "stale": true}, "node_stale_per_key_end": {"[\"a-afb38b91\", \"60ac54e2ce66d7d7c9478d5c369d9c4425486403\", \"0090f9cef563cdadf4d0ddf78c33a412d01bfbbb\"]": 1, "[\"b-7a69b1fe\", \"60ac54e2ce66d7d7c9478d5c369d9c4425486403\", \"0090f9cef563cdadf4d0ddf78c33a412d01bfbbb\"]": 1, "[\"legacy-82a05ffd\", null, \"0090f9cef563cdadf4d0ddf78c33a412d01bfbbb\"]": 1}, "with_a_b_idle": {"tasks": ["T005", "T006"], "leases": [["T005.do", "dirty-6928b22d", 0], ["T006.do", "a-afb38b91", 0]]}, "alone": {"tasks": ["T007", "T008"], "states": {"T007": "completed", "T008": "completed"}, "leases": [["T007.do", "dirty-6928b22d", 1], ["T008.do", "legacy-82a05ffd", 21]]}}
+   147.1s task add: T009 is on the board
+   147.1s posted ['T009']
+   147.7s task add: T010 is on the board
+   147.7s posted ['T010']
+   153.2s part 4: {"task": "T009.do", "worker_prompt": "/home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/a/.ham-node/wt/T009.do/.hamstercule/prompts/T009.do.md", "changed_lines": 4, "changed": ["-One board task in your own git worktree; what you leave there is handed in. Reply in chat with one line. `ham` = `/home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/hubcode/bin/ham`.", "+One board task in your own git worktree; what you leave there is handed in. Reply in chat with one line. `ham` = `/home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/nodecode/bin/ham`.", "-Task `T009.do` (worker; use for `<task id>`). Root: `/home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/proj` (run commands there; paths are relative). Workspace: `.hamstercule` (see `problem.md`).", "+Task `T009.do` (worker; use for `<task id>`). Root: `/home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/a/.ham-node/wt/T009.do` (run commands there; paths are relative). Workspace: `.hamstercule` (see `problem.md`)."], "changed_only_paths": true, "future_section_in_worker": true, "future_section_identical": true, "task_text_identical": true}
+   175.2s landed 985232ebf8 on ham/main over 0090f9cef5 : T091 C3: imports, but Node.serve raises in its first cycle
+   192.3s task add: T011 is on the board
+   192.4s task add: T012 is on the board
+   192.4s posted ['T011', 'T012']
+   214.9s part 2b: {"t_land": 1796154177.809517, "offer_after_s": 1.4, "back_on_C2_failed_C3": true, "both_back_after_s": 17.0, "first_back_after_s": {"a": 16.53048300743103, "b": 2.360483169555664}, "exit_codes_after (None=alive)": {"a": null, "b": null}, "here_head": "0090f9cef563cdadf4d0ddf78c33a412d01bfbbb", "here_is_C2": true, "member_codes": {"a": {"commit": "0090f9cef563cdadf4d0ddf78c33a412d01bfbbb", "failed": "985232ebf8ab90553b44afe337e857cd5a848b4d", "draining": false, "stale": true, "unmovable": null, "seen_min": 0}, "b": {"commit": "0090f9cef563cdadf4d0ddf78c33a412d01bfbbb", "failed": "985232ebf8ab90553b44afe337e857cd5a848b4d", "draining": false, "stale": true, "unmovable": null, "seen_min": 0}}, "next_tasks": {"T011": "completed", "T012": "completed"}, "next_leases": [["T011.do", "a-afb38b91"], ["T012.do", "b-7a69b1fe"]], "completed_by": {"a": ["T011.do"], "b": ["T012.do"]}, "final_exit_codes": {"a": null, "b": null}}

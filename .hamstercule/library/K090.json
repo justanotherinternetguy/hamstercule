@@ -1,0 +1,31 @@
+{
+ "id": "K090",
+ "kind": "lesson",
+ "title": "Sibling ham agent processes wait on each other's tasks even when HEAD is already moved",
+ "summary": "When measuring rolling-upgrade latency, expect the second node on a shared code clone to idle until its sibling's current task ends: Node.move asks for the exclusive Active lock before a restart that needs no move.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T091.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796154823,
+ "status": "open",
+ "chars": 320,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T091.do",
+  "commit": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

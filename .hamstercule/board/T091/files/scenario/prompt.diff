@@ -1,0 +1,8 @@
+--- hub
++++ worker
+@@ -3 +3 @@
+-One board task in your own git worktree; what you leave there is handed in. Reply in chat with one line. `ham` = `/home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/hubcode/bin/ham`.
++One board task in your own git worktree; what you leave there is handed in. Reply in chat with one line. `ham` = `/home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/nodecode/bin/ham`.
+@@ -34 +34 @@
+-Task `T009.do` (worker; use for `<task id>`). Root: `/home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/proj` (run commands there; paths are relative). Workspace: `.hamstercule` (see `problem.md`).
++Task `T009.do` (worker; use for `<task id>`). Root: `/home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/a/.ham-node/wt/T009.do` (run commands there; paths are relative). Workspace: `.hamstercule` (see `problem.md`).

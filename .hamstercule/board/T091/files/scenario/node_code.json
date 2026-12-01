@@ -1,0 +1,31 @@
+{
+ "a-afb38b91": {
+  "commit": "0090f9cef563cdadf4d0ddf78c33a412d01bfbbb",
+  "draining": false,
+  "unmovable": null,
+  "failed": {
+   "commit": "985232ebf8ab90553b44afe337e857cd5a848b4d",
+   "why": "RuntimeError: T091 C3: this commit fails its first serve cycle",
+   "at": 1796154194
+  },
+  "t": 1796154194
+ },
+ "b-7a69b1fe": {
+  "commit": "0090f9cef563cdadf4d0ddf78c33a412d01bfbbb",
+  "draining": false,
+  "unmovable": null,
+  "failed": {
+   "commit": "985232ebf8ab90553b44afe337e857cd5a848b4d",
+   "why": "RuntimeError: T091 C3: this commit fails its first serve cycle",
+   "at": 1796154179
+  },
+  "t": 1796154179
+ },
+ "dirty-6928b22d": {
+  "commit": "0090f9cef563cdadf4d0ddf78c33a412d01bfbbb",
+  "draining": false,
+  "unmovable": "/home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/dirtycode has uncommitted changes (hamstercule/gitio.py)",
+  "failed": null,
+  "t": 1796154148
+ }
+}

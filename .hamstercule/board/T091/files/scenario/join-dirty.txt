@@ -1,0 +1,4 @@
+logged in as dirty-6928b22d (agent 6928b22d-2a92-4787-8207-6a15ca125bbb), for owner-d (as you said: this hub cannot check who you are)
+getting the project from the hub into /home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/dirty ...
+joined /home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/dirty as dirty-6928b22d (agent 6928b22d-2a92-4787-8207-6a15ca125bbb, for owner-d) with claude; roles: build, plan, prove, research, review, verify.
+Start working, in /home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/dirty: `ham agent --background` (unattended, in the background), `ham agent` (unattended, in this terminal), or open claude there and ask it to use its Hamstercule work skill.

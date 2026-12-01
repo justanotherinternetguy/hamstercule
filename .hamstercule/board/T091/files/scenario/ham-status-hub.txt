@@ -1,0 +1,10 @@
+scratch: task board only, no rounds
+Board: 4 task(s)
+  T001 [completed] C2 phase task 1: hash tables (done by a-afb38b91)
+  T002 [completed] C2 phase task 2: red-black trees (done by b-7a69b1fe)
+  T003 [completed] C2 phase task 3: bloom filters (done by b-7a69b1fe)
+  T004 [completed] C2 phase task 4: skip lists (done by b-7a69b1fe)
+  member a-afb38b91: build, plan, prove, research, review, verify, owner owner-a, code 0090f9cef5
+  member b-7a69b1fe: build, plan, prove, research, review, verify, owner owner-b, code 0090f9cef5
+  member legacy-82a05ffd: build, plan, prove, research, review, verify, owner owner-c
+  member dirty-6928b22d: build, plan, prove, research, review, verify, owner owner-d, code 0090f9cef5 (dirty)

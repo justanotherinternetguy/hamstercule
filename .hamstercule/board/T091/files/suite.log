@@ -1,0 +1,56 @@
+J5538787a40f1: queued, next to start
+J5538787a40f1: placed on pve2-cpu
+== host pve2-cpu python Python 3.12.3 nproc 20
+== full suite
+1796153676
+J5538787a40f1: running on pve2-cpu
+..
+.
+.
+..................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+...........
+.........................
+506 tests in 49s on 16 workers; slowest: test_one_command_serves_a_run_and_works_it_with_lo 36s, test_any_agent_program_that_takes_a_prompt_can_wor 35s, test_an_existing_project_is_adopted_and_its_first_ 33s, test_standing_agents_work_the_board_with_nobody_dr 26s, test_a_plan_asks_the_board_for_work_and_the_rounds 17s
+OK
+full suite exit 0
+== test_node_update run 1
+1796153726
+....
+.
+...............
+..
+22 tests in 7s on 4 workers; slowest: test_a_running_task_ends_then_the_node_moves_resta 3s, test_a_dirty_or_project_clone_stays_and_says_why_i 3s, test_repeated_beats_log_one_node_stale_event 2s, test_a_legacy_want_is_accepted_and_the_member_show 2s, test_records_go_to_local_and_beats_make_no_state_c 2s
+OK
+test_node_update run 1 exit 0
+== test_node_update run 2
+1796153733
+....
+.
+.................
+22 tests in 6s on 4 workers; slowest: test_a_running_task_ends_then_the_node_moves_resta 3s, test_a_dirty_or_project_clone_stays_and_says_why_i 3s, test_a_stop_while_starting_does_not_go_back 2s, test_repeated_beats_log_one_node_stale_event 1s, test_a_sibling_process_at_work_holds_the_move_off_ 1s
+OK
+test_node_update run 2 exit 0
+== test_node_update run 3
+1796153739
+.....
+.......
+..........
+22 tests in 5s on 4 workers; slowest: test_a_running_task_ends_then_the_node_moves_resta 3s, test_a_dirty_or_project_clone_stays_and_says_why_i 3s, test_a_stop_while_starting_does_not_go_back 2s, test_a_sibling_process_at_work_holds_the_move_off_ 1s, test_repeated_beats_log_one_node_stale_event 1s
+OK
+test_node_update run 3 exit 0
+== test_node_update run 4
+1796153744
+.....
+.............
+....
+22 tests in 6s on 4 workers; slowest: test_a_running_task_ends_then_the_node_moves_resta 3s, test_a_dirty_or_project_clone_stays_and_says_why_i 3s, test_a_stop_while_starting_does_not_go_back 2s, test_a_legacy_want_is_accepted_and_the_member_show 1s, test_a_sibling_process_at_work_holds_the_move_off_ 1s
+OK
+test_node_update run 4 exit 0
+== test_node_update run 5
+1796153750
+....
+.
+.................
+22 tests in 5s on 4 workers; slowest: test_a_running_task_ends_then_the_node_moves_resta 3s, test_a_dirty_or_project_clone_stays_and_says_why_i 3s, test_a_stop_while_starting_does_not_go_back 2s, test_a_sibling_process_at_work_holds_the_move_off_ 1s, test_c_up_to_date_idle_nodes_go_first_and_a_dirty_ 1s
+OK
+test_node_update run 5 exit 0

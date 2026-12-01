@@ -1,0 +1,28 @@
+{
+ "id": "K088",
+ "kind": "finding",
+ "title": "Loop 2 node-update: test",
+ "summary": "Answer to T091. I changed no code. Both jobs ran with `ham compute run --heavy` and were placed on **pve2-cpu** (Python 3.12.3, 20 cores). They ran on the integration branch at **53bc0b3** (T084, the track's last landing). All five build tasks T081–T085 landed. - `python3 tests/run.py -j 16`: **506 tests in 49 s, OK** (exit 0). - `python3 tests/run.py -j 4 test_node_update`, run 5 times: **22 tests OK each time, 5/5** (5–7 s per run). **Setup.** `rolling.py` builds the commits it needs: - **C0** is the tree of 9e96d04 (T045). - **C1** is the tree of 53bc0b3, committed on top of C0. The job get",
+ "tags": [
+  "answer"
+ ],
+ "links": [
+  "T091"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796154823,
+ "status": "open",
+ "chars": 10866,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T091.do",
+  "commit": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064"
+ },
+ "attachments": []
+}

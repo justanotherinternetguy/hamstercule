@@ -1,0 +1,10 @@
+[
+ {"title": "An end-to-end self-update test fits in one compute job from two git-archive tarballs",
+  "sentence": "To test node self-update live, ship `git archive` tarballs of the needed commits in files/in/, rebuild a repo in the job, and drive hub + `ham agent` processes with timestamped logs (see T091 files/rolling.py).",
+  "content": "Compute jobs get no .git (K039, K087). T091 built C0 (9e96d04) and C1 from tarballs, served a scratch hub from a separate clean code clone so Follow is on, joined nodes sharing one code clone, and landed commits with git update-ref on the run's ham/main. Use research tasks: a do task landing moves ham/main and the hub treats it as new code. The whole scenario took 215 s on pve2-cpu.",
+  "pitfall": false},
+ {"title": "Sibling ham agent processes wait on each other's tasks even when HEAD is already moved",
+  "sentence": "When measuring rolling-upgrade latency, expect the second node on a shared code clone to idle until its sibling's current task ends: Node.move asks for the exclusive Active lock before a restart that needs no move.",
+  "content": "In T091 node a sat 24 s 'waiting for another ham process' after b had already moved HEAD to C2 and taken a new task. With long tasks this can be a whole task length, or starvation. Also, a failed commit is recorded per node, so each sibling moves the shared clone onto broken code once (both C3 markers moved_head true).",
+  "pitfall": true}
+]

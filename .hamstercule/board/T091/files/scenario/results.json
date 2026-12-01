@@ -1,0 +1,442 @@
+{
+ "t_start": 1796154002.5621588,
+ "machine": "pve2-cpu",
+ "C0": "a74e79dbcfb7092b7ac9385d1c36de75a518cea6",
+ "C1": "60ac54e2ce66d7d7c9478d5c369d9c4425486403",
+ "ham_main_at_init": "60ac54e2ce66d7d7c9478d5c369d9c4425486403",
+ "C2": "0090f9cef563cdadf4d0ddf78c33a412d01bfbbb",
+ "part2a": {
+  "t_land": 1796154011.5851877,
+  "running_at_landing": 2,
+  "remaining_s": 14.7,
+  "hub_restart_line": [
+   [
+    1796154012.824023,
+    "restarting onto 0090f9cef5, which landed on ham/main"
+   ]
+  ],
+  "t_offer": 1796154013.31,
+  "offer_after_s": 1.7,
+  "a_reports_C2_after_s": 41.6,
+  "b_reports_C2_after_s": 17.4,
+  "both_C2": true,
+  "limit_s": 74.7,
+  "leases": [
+   {
+    "task": "T001.do",
+    "node": "a-afb38b91",
+    "t": 1796154005,
+    "node_code": "60ac54e2ce"
+   },
+   {
+    "task": "T002.do",
+    "node": "b-7a69b1fe",
+    "t": 1796154005,
+    "node_code": "60ac54e2ce"
+   },
+   {
+    "task": "T003.do",
+    "node": "b-7a69b1fe",
+    "t": 1796154028,
+    "node_code": "0090f9cef5"
+   },
+   {
+    "task": "T004.do",
+    "node": "b-7a69b1fe",
+    "t": 1796154051,
+    "node_code": "0090f9cef5"
+   }
+  ],
+  "leases_after_offer": [
+   {
+    "task": "T003.do",
+    "node": "b-7a69b1fe",
+    "t": 1796154028,
+    "node_code": "0090f9cef5"
+   },
+   {
+    "task": "T004.do",
+    "node": "b-7a69b1fe",
+    "t": 1796154051,
+    "node_code": "0090f9cef5"
+   }
+  ],
+  "leases_to_C1_after_offer": [],
+  "tasks": {
+   "T001": "completed",
+   "T002": "completed",
+   "T003": "completed",
+   "T004": "completed"
+  },
+  "trouble": {
+   "events": [],
+   "node_lines": {},
+   "agents_started_not_ended": []
+  },
+  "markers": {
+   "a": {
+    "phase": "ok",
+    "to": "0090f9cef563cdadf4d0ddf78c33a412d01bfbbb",
+    "at": 1796154052,
+    "from": "60ac54e2ce66d7d7c9478d5c369d9c4425486403",
+    "moved_head": false,
+    "running": "0090f9cef563cdadf4d0ddf78c33a412d01bfbbb"
+   },
+   "b": {
+    "phase": "ok",
+    "to": "0090f9cef563cdadf4d0ddf78c33a412d01bfbbb",
+    "at": 1796154028,
+    "from": "60ac54e2ce66d7d7c9478d5c369d9c4425486403",
+    "moved_head": true,
+    "running": "0090f9cef563cdadf4d0ddf78c33a412d01bfbbb"
+   }
+  },
+  "moved_head_true": 1,
+  "here_head": "0090f9cef563cdadf4d0ddf78c33a412d01bfbbb",
+  "here_is_C2": true,
+  "hubcode_head": "0090f9cef563cdadf4d0ddf78c33a412d01bfbbb",
+  "node_lines": {
+   "a": [
+    "up to 1 task(s) at once (code 60ac54e2ce; follows the hub)",
+    "the hub runs 0090f9cef5: taking no new task, and restarting onto it once the tasks at work end",
+    "waiting for another ham process in /home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/nodecode to finish its task before updating to 0090f9cef5",
+    "moving to 0090f9cef5, the hub's code, and restarting",
+    "running 0090f9cef5 (moved forward from 60ac54e2ce), starting",
+    "up to 1 task(s) at once (code 0090f9cef5; follows the hub)"
+   ],
+   "b": [
+    "up to 1 task(s) at once (code 60ac54e2ce; follows the hub)",
+    "the hub runs 0090f9cef5: taking no new task, and restarting onto it once the tasks at work end",
+    "moving to 0090f9cef5, the hub's code, and restarting",
+    "running 0090f9cef5 (moved forward from 60ac54e2ce), starting",
+    "up to 1 task(s) at once (code 0090f9cef5; follows the hub)"
+   ]
+  }
+ },
+ "part3": {
+  "legacy_code": "a74e79dbcfb7092b7ac9385d1c36de75a518cea6",
+  "dirty_code": "0090f9cef563cdadf4d0ddf78c33a412d01bfbbb",
+  "dirty_status": "M hamstercule/gitio.py",
+  "status_members": {
+   "a": {
+    "commit": "0090f9cef563cdadf4d0ddf78c33a412d01bfbbb",
+    "short": "0090f9cef5",
+    "draining": false,
+    "unmovable": null,
+    "failed": null,
+    "stale": false,
+    "stale_why": ""
+   },
+   "b": {
+    "commit": "0090f9cef563cdadf4d0ddf78c33a412d01bfbbb",
+    "short": "0090f9cef5",
+    "draining": false,
+    "unmovable": null,
+    "failed": null,
+    "stale": false,
+    "stale_why": ""
+   },
+   "legacy": {
+    "commit": null,
+    "short": null,
+    "draining": false,
+    "unmovable": null,
+    "failed": null,
+    "stale": true,
+    "stale_why": "no code commit reported (pre-update node)"
+   },
+   "dirty": {
+    "commit": "0090f9cef563cdadf4d0ddf78c33a412d01bfbbb",
+    "short": "0090f9cef5",
+    "draining": false,
+    "unmovable": "/home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/dirtycode has uncommitted changes (hamstercule/gitio.py)",
+    "failed": null,
+    "stale": false,
+    "stale_why": ""
+   }
+  },
+  "dashboard": {
+   "a": [
+    "a-afb38b91 <span class=dim>claude, seen just now</span></h3><div><span class='pill p-warn'>idle</span> <span class=dim>waiting for a task it can take</span></div><div class=dim>last: T001.do handed in by a-afb38b91 (just now)</div></div><div class='agent'><h3>b-7a69b1fe <span class=dim>claude, seen just now</",
+    "a-afb38b91 shared finding K002: C2 phase task 1: hash tables</td></tr><tr><td>19:40:26 <span class=dim>just now</span></td><td>T001.do handed in by a-afb38b91</td></tr><tr><td>19:40:26 <span class=dim>just now</span></td><td>T002 completed</td></tr><tr><td>19:40:26 <span class=dim>just now</span></td><td>b-7a",
+    "a-afb38b91 runs stale code: running 60ac54e2ce, hub runs 0090f9cef5</td></tr><tr><td>19:40:05 <span class=dim>1 min ago</span></td><td>T004 posted by human</td></tr><tr><td>19:40:05 <span class=dim>1 min ago</span></td><td>T003 posted by human</td></tr><tr><td>19:40:05 <span class=dim>1 min ago</span></td><td",
+    "a-afb38b91</td></tr><tr><td>19:40:05 <span class=dim>1 min ago</span></td><td>T001 posted by human</td></tr></table></div></section><section class=card id=board><div class=head><h2>Board</h2><span class=count>4 tasks</span></div><div class=scroll><table><tr><th>task</th><th>kind</th><th>state</th><th>title</t"
+   ],
+   "b": [
+    "b-7a69b1fe <span class=dim>claude, seen just now</span></h3><div><span class='pill p-warn'>idle</span> <span class=dim>waiting for a task it can take</span></div><div class=dim>last: T004.do handed in by b-7a69b1fe (just now)</div></div><div class='agent'><h3>legacy-82a05ffd <span class=dim>claude, seen just ",
+    "b-7a69b1fe shared finding K004: C2 phase task 4: skip lists</td></tr><tr><td>19:41:13 <span class=dim>just now</span></td><td>T004.do handed in by b-7a69b1fe</td></tr><tr><td>19:40:51 <span class=dim>just now</span></td><td>T004.do taken by b-7a69b1fe</td></tr><tr><td>19:40:50 <span class=dim>just now</span><",
+    "b-7a69b1fe shared finding K003: C2 phase task 3: bloom filters</td></tr><tr><td>19:40:50 <span class=dim>just now</span></td><td>T003.do handed in by b-7a69b1fe</td></tr><tr><td>19:40:28 <span class=dim>just now</span></td><td>T003.do taken by b-7a69b1fe</td></tr><tr><td>19:40:26 <span class=dim>just now</spa",
+    "b-7a69b1fe shared finding K001: C2 phase task 2: red-black trees</td></tr><tr><td>19:40:26 <span class=dim>just now</span></td><td>T002.do handed in by b-7a69b1fe</td></tr><tr><td>19:40:13 <span class=dim>1 min ago</span></td><td>b-7a69b1fe runs stale code: running 60ac54e2ce, hub runs 0090f9cef5</td></tr><tr"
+   ],
+   "legacy": [
+    "legacy-82a05ffd (no code commit reported (pre-update node))</span></p><p class=sub>Updated 19:41:24; the page refreshes every 10 seconds.</p></div><button type=button id=theme-toggle class=theme-toggle aria-pressed=false>Dark mode</button></header><div class=stats><div class='stat '><b>0/4</b><span>agents working<",
+    "legacy-82a05ffd <span class=dim>claude, seen just now</span> <span class='pill p-warn' title='no code commit reported (pre-update node)'>stale code</span></h3><div><span class='pill p-warn'>idle</span> <span class=dim>waiting for a task it can take</span></div></div><div class='agent'><h3>dirty-6928b22d <span clas",
+    "legacy-82a05ffd runs stale code: no code commit reported (pre-update node)</td></tr><tr><td>19:41:14 <span class=dim>just now</span></td><td>legacy-82a05ffd joined, for owner-c</td></tr><tr><td>19:41:13 <span class=dim>just now</span></td><td>T004 completed</td></tr><tr><td>19:41:13 <span class=dim>just now</span>",
+    "legacy-82a05ffd</b></td><td>owner-c</td><td>build, plan, prove, research, review, verify</td><td>claude</td><td>python3</td><td>just now</td><td>yes</td><td><span class=id>unknown</span> <span class='pill p-warn' title='no code commit reported (pre-update node)'>stale</span></td><td class=num></td><td class=num></"
+   ],
+   "dirty": [
+    "dirty-6928b22d <span class=dim>claude, seen just now</span></h3><div><span class='pill p-warn'>idle</span> <span class=dim>waiting for a task it can take</span></div></div></div></section><section class=card id=feed><div class=head><h2>What happened</h2></div><div class=feedbox><table class=feed><tr><td>19:41:14 ",
+    "dirty-6928b22d joined, for owner-d</td></tr><tr><td>19:41:14 <span class=dim>just now</span></td><td>legacy-82a05ffd runs stale code: no code commit reported (pre-update node)</td></tr><tr><td>19:41:14 <span class=dim>just now</span></td><td>legacy-82a05ffd joined, for owner-c</td></tr><tr><td>19:41:13 <span clas",
+    "dirty-6928b22d</b></td><td>owner-d</td><td>build, plan, prove, research, review, verify</td><td>claude</td><td>python3</td><td>just now</td><td>yes</td><td><span class=id>0090f9cef5</span> <span class='pill p-warn' title='dirty: /home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uol"
+   ]
+  },
+  "dashboard_has": {
+   "no code commit reported": true,
+   "dirty:": true,
+   "uncommitted": true,
+   "stale": true
+  },
+  "ham_status_hub": {
+   "legacy": [
+    "  member legacy-82a05ffd: build, plan, prove, research, review, verify, owner owner-c"
+   ],
+   "dirty": [
+    "  member dirty-6928b22d: build, plan, prove, research, review, verify, owner owner-d, code 0090f9cef5 (dirty)"
+   ]
+  },
+  "ham_status_node": {
+   "legacy": [
+    "  member legacy-82a05ffd: build, plan, prove, research, review, verify, owner owner-c (stale)"
+   ],
+   "dirty": [
+    "  member dirty-6928b22d: build, plan, prove, research, review, verify, owner owner-d, code 0090f9cef5 (dirty)"
+   ]
+  },
+  "ham_status_hub_has": {
+   "no code commit reported": false,
+   "uncommitted": false,
+   "stale": false
+  },
+  "ham_status_node_has": {
+   "no code commit reported": false,
+   "uncommitted": false,
+   "stale": true
+  },
+  "node_stale_events": [
+   {
+    "t": 1796154013,
+    "event": "node_stale",
+    "node": "a-afb38b91",
+    "commit": "60ac54e2ce66d7d7c9478d5c369d9c4425486403",
+    "offer": "0090f9cef563cdadf4d0ddf78c33a412d01bfbbb",
+    "why": "running 60ac54e2ce, hub runs 0090f9cef5"
+   },
+   {
+    "t": 1796154013,
+    "event": "node_stale",
+    "node": "b-7a69b1fe",
+    "commit": "60ac54e2ce66d7d7c9478d5c369d9c4425486403",
+    "offer": "0090f9cef563cdadf4d0ddf78c33a412d01bfbbb",
+    "why": "running 60ac54e2ce, hub runs 0090f9cef5"
+   },
+   {
+    "t": 1796154074,
+    "event": "node_stale",
+    "node": "legacy-82a05ffd",
+    "commit": null,
+    "offer": "0090f9cef563cdadf4d0ddf78c33a412d01bfbbb",
+    "why": "no code commit reported (pre-update node)"
+   }
+  ],
+  "node_stale_per_key": {
+   "[\"a-afb38b91\", \"60ac54e2ce66d7d7c9478d5c369d9c4425486403\", \"0090f9cef563cdadf4d0ddf78c33a412d01bfbbb\"]": 1,
+   "[\"b-7a69b1fe\", \"60ac54e2ce66d7d7c9478d5c369d9c4425486403\", \"0090f9cef563cdadf4d0ddf78c33a412d01bfbbb\"]": 1,
+   "[\"legacy-82a05ffd\", null, \"0090f9cef563cdadf4d0ddf78c33a412d01bfbbb\"]": 1
+  },
+  "with_a_b_idle": {
+   "tasks": [
+    "T005",
+    "T006"
+   ],
+   "leases": [
+    [
+     "T005.do",
+     "dirty-6928b22d",
+     0
+    ],
+    [
+     "T006.do",
+     "a-afb38b91",
+     0
+    ]
+   ]
+  },
+  "stop_a": 0,
+  "stop_b": 0,
+  "alone": {
+   "tasks": [
+    "T007",
+    "T008"
+   ],
+   "states": {
+    "T007": "completed",
+    "T008": "completed"
+   },
+   "leases": [
+    [
+     "T007.do",
+     "dirty-6928b22d",
+     1
+    ],
+    [
+     "T008.do",
+     "legacy-82a05ffd",
+     21
+    ]
+   ]
+  },
+  "legacy_lines": [
+   "legacy-82a05ffd (legacy): standing by for work from http://127.0.0.1:56301, each task done by claude",
+   "up to 1 task(s) at once",
+   "T008.do (worker) started in /home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/legacy/.ham-node/wt/T008.do",
+   "  T008.do ok (21s)",
+   "T008.do handed in"
+  ],
+  "dirty_lines": [
+   "dirty-6928b22d (dirty): standing by for work from http://127.0.0.1:56301, each task done by claude",
+   "up to 1 task(s) at once (code 0090f9cef5; does not follow: /home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/dirtycode has uncommitted changes (hamstercule/gitio.py))",
+   "T005.do (worker) started in /home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/dirty/.ham-node/wt/T005.do",
+   "T007.do (worker) started in /home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/dirty/.ham-node/wt/T007.do"
+  ],
+  "stop_legacy": 0,
+  "stop_dirty": 0,
+  "node_stale_per_key_end": {
+   "[\"a-afb38b91\", \"60ac54e2ce66d7d7c9478d5c369d9c4425486403\", \"0090f9cef563cdadf4d0ddf78c33a412d01bfbbb\"]": 1,
+   "[\"b-7a69b1fe\", \"60ac54e2ce66d7d7c9478d5c369d9c4425486403\", \"0090f9cef563cdadf4d0ddf78c33a412d01bfbbb\"]": 1,
+   "[\"legacy-82a05ffd\", null, \"0090f9cef563cdadf4d0ddf78c33a412d01bfbbb\"]": 1
+  }
+ },
+ "part4": {
+  "task": "T009.do",
+  "worker_prompt": "/home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/a/.ham-node/wt/T009.do/.hamstercule/prompts/T009.do.md",
+  "changed_lines": 4,
+  "changed": [
+   "-One board task in your own git worktree; what you leave there is handed in. Reply in chat with one line. `ham` = `/home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/hubcode/bin/ham`.",
+   "+One board task in your own git worktree; what you leave there is handed in. Reply in chat with one line. `ham` = `/home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/nodecode/bin/ham`.",
+   "-Task `T009.do` (worker; use for `<task id>`). Root: `/home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/proj` (run commands there; paths are relative). Workspace: `.hamstercule` (see `problem.md`).",
+   "+Task `T009.do` (worker; use for `<task id>`). Root: `/home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/a/.ham-node/wt/T009.do` (run commands there; paths are relative). Workspace: `.hamstercule` (see `problem.md`)."
+  ],
+  "changed_only_paths": true,
+  "future_section_in_worker": true,
+  "future_section_identical": true,
+  "task_text_identical": true
+ },
+ "C3": "985232ebf8ab90553b44afe337e857cd5a848b4d",
+ "part2b": {
+  "t_land": 1796154177.809517,
+  "offer_after_s": 1.4,
+  "back_on_C2_failed_C3": true,
+  "both_back_after_s": 17.0,
+  "first_back_after_s": {
+   "a": 16.53048300743103,
+   "b": 2.360483169555664
+  },
+  "exit_codes_after (None=alive)": {
+   "a": null,
+   "b": null
+  },
+  "markers": {
+   "a": {
+    "phase": "ok",
+    "to": "985232ebf8ab90553b44afe337e857cd5a848b4d",
+    "at": 1796154193,
+    "from": "0090f9cef563cdadf4d0ddf78c33a412d01bfbbb",
+    "moved_head": true,
+    "running": "0090f9cef563cdadf4d0ddf78c33a412d01bfbbb",
+    "failed": {
+     "commit": "985232ebf8ab90553b44afe337e857cd5a848b4d",
+     "why": "RuntimeError: T091 C3: this commit fails its first serve cycle",
+     "at": 1796154194
+    }
+   },
+   "b": {
+    "phase": "ok",
+    "to": "985232ebf8ab90553b44afe337e857cd5a848b4d",
+    "at": 1796154179,
+    "from": "0090f9cef563cdadf4d0ddf78c33a412d01bfbbb",
+    "moved_head": true,
+    "running": "0090f9cef563cdadf4d0ddf78c33a412d01bfbbb",
+    "failed": {
+     "commit": "985232ebf8ab90553b44afe337e857cd5a848b4d",
+     "why": "RuntimeError: T091 C3: this commit fails its first serve cycle",
+     "at": 1796154179
+    }
+   },
+   "legacy": null,
+   "dirty": null
+  },
+  "here_head": "0090f9cef563cdadf4d0ddf78c33a412d01bfbbb",
+  "here_is_C2": true,
+  "member_codes": {
+   "a": {
+    "commit": "0090f9cef563cdadf4d0ddf78c33a412d01bfbbb",
+    "failed": "985232ebf8ab90553b44afe337e857cd5a848b4d",
+    "draining": false,
+    "stale": true,
+    "unmovable": null,
+    "seen_min": 0
+   },
+   "b": {
+    "commit": "0090f9cef563cdadf4d0ddf78c33a412d01bfbbb",
+    "failed": "985232ebf8ab90553b44afe337e857cd5a848b4d",
+    "draining": false,
+    "stale": true,
+    "unmovable": null,
+    "seen_min": 0
+   }
+  },
+  "next_tasks": {
+   "T011": "completed",
+   "T012": "completed"
+  },
+  "next_leases": [
+   [
+    "T011.do",
+    "a-afb38b91"
+   ],
+   [
+    "T012.do",
+    "b-7a69b1fe"
+   ]
+  ],
+  "completed_by": {
+   "a": [
+    "T011.do"
+   ],
+   "b": [
+    "T012.do"
+   ]
+  },
+  "node_lines": {
+   "a": [
+    "the hub runs 985232ebf8: taking no new task, and restarting onto it once the tasks at work end",
+    "moving to 985232ebf8, the hub's code, and restarting",
+    "running 985232ebf8 (moved forward from 0090f9cef5), starting",
+    "up to 1 task(s) at once (code 985232ebf8; follows the hub)",
+    "985232ebf8 failed while starting: RuntimeError: T091 C3: this commit fails its first serve cycle. Back on 0090f9cef5",
+    "up to 1 task(s) at once (code 0090f9cef5; follows the hub)"
+   ],
+   "b": [
+    "the hub runs 985232ebf8: taking no new task, and restarting onto it once the tasks at work end",
+    "moving to 985232ebf8, the hub's code, and restarting",
+    "running 985232ebf8 (moved forward from 0090f9cef5), starting",
+    "up to 1 task(s) at once (code 985232ebf8; follows the hub)",
+    "985232ebf8 failed while starting: RuntimeError: T091 C3: this commit fails its first serve cycle. Back on 0090f9cef5",
+    "up to 1 task(s) at once (code 0090f9cef5; follows the hub)"
+   ]
+  },
+  "final_exit_codes": {
+   "a": null,
+   "b": null
+  }
+ },
+ "git_log_P": "985232e T091 C3: imports, but Node.serve raises in its first cycle\n0090f9c T091 C2: a comment-only change\n60ac54e C1: the tree of 53bc0b3 (T084, the track's last landing)\na74e79d C0: the tree of 9e96d04 (T045), from before nodes reported their code",
+ "exit_codes": {
+  "hub": 0,
+  "a": 0,
+  "b": 0,
+  "legacy": 0,
+  "dirty": 0
+ },
+ "t_total": 215.1
+}

@@ -1,0 +1,98 @@
+1796154003.29 note: the hub does not read callers' Tailscale logins, so it takes each agent's word for its owner. Behind `tailscale serve`, listening on 127.0.0.1, start it with `ham hub serve --trust-tailscale-headers` (or set trust_tailscale_headers = true under [team] in config.toml) and owners are the callers' Tailscale logins.
+1796154003.31 hub for scratch: http://127.0.0.1:56301/ (clock tick every 1s)
+1796154003.31 running Hamstercule 60ac54e2ce from /home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/hubcode; it follows ham/main
+1796154004.31 19:40:03 a-afb38b91 joined, for owner-a
+1796154004.31 19:40:04 b-7a69b1fe joined, for owner-b
+1796154005.31 19:40:05 T001 posted by human
+1796154006.31 19:40:05 T001.do taken by a-afb38b91
+1796154006.31 19:40:05 T002 posted by human
+1796154006.31 19:40:05 T002.do taken by b-7a69b1fe
+1796154006.31 19:40:05 T003 posted by human
+1796154006.31 19:40:05 T004 posted by human
+1796154012.70 ham/main is at 0090f9cef5: it imports, and the hub restarts onto it once no check is running
+1796154012.82 restarting onto 0090f9cef5, which landed on ham/main
+1796154012.90 running 0090f9cef5 (moved forward from 60ac54e2ce), starting
+1796154012.90 note: the hub does not read callers' Tailscale logins, so it takes each agent's word for its owner. Behind `tailscale serve`, listening on 127.0.0.1, start it with `ham hub serve --trust-tailscale-headers` (or set trust_tailscale_headers = true under [team] in config.toml) and owners are the callers' Tailscale logins.
+1796154012.91 hub for scratch: http://127.0.0.1:56301/ (clock tick every 1s)
+1796154012.91 running Hamstercule 0090f9cef5 from /home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/hubcode; it follows ham/main
+1796154013.91 19:40:13 a-afb38b91 runs stale code: running 60ac54e2ce, hub runs 0090f9cef5
+1796154013.91 19:40:13 b-7a69b1fe runs stale code: running 60ac54e2ce, hub runs 0090f9cef5
+1796154026.91 19:40:26 T002.do handed in by b-7a69b1fe
+1796154026.91 19:40:26 b-7a69b1fe shared finding K001: C2 phase task 2: red-black trees
+1796154026.91 19:40:26 T002 completed
+1796154026.91 19:40:26 T001.do handed in by a-afb38b91
+1796154027.91 19:40:26 a-afb38b91 shared finding K002: C2 phase task 1: hash tables
+1796154027.91 19:40:26 T001 completed
+1796154029.91 19:40:28 T003.do taken by b-7a69b1fe
+1796154050.92 19:40:50 T003.do handed in by b-7a69b1fe
+1796154050.92 19:40:50 b-7a69b1fe shared finding K003: C2 phase task 3: bloom filters
+1796154050.92 19:40:50 T003 completed
+1796154052.92 19:40:51 T004.do taken by b-7a69b1fe
+1796154073.92 19:41:13 T004.do handed in by b-7a69b1fe
+1796154073.92 19:41:13 b-7a69b1fe shared finding K004: C2 phase task 4: skip lists
+1796154073.92 19:41:13 T004 completed
+1796154074.92 19:41:14 legacy-82a05ffd joined, for owner-c
+1796154074.92 19:41:14 legacy-82a05ffd runs stale code: no code commit reported (pre-update node)
+1796154074.92 19:41:14 dirty-6928b22d joined, for owner-d
+1796154084.92 19:41:24 T005 posted by human
+1796154084.92 19:41:24 T006 posted by human
+1796154084.92 19:41:24 T005.do taken by dirty-6928b22d
+1796154084.92 19:41:24 T006.do taken by a-afb38b91
+1796154106.93 19:41:46 T006.do handed in by a-afb38b91
+1796154106.93 19:41:46 T005.do handed in by dirty-6928b22d
+1796154106.93 19:41:46 dirty-6928b22d shared finding K005: all four online 1: tries
+1796154106.93 19:41:46 T005 completed
+1796154106.93 19:41:46 a-afb38b91 shared finding K006: all four online 2: B-trees
+1796154106.93 19:41:46 T006 completed
+1796154107.04 Traceback (most recent call last):
+1796154107.04   File "/home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/hubcode/hamstercule/httpd.py", line 949, in do_GET
+1796154107.04     return self.reply(200, {                                                # asks in a loop
+1796154107.04            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+1796154107.04   File "/home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/hubcode/hamstercule/httpd.py", line 607, in reply
+1796154107.04     self.wfile.write(data)
+1796154107.04   File "/usr/lib/python3.12/socketserver.py", line 840, in write
+1796154107.04     self._sock.sendall(b)
+1796154107.04 BrokenPipeError: [Errno 32] Broken pipe
+1796154107.93 19:41:46 T007 posted by human
+1796154107.93 19:41:47 T008 posted by human
+1796154107.93 19:41:47 T007.do taken by dirty-6928b22d
+1796154127.93 19:42:07 T008.do taken by legacy-82a05ffd
+1796154129.93 19:42:09 T007.do handed in by dirty-6928b22d
+1796154129.93 19:42:09 dirty-6928b22d shared finding K007: lagging nodes alone 1: heaps
+1796154129.93 19:42:09 T007 completed
+1796154149.94 19:42:28 T008.do handed in by legacy-82a05ffd
+1796154149.94 19:42:28 legacy-82a05ffd shared finding K008: lagging nodes alone 2: union-find
+1796154149.94 19:42:28 T008 completed
+1796154149.94 19:42:29 T009 posted by human
+1796154150.20 Traceback (most recent call last):
+1796154150.20   File "/home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/hubcode/hamstercule/httpd.py", line 949, in do_GET
+1796154150.20     return self.reply(200, {                                                # asks in a loop
+1796154150.20            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+1796154150.20   File "/home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/hubcode/hamstercule/httpd.py", line 607, in reply
+1796154150.20     self.wfile.write(data)
+1796154150.20   File "/usr/lib/python3.12/socketserver.py", line 840, in write
+1796154150.20     self._sock.sendall(b)
+1796154150.20 BrokenPipeError: [Errno 32] Broken pipe
+1796154150.94 19:42:30 T010 posted by human
+1796154154.94 19:42:34 T009.do taken by a-afb38b91
+1796154156.94 19:42:35 T010.do taken by b-7a69b1fe
+1796154176.94 19:42:55 T009.do handed in by a-afb38b91
+1796154176.94 19:42:55 a-afb38b91 shared finding K009: prompt kept 1: ropes
+1796154176.94 19:42:55 T009 completed
+1796154177.94 19:42:57 T010.do handed in by b-7a69b1fe
+1796154177.94 19:42:57 b-7a69b1fe shared finding K010: publish bump 1: quadtrees
+1796154177.94 19:42:57 T010 completed
+1796154178.17 ham/main is at 985232ebf8: it imports, and the hub restarts onto it once no check is running
+1796154178.66 restarting onto 985232ebf8, which landed on ham/main
+1796154178.74 running 985232ebf8 (moved forward from 0090f9cef5), starting
+1796154178.74 note: the hub does not read callers' Tailscale logins, so it takes each agent's word for its owner. Behind `tailscale serve`, listening on 127.0.0.1, start it with `ham hub serve --trust-tailscale-headers` (or set trust_tailscale_headers = true under [team] in config.toml) and owners are the callers' Tailscale logins.
+1796154178.75 hub for scratch: http://127.0.0.1:56301/ (clock tick every 1s)
+1796154178.75 running Hamstercule 985232ebf8 from /home/ham/.cache/hamstercule/executor/ham-job-Jbd3324f7003b-7cied60p/home/t091-q31uolss/hubcode; it follows ham/main
+1796154179.75 19:42:58 b-7a69b1fe runs stale code: running 0090f9cef5, hub runs 985232ebf8
+1796154179.75 19:42:59 a-afb38b91 runs stale code: running 0090f9cef5, hub runs 985232ebf8
+1796154179.75 19:42:59 legacy-82a05ffd runs stale code: no code commit reported (pre-update node)
+1796154179.75 19:42:59 dirty-6928b22d runs stale code: running 0090f9cef5, hub runs 985232ebf8
+1796154195.75 19:43:14 T011 posted by human
+1796154195.75 19:43:14 T012 posted by human
+1796154195.75 19:43:15 T011.do taken by a-afb38b91
+1796154195.75 19:43:15 T012.do taken by b-7a69b1fe
