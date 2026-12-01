@@ -1738,3 +1738,5 @@
 {"t": 1796152635, "event": "seed_scored", "task": "T083", "files": ["hamstercule/node.py", "hamstercule/cli.py", "hamstercule/selfupdate.py", "tests/test_node_update.py", "tests/test_agents.py"], "changed": ["hamstercule/cli.py", "hamstercule/node.py", "tests/test_node_update.py"], "recall5": 1.0, "hit": true, "off": false}
 {"t": 1796152635, "event": "lesson", "id": "K087", "what": "lesson", "title": "Node.register now carries code, so Team fixture nodes are never pre-update nodes", "summary": "To test a pre-update (legacy) node against the hub, invite a fresh member and send it a register envelope without `code`; do not use a Team fixture node.", "node": "claude-laptop-3dcff640"}
 {"t": 1796152635, "event": "leased", "task": "T084.do", "node": "codex-laptop-7104f128"}
+{"t": 1796152643, "event": "lease_released", "task": "T084.do", "node": "codex-laptop-7104f128"}
+{"t": 1796152643, "event": "leased", "task": "T085.do", "node": "claude-laptop-3dcff640"}
