@@ -1484,3 +1484,4 @@
 {"t": 1796150168, "event": "checked", "task": "T078", "name": "tests", "ok": true, "seconds": 38.1}
 {"t": 1796150168, "event": "task_completed", "task": "T078", "by": "claude-laptop-3dcff640", "commit": "50757897f5c6b010fd3c609454ee933b6e670f35"}
 {"t": 1796150168, "event": "seed_scored", "task": "T078", "files": ["hamstercule/metrics.py", "tests/test_metrics.py", "hamstercule/stream.py", "tests/test_stream.py", "hamstercule/hub.py"], "changed": ["hamstercule/metrics.py", "tests/test_metrics.py"], "recall5": 1.0, "hit": true, "off": false}
+{"t": 1796150192, "event": "agent_activity", "task": "T075.do", "node": "Pommedeterre08314-dc730941", "calls": 3, "recent": ["Bash: cd \"/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T075.do\"; F=.hamstercule/board/T07…", "Bash: cd \"/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T075.do\"; grep -n \"\\.paths\\|projec…", "Edit: hamstercule/stream.py"], "files": ["hamstercule/stream.py"]}
