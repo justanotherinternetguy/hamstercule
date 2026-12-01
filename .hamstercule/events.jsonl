@@ -3077,3 +3077,4 @@
 {"t": 1796169419, "event": "agent_measure", "task": "T147.do", "node": "claude-laptop-3dcff640", "v": 2, "run": "2e3ae170e772", "seq": 3, "program": "claude", "elapsed_ms": 134877, "ended": true, "status": "success", "calls": 19, "child": 0, "failed": 1, "kinds": {"read": 2, "search": 6, "edit": 0, "run": 0, "other": 0, "unknown": 3, "mixed": 8}, "contains": {"read": 8, "search": 12, "edit": 5, "run": 2}, "first_edit_attempt_ms": null, "first_edit_ms": null, "before_edit": null}
 {"t": 1796169419, "event": "submitted", "task": "T147.do", "node": "claude-laptop-3dcff640", "sha": "4a41062bea9a82519febe891ac128b4224f9bd50"}
 {"t": 1796169419, "event": "compute_job", "job": "J9f077f587058", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796169427, "event": "compute_job", "job": "J596f3c273440", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T146.do"}
