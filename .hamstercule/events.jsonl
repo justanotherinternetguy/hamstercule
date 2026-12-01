@@ -604,3 +604,10 @@
 {"t": 1796139254, "event": "progress", "node": "codex-laptop-7104f128", "owner": "justanotherinternetguy@github", "task": "T031.do", "role": "orchestrator", "title": "Decide for T029: fix hub code", "text": "Confirmed do-task merge rejects report-only submissions; a one-task research split uses the existing report acceptance path without changing checks.", "milestone": true}
 {"t": 1796139260, "event": "compute_job", "job": "J0febe47b2930", "by": "agy-laptop-d7271a4f", "gpu": false, "heavy": false, "task": "T020.do"}
 {"t": 1796139269, "event": "compute_done", "job": "J0febe47b2930", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796139287, "event": "submitted", "task": "T031.do", "node": "codex-laptop-7104f128", "sha": "fe4e25586eeb44da793816b76ff5052f4b7f4b08"}
+{"t": 1796139287, "event": "task_posted", "task": "T032", "by": "hub", "approved": true}
+{"t": 1796139287, "event": "task_superseded", "task": "T029", "by": "codex-laptop-7104f128", "replacement": "T032"}
+{"t": 1796139287, "event": "task_split", "task": "T029", "into": ["T032"], "by": "codex-laptop-7104f128"}
+{"t": 1796139287, "event": "steered", "task": "T031", "node": "codex-laptop-7104f128", "target": "T029", "action": "split"}
+{"t": 1796139287, "event": "task_open", "task": "T032.do", "cap": "research"}
+{"t": 1796139287, "event": "leased", "task": "T032.do", "node": "claude-laptop-3dcff640"}

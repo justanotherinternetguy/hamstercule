@@ -441,7 +441,7 @@
    "done": 1796138931
   },
   "T029": {
-   "state": "input-required",
+   "state": "canceled",
    "attempt": 3,
    "why": [
     "the submission changes nothing outside the workspace"
@@ -454,7 +454,8 @@
    "sub": "5856609264bfeddfbb6f9f7dcbfcef283b80af2d",
    "base": "3c95073b4a92c48d3d7e4925f82b72331e7ee1ed",
    "by": "codex-laptop-7104f128",
-   "flagged": "The submission check rejects report-only work as changes nothing outside the workspace, but the supplied orchestrator answer says the live hub recovered and explicitly directs no code or live-file changes. This checkout already includes T028 in both affected files. ham check T029.do prints OK. Pleas"
+   "flagged": "The submission check rejects report-only work as changes nothing outside the workspace, but the supplied orchestrator answer says the live hub recovered and explicitly directs no code or live-file changes. This checkout already includes T028 in both affected files. ham check T029.do prints OK. Pleas",
+   "superseded_by": "T032"
   },
   "T030": {
    "state": "completed",
@@ -468,12 +469,22 @@
    "made": []
   },
   "T031": {
-   "state": "open",
+   "state": "completed",
    "attempt": 1,
    "why": [],
    "reviews": [],
    "approved": "7ef27d817229cff6",
-   "auto": true
+   "auto": true,
+   "done": 1796139287,
+   "by": "codex-laptop-7104f128",
+   "made": []
+  },
+  "T032": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "5fe00d65ff0f9aa5"
   }
  },
  "blocked": "",
@@ -514,30 +525,38 @@
    ],
    "self_check": false
   },
-  "T031.do": {
+  "T032.do": {
    "state": "leased",
    "attempt": 1,
    "try": 1,
    "for": 1,
-   "item": "T031",
-   "node": "codex-laptop-7104f128",
-   "lease": "050114fb",
-   "until": 1796142816,
+   "item": "T032",
+   "node": "claude-laptop-3dcff640",
+   "lease": "d7b7035c",
+   "until": 1796142887,
    "expiries": 0,
    "base": "3c95073b4a92c48d3d7e4925f82b72331e7ee1ed",
    "sub": null,
-   "opened": 1796139216,
+   "opened": 1796139287,
    "errors": [],
    "last_node": null,
-   "role": "orchestrator",
-   "cap": "plan",
+   "role": "worker",
+   "cap": "research",
    "judges": [],
    "files": [
-    ".hamstercule/board/T031/decision.json"
+    ".hamstercule/board/T032/report.md",
+    ".hamstercule/board/T032/lessons.json"
    ],
-   "prefixes": [],
+   "prefixes": [
+    ".hamstercule/board/T032/files/"
+   ],
    "code": false,
    "minutes": 30,
+   "lessons": [
+    "K010",
+    "K013",
+    "K014"
+   ],
    "self_check": false
   }
  },

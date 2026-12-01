@@ -1,0 +1,14 @@
+{
+ "id": "T032.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T032/report.md"
+ },
+ "ctx": {
+  "item": "T032",
+  "part": "do",
+  "kind": "research",
+  "title": "Document the resolution of T029's hub self-update warning"
+ }
+}
