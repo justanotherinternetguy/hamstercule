@@ -192,3 +192,5 @@
 {"t": 1796128720, "event": "task_steered", "task": "T013", "by": "T016"}
 {"t": 1796128720, "event": "task_open", "task": "T016.do", "cap": "plan"}
 {"t": 1796128720, "event": "leased", "task": "T016.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796128748, "event": "agent_activity", "task": "T007.do", "node": "agy-laptop-d7271a4f", "calls": 3, "recent": ["run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T007.do && find . -name \"…", "read_file", "read_file"]}
+{"t": 1796128748, "event": "agent_activity", "task": "T015.do", "node": "agy-laptop-d7271a4f", "calls": 9, "recent": ["run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T015.do && find . -maxdep…", "read_file", "read_file", "read_file", "read_file", "read_file"]}
