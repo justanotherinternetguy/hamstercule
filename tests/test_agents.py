@@ -1204,6 +1204,61 @@ class SeveralRuns(unittest.TestCase):
         with urllib.request.urlopen(req, timeout=10) as r:
             self.assertEqual(r.status, 200)
 
+    def test_hub_new_never_replaces_a_tailscale_serve_mapping_for_another_port(self):
+        from hamstercule import hubs
+        root = self.tmp / "ham-hub"
+        calls, cloned = [], []
+        serve_json = {"Web": {"box.example.ts.net:9443": {"Handlers": {
+            "/": {"Proxy": "http://127.0.0.1:8790"},
+        }}}}
+
+        def fake_run(cmd, **kw):
+            calls.append(cmd)
+            if cmd[:3] == ["tailscale", "serve", "status"]:
+                return subprocess.CompletedProcess(cmd, 0, json.dumps(serve_json), "")
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+
+        with unittest.mock.patch.object(hubs, "tailnet_name", return_value="box.example.ts.net"), \
+                unittest.mock.patch.object(hubs.subprocess, "run", fake_run), \
+                unittest.mock.patch.object(hubs, "clone", lambda *a, **kw: cloned.append(a)):
+            # 1. Root / already proxies to port 8790: hub new refuses before cloning and leaves tailscale serve untouched.
+            with self.assertRaises(HamError) as err:
+                hubs.new(str(self.tmp / "nowhere.git"), name="alpha", root=root, service=False, publish=True,
+                         out=lambda *a: None)
+            self.assertIn("http://127.0.0.1:8790", str(err.exception))
+            self.assertIn("/<run>", str(err.exception))
+            self.assertEqual(cloned, [])
+            self.assertFalse((root / "alpha").exists())
+            self.assertFalse((root / "index.env").exists())
+            self.assertEqual(calls, [["tailscale", "serve", "status", "--json"]])
+
+            # 2. ensure_index directly also refuses when / proxies to another port.
+            calls.clear()
+            with self.assertRaisesRegex(HamError, r"http://127\.0\.0\.1:8790"):
+                hubs.ensure_index(root=root, service=False, publish=True)
+            self.assertFalse((root / "index.env").exists())
+            self.assertEqual(calls, [["tailscale", "serve", "status", "--json"]])
+
+            # 3. /<run> already proxies to another port: hub new refuses before cloning and leaves tailscale serve untouched.
+            calls.clear()
+            serve_json["Web"]["box.example.ts.net:9443"]["Handlers"] = {"/beta": {"Proxy": "http://127.0.0.1:8795"}}
+            with self.assertRaises(HamError) as err:
+                hubs.new(str(self.tmp / "nowhere.git"), name="beta", root=root, service=False, publish=True,
+                         out=lambda *a: None)
+            self.assertIn("http://127.0.0.1:8795", str(err.exception))
+            self.assertIn("/beta", str(err.exception))
+            self.assertEqual(cloned, [])
+            self.assertFalse((root / "beta").exists())
+            self.assertEqual(calls, [["tailscale", "serve", "status", "--json"]])
+
+            # 4. Root / already pointing at the index's own port is allowed.
+            calls.clear()
+            index_port = hubs.free_port(root, hubs.INDEX_PORT)
+            serve_json["Web"]["box.example.ts.net:9443"]["Handlers"] = {"/": {"Proxy": f"http://127.0.0.1:{index_port}"}}
+            self.assertEqual(hubs.ensure_index(root=root, service=False, publish=True), [])
+            self.assertTrue((root / "index.env").exists())
+            self.assertTrue(any(c[:3] == ["tailscale", "serve", "--bg"] for c in calls))
+
 
 class Mends(unittest.TestCase):
     """Things that went wrong once: each stays put."""

@@ -148,6 +148,83 @@ def tailnet_name() -> str | None:
     return ((tailscale.status().get("Self") or {}).get("DNSName") or "").rstrip(".") or None
 
 
+def serve_status() -> dict:
+    """`tailscale serve status --json`, or {} when Tailscale is not here or nothing is served."""
+    try:
+        p = subprocess.run(["tailscale", "serve", "status", "--json"], capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return {}
+    if p.returncode != 0:
+        return {}
+    try:
+        got = json.loads(p.stdout) if p.stdout.strip() else {}
+    except ValueError:
+        return {}
+    return got if isinstance(got, dict) else {}
+
+
+def _served_at(path, https=SERVE_PORT, status=None) -> str | None:
+    """What `tailscale serve` currently serves at `path` on `https` (e.g. 'http://127.0.0.1:8790'), or None."""
+    st = serve_status() if status is None else status
+    web = st.get("Web") if isinstance(st, dict) else None
+    if not isinstance(web, dict):
+        return None
+    want = "/" + path.strip("/") if path.strip("/") else "/"
+    for host_port, cfg in web.items():
+        if not isinstance(cfg, dict):
+            continue
+        port = str(host_port).rsplit(":", 1)[1] if ":" in str(host_port) else "443"
+        if port != str(https):
+            continue
+        handlers = cfg.get("Handlers")
+        if not isinstance(handlers, dict):
+            continue
+        for p, h in handlers.items():
+            norm = "/" + str(p).strip("/") if str(p).strip("/") else "/"
+            if norm != want or not isinstance(h, dict):
+                continue
+            target = h.get("Proxy") or h.get("Path") or h.get("Text")
+            if target:
+                return str(target)
+    return None
+
+
+def _proxies_port(target, port) -> bool:
+    """Whether a `tailscale serve` handler target proxies to http(s)://127.0.0.1:<port> (or localhost/::1)."""
+    if not target or port is None:
+        return False
+    u = urlparse(target)
+    if u.scheme not in ("http", "https") or u.hostname not in ("127.0.0.1", "localhost", "::1"):
+        return False
+    if u.path not in ("", "/"):
+        return False
+    try:
+        return u.port == int(port)
+    except ValueError:
+        return False
+
+
+def _check_serve_path(path, port, https=SERVE_PORT, status=None):
+    """Refuse to replace an existing `tailscale serve` mapping at `path` on `https` that serves another port."""
+    norm = "/" + path.strip("/") if path.strip("/") else "/"
+    served = _served_at(norm, https, status=status)
+    if not served or _proxies_port(served, port):
+        return
+    if norm == "/":
+        raise HamError(
+            f"tailscale serve already maps / on :{https} to {served} (not the index on port {port}): "
+            f"refusing to replace it. Move that run to /<run> first "
+            f"(`tailscale serve --bg --https={https} --set-path=/<run> {served}`), "
+            f"point its executors and members at the new /<run> address, "
+            f"and remove the / mapping (`tailscale serve --https={https} --set-path=/ off`) before running `ham hub new`"
+        )
+    raise HamError(
+        f"tailscale serve already maps {norm} on :{https} to {served} (not port {port}): "
+        f"refusing to replace it. Pick another --run-name, or move or remove the existing {norm} mapping "
+        f"(`tailscale serve --https={https} --set-path={norm} off`) first"
+    )
+
+
 def serve_path(path, port, https=SERVE_PORT) -> str:
     """Publish http://127.0.0.1:<port> at <path> of this machine's tailnet HTTPS address. Returns the error, if any."""
     p = subprocess.run(["tailscale", "serve", "--bg", f"--https={https}", f"--set-path={path}",
@@ -202,16 +279,19 @@ def _where(root, env, workdir) -> list:
 def ensure_index(root=ROOT, https=SERVE_PORT, service=True, publish=True) -> list:
     """The index at the root of the tailnet address, set up once. Returns problems, if any."""
     env, problems = Path(root) / "index.env", []
+    host = tailnet_name() if publish else None
     with _ports(root):
         if env.exists():
             return problems
         port = free_port(root, INDEX_PORT)
+        if publish and host:
+            _check_serve_path("/", port, https)
         env.write_text(f"HAM_INDEX_PORT={port}\n")
     if service:
         err = install_service("ham-index.service", settings=_where(root, "index.env", None))
         if err:
             problems.append(f"the index did not start: {err}")
-    if publish and tailnet_name():
+    if publish and host:
         err = serve_path("/", port, https)
         if err:
             problems.append(f"tailscale serve refused the index: {err}")
@@ -244,6 +324,12 @@ def new(repo, name=None, root=ROOT, branch=None, discord=None, service=True, pub
                            "(`ham hub runs`)")
         if not discordmod.WEBHOOK.fullmatch(hook):
             raise HamError("--discord: not a Discord webhook address (https://discord.com/api/webhooks/<id>/<token>)")
+    host = tailnet_name()
+    if publish and host:                # before cloning: never replace an existing serve mapping for another port
+        st = serve_status()
+        if not (root / "index.env").exists():
+            _check_serve_path("/", free_port(root, INDEX_PORT), https, status=st)
+        _check_serve_path(f"/{name}", free_port(root), https, status=st)
     out(f"cloning {repo} into {dest} ...")
     clone(repo, dest, branch)
     mirror = "origin" if hubmod.git(dest, "remote", "get-url", "origin", check=False) else None
@@ -261,7 +347,6 @@ def new(repo, name=None, root=ROOT, branch=None, discord=None, service=True, pub
         port = free_port(root)
         (root / f"{name}.env").write_text(f"HAM_HOST=127.0.0.1\nHAM_PORT={port}\n"
                                           f"PATH={env_value(os.environ.get('PATH', ''))}\n")
-    host = tailnet_name()
     url = f"https://{host}:{https}/{name}" if host else f"http://127.0.0.1:{port}"
     with h.ws.lock():
         team = h.team()
@@ -275,6 +360,7 @@ def new(repo, name=None, root=ROOT, branch=None, discord=None, service=True, pub
         if err:
             problems.append(f"the service did not start: {err}")
     if publish and host:
+        _check_serve_path(f"/{name}", port, https)
         err = serve_path(f"/{name}", port, https)
         if err:
             problems.append(f"tailscale serve refused: {err} (once: `sudo tailscale set --operator={_user()}`)")
