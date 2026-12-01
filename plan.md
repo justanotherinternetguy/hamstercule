@@ -238,13 +238,13 @@ Critical and high findings first; these landed in `3441900`, with tests in `test
 ### M5: Deployment and visibility
 
 - [x] **M5.1** `deploy/ham-broker.service` (hub machine, loopback only) and `deploy/ham-executor.service` (the
-  three executors, as a non-root `ham` user with access to the GPU devices) · do · `deploy/` · deps M4.4 (as built: no `ham-broker.service`: the hub places jobs itself, so only `deploy/ham-executor.service`, a system service under the user `ham` in the `video` and `render` groups) · (this commit)
+  three executors, as a non-root `ham` user with access to the GPU devices) · do · `deploy/` · deps M4.4 (as built: no `ham-broker.service`: the hub places jobs itself, so only `deploy/ham-executor.service`, a system service under the user `ham` in the `video` and `render` groups) · `173ae4f`
 - [x] **M5.2** `deploy/proxmox-cluster-setup.sh`: idempotent; makes the `ham` user, checks the NVIDIA driver,
   CUDA and the sandbox probe on each GPU guest, makes the executors' tokens, writes `cluster.toml`, enables the
-  services, ends with `ham cluster doctor` · do · `deploy/` · deps M5.1 (as built: `hub`, `executor` and `doctor` steps; keys come from `ham cluster keys`, which writes each executor's agent id into cluster.toml; it checks rather than installs the NVIDIA driver) · (this commit)
+  services, ends with `ham cluster doctor` · do · `deploy/` · deps M5.1 (as built: `hub`, `executor` and `doctor` steps; keys come from `ham cluster keys`, which writes each executor's agent id into cluster.toml; it checks rather than installs the NVIDIA driver) · `173ae4f`
 - [x] **M5.3** A cluster panel on the hub's status page and the index (each guest's VRAM, temperature, load and
   jobs) and plan.md progress; milestone notices to Discord · do · `web.py`, `hubs.py`, `discord.py` · deps M4.1,
-  M3.6 (as built: the plan's phase and milestones and a cluster table on the status page, the plan's phase and executors online on the index; plan and milestone events, a split task and a registered check go to Discord) · (this commit)
+  M3.6 (as built: the plan's phase and milestones and a cluster table on the status page, the plan's phase and executors online on the index; plan and milestone events, a split task and a registered check go to Discord) · `173ae4f`
 - [ ] **M5.4** Live smoke test, run by a person: `ham cluster doctor` from the hub machine, then one CUDA job
   from a laptop through the hub to each GPU guest · research · deps M5.2 (the steps are in `deploy/README.md`, "A first live test")
 
