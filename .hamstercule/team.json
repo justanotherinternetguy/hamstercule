@@ -159,7 +159,7 @@
     "cpus": 8,
     "gpus": []
    },
-   "load": 1.29
+   "load": 2.35
   }
  },
  "serves_code": true,
