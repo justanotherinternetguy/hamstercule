@@ -1,0 +1,26 @@
+{
+ "id": "K127",
+ "kind": "paper",
+ "title": "FastContext: Training Efficient Repository Explorer for Coding Agents (arXiv 2606.14066, withdrawn v4)",
+ "summary": "Over 300 GPT-5.4 Mini-SWE-Agent runs on SWE-bench Multilingual, first source edit comes at turn 8.47 on average, after a median of 15.5 exploration tool calls; read+search are 56% of tool turns. It groups calls by action, never by target, so it says nothing on what is read. For T125 read-census: our Claude median is 11 pre-edit calls, 29 per-segment units. The paper was withdrawn at v4; v1 HTML still loads. Read through a summarising fetch, numbers unchecked against the PDF.",
+ "tags": [],
+ "links": [
+  "https://arxiv.org/html/2606.14066v1"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796166322,
+ "status": "open",
+ "chars": 0,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": null,
+  "commit": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf"
+ },
+ "attachments": []
+}
