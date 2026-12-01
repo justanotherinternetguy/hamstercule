@@ -442,13 +442,18 @@
   },
   "T029": {
    "state": "open",
-   "attempt": 2,
-   "why": [],
+   "attempt": 3,
+   "why": [
+    "the submission changes nothing outside the workspace"
+   ],
    "reviews": [],
    "approved": "88f047e3894ab30d",
    "asked_by": "codex-laptop-7104f128",
    "steered": 1,
-   "bounces": 0
+   "bounces": 1,
+   "sub": "5856609264bfeddfbb6f9f7dcbfcef283b80af2d",
+   "base": "3c95073b4a92c48d3d7e4925f82b72331e7ee1ed",
+   "by": "codex-laptop-7104f128"
   },
   "T030": {
    "state": "completed",
@@ -502,19 +507,21 @@
   },
   "T029.do": {
    "state": "leased",
-   "attempt": 1,
+   "attempt": 2,
    "try": 1,
-   "for": 2,
+   "for": 3,
    "item": "T029",
    "node": "codex-laptop-7104f128",
-   "lease": "50ee4704",
-   "until": 1796144508,
+   "lease": "97f26aff",
+   "until": 1796144549,
    "expiries": 0,
    "base": "3c95073b4a92c48d3d7e4925f82b72331e7ee1ed",
    "sub": null,
-   "opened": 1796139108,
-   "errors": [],
-   "last_node": null,
+   "opened": 1796139149,
+   "errors": [
+    "the submission changes nothing outside the workspace"
+   ],
+   "last_node": "codex-laptop-7104f128",
    "role": "worker",
    "cap": "build",
    "judges": [],
@@ -529,8 +536,8 @@
    "minutes": 45,
    "lessons": [
     "K010",
-    "K011",
-    "K012"
+    "K014",
+    "K011"
    ],
    "self_check": false
   }

@@ -584,3 +584,8 @@
 {"t": 1796139108, "event": "steered", "task": "T030", "node": "claude-laptop-3dcff640", "target": "T029", "action": "answer"}
 {"t": 1796139108, "event": "task_open", "task": "T029.do", "cap": "build"}
 {"t": 1796139108, "event": "leased", "task": "T029.do", "node": "codex-laptop-7104f128"}
+{"t": 1796139149, "event": "submitted", "task": "T029.do", "node": "codex-laptop-7104f128", "sha": "5856609264bfeddfbb6f9f7dcbfcef283b80af2d"}
+{"t": 1796139149, "event": "task_sent_back", "task": "T029", "why": ["the submission changes nothing outside the workspace"]}
+{"t": 1796139149, "event": "lesson", "id": "K014", "what": "lesson", "title": "fix hub code: changed nothing", "summary": "the submission changes nothing outside the workspace", "node": "hub"}
+{"t": 1796139149, "event": "task_open", "task": "T029.do", "cap": "build"}
+{"t": 1796139149, "event": "leased", "task": "T029.do", "node": "codex-laptop-7104f128"}
