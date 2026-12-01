@@ -575,6 +575,33 @@ class Board(unittest.TestCase):
         self.assertIn(decided, t.ws.p("prompts", f"{a}.do.md").read_text())   # the next worker is told
         self.assertEqual(t.events("steered")[-1]["action"], "answer")
 
+    def test_steer_tasks_default_to_a_fast_model_at_low_effort_and_config_overrides_it(self):
+        from hamstercule import drive
+        t = self.team(board={"orchestrate": True})
+        a = t.post("round the result", check="tests")
+        t.hub.cycle(now=t.clock)
+        alice = t.nodes["alice"]
+        worker = alice.next(1)["tasks"][0]
+        self.assertEqual(drive.task_model(drive.harness("claude"), worker), (None, None))
+        self.assertTrue(alice.question(worker["id"], "Round half up or half to even?")["ok"])
+        t.hub.cycle(now=t.clock)
+        steer = alice.next(1)["tasks"][0]
+        self.assertEqual(steer["role"], "orchestrator")
+        self.assertEqual(drive.task_model(drive.harness("claude"), steer), ("sonnet", "low"))
+        self.assertEqual(drive.task_model(drive.harness("codex"), steer), ("gpt-6-luna", "low"))
+        self.assertEqual(drive.task_model(drive.harness("agy"), steer), ("flash", "low"))
+        # A run's own [models].orchestrator overrides the default.
+        cfg_path = Path(steer["worktree"]) / ".hamstercule" / "config.toml"
+        cfg_path.write_text(cfg_path.read_text().replace(
+            "[models]\n",
+            '[models]\norchestrator = { model = "opus", codex_model = "gpt-5.5", agy_model = "pro", effort = "high" }\n',
+            1,
+        ))
+        override = alice.prepare(alice.cfg["leases"][steer["id"]], held=True)
+        self.assertEqual(drive.task_model(drive.harness("claude"), override), ("opus", "high"))
+        self.assertEqual(drive.task_model(drive.harness("codex"), override), ("gpt-5.5", "high"))
+        self.assertEqual(drive.task_model(drive.harness("agy"), override), ("pro", "high"))
+
     def test_an_edit_left_uncommitted_in_the_hubs_checkout_is_called_out_once(self):
         t = self.team()
         t.hub.cycle(now=t.clock)

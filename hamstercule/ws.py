@@ -36,7 +36,9 @@ DEFAULTS = {
               "prove_deadline_minutes": 0, "explore": 1, "spread": 4, "control": ""},
     "budget": {"rounds": 6, "calls": 150, "stall_rounds": 2, "survey": ["internal", "external"]},
     "limits": {"prover_minutes": 45, "verifier_minutes": 20},
-    "models": {},
+    "models": {
+        "orchestrator": {"model": "sonnet", "codex_model": "gpt-6-luna", "agy_model": "flash", "effort": "low"},
+    },
     "team": {"remote": "origin", "lease_slack": 2.0, "lease_floor_minutes": 30, "max_expiries": 3,
              "solo_fallback_minutes": 30, "unclaimed_halt_hours": 48, "max_file_mb": 20, "blob_quota_mb": 500,
              "max_push_mb": 512, "max_requests": 24, "poll_seconds": 30,

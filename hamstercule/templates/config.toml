@@ -77,6 +77,7 @@ verifier_minutes = 20
 # orchestrator (steer). And
 # default, for any role not named.
 # prover = { model = "opus", effort = "high" }
+# orchestrator = { model = "sonnet", codex_model = "gpt-6-luna", agy_model = "flash", effort = "low" }
 
 [autonomy]
 # mode = "full"                 # nothing waits for a person: a task stuck past board.steer_max is split, reframed or
