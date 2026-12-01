@@ -1431,3 +1431,8 @@
 {"t": 1796149604, "event": "compute_job", "job": "J9fa474ce960a", "by": "hub", "gpu": false, "heavy": true, "task": null}
 {"t": 1796149605, "event": "leased", "task": "T075.do", "node": "Pommedeterre08314-dc730941"}
 {"t": 1796149634, "event": "agent_activity", "task": "T075.do", "node": "Pommedeterre08314-dc730941", "calls": 9, "recent": ["Read: hamstercule/stream.py", "Read: hamstercule/stream.py", "Bash: cd \"/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T075.do\"; grep -rn \"_scan\\|_comman…", "Bash: cd \"/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T075.do\"; grep -rn -e \"_scan\" -e \"…", "Bash: cd \"/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T075.do\"; grep -n \"def test\\|^clas…", "Read: tests/test_stream.py"]}
+{"t": 1796149645, "event": "compute_done", "job": "J9fa474ce960a", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796149646, "event": "checked", "task": "T077", "name": "tests", "ok": true, "seconds": 42.1}
+{"t": 1796149646, "event": "task_completed", "task": "T077", "by": "Pommedeterre08314-dc730941", "commit": "ee51576eb9f469b8251c61ffd3fb5c77d20c2774"}
+{"t": 1796149646, "event": "seed_scored", "task": "T077", "files": ["hamstercule/metrics.py", "hamstercule/hub.py", "tests/test_metrics.py", "hamstercule/board.py", "hamstercule/engine.py"], "changed": ["hamstercule/metrics.py", "tests/test_metrics.py"], "recall5": 1.0, "hit": true, "off": false}
+{"t": 1796149646, "event": "task_open", "task": "T078.do", "cap": "build"}
