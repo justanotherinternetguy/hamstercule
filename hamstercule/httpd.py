@@ -22,7 +22,7 @@ from urllib.parse import parse_qs, urlparse
 
 from . import board, compute, engine, library, mcp, render
 from . import peers
-from .hub import CODE, Turn
+from .hub import CODE, Turn, log_line
 from .ws import HamError
 
 
@@ -101,7 +101,79 @@ def status_json(hub) -> dict:
             "attempts": [{k: e.get(k) for k in ("round", "slot", "direction", "status", "gate_score", "node", "champion")}
                          for e in ws.record()[-30:]],
             "plan": plan_progress(ws),
-            "cluster": hub.compute.panel() if compute.inventory_path(ws) else []}
+            "cluster": hub.compute.panel() if compute.inventory_path(ws) else [],
+            **agents_now(hub, team, seen, now)}
+
+
+def recent_events(ws, n=300, size=1 << 19) -> list:
+    """The last `n` events of the run's log, read from its end: the log only grows."""
+    try:
+        with open(ws.p("events.jsonl"), "rb") as f:
+            end = f.seek(0, 2)
+            f.seek(max(0, end - size))
+            lines = f.read().splitlines()[1 if end > size else 0:]     # the first may be cut in two
+    except OSError:
+        return []
+    out = []
+    for line in lines[-n:]:
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(e, dict):
+            out.append(e)
+    return out
+
+
+def said_of(e) -> str | None:
+    """An event in the hub log's words, without the log's own time (the page gives its own)."""
+    line = log_line(e)
+    return re.sub(r"^\d\d:\d\d:\d\d ", "", line) if line else None
+
+
+def agents_now(hub, team, seen, now) -> dict:
+    """What each agent is doing: the tasks it holds, with the latest note, tool calls and files its node reported,
+    or, when it holds none, the last thing it did. And the run's recent events, as the hub's log says them."""
+    ws, events = hub.ws, recent_events(hub.ws)
+    tasks, live = board.load(ws)["tasks"], hub.live()
+    taken, acts, said, last = {}, {}, {}, {}
+    for e in events:
+        n, k, t = e.get("node"), e.get("event"), e.get("task")
+        if k == "leased":
+            taken[(n, t)] = e.get("t")
+        elif k == "agent_activity":
+            acts[(n, t)] = e
+        elif k == "progress":
+            said[(n, t)] = e
+        if n and k in ("submitted", "lease_released", "lease_expired", "task_failed", "task_asked"):
+            last[n] = e
+    ago = lambda t: (now - t) // 60 if isinstance(t, (int, float)) else None
+    agents = []
+    for name, m in team["members"].items():
+        doing = []
+        for tid, r in sorted(tasks.items()):
+            if r.get("state") != "leased" or r.get("node") != name:
+                continue
+            beat, act, prog = live.get(tid) or {}, acts.get((name, tid)) or {}, said.get((name, tid)) or {}
+            doing.append({"task": tid, "role": r.get("role"), "attempt": r.get("attempt"),
+                          "title": (board.descriptor(ws, r["item"]) or {}).get("title", "") if r.get("item") else "",
+                          "held_minutes": ago(taken.get((name, tid))),
+                          "minutes_left": max(0, (r["until"] - now) // 60) if r.get("until") else None,
+                          "note": prog.get("text") or beat.get("note") or "",
+                          "note_minutes": ago(prog.get("t") or beat.get("t")),
+                          "beat_minutes": ago(beat.get("t")),
+                          "calls": act.get("calls", 0), "failed": act.get("failed", 0),
+                          "recent": act.get("recent", []), "denied": act.get("denied", []),
+                          "activity_minutes": ago(act.get("t")),
+                          "files": (beat.get("files") or act.get("files") or [])[:10]})
+        done = last.get(name)
+        agents.append({"name": name, "agent": m.get("agent"), "owner": m.get("owner") or name,
+                       "last_seen_minutes": ago(seen.get(name)), "doing": doing,
+                       "last": said_of(done) if done else None, "last_minutes": ago((done or {}).get("t"))})
+    feed = [{"minutes": ago(e.get("t")), "time": time.strftime("%H:%M:%S", time.localtime(e["t"])),
+             "text": line}
+            for e in reversed(events) if isinstance(e.get("t"), (int, float)) for line in [said_of(e)] if line][:40]
+    return {"agents": agents, "feed": feed}
 
 
 def plan_progress(ws) -> dict:
@@ -118,17 +190,27 @@ def status_html(hub) -> str:
     champ = s["champion"] or {}
     members = [{"name": n, **m, "roles": ", ".join(m["roles"])} for n, m in s["members"].items()]
     parts = [
-        "<!doctype html><meta charset=utf-8><meta http-equiv=refresh content=20>",
+        "<!doctype html><meta charset=utf-8><meta http-equiv=refresh content=10>",
         f"<title>{esc(s['name'])}: round {s['round']}</title>",
         "<style>body{font:14px/1.45 system-ui,sans-serif;max-width:1000px;margin:2em auto;padding:0 1em}"
         "table{border-collapse:collapse;margin:.5em 0 1.5em;width:100%}td,th{border-bottom:1px solid #8884;"
-        "padding:.25em .6em;text-align:left;vertical-align:top}h2{font-size:1.05em;margin-top:1.6em}</style>",
+        "padding:.25em .6em;text-align:left;vertical-align:top}h2{font-size:1.05em;margin-top:1.6em}"
+        ".agents{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:.8em}"
+        ".agent{border:1px solid #8886;border-radius:6px;padding:.6em .8em}.agent h3{margin:0 0 .3em;font-size:1em}"
+        ".dim{opacity:.65;font-size:.9em}.note{margin:.3em 0;padding:.3em .5em;border-left:3px solid #6a8cff;"
+        "background:#6a8cff14}.calls{margin:.3em 0;padding-left:1.2em;font:12px/1.4 ui-monospace,monospace}"
+        ".busy{color:#1a7f37;font-weight:600}.idle{color:#9a6700;font-weight:600}.bad{color:#cf222e}"
+        ".feed td:first-child{white-space:nowrap;opacity:.65}</style>",
         f"<h1>{esc(s['name'])}</h1>",
         f"<p><b>{esc(s['status'])}</b>, round {s['round']} of {s['budget']['rounds']}, phase {esc(s['phase'])}, "
         f"{s['calls']} of {s['budget']['calls']} agent calls. {esc(s['note'])}</p>",
         f"<p>Champion: <b>{esc(champ.get('score'))}</b> from {esc(champ.get('source'))}"
         f"{' by ' + esc(champ.get('node')) if champ.get('node') else ''}; baseline {esc(s['baseline'])}. "
         f"Ledger: {s['ledger']} verified entries.</p>",
+        "<h2>Agents now</h2><div class=agents>", *map(agent_card, s["agents"]), "</div>",
+        "<h2>What happened</h2><table class=feed>",
+        "".join(f"<tr><td>{esc(f['time'])} ({esc(f['minutes'])} min ago)</td><td>{esc(f['text'])}</td></tr>"
+                for f in s["feed"][:25]), "</table>",
         *([f"<h2>Plan: {esc(s['plan']['phase'])}</h2><table>", head(["milestone", "title", "tasks done"]),
            rows([{**m, "of": f"{m['done']} of {m['tasks']}"} for m in s["plan"]["milestones"]], ["id", "title", "of"]),
            "</table>", f"<p>Done criteria met: {s['plan'].get('criteria_met', 0)} of {s['plan'].get('criteria', 0)}</p>"]
@@ -154,6 +236,38 @@ def status_html(hub) -> str:
         rows(reversed(s["library"]), ["id", "from", "trust", "kind", "title", "summary"]), "</table>",
     ]
     return "".join(parts)
+
+
+def agent_card(a) -> str:
+    """One agent on the status page: what it holds and what its node last said about it, or that it is idle."""
+    esc = lambda x: html.escape(str(x if x is not None else ""))
+    mins = lambda m, what="": "" if m is None else (f"{what}just now" if m <= 0 else f"{what}{m} min ago")
+    out = [f"<div class=agent><h3>{esc(a['name'])} <span class=dim>{esc(a['agent'])}, "
+           f"{esc(mins(a['last_seen_minutes'], 'seen ') or 'never seen')}</span></h3>"]
+    for d in a["doing"]:
+        out.append(f"<div><span class=busy>working</span> on <b>{esc(d['task'])}</b> ({esc(d['role'])}"
+                   + (f", try {esc(d['attempt'])}" if (d.get("attempt") or 1) > 1 else "") + ")"
+                   + (f": {esc(d['title'])}" if d["title"] else "") + "</div>")
+        out.append("<div class=dim>" + ", ".join(x for x in (
+            d["held_minutes"] is not None and f"for {d['held_minutes']} min",
+            d["minutes_left"] is not None and f"{d['minutes_left']} min left on its lease",
+            d["beat_minutes"] is not None and f"last heartbeat {mins(d['beat_minutes'])}") if x) + "</div>")
+        if d["note"]:
+            out.append(f"<div class=note>{esc(d['note'])} <span class=dim>{esc(mins(d['note_minutes']))}</span></div>")
+        if d["recent"]:
+            out.append(f"<div class=dim>{esc(d['calls'])} tool calls"
+                       + (f", <span class=bad>{esc(d['failed'])} failed</span>" if d["failed"] else "")
+                       + f"; latest {esc(mins(d['activity_minutes']))}:</div><ul class=calls>"
+                       + "".join(f"<li>{esc(c)}</li>" for c in d["recent"]) + "</ul>")
+        if d["denied"]:
+            out.append("<div class=bad>refused: " + esc("; ".join(d["denied"])) + "</div>")
+        if d["files"]:
+            out.append("<div class=dim>files: " + esc(", ".join(d["files"])) + "</div>")
+    if not a["doing"]:
+        out.append("<div><span class=idle>idle</span>, waiting for a task it can take</div>")
+        if a["last"]:
+            out.append(f"<div class=dim>last: {esc(a['last'])} ({esc(mins(a['last_minutes']))})</div>")
+    return "".join(out) + "</div>"
 
 
 TOKEN_SHAPE = re.compile(r"[A-Za-z0-9_.~-]{1,256}")

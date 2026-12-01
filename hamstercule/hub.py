@@ -1252,7 +1252,7 @@ class Hub:
         if rec.get("role") == "worker" and rec.get("item"):
             self.overlap(turn, body["task"], rec, live, now)
         self.ws.write_json(self.ws.p("local", "live.json"), live)
-        return {"ok": True, "until": until, "every": self.cfg("beat_minutes") * 20}
+        return {"ok": True, "until": until, "every": min(60, self.cfg("beat_minutes") * 20)}   # the status page is live
 
     def overlap(self, turn, tid, rec, live, now):
         """Two agents at work on board tasks have changed the same files: each hears of the other, once for each

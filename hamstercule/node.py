@@ -190,7 +190,7 @@ class Node:
         with contextlib.suppress(OSError):  # read-only inside the sandbox, where it is there already
             self.host.mkdir(mode=0o700, exist_ok=True)
             self.migrate()
-        self.beat_every = 300       # seconds between heartbeats while agents work
+        self.beat_every = 60        # seconds between heartbeats while agents work
         self.box = None             # what headless agents may read and write inside the sandbox, when asked for
         self.stops = {}             # task -> event that ends the agent working on it
         self.working = {}           # task -> the thread running its agent, while `serve` runs

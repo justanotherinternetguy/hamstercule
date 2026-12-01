@@ -234,7 +234,7 @@ task_timeout = 10800
 # never what a file holds or a tool printed) goes to the event log with each heartbeat, at most `activity_events`
 # times a lease. false runs them as before, with one report at the end.
 stream = true
-activity_events = 40
+activity_events = 200
 # A run whose last `loop_window` tool calls hold one call with one result (the same command, given the same thing,
 # printing the same) `loop_repeats` times is going round in a circle: it is ended and its task handed back, counted
 # like a stalled lease. 0 turns this off.
