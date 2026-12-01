@@ -1,0 +1,31 @@
+{
+ "id": "K082",
+ "kind": "lesson",
+ "title": "Codemap symbol order inside a module line is by line number, not rank",
+ "summary": "Assert codemap ranking on codemap._symbols(...)[file] order, not on position in the rendered map line.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T087.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796151523,
+ "status": "open",
+ "chars": 218,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T087.do",
+  "commit": "d6da3dc79941ed822b6c58810489a5e749aaec9a"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}
