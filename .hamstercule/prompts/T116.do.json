@@ -1,0 +1,15 @@
+{
+ "id": "T116.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T116/report.md"
+ },
+ "ctx": {
+  "item": "T116",
+  "part": "do",
+  "kind": "do",
+  "title": "ham task add refuses a folder scope that covers more than 15 files unless --wide-scope, and loop blueprints name files",
+  "difficulty": "easy"
+ }
+}
