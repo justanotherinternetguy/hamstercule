@@ -621,3 +621,4 @@
 {"t": 1796139448, "event": "shared", "id": "K015", "what": "finding", "title": "Document the resolution of T029's hub self-update warning", "summary": "Answer to T032. The dashboard warning in T029 (\"Could not take aa56c22ef1, so it keeps running 08b194d653: /home/thinkies/hamstercule has uncommitted changes (amstercule/gitio.py, hamstercule/hub.py)\") came from the hub's self-update safeguard. It was not a bug. The live checkout held tracked, uncom", "node": "claude-laptop-3dcff640"}
 {"t": 1796139448, "event": "task_completed", "task": "T032", "by": "claude-laptop-3dcff640"}
 {"t": 1796139476, "event": "compute_done", "job": "Je99a001a647f", "executor": "pve2-cpu", "exit": 1}
+{"t": 1796139497, "event": "agent_activity", "task": "T020.do", "node": "agy-laptop-d7271a4f", "calls": 2, "recent": ["run_command: /home/thinkies/NewGit/hamstercule-agents/agy/bin/ham compute run --heavy -- sh -c ' py…", "read_file"]}
