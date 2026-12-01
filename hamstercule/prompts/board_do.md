@@ -10,7 +10,8 @@ task is done when the thing works: it runs, it is wired into the project, and it
 - No setup work. This machine was made ready when it joined the run. Make no virtual environment, container, CI,
   linter or tooling the task does not ask for. If a package is missing, install it for your user (`pip install
   --user`, `npm install`), add it to the project's dependency file, and go on.
-- Check your change by running it once: the command, the page, the function. {{check_line}}
+- Check your change by running it once: the command, the page, the function. Where the run has a compute
+  cluster (see Compute below), that run happens on the cluster, not here. {{check_line}}
 - Keep to what the task asks. Do not reformat or tidy code it does not touch.
 - Do not commit. Everything you leave in this worktree (outside ignored files) is handed in as one change.
 

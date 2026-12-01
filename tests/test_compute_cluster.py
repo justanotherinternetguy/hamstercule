@@ -125,6 +125,7 @@ class Cluster(unittest.TestCase):
         self.addCleanup(t.close)
         keys = {k: t.hub.issue("lab", name=n) for k, n in NAMES.items()}
         t.hub.ws.p("local", "cluster.toml").write_text(CLUSTER.format(**{k: v["agent"] for k, v in keys.items()}))
+        t.hub.ws.write_json(t.hub.ws.p("cluster.json"), compute.published(t.hub.ws))    # as a hub does on start
         stop = threading.Event()
         self.addCleanup(stop.set)
         lines = []
@@ -198,7 +199,9 @@ class Cluster(unittest.TestCase):
         self.assertEqual(t.nodes["alice"].next(1)["tasks"], [])
         (task,) = t.nodes["bob"].next(1)["tasks"]
         self.assertEqual(task["id"], f"{g}.do")
-        self.assertIn("compute run --gpu", Path(task["prompt_file"]).read_text())
+        said = Path(task["prompt_file"]).read_text()
+        self.assertIn("compute run --gpu", said)
+        self.assertIn("Never run a whole test suite here", said)      # every agent runs its code on the cluster
         # an agent at work gets a second task only when no idle agent is around for it
         x = t.post("tidy calc.py")
         t.hub.cycle(now=t.clock)
