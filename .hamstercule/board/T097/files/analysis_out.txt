@@ -1,0 +1,127 @@
+== (1) K077: arms of a do run on the real event log
+   line 1787: task_open T092.do arms={'seed': True, 'map': True}
+   line 1788: task_open T093.do arms={'seed': False, 'map': True}
+   line 1793: leased T092.do arms=None
+   line 1843: task_open T095.do arms={'seed': False, 'map': False}
+   landed code (metrics.py:88-89 adds arms-less `leased`): T092.do arms = {'seed': 'on', 'map': 'unknown'}  (task_open said seed on, map on)
+   with arms-less `leased` ignored: T092.do arms = {'seed': 'on', 'map': 'on'}
+   T084.do (opened before f42b17f, no arms): [{'seed': 'on', 'map': 'unknown'}]
+   all measured runs today (task, program, kind, ended, status, calls, first_edit_ms, outcome):
+     T084.do claude do ended=True calls=32 fe=83400 el=382377 landed
+     T092.do claude do ended=False calls=37 fe=226337 el=1144685 not_handed_in
+     T091.do claude research ended=True calls=68 fe=None el=1289517 landed
+     T094.do agy feedback ended=True calls=0 fe=None el=3502 not_handed_in
+     T094.do codex feedback ended=True calls=0 fe=None el=3503 not_handed_in
+     T094.do claude feedback ended=True calls=15 fe=None el=236084 landed
+     T096.do claude brainstorm ended=True calls=19 fe=None el=199096 landed
+   agent_measure status by run: {'dd4ab0176258': 'success', '28a03dcc3aa2': 'success', '40226c92a8be': 'ERROR', 'c2d9a65de404': 'failed', '9f21e1ff14af': 'success', 'cb65cc1b1c63': 'success'}
+
+== (2) frozen v2 replay (T080), Claude, split by the descriptor's kind
+   claude: 22 logs, 16 of kind do; other kinds: [('T001', 'intake'), ('T014', 'steer'), ('T016', 'steer'), ('T030', 'steer'), ('T032', 'research'), ('T033', 'triage')]
+     all logs (what metrics.baseline uses): first edit median 116183 ms (n=15), calls median 33.5, elapsed median 266078.5, reads before edit median 10
+     kind do only: first edit median 116183 ms (n=15), calls median 41.5, elapsed median 429939.5, reads before edit median 10
+   codex: 26 logs, 24 of kind do; other kinds: [('T005', 'steer'), ('T031', 'steer')]
+     all logs (what metrics.baseline uses): first edit median None ms (n=0), calls median 12.5, elapsed median None, reads before edit median 5.0
+     kind do only: first edit median None ms (n=0), calls median 11.5, elapsed median None, reads before edit median 5.0
+   agy: 13 logs, 12 of kind do; other kinds: [('T024', 'steer')]
+     all logs (what metrics.baseline uses): first edit median None ms (n=0), calls median 37, elapsed median None, reads before edit median 25
+     kind do only: first edit median None ms (n=0), calls median 40.5, elapsed median None, reads before edit median 25
+   Claude do logs:
+     T002.do.1.json     medium  scope    1 diff   38 fe  133956 el   542211 calls  60 reads<edit 15
+     T008.do.1.json     easy    scope    1 diff   89 fe   89910 el   112494 calls  10 reads<edit 6
+     T010.do.1.json     easy    scope    3 diff   36 fe   14799 el    60951 calls   8 reads<edit 2
+     T013.do.1.json     hard    scope    3 diff  438 fe  267060 el  1245285 calls  59 reads<edit 13
+     T013.do.2.json     hard    scope    3 diff  438 fe   21977 el   245934 calls  31 reads<edit 5
+     T017.do.1.json     medium  scope None diff  655 fe  393261 el   897767 calls  80 reads<edit 18
+     T020.do.1.2.json   medium  scope None diff  224 fe  134634 el   943996 calls  83 reads<edit 10
+     T020.do.1.json     medium  scope None diff  224 fe  150965 el   695731 calls  89 reads<edit 9
+     T036.do.1.json     medium  scope    3 diff  360 fe   91521 el   286223 calls  36 reads<edit 10
+     T037.do.1.json     hard    scope    6 diff  871 fe  116183 el   496320 calls  64 reads<edit 16
+     T038.do.1.json     easy    scope    3 diff  102 fe   49432 el    92638 calls  17 reads<edit 9
+     T041.do.1.json     easy    scope    2 diff   23 fe    None el    33953 calls   5 reads<edit None
+     T045.do.1.json     None    scope None diff   19 fe   48731 el   173924 calls  23 reads<edit 9
+     T046.do.1.2.json   None    scope None diff  365 fe  114436 el   429001 calls  38 reads<edit 7
+     T046.do.1.json     None    scope None diff  365 fe  176719 el   635540 calls  53 reads<edit 14
+     T048.do.1.json     hard    scope    3 diff  168 fe  194222 el   430878 calls  45 reads<edit 18
+
+== (3) task size against the outcomes (Claude do logs, first log per item; T084 live added)
+   fe    ~ difficulty: n=11 spearman +0.70  permutation p=0.020
+   fe    ~ scope     : n= 9 spearman +0.08  permutation p=0.857
+   fe    ~ diff_lines: n=13 spearman +0.69  permutation p=0.013
+   el    ~ difficulty: n=12 spearman +0.76  permutation p=0.005
+   el    ~ scope     : n=10 spearman +0.14  permutation p=0.718
+   el    ~ diff_lines: n=14 spearman +0.74  permutation p=0.006
+   calls ~ difficulty: n=12 spearman +0.70  permutation p=0.015
+   calls ~ scope     : n=10 spearman +0.33  permutation p=0.358
+   calls ~ diff_lines: n=14 spearman +0.72  permutation p=0.005
+   first edit by difficulty: easy n=3 median 49432 ms, hard n=3 median 194222 ms, medium n=5 median 133956 ms, unlabelled n=2 median 112725 ms
+
+== (4) power by simulation: Claude-like first edits, 2x2 assignment, seed effect only
+   pool: 13 tasks; sd of log first edit 0.84
+   sd within difficulty strata 0.62 (share of variance left 0.54)
+   400 simulated experiments per cell, 300 permutations per test, two-sided alpha 0.1
+   n  effect  | median perm (metrics today) | stratified mean-of-log perm | assignment
+   12 x1.0   |  0.10                       |  0.09                       | bits
+   12 x1.0   |  0.06                       |  0.10                       | blocked
+   12 x0.67  |  0.17                       |  0.20                       | bits
+   12 x0.67  |  0.13                       |  0.26                       | blocked
+   12 x0.5   |  0.37                       |  0.47                       | bits
+   12 x0.5   |  0.34                       |  0.57                       | blocked
+   16 x1.0   |  0.11                       |  0.09                       | bits
+   16 x1.0   |  0.04                       |  0.10                       | blocked
+   16 x0.67  |  0.25                       |  0.32                       | bits
+   16 x0.67  |  0.19                       |  0.30                       | blocked
+   16 x0.5   |  0.42                       |  0.56                       | bits
+   16 x0.5   |  0.43                       |  0.62                       | blocked
+   24 x1.0   |  0.10                       |  0.07                       | bits
+   24 x1.0   |  0.04                       |  0.08                       | blocked
+   24 x0.67  |  0.29                       |  0.42                       | bits
+   24 x0.67  |  0.27                       |  0.43                       | blocked
+   24 x0.5   |  0.62                       |  0.79                       | bits
+   24 x0.5   |  0.64                       |  0.84                       | blocked
+
+== (5) `ham metrics` text today, Agents part, with the replay as baseline
+Agents (per run, measured on the node):
+  claude v2: 2 runs (1 ended), first edit median 83s p90 83s (n=1), elapsed median 382s p90 382s, calls median 32; before first edit median 7 reads, 10 searches (n=1); unknown 0%; sent back 0 of 1 settled (0%)
+  Other kinds of task (research, review, ...):
+    agy v2: 1 runs (1 ended), first edit median n/as p90 n/as (n=0), elapsed median 4s p90 4s, calls median 0; before first edit median n/a reads, n/a searches (n=0); unknown n/a; sent back 0 of 0 settled (n/a)
+    claude v2: 3 runs (3 ended), first edit median n/as p90 n/as (n=0), elapsed median 236s p90 1290s, calls median 19; before first edit median n/a reads, n/a searches (n=0); unknown 5%; sent back 0 of 3 settled (0%)
+    codex v2: 1 runs (1 ended), first edit median n/as p90 n/as (n=0), elapsed median 4s p90 4s, calls median 0; before first edit median n/a reads, n/a searches (n=0); unknown n/a; sent back 0 of 0 settled (n/a)
+  claude v2 A/B cells (ended do runs): seed_on/map_on 0, seed_on/map_off 0, seed_off/map_on 0, seed_off/map_off 0, unknown 1
+    seed: n too small (on n=1, off n=0)
+    map: n too small (on n=0, off n=0)
+  all programs v2 (exploratory) A/B cells (ended do runs): seed_on/map_on 0, seed_on/map_off 0, seed_off/map_on 0, seed_off/map_off 0, unknown 1
+    seed: n too small (on n=1, off n=0)
+    map: n too small (on n=0, off n=0)
+  task | program | first edit s | elapsed s | calls | R/S/E/X/O/U/M | outcome
+  T096.do | claude | n/a | 199 | 19 | 7/1/1/0/2/0/8 | landed
+  T094.do | claude | n/a | 236 | 15 | 3/1/1/0/1/3/6 | landed
+  T094.do | codex | n/a | 4 | 0 | 0/0/0/0/0/0/0 | not_handed_in
+  T094.do | agy | n/a | 4 | 0 | 0/0/0/0/0/0/0 | not_handed_in
+  T091.do | claude | n/a | 1290 | 68 | 22/9/5/0/2/2/28 | landed
+  T092.do | claude | 226 | 1145+ | 37 | 11/3/3/0/3/0/17 | not_handed_in
+  T084.do | claude | 83 | 382 | 32 | 7/7/3/1/0/0/14 | landed
+  Without measures (older nodes, not put down to a program): 81 task(s), 2931 call(s).
+  Baseline (.hamstercule/measure/baseline.jsonl: 61 log(s), 0 bad line(s) skipped), after - before:
+    claude v2 (22 logs before, 1 ended runs after): first edit median -33s (83s vs 116s), reads before edit -3 (7 vs 10), calls -1.5 (32 vs 33.5), unknown share -2.4 points (0% vs 2%); sent back 0% (loop 1 board 14% to 16%)
+  Drift checks:
+    agy runs by version: none
+    agy rules digest: baseline 1ae79961fc0320d9, running 1ae79961fc0320d9 (same)
+    agy roots guessed from paths or none: 13 of 13 baseline logs (path 13)
+    claude runs by version: v2 2
+    claude v2 unknown share 0% vs baseline v2 2%: gap -2.4 points
+    claude rules digest: baseline 1ae79961fc0320d9, running 1ae79961fc0320d9 (same)
+    claude roots guessed from paths or none: 0 of 22 baseline logs
+    codex runs by version: none
+    codex rules digest: baseline 1ae79961fc0320d9, running 1ae79961fc0320d9 (same)
+    codex roots guessed from paths or none: 26 of 26 baseline logs (none 5, path 21)
+
+   agents+baseline JSON identical on a second computation: True
+
+== (6) prototype estimator (proposed for metrics.py) and an A/A check on the frozen baseline
+   A/A seed (bit 0 set = would-be off): on n=8 off n=4; first-edit ratio on/off 0.82, 90% CI 0.24-2.37, p=0.667 (24 exact relabellings)
+      balance by difficulty (on/off): easy 3/0, hard 1/2, medium 3/1, unlabelled 1/1
+   A/A map (bit 1 set = would-be off): on n=8 off n=4; first-edit ratio on/off 1.26, 90% CI 0.31-6.02, p=0.625 (24 exact relabellings)
+      balance by difficulty (on/off): easy 1/2, hard 3/0, medium 3/1, unlabelled 1/1
+   A/A means no treatment ran: an interval far from 1 would say the task-number bits track task size.
+exit 0

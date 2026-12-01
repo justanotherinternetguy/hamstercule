@@ -1,0 +1,19 @@
+{
+ "id": "T036",
+ "title": "R&D loops: the five stage prompts and what each stage is handed",
+ "body": "Read K016 first (`ham read K016`): the design of R&D loops. Your part is \"2. Prompts\" and the inline hand-over in\n\"What each stage receives\". `hamstercule/loop.py` and the kinds already exist (T034, landed): read them.\n\nWhat to build:\n- Five prompts in `hamstercule/prompts/`, each wrapped in `board_frame.md` like the other board prompts, in the same\n  plain style as `board_research.md` and `board_scout.md`:\n  - `loop_brainstorm.md`: a quick overview search of the problem; read the previous loop's feedback (given inline);\n    propose up to K distinct tracks with separate scopes; never repeat a track the feedback dropped without saying why.\n  - `loop_research.md`: deep research on one track: web search, `rsrc` for X / Hacker News / Reddit / YouTube,\n    arXiv (`ham search --arxiv`, `ham fetch arxiv:ID` once T035 lands; say so if the command is missing), read the\n    key papers and threads in full, compare approaches, recommend one. Cite only URLs that came back from a tool.\n    Share each paper relied on with `ham share --kind paper --link URL`. Include `{{sources}}`.\n  - `loop_blueprint.md`: a detailed implementation plan as tasks of one working piece each, sized for one sitting,\n    none only for tests or setup (as plan_architect.md asks today); after-indexes for order; a concrete test\n    (what to run, how, what counts as success); checks to propose.\n  - `loop_test.md`: run the track's test on the run's machines (`ham compute run`), measure, change no code, write\n    Results and an honest Verdict (works / partly / fails) with What to change.\n  - `loop_feedback.md`: compare the tracks on evidence only, keep or drop each, lessons, next directions, and decide\n    `continue` (stop when the goal is met or no direction is worth another loop).\n- `board.prompt()` picks `loop_<stage>.md` from the kind (brainstorm, blueprint, feedback) or from `d[\"loop\"][\"stage\"]`\n  (research, test).\n- `loop_body()` fills each body inline, capped per part, long outputs by path: brainstorm gets the goal, intake\n  overview (if any), the full previous feedback.md and paths to older ones; research gets the track and the\n  brainstorm overview; blueprint gets the research report's Short answer and Recommendation; test gets the blueprint's\n  test section and each build task's state, landed commit, check result and the last 600 chars of its check output;\n  feedback gets every track's Results and Verdict and approach.\n\nExtend the loop test from task A only if a check is needed (e.g. that the research prompt includes the sources text);\nno new test file. Done when the loop test still passes and each stage's rendered prompt reads correctly.\n",
+ "kind": "do",
+ "check": "tests",
+ "deps": [
+  "T034"
+ ],
+ "posted_by": "claude-laptop-3dcff640",
+ "posted": 1796140025,
+ "owner": "justanotherinternetguy@github",
+ "scope": [
+  "hamstercule/prompts",
+  "hamstercule/loop.py",
+  "hamstercule/board.py"
+ ],
+ "difficulty": "medium"
+}

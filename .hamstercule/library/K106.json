@@ -1,0 +1,31 @@
+{
+ "id": "K106",
+ "kind": "lesson",
+ "title": "Out-of-usage releases leave ended agent_measure runs with 0 calls",
+ "summary": "Exclude runs with calls == 0 as 'never started' before counting ended runs, cells or elapsed medians.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T097.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796156012,
+ "status": "open",
+ "chars": 215,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T097.do",
+  "commit": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

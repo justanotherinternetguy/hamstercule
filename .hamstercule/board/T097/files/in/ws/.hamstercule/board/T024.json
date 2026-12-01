@@ -1,0 +1,11 @@
+{
+ "id": "T024",
+ "title": "Decide for T023: A worker agent can start copies of itself to work parts of its task at once",
+ "body": "",
+ "kind": "steer",
+ "check": null,
+ "deps": [],
+ "posted_by": "hub",
+ "posted": 1796137680,
+ "target": "T023"
+}

@@ -1,0 +1,28 @@
+{
+ "id": "K104",
+ "kind": "finding",
+ "title": "Loop 3 live-ab: research",
+ "summary": "Answer to T097. I changed no code. My evidence is the run's own data, read at the T097 lease (events.jsonl, 1877 lines, last line t=1796155312). I ran one analysis script on the cluster (`ham compute run`, job J7bf1cefaa8c5 on pve2-gpu, Python 3.12, from this worktree at 53bc0b3): `.hamstercule/board/T097/files/analysis.py`. Its output is `.hamstercule/board/T097/files/analysis_out.txt`. Its inputs are in `files/in/`: a copy of the live workspace (events, config, board descriptors and state) and T080's v2 replay without traces. `files/landed_diff.txt` is `git diff --shortstat main_at..landed`",
+ "tags": [
+  "answer"
+ ],
+ "links": [
+  "T097"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796156012,
+ "status": "open",
+ "chars": 26020,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T097.do",
+  "commit": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064"
+ },
+ "attachments": []
+}

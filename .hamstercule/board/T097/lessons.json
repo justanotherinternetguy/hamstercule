@@ -1,0 +1,14 @@
+[
+ {"title": "The frozen v2 replay baseline mixes task kinds",
+  "sentence": "Filter baseline.jsonl rows to descriptor kind do (item = log name before the first dot) before comparing live do runs with it.",
+  "content": "6 of T080's 22 Claude logs are intake/steer/research/triage; with them the calls median is 33.5 and elapsed 266 s, with do only 41.5 and 430 s. First edit is unaffected only because those logs never edit (T097 files/analysis_out.txt part 2).",
+  "pitfall": true},
+ {"title": "Out-of-usage releases leave ended agent_measure runs with 0 calls",
+  "sentence": "Exclude runs with calls == 0 as 'never started' before counting ended runs, cells or elapsed medians.",
+  "content": "T094's agy (status ERROR) and codex (status failed) runs are ended=True, calls 0, elapsed 3.5 s; in a do task they would enter metrics.ab_block's cells and elapsed medians. The item's unit is the run that handed in.",
+  "pitfall": true},
+ {"title": "Difficulty label is the usable task-size stratum for live A/B",
+  "sentence": "Stratify do-task time metrics by the descriptor's difficulty, not by scope length or landed diff lines.",
+  "content": "On Claude do logs difficulty tracks first edit at Spearman +0.70 and removes 46% of log-variance; scope length +0.08; landed diff lines +0.69 but are post-treatment and missing for sent-back tasks (T097 analysis part 3).",
+  "pitfall": false}
+]

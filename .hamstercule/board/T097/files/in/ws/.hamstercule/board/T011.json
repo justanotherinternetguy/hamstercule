@@ -1,0 +1,16 @@
+{
+ "id": "T011",
+ "title": "On a run with a cluster, the hub runs its checks, setup and evaluations there too",
+ "body": "The run's owner requires this: on a run with a compute cluster, ANY AND ALL runs happen on the cluster (pve1/pve2), through the guests' task-spooler queues, and software is compiled and built ONLY on the compute servers, never on a member's or the hub's machine.\n\nToday the hub runs a board check, the setup command and the evaluator on its own machine, unless the check is\nwritten as a table with compute = ... (board.offloaded / run_remote). On a run whose cluster has executors, make\nthe cluster the default for all of them: each runs as an executor job through that guest's task-spooler queue,\nas a light CPU job unless it says heavy or gpu. If no executor is online, the hub says so in the event log and\nthe check waits rather than running locally. A run without a cluster runs them on the hub as now.\n\nDone when, on a run with executors, a plain-string check runs on an executor (its result names the executor),\nand with every executor offline it waits instead of running on the hub.",
+ "kind": "do",
+ "check": null,
+ "deps": [],
+ "posted_by": "human",
+ "posted": 1796128501,
+ "scope": [
+  "hamstercule/board.py",
+  "hamstercule/hub.py",
+  "hamstercule/compute.py"
+ ],
+ "difficulty": "medium"
+}
