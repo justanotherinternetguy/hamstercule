@@ -102,3 +102,4 @@
 {"t": 1796128272, "event": "agent_activity", "task": "T008.do", "node": "claude-laptop-3dcff640", "calls": 3, "recent": ["Bash: sed -n 1834,1875p hamstercule/board.py; git show 56bd294 -- hamstercule/node.py | grep '^[-+]…", "Bash: python3 - <<'EOF' p='plan.md'; s=open(p).read() R=[ (\"\"\"Status on 2026-11-30: milestone 1 has…", "Bash: python3 -c \" from hamstercule import plan; import subprocess new=plan.parse(open('plan.md').r…"]}
 {"t": 1796128275, "event": "compute_job", "job": "J27b7ac8c2ec1", "by": "codex-laptop-7104f128", "gpu": false, "heavy": false, "task": "T004.do"}
 {"t": 1796128275, "event": "compute_done", "job": "J626f48fa117f", "executor": "pve1-cpu", "exit": 0}
+{"t": 1796128281, "event": "upstream_landed", "branch": "main", "commit": "a6afb08e8bb32a232d5baf63b236d9ad94d3be91"}
