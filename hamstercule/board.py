@@ -1825,6 +1825,9 @@ def run_remote(hub, spec, tar, cmd, priority) -> dict:
             **({"timed_out": spec["timeout"]} if got.get("timed_out") else {})}
 
 
+STOPPED = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)     # what stops a hub, and the checks it is running
+
+
 def run_check(hub, name, commit) -> dict:
     """Run a named check on a commit, in a throwaway checkout outside the hub's repository: as it is, or inside
     the [runner] wrap when one is set."""
@@ -1858,6 +1861,8 @@ def run_check(hub, name, commit) -> dict:
             try:
                 p.wait(timeout=spec["timeout"])
                 res.update(ok=p.returncode == 0, exit=p.returncode)
+                if -p.returncode in STOPPED:    # stopped with the hub (its service restarting), not failed: no
+                    res.update(ok=None, interrupted=True)   # verdict, and the next pass runs it again
             except subprocess.TimeoutExpired:
                 with contextlib.suppress(ProcessLookupError):
                     os.killpg(p.pid, signal.SIGKILL)
@@ -2021,6 +2026,8 @@ def record(hub, ws, st, item_id, item, snap, res, now) -> bool:
     if "blocked" in res:
         st["blocked"] = res["blocked"]
         return False
+    if (res.get("check") or {}).get("interrupted"):    # its check was stopped with the hub: judged again later
+        return True
     # A change that landed is completed whatever became of its task meanwhile: ham/main has it. One whose lines
     # were all on ham/main already landed nothing, and a task canceled meanwhile stays canceled.
     landed = res.get("state") == "completed" and res.get("landed") and not res.get("already")

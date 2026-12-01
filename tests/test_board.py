@@ -209,6 +209,13 @@ class Board(unittest.TestCase):
         self.assertTrue(t.ws.read_json(t.ws.p("board", a, "check.2.json"))["ok"])
         self.assertNotIn("BROKEN", sh(t.remote, "ls-tree", "-r", "--name-only", "ham/main"))
         self.assertIn("the check `tests` failed", t.ws.p("prompts", f"{a}.do.md").read_text())
+        # a check stopped with the hub (its service restarting) is no verdict: the item is judged again later
+        t.hub.ws.cfg["board"]["checks"]["stopped"] = "kill -TERM $$"
+        res = board.run_check(t.hub, "stopped", sh(t.remote, "rev-parse", "ham/main"))
+        self.assertEqual((res["ok"], res.get("interrupted")), (None, True))
+        item, before = st["items"][a], dict(st["items"][a])
+        self.assertTrue(board.record(t.hub, t.ws, st, a, item, item, {"state": "open", "why": ["x"], "check": res}, 0))
+        self.assertEqual(item, before)
 
 
     def test_a_task_that_keeps_coming_back_waits_for_a_person(self):
