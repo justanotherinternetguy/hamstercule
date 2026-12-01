@@ -1,0 +1,26 @@
+{
+ "id": "K130",
+ "kind": "paper",
+ "title": "Always Valid Inference: Bringing Sequential Analysis to A/B Testing (Johari, Pekelis, Walsh)",
+ "summary": "Read through Sec. 6.1 (ar5iv) by a T124 subagent. Fixed-horizon p-values break under data-dependent stopping or sample sizes set by watching p (Type I 'can easily increase fivefold'); mSPRT always-valid p-values hold at any stopping time but are asymptotic/Gaussian (binary data via CLT) and say nothing on randomization tests or n~16. For ab-final: a count-only end rule spends no extra alpha; mSPRT is not a fit at this n, keep the one-look PREREG test.",
+ "tags": [],
+ "links": [
+  "https://arxiv.org/abs/1512.04922"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796166376,
+ "status": "open",
+ "chars": 0,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": null,
+  "commit": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf"
+ },
+ "attachments": []
+}
