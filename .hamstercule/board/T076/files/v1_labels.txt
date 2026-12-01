@@ -1,0 +1,11 @@
+# output of: ham compute run -- python3 .hamstercule/board/T076/files/check.py  (job J5f316b351436, pve2-cpu)
+CLASSIFIER 2 RULES_DIGEST 1ae79961fc0320d9 v1 file 1
+"ssh host 'grep -rn x .'" v1: unknown () v2: search shell.ssh ()
+'for f in a b; do ham read $f; done' v1: unknown () v2: read shell.ham-read ()
+'if [ -f a ]; then cat a; fi' v1: unknown () v2: read shell.cat ()
+'cd /tmp && sed -i s/a/b/ f' v1: edit ('f',) v2: edit shell.sed-i ('/tmp/f',)
+'cd sub && sed -i s/a/b/ f' v1: edit ('f',) v2: edit shell.sed-i ('sub/f',)
+'sort -o out.txt in.txt' v1: read () v2: edit shell.sort-o ('out.txt',)
+'uniq a b' v1: read () v2: edit shell.uniq-out ('b',)
+'sort a' v1: read () v2: read shell.sort ()
+'uniq -c a' v1: read () v2: read shell.uniq ()

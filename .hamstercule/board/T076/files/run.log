@@ -1,0 +1,6 @@
+J581222d643a2: queued, next to start
+J581222d643a2: placed on pve2-cpu
+J581222d643a2: running on pve2-cpu
+......................................................................
+70 tests in 6s on 8 workers; slowest: test_one_agent_cannot_hold_more_requests_open_than 4s, test_a_run_that_repeats_itself_is_stopped 4s, test_a_run_stopped_as_stuck_is_handed_back_with_it 3s, test_the_final_measure_of_a_run_reaches_the_hub_be 3s, test_an_urgent_note_is_given_into_the_running_sess 1s
+OK

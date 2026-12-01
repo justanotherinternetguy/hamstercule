@@ -1538,3 +1538,5 @@
 {"t": 1796150626, "event": "compute_done", "job": "Jae6942fe10a8", "executor": "pve1-gpu", "exit": 0}
 {"t": 1796150639, "event": "agent_activity", "task": "T079.do", "node": "Pommedeterre08314-dc730941", "calls": 2, "recent": ["Bash: cd \"/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T079.do\"; grep -n \"^ROOT\\|^HAMCMD\\…", "Bash: cd \"/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T079.do\"; sed -n 100,135p hamsterc…"]}
 {"t": 1796150639, "event": "agent_activity", "task": "T072.do", "node": "agy-laptop-d7271a4f", "calls": 2, "recent": ["write_file", "run_command: /home/thinkies/NewGit/hamstercule/bin/ham compute run --heavy \\ --output .hamstercule/…"]}
+{"t": 1796150654, "event": "submitted", "task": "T076.do", "node": "claude-laptop-3dcff640", "sha": "1b9e533a47895aed96e97ba754aedd82e07e07ec"}
+{"t": 1796150654, "event": "compute_job", "job": "J297c2454a81a", "by": "hub", "gpu": false, "heavy": true, "task": null}
