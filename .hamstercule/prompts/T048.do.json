@@ -1,0 +1,15 @@
+{
+ "id": "T048.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T048/report.md"
+ },
+ "ctx": {
+  "item": "T048",
+  "part": "do",
+  "kind": "do",
+  "title": "The hub never gives one task to two nodes or loops it on one node, and a revoke frees what the node held",
+  "difficulty": "hard"
+ }
+}

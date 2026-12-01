@@ -732,11 +732,20 @@
    "approved": "4a17c3b2326a1b35"
   },
   "T047": {
-   "state": "open",
+   "state": "canceled",
    "attempt": 2,
    "why": [],
    "reviews": [],
    "approved": "1d75097683684dec",
+   "auto": true,
+   "superseded_by": "T048"
+  },
+  "T048": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "9c360cf5ab4edcb4",
    "auto": true
   }
  },
@@ -775,37 +784,37 @@
     "K010"
    ]
   },
-  "T047.do": {
+  "T048.do": {
    "state": "open",
    "attempt": 1,
    "try": 1,
-   "for": 2,
-   "item": "T047",
+   "for": 1,
+   "item": "T048",
    "node": null,
    "lease": null,
    "until": 0,
    "expiries": 0,
    "base": null,
    "sub": null,
-   "opened": 1796143796,
+   "opened": 1796143863,
    "errors": [],
    "last_node": null,
    "role": "worker",
    "cap": "build",
    "judges": [],
    "files": [
-    ".hamstercule/board/T047/report.md",
-    ".hamstercule/board/T047/lessons.json"
+    ".hamstercule/board/T048/report.md",
+    ".hamstercule/board/T048/lessons.json"
    ],
    "prefixes": [
-    ".hamstercule/board/T047/files/"
+    ".hamstercule/board/T048/files/"
    ],
    "code": true,
-   "minutes": 45,
+   "minutes": 90,
    "lessons": [
     "K010",
     "K011",
-    "K013"
+    "K017"
    ]
   }
  },
