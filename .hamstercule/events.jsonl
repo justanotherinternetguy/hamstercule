@@ -187,3 +187,8 @@
 {"t": 1796128707, "event": "agent_activity", "task": "T012.do", "node": "codex-laptop-7104f128", "calls": 3, "recent": ["shell: /bedrock/cross/bin/zsh -lc \"rg -n 'def __init__|self.root|self.dir' hamstercule/node.py | he…", "shell: /bedrock/cross/bin/zsh -lc \"mkdir -p .hamstercule/board/T012/files; cat > .hamstercule/board…", "shell: /bedrock/cross/bin/zsh -lc \"git diff --check; /home/thinkies/NewGit/hamstercule-agents/codex…"], "files": ["hamstercule/node.py"]}
 {"t": 1796128707, "event": "agent_activity", "task": "T013.do", "node": "codex-laptop-7104f128", "calls": 3, "recent": ["shell: /bedrock/cross/bin/zsh -lc \"/home/thinkies/NewGit/hamstercule-agents/codex/bin/ham compute r…", "shell: /bedrock/cross/bin/zsh -lc \"/home/thinkies/NewGit/hamstercule-agents/codex/bin/ham progress …", "shell: /bedrock/cross/bin/zsh -lc \"rg -n 'cfg =|tomllib|merge' hamstercule/ws.py; sed -n '185,235p'…"]}
 {"t": 1796128710, "event": "compute_done", "job": "Jf63de1400ddb", "executor": "pve1-cpu", "exit": 0}
+{"t": 1796128720, "event": "task_asked", "task": "T013", "node": "codex-laptop-7104f128"}
+{"t": 1796128720, "event": "task_posted", "task": "T016", "by": "hub", "approved": true}
+{"t": 1796128720, "event": "task_steered", "task": "T013", "by": "T016"}
+{"t": 1796128720, "event": "task_open", "task": "T016.do", "cap": "plan"}
+{"t": 1796128720, "event": "leased", "task": "T016.do", "node": "claude-laptop-3dcff640"}

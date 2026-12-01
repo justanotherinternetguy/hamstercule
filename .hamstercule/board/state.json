@@ -154,11 +154,13 @@
    "approved": "e064ae638677c532"
   },
   "T013": {
-   "state": "open",
+   "state": "input-required",
    "attempt": 1,
    "why": [],
    "reviews": [],
-   "approved": "af5810da2058574c"
+   "approved": "af5810da2058574c",
+   "asked_by": "codex-laptop-7104f128",
+   "steered": 1
   },
   "T014": {
    "state": "completed",
@@ -177,6 +179,14 @@
    "why": [],
    "reviews": [],
    "approved": "ae3750df43c5c331"
+  },
+  "T016": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "e8188d1cf6914c56",
+   "auto": true
   }
  },
  "blocked": "",
@@ -238,39 +248,6 @@
    ],
    "code": true,
    "minutes": 45,
-   "lessons": [
-    "K010",
-    "K011"
-   ],
-   "self_check": false
-  },
-  "T013.do": {
-   "state": "leased",
-   "attempt": 1,
-   "try": 1,
-   "for": 1,
-   "item": "T013",
-   "node": "codex-laptop-7104f128",
-   "lease": "01461593",
-   "until": 1796139375,
-   "expiries": 0,
-   "base": "e37dc677a564b22a2e4e4460cdf732a8cc1c3e94",
-   "sub": null,
-   "opened": 1796128502,
-   "errors": [],
-   "last_node": null,
-   "role": "worker",
-   "cap": "build",
-   "judges": [],
-   "files": [
-    ".hamstercule/board/T013/report.md",
-    ".hamstercule/board/T013/lessons.json"
-   ],
-   "prefixes": [
-    ".hamstercule/board/T013/files/"
-   ],
-   "code": true,
-   "minutes": 90,
    "lessons": [
     "K010",
     "K011"
@@ -341,6 +318,32 @@
     "K010",
     "K011"
    ]
+  },
+  "T016.do": {
+   "state": "leased",
+   "attempt": 1,
+   "try": 1,
+   "for": 1,
+   "item": "T016",
+   "node": "claude-laptop-3dcff640",
+   "lease": "098178fe",
+   "until": 1796132320,
+   "expiries": 0,
+   "base": "e37dc677a564b22a2e4e4460cdf732a8cc1c3e94",
+   "sub": null,
+   "opened": 1796128720,
+   "errors": [],
+   "last_node": null,
+   "role": "orchestrator",
+   "cap": "plan",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T016/decision.json"
+   ],
+   "prefixes": [],
+   "code": false,
+   "minutes": 30,
+   "self_check": false
   }
  },
  "intaken": 1796127687

@@ -1,0 +1,14 @@
+{
+ "id": "T016.do",
+ "role": "orchestrator",
+ "attempt": 1,
+ "outputs": {
+  "decision": ".hamstercule/board/T016/decision.json"
+ },
+ "ctx": {
+  "item": "T016",
+  "part": "do",
+  "kind": "steer",
+  "title": "Decide for T013: Jobs run in the project's container, built on the cluster, for reproducible runs"
+ }
+}
