@@ -628,3 +628,6 @@
 {"t": 1796139619, "event": "agent_activity", "task": "T020.do", "node": "agy-laptop-d7271a4f", "calls": 2, "recent": ["run_command: /home/thinkies/NewGit/hamstercule-agents/agy/bin/ham compute run --heavy -- sh -c ' py…", "run_command: git grep -n \"prompts/\" tests/"]}
 {"t": 1796139665, "event": "submitted", "task": "T020.do", "node": "agy-laptop-d7271a4f", "sha": "90007ff6745a69965b6492c4e23fee045508b6ec"}
 {"t": 1796139665, "event": "compute_job", "job": "Jf6bde737b3b5", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796139711, "event": "compute_done", "job": "Jf6bde737b3b5", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796139711, "event": "checked", "task": "T020", "name": "tests", "ok": true, "seconds": 46.1}
+{"t": 1796139711, "event": "task_completed", "task": "T020", "by": "agy-laptop-d7271a4f", "commit": "02d22631721a578c1d83bdf9afe266ac7dc1da5a"}

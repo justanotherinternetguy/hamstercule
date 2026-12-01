@@ -287,7 +287,7 @@
    "done": 1796129744
   },
   "T020": {
-   "state": "checking",
+   "state": "completed",
    "attempt": 2,
    "why": [],
    "reviews": [],
@@ -296,17 +296,16 @@
    "base": "08b194d65309fda428c49341ddc7f97b396d0cee",
    "by": "agy-laptop-d7271a4f",
    "check": {
-    "ok": false,
+    "ok": true,
     "name": "tests",
     "unchecked": null,
-    "exit": 1
+    "exit": 0
    },
    "bounces": 1,
-   "briefed": [
-    "K010",
-    "K013",
-    "K012"
-   ]
+   "cand": "02d22631721a578c1d83bdf9afe266ac7dc1da5a",
+   "main_at": "3c95073b4a92c48d3d7e4925f82b72331e7ee1ed",
+   "landed": "02d22631721a578c1d83bdf9afe266ac7dc1da5a",
+   "done": 1796139665
   },
   "T021": {
    "state": "completed",
@@ -496,44 +495,6 @@
   }
  },
  "blocked": "",
- "tasks": {
-  "T020.do": {
-   "state": "done",
-   "attempt": 2,
-   "try": 1,
-   "for": 2,
-   "item": "T020",
-   "node": "agy-laptop-d7271a4f",
-   "lease": "ed865b55",
-   "until": 0,
-   "expiries": 0,
-   "base": "08b194d65309fda428c49341ddc7f97b396d0cee",
-   "sub": "90007ff6745a69965b6492c4e23fee045508b6ec",
-   "opened": 1796138749,
-   "errors": [
-    "the check `tests` failed on your change merged onto the integration branch (exit 1): ect).\\n\\n## Must / Must not\\n\\n`checked`: the hub checks it in code at hand-in.\\n\\nMust not:\\n- Push, merge or publish anything: the hub hands the work in and publishes it. (the hub)\\n- Change the protected files (check.py) or the harness\\'s own files. (config.toml `eval.protected`; checked)\\n\\n## Output files\\n\\n- `.hamstercule/board/T001/plan.json`\\n\\nBefore you stop, read `ham notes T001.do` (notes since you started), then run `ham check T001.do` until\\nit prints OK.\\n' ---------------------------------------------------------------------- Ran 1 test in 1.107s FAILED (failures=1) FAILED (1)"
-   ],
-   "last_node": "claude-laptop-3dcff640",
-   "role": "worker",
-   "cap": "build",
-   "judges": [],
-   "files": [
-    ".hamstercule/board/T020/report.md",
-    ".hamstercule/board/T020/lessons.json"
-   ],
-   "prefixes": [
-    ".hamstercule/board/T020/files/"
-   ],
-   "code": true,
-   "minutes": 45,
-   "lessons": [
-    "K010",
-    "K013",
-    "K012"
-   ],
-   "self_check": false,
-   "expired_in_a_row": 0
-  }
- },
+ "tasks": {},
  "intaken": 1796127687
 }
