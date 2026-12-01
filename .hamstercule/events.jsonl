@@ -803,3 +803,4 @@
 {"t": 1796141663, "event": "task_open", "task": "T046.do", "cap": "build"}
 {"t": 1796141663, "event": "leased", "task": "T046.do", "node": "Pommedeterre08314-bfbf1c9f"}
 {"t": 1796141669, "event": "leased", "task": "T046.do", "node": "Pommedeterre08314-bfbf1c9f"}
+{"t": 1796141670, "event": "compute_job", "job": "J21d0cd3d507f", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": true, "task": "T045.do"}
