@@ -1614,3 +1614,4 @@
 {"t": 1796151164, "event": "leased", "task": "T082.do", "node": "agy-laptop-d7271a4f"}
 {"t": 1796151190, "event": "lease_released", "task": "T086.do", "node": "agy-laptop-d7271a4f"}
 {"t": 1796151190, "event": "leased", "task": "T086.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796151215, "event": "lease_released", "task": "T082.do", "node": "agy-laptop-d7271a4f"}
