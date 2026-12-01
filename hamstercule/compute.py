@@ -67,11 +67,22 @@ def inventory(ws) -> dict:
         exes[n] = {"host": host, "agent": str(e["agent"]), "cpus": int(e.get("cpus", 1)),
                    "ram_gb": float(e.get("ram_gb", 0) or 0), "cpu_speed": float(e.get("cpu_speed", 1.0)),
                    "slots": int(e.get("slots", 1)), "hub": bool(e.get("hub", False)),
-                   "data": str(e.get("data", "")),
+                   "data": str(e.get("data", "")), "note": str(e.get("note", ""))[:300],
                    "gpus": [{"name": str(g.get("name", "gpu")), "vram_gb": float(g.get("vram_gb", 0)),
                              "arch": str(g.get("arch", "")), "temp_limit_c": float(g.get("temp_limit_c", 85))}
                             for g in e.get("gpus") or []]}
     return {"hosts": hosts, "executors": exes}
+
+
+def published(ws) -> list:
+    """What every agent is told of the cluster: each executor's name, GPUs, cores, RAM and note. No keys, agent
+    ids or hosts' sizes. The hub writes it into the workspace, which it publishes to members."""
+    try:
+        exes = inventory(ws)["executors"]
+    except HamError:
+        return []
+    return [{"name": n, "cpus": e["cpus"], "ram_gb": e["ram_gb"], "hub": e["hub"], "note": e["note"],
+             "gpus": [{k: g[k] for k in ("name", "vram_gb", "arch")} for g in e["gpus"]]} for n, e in exes.items()]
 
 
 def give_keys(ws, issue, out=print) -> list:

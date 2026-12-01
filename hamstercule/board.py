@@ -1209,7 +1209,7 @@ def plan_body(ws, name, **values) -> str:
     except OSError:
         goal = ""
     v = {"goal": goal.strip(), "format": planmod.FORMAT, "checks": ", ".join(ws.cfg["board"]["checks"]) or "none yet",
-         **values}
+         "compute": render.compute_text(ws), **values}
     return render.fill((render.HERE / "prompts" / f"plan_{name}.md").read_text(), v)[:MAX_TEXT]
 
 
@@ -1688,6 +1688,7 @@ def prompt(ws, st, t, errors) -> str:
     v["triage_max"] = ws.cfg["board"]["triage_max"]
     v["checks"] = ", ".join(f"`{k}` ({check_cmd(ws, k)})" for k in ws.cfg["board"]["checks"]) or "(none are defined)"
     v["sources"] = render.sources_text()
+    v["compute"] = render.compute_text(ws)
     v["decider"] = "The run's orchestrator agent" if ws.cfg["board"]["orchestrate"] else "A person on the hub machine"
     worker = part == "do" and d["kind"] in POSTABLE
     v["closing"] = render.closing(ws, rules(ws, st, t), rec.get("lessons") if worker else None,

@@ -42,6 +42,11 @@ class Openings(unittest.TestCase):
     def test_two_board_tasks_are_told_the_same_first(self):
         t = BoardTeam(self.tmp.name)
         self.addCleanup(t.close)
+        t.hub.ws.p("local", "cluster.toml").write_text(    # a run with a cluster tells every agent its machines
+            '[executors.pve9-gpu]\nagent = "x"\ncpus = 8\nram_gb = 10\nnote = "torch is in /opt/py"\n'
+            'gpus = [{ name = "RTX 9090", vram_gb = 24, arch = "sm_120" }]\n')
+        from hamstercule import hub as hubmod
+        hubmod.Hub(t.hub.root)                              # a hub starting publishes the list
         t.post("add mul", body="Add mul(a, b) to calc.py.", check="tests")
         t.post("add sub", body="Add sub(a, b) to calc.py.", check="tests")
         t.hub.cycle(now=t.clock)
@@ -49,6 +54,8 @@ class Openings(unittest.TestCase):
         self.assertEqual(len(texts), 2)
         self.assertGreater(shared(*texts), SHARED)
         self.assertNotIn("T001", texts[0][:shared(*texts)])
+        self.assertIn("`pve9-gpu`: GPU RTX 9090 24 GB (sm_120); 8 CPU cores, 10 GB RAM. torch is in /opt/py", texts[0])
+        self.assertNotIn('"x"', Path(t.hub.ws.p("cluster.json")).read_text())       # no agent ids or keys
 
     def test_a_known_program_is_given_the_text_and_a_command_of_ones_own_the_pointer(self):
         with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False) as f:

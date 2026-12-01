@@ -288,6 +288,12 @@ class Hub:
         self.ws.hosted = True           # its evaluator scores members' code: never without a [runner] wrap
         self.ws.offload = self.offload_eval     # [eval] compute: scored on the cluster
         self.root = self.ws.root
+        from . import compute
+        machines, path = compute.published(self.ws), self.ws.p("cluster.json")
+        if machines and self.ws.read_json(path, None) != machines:     # every prompt names the run's machines
+            self.ws.write_json(path, machines)
+        elif not machines and path.exists():
+            path.unlink()
         self.version = 0
         self.changed = threading.Condition()
         self.step_error = ""

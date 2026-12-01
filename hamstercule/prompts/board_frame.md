@@ -83,6 +83,7 @@ so keep this order, a line or two each:
   `{{ham}}` finds this task from any directory inside the root; from anywhere else, add `-C {{root}}`.
 - Workspace: `{{ws}}`. Its `problem.md` describes the project and its rules; read it first.
 
+{{compute}}
 {{closing}}
 ## Output files
 

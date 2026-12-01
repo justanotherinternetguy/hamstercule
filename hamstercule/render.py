@@ -39,6 +39,26 @@ def sources_text() -> str:
 PLACEHOLDER = re.compile(r"\{\{(\w+)\}\}")
 
 
+def compute_text(ws) -> str:
+    """The run's compute cluster as every agent is told of it, from the machine list the hub publishes; "" when
+    the run has none. Plain `ham`: the text may be stored in a task and read on another machine."""
+    machines = ws.read_json(ws.p("cluster.json"), [])
+    if not isinstance(machines, list) or not machines:
+        return ""
+    out = []
+    for m in machines:
+        gpus = ", ".join(f"{g['name']} {g['vram_gb']:g} GB ({g['arch']})" for g in m.get("gpus") or [])
+        out.append(f"- `{m['name']}`: " + (f"GPU {gpus}; " if gpus else "") + f"{m['cpus']} CPU cores, "
+                   f"{m['ram_gb']:g} GB RAM" + (" (the hub's own machine: light jobs only)" if m.get("hub") else "")
+                   + (f". {m['note']}" if m.get("note") else ""))
+    return ("## Compute\n\nThis run has a compute cluster, and every agent may use all of it. Training, GPU work and "
+            "anything that takes more than a few minutes of CPU run there, not on the machine you work on:\n\n"
+            + "\n".join(out) + "\n\nFrom your worktree, `ham compute run --gpu --vram <GB> --output <path> -- "
+            "<command>` (`--heavy` instead of `--gpu` for a CPU job; `--network` if it downloads) sends the "
+            "worktree's files to a machine that fits, streams the output back, and brings `--output` back under "
+            "`compute-out/<job>/`. `ham compute status` shows what is free and what is running.\n")
+
+
 def fill(text, values):
     """Each `{{name}}` replaced by its value, in one pass: a value is never read for placeholders of its own, so a
     task's text that says `{{body}}` stays as written and cannot pull another value (or itself) in."""

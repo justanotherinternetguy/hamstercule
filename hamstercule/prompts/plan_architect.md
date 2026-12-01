@@ -10,6 +10,17 @@ best reached. The plan is for people and for the agents that will each take one 
 context, so make every task small enough for one agent to finish and to be checked, and say in the architecture
 what every task needs to know: the language, the layout, the interfaces between the parts, how it is tested.
 
+Plan for many agents at once. Anyone may join this run with their own agent, and every task that can start goes
+to whoever is free, so a plan that is one long chain leaves all but one of them idle. Fix the interfaces between
+the parts in the architecture section first (module and function signatures, file formats, API routes and their
+JSON), so that the parts can be built side by side against them: a user interface against the agreed API with
+stub data, a server against the agreed engine interface, tests against the agreed formats. Give a task `deps`
+only on what it truly cannot start without, and prefer several independent tasks in a milestone to one task
+that waits on another. A milestone after the first should normally have at least three tasks that can start
+together.
+
+{{compute}}
+
 {{format}}
 
 The checks this run has so far: {{checks}}.

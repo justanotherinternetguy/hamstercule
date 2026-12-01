@@ -476,6 +476,7 @@ class Board(unittest.TestCase):
         t = self.team()
         t.hub.ws.cfg["team"]["publish_seconds"] = 0.3
         t.hub.start_publisher()                                 # as `ham hub serve` does
+        self.addCleanup(t.hub.shutdown)     # its threads stop before the folder goes: on a busy machine they still wrote
         alice, bob = t.nodes["alice"], t.nodes["bob"]
         a = t.post("add mul", check="tests")
         t.hub.handle([], now=t.clock)
