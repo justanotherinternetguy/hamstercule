@@ -320,11 +320,21 @@
    "done": 1796130398
   },
   "T023": {
-   "state": "open",
+   "state": "input-required",
    "attempt": 1,
    "why": [],
    "reviews": [],
    "approved": "4fd2974a5a159915",
+   "auto": true,
+   "asked_by": "codex-laptop-7104f128",
+   "steered": 1
+  },
+  "T024": {
+   "state": "open",
+   "attempt": 1,
+   "why": [],
+   "reviews": [],
+   "approved": "75c14c87d3ee3a40",
    "auto": true
   }
  },
@@ -470,38 +480,30 @@
    ],
    "self_check": false
   },
-  "T023.do": {
+  "T024.do": {
    "state": "leased",
    "attempt": 1,
    "try": 1,
    "for": 1,
-   "item": "T023",
-   "node": "codex-laptop-7104f128",
-   "lease": "32d938e4",
-   "until": 1796143041,
+   "item": "T024",
+   "node": "agy-laptop-d7271a4f",
+   "lease": "d4a0238e",
+   "until": 1796141281,
    "expiries": 0,
    "base": "845da660a4b3219a5ea3030643733f4ce774ec04",
    "sub": null,
-   "opened": 1796137637,
+   "opened": 1796137680,
    "errors": [],
    "last_node": null,
-   "role": "worker",
-   "cap": "build",
+   "role": "orchestrator",
+   "cap": "plan",
    "judges": [],
    "files": [
-    ".hamstercule/board/T023/report.md",
-    ".hamstercule/board/T023/lessons.json"
+    ".hamstercule/board/T024/decision.json"
    ],
-   "prefixes": [
-    ".hamstercule/board/T023/files/"
-   ],
-   "code": true,
-   "minutes": 45,
-   "lessons": [
-    "K010",
-    "K012",
-    "K011"
-   ],
+   "prefixes": [],
+   "code": false,
+   "minutes": 30,
    "self_check": false
   }
  },

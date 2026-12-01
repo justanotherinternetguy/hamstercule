@@ -385,3 +385,8 @@
 {"t": 1796137640, "event": "leased", "task": "T020.do", "node": "claude-laptop-3dcff640"}
 {"t": 1796137641, "event": "leased", "task": "T021.do", "node": "codex-laptop-7104f128"}
 {"t": 1796137641, "event": "leased", "task": "T023.do", "node": "codex-laptop-7104f128"}
+{"t": 1796137680, "event": "task_asked", "task": "T023", "node": "codex-laptop-7104f128"}
+{"t": 1796137680, "event": "task_posted", "task": "T024", "by": "hub", "approved": true}
+{"t": 1796137680, "event": "task_steered", "task": "T023", "by": "T024"}
+{"t": 1796137680, "event": "task_open", "task": "T024.do", "cap": "plan"}
+{"t": 1796137681, "event": "leased", "task": "T024.do", "node": "agy-laptop-d7271a4f"}
