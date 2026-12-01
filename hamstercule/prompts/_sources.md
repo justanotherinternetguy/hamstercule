@@ -14,6 +14,8 @@ that is new is said first in a post or a thread, which web search reads poorly. 
 | X posts on a topic (works only with the member's own X session) | `rsrc x search "QUERY" --since YYYY-MM-DD` |
 | Reddit threads, or one thread | `rsrc reddit search "QUERY" --time month`, `rsrc reddit read URL` |
 | YouTube videos, or one video's transcript | `rsrc youtube search "QUERY"`, `rsrc youtube read URL` |
+| arXiv papers on a topic | `{{ham}} search --arxiv "QUERY" --since YYYY-MM-DD -n 10` |
+| One arXiv paper (abstract and PDF text) | `{{ham}} fetch arxiv:ID` |
 
 `{{ham}} capture URL` prints any such link's text as Markdown, ready to keep.
 

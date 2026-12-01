@@ -1505,8 +1505,22 @@ def cmd_capture(args):
 
 
 def cmd_search(args):
-    """Search the web from the shell, for an agent whose program has no search tool of its own."""
+    """Search the web or arXiv from the shell, for an agent whose program has no search tool of its own."""
     from . import web
+    if args.since and not args.arxiv:
+        raise HamError("--since is only supported with --arxiv")
+    if args.arxiv:
+        got = web.arxiv_search(" ".join(args.words), args.n, since=args.since)
+        if args.json:
+            print(json.dumps(got))
+            return 0
+        for i, r in enumerate(got["results"], 1):
+            authors = ", ".join(r["authors"][:5]) + (f" et al. ({len(r['authors'])})" if len(r["authors"]) > 5 else "")
+            print(f"{i}. [{r['id']}] {r['title']}\n   {authors} ({r['date']})\n   {r['url']}"
+                  + (f"\n   {r['abstract']}" if r["abstract"] else ""))
+        print("\n(arxiv; read a paper in full with `ham fetch arxiv:ID`. Abstracts are authors' claims: read the paper "
+              "before relying on it.)")
+        return 0
     got = web.search(" ".join(args.words), args.n)
     if args.json:
         print(json.dumps(got))
@@ -2175,11 +2189,13 @@ def main(argv=None) -> int:
                    "bare links instead of reading their text with rsrc")
     p = add("capture", cmd_capture, "print the text behind a link to X, Hacker News, Reddit, YouTube or LinkedIn (needs rsrc)")
     p.add_argument("urls", nargs="+")
-    p = add("search", cmd_search, "search the web (for an agent whose program has no search tool)")
+    p = add("search", cmd_search, "search the web or arXiv (for an agent whose program has no search tool)")
     p.add_argument("words", nargs="+")
     p.add_argument("-n", type=int, default=10)
+    p.add_argument("--arxiv", action="store_true", help="search arXiv papers instead of the web")
+    p.add_argument("--since", metavar="YYYY-MM-DD", help="only papers submitted on or after this date (with --arxiv)")
     p.add_argument("--json", action="store_true")
-    p = add("fetch", cmd_fetch, "read a web page as text (for an agent whose program has no fetch tool)")
+    p = add("fetch", cmd_fetch, "read a web page or arXiv paper (arxiv:ID) as text")
     p.add_argument("url")
     p.add_argument("--at", type=int, default=0, help="start at this character")
     p.add_argument("--chars", type=int, default=20000)

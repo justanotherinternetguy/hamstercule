@@ -10,6 +10,7 @@ Whatever answers, a challenge, a login wall or an empty page is reported as an e
 from __future__ import annotations
 
 import codecs
+import datetime
 import html
 import http.client
 import ipaddress
@@ -19,9 +20,11 @@ import re
 import shutil
 import socket
 import subprocess
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 
 from .ws import HamError
@@ -221,6 +224,126 @@ def ddg_results(page) -> list:
     return out
 
 
+# --------------------------------------------------------------------------- arXiv
+
+ARXIV_API = "https://export.arxiv.org/api/query"
+_ARXIV_ATOM = "{http://www.w3.org/2005/Atom}"
+_ARXIV_ID_RE = re.compile(r"(?:[0-9]{4}\.[0-9]{4,5}|[a-z-]+(?:\.[A-Za-z-]+)?/[0-9]{7})(?:v[0-9]+)?")
+_ARXIV_LAST: float | None = None
+
+
+def _arxiv_get(url, get=_get) -> tuple[int, str, bytes]:
+    """GET from arXiv, waiting 3 seconds between real calls as arXiv asks."""
+    global _ARXIV_LAST
+    if get is _get:
+        if _ARXIV_LAST is not None:
+            wait = 3.0 - (time.monotonic() - _ARXIV_LAST)
+            if wait > 0:
+                time.sleep(wait)
+        _ARXIV_LAST = time.monotonic()
+    return get(url)
+
+
+def arxiv_id(ref) -> str | None:
+    """Return the arXiv id if `ref` is `arxiv:ID` or an `arxiv.org/abs/ID` URL, else None."""
+    s = str(ref).strip()
+    if s.lower().startswith("arxiv:"):
+        aid = s[6:].strip()
+        if not _ARXIV_ID_RE.fullmatch(aid):
+            raise HamError(f"not a valid arXiv id: {ref}")
+        return aid
+    u = urllib.parse.urlsplit(s)
+    if u.scheme.lower() in ("http", "https") and (u.hostname or "").lower() in ("arxiv.org", "www.arxiv.org", "export.arxiv.org"):
+        if u.path.startswith("/abs/"):
+            aid = u.path[5:].strip("/")
+            if _ARXIV_ID_RE.fullmatch(aid):
+                return aid
+            raise HamError(f"not a valid arXiv abstract URL: {ref}")
+    return None
+
+
+def _arxiv_parse(status, body) -> list[dict]:
+    if status in (429, 503):
+        raise HamError(f"arXiv rate limit (HTTP {status}); wait a few seconds and try again")
+    if status != 200:
+        raise HamError(f"arXiv answered HTTP {status}")
+    try:
+        root = ET.fromstring(body)
+    except ET.ParseError as e:
+        raise HamError(f"arXiv did not answer with valid Atom XML: {e}") from None
+    out = []
+    for entry in root.findall(f"{_ARXIV_ATOM}entry"):
+        raw_id = (entry.findtext(f"{_ARXIV_ATOM}id") or "").strip()
+        title = " ".join((entry.findtext(f"{_ARXIV_ATOM}title") or "").split())
+        summary = " ".join((entry.findtext(f"{_ARXIV_ATOM}summary") or "").split())
+        if "/api/errors" in raw_id or (not raw_id and title.lower() == "error"):
+            raise HamError(f"arXiv error: {summary or title or 'unknown error'}")
+        aid = re.sub(r"^https?://(?:www\.|export\.)?arxiv\.org/abs/", "", raw_id).strip("/")
+        if not aid or (not title and not summary):
+            continue
+        authors = [" ".join((a.findtext(f"{_ARXIV_ATOM}name") or "").split())
+                   for a in entry.findall(f"{_ARXIV_ATOM}author")]
+        authors = [a for a in authors if a]
+        published = (entry.findtext(f"{_ARXIV_ATOM}published") or "").strip()
+        date = published[:10] if len(published) >= 10 else published
+        out.append({"id": aid, "title": title, "authors": authors, "date": date, "abstract": summary,
+                    "url": f"https://arxiv.org/abs/{aid}"})
+    return out
+
+
+def _arxiv_query(q: str, since: str | None) -> str:
+    if re.search(r"\b(?:ti|au|abs|co|jr|cat|rn|id|all|submittedDate):|\b(?:AND|OR|ANDNOT)\b", q):
+        base = q
+    else:
+        clean = " ".join(q.replace("(", " ").replace(")", " ").split())
+        base = f"all:({clean})"
+    if not since:
+        return base
+    s = str(since).strip()
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
+        raise HamError(f"--since must be YYYY-MM-DD (got {since!r})")
+    try:
+        d = datetime.date.fromisoformat(s)
+    except ValueError:
+        raise HamError(f"--since is not a valid date: {since!r}") from None
+    return f"({base}) AND submittedDate:[{d.strftime('%Y%m%d')}0000 TO 999912312359]"
+
+
+def arxiv_search(query, n=10, since=None, get=_get) -> dict:
+    """{engine: 'arxiv', results: [{id, title, authors, date, abstract, url}]}."""
+    q = str(query).strip()
+    if not q:
+        raise HamError("usage: ham search --arxiv QUERY [--since YYYY-MM-DD] [-n N]")
+    n = max(1, min(int(n), 100))
+    params = {"search_query": _arxiv_query(q, since), "start": 0, "max_results": n}
+    status, _, body = _arxiv_get(ARXIV_API + "?" + urllib.parse.urlencode(params), get=get)
+    rows = _arxiv_parse(status, body)[:n]
+    if not rows:
+        raise HamError(f"arXiv returned no results for {q!r}" + (f" since {since}" if since else ""))
+    return {"engine": "arxiv", "results": rows}
+
+
+def _fetch_arxiv(aid, get=None) -> dict:
+    api_url = ARXIV_API + "?" + urllib.parse.urlencode({"id_list": aid})
+    status, _, body = _arxiv_get(api_url, get=get or _get)
+    rows = _arxiv_parse(status, body)
+    if not rows:
+        raise HamError(f"arXiv paper not found: {aid}")
+    paper = rows[0]
+    pdf_url = f"https://arxiv.org/pdf/{aid}"
+    pdf = fetch(pdf_url, get=get)
+    if pdf["type"] != "pdf":
+        raise HamError(f"{pdf_url} did not return a PDF (got {pdf['type']})")
+    meta = []
+    if paper["authors"]:
+        meta.append("Authors: " + ", ".join(paper["authors"]))
+    if paper["date"]:
+        meta.append("Published: " + paper["date"])
+    meta.append(f"arXiv: {paper['id']} ({paper['url']})")
+    text = "\n".join(meta) + f"\n\n## Abstract\n\n{paper['abstract']}\n\n## Full text\n\n{pdf['text']}"
+    return {"url": paper["url"], "title": paper["title"], "type": "arxiv-pdf", "text": text}
+
+
 # --------------------------------------------------------------------------- reading a page
 
 class _Text(HTMLParser):
@@ -297,7 +420,11 @@ def _fetch_get(url):
 
 def fetch(url, get=None) -> dict:
     """{url, title, type, text} for one page: HTML as readable text, plain text and JSON as they are, a PDF
-    through `pdftotext` where it is installed. A bot check or a login wall is an error, not a page."""
+    through `pdftotext` where it is installed, or an arXiv paper (`arxiv:ID` or `https://arxiv.org/abs/ID`) as its
+    abstract plus PDF text. A bot check or a login wall is an error, not a page."""
+    aid = arxiv_id(url)
+    if aid:
+        return _fetch_arxiv(aid, get=get)
     if urllib.parse.urlsplit(str(url)).scheme.lower() not in ("http", "https") or "://" not in str(url):
         raise HamError(f"not a web address: {url}")
     status, ctype, body = (get or _fetch_get)(url)
