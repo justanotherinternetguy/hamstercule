@@ -2472,3 +2472,4 @@
 {"t": 1796161889, "event": "task_open", "task": "T121.do", "cap": "research"}
 {"t": 1796161889, "event": "leased", "task": "T119.do", "node": "codex-laptop-7104f128"}
 {"t": 1796161889, "event": "leased", "task": "T121.do", "node": "agy-laptop-d7271a4f"}
+{"t": 1796161896, "event": "node_stale", "node": "agy-laptop-d7271a4f", "commit": "733548419be7875748d6e1940eb62727d34ba7a7", "offer": "efd3c0f478807803a20e50eb210b400e0facaf5a", "why": "running 733548419b, hub runs efd3c0f478"}
