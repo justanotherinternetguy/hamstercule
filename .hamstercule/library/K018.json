@@ -1,0 +1,30 @@
+{
+ "id": "K018",
+ "kind": "lesson",
+ "title": "The hub never gives one task to two nodes or loops it on one node, and a revoke frees what the node held: failed its ch…",
+ "summary": "The check `tests` failed (exit 1) on the change merged onto the integration branch.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T048.do"
+ ],
+ "by": "hub",
+ "owner": "hub",
+ "t": 1796144349,
+ "status": "open",
+ "chars": 130,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "hub",
+  "owner": "hub",
+  "hub": true,
+  "task": "T048.do",
+  "commit": "691dbef8955cefa727ed773b8c12a9c262e8f994"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

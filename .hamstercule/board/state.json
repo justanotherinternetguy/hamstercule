@@ -748,17 +748,14 @@
    "superseded_by": "T048"
   },
   "T048": {
-   "state": "checking",
-   "attempt": 1,
-   "why": [],
+   "state": "open",
+   "attempt": 2,
+   "why": [
+    "the check `tests` failed on your change merged onto the integration branch (exit 1): le \"/home/ham/.cache/hamstercule/executor/ham-job-Jdaa36fc0de60-qcw8di7z/files/tests/test_fix_a.py\", line 54, in call c.endheaders(raw) File \"/usr/lib/python3.12/http/client.py\", line 1360, in endheaders self._send_output(message_body, encode_chunked=encode_chunked) File \"/usr/lib/python3.12/http/client.py\", line 1159, in _send_output self.send(chunk) File \"/usr/lib/python3.12/http/client.py\", line 1084, in send self.sock.sendall(data) BrokenPipeError: [Errno 32] Broken pipe ---------------------------------------------------------------------- Ran 1 test in 0.748s FAILED (errors=1) FAILED (1)"
+   ],
    "reviews": [],
    "approved": "9c360cf5ab4edcb4",
    "auto": true,
-   "briefed": [
-    "K010",
-    "K011",
-    "K017"
-   ],
    "sub": "2ccc22e3549d5887d1e53c5663d341467a566854",
    "base": "9e96d04a44e37cfe10667d02e34d1de7d280f2fc",
    "by": "claude-laptop-3dcff640",
@@ -766,26 +763,35 @@
     "tests/test_agents.py",
     "tests/test_progress.py",
     "tests/test_stream.py"
-   ]
+   ],
+   "check": {
+    "ok": false,
+    "name": "tests",
+    "unchecked": null,
+    "exit": 1
+   },
+   "bounces": 1
   }
  },
  "blocked": "",
  "tasks": {
   "T048.do": {
-   "state": "done",
-   "attempt": 1,
+   "state": "leased",
+   "attempt": 2,
    "try": 1,
-   "for": 1,
+   "for": 2,
    "item": "T048",
-   "node": "claude-laptop-3dcff640",
-   "lease": "4ecabfdf",
-   "until": 0,
+   "node": "agy-laptop-d7271a4f",
+   "lease": "723d676d",
+   "until": 1796155198,
    "expiries": 0,
-   "base": "9e96d04a44e37cfe10667d02e34d1de7d280f2fc",
-   "sub": "2ccc22e3549d5887d1e53c5663d341467a566854",
-   "opened": 1796143863,
-   "errors": [],
-   "last_node": null,
+   "base": "691dbef8955cefa727ed773b8c12a9c262e8f994",
+   "sub": null,
+   "opened": 1796144398,
+   "errors": [
+    "the check `tests` failed on your change merged onto the integration branch (exit 1): le \"/home/ham/.cache/hamstercule/executor/ham-job-Jdaa36fc0de60-qcw8di7z/files/tests/test_fix_a.py\", line 54, in call c.endheaders(raw) File \"/usr/lib/python3.12/http/client.py\", line 1360, in endheaders self._send_output(message_body, encode_chunked=encode_chunked) File \"/usr/lib/python3.12/http/client.py\", line 1159, in _send_output self.send(chunk) File \"/usr/lib/python3.12/http/client.py\", line 1084, in send self.sock.sendall(data) BrokenPipeError: [Errno 32] Broken pipe ---------------------------------------------------------------------- Ran 1 test in 0.748s FAILED (errors=1) FAILED (1)"
+   ],
+   "last_node": "claude-laptop-3dcff640",
    "role": "worker",
    "cap": "build",
    "judges": [],
@@ -800,11 +806,10 @@
    "minutes": 90,
    "lessons": [
     "K010",
-    "K011",
-    "K017"
+    "K018",
+    "K011"
    ],
-   "self_check": false,
-   "expired_in_a_row": 0
+   "self_check": false
   }
  },
  "intaken": 1796127687,

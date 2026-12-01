@@ -956,3 +956,9 @@
 {"t": 1796144349, "event": "submitted", "task": "T048.do", "node": "claude-laptop-3dcff640", "sha": "2ccc22e3549d5887d1e53c5663d341467a566854"}
 {"t": 1796144349, "event": "task_outside_scope", "task": "T048", "files": ["tests/test_agents.py", "tests/test_progress.py", "tests/test_stream.py"]}
 {"t": 1796144349, "event": "compute_job", "job": "Jdaa36fc0de60", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796144398, "event": "compute_done", "job": "Jdaa36fc0de60", "executor": "pve2-cpu", "exit": 1}
+{"t": 1796144398, "event": "checked", "task": "T048", "name": "tests", "ok": false, "seconds": 49.1}
+{"t": 1796144398, "event": "task_sent_back", "task": "T048", "why": ["the check `tests` failed on your change merged onto the integration branch (exit 1): le \"/home/ham/.cache/hamstercule/executor/ham-job-Jdaa36fc0de60-qcw8di7z/files/tests/test_fix_a.py\", line 54, in call c.endheaders(raw) File \"/usr/lib/python3.12/http/client.py\", line 1360, in endheaders self._send_output(message_body, encode_chunked=encode_chunked) File \"/usr/lib/python3.12/http/client.py\", line 1159, in _send_output self.send(chunk) File \"/usr/lib/python3.12/http/client.py\", line 1084, in send self.sock.sendall(data) BrokenPipeError: [Errno 32] Broken pipe ---------------------------------------------------------------------- Ran 1 test in 0.748s FAILED (errors=1) FAILED (1)"]}
+{"t": 1796144398, "event": "lesson", "id": "K018", "what": "lesson", "title": "The hub never gives one task to two nodes or loops it on one node, and a revoke frees what the node held: failed its ch…", "summary": "The check `tests` failed (exit 1) on the change merged onto the integration branch.", "node": "hub"}
+{"t": 1796144398, "event": "task_open", "task": "T048.do", "cap": "build"}
+{"t": 1796144398, "event": "leased", "task": "T048.do", "node": "agy-laptop-d7271a4f"}
