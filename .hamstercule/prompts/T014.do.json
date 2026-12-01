@@ -1,0 +1,14 @@
+{
+ "id": "T014.do",
+ "role": "orchestrator",
+ "attempt": 1,
+ "outputs": {
+  "decision": ".hamstercule/board/T014/decision.json"
+ },
+ "ctx": {
+  "item": "T014",
+  "part": "do",
+  "kind": "steer",
+  "title": "Decide for T011: On a run with a cluster, the hub runs its checks, setup and evaluations there too"
+ }
+}
