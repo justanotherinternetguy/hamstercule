@@ -1,0 +1,38 @@
+{
+  "tasks": [
+    {
+      "title": "ham metrics applies a declared AMEND-2: count-final units frozen at the first look, a 7-character AMEND stamp, SRM counts labelled run-wide, and every block masked until its window ends",
+      "body": "Source: K160 (T143's answer, 'What to change' 1-4) and K163 (loop 4 feedback, Next item 2). Both are provisional: before building, check each deviation against hamstercule/metrics.py at this commit, and drop any that a landed task already fixed.\n\nThe close-out of the frozen seed x code-map A/B left four instrument faults in hamstercule/metrics.py. Fix them as one further amendment, AMEND-2, beside PREREG and AMEND. Do not edit the PREREG or AMEND dicts: their digests (fa555fc75447, 74bdf4b7a253) stay as pinned in tests/test_metrics.py. AMEND-2 gets its own digest, pinned the same way, and ham metrics names it as it names AMEND.\n\n1. Freeze the count rule's unit set (T143 deviation 8). ab_block and agents() fix a program's units at the event where final_by == 'count' first holds. Items opened later are excluded as 'after final', so 'one look' cannot become two looks (n=17 and n=20 on this run).\n2. AMEND_COMMIT (now 'b7640a62', 8 characters) and amend_commit()/landed_in() print the same 7-character short sha as git, so output with and without .git is byte-identical.\n3. SRM 'opened' and 'not settled' are counted per program, or the text and --json say they are run-wide.\n4. mask() masks every block, per program and pooled, whose A/B window has not ended, by default. A new pre-registration is then blind from its first commit, whatever the count rule says.\n\nOn this run's events, T143 reports that the n=17 strict freeze gives the same verdicts as n=20 (Claude seed and map 'not shown'; agy 'n too small'). The change fixes the instrument and must not move those verdicts. Keep the determinism property that T143 checked: text and --json output are byte-identical across PYTHONHASHSEED values.",
+      "kind": "do",
+      "check": "tests",
+      "after": [],
+      "source": "K160",
+      "scope": ["hamstercule/metrics.py", "tests/test_metrics.py"],
+      "difficulty": "medium",
+      "behaviours": [
+        "ham metrics prints an 'A/B amended' line for AMEND-2 with its own digest, and AMEND and AMEND-2 each name a 7-character commit, with or without .git.",
+        "On this run's events, Claude's per-program block reads final by count at the first n where the rule held, with later items listed as after final, and the same 'not shown' verdicts.",
+        "The SRM line says per program or run-wide, and a block whose window has not ended prints no effect, ratio, interval or p, even when its count rule holds."
+      ]
+    },
+    {
+      "title": "The census puts paths built from simple shell variables (H=.hamstercule; grep x $H/events.jsonl) in their real class",
+      "body": "Source: K157 (T142's answer, 'What to change', first item) and K163 (loop 4 feedback, Next item 3). Provisional: first confirm on a test command that hamstercule/census.py still puts `$H/events.jsonl` in other-project.\n\nT142's hand audit scored 35 of 40 against a criterion of 38. All 5 misses had one cause: paths built from a shell variable that an earlier segment of the same call had set. Examples: `H=.hamstercule; grep ... $H/events.jsonl` and `$H/config.toml` should be board, `$H/prompts/T066.do.md` should be instructions, and `F=.hamstercule/board/T066/files; du $F/_in` should be board. census._bash already remembers bare NAME=value assignments, but it uses them only to recognise `$H` as the ham program, and it never puts the value into paths.\n\nWhen it is done, a `$NAME` or `${NAME}` in any word of a later segment of the same Bash call is replaced by the value of a plain NAME=value assignment (no command substitution, no backticks) before the path is resolved and classed. An assignment whose value has a command substitution is not substituted. The existing `H=/path/bin/ham; $H notes` -> ham behaviour stays. Replay stays deterministic. Saved census outputs move only where a variable-built path was misclassed.",
+      "kind": "do",
+      "check": "tests",
+      "after": [],
+      "source": "K157",
+      "scope": ["hamstercule/census.py", "tests/test_census.py"],
+      "difficulty": "easy",
+      "behaviours": [
+        "A logged Bash call `H=.hamstercule; grep x $H/events.jsonl` gives a pre-edit unit of class board, and `$H/prompts/T066.do.md` gives instructions.",
+        "`X=$(pwd); cat $X/a.py` is not substituted, and `H=/p/bin/ham; $H notes` still counts as ham."
+      ]
+    }
+  ],
+  "close": [
+    {"id": "K077", "why": "fixed by T109 (1f07d9d): metrics.agents appends a leased event to opened only when it carries dict arms, so arms-less leased events no longer shadow task_open arms"},
+    {"id": "K126", "why": "loop 3's Next items are done or settled in loop 4: A/B closed to final (T143), SRM/n-a/no-.git fixes (T137-T139), contains counts (T132), pack selection tested and failed (T141); codex's runs end because its account is out of usage (events.jsonl lease_released), not because of code"}
+  ],
+  "notes": "Loop 4's feedback (K163) ends with Continue: false and the board has no live task. Of its Next items, I turned two instrument fixes into tasks. I left these out: (1) a new A/B on warm sessions or narrower task text, because K163 says one loop cannot reach the needed n and every further hub-side prompt A/B should be dropped; (2) rerunning T142's 36-log census end to end and keeping stripped copies of the logs in a board folder (K157), because the logs are only on the hub owner's disk, no task can be routed to that member, and keeping data copies is not a code change; (3) making codex a live program (K126), because events.jsonl shows its runs released with 'this node's codex account is out of usage', which is an account limit and not a code fault; (4) any further pack, seed or map tuning, which K163 and K143 list under Drop. The papers (K141, K142 and others) and the other loop-answer findings either fed tasks that have already landed or only describe directions that K163 drops, so I made no tasks from them. The two tasks have disjoint scopes and can run together."
+}

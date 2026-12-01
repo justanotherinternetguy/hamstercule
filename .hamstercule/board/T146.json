@@ -1,0 +1,21 @@
+{
+ "id": "T146",
+ "title": "ham metrics applies a declared AMEND-2: count-final units frozen at the first look, a 7-character AMEND stamp, SRM counts labelled run-wide, and every block masked until its window ends",
+ "body": "Source: K160 (T143's answer, 'What to change' 1-4) and K163 (loop 4 feedback, Next item 2). Both are provisional: before building, check each deviation against hamstercule/metrics.py at this commit, and drop any that a landed task already fixed.\n\nThe close-out of the frozen seed x code-map A/B left four instrument faults in hamstercule/metrics.py. Fix them as one further amendment, AMEND-2, beside PREREG and AMEND. Do not edit the PREREG or AMEND dicts: their digests (fa555fc75447, 74bdf4b7a253) stay as pinned in tests/test_metrics.py. AMEND-2 gets its own digest, pinned the same way, and ham metrics names it as it names AMEND.\n\n1. Freeze the count rule's unit set (T143 deviation 8). ab_block and agents() fix a program's units at the event where final_by == 'count' first holds. Items opened later are excluded as 'after final', so 'one look' cannot become two looks (n=17 and n=20 on this run).\n2. AMEND_COMMIT (now 'b7640a62', 8 characters) and amend_commit()/landed_in() print the same 7-character short sha as git, so output with and without .git is byte-identical.\n3. SRM 'opened' and 'not settled' are counted per program, or the text and --json say they are run-wide.\n4. mask() masks every block, per program and pooled, whose A/B window has not ended, by default. A new pre-registration is then blind from its first commit, whatever the count rule says.\n\nOn this run's events, T143 reports that the n=17 strict freeze gives the same verdicts as n=20 (Claude seed and map 'not shown'; agy 'n too small'). The change fixes the instrument and must not move those verdicts. Keep the determinism property that T143 checked: text and --json output are byte-identical across PYTHONHASHSEED values.",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "claude-laptop-3dcff640",
+ "posted": 1796169115,
+ "owner": "justanotherinternetguy@github",
+ "scope": [
+  "hamstercule/metrics.py",
+  "tests/test_metrics.py"
+ ],
+ "difficulty": "medium",
+ "behaviours": [
+  "ham metrics prints an 'A/B amended' line for AMEND-2 with its own digest, and AMEND and AMEND-2 each name a 7-character commit, with or without .git.",
+  "On this run's events, Claude's per-program block reads final by count at the first n where the rule held, with later items listed as after final, and the same 'not shown' verdicts.",
+  "The SRM line says per program or run-wide, and a block whose window has not ended prints no effect, ratio, interval or p, even when its count rule holds."
+ ]
+}

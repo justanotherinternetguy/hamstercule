@@ -1,0 +1,20 @@
+{
+ "id": "T147",
+ "title": "The census puts paths built from simple shell variables (H=.hamstercule; grep x $H/events.jsonl) in their real class",
+ "body": "Source: K157 (T142's answer, 'What to change', first item) and K163 (loop 4 feedback, Next item 3). Provisional: first confirm on a test command that hamstercule/census.py still puts `$H/events.jsonl` in other-project.\n\nT142's hand audit scored 35 of 40 against a criterion of 38. All 5 misses had one cause: paths built from a shell variable that an earlier segment of the same call had set. Examples: `H=.hamstercule; grep ... $H/events.jsonl` and `$H/config.toml` should be board, `$H/prompts/T066.do.md` should be instructions, and `F=.hamstercule/board/T066/files; du $F/_in` should be board. census._bash already remembers bare NAME=value assignments, but it uses them only to recognise `$H` as the ham program, and it never puts the value into paths.\n\nWhen it is done, a `$NAME` or `${NAME}` in any word of a later segment of the same Bash call is replaced by the value of a plain NAME=value assignment (no command substitution, no backticks) before the path is resolved and classed. An assignment whose value has a command substitution is not substituted. The existing `H=/path/bin/ham; $H notes` -> ham behaviour stays. Replay stays deterministic. Saved census outputs move only where a variable-built path was misclassed.",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "claude-laptop-3dcff640",
+ "posted": 1796169115,
+ "owner": "justanotherinternetguy@github",
+ "scope": [
+  "hamstercule/census.py",
+  "tests/test_census.py"
+ ],
+ "difficulty": "easy",
+ "behaviours": [
+  "A logged Bash call `H=.hamstercule; grep x $H/events.jsonl` gives a pre-edit unit of class board, and `$H/prompts/T066.do.md` gives instructions.",
+  "`X=$(pwd); cat $X/a.py` is not substituted, and `H=/p/bin/ham; $H notes` still counts as ham."
+ ]
+}

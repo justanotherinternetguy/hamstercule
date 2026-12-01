@@ -1,0 +1,15 @@
+{
+ "id": "T146.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T146/report.md"
+ },
+ "ctx": {
+  "item": "T146",
+  "part": "do",
+  "kind": "do",
+  "title": "ham metrics applies a declared AMEND-2: count-final units frozen at the first look, a 7-character AMEND stamp, SRM counts labelled run-wide, and every block masked until its window ends",
+  "difficulty": "medium"
+ }
+}

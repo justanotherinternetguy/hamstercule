@@ -13,7 +13,7 @@
  "by": "claude-laptop-3dcff640",
  "owner": "justanotherinternetguy@github",
  "t": 1796165275,
- "status": "open",
+ "status": "resolved",
  "chars": 11869,
  "supersedes": [],
  "trust": "provisional",
@@ -25,5 +25,6 @@
   "task": "T122.do",
   "commit": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf"
  },
- "attachments": []
+ "attachments": [],
+ "why": "loop 3's Next items are done or settled in loop 4: A/B closed to final (T143), SRM/n-a/no-.git fixes (T137-T139), contains counts (T132), pack selection tested and failed (T141); codex's runs end because its account is out of usage (events.jsonl lease_released), not because of code"
 }

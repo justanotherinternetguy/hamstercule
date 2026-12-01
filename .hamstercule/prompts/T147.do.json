@@ -1,0 +1,15 @@
+{
+ "id": "T147.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T147/report.md"
+ },
+ "ctx": {
+  "item": "T147",
+  "part": "do",
+  "kind": "do",
+  "title": "The census puts paths built from simple shell variables (H=.hamstercule; grep x $H/events.jsonl) in their real class",
+  "difficulty": "easy"
+ }
+}
