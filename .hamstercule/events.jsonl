@@ -983,3 +983,5 @@
 {"t": 1796144843, "event": "task_posted", "task": "T050", "by": "hub", "approved": true}
 {"t": 1796144843, "event": "task_open", "task": "T050.do", "cap": "plan"}
 {"t": 1796144843, "event": "leased", "task": "T050.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796144883, "event": "compute_done", "job": "Jb332ed199876", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796144884, "event": "agent_activity", "task": "T048.do", "node": "agy-laptop-d7271a4f", "calls": 7, "recent": ["edit_file", "edit_file", "edit_file", "run_command: git diff", "read_file", "run_command: /home/thinkies/NewGit/hamstercule/bin/ham compute run -- python3 tests/run.py -j 8 tes…"]}
