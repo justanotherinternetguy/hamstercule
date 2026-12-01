@@ -1,0 +1,20 @@
+{
+ "id": "T091.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T091/report.md"
+ },
+ "ctx": {
+  "item": "T091",
+  "part": "do",
+  "kind": "research",
+  "title": "Loop 2 node-update: test",
+  "compute": "cpu-heavy",
+  "loop": {
+   "n": 2,
+   "track": "node-update",
+   "stage": "test"
+  }
+ }
+}
