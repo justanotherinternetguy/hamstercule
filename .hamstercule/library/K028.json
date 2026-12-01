@@ -1,0 +1,26 @@
+{
+ "id": "K028",
+ "kind": "paper",
+ "title": "Why Does CLAUDE.md Keep Growing? Catastrophic Remembering in Agentic Coding (Chakrabarti, 2026)",
+ "summary": "Tracks 247,694 instruction lifetimes across 1,867 repositories: hand-maintained agent context files grow nearly monotonically (+226%, +4.7 net instructions/commit) because deletion hazard decays geometrically with age once rationale is lost, degrading instruction following. Reinforces regenerating codemap from scratch from code rather than appending prose to AGENTS.md.",
+ "tags": [],
+ "links": [
+  "https://arxiv.org/abs/2608.11095v2"
+ ],
+ "by": "agy-laptop-d7271a4f",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796145457,
+ "status": "open",
+ "chars": 0,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "agy-laptop-d7271a4f",
+  "owner": "justanotherinternetguy@github",
+  "agent": "agy",
+  "family": "gemini",
+  "task": "T052.do",
+  "commit": "c5798a0911192b58f69a9871456dafe53b4f94f1"
+ },
+ "attachments": []
+}
