@@ -173,7 +173,7 @@ intake = true
 #                              # this difficulty (easy, medium, hard: set when the task is posted or triaged);
 #                              # unset, the [models] effort applies. A hard task also gets twice the time
 [board.checks]
-# tests = "python3 -m pytest -q"
+tests = "python3 tests/run.py -j 16"
 # train = { cmd = "python3 train.py --smoke", compute = "gpu", vram_gb = 6, timeout = 600 }   # on the cluster
 
 [scout]
