@@ -11,3 +11,4 @@
 {"t": 1796127777, "event": "joined", "node": "agy-laptop-d7271a4f", "owner": "justanotherinternetguy@github", "uuid": "d7271a4f-214d-43a3-9afc-e33a7647aec2", "verified": true}
 {"t": 1796127786, "event": "leased", "task": "T001.do", "node": "claude-laptop-3dcff640"}
 {"t": 1796127786, "event": "leased", "task": "T002.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796127819, "event": "progress", "node": "claude-laptop-3dcff640", "owner": "justanotherinternetguy@github", "task": "T001.do", "role": "intake", "title": "Read the project and put its first work on the board", "text": "Reading: plan.md predates 56bd294 (sandbox removed) and still describes bwrap; T002 already covers the failing suite", "milestone": false}
