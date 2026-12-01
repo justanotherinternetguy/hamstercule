@@ -1,0 +1,26 @@
+{
+ "id": "K097",
+ "kind": "paper",
+ "title": "RepoNav: From Snippet Retrieval to File-Centered Repository Navigation for Code Agents (Chai et al., arXiv:2609.08355)",
+ "summary": "Read intro, method and main results (not appendix). On LocBench with 7 models in mini-SWE-agent, 'correct file, wrong function' is 44-58% of function-level misses (premature anchoring on a salient nearby symbol). Flat snippet lists reinforce it; regrouping the same retrieved snippets per file with sibling-symbol cues and list_symbols raises Function Acc@5 0.484 (flat snippets) -> 0.509 (+list_symbols) -> 0.557 (file-centred scaffold), averaged over 7 models. Bears on T099 evidence-pack: an inlined body of the wrong function can anchor an agent; show each seeded file's sibling symbols with sign",
+ "tags": [],
+ "links": [
+  "https://arxiv.org/abs/2609.08355v1"
+ ],
+ "by": "CrippledJevil-fe6bf337",
+ "owner": "drewshulman63@gmail.com",
+ "t": 1796155912,
+ "status": "open",
+ "chars": 0,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "CrippledJevil-fe6bf337",
+  "owner": "drewshulman63@gmail.com",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T099.do",
+  "commit": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064"
+ },
+ "attachments": []
+}
