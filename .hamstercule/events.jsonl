@@ -1662,3 +1662,12 @@
 {"t": 1796151535, "event": "submitted", "task": "T087.do", "node": "claude-laptop-3dcff640", "sha": "454a6e4ac85d95bf780bbc2fc23990b16b33c102"}
 {"t": 1796151563, "event": "compute_job", "job": "Jace9ec617cdc", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T088.do"}
 {"t": 1796151570, "event": "compute_done", "job": "Jace9ec617cdc", "executor": "pve1-gpu", "exit": 0}
+{"t": 1796151573, "event": "compute_done", "job": "J70dd08ca87be", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796151573, "event": "checked", "task": "T082", "name": "tests", "ok": true, "seconds": 50.1}
+{"t": 1796151573, "event": "task_completed", "task": "T082", "by": "claude-laptop-3dcff640", "commit": "16ec5ef40534128391c1eb5ef7e69df04b7929d0"}
+{"t": 1796151573, "event": "seed_scored", "task": "T082", "files": ["hamstercule/hub.py", "hamstercule/httpd.py", "tests/test_node_update.py", "hamstercule/selfupdate.py", "hamstercule/node.py"], "changed": ["hamstercule/cli.py", "hamstercule/httpd.py", "hamstercule/hub.py", "tests/test_node_update.py"], "recall5": 0.75, "hit": true, "off": false}
+{"t": 1796151574, "event": "task_open", "task": "T083.do", "cap": "build"}
+{"t": 1796151574, "event": "task_open", "task": "T084.do", "cap": "build"}
+{"t": 1796151574, "event": "task_open", "task": "T085.do", "cap": "build"}
+{"t": 1796151574, "event": "compute_job", "job": "J013806de538a", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796151574, "event": "leased", "task": "T083.do", "node": "claude-laptop-3dcff640"}

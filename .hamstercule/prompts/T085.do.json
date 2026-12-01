@@ -1,0 +1,20 @@
+{
+ "id": "T085.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T085/report.md"
+ },
+ "ctx": {
+  "item": "T085",
+  "part": "do",
+  "kind": "do",
+  "title": "The hub withholds new leases from lagging nodes that can update, prefers up-to-date nodes, and enforces an opt-in code floor set by `ham hub require-code`",
+  "difficulty": "medium",
+  "loop": {
+   "n": 2,
+   "track": "node-update",
+   "stage": "build"
+  }
+ }
+}

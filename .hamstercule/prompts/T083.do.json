@@ -1,0 +1,20 @@
+{
+ "id": "T083.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T083/report.md"
+ },
+ "ctx": {
+  "item": "T083",
+  "part": "do",
+  "kind": "do",
+  "title": "ham agent nodes report their commit, drain, fetch the hub's bundle and restart onto it, and roll back new code that fails its first cycle",
+  "difficulty": "hard",
+  "loop": {
+   "n": 2,
+   "track": "node-update",
+   "stage": "build"
+  }
+ }
+}

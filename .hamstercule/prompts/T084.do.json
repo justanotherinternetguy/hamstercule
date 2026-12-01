@@ -1,0 +1,20 @@
+{
+ "id": "T084.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T084/report.md"
+ },
+ "ctx": {
+  "item": "T084",
+  "part": "do",
+  "kind": "do",
+  "title": "Node.prepare keeps the hub-rendered prompt of a board task and localizes only its root and ham paths",
+  "difficulty": "medium",
+  "loop": {
+   "n": 2,
+   "track": "node-update",
+   "stage": "build"
+  }
+ }
+}
