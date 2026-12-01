@@ -48,6 +48,16 @@ class Census(unittest.TestCase):
         self.assertEqual(us[1].detail, "grep|def f")
         us = census.units("Bash", {"command": "H=/x/bin/ham; $H recall seeds"}, self.root)
         self.assertEqual([(u.kind, u.detail) for u in us], [("ham", "ham recall")])
+        cls = lambda cmd: [list(census.targets(u)) for u in census.units("Bash", {"command": cmd}, self.root)]
+        self.assertEqual(cls("H=.hamstercule; grep x $H/events.jsonl; cat ${H}/prompts/T066.do.md"),
+                         [["board"], ["instructions"]])
+        self.assertEqual(cls("export F=.hamstercule/board/T066/files; G=$F/_in; du $G"), [["board"]])
+        self.assertEqual(cls("X=$(pwd); cat $X/a.py; Y=`pwd`; cat $Y/hamstercule/a.py"),
+                         [["other-project"], ["other-project"]])
+        us = census.units("Bash", {"command": "X=$(pwd); cat $X/a.py"}, self.root)
+        self.assertEqual(us[0].paths, ("$X/a.py",))
+        self.assertEqual([u.kind for u in census.units("Bash", {"command": "H=/p/bin/ham; ${H} notes T1"},
+                                                       self.root)], ["ham"])
 
     def test_heredoc_edit_is_first_and_agrees_with_replay(self):
         log = write_log(Path(self.root) / "T7.do.1.json", self.root, [

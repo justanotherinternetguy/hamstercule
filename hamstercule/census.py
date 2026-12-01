@@ -234,6 +234,14 @@ def _head_tail(prog, a, cwd, root):
     return out
 
 
+VAR = re.compile(r"\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))")
+
+
+def _expand(w, env):
+    """`w` with each $NAME or ${NAME} that `env` holds replaced by its value; other $ left as they are."""
+    return VAR.sub(lambda m: env.get(m.group(1) or m.group(2), m.group(0)), w)
+
+
 def _bash(cmd, root, cwd=None):
     segs = segments(cmd)
     if segs is None:
@@ -244,15 +252,16 @@ def _bash(cmd, root, cwd=None):
             words = words[1:]
         bare = all(re.match(r"^[A-Za-z_]\w*=", w) for w in words)
         while words and re.match(r"^[A-Za-z_]\w*=", words[0]):
-            if bare:                                # H=/path/bin/ham; $H notes: the program a variable names
+            if bare:                                # H=.hamstercule; grep x $H/events.jsonl: a later $H is its value
                 k, _, v = words[0].partition("=")
-                env[k] = v
+                if "$(" in v or "`" in v:           # a command substitution's value is not known
+                    env.pop(k, None)
+                else:
+                    env[k] = _expand(v, env)
             words = words[1:]
         if not words:
             continue
-        m = re.match(r"^\$\{?([A-Za-z_]\w*)\}?$", words[0])
-        if m and m.group(1) in env:
-            words = [env[m.group(1)], *words[1:]]
+        words = [_expand(w, env) for w in words]    # H=/path/bin/ham; $H notes: the program a variable names
         prog, a = os.path.basename(words[0]), words[1:]
         if prog == "cd":
             cwd = _chdir(cwd, a[0], root) if a else root
