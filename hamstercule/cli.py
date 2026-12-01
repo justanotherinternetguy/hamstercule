@@ -612,9 +612,18 @@ def cmd_score(args):
     return 0 if res["ok"] else 1
 
 
+def _status_hub(ws):
+    """A read-only Hub for `ham status` on the hub: computes offer-based code status without logging node_stale."""
+    from . import hub as hubmod, selfupdate
+    h = hubmod.Hub(ws.root)
+    h._tell_stale = False
+    h.follow = selfupdate.Follow(h, out=lambda *_: None)
+    return h
+
+
 def cmd_status(args):
     """Where the run stands: from the workspace itself, or in a joined clone from what the hub last published."""
-    from . import httpd, hub as hubmod, node as nodemod
+    from . import httpd, node as nodemod
     try:
         n = nodemod.Node(nodemod.find_node(args.C))
     except HamError:
@@ -626,7 +635,7 @@ def cmd_status(args):
         ws = _ws(args)
     st, team = ws.state(), ws.team()
     if args.json:
-        print(json.dumps(httpd.status_json(hubmod.Hub(ws.root)) if team and not n else
+        print(json.dumps(httpd.status_json(_status_hub(ws)) if team and not n else
                          {**engine.view(ws, st), "champion": st.get("champion"), "budget": engine.budget(ws, st),
                           "stall": st["stall"], "failed": st["failed"]}))
         return
@@ -639,8 +648,9 @@ def cmd_status(args):
         except Exception:                   # noqa: BLE001  unreachable or an old hub: nothing extra
             codes = {}
     elif team:
-        codes = {k: {**r, "short": (r.get("commit") or "")[:10] or None}
-                 for k, r in ws.read_json(ws.p("local", "node_code.json"), {}).items() if isinstance(r, dict)}
+        h = _status_hub(ws)
+        seen, now = h.seen(), h.clock()
+        codes = {k: h.code_view(k, seen, now, tell=False) for k in team.get("members", {})}
     for name, m in (team or {}).get("members", {}).items():
         print(f"  member {name}: {', '.join(m['roles'])}"
               + (f", owner {m['owner']}" if m.get("owner", name) != name else "")
@@ -651,7 +661,8 @@ def _code_mark(c) -> str:
     """The end of a `member` line of `ham status`: the member's short commit and what is wrong with it, if known."""
     if not isinstance(c, dict):
         return ""
-    marks = [w for w, on in (("stale", c.get("stale")), ("draining", c.get("draining")),
+    stale = f"stale: {c['stale_why']}" if c.get("stale") and c.get("stale_why") else "stale"
+    marks = [w for w, on in ((stale, c.get("stale")), ("draining", c.get("draining")),
                              ("dirty", c.get("unmovable")), ("update failed", c.get("failed"))) if on]
     short = c.get("short") if isinstance(c.get("short"), str) else None
     return ((f", code {short}" if short else "") + "".join(f" ({w})" for w in marks)) if short or marks else ""

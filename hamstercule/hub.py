@@ -393,7 +393,7 @@ class Hub:
         self.heard, self.heard_guard = {}, threading.Lock()     # MCP members' places in the log (see mcp.news)
         self.prechecked, self._pre_guard = {}, threading.Lock()     # submissions inspected before the lock
         self._code, self._code_flushed, self._code_guard = None, {}, threading.Lock()   # what each node runs
-        self._stale_told, self._ahead = set(), {}       # node_stale events logged; (offer, commit) -> ahead of it
+        self._stale_told, self._tell_stale, self._ahead = set(), True, {}   # node_stale events logged; (offer, commit) -> ahead of it
         if self.ws.team() is None:
             raise HamError("this workspace has no team: run `ham hub init` first")
         private_dir(self.ws.p("local"))
@@ -1585,7 +1585,7 @@ class Hub:
                                                for d in dict.fromkeys(map(str, (selfupdate.HERE, self.root))))
         return self._ahead[(offer, commit)]
 
-    def node_stale(self, node, seen=None, now=None) -> tuple:
+    def node_stale(self, node, seen=None, now=None, tell=None) -> tuple:
         """(stale, why) for the code a node runs against the hub's offer (or `code_floor`, when one is set). The
         first time an online node is found stale with a commit, against an offer, it goes on the event log."""
         want = self.code_offer() or self.code_floor()
@@ -1601,18 +1601,19 @@ class Hub:
             why = f"uncommitted changes on {commit[:10]}"
         else:
             return False, ""
-        now = self.clock() if now is None else now
-        heard = (self.seen() if seen is None else seen).get(node)
-        told = (node, commit, want)
-        if isinstance(heard, (int, float)) and now - heard <= CODE_ONLINE and told not in self._stale_told:
-            self._stale_told.add(told)
-            self.ws.event("node_stale", node=node, commit=commit, offer=want, why=why)
+        if self._tell_stale if tell is None else tell:
+            now = self.clock() if now is None else now
+            heard = (self.seen() if seen is None else seen).get(node)
+            told = (node, commit, want)
+            if isinstance(heard, (int, float)) and now - heard <= CODE_ONLINE and told not in self._stale_told:
+                self._stale_told.add(told)
+                self.ws.event("node_stale", node=node, commit=commit, offer=want, why=why)
         return True, why
 
-    def code_view(self, node, seen=None, now=None) -> dict:
+    def code_view(self, node, seen=None, now=None, tell=None) -> dict:
         """A member's code for the status page and `ham status`."""
         r = self.node_codes().get(node) or {}
-        stale, why = self.node_stale(node, seen, now)
+        stale, why = self.node_stale(node, seen, now, tell=tell)
         return {"commit": r.get("commit"), "short": (r.get("commit") or "")[:10] or None,
                 "draining": bool(r.get("draining")), "unmovable": r.get("unmovable"), "failed": r.get("failed"),
                 "dirty": _is_dirty(r), "stale": stale, "stale_why": why}

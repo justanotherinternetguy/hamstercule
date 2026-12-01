@@ -794,6 +794,7 @@ class StaleNodeGating(unittest.TestCase):
     OFFER, OLD = "a" * 40, "b" * 40
     CLEAN = {"commit": "b" * 40, "failed": None, "unmovable": None}
     DIRTY = {"commit": "b" * 40, "failed": None, "unmovable": "hamstercule/hub.py has changes"}
+    DIRTY_AT = {"commit": "a" * 40, "failed": None, "unmovable": "/x has uncommitted changes (hamstercule/gitio.py)"}
     UP = {"commit": "a" * 40, "failed": None, "unmovable": None}
 
     def setUp(self):
@@ -935,6 +936,58 @@ class StaleNodeGating(unittest.TestCase):
         self.assertEqual(rc, 2)
         self.assertIn("no commit '0123456789abc'", out)
         self.assertEqual(self.t.ws.read_json(self.t.ws.p("local", "policy.json")), {"min_code_commit": full})
+
+    def test_h_hub_status_uses_code_view_shows_stale_why_and_never_logs_node_stale(self):
+        import contextlib
+        import io
+        import time
+        from hamstercule import cli, hub as hubmod
+        from hamstercule.ws import WS
+
+        # Align the test clock with wall time so fresh CLI Hub instances see active tokens and online members.
+        self.t.clock = int(time.time())
+        self.t.tokens["dave"] = self.t.hub.invite("dave", list(hubmod.WORK_ROLES.split(",")))
+        self.t.hub.handle([], now=self.t.clock)
+        frozen = self.t.ws.read_json(self.t.ws.p("frozen.json"), {})
+        hashes = {p: f.get("sha") for p, f in frozen.items() if not p.startswith(WS + "/")}
+        self.assertTrue(self.send("register", {"hashes": hashes, "agent": "claude"}, "dave")["qualified"])
+        self.t.add("carol")
+        self.send("ping", {"code": self.DIRTY_AT}, "carol")
+        self.assertEqual(self.require("hub")[0], 0)
+        seen = {**self.t.ws.read_json(self.t.ws.p("local", "seen.json"), {}),
+                "dave": self.t.clock, "carol": self.t.clock}
+        self.t.ws.write_json(self.t.ws.p("local", "seen.json"), seen)
+
+        stub = SimpleNamespace(offer=self.OFFER, status=lambda: {
+            "commit": self.OFFER, "dir": "/hub", "follows": True, "off": "", "ready": None, "failed": None})
+        before = len(self.t.events("node_stale"))
+
+        def run_status(*extra):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                rc = cli.main(["-C", str(self.t.ws.root), "status", *extra])
+            self.assertEqual(rc, 0)
+            return out.getvalue()
+
+        with patch.object(selfupdate, "Follow", return_value=stub):
+            text1 = run_status()
+            text2 = run_status()
+            raw_json = run_status("--json")
+
+        for text in (text1, text2):
+            lines = text.splitlines()
+            dave_line = next(line for line in lines if "member dave:" in line)
+            carol_line = next(line for line in lines if "member carol:" in line)
+            self.assertIn("(stale: no code commit reported (pre-update node))", dave_line)
+            self.assertIn(f"(stale: uncommitted changes on {self.OFFER[:10]})", carol_line)
+            self.assertIn("(dirty)", carol_line)
+
+        data = self.json.loads(raw_json)
+        self.assertEqual((data["members"]["dave"]["code"]["stale"], data["members"]["dave"]["code"]["stale_why"]),
+                         (True, "no code commit reported (pre-update node)"))
+        self.assertEqual((data["members"]["carol"]["code"]["stale"], data["members"]["carol"]["code"]["stale_why"]),
+                         (True, f"uncommitted changes on {self.OFFER[:10]}"))
+        self.assertEqual(len(self.t.events("node_stale")), before)
 
 
 # (section end)
