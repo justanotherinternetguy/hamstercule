@@ -1,0 +1,30 @@
+{
+ "id": "K017",
+ "kind": "lesson",
+ "title": "R&D loops: the loop state machine, its three task kinds and one test: failed its check `tests`",
+ "summary": "The check `tests` failed (exit 1) on the change merged onto the integration branch.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T034.do"
+ ],
+ "by": "hub",
+ "owner": "hub",
+ "t": 1796140428,
+ "status": "open",
+ "chars": 130,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "hub",
+  "owner": "hub",
+  "hub": true,
+  "task": "T034.do",
+  "commit": "dbd3a8d0a9f925732208074ff2f15615e7ecced9"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

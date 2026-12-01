@@ -509,20 +509,24 @@
    ]
   },
   "T034": {
-   "state": "checking",
-   "attempt": 1,
-   "why": [],
+   "state": "open",
+   "attempt": 2,
+   "why": [
+    "the check `tests` failed on your change merged onto the integration branch (exit 1): while this hub was pushing' not found in \"git push -q --atomic failed: e info)\\nerror: failed to push some refs to '/home/ham/.cache/hamstercule/executor/ham-job-J91da8de70733-o55trm21/home/tmpbwli1ixv/remote.git'\\nhint: Updates were rejected because a pushed branch tip is behind its remote\\nhint: counterpart. If you want to integrate the remote changes, use 'git pull'\\nhint: before pushing again.\\nhint: See the 'Note about fast-forwards' in 'git push --help' for details.\" ---------------------------------------------------------------------- Ran 1 test in 0.487s FAILED (failures=1) FAILED (1)"
+   ],
    "reviews": [],
    "approved": "06fe25380194a0b5",
    "auto": true,
-   "briefed": [
-    "K010",
-    "K013",
-    "K012"
-   ],
    "sub": "b5badf19419a2b4f31319d1dfca276b9e41f52eb",
    "base": "02d22631721a578c1d83bdf9afe266ac7dc1da5a",
-   "by": "codex-laptop-7104f128"
+   "by": "codex-laptop-7104f128",
+   "check": {
+    "ok": false,
+    "name": "tests",
+    "unchecked": null,
+    "exit": 1
+   },
+   "bounces": 1
   },
   "T035": {
    "state": "completed",
@@ -618,20 +622,22 @@
  "blocked": "",
  "tasks": {
   "T034.do": {
-   "state": "done",
-   "attempt": 1,
+   "state": "leased",
+   "attempt": 2,
    "try": 1,
-   "for": 1,
+   "for": 2,
    "item": "T034",
    "node": "codex-laptop-7104f128",
-   "lease": "4e0a7569",
-   "until": 0,
+   "lease": "859e9d5a",
+   "until": 1796151276,
    "expiries": 0,
-   "base": "02d22631721a578c1d83bdf9afe266ac7dc1da5a",
-   "sub": "b5badf19419a2b4f31319d1dfca276b9e41f52eb",
-   "opened": 1796140019,
-   "errors": [],
-   "last_node": null,
+   "base": "dbd3a8d0a9f925732208074ff2f15615e7ecced9",
+   "sub": null,
+   "opened": 1796140475,
+   "errors": [
+    "the check `tests` failed on your change merged onto the integration branch (exit 1): while this hub was pushing' not found in \"git push -q --atomic failed: e info)\\nerror: failed to push some refs to '/home/ham/.cache/hamstercule/executor/ham-job-J91da8de70733-o55trm21/home/tmpbwli1ixv/remote.git'\\nhint: Updates were rejected because a pushed branch tip is behind its remote\\nhint: counterpart. If you want to integrate the remote changes, use 'git pull'\\nhint: before pushing again.\\nhint: See the 'Note about fast-forwards' in 'git push --help' for details.\" ---------------------------------------------------------------------- Ran 1 test in 0.487s FAILED (failures=1) FAILED (1)"
+   ],
+   "last_node": "codex-laptop-7104f128",
    "role": "worker",
    "cap": "build",
    "judges": [],
@@ -646,11 +652,10 @@
    "minutes": 90,
    "lessons": [
     "K010",
-    "K013",
-    "K012"
+    "K017",
+    "K013"
    ],
-   "self_check": false,
-   "expired_in_a_row": 0
+   "self_check": false
   },
   "T042.do": {
    "state": "leased",
