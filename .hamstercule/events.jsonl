@@ -130,3 +130,4 @@
 {"t": 1796128433, "event": "submitted", "task": "T009.do", "node": "agy-laptop-d7271a4f", "sha": "bf8388e5fae73401506688db761387ef7b60edf0"}
 {"t": 1796128433, "event": "task_completed", "task": "T009", "by": "agy-laptop-d7271a4f", "commit": "ede7ce99a64c2b6f4d57771d977d03f05d0db68c"}
 {"t": 1796128433, "event": "task_nearby", "task": "T004", "landed": "T009", "commit": "ede7ce99a64c2b6f4d57771d977d03f05d0db68c", "files": ["hamstercule/cli.py"]}
+{"t": 1796128440, "event": "progress", "node": "codex-laptop-7104f128", "owner": "justanotherinternetguy@github", "task": "T004.do", "role": "worker", "title": "Executors run several light jobs at once", "text": "Five compute-cluster tests passed on pve2-cpu, including two overlapping light jobs and occupied/total slot status; newer cluster metadata publication is preserved.", "milestone": true}
