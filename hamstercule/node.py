@@ -809,8 +809,11 @@ class Node:
                                   **({"stuck": True} if stuck else {}), **({"refused": True} if refused else {})})
         self.drop(tid)
 
-    def drop(self, tid):
+    def drop(self, tid, why=None):
         with self.edit() as cfg:
+            if why and tid in cfg["leases"]:
+                write_plain(self.var / f"handback.{tid}", json.dumps({
+                    "lease": cfg["leases"][tid]["lease"], "why": why}))
             cfg["leases"].pop(tid, None)
         self.unlink(tid)
 
@@ -820,6 +823,11 @@ class Node:
         with self.mu:                       # a thread of `serve` still at work in its worktree (its agent ending,
             th = getattr(self, "working", {}).get(tid)      # a submit under way) takes it away once done
             later = th is not None and th is not threading.current_thread() and th.is_alive()
+            # An agent's `ham work ask/flag` is another process, with no entries in self.working.
+            # Its session stays running until headless() returns to the thread that owns the checkout.
+            if not later and (self.host / "sessions.json").exists():
+                rec = self.sessions().get(tid, {})
+                later = isinstance(rec, dict) and rec.get("state") == "running"
             if later:
                 self.orphans.add(tid)
         if not later:
@@ -836,6 +844,7 @@ class Node:
             self.orphans.discard(tid)
         if gone:
             self.discard(self.dir / "wt" / tid)
+            clear(self.var / f"handback.{tid}")
 
     def serve(self, parallel=2, agent=None, out=print, stop=None, idle=None, pool=None) -> int:
         """A standing agent: take work the moment it opens, run each task as its own agent, hand it in, keep
@@ -851,13 +860,27 @@ class Node:
                 res, denied = {}, []
                 for attempt in (1, 2):
                     ran = (agent or self.headless)(t)
+                    handback = {}
+                    if hasattr(self, "dir"):
+                        with self.mu, self.locked():
+                            self.load()             # the agent's separate `ham` process may have dropped it
+                            try:
+                                handback = json.loads(read_plain(self.var / f"handback.{t['id']}") or "{}")
+                            except ValueError:
+                                pass
+                    held = self.cfg["leases"].get(t["id"])
+                    if held is None or "lease" in t and held.get("lease") != t["lease"]:
+                        self.orphans.add(t["id"])
+                        why = handback.get("why") if isinstance(handback, dict) and \
+                            handback.get("lease") == t.get("lease") else None
+                        if why in ("asked a question", "flagged its check"):
+                            out(f"{t['id']} handed back: its agent {why}")
+                        else:
+                            out(f"{t['id']} is no longer this node's: its agent was stopped")
+                        return
                     if getattr(self, "closing", False):     # ended because this node is stopping: what it did
                         out(f"{t['id']} handed back: this node is stopping")    # is unfinished; the task is free
                         self.release(t["id"])
-                        return
-                    held = self.cfg["leases"].get(t["id"])
-                    if held is None or "lease" in t and held.get("lease") != t["lease"]:   # the hub gave up on it
-                        out(f"{t['id']} is no longer this node's: its agent was stopped")   # while the agent worked
                         return
                     loop = getattr(ran, "loop", None)
                     if loop:            # going round in a circle: run again, it would most likely do the same
@@ -1383,7 +1406,7 @@ class Node:
             raise HamError(f"this node holds no lease on {tid}")
         reply = self.send("ask", {"task": tid, "lease": lease["lease"], "question": question})
         if reply.get("ok"):
-            self.drop(tid)
+            self.drop(tid, why="asked a question")
         return reply
 
     def flag(self, tid, reason) -> dict:
@@ -1393,7 +1416,7 @@ class Node:
             raise HamError(f"this node holds no lease on {tid}")
         reply = self.send("flag", {"task": tid, "lease": lease["lease"], "reason": reason})
         if reply.get("ok"):
-            self.drop(tid)
+            self.drop(tid, why="flagged its check")
         return reply
 
     def post(self, title, body="", kind="do", check=None, deps=(), scope=(), difficulty=None, behaviours=(),

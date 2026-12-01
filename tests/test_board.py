@@ -1215,6 +1215,49 @@ class StandingAgent(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
 
+    def test_an_agents_question_or_flag_hands_back_without_removing_its_running_worktree(self):
+        from hamstercule import drive
+        for action, reason in (("ask", "asked a question"), ("flag", "flagged its check")):
+            with self.subTest(action=action):
+                root = Path(self.tmp.name) / action
+                root.mkdir()
+                t = BoardTeam(root)
+                self.addCleanup(t.close)
+                tid = t.post("explain add", kind="research") + ".do"
+                t.hub.handle([])
+                n, said, stop = t.nodes["alice"], [], threading.Event()
+                alive, finish = root / "alive", root / "finish"
+                script = root / "agent.py"
+                script.write_text(
+                    "import os, subprocess, time\nfrom pathlib import Path\n"
+                    f"subprocess.run([{str(HERE.parent / 'bin/ham')!r}, 'work', {action!r}, "
+                    f"{tid!r}, 'Please clarify this task'], check=True)\n"
+                    "assert Path.cwd().is_dir()\n"
+                    f"Path({str(alive)!r}).write_text('still here')\n"
+                    f"while not Path({str(finish)!r}).exists(): time.sleep(0.05)\n")
+                n.harness = drive.harness(cmd=f"{sys.executable} {script} {{prompt}}")
+                wait = n.idle
+                n.idle = lambda s: wait(min(s, 1))
+                sent, send = [], n.send
+                n.send = lambda kind, *a, **kw: (sent.append(kind), send(kind, *a, **kw))[1]
+                th = threading.Thread(target=n.serve, kwargs=dict(parallel=1, out=said.append, stop=stop))
+                th.start()
+                try:
+                    until(alive.exists)
+                    self.assertTrue((n.dir / "wt" / tid).is_dir())
+                    finish.touch()
+                    until(lambda: any("handed back:" in line for line in said))
+                    until(lambda: not (n.dir / "wt" / tid).exists())
+                    self.assertEqual([line for line in said if "handed back:" in line],
+                                     [f"{tid} handed back: its agent {reason}"])
+                    self.assertFalse(any("failed" in line for line in said), said)
+                    self.assertNotIn("submit", sent)
+                    self.assertNotIn("release", sent)
+                finally:
+                    finish.touch()
+                    stop.set()
+                    th.join(40)
+
     def serve(self, t, parallel, agent, release):
         alice, stop = t.nodes["alice"], threading.Event()
         wait = alice.idle
