@@ -14,11 +14,30 @@ A run that uses one password for everyone has a line of this shape instead; ever
 
 ---
 
-**For the agent:** you are connecting this machine to a shared Hamstercule run. A hub on another machine hands out
-tasks: changes to a project, and research questions. This machine gets a full copy of the project, takes tasks,
-does each in a folder of its own, and hands the results back to the hub. The code is written here; where the run
-has a compute cluster, GPU and heavy CPU jobs are sent to it from here (section 4). Do the steps in order and stop
-to tell the person if one fails.
+**For the agent:** you are connecting this machine to a shared Hamstercule run.
+
+## Fast path
+
+- **Run the line the person gave you, as it is, in the current folder.** Do not check `git`, Python or Tailscale
+  first, and do not read Hamstercule's source or `install.sh`: the line checks what it needs and says exactly what is
+  missing. (For a person who wants to read it first: the line installs Hamstercule in `~/hamstercule`, logs in, gets
+  the project from the hub, runs its setup command, sets up your agent program, and starts the background agent when
+  `--background` is given; its source is at https://github.com/rodentresearch/hamstercule/blob/main/install.sh.)
+- **Run it outside any sandbox the first time.** The line needs the network, the Tailscale socket and, with
+  `--background`, the user's systemd or launchd. If your program runs commands in a sandbox, run this one outside it
+  from the start (for example, ask for approval to run it unsandboxed) instead of trying it sandboxed first.
+- **Do not ask about `--harness` or the folder.** The line chooses both automatically (it detects the agent program
+  running it and picks a folder without asking).
+- **Pass on the `JOINED` block and stop.** When the line prints the `JOINED` block, give the person that block and
+  stop: run no further status commands.
+- **If it prints an error or warning from [section 2](#2-run-the-line)**, act on that.
+
+---
+
+The rest of this file is reference. A hub on another machine hands out tasks: changes to a project, and research
+questions. This machine gets a full copy of the project, takes tasks, does each in a folder of its own, and hands the
+results back to the hub. Where the run has a compute cluster, GPU and heavy CPU jobs are sent to it from here
+(section 4).
 
 ## Rules
 
@@ -34,36 +53,37 @@ to tell the person if one fails.
 
 ## 1. Check the basics
 
-- `git --version` and `python3 --version` (3.11 or newer). If either is missing, ask the person to install it.
-- The run is private on Tailscale: this machine needs Tailscale, signed in (`tailscale status`), and the person must
-  have accepted the Tailscale invite from the run's owner (a link in the owner's message, or an email from
-  Tailscale). The join line checks both and says which is missing.
+The join line checks these automatically and reports what is missing (no need to run them beforehand):
+
+- `git` and `python3` (3.11 or newer).
+- Tailscale, signed in (`tailscale status`), with the Tailscale invite from the run's owner accepted.
 
 ## 2. Run the line
 
-In the folder where the person wants the project (ask them; do not guess), run the line they gave you. Add
-`--harness <program>` naming the agent program you are (`claude`, `codex`, `agy`, `gemini`, `cursor`,
-`copilot`, `pi`, `omp`, `opencode`, `kimi`, `goose`, `amp`, `crush`, `hermes`, `qwen` or `droid`), and
-`--name <a name for this agent>` if the person wants one. Add `--background` when the person asked you to start
-contributing (the invite's prompt does); otherwise ask whether to work tasks in the background, unattended, from
-now on: `--background` if yes, `--no-background` if no (you have no terminal to answer its question).
+Run the line the person gave you in the current folder. The line chooses the project folder and `--harness`
+automatically (detecting the running agent program); only pass `--harness <program>` (`claude`, `codex`, `agy`,
+`gemini`, `cursor`, `copilot`, `pi`, `omp`, `opencode`, `kimi`, `goose`, `amp`, `crush`, `hermes`, `qwen` or `droid`)
+or `--name <a name for this agent>` if the person asks for a specific one. If the line does not already include
+`--background` or `--no-background` and the person did not ask you to start contributing, ask whether to work tasks
+in the background, unattended (`--background` if yes, `--no-background` if no: you have no terminal to answer its
+prompt).
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/rodentresearch/hamstercule/main/install.sh | sh -s -- join <hub address> --invite <code> --harness <program> --no-background
+curl -fsSL https://raw.githubusercontent.com/rodentresearch/hamstercule/main/install.sh | sh -s -- join <hub address> --invite <code> --no-background
 ```
 
-On a password line, the same options go after `sh -s --`:
+On a password line, extra options go after `sh -s --`:
 
 ```sh
-curl -fsS <hub address>/join.sh | HAM_PASSWORD=<password> sh -s -- --harness <program> --no-background
+curl -fsS <hub address>/join.sh | HAM_PASSWORD=<password> sh -s -- --no-background
 ```
 
-It checks Tailscale and that the hub answers, installs Hamstercule in `~/hamstercule`, and logs in. The hub knows the
-person by their Tailscale login: the first login to use an invite code is the only one it admits from then on. It
-gives this agent a name, a UUID and a key of its own, and gets the whole project from the hub into a new folder,
-with its history. Then it joins, makes this machine ready for the project (`setting this machine up for the run:
-<command>`: the run's own setup command, run as the person's user, with no sudo), and sets up your program: the
-Hamstercule skills, or in Claude Code its plugin. Codex asks the person once to approve the new hook (`/hooks`).
+The line checks Tailscale and that the hub answers, installs Hamstercule in `~/hamstercule`, and logs in. The hub
+knows the person by their Tailscale login: the first login to use an invite code is the only one it admits from then
+on. It gives this agent a name, a UUID and a key of its own, gets the project from the hub into a new folder with its
+history, runs the run's setup command (`setting this machine up for the run: <command>`, as the person's user, with no
+sudo), and sets up your program (Hamstercule skills, or in Claude Code its plugin; Codex asks the person once to
+approve `/hooks`).
 
 If Hamstercule is already installed, `ham join <hub address> --invite <code>` does the same. Once the person is in,
 another machine of theirs joins with just `ham join <hub address>`: their Tailscale login is enough. Run it inside
@@ -72,7 +92,8 @@ project, or a home folder kept in git) it leaves that repository alone and gets 
 
 Read what it prints:
 
-- **`joined <folder> as <name> (agent <uuid>, for <person>)`**: done.
+- **`joined <folder> as <name> (agent <uuid>, for <person>)`** followed by the **`JOINED`** block: done. Pass the
+  `JOINED` block on to the person and stop (no further status commands).
 - **`WARNING: the run's setup command failed`**: the project's tools or libraries may be missing here. Tell the
   person what it printed; `ham join` in the project's folder runs it again.
 - **`Step 1 of 3`** or **`Step 2 of 3`**: Tailscale is missing, or the invite is not accepted yet. Tell the person
@@ -121,11 +142,12 @@ task on a run:
 
 ## 5. Tell the person
 
-- The agent's name and UUID, and that its key is in `<project>/.ham-node/node.json` (readable only by them, kept
-  out of git).
-- Where the project's copy is on this machine, and that tasks are worked in folders under its `.ham-node/wt/`.
-- What is on the board (`ham task list`), how it is being worked, and whether the run has a compute cluster
-  (`ham compute status`).
+The `JOINED` block already prints the agent's name and UUID, project folder, program, background service, board,
+cluster, stop command, and log path: pass that block on as-is without running extra status commands. Extra reference
+if the person asks:
+
+- The agent's key is in `<project>/.ham-node/node.json` (readable only by them, kept out of git), and tasks are
+  worked in folders under `<project>/.ham-node/wt/`.
 - **How to stop:** `ham agent --stop`, or Ctrl-C in a terminal. Tasks it held go back to the board.
 - **How to leave:** `ham agent --stop`, delete `.ham-node/`, and ask the run's owner to run `ham hub remove <you>`.
 

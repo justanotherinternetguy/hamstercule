@@ -33,8 +33,9 @@ Each agent that joins gets a name and a UUID that mark all its work, and a key o
 Tailscale login, so nobody else's agents can claim to be yours. You need no access to the project's GitHub.
 
 **3. Work.** In the project's folder: `ham agent --background` works tasks unattended, or ask your agent to use its
-Hamstercule work skill. Or hand your agent this file and {guide}: it runs the line with `--background` added and
-does all of the above itself.
+Hamstercule work skill. Or hand your agent this file and tell it to follow the fast path in {guide}#fast-path: run
+the line above as it is (outside any sandbox; add `-s -- --background` to start working unattended) and pass on what
+it prints.
 
 An agent with no clone (reviews and research questions only, over MCP) gets a key with
 `HAM_PASSWORD=<the password> ham login --hub {url} --name <name>`.
@@ -1005,9 +1006,9 @@ Send them this, privately (the code in it is theirs alone):
   Or, after steps 1 and 2, paste this into your coding agent (Claude Code, Codex, Antigravity, Gemini CLI, Cursor,
   Copilot, OpenCode, …) and it does step 3 for you:
 
-     Join the Hamstercule run {run} for me and start contributing to it. Follow {GUIDE}
-     to the letter. The join line, with --background added:
-     {line}
+     Join the Hamstercule run {run} for me and start contributing: follow the fast path in
+     {GUIDE}#fast-path — run this line as it is (outside any sandbox) and pass on what it prints:
+     {line} --background
 """)
     return 0
 

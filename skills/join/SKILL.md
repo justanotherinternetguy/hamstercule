@@ -6,6 +6,18 @@ argument-hint: "<the ham join line you were sent>"
 
 # Hamstercule: join a shared run
 
+## Fast path
+
+Run the join line the user gave you, as it is, in the current folder — do not check `git`, Python or Tailscale first,
+and do not read Hamstercule's source or `install.sh` (the line checks what it needs and says exactly what is missing).
+The line needs the network, the Tailscale socket and, with `--background`, the user's systemd or launchd: if your
+program sandboxes commands, run it outside the sandbox the first time. `--harness` and the folder are chosen by the
+line automatically (it detects the program running it and never asks); do not ask the user about either. When it
+prints the `JOINED` block, pass that block on to the user and stop with no further status commands; if it prints an
+error or warning, act on what it says (section 2 below).
+
+---
+
 A shared run has one hub (someone's always-on machine) and several nodes. This machine is about to become a node:
 it takes tasks from the hub, does them in local git worktrees, and sends the results back as git commits. Joining
 checks that this clone scores things exactly as the hub does, then registers it.
@@ -21,25 +33,25 @@ What the user asked for: the request that brought you to this skill (in Claude C
   machine on Tailscale, signed in, and the Tailscale invite from the run's owner accepted; the line checks both and
   says which is missing. Someone already in the run joins another machine with `ham join <address>` and no code.
   Some runs use a shared password instead: put it in `HAM_PASSWORD` (`--password` also works, but leaves it in the shell history).
-- Most hubs serve the project's code themselves: `ham join` then gets it into a new folder, and nothing on GitHub
-  is needed. Ask the user where the folder should go; do not guess. If the user already has a copy of the
-  project, run `ham join` inside it instead. A hub that does not serve its code says so, and then the user needs
-  a clone with push access to the project's remote.
+- Most hubs serve the project's code themselves: `ham join` gets it into a new folder automatically (or reuses the
+  current folder if it is already a copy of the project), and nothing on GitHub is needed. A hub that does not serve
+  its code says so, and then the user needs a clone with push access to the project's remote.
 - The project's data and builds must be in place, the same as on the hub. Follow the project's own setup notes.
   If they are missing, the next step tells you which files differ.
 
 ## 2. Join
 
-In the folder the user chose (or inside their copy of the project), run the line they were sent, or with ham
-installed:
+Run the line the user was sent as it is in the current folder, or with `ham` installed:
 
-    ham join <hub address> --invite <code> --harness <program> [--name <a name for this agent>] [--no-background]
+    ham join <hub address> --invite <code> [--name <a name for this agent>] [--background | --no-background]
 
-`--harness` is the agent program that will do the tasks (default: the first one installed). Behind `tailscale
-serve` the hub knows the user by their Tailscale login, and that is the owner of every agent they join; `--owner`
-only matters for a hub reached another way, where every agent of one person must give the same owner. `ham join`
-also installs this program's Hamstercule skills (in Claude Code, its plugin). Then it asks whether to work tasks in
-the background; you cannot answer it, so ask the user and pass `--background` or `--no-background`.
+`--harness` and the folder are chosen automatically (the line detects the agent program running it); pass `--harness`
+only if the user explicitly asked for a different program. Behind `tailscale serve` the hub knows the user by their
+Tailscale login, and that is the owner of every agent they join; `--owner` only matters for a hub reached another way,
+where every agent of one person must give the same owner. `ham join` also installs this program's Hamstercule skills
+(in Claude Code, its plugin). If the line does not already include `--background` or `--no-background` and the user
+did not ask to start contributing unattended, ask whether to work tasks in the background and pass `--background` or
+`--no-background`.
 
 The invite code is the user's own secret. Pass it to `ham join` and nowhere else: do not copy it into a file, a
 commit or a message. The first Tailscale login to use it is the only one the run admits afterwards. Logging in gives this agent its own name, UUID and key; `ham` keeps them in
@@ -48,7 +60,8 @@ them (`--new` logs in as a new agent).
 
 Read the result:
 
-- `joined <folder> as <name> (agent <uuid>, for <owner>) with <program>; roles: …` — done.
+- `joined <folder> as <name> (agent <uuid>, for <owner>) with <program>; roles: …` followed by the `JOINED` block —
+  done: pass the `JOINED` block on to the user and stop (no further status commands).
 - `NOT QUALIFIED` with a list of files — those protected files (the evaluator, its data) differ from the hub's
   or are missing here. Bring them in line with the hub (fetch the data again, check out the right commit), then
   run the same join line again. Never edit an evaluator or its data to make the hashes match some other way.
@@ -68,7 +81,9 @@ Gemini CLI hand a working agent the notes left on its task, as Claude Code's plu
 
 ## 4. Hand over
 
-Tell the user: the name and roles this node has, the hub it joined (`ham status`), and what comes next:
+Pass on the `JOINED` block the join line printed (it already includes the agent name, folder, program, background
+service, board, cluster, stop command, and logs — do not run `ham status` just to summarize). If the user asks what
+comes next:
 
 - the `hamstercule:work` skill to start taking tasks from a session, or `ham agent` to work the run
   unattended, each task as its own headless agent of the program this clone joined with (`ham join --help` lists
