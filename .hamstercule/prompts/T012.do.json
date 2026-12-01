@@ -1,0 +1,15 @@
+{
+ "id": "T012.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T012/report.md"
+ },
+ "ctx": {
+  "item": "T012",
+  "part": "do",
+  "kind": "do",
+  "title": "ham compute run works outside a task, through the same queue",
+  "difficulty": "medium"
+ }
+}

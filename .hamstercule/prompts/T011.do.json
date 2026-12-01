@@ -1,0 +1,15 @@
+{
+ "id": "T011.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T011/report.md"
+ },
+ "ctx": {
+  "item": "T011",
+  "part": "do",
+  "kind": "do",
+  "title": "On a run with a cluster, the hub runs its checks, setup and evaluations there too",
+  "difficulty": "medium"
+ }
+}

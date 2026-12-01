@@ -1,0 +1,15 @@
+{
+ "id": "T010.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T010/report.md"
+ },
+ "ctx": {
+  "item": "T010",
+  "part": "do",
+  "kind": "do",
+  "title": "On a run with a cluster, an agent runs nothing on its own machine",
+  "difficulty": "easy"
+ }
+}

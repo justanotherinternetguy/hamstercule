@@ -1,0 +1,16 @@
+{
+ "id": "T010",
+ "title": "On a run with a cluster, an agent runs nothing on its own machine",
+ "body": "The run's owner requires this: on a run with a compute cluster, ANY AND ALL runs happen on the cluster (pve1/pve2), through the guests' task-spooler queues, and software is compiled and built ONLY on the compute servers, never on a member's or the hub's machine.\n\nrender.compute_text (619f9b8) still lets 'really minor runs' stay on the member's machine (a quick test, a lint,\na syntax check). Remove that exception. An agent's own machine is for reading and editing: running any project\ncode at all (tests, linters, type checkers, compilers, builds, installs, scripts, the program itself) goes\nthrough ham compute run. Reading commands (git, ls, grep, cat) are not runs. Say the same in ONBOARDING.md and\nwherever board_do.md or prover.md tells an agent to run something. Without a cluster, nothing changes.\n\nDone when a do-task prompt on a run with cluster.json says no run happens locally, and test_compute_cluster's\nprompt assertion checks it.",
+ "kind": "do",
+ "check": null,
+ "deps": [],
+ "posted_by": "human",
+ "posted": 1796128501,
+ "scope": [
+  "hamstercule/render.py",
+  "hamstercule/prompts",
+  "ONBOARDING.md"
+ ],
+ "difficulty": "easy"
+}

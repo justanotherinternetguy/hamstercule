@@ -1,0 +1,15 @@
+{
+ "id": "T013.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T013/report.md"
+ },
+ "ctx": {
+  "item": "T013",
+  "part": "do",
+  "kind": "do",
+  "title": "Jobs run in the project's container, built on the cluster, for reproducible runs",
+  "difficulty": "hard"
+ }
+}

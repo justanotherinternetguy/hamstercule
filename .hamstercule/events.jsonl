@@ -137,3 +137,13 @@
 {"t": 1796128472, "event": "task_completed", "task": "T004", "by": "codex-laptop-7104f128", "commit": "cba13480c25a3625f3053ba743813f539c6e37b2"}
 {"t": 1796128472, "event": "task_nearby", "task": "T007", "landed": "T004", "commit": "cba13480c25a3625f3053ba743813f539c6e37b2", "files": ["tests/test_compute_cluster.py"]}
 {"t": 1796128492, "event": "agent_activity", "task": "T007.do", "node": "agy-laptop-d7271a4f", "calls": 12, "recent": ["read_file", "read_file", "run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T007.do && grep -rn \"clus…", "read_file", "read_file", "run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T007.do && grep -rn \"prom…"]}
+{"t": 1796128501, "event": "task_posted", "task": "T010", "by": "human", "approved": true}
+{"t": 1796128501, "event": "task_posted", "task": "T011", "by": "human", "approved": true}
+{"t": 1796128501, "event": "task_posted", "task": "T012", "by": "human", "approved": true}
+{"t": 1796128501, "event": "task_posted", "task": "T013", "by": "human", "approved": true}
+{"t": 1796128502, "event": "task_open", "task": "T010.do", "cap": "build"}
+{"t": 1796128502, "event": "task_open", "task": "T011.do", "cap": "build"}
+{"t": 1796128502, "event": "task_open", "task": "T012.do", "cap": "build"}
+{"t": 1796128502, "event": "task_open", "task": "T013.do", "cap": "build"}
+{"t": 1796128502, "event": "leased", "task": "T010.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796128502, "event": "leased", "task": "T011.do", "node": "codex-laptop-7104f128"}
