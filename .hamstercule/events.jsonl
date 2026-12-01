@@ -212,3 +212,4 @@
 {"t": 1796128869, "event": "agent_activity", "task": "T007.do", "node": "agy-laptop-d7271a4f", "calls": 9, "recent": ["edit_file", "edit_file", "edit_file", "edit_file", "edit_file", "run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T007.do && before=$(find …"]}
 {"t": 1796128869, "event": "agent_activity", "task": "T015.do", "node": "agy-laptop-d7271a4f", "calls": 3, "recent": ["run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T015.do && grep -rn \"text…", "read_file", "read_file"]}
 {"t": 1796128871, "event": "compute_job", "job": "J75f00fee9dc1", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T013.do"}
+{"t": 1796128882, "event": "compute_done", "job": "J75f00fee9dc1", "executor": "pve1-cpu", "exit": 2}
