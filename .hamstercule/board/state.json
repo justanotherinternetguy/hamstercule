@@ -267,16 +267,16 @@
    "self_check": false
   },
   "T014.do": {
-   "state": "open",
+   "state": "leased",
    "attempt": 1,
    "try": 1,
    "for": 1,
    "item": "T014",
-   "node": null,
-   "lease": null,
-   "until": 0,
+   "node": "claude-laptop-3dcff640",
+   "lease": "c0ff65ec",
+   "until": 1796132176,
    "expiries": 0,
-   "base": null,
+   "base": "e37dc677a564b22a2e4e4460cdf732a8cc1c3e94",
    "sub": null,
    "opened": 1796128559,
    "errors": [],
@@ -289,7 +289,8 @@
    ],
    "prefixes": [],
    "code": false,
-   "minutes": 30
+   "minutes": 30,
+   "self_check": false
   }
  },
  "intaken": 1796127687
