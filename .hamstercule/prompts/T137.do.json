@@ -1,0 +1,20 @@
+{
+ "id": "T137.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T137/report.md"
+ },
+ "ctx": {
+  "item": "T137",
+  "part": "do",
+  "kind": "do",
+  "title": "SRM opened and not-settled counts leave out canceled and superseded items",
+  "difficulty": "easy",
+  "loop": {
+   "n": 4,
+   "track": "ab-final",
+   "stage": "build"
+  }
+ }
+}

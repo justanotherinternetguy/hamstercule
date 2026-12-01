@@ -1,0 +1,31 @@
+{
+ "id": "K151",
+ "kind": "lesson",
+ "title": "metrics.units() is shared by the A/B and the live-vs-baseline comparison",
+ "summary": "Gate a new A/B-only exclusion in metrics.units() on need_arms, so before_after's need_arms=False live sample does not change.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T136.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796167239,
+ "status": "open",
+ "chars": 138,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T136.do",
+  "commit": "53779a28363b79c9d10f4e3a26b9e7f0f3dce9a6"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}
