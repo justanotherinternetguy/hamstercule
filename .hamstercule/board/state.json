@@ -1130,16 +1130,16 @@
    "self_check": false
   },
   "T065.do": {
-   "state": "open",
+   "state": "leased",
    "attempt": 1,
    "try": 1,
    "for": 1,
    "item": "T065",
-   "node": null,
-   "lease": null,
-   "until": 0,
+   "node": "claude-laptop-3dcff640",
+   "lease": "5edee1aa",
+   "until": 1796151808,
    "expiries": 0,
-   "base": null,
+   "base": "49a0e4e4cd4a16cfeb5d8774a236d3f5c018f466",
    "sub": null,
    "opened": 1796146393,
    "errors": [],
@@ -1160,7 +1160,8 @@
     "K010",
     "K039",
     "K018"
-   ]
+   ],
+   "self_check": false
   }
  },
  "intaken": 1796127687,

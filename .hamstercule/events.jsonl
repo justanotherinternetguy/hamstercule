@@ -1207,3 +1207,5 @@
 {"t": 1796146393, "event": "leased", "task": "T063.do", "node": "claude-laptop-3dcff640"}
 {"t": 1796146400, "event": "compute_job", "job": "J254e1f1032c1", "by": "agy-laptop-d7271a4f", "gpu": false, "heavy": false, "task": "T058.do"}
 {"t": 1796146400, "event": "compute_done", "job": "J54d19bd1409f", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796146408, "event": "compute_job", "job": "J3a3f4e02e2df", "by": "Pommedeterre08314-dc730941", "gpu": false, "heavy": false, "task": "T060.do"}
+{"t": 1796146408, "event": "leased", "task": "T065.do", "node": "claude-laptop-3dcff640"}
