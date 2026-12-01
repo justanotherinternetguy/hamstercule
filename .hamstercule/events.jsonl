@@ -2447,3 +2447,4 @@
 {"t": 1796161583, "event": "task_completed", "task": "T103", "by": "CrippledJevil-59c78958", "commit": "733548419be7875748d6e1940eb62727d34ba7a7"}
 {"t": 1796161583, "event": "seed_scored", "task": "T103", "files": ["ONBOARDING.md", "hamstercule/cli.py", "install.sh", "hamstercule/service.py", "hamstercule/httpd.py"], "changed": ["ONBOARDING.md", "hamstercule/cli.py", "skills/join/SKILL.md"], "recall5": 0.667, "hit": true, "off": true}
 {"t": 1796161583, "event": "leased", "task": "T108.do", "node": "agy-laptop-d7271a4f"}
+{"t": 1796161604, "event": "node_stale", "node": "CrippledJevil-fe6bf337", "commit": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064", "offer": "733548419be7875748d6e1940eb62727d34ba7a7", "why": "running 53bc0b3c6c, hub runs 733548419b"}
