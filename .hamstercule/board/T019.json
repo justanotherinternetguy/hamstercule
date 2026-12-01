@@ -1,0 +1,11 @@
+{
+ "id": "T019",
+ "title": "test_two_light_jobs_overlap_and_status_shows_slots passes again",
+ "body": "The `tests` check fails on ham/main (e917534) with exactly one test: `test_compute_cluster.Cluster.test_two_light_jobs_overlap_and_status_shows_slots`, `KeyError: 'state'` at `hamstercule/cli.py:129`. Every other test (424) passes, on pve1-cpu and on pve2-cpu.\n\nCause: T004 wrote this test with `hamstercule.node.Node` patched so that every `http()` call returns the cluster status (tests/test_compute_cluster.py, around line 207). T012 landed after it and made `ham compute status` also `GET /v1/compute/jobs/<id>` for each job (cli.py:126-130). Under that mock, the job lookup gets the status dict back, which has no `state`.\n\nFix the mock: answer `/v1/compute/jobs/<id>` with that job (the test has the broker at hand), and the status for `/v1/compute/status`. Leave cli.py alone unless you find it is wrong against a real hub too; if so, say why in the report.\n\nRun nothing on your own machine: `ham compute run --heavy -- python3 tests/run.py test_compute_cluster` runs that file on the cluster. The hub runs the whole check when you hand in. Done when the `tests` check passes.\n",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "human",
+ "posted": 1796129632,
+ "difficulty": "easy"
+}

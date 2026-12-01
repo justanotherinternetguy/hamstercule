@@ -230,6 +230,27 @@
    "why": [],
    "reviews": [],
    "approved": "b0f8e666a1837f11"
+  },
+  "T019": {
+   "state": "open",
+   "attempt": 0,
+   "why": [],
+   "reviews": [],
+   "approved": "dacb89f966c14a21"
+  },
+  "T020": {
+   "state": "open",
+   "attempt": 0,
+   "why": [],
+   "reviews": [],
+   "approved": "294940b4f000dc47"
+  },
+  "T021": {
+   "state": "open",
+   "attempt": 0,
+   "why": [],
+   "reviews": [],
+   "approved": "43296992db3b43b9"
   }
  },
  "blocked": "protected files changed since `ham freeze`: .hamstercule/config.toml (changed). Restore them, or `ham freeze` if the change is yours.",
