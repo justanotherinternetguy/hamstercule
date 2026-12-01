@@ -1,0 +1,8 @@
+Command:
+/home/thinkies/NewGit/hamstercule-agents/codex/bin/ham compute run -- python3 tests/run.py test_board_more.Behaviours.test_two_tracks_repeat_with_feedback_then_stop
+
+J18f2e968dac8: queued, next to start
+J18f2e968dac8: placed on pve2-cpu
+.
+1 tests in 5s on 8 workers; slowest: test_two_tracks_repeat_with_feedback_then_stop 5s
+OK
