@@ -2919,3 +2919,8 @@
 {"t": 1796167844, "event": "agent_measure", "task": "T137.do", "node": "claude-laptop-3dcff640", "v": 2, "run": "f4ae9db6d69d", "seq": 2, "program": "claude", "elapsed_ms": 81432, "ended": true, "status": "success", "calls": 7, "child": 0, "failed": 0, "kinds": {"read": 1, "search": 1, "edit": 1, "run": 1, "other": 0, "unknown": 0, "mixed": 3}, "contains": {"read": 3, "search": 2, "edit": 4, "run": 1}, "first_edit_attempt_ms": 9545, "first_edit_ms": 10045, "before_edit": {"calls": 2, "read": 1, "search": 1, "run": 0}}
 {"t": 1796167844, "event": "submitted", "task": "T137.do", "node": "claude-laptop-3dcff640", "sha": "2d3f0d7d2a54eb1b148a20cc32c7a405e11f6f9f"}
 {"t": 1796167844, "event": "compute_job", "job": "Jb8aef46f1161", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796167892, "event": "compute_done", "job": "Jb8aef46f1161", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796167892, "event": "checked", "task": "T137", "name": "tests", "ok": true, "seconds": 48.1}
+{"t": 1796167892, "event": "task_completed", "task": "T137", "by": "claude-laptop-3dcff640", "commit": "58b005ddc639bea1d8f48d1e32258036b173b306"}
+{"t": 1796167892, "event": "seed_scored", "task": "T137", "files": ["hamstercule/metrics.py", "tests/test_metrics.py", "hamstercule/board.py", "hamstercule/stream.py", "tests/run.py"], "changed": ["hamstercule/metrics.py", "tests/test_metrics.py"], "recall5": 1.0, "hit": true, "off": true}
+{"t": 1796167893, "event": "task_open", "task": "T138.do", "cap": "build", "arms": {"seed": true, "map": false}}
