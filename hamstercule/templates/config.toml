@@ -175,6 +175,13 @@ verifier_minutes = 20
 # effort = { easy = "medium", hard = "high" }      # the effort an agent program is asked to use for a task of
 #                              # this difficulty (easy, medium, hard: set when the task is posted or triaged);
 #                              # unset, the [models] effort applies. A hard task also gets twice the time
+# seed_files = 5               # files a do task's prompt names under "Where to start" (seed.py); 0 turns it off
+# seed_symbols = 3             # symbols shown for each of those files
+# seed_ab = false              # true: odd-numbered do tasks get a seed chosen and scored but not shown (A/B split)
+# codemap = true               # a code map of the worktree in each task's AGENTS.md; false turns it off
+# codemap_ab = false           # true: do tasks whose number has bit 1 set (T002, T003, T006 ...) get no code map.
+#                              # Left unset, both splits switch on by themselves only on Hamstercule's own live
+#                              # R&D loop; each do task's task_open event records its arms for `ham metrics`
 # [board.checks]
 # tests = "python3 -m pytest -q"
 # train = { cmd = "python3 train.py --smoke", compute = "gpu", vram_gb = 6, timeout = 600 }   # on the cluster

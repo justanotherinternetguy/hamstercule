@@ -211,5 +211,98 @@ class BoardSeed(unittest.TestCase):
         self.assertIn("calc.py", [f["path"] for f in rec["seed"]["files"]])
 
 
+class ABSplit(unittest.TestCase):
+    """The orthogonal 2x2 A/B split: bit 0 of a do task's number hides its seed, bit 1 its code map."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_four_do_tasks_land_in_the_four_cells_and_task_open_says_which(self):
+        from hamstercule import metrics
+        t = BoardTeam(self.tmp.name)
+        self.addCleanup(t.close)
+        for ws in {id(t.ws): t.ws, id(t.hub.ws): t.hub.ws}.values():
+            ws.cfg["board"].update(seed_ab=True, codemap_ab=True)
+        ids = [t.post(f"add mul {i}", body="Add mul(a, b) to calc.py.", check="tests") for i in range(4)]
+        self.assertEqual(ids, ["T001", "T002", "T003", "T004"])
+        t.hub.cycle(now=t.clock)
+        tasks = board.load(t.ws)["tasks"]
+        cells = {a: (not tasks[f"{a}.do"].get("seed_off"), not tasks[f"{a}.do"].get("codemap_off")) for a in ids}
+        self.assertEqual(cells, {"T001": (False, True), "T002": (True, False), "T003": (False, False),
+                                 "T004": (True, True)})
+        self.assertTrue(all(tasks[f"{a}.do"]["seed"] for a in ids))        # an off task still has one to score
+        ev = t.ws.read_jsonl(t.ws.p("events.jsonl"))
+        opened = {}
+        for i, e in enumerate(ev):
+            if e["event"] == "task_open":
+                opened.setdefault(e["task"], []).append((i, e.get("arms")))
+        for a, (s, m) in cells.items():
+            self.assertEqual(opened[f"{a}.do"][-1][1], {"seed": s, "map": m})
+            self.assertEqual(metrics.arms_of(opened, {}, f"{a}.do", len(ev)),
+                             {"seed": "on" if s else "off", "map": "on" if m else "off"})
+
+    def test_a_map_off_task_gets_the_trusted_section_without_the_code_map(self):
+        import unittest.mock
+        from hamstercule import codemap, instructions
+        from hamstercule.ws import Workspace
+        from test_codemap import make, package
+
+        class WS:
+            protected = staticmethod(lambda rel: False)
+            read_json = staticmethod(Workspace.read_json)
+
+            def __init__(self, wt):
+                self.dir = Path(wt) / ".hamstercule"
+
+            def p(self, *parts):
+                return self.dir.joinpath(*map(str, parts))
+
+            def ledger(self):
+                return [{"id": "E001", "kind": "fact", "statement": "a trusted fact"}]
+
+            def rel(self, p):
+                return str(p)
+
+        for off in (True, False):
+            wt = make(Path(self.tmp.name) / f"T002.do-{off}", package())
+            state = wt / ".hamstercule" / "board" / "state.json"
+            state.parent.mkdir(parents=True)
+            rec = {"state": "open", **({"codemap_off": True} if off else {})}
+            state.write_text(json.dumps({"version": 1, "items": {}, "tasks": {"T002.do": rec}}))
+            with unittest.mock.patch.object(instructions.library, "entries", return_value=[]), \
+                    unittest.mock.patch.object(instructions.skills, "approved", return_value=[]):
+                self.assertIn("AGENTS.md", instructions.write(wt, WS(wt), tid="T002.do"))
+            agents = (wt / "AGENTS.md").read_text()
+            self.assertIn("E001", agents)
+            (self.assertNotIn if off else self.assertIn)(codemap.HEADER, agents)
+
+    def test_ab_on_by_itself_only_on_hamsterculess_own_live_loop_and_an_explicit_false_wins(self):
+        from hamstercule.ws import Workspace
+        root = Path(self.tmp.name)
+        ws = types.SimpleNamespace(cfg={"board": {}}, root=root, explicit_key=lambda sec, key: False)
+        live = {"loop": {"phase": "build"}}
+        self.assertFalse(board._ab_on(ws, live, "seed_ab"))                 # not Hamstercule: no markers
+        for marker in ("hamstercule/hub.py", "bin/ham"):
+            (root / marker).parent.mkdir(parents=True, exist_ok=True)
+            (root / marker).write_text("")
+        self.assertTrue(board._ab_on(ws, live, "seed_ab"))
+        self.assertTrue(board._ab_on(ws, live, "codemap_ab"))
+        self.assertFalse(board._ab_on(ws, {}, "seed_ab"))                   # no loop running
+        self.assertFalse(board._ab_on(ws, {"loop": {"phase": "done"}}, "seed_ab"))
+        ws.explicit_key = lambda sec, key: (sec, key) == ("board", "codemap_ab")
+        self.assertFalse(board._ab_on(ws, live, "codemap_ab"))              # config.toml said false
+        self.assertTrue(board._ab_on(ws, live, "seed_ab"))
+        ws.cfg["board"]["codemap_ab"] = True
+        self.assertTrue(board._ab_on(ws, {}, "codemap_ab"))                 # said true: on anywhere
+        (root / ".hamstercule").mkdir()
+        (root / ".hamstercule" / "config.toml").write_text("[board]\ncodemap_ab = false\n")
+        real = Workspace(root)
+        self.assertTrue(real.explicit_key("board", "codemap_ab"))
+        self.assertFalse(real.explicit_key("board", "seed_ab"))
+        self.assertFalse(board._ab_on(real, live, "codemap_ab"))
+        self.assertTrue(board._ab_on(real, live, "seed_ab"))
+
+
 if __name__ == "__main__":
     unittest.main()

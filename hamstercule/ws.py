@@ -54,7 +54,8 @@ DEFAULTS = {
                           "**/jest.config.*", "**/vitest.config.*", "**/vitest.workspace.*", "**/.mocharc*",
                           ".github/workflows/**"],
               "effort": {"easy": "medium", "hard": "high"},
-              "acceptance_after": 5, "acceptance_range": [0.5, 2.0]},
+              "acceptance_after": 5, "acceptance_range": [0.5, 2.0],
+              "seed_files": 5, "seed_symbols": 3, "seed_ab": False, "codemap": True, "codemap_ab": False},
     "runner": {"wrap": ""},
     "compute": {"dockerfile": "", "image": ""},
     "autonomy": {"mode": "full", "review_online_window_seconds": 180, "plan_tries": 3},
@@ -173,6 +174,15 @@ def load_config(path: Path) -> dict:
     return cfg
 
 
+def explicit_keys(path: Path) -> dict:
+    """The keys a config.toml sets, by section: {section: set(keys)}. {} for a file load_config would refuse."""
+    try:
+        user = tomllib.loads(path.read_text())
+    except (OSError, tomllib.TOMLDecodeError):
+        return {}
+    return {sec: set(vals) for sec, vals in user.items() if isinstance(vals, dict)}
+
+
 _PATTERNS: dict = {}
 
 
@@ -250,6 +260,11 @@ class Workspace:
         self.root = Path(root).resolve()
         self.dir = ws_dir(self.root)
         self.cfg = load_config(self.dir / "config.toml")
+        self.explicit = explicit_keys(self.dir / "config.toml")
+
+    def explicit_key(self, section, key) -> bool:
+        """Did config.toml set this key itself, rather than leave it to DEFAULTS? An explicit `false` is a choice."""
+        return key in self.explicit.get(section, ())
 
     # ---- paths and file io -------------------------------------------------
     def p(self, *parts) -> Path:

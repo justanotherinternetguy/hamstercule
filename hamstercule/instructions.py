@@ -44,11 +44,11 @@ MAP_BUDGET = 6_000  # characters the code map may take at most, within BUDGET
 MIN_MAP_HEADROOM = 800      # room the trusted records must leave for a code map to be written at all
 
 
-def section(ws, wt=None) -> str:
+def section(ws, wt=None, with_map=True) -> str:
     """The shared section's text: what the run trusts, then the code map of the worktree `wt` in the room left
-    within BUDGET; "" when there is neither."""
+    within BUDGET (none when `with_map` is False); "" when there is neither."""
     trusted = _trusted(ws)
-    if wt is None:
+    if wt is None or not with_map:
         return trusted
     room = BUDGET - len(trusted) - (2 if trusted else 0)
     cmap = ""
@@ -156,10 +156,28 @@ def _text(path):
         return None
 
 
-def write(wt, ws) -> list:
+def _map_enabled(ws, wt, tid=None) -> bool:
+    """Does this task's AGENTS.md get the code map? Not when [board] codemap is off, nor when the hub put the task
+    in the A/B split's map-off arm: `codemap_off` on its record in the board state materialised into the worktree
+    (board.issue). The task is the worktree's name unless `tid` says. Anything unreadable means yes."""
+    try:
+        cfg = getattr(ws, "cfg", None)
+        if isinstance(cfg, dict) and isinstance(cfg.get("board"), dict) and not cfg["board"].get("codemap", True):
+            return False
+        if hasattr(ws, "read_json") and hasattr(ws, "p"):
+            st = ws.read_json(ws.p("board", "state.json"))
+            rec = ((st.get("tasks") if isinstance(st, dict) else None) or {}).get(tid or Path(wt).name)
+            if isinstance(rec, dict) and rec.get("codemap_off"):
+                return False
+    except Exception:
+        pass
+    return True
+
+
+def write(wt, ws, tid=None) -> list:
     """Write the shared section into AGENTS.md at the root of a task's worktree, and the imports that let Claude
     Code and Gemini CLI read it. Returns the names written."""
-    body = section(ws, wt=wt)
+    body = section(ws, wt=wt, with_map=_map_enabled(ws, wt, tid))
     if not body:
         return []
     root = Path(wt).resolve()
