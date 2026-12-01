@@ -315,3 +315,4 @@
 {"t": 1796130004, "event": "submitted", "task": "T013.do", "node": "claude-laptop-3dcff640", "sha": "63c970f2efcb41016360b22f66692fd64fd871a4"}
 {"t": 1796130004, "event": "task_outside_scope", "task": "T013", "files": ["hamstercule/cli.py", "hamstercule/ws.py", "tests/test_compute_cluster.py"]}
 {"t": 1796130004, "event": "leased", "task": "T022.do", "node": "codex-laptop-7104f128"}
+{"t": 1796130026, "event": "agent_activity", "task": "T022.do", "node": "codex-laptop-7104f128", "calls": 3, "failed": 1, "recent": ["shell: /bedrock/cross/bin/zsh -lc \"cat .hamstercule/problem.md; rg --files -g 'AGENTS.md' -g 'CLAUD…", "shell: /bedrock/cross/bin/zsh -lc \"cat AGENTS.md CLAUDE.md; cat README.md; sed -n '160,250p' hamste…", "shell: /bedrock/cross/bin/zsh -lc \"/home/thinkies/NewGit/hamstercule-agents/codex/bin/ham recall 'P…"]}
