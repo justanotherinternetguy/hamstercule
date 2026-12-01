@@ -1488,3 +1488,4 @@
 {"t": 1796150205, "event": "compute_job", "job": "J9ca990efc41b", "by": "Pommedeterre08314-dc730941", "gpu": false, "heavy": false, "task": "T075.do"}
 {"t": 1796150207, "event": "agent_activity", "task": "T070.do", "node": "agy-laptop-d7271a4f", "calls": 1, "recent": ["run_command: git count-objects -vH echo \"=== hub.py handle / Turn.save / live ===\" sed -n '355,415p…"]}
 {"t": 1796150214, "event": "compute_done", "job": "J9ca990efc41b", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796150224, "event": "compute_job", "job": "J48b4bc4b7850", "by": "Pommedeterre08314-dc730941", "gpu": false, "heavy": false, "task": "T075.do"}
