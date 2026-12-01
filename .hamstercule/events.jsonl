@@ -713,3 +713,10 @@
 {"t": 1796140607, "event": "agent_activity", "task": "T042.do", "node": "agy-laptop-d7271a4f", "calls": 7, "recent": ["read_file", "read_file", "read_file", "run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T042.do && grep -n -C 5 \"…", "run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T042.do && grep -n -A 10 …", "read_file"]}
 {"t": 1796140616, "event": "submitted", "task": "T034.do", "node": "codex-laptop-7104f128", "sha": "f54af134a23398da67b728ef8eafb5346aedc066"}
 {"t": 1796140616, "event": "compute_job", "job": "Ja7a82b6f2765", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796140664, "event": "compute_done", "job": "Ja7a82b6f2765", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796140664, "event": "checked", "task": "T034", "name": "tests", "ok": true, "seconds": 48.1}
+{"t": 1796140664, "event": "task_completed", "task": "T034", "by": "codex-laptop-7104f128", "commit": "0528a5e5f7cfb1cb1a63782f6fb92fd73f35c861"}
+{"t": 1796140664, "event": "task_open", "task": "T036.do", "cap": "build"}
+{"t": 1796140664, "event": "task_open", "task": "T037.do", "cap": "build"}
+{"t": 1796140664, "event": "leased", "task": "T043.do", "node": "agy-laptop-d7271a4f"}
+{"t": 1796140664, "event": "leased", "task": "T036.do", "node": "claude-laptop-3dcff640"}

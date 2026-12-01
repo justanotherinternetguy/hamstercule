@@ -509,7 +509,7 @@
    ]
   },
   "T034": {
-   "state": "checking",
+   "state": "completed",
    "attempt": 2,
    "why": [],
    "reviews": [],
@@ -519,17 +519,16 @@
    "base": "dbd3a8d0a9f925732208074ff2f15615e7ecced9",
    "by": "codex-laptop-7104f128",
    "check": {
-    "ok": false,
+    "ok": true,
     "name": "tests",
     "unchecked": null,
-    "exit": 1
+    "exit": 0
    },
    "bounces": 1,
-   "briefed": [
-    "K010",
-    "K017",
-    "K013"
-   ]
+   "cand": "0528a5e5f7cfb1cb1a63782f6fb92fd73f35c861",
+   "main_at": "dbd3a8d0a9f925732208074ff2f15615e7ecced9",
+   "landed": "0528a5e5f7cfb1cb1a63782f6fb92fd73f35c861",
+   "done": 1796140616
   },
   "T035": {
    "state": "completed",
@@ -554,7 +553,7 @@
   },
   "T036": {
    "state": "open",
-   "attempt": 0,
+   "attempt": 1,
    "why": [],
    "reviews": [],
    "approved": "c022190b832ad3db",
@@ -562,7 +561,7 @@
   },
   "T037": {
    "state": "open",
-   "attempt": 0,
+   "attempt": 1,
    "why": [],
    "reviews": [],
    "approved": "a9ac4d9c1a3876d6",
@@ -632,43 +631,6 @@
  },
  "blocked": "",
  "tasks": {
-  "T034.do": {
-   "state": "done",
-   "attempt": 2,
-   "try": 1,
-   "for": 2,
-   "item": "T034",
-   "node": "codex-laptop-7104f128",
-   "lease": "859e9d5a",
-   "until": 0,
-   "expiries": 0,
-   "base": "dbd3a8d0a9f925732208074ff2f15615e7ecced9",
-   "sub": "f54af134a23398da67b728ef8eafb5346aedc066",
-   "opened": 1796140475,
-   "errors": [
-    "the check `tests` failed on your change merged onto the integration branch (exit 1): while this hub was pushing' not found in \"git push -q --atomic failed: e info)\\nerror: failed to push some refs to '/home/ham/.cache/hamstercule/executor/ham-job-J91da8de70733-o55trm21/home/tmpbwli1ixv/remote.git'\\nhint: Updates were rejected because a pushed branch tip is behind its remote\\nhint: counterpart. If you want to integrate the remote changes, use 'git pull'\\nhint: before pushing again.\\nhint: See the 'Note about fast-forwards' in 'git push --help' for details.\" ---------------------------------------------------------------------- Ran 1 test in 0.487s FAILED (failures=1) FAILED (1)"
-   ],
-   "last_node": "codex-laptop-7104f128",
-   "role": "worker",
-   "cap": "build",
-   "judges": [],
-   "files": [
-    ".hamstercule/board/T034/report.md",
-    ".hamstercule/board/T034/lessons.json"
-   ],
-   "prefixes": [
-    ".hamstercule/board/T034/files/"
-   ],
-   "code": true,
-   "minutes": 90,
-   "lessons": [
-    "K010",
-    "K017",
-    "K013"
-   ],
-   "self_check": false,
-   "expired_in_a_row": 0
-  },
   "T042.do": {
    "state": "leased",
    "attempt": 1,
@@ -704,16 +666,16 @@
    "self_check": false
   },
   "T043.do": {
-   "state": "open",
+   "state": "leased",
    "attempt": 1,
    "try": 1,
    "for": 1,
    "item": "T043",
-   "node": null,
-   "lease": null,
-   "until": 0,
+   "node": "agy-laptop-d7271a4f",
+   "lease": "84835536",
+   "until": 1796146064,
    "expiries": 0,
-   "base": null,
+   "base": "0528a5e5f7cfb1cb1a63782f6fb92fd73f35c861",
    "sub": null,
    "opened": 1796140528,
    "errors": [],
@@ -734,6 +696,74 @@
     "K010",
     "K011",
     "K017"
+   ],
+   "self_check": false
+  },
+  "T036.do": {
+   "state": "leased",
+   "attempt": 1,
+   "try": 1,
+   "for": 1,
+   "item": "T036",
+   "node": "claude-laptop-3dcff640",
+   "lease": "8782e677",
+   "until": 1796146064,
+   "expiries": 0,
+   "base": "0528a5e5f7cfb1cb1a63782f6fb92fd73f35c861",
+   "sub": null,
+   "opened": 1796140664,
+   "errors": [],
+   "last_node": null,
+   "role": "worker",
+   "cap": "build",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T036/report.md",
+    ".hamstercule/board/T036/lessons.json"
+   ],
+   "prefixes": [
+    ".hamstercule/board/T036/files/"
+   ],
+   "code": true,
+   "minutes": 45,
+   "lessons": [
+    "K010",
+    "K017",
+    "K013"
+   ],
+   "self_check": false
+  },
+  "T037.do": {
+   "state": "open",
+   "attempt": 1,
+   "try": 1,
+   "for": 1,
+   "item": "T037",
+   "node": null,
+   "lease": null,
+   "until": 0,
+   "expiries": 0,
+   "base": null,
+   "sub": null,
+   "opened": 1796140664,
+   "errors": [],
+   "last_node": null,
+   "role": "worker",
+   "cap": "build",
+   "judges": [],
+   "files": [
+    ".hamstercule/board/T037/report.md",
+    ".hamstercule/board/T037/lessons.json"
+   ],
+   "prefixes": [
+    ".hamstercule/board/T037/files/"
+   ],
+   "code": true,
+   "minutes": 90,
+   "lessons": [
+    "K010",
+    "K017",
+    "K013"
    ]
   }
  },
