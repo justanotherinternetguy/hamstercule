@@ -2017,3 +2017,4 @@
 {"t": 1796157649, "event": "compute_done", "job": "J5f7f83fe627d", "executor": "pve2-cpu", "exit": 0}
 {"t": 1796157656, "event": "compute_job", "job": "J8ff8072e5aa7", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T092.do"}
 {"t": 1796157674, "event": "compute_done", "job": "J8ff8072e5aa7", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796157682, "event": "compute_job", "job": "J34d86d1b85fd", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T092.do"}
