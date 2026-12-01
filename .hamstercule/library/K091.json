@@ -1,0 +1,29 @@
+{
+ "id": "K091",
+ "kind": "finding",
+ "title": "Loop 2 feedback",
+ "summary": "Loop 2 ran three tracks, and all 13 planned builds landed on ham/main: node-update T081 fcfe193, T082 16ec5ef, T083 b52df53, T085 9b8daff, T084 53bc0b3; measure-v2 T074 4503639, T075 c893218, T076 6f24ee7, T077 ee51576, T078 5075789; context-v2 T087 d6da3dc, T088 37ff5cd, T089 f42b17f. The tests give context-v2 'works' (T090) and node-update and measure-v2 'partly' (T091, T080). The main change since loop 1 is that the deployment gap is closed on the real run. The claude node's .ham-node/host/selfupdate.json says it moved HEAD itself from 9b8daff to 53bc0b3 (moved_head true, phase ok, at t=179",
+ "tags": [
+  "feedback",
+  "loop"
+ ],
+ "links": [
+  "T094"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796155097,
+ "status": "open",
+ "chars": 10984,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T094.do",
+  "commit": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064"
+ },
+ "attachments": []
+}
