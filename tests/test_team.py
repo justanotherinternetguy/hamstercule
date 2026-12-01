@@ -1110,6 +1110,54 @@ class ServedCode(unittest.TestCase):
     """The hub serves the project itself: members need its address and the password, and nothing on GitHub. The
     project's own remote (here a bare repository standing in for GitHub) is a mirror the hub keeps up to date."""
 
+    def test_completed_task_branches_retire_only_after_their_landing_reaches_upstream(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ws, remote = project(Path(tmp), rounds=1)
+            h = hubmod.init(ws.root, mirror="origin")
+            team = h.team()
+            team["pull_request"] = False
+            h.save_team(team)
+            base = sh(ws.root, "rev-parse", board.MAIN)
+            landed = sh(ws.root, "commit-tree", f"{base}^{{tree}}", "-p", base, "-m", "T001: landed")
+            submission = sh(ws.root, "commit-tree", f"{base}^{{tree}}", "-p", base, "-m", "agent report")
+            sh(ws.root, "update-ref", board.MAIN, landed)
+            st = board.load(ws)
+            st["items"] = {"T001": {"state": "completed", "landed": landed},
+                           "T002": {"state": "open", "landed": landed},
+                           "T003": {"state": "completed"}}
+            board.save(ws, st)
+            names = ["T001-fix", "T001-fix.2", "T002-open", "T003-answer", "R001-P1"]
+            for name in names:
+                sh(ws.root, "update-ref", f"refs/ham/kept/{name}", submission)
+            h.track_upstream(now=1000)
+            h.push()
+            self.assertFalse(h.mirror_error)
+            self.assertEqual(len(sh(remote, "for-each-ref", "--format=%(refname)", "refs/heads/ham/tasks/").split()), 5)
+            workflow = (HERE.parent / ".github/workflows/land-tasks.yml").read_text()
+            script = "\n".join(line[10:] for line in workflow.split("        run: |\n", 1)[1].splitlines())
+            run = subprocess.run(["bash", "-c", script], cwd=ws.root, capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+            self.assertIn("Advanced main", run.stdout)
+            self.assertEqual(sh(remote, "rev-parse", "main"), landed)
+            h.track_upstream(now=1061)
+            self.assertIsNone(h.pushed)              # upstream alone must trigger a fresh mirror push
+            h.push()
+            self.assertFalse(h.mirror_error)
+            public = sh(remote, "for-each-ref", "--format=%(refname)", "refs/heads/ham/tasks/")
+            self.assertNotIn("T001-", public)
+            for name in names[2:]:
+                self.assertIn(name, public)
+            self.assertEqual(sh(ws.root, "rev-parse", "refs/ham/kept/T001-fix.2"), submission)
+            h.pushed = None
+            h.push()                               # another publication must not recreate retired branches
+            self.assertEqual(sh(remote, "for-each-ref", "--format=%(refname)", "refs/heads/ham/tasks/"), public)
+            other = sh(remote, "commit-tree", f"{base}^{{tree}}", "-p", base, "-m", "divergent main")
+            sh(remote, "update-ref", "refs/heads/main", other)
+            run = subprocess.run(["bash", "-c", script], cwd=ws.root, capture_output=True, text=True)
+            self.assertNotEqual(run.returncode, 0)
+            self.assertIn("main has diverged", run.stdout)
+            self.assertEqual(sh(remote, "rev-parse", "main"), other)
+
     def test_joining_with_an_address_and_a_password_and_working_through_the_hub_alone(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

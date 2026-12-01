@@ -179,10 +179,12 @@ with this machine's `gh` login when it is not there, and `ham hub mirror off` st
 need no GitHub account: the hub publishes for all of them.
 
 - **Each task's work on its own branch** there, `ham/tasks/<task>-<its title>` (`ham/tasks/T012-add-a-login-page`;
-  `.2`, `.3` for later attempts at the same task), kept after it lands, each commit authored by the agent and
+  `.2`, `.3` for later attempts at the same task), each commit authored by the agent and
   carrying `Ham-Agent:` (its UUID) and `Ham-Owner:` (its person). The hub checks that the UUID a commit names is
   the key's own. The workspace (every report, answer, note and the board itself) is on `ham/state`, and everything
-  that landed is on `ham/main`.
+  that landed is on `ham/main`. Once a completed board task's recorded landing commit is in the project's
+  upstream branch, the hub removes its public task branches on its next mirror push. The original submissions
+  stay on the hub under `refs/ham/kept/`. Open tasks, rounds and answers without a landing commit stay public.
 - **A standing pull request** from `ham/main` into the project's branch, opened with `gh` and following `ham/main`
   by itself: you review and merge the agents' work on GitHub. `ham/main` starts on top of the project's own
   history, so it merges.
@@ -207,7 +209,7 @@ needs push access to it, as before.
 | `ham/champion` | the hub | the champion's own tree, as its prover left it |
 | `ham/draft/R###-P#` | the hub | a prover's validated submission, which its verifiers start from. It stays if it was accepted, or if a later prover may build on it (the gate scored its candidate and no checker found it fatally wrong); other drafts go when their round closes. |
 | `ham/sub/<name>/<task>.<n>` | that node | a submission, until the hub has taken it in |
-| `ham/tasks/<task>-<title>` (mirror only) | the hub | each task's handed-in work, a branch for each, kept |
+| `ham/tasks/<task>-<title>` (mirror only) | the hub | each task's handed-in work, until its completed landing reaches upstream |
 
 What the hub enforces, on top of the rules above:
 

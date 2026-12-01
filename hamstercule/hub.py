@@ -1659,7 +1659,7 @@ class Hub:
                 except Exception as e:
                     if out:
                         out(f"publishing failed: {type(e).__name__}: {e}")
-                if self.push_error:             # nodes are waiting for this state: keep trying
+                if self.push_error or self.mirror_error:
                     if self.stop.wait(10):
                         return
                     self.dirty.set()
@@ -1685,7 +1685,7 @@ class Hub:
         is the hub's to overwrite except ham/main, which only ever moves forward."""
         refs = git(self.root, "for-each-ref", "--format=%(refname) %(objectname)", STATE, CHAMPION, board.MAIN,
                    "refs/heads/ham/draft/", "refs/heads/ham/try/")
-        if refs == self.pushed:
+        if refs == self.pushed and not self.mirror_error:
             self.announce()                     # nothing new to push: what is out is what there is
             return
         specs = [f"+{STATE}:{STATE}", f"+{CHAMPION}:{CHAMPION}", "+refs/heads/ham/draft/*:refs/heads/ham/draft/*",
@@ -1724,8 +1724,9 @@ class Hub:
         if not why:                     # ham/state without "+", which would override the lease: the lease forces it
             specs = [f"{STATE}:{STATE}" if s == f"+{STATE}:{STATE}" else s for s in specs]
             try:
+                self.mirror_tasks()
                 git(self.root, "push", "-q", "--atomic", "--prune", f"--force-with-lease={STATE}:{seen}", mirror,
-                    *specs, "+refs/ham/kept/*:refs/heads/ham/tasks/*", env={"GIT_TERMINAL_PROMPT": "0"},
+                    *specs, "+refs/ham/mirror-tasks/*:refs/heads/ham/tasks/*", env={"GIT_TERMINAL_PROMPT": "0"},
                     timeout=NET)
             except HamError as e:
                 why = ("ham/state there moved while this hub was pushing: another hub publishes there too"
@@ -1738,6 +1739,30 @@ class Hub:
                 self.pull_request(team)
             except HamError as e:
                 self.ws.event("mirror_failed", error=str(e)[:300])
+
+    def mirror_tasks(self):
+        """Keep submissions locally, but retire a board task's public branches once its landing is upstream.
+        Submission commits include reports and are rewritten when they land, so ancestry of the submission
+        itself cannot prove completion. Open tasks and rounds keep their branches."""
+        upstream = rev(self.root, "refs/ham/upstream")
+        with self.ws.lock():
+            items = board.load(self.ws)["items"]
+        retired = {tid for tid, item in items.items()
+                   if upstream and item.get("state") == "completed" and item.get("landed")
+                   and git_rc(self.root, "merge-base", "--is-ancestor", item["landed"], upstream)[0] == 0}
+        prefix = "refs/ham/mirror-tasks/"
+        wanted = {}
+        for line in git(self.root, "for-each-ref", "--format=%(refname) %(objectname)", "refs/ham/kept/").splitlines():
+            ref, sha = line.split()
+            name = ref.removeprefix("refs/ham/kept/")
+            match = re.match(r"^(T[0-9]+)(?:[-.]|$)", name)
+            if not match or match[1] not in retired:
+                wanted[prefix + name] = sha
+        for ref in git(self.root, "for-each-ref", "--format=%(refname)", prefix).splitlines():
+            if ref not in wanted:
+                git(self.root, "update-ref", "-d", ref)
+        for ref, sha in wanted.items():
+            git(self.root, "update-ref", ref, sha)
 
     def pull_request(self, team):
         """One pull request on GitHub from ham/main into the project's branch, open for as long as the run is: it
@@ -1779,8 +1804,14 @@ class Hub:
         if not (up and mirror) or now - getattr(self, "_upstream_at", 0) < 60:
             return
         self._upstream_at = now
-        git(self.root, "fetch", "-q", "--no-tags", mirror, f"+refs/heads/{up}:refs/ham/upstream", check=False, timeout=NET)
+        before = rev(self.root, "refs/ham/upstream")
+        if git_rc(self.root, "fetch", "-q", "--no-tags", mirror,
+                  f"+refs/heads/{up}:refs/ham/upstream", timeout=NET)[0]:
+            return
         theirs, main = rev(self.root, "refs/ham/upstream"), rev(self.root, board.MAIN)
+        if theirs != before:
+            self.pushed = None                  # prune retired task branches even when ham/main did not move
+            self.dirty.set()
         if not (theirs and main) or git_rc(self.root, "merge-base", "--is-ancestor", theirs, main)[0] == 0:
             return
         with self.ws.lock():

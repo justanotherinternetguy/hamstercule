@@ -96,6 +96,15 @@ ham task add --title "Parse ISO week dates" --body "…" --check tests     # put
 
 Finished work is on the branch `ham/main`, which is yours to merge.
 
+For `rodentresearch/hamstercule` itself, `.github/workflows/land-tasks.yml` advances `main` to `ham/main`
+on an integration push, with a scheduled retry every 15 minutes and a manual dispatch option. It only
+fast-forwards: divergent history or branch protection stops it. GitHub may delay scheduled runs. The hub
+then removes completed task branches whose recorded landing is on `main`, normally after its next upstream
+poll (once a minute) and mirror push, keeping original submissions locally. This workflow is disabled in forks.
+The hub must run the updated code for cleanup; the workflow must reach `main` for scheduled retries to start.
+Repository rules must permit the workflow's `contents: write` token to advance `main`; failures are visible
+in Actions and do not remove task branches. Other repositories retain the manual merge workflow above.
+
 ### Work with other people
 
 Host the run on a machine that stays on ([deploy/README.md](deploy/README.md) has every step):
