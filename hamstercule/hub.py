@@ -25,13 +25,14 @@ import shutil
 import subprocess
 import threading
 import time
+import types
 import traceback
 import uuid
 
 from . import board, engine, library, messages, render
 from .gitio import (CHAMPION, IDENT, NET, STATE, blob_sizes, git, git_rc, read_blobs, rev,  # noqa: F401
                     strip_workspace)  # (re-exported)
-from .ws import WS, HamError, Workspace
+from .ws import WS, HamError, Workspace, fingerprint
 
 PROTO = 2    # 2: refs under ham/, workspace published as .hamstercule/
 MALFORMED = "\0malformed"
@@ -124,6 +125,29 @@ class Events:
 
 HEX40 = re.compile(r"[0-9a-f]{40}")
 IGNORED = re.compile("[\u200c-\u200f\u202a-\u202e\u206a-\u206f\ufeff]")
+
+
+def register_check(ws, name, cmd) -> bool:
+    """Add one check to [board.checks] in config.toml, and to its frozen fingerprint: config.toml is a protected
+    file, and this is the hub's own change to it. Not when the protected files differ already (that stays for a
+    person to look at), nor over a check of that name."""
+    if ws.tampered() or name in ws.cfg["board"]["checks"]:
+        return False
+    path = ws.p("config.toml")
+    text = path.read_text()
+    line = f"{json.dumps(name)} = {json.dumps(cmd)}\n"
+    if "\n[board.checks]\n" in "\n" + text:
+        text = text.replace("[board.checks]\n", "[board.checks]\n" + line, 1)
+    elif "# [board.checks]\n" in text:
+        text = text.replace("# [board.checks]\n", "[board.checks]\n" + line, 1)
+    else:
+        text += "\n[board.checks]\n" + line
+    path.write_text(text)
+    frozen = ws.read_json(ws.p("frozen.json"), {})
+    frozen[ws.rel(path)] = fingerprint(path)
+    ws.write_json(ws.p("frozen.json"), frozen)
+    ws.cfg["board"]["checks"][name] = cmd
+    return True
 
 
 def folded(name) -> str:
@@ -1337,7 +1361,21 @@ class Hub:
         if not errors:
             blobs = dict(take)
             errors = self.vet(task, lambda path: content.get(blobs[path]) if path in blobs else None)
+        if not errors and task.ctx.get("plan") in board.PLAN_ROLES:
+            errors = self.plan_errors(base, sha)
         return errors, take, content
+
+    def plan_errors(self, base, sha) -> list:
+        """A task that writes plan.md hands in a plan.md the run can work from, and no other change."""
+        from . import plan as planmod
+        other = [f for f in git(self.root, "diff", "--name-only", base, sha).splitlines()
+                 if f != "plan.md" and not f.startswith(WS + "/")]
+        if other:
+            return [f"this task changes plan.md and nothing else of the project: {', '.join(other[:8])}"]
+        code, text, _ = git_rc(self.root, "show", f"{sha}:plan.md")
+        if code:
+            return ["plan.md is not in the change"]
+        return [f"plan.md: {e}" for e in planmod.validate(text, list(self.ws.cfg["board"]["checks"]))]
 
     @staticmethod
     def inspection_key(task, rec, sha) -> str:
@@ -1795,9 +1833,38 @@ class Hub:
             scored = bool(self.ws.state().get("gates_due"))
             if scored:                          # the candidates of a finished draft: minutes, sometimes
                 engine.step(self.ws, now=now)
-            return board.work(self, now) or scored
+            return board.work(self, now) or self.plan_checks() or scored
         finally:
             self.busy.release()
+
+    def plan_checks(self) -> bool:
+        """Try the checks a plan.md names, once its first milestone has landed (board.plans), each in the hub's
+        sandbox on ham/main, and register those that pass in [board.checks]: from then on every change runs them.
+        One that fails is left out, and said."""
+        st = board.load(self.ws)
+        want = (st.get("plan") or {}).get("pending_checks")
+        if not want:
+            return False
+        wrap, main, got = self.ws.cfg["runner"]["wrap"], rev(self.root, board.MAIN), {}
+        for name, cmd in want.items():
+            if not wrap:
+                got[name] = {"ok": False, "tail": "no [runner] wrap: the hub runs no check"}
+                continue
+            cfg = {k: dict(v) for k, v in self.ws.cfg.items()}
+            cfg["board"]["checks"] = {name: cmd}
+            got[name] = board.run_check(types.SimpleNamespace(root=self.root, ws=types.SimpleNamespace(cfg=cfg)),
+                                        name, main)
+        with self.ws.lock():
+            st = board.load(self.ws)
+            for name, res in got.items():
+                if res.get("ok") and register_check(self.ws, name, want[name]):
+                    self.ws.event("check_registered", check=name, cmd=want[name])
+                else:
+                    self.ws.event("check_not_registered", check=name, cmd=want[name],
+                                  tail=str(res.get("tail") or "")[-400:])
+            st.get("plan", {}).pop("pending_checks", None)
+            board.save(self.ws, st)
+        return True
 
     def serve_alone(self):
         """Claim this workspace for one serving process. Checks, landings and generation numbers are counted

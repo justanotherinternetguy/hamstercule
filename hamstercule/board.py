@@ -265,7 +265,7 @@ def replace(ws, st, old, new, by, now):
 
 def post(ws, st, title, body="", kind="do", check=None, deps=(), by="human", approved=True, now=0, scope=(),
          difficulty=None, behaviours=(), supersedes=None, duplicates=None, target=None, compute=None,
-         last=False, avoid_family=None) -> str:
+         last=False, avoid_family=None, plan_role=None, plan_task=None) -> str:
     """Put a task on the board. A proposal may name a live task it `duplicates`: then it is not added, the task it
     names is told, and `Duplicate` says which task stands for it. A proposal that `supersedes` a task replaces it
     once it is on the board, if nobody has taken that task and it is not done. A proposal that duplicates a task
@@ -323,7 +323,8 @@ def post(ws, st, title, body="", kind="do", check=None, deps=(), by="human", app
          **({"difficulty": difficulty} if difficulty else {}), **({"behaviours": behaviours} if behaviours else {}),
          **({"supersedes": supersedes} if supersedes else {}), **({"target": target} if target else {}),
          **({"compute": compute} if compute and compute != "cpu-light" else {}),
-         **({"last": True} if last else {}), **({"avoid_family": str(avoid_family)[:40]} if avoid_family else {})}
+         **({"last": True} if last else {}), **({"avoid_family": str(avoid_family)[:40]} if avoid_family else {}),
+         **({"plan": plan_role} if plan_role else {}), **({"plan_task": plan_task} if plan_task else {})}
     ws.write_json(ws.p("board", f"{item_id}.json"), d)
     st["items"][item_id] = {"state": "open" if approved else "proposed", "attempt": 0, "why": [], "reviews": [],
                             "approved": digest(d) if approved else None}
@@ -1124,7 +1125,8 @@ def task(ws, st, tid):
     out = ws.abs(rec["files"][0])
     ctx = {"item": item_id, "part": part, "kind": d["kind"], "title": d["title"],
            **({"difficulty": d["difficulty"]} if d.get("difficulty") else {}),
-           **({"compute": d["compute"]} if d.get("compute") in COMPUTE else {})}
+           **({"compute": d["compute"]} if d.get("compute") in COMPUTE else {}),
+           **({"plan": d["plan"]} if d.get("plan") else {})}
     if d["kind"] == "triage":
         return Task(tid, "steward", {"plan": out}, check_triage, ctx)
     if d["kind"] == "scout":
@@ -1201,6 +1203,128 @@ def issue(ws, st, item_id, part, now, errors=()):
                    "outputs": {k: ws.rel(v) for k, v in t.outputs.items()}, "ctx": t.ctx})
 
 
+PLAN_ROLES = ("architect", "ingest", "sync")      # the tasks that write plan.md; "final" audits the run against it
+
+
+def plan_text(ws) -> tuple[str | None, str | None]:
+    """plan.md as it is on ham/main, and the commit it was read at; (None, commit) when there is none."""
+    main = rev(ws.root, MAIN)
+    if not main:
+        return None, None
+    code, out, _ = git_rc(ws.root, "show", f"{main}:plan.md")
+    return (out if code == 0 else None), main
+
+
+def plan_body(ws, name, **values) -> str:
+    """The text of one of the plan's own tasks, from prompts/plan_<name>.md."""
+    from . import plan as planmod
+    try:
+        goal = ws.p("problem.md").read_text()
+    except OSError:
+        goal = ""
+    v = {"goal": goal.strip(), "format": planmod.FORMAT, "checks": ", ".join(ws.cfg["board"]["checks"]) or "none yet",
+         **values}
+    return render.fill((render.HERE / "prompts" / f"plan_{name}.md").read_text(), v)[:MAX_TEXT]
+
+
+def plans(ws, st, now):
+    """A run that works from plan.md (`ham launch`): the board's phases are planning, active, verifying and
+    completed. Planning: nothing but the plan's own task is handed out until a plan.md that validates is on
+    ham/main: an architect writes one from the goal, or an ingest task restates the repository's own in the
+    format. Active: the current milestone's tasks are on the board; once they are all settled a sync task ticks
+    off plan.md and expands the next milestone (after the first, the checks the plan names are tried in the hub's
+    sandbox and registered: `pending_checks`, which the hub's slow work runs). With no milestone left, a final
+    task audits the run against plan.md (verifying), and the board is completed when that lands. One plan task at
+    a time; each lands like any change, checked and reviewed."""
+    from . import plan as planmod
+    p = st["plan"]
+    p.setdefault("posted", {})
+    p.setdefault("synced", [])
+    p.setdefault("closed", [])
+    for i, x in st["items"].items():
+        d = descriptor(ws, i) or {}
+        if d.get("plan") in PLAN_ROLES and x["state"] in SETTLED and not x.get("absorbed"):
+            x["absorbed"], p["read"] = True, None
+        elif d.get("plan") == "final" and x["state"] in SETTLED and p.get("phase") == "verifying":
+            p["phase"] = "completed"
+            ws.event("plan_completed", task=i, state=x["state"])
+    if p.get("phase") == "completed" or any(
+            x["state"] in LIVE and (descriptor(ws, i) or {}).get("plan") for i, x in st["items"].items()):
+        return
+    text, main = plan_text(ws)
+    checks = list(ws.cfg["board"]["checks"])
+    if p.get("read") != main or not planmod.read_json(ws):
+        tries = int(ws.cfg["autonomy"]["plan_tries"])
+        if text is None or planmod.validate(text, checks):
+            if p.get("phase") not in (None, "planning") and text is not None:
+                errs = planmod.validate(text, checks)       # a sync left it broken: put right, not started over
+            else:
+                p["phase"], errs = "planning", planmod.validate(text, checks) if text is not None else []
+            if p.get("tries", 0) >= tries:
+                if not p.get("stuck"):
+                    p["stuck"] = True
+                    ws.event("plan_failed", tries=p["tries"], errors=errs[:5])
+                return
+            p["tries"] = p.get("tries", 0) + 1
+            role = "architect" if text is None else "ingest"
+            new = post(ws, st, "Write plan.md" if text is None else "Put plan.md in the run's format", plan_body(
+                ws, role, errors="\n".join(f"- {e}" for e in errs) or "- (none: there is no plan.md yet)"),
+                "do", None, (), "hub", True, now, ["plan.md"], plan_role=role)
+            st["items"][new]["auto"] = True
+            return
+        parsed = planmod.parse(text, checks)
+        planmod.write_json(ws, parsed)
+        p.update(read=main, tries=0)
+        if p.get("phase") in (None, "planning"):
+            p["phase"] = "active"
+            ws.event("plan_ready", commit=main, milestones=len(parsed["milestones"]))
+    parsed = planmod.read_json(ws)
+    # The milestone worked on: the first plan.md does not show done. What landed counts once the sync after it
+    # has ticked it off; a milestone synced and still open is closed (below), so the plan always moves on.
+    m = next((m for m in parsed["milestones"] if m["id"] not in p["closed"] and not all(t["done"] for t in m["tasks"])),
+             None)
+    if m is None:
+        new = post(ws, st, "Check the run against plan.md", plan_body(ws, "final"), "research", None, (), "hub", True,
+                   now, plan_role="final")
+        st["items"][new]["auto"], p["phase"] = True, "verifying"
+        return
+    for t in m["tasks"]:                    # the current milestone's tasks, on the board once each
+        if t["done"] or t["id"] in p["posted"]:
+            continue
+        body = (t["text"] + "".join(f"\n- It shows: {b}" for b in t["behaviours"])
+                + f"\n\nThis is task {t['id']} of plan.md, milestone {m['id']}: {m['title']}. Read plan.md first: "
+                  "its Architecture & Key Decisions section is the design to follow.")
+        try:
+            p["posted"][t["id"]] = post(
+                ws, st, f"{t['id']}: {t['text']}"[:MAX_TITLE], body, t["kind"] if t["kind"] in POSTABLE else "do",
+                t["check"] if t["check"] in ws.cfg["board"]["checks"] and t["kind"] == "do" else None,
+                [p["posted"][x] for x in t["deps"] if p["posted"].get(x) in st["items"]], "hub", True, now,
+                t["scope"], plan_task=t["id"])
+            st["items"][p["posted"][t["id"]]]["auto"] = True
+        except HamError as e:
+            p["posted"][t["id"]] = None
+            ws.event("plan_task_refused", task=t["id"], error=str(e)[:300])
+    mine = [p["posted"].get(t["id"]) for t in m["tasks"] if not t["done"]]
+    if all(i is None or st["items"][i]["state"] in SETTLED for i in mine):
+        if m["id"] in p["synced"]:          # synced, and plan.md still shows it open: it is over all the same
+            p["closed"].append(m["id"])
+            return
+        p["synced"].append(m["id"])
+        if len(p["synced"]) == 1:           # the first milestone set the project up: try the checks it named
+            p["pending_checks"] = {k: v for k, v in parsed["checks"].items() if k not in ws.cfg["board"]["checks"]}
+        lines = []
+        for t in m["tasks"]:
+            i = p["posted"].get(t["id"])
+            x = st["items"].get(i or "", {})
+            lines.append(f"- {t['id']}: " + ("done already" if t["done"] else "not posted (refused)" if not i else
+                                             f"{x['state']} as {i}" + (f", landed at `{str(x['landed'])[:12]}`"
+                                                                       if x.get("landed") else "")))
+        new = post(ws, st, f"Update plan.md after {m['id']}", plan_body(ws, "sync", milestone=f"{m['id']}: {m['title']}",
+                                                                       outcome="\n".join(lines)),
+                   "do", None, (), "hub", True, now, ["plan.md"], plan_role="sync")
+        st["items"][new]["auto"] = True
+
+
 def held_research(ws, st, now):
     """Post the research tasks the rounds asked for on candidates they held back (engine.look_into), once each.
     The rounds' state is the engine's; it is read and written here under the same lock the step holds."""
@@ -1234,11 +1358,12 @@ def step(ws, st, now):
                 approve(ws, st, item_id, by="hub")
                 st["items"][item_id]["auto"] = True
     adopt(ws, st, now)
-    if intake_due(ws, st):
+    planned = bool(st.get("plan"))          # a run that works from plan.md: the plan, not intake or triage, says
+    if not planned and intake_due(ws, st):  # what comes next (plans)
         new = post(ws, st, "Read the project and put its first work on the board", "", "intake", None, (), "hub",
                    True, now)
         st["items"][new]["auto"], st["intaken"] = True, now
-    if triage_due(ws, st, now):
+    if not planned and triage_due(ws, st, now):
         new = post(ws, st, "Turn what members have shared into tasks", "", "triage", None, (), "hub", True, now)
         st["items"][new]["auto"], st["triaged"] = True, now
     why = scout_due(ws, st, now)
@@ -1247,6 +1372,8 @@ def step(ws, st, now):
         st["items"][new].update(auto=True, trigger=why)
         st["scouted"] = now
     steering(ws, st, now)
+    if planned:
+        plans(ws, st, now)
     for item_id in sorted(st["items"]):
         # What `advance` may change of this item, kept, so that one that raises is put back as it was: nothing of
         # it is half applied. It is then set aside for a person, and every other item goes on.
@@ -1301,6 +1428,9 @@ def advance(ws, st, item_id, now, retries):
             st["tasks"].pop(f"{item_id}.{part}", None)
         item.update(state="proposed", approved=None, why=["the task's text changed after it was approved"])
         return
+    if item["state"] == "open" and (st.get("plan") or {}).get("phase") == "planning" \
+            and not d.get("plan") and d["kind"] != "steer":
+        return                                      # nothing is built before the plan is on ham/main
     if item["state"] == "open" and item.get("defer_until"):
         if item["defer_until"] > now:               # deferred: nobody is given it yet
             return
@@ -2296,7 +2426,8 @@ def text(ws, st) -> str:
     items, research = rows(ws, st), round_rows(st)
     if not items and not research:
         return "Board: no tasks."
-    lines = [f"Board: {len(items) + len(research)} task(s)" + (f". BLOCKED: {st['blocked']}" if st.get("blocked") else "")]
+    lines = [f"Board: {len(items) + len(research)} task(s)" + (f". BLOCKED: {st['blocked']}" if st.get("blocked") else "")
+             + (f". Working from plan.md: {st['plan'].get('phase')}" if st.get("plan") else "")]
     for r in items:
         # A task somebody holds is being worked on, whatever it waited as before.
         state = {"open": "working", "rework": "working again", "review": "in review"}.get(r["state"], r["state"]) \

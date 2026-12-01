@@ -79,7 +79,25 @@ To run Claude Code from a clone without installing the plugin: `claude --plugin-
 
 ## Use
 
-**The quickest: adopt a project you already have.** In its repository (or tell your agent to):
+**From a goal: plan first.** In an empty folder, or a project of yours:
+
+```sh
+ham launch my-app --prompt "A command-line calculator in Python: + - * / and parentheses, with tests."
+```
+
+An empty folder becomes a git repository with a first commit. Then the run works from `plan.md`, in the shape of
+this repository's own: goal and non-goals, architecture and key decisions, how it is checked, milestones of small
+tasks, and done criteria. Where there is no `plan.md`, the first task is an architect agent writing one from the
+goal, with no application code; a `plan.md` in another shape is restated in this one first; one in this shape is
+worked from at once. Nothing else is handed out until a plan that validates (`hamstercule/plan.py`) is on
+`ham/main`: the hub refuses a plan task's hand-in otherwise, or one that changes any other file. Then the board
+gets the first milestone's tasks (with their dependencies, scopes and checks), and when they are all settled a
+sync task ticks them off in `plan.md`, records any change of design and readies the next milestone. After the
+first milestone, the checks the plan names (`- check: tests = <command>` under Compute & Verification Strategy)
+are tried in the hub's sandbox and, if they pass, run on every change from then on. With no milestone left, a
+last task audits the run against the done criteria. `.hamstercule/plan.json` is what the hub read of it.
+
+**Or adopt a project you already have.** In its repository (or tell your agent to):
 
 ```sh
 ham adopt                 # or ask your agent to use the adopt skill; --harness codex, --agents 3, --no-start …

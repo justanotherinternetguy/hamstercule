@@ -104,6 +104,20 @@ def cmd_init(args):
           f"      5. ham up   (this machine works it), or ham hub init / password / serve (with other people)")
 
 
+def cmd_launch(args):
+    """Start a run from a goal, plan.md first: an empty folder becomes a repository with a first commit; a
+    project with no plan.md gets an architect task that writes one before any code; one with plan.md starts on its
+    first milestone. Then as `ham adopt`."""
+    from . import adopt
+    root = Path(args.path or args.C or ".").expanduser().resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    if not (root / "plan.md").exists() and not (args.prompt or "").strip():
+        raise HamError('ham launch needs --prompt "<the goal, in two to four sentences>" where there is no plan.md')
+    adopt.first_commit(root, args.prompt or "", args.name, out=lambda line: print(line, flush=True))
+    args.C, args.plan_first = str(root), True
+    return cmd_adopt(args)
+
+
 def cmd_adopt(args):
     """Add a run to the project in this directory and start working it: the checks found and tried, the intake
     turned on, then (unless --no-start) `ham up`."""
@@ -111,6 +125,8 @@ def cmd_adopt(args):
     root = Path(args.C or ".").resolve()
     say = lambda line: print(line, flush=True)
     found = adopt.adopt(root, args.name, args.trust_checks, args.check, args.link, out=say)
+    if getattr(args, "plan_first", False):
+        adopt.plan_first(root, getattr(args, "prompt", "") or "", out=say)
     say(f"\n{found['name']}: {', '.join(found['stack']) or 'stack not recognised'}, {found['files']} tracked files")
     for k, v in found["kept"].items():
         say(f"  check `{k}`: {v}   ({found['why'].get(k, 'given by hand')})")
@@ -124,8 +140,9 @@ def cmd_adopt(args):
     if found["dirty"]:
         say("  NOTE: you have uncommitted changes. Agents start from your last commit and do not see them.")
     say(f"  set up in {root / '.hamstercule'} (kept out of your commits); the project's own branches are never touched.\n"
-        "  The first task is an agent reading the project and putting its overview, known problems and first tasks "
-        "on the board.")
+        + ("  The run works from plan.md: see above for its first task." if getattr(args, "plan_first", False) else
+           "  The first task is an agent reading the project and putting its overview, known problems and first "
+           "tasks on the board."))
     if args.no_start:
         say("\nStart it with `ham up --sandbox` (one machine), or share it with other people: `ham hub init`, "
             "`ham hub password --url <address>`, `ham hub serve`.")
@@ -1879,6 +1896,23 @@ def main(argv=None) -> int:
     p.add_argument("--no-start", action="store_true", help="set up only; start later with `ham up`")
     p.add_argument("--agents", type=int, default=2, help="tasks worked on at once")
     p.add_argument("--until-done", action="store_true", help="stop once the first work is done (default: keep serving)")
+    p.add_argument("--port", type=int, default=0)
+    p.add_argument("--no-sandbox", action="store_true", help="run the agents without bubblewrap (the default is to "
+                   "use it when it is installed)")
+    harness_flags(p)
+    sandbox_flags(p)
+    p = add("launch", cmd_launch, "start a run from a goal, plan.md first: an architect agent writes the plan, then "
+                                  "the board builds it milestone by milestone")
+    p.add_argument("path", nargs="?", help="the project's folder (default: here); an empty one is made a repository")
+    p.add_argument("--prompt", help="the goal, in two to four sentences (needed where there is no plan.md yet)")
+    p.add_argument("--name", help="the run's name (default: the folder's)")
+    p.add_argument("--check", action="append", metavar="NAME=COMMAND", help="a check to add to those found")
+    p.add_argument("--link", action="append", metavar="PATH", help="an untracked path every task needs (data, a build)")
+    p.add_argument("--trust-checks", action="store_true", help="run checks without a sandbox (only when every member "
+                   "is trusted with the hub's machine)")
+    p.add_argument("--no-start", action="store_true", help="set up only; start later with `ham up`")
+    p.add_argument("--agents", type=int, default=2, help="tasks worked on at once")
+    p.add_argument("--until-done", action="store_true", help="stop once the plan is done (default: keep serving)")
     p.add_argument("--port", type=int, default=0)
     p.add_argument("--no-sandbox", action="store_true", help="run the agents without bubblewrap (the default is to "
                    "use it when it is installed)")

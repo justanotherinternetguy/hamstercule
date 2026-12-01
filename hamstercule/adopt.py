@@ -190,6 +190,54 @@ written by the first agent on the run, describes the project in detail: read it 
 """
 
 
+def first_commit(root, prompt, name=None, out=print):
+    """A folder `ham launch` starts in, made ready to adopt: a git repository, with a first commit. An empty one
+    gets a README with the goal in it; a repository that has commits is left as it is."""
+    root = Path(root)
+    if not _git(root, "rev-parse", "--git-dir"):
+        subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+        out(f"made {root} a git repository")
+    if _git(root, "rev-parse", "HEAD"):
+        return
+    if not any(p for p in root.iterdir() if p.name != ".git"):
+        title = name or root.name
+        (root / "README.md").write_text(f"# {title}\n\n{' '.join(str(prompt).split())}\n")
+    from .gitio import IDENT
+    subprocess.run(["git", "add", "-A"], cwd=root, check=True)
+    env = os.environ if _git(root, "config", "user.email") else {**os.environ, **IDENT}    # theirs, if they have one
+    subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", "Start"], cwd=root, check=True, env=env)
+    out("made the first commit")
+
+
+def plan_first(root, prompt, out=print):
+    """Turn an adopted run into one that works from plan.md: no intake (the plan says what comes first), the goal
+    in problem.md, and the board in its planning phase until a plan.md that validates is on ham/main."""
+    from . import board, plan as planmod
+    from .ws import Workspace
+    ws = Workspace(root)
+    cfg = ws.p("config.toml").read_text().replace("[board]\nintake = true\n", "[board]\n", 1)
+    ws.p("config.toml").write_text(cfg)
+    goal = " ".join(prompt.split())
+    if goal and goal not in " ".join(ws.p("problem.md").read_text().split()):
+        text = ws.p("problem.md").read_text()
+        head, _, rest = text.partition("\n")
+        ws.p("problem.md").write_text(f"{head}\n\n## Goal\n\n{goal}\n{rest}")
+    Workspace(root).freeze()
+    with ws.lock():
+        st = board.load(ws)
+        st["plan"] = {"phase": "planning"}
+        board.save(ws, st)
+    existing = root / "plan.md"
+    if not existing.exists():
+        out("no plan.md yet: the first task is an architect agent writing one, from the goal, before any code")
+    elif planmod.validate(existing.read_text(), list(ws.cfg["board"]["checks"])):
+        out("plan.md is not in the run's format: the first task restates it in that format, keeping what it says")
+    else:
+        out("plan.md is in the run's format: the board starts on its first milestone")
+    if existing.exists() and _git(root, "status", "--porcelain", "plan.md"):
+        out("NOTE: plan.md has uncommitted changes; the run works from the last commit of it")
+
+
 def adopt(root, name=None, trust=False, extra_checks=None, links=None, out=print) -> dict:
     """Set the run up in `root` and turn on its intake. Returns what was found and decided."""
     from . import engine

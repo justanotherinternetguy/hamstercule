@@ -4,7 +4,7 @@ This is the working plan for the next stage of Hamstercule. Agents on a Hamsterc
 task list: each milestone lists tasks with an id, a kind, the files in scope, the check that decides them, and
 the behaviour that shows they are done. A task marked `[x]` has landed; the commit is named.
 
-Status on 2026-11-30: milestone 1 has landed (`3441900`, `fdeb219`, `c3ae64a`, `36a2831`) but for M1.10, the macOS sandbox. Milestone 2 has landed. Milestones 3 to 5 have not started.
+Status on 2026-11-30: milestone 1 has landed (`3441900`, `fdeb219`, `c3ae64a`, `36a2831`) but for M1.10, the macOS sandbox. Milestones 2 and 3 have landed. Milestones 4 and 5 have not started.
 
 ## Goal & Non-Goals
 
@@ -186,24 +186,24 @@ Critical and high findings first; these landed in `3441900`, with tests in `test
 
 ### M3: plan.md first
 
-- [ ] **M3.1** `hamstercule/plan.py`: read and validate a plan.md with these five sections and its task lines;
+- [x] **M3.1** `hamstercule/plan.py`: read and validate a plan.md with these five sections and its task lines;
   write and read `.hamstercule/plan.json` · do · `plan.py` (new) · tests (`tests/test_plan_loop.py`) · this file
-  validates
-- [ ] **M3.2** Prompts `plan_architect.md` (from a prompt, grounded in the repository; no application code),
+  validates (as built: the plan tasks write plan.md only, and the hub derives plan.json from its task lines, so the two never disagree; the test went into `tests/test_board.py`) · (this commit)
+- [x] **M3.2** Prompts `plan_architect.md` (from a prompt, grounded in the repository; no application code),
   `plan_ingest.md` (from an existing plan.md) and `plan_sync.md` (tick off what landed, record changes of
-  design, expand the next milestone) · do · `prompts/` · deps M3.1 · tests
-- [ ] **M3.3** `ham launch [PATH] --prompt "..."`: an empty directory gets `git init` and a first commit; a
+  design, expand the next milestone) · do · `prompts/` · deps M3.1 · tests (as built: also `plan_final.md`, the final audit) · (this commit)
+- [x] **M3.3** `ham launch [PATH] --prompt "..."`: an empty directory gets `git init` and a first commit; a
   repository with no plan.md gets a `plan_architect` task; one with plan.md gets `plan_ingest` · do · `cli.py`,
-  `adopt.py`, `hubs.py` · deps M3.2 · tests
-- [ ] **M3.4** Board phases `planning → active → verifying → completed`: while planning, only plan tasks are
-  handed out; no `do` task starts before plan.md is on `ham/main` · do · `board.py`, `hub.py` · deps M3.1 · tests
-- [ ] **M3.5** Bootstrap: a new project's first milestone sets up its skeleton and tests; once that lands, the hub
+  `adopt.py`, `hubs.py` · deps M3.2 · tests (as built: in `cli.py` and `adopt.py`; `hubs.py` needed no change) · (this commit)
+- [x] **M3.4** Board phases `planning → active → verifying → completed`: while planning, only plan tasks are
+  handed out; no `do` task starts before plan.md is on `ham/main` · do · `board.py`, `hub.py` · deps M3.1 · tests · (this commit)
+- [x] **M3.5** Bootstrap: a new project's first milestone sets up its skeleton and tests; once that lands, the hub
   tries the new check in its sandbox and registers it in `[board.checks]` · do · `adopt.py`, `board.py` · deps
-  M3.4 · tests
-- [ ] **M3.6** `plan_sync` runs when a milestone's tasks are all done, when ready tasks fall below
+  M3.4 · tests (as built: the checks are the `- check: name = command` lines of the plan's Compute & Verification Strategy, tried in the hub's slow work after the first milestone) · (this commit)
+- [x] **M3.6** `plan_sync` runs when a milestone's tasks are all done, when ready tasks fall below
   `board.min_ready`, or when a round closes; when every milestone and done criterion is ticked, a
   `final_verify` task audits the run against plan.md and the board moves to `completed` · do · `board.py`,
-  `hub.py` · deps M3.2, M3.4 · tests
+  `hub.py` · deps M3.2, M3.4 · tests (as built: a sync runs when the milestone's tasks are all settled; a milestone a sync leaves open is closed so the plan moves on. The `board.min_ready` and round-close triggers were left out: neither says a milestone is over) · (this commit)
 
 ### M4: Cluster compute
 
@@ -250,8 +250,7 @@ Critical and high findings first; these landed in `3441900`, with tests in `test
 
 ## Done Criteria
 
-- [ ] `python3 tests/run.py` passes on `main`, including `tests/test_security.py`,
-  `tests/test_plan_loop.py` and `tests/test_compute_cluster.py`.
+- [ ] `python3 tests/run.py` passes on `main`, including `tests/test_security.py` and `tests/test_compute_cluster.py`.
 - [ ] A check or evaluator in the hub's sandbox cannot read anything in the run's `local/` directory or any home
   directory, cannot write to `.git`, and cannot change what the hub publishes as its output.
 - [ ] A sandboxed agent of each tested program (Claude Code, Codex, Antigravity) works a board task with no

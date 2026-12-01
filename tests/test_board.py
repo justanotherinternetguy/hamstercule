@@ -1,5 +1,6 @@
 """The task board: posted work, leased to nodes of different owners, checked and landed by the hub."""
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -632,6 +633,79 @@ class Board(unittest.TestCase):
         t.nodes["alice"].release(got["id"])
         t.clock += 3600                                         # its lease's backoff
         self.assertEqual(t.go()["items"][a]["reviews"][-1]["by"], "bob")
+
+    def test_a_run_from_a_goal_plans_first_then_builds_it_milestone_by_milestone(self):
+        from hamstercule import plan as planmod
+        self.assertEqual(planmod.validate((HERE.parent / "plan.md").read_text(), ["tests"]), [])   # ours does
+        t = self.team(names=("alice", "bob"), board={"review": "unchecked"})
+        early = t.post("tidy the readme")
+        t.human(lambda ws, st: st.update(plan={"phase": "planning"}))
+        plan = ("# Calc\n\n## Goal & Non-Goals\n\nA calculator.\n\n## Architecture & Key Decisions\n\ncalc.py.\n\n"
+                "## Compute & Verification Strategy\n\n- check: smoke = python3 check.py\n\n## Milestones\n\n"
+                "### M1: Basics\n\n- [{a}] **M1.1** Add mul to calc.py · do · `calc.py`\n"
+                "- [{a}] **M1.2** Add div to calc.py · do · `calc.py` · deps M1.1\n\n### M2: More\n\n"
+                "- [{b}] **M2.1** Add pow to calc.py · do · smoke\n\n## Done Criteria\n\n- [{b}] all four work\n")
+        writes = {"architect": plan.format(a=" ", b=" "), "sync": None}
+        syncs = [plan.format(a="x", b=" "), plan.format(a="x", b="x")]
+        seen = []
+
+        def everyone(passes=40, until=lambda: False):
+            for _ in range(passes):
+                t.hub.cycle(now=t.clock)
+                if until():
+                    return
+                for n in t.nodes.values():
+                    for task in n.next(1)["tasks"]:
+                        item = task["id"].split(".")[0]
+                        d, sc = board.descriptor(t.ws, item), {}
+                        seen.append((item, d.get("plan"), d.get("plan_task")))
+                        if task["role"] == "worker" and d.get("plan") == "architect":
+                            sc = {"worker": {item: {"write": {"plan.md": writes["architect"]}}}}
+                        elif task["role"] == "worker" and d.get("plan") == "sync":
+                            sc = {"worker": {item: {"write": {"plan.md": syncs.pop(0)}}}}
+                        fake_agent.act(task["prompt_file"][:-3] + ".json", sc)
+                        res = n.submit(task["id"])
+                        assert res.get("ok"), res
+            raise AssertionError(board.text(t.ws, t.board()))
+        phase = lambda: t.board()["plan"]["phase"]
+        everyone(until=lambda: phase() == "active")
+        self.assertEqual(seen[0][1], "architect")                       # the plan first,
+        self.assertNotIn(early, [i for i, _, _ in seen])                # and nothing else while it is written
+        self.assertEqual(sh(t.ws.root, "show", "ham/main:plan.md"), plan.format(a=" ", b=" ").strip())
+        st = t.board()
+        one, two = (st["plan"]["posted"][x] for x in ("M1.1", "M1.2"))
+        self.assertEqual(board.descriptor(t.ws, two)["deps"], [one])
+        self.assertNotIn("M2.1", st["plan"]["posted"])                  # one milestone at a time
+        self.assertEqual(planmod.read_json(t.ws)["milestones"][0]["id"], "M1")
+        everyone(until=lambda: phase() == "completed", passes=80)
+        self.assertEqual(t.hub.ws.cfg["board"]["checks"]["smoke"], "python3 check.py")    # tried, then registered
+        self.assertEqual(t.hub.ws.tampered(), [])
+        st = t.board()
+        self.assertEqual(board.descriptor(t.ws, st["plan"]["posted"]["M2.1"])["check"], "smoke")
+        roles = [r for _, r, _ in seen if r]
+        self.assertEqual([r for r in dict.fromkeys(roles)], ["architect", "sync", "final"])
+        self.assertEqual(st["items"][early]["state"], "completed")
+        # a plan task that hands in a plan.md the run cannot work from, or anything besides it, is refused
+        landed = st["items"][st["plan"]["posted"]["M2.1"]]["landed"]
+        bad = t.hub.plan_errors(sh(t.ws.root, "rev-parse", f"{landed}~1"), landed)
+        self.assertTrue(bad and "nothing else" in bad[0], bad)
+        # a project that has a plan.md in the format already starts on its first milestone, with no plan task
+        root, index = t.ws.root, str(t.tmp / "plan.index")
+        git = lambda *a, stdin=None: subprocess.run(["git", *a], cwd=root, input=stdin, text=True, check=True,
+                                                    capture_output=True, env={**os.environ, "GIT_INDEX_FILE": index,
+                                                                              "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
+                                                                              "GIT_COMMITTER_NAME": "t",
+                                                                              "GIT_COMMITTER_EMAIL": "t@t"}).stdout.strip()
+        git("read-tree", "ham/main")
+        blob = git("hash-object", "-w", "--stdin", stdin=plan.format(a=" ", b=" ").replace("Basics", "Again"))
+        git("update-index", "--add", "--cacheinfo", f"100644,{blob},plan.md")
+        git("update-ref", board.MAIN, git("commit-tree", git("write-tree"), "-p", "ham/main", "-m", "a plan"))
+        t.human(lambda ws, st: st.update(plan={"phase": "planning"}))
+        t.hub.cycle(now=t.clock)
+        st = t.board()
+        self.assertEqual(st["plan"]["phase"], "active")
+        fresh = [board.descriptor(t.ws, i) for i in st["plan"]["posted"].values()]
+        self.assertEqual(sorted(d["plan_task"] for d in fresh), ["M1.1", "M1.2"])
 
     def test_a_lone_owner_reviews_in_a_fresh_context_and_it_is_on_the_record(self):
         t = self.team(names=("alice",))
