@@ -1,0 +1,31 @@
+{
+ "id": "K011",
+ "kind": "lesson",
+ "title": "dash does not exec a wrap's sh -c",
+ "summary": "To fake a stopped check, signal the process group (`kill -TERM 0`), not `$$`.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T002.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796128331,
+ "status": "open",
+ "chars": 219,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T002.do",
+  "commit": "f660d22559ec2e0ce271d2a8183de9ef181611ec"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

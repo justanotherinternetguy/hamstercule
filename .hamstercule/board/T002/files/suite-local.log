@@ -1,0 +1,4 @@
+......................................................................................................................................................................................................................................................................................................................................................................................................................................
+422 tests in 100s on 16 workers; slowest: test_from_the_password_to_a_finished_run 55s, test_one_command_serves_a_run_and_works_it_with_lo 44s, test_joining_with_an_address_and_a_password_and_wo 43s, test_any_agent_program_that_takes_a_prompt_can_wor 41s, test_a_plan_asks_the_board_for_work_and_the_rounds 33s
+OK
+rc=0

@@ -113,3 +113,8 @@
 {"t": 1796128326, "event": "task_sent_back", "task": "T004", "why": ["it no longer merges onto the integration branch, which moved while you worked: conflicts in tests/test_compute_cluster.py"]}
 {"t": 1796128326, "event": "task_open", "task": "T004.do", "cap": "build"}
 {"t": 1796128326, "event": "leased", "task": "T004.do", "node": "codex-laptop-7104f128"}
+{"t": 1796128331, "event": "submitted", "task": "T002.do", "node": "claude-laptop-3dcff640", "sha": "dd941e04c705dfced38515bda9725bfa00908396"}
+{"t": 1796128331, "event": "task_completed", "task": "T002", "by": "claude-laptop-3dcff640", "commit": "f660d22559ec2e0ce271d2a8183de9ef181611ec"}
+{"t": 1796128331, "event": "lesson", "id": "K010", "what": "lesson", "title": "HAM_ROOT leaks into tests run by an agent", "summary": "Remove HAM_ROOT from the environment of any `ham` subprocess a test starts without -C.", "node": "claude-laptop-3dcff640"}
+{"t": 1796128331, "event": "lesson", "id": "K011", "what": "lesson", "title": "dash does not exec a wrap's sh -c", "summary": "To fake a stopped check, signal the process group (`kill -TERM 0`), not `$$`.", "node": "claude-laptop-3dcff640"}
+{"t": 1796128331, "event": "leased", "task": "T007.do", "node": "agy-laptop-d7271a4f"}

@@ -1,0 +1,8 @@
+J626f48fa117f: queued, next to start
+J626f48fa117f: placed on pve1-cpu
+pve1-cpu
+24
+git email: none
+.....
+5 tests in 4s on 5 workers; slowest: test_a_round_and_the_board_share_one_table_and_one 4s, test_shared_words_reach_agents_fenced_with_who_wro 2s, test_a_change_that_fails_the_check_goes_back_and_n 1s, test_one_owner_cannot_corner_the_tasks 1s, test_a_title_that_says_it_reverts_a_commit_reverts 0s
+OK
