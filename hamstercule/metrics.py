@@ -41,20 +41,14 @@ def compute(ws) -> dict:
     why = Counter("conflict" if "conflicts in" in " ".join(e.get("why", [])) else
                   "check" if "the check" in " ".join(e.get("why", [])) else
                   "already_present" if "already there" in " ".join(e.get("why", [])) else "other" for e in back)
-    reviews = [e for e in ev if e["event"] == "task_reviewed"]
-    rejected = sum(1 for e in reviews if e.get("verdict") != "accept")
     st = board.load(ws)
     # A change everything of which was on ham/main already lands as itself: completed, with ham/main as it was.
     duplicate = sum(1 for x in st["items"].values() if x["state"] == "completed" and x.get("landed")
                     and x["landed"] == x.get("main_at"))
-    self_reviews = sum(1 for x in st["items"].values() for r in x.get("reviews", []) if r.get("self_check"))
-    attempts = n["task_completed"] + len(back) + rejected
+    attempts = n["task_completed"] + len(back)
     out["board"] = {"posted": n["task_posted"], "completed": n["task_completed"],
                     "waiting_for_a_person": sum(1 for x in st["items"].values() if x["state"] in ("proposed", "input-required")),
-                    "sent_back_by_the_hub": dict(why), "rejected_by_review": rejected,
-                    "rework_rate": rate(len(back) + rejected, attempts),
-                    "reviews": len(reviews), "review_reject_rate": rate(rejected, len(reviews)),
-                    "reviews_that_were_self_checks": self_reviews,
+                    "sent_back_by_the_hub": dict(why), "rework_rate": rate(len(back), attempts),
                     "duplicate_work": duplicate}
     # Whether telling agents about each other helped: notes sent, and how often work still came back conflicting.
     out["board"]["agents_told"] = {"of_a_change_landed_on_their_files": n["task_nearby"],
@@ -77,11 +71,8 @@ def compute(ws) -> dict:
     out["board"]["by_difficulty"] = {k: {**{f: v for f, v in c.items() if f != "attempts_of_completed"},
                                          "attempts_per_completed": rate(c["attempts_of_completed"], c["completed"])}
                                      for k, c in sorted(by_level.items())}
-    # Whether giving a failed change to somebody else, and letting agents say a check is wrong, pay: how often
-    # a retry went to another owner, and how often an agent flagged its check instead of getting round it.
-    retries = [e for e in ev if e["event"] == "leased" and e.get("after_failure")]
-    out["board"]["retries_after_a_failure"] = {"leased": len(retries),
-                                               "to_another_owner": sum(1 for e in retries if e.get("another_owner"))}
+    # Whether letting agents say a check is wrong pays: how often an agent flagged its check instead of getting
+    # round it.
     out["board"]["checks_flagged_as_wrong"] = n["task_flagged"]
     out["board"]["proposals"] = {"replaced_by_a_later_one": n["task_superseded"],
                                  "not_added_as_duplicates": n["task_duplicate"],
@@ -172,12 +163,9 @@ def text(m) -> str:
         "agent's work stopped changing.",
         f"Board: {b['posted']} posted, {b['completed']} completed, {b['waiting_for_a_person']} waiting for a person. "
         f"Rework rate {pct(b['rework_rate'])}: the hub sent back {sum(b['sent_back_by_the_hub'].values())} "
-        f"({', '.join(f'{k} {v}' for k, v in b['sent_back_by_the_hub'].items()) or 'none'}), reviewers rejected "
-        f"{b['rejected_by_review']} of {b['reviews']} ({pct(b['review_reject_rate'])}). "
-        f"{b['reviews_that_were_self_checks']} review(s) were self-checks. Duplicate work: {b['duplicate_work']}.",
+        f"({', '.join(f'{k} {v}' for k, v in b['sent_back_by_the_hub'].items()) or 'none'}). "
+        f"Duplicate work: {b['duplicate_work']}.",
         f"Agents told: {told}.",
-        f"After a failure: {b['retries_after_a_failure']['leased']} retries handed out, "
-        f"{b['retries_after_a_failure']['to_another_owner']} to another owner's agent. "
         f"{b['checks_flagged_as_wrong']} check(s) flagged as wrong by the agent doing the task.",
         f"Proposals: {b['proposals']['replaced_by_a_later_one']} replaced by a later one, "
         f"{b['proposals']['not_added_as_duplicates']} not added as duplicates; {b['proposals']['deferred']} deferral(s). "

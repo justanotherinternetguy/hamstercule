@@ -11,7 +11,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 
-from hamstercule import board, mcp  # noqa: E402
+from hamstercule import mcp  # noqa: E402
 from test_board import MUL, BoardTeam  # noqa: E402
 
 META = {"io.modelcontextprotocol/protocolVersion": "2026-07-28",
@@ -62,7 +62,7 @@ class Mcp(unittest.TestCase):
         self.assertEqual((body["result"]["resultType"], body["result"]["cacheScope"]), ("complete", "public"))
         self.assertTrue(all(x["inputSchema"]["type"] == "object" and x["description"] for x in tools))
         self.assertEqual(len({x["name"] for x in tools}), len(tools))
-        for name in ("task_next", "task_submit", "message_send", "read_diff"):
+        for name in ("task_next", "task_submit", "message_send", "read_file"):
             self.assertIn(name, [x["name"] for x in tools])
         # a client of an earlier revision still shakes hands
         status, body = mcp.dispatch(t.hub, "robo", {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
@@ -85,43 +85,6 @@ class Mcp(unittest.TestCase):
         self.assertEqual((status, body["error"]["code"]), (400, -32020))
         self.assertEqual(mcp.dispatch(t.hub, "robo", ["not", "an", "object"])[0], 400)
 
-    def test_a_member_with_no_clone_reviews_a_change_and_it_lands(self):
-        t = self.team(names=("alice",))
-        a = t.post("add mul", body="Add mul(a, b) to calc.py.", check="tests")
-        t.go({"worker": {a: {"append": {"calc.py": MUL}}}}, until=lambda st: st["items"][a]["state"] == "review")
-        self.assertEqual(t.nodes["alice"].next(2)["tasks"], [])     # the author's owner is not offered her own review
-        got, err = self.call(t, "task_next")
-        self.assertFalse(err)
-        task = got["tasks"][0]
-        self.assertEqual(task["task"], f"{a}.review")
-        text = task["instructions"]
-        self.assertIn("<task-text>\nAdd mul(a, b) to calc.py.\n</task-text>", text)
-        self.assertIn("in a sandbox and it passed", text)
-        self.assertNotIn(str(t.ws.root), text)                      # nothing of the hub's machine in it
-        self.assertNotIn("ham check", text)
-        diff, err = self.call(t, "read_diff", task=task["task"])
-        self.assertIn("+def mul(a, b):", diff)
-        self.assertIn("def mul", self.call(t, "read_file", path="calc.py", task=task["task"])[0])
-        self.assertIn(f"# {a}.do", self.call(t, "read_file", path=f".hamstercule/board/{a}/report.md")[0])
-        # a verdict is validated before anything is recorded
-        said, err = self.call(t, "task_submit", task=task["task"], output="looks fine to me")
-        self.assertTrue(err)
-        self.assertIn("not valid JSON", said)
-        said, err = self.call(t, "task_submit", task=task["task"], output=json.dumps({**VERDICT, "checks": []}))
-        self.assertTrue(err)
-        self.assertIn("at least one check", said)
-        said, err = self.call(t, "task_submit", task=task["task"], output=json.dumps({**VERDICT, "tried": []}))
-        self.assertTrue(err)                                        # an accept of code names an input of its own
-        self.assertIn("tried", said)
-        self.assertEqual(t.board()["tasks"][task["task"]]["state"], "leased")
-        done, err = self.call(t, "task_submit", task=task["task"], output=json.dumps(VERDICT), idempotency_key="k1")
-        self.assertEqual((err, done["submitted"]), (False, task["task"]))
-        again, _ = self.call(t, "task_submit", task=task["task"], output=json.dumps(VERDICT), idempotency_key="k1")
-        self.assertEqual(again, done)                               # a retried call is not applied twice
-        st = t.go()
-        self.assertEqual(st["items"][a]["state"], "completed")
-        self.assertEqual((st["items"][a]["reviews"][-1]["by"], st["items"][a]["by"]), ("robo", "alice"))
-        self.assertIn("def mul", t.main())
 
     def test_it_answers_a_question_and_is_never_handed_code_or_work_outside_its_roles(self):
         t = self.team(names=("alice",))
@@ -137,10 +100,9 @@ class Mcp(unittest.TestCase):
         self.assertTrue(err and "too short" in said)
         self.assertFalse(self.call(t, "task_beat", task=f"{q}.do", note="reading calc.py")[1])
         self.assertFalse(self.call(t, "task_submit", task=f"{q}.do", output=ANSWER)[1])
-        self.assertEqual(self.call(t, "task_next")[0]["tasks"], [])             # its own answer is not its to review
         st = t.go({"worker": {code: {"append": {"calc.py": MUL}}}},
                   until=lambda st: st["items"][q]["state"] == "completed")
-        self.assertEqual((st["items"][q]["by"], st["items"][q]["reviews"][-1]["by"]), ("robo", "alice"))
+        self.assertEqual((st["items"][q]["by"], st["items"][q]["reviews"]), ("robo", []))     # kept as handed in
         self.assertEqual(t.ws.p("board", q, "report.md").read_text(), ANSWER)
 
     def test_posting_messages_and_reading_stay_inside_the_rules(self):

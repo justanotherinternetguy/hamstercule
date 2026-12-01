@@ -62,10 +62,8 @@ def board_project(tmp, wrap="sh -c {cmd}", board=None, scout=None, autonomy=None
                     ("[runner]\n", "[runner]\nwrap = " + json.dumps(wrap) + "\n")):
         assert off in cfg
         cfg = cfg.replace(off, on, 1)
-    # Most tests here are about the review (careful pace), and about what a person does when a task waits or is
-    # proposed (orchestrate off, approval on).
-    for key, value in {"pace": "careful", "review": "always", "orchestrate": False, "approval": True,
-                       **(board or {})}.items():
+    # Most tests here are about what a person does when a task waits or is proposed (orchestrate off, approval on).
+    for key, value in {"orchestrate": False, "approval": True, **(board or {})}.items():
         cfg = cfg.replace("[board]\n", f"[board]\n{key} = {json.dumps(value)}\n", 1)
     for key, value in (scout or {}).items():
         cfg = cfg.replace("[scout]\n", f"[scout]\n{key} = {json.dumps(value)}\n", 1)
@@ -130,7 +128,7 @@ class Board(unittest.TestCase):
         self.addCleanup(t.close)
         return t
 
-    def test_a_task_is_done_checked_reviewed_by_someone_else_and_landed(self):
+    def test_a_task_is_done_checked_and_landed(self):
         t = self.team()
         head = sh(t.ws.root, "rev-parse", "HEAD")
         a = t.post("add mul", body="Add mul(a, b) to calc.py.", check="tests")
@@ -141,9 +139,7 @@ class Board(unittest.TestCase):
         files = sh(t.remote, "ls-tree", "-r", "--name-only", "ham/main")
         self.assertNotIn(".hamstercule", files)                 # the integration branch carries code only
         self.assertEqual(sh(t.remote, "rev-list", "--count", "ham/main"), "3")      # the project's commit, the start, one per task
-        for item in st["items"].values():                       # nobody reviewed their own work
-            self.assertNotEqual(item["reviews"][-1]["by"], item["by"])
-            self.assertFalse(item["reviews"][-1]["self_check"])
+        self.assertEqual([x["reviews"] for x in st["items"].values()], [[], []])    # nobody reviews anything
         chk = t.ws.read_json(t.ws.p("board", a, "check.1.json"))
         self.assertEqual((chk["ok"], chk["sandboxed"], chk["name"]), (True, True, "tests"))
         ev = [(e["event"], e.get("task")) for e in t.ws.read_jsonl(t.ws.p("events.jsonl"))]
@@ -156,8 +152,8 @@ class Board(unittest.TestCase):
         self.assertIn("task board only", subprocess.run([str(HERE.parent / "bin" / "ham"), "-C", str(t.ws.root), "status"],
                                                         capture_output=True, text=True).stdout)
 
-    def test_a_change_its_check_vouches_for_lands_without_a_reviewer(self):
-        t = self.team(board={"review": "unchecked"})            # the default
+    def test_a_change_lands_on_its_check_or_with_none_on_its_merge(self):
+        t = self.team()
         a = t.post("add mul", body="Add mul(a, b) to calc.py.", check="tests")
         b = t.post("note the units", body="Say in notes/units.txt what the numbers mean.")    # nothing checks this one
         c = t.post("break add", body="Change add.", check="tests")
@@ -165,13 +161,11 @@ class Board(unittest.TestCase):
                               c: [{"write": {"calc.py": "def add(a, b):\n    return a - b\n"}}, {"append": {"calc.py": "\n# kept\n"}}]}})
         self.assertEqual({x["state"] for x in st["items"].values()}, {"completed"})
         self.assertIn("def mul", t.main())
-        self.assertEqual(st["items"][a]["reviews"], [])         # checked by the hub, landed, nobody waited
-        self.assertEqual(len(st["items"][b]["reviews"]), 1)     # no check: another owner's agent looked at it
-        self.assertNotEqual(st["items"][b]["reviews"][0]["by"], st["items"][b]["by"])
-        self.assertEqual(st["items"][c]["reviews"], [])         # the failed check sent it back; the second try landed
-        self.assertEqual(st["items"][c]["attempt"], 2)
+        self.assertTrue(t.ws.read_json(t.ws.p("board", a, "check.1.json"))["ok"])     # checked by the hub, landed
+        self.assertFalse(t.ws.p("board", b, "check.1.json").exists())   # no check: landed on its merge
+        self.assertEqual(st["items"][c]["attempt"], 2)          # the failed check sent it back; the second try landed
         leased = [e["task"] for e in t.ws.read_jsonl(t.ws.p("events.jsonl")) if e["event"] == "leased"]
-        self.assertNotIn(f"{a}.review", leased)
+        self.assertEqual([x for x in leased if not x.endswith(".do")], [])     # nothing but the work itself
 
     def test_two_changes_that_collide_one_lands_and_the_other_is_redone_on_top(self):
         t = self.team()
@@ -203,10 +197,9 @@ class Board(unittest.TestCase):
         again = t.ws.p("prompts", f"{late}.do.md").read_text()
         self.assertIn("This is another attempt", again)
         self.assertIn("git cherry-pick -n", again)
-        self.assertEqual(len(st["items"][late]["reviews"]), 2)  # the redone change was reviewed again
         self.assertEqual(sh(t.remote, "rev-list", "--count", "ham/main"), "4")   # on top of the project's own history
 
-    def test_a_change_that_fails_the_check_goes_back_before_anyone_reviews_it(self):
+    def test_a_change_that_fails_the_check_goes_back_and_never_lands(self):
         t = self.team()
         a = t.post("add mul", check="tests")
         st = t.go({"worker": {a: [{"write": {"BROKEN": "x"}}, {"append": {"calc.py": MUL}}]}})
@@ -214,33 +207,22 @@ class Board(unittest.TestCase):
         self.assertEqual((item["state"], item["attempt"]), ("completed", 2))
         self.assertFalse(t.ws.read_json(t.ws.p("board", a, "check.1.json"))["ok"])
         self.assertTrue(t.ws.read_json(t.ws.p("board", a, "check.2.json"))["ok"])
-        self.assertEqual([r["attempt"] for r in item["reviews"]], [2])          # no reviewer saw the broken one
         self.assertNotIn("BROKEN", sh(t.remote, "ls-tree", "-r", "--name-only", "ham/main"))
         self.assertIn("the check `tests` failed", t.ws.p("prompts", f"{a}.do.md").read_text())
 
-    def test_a_rejecting_review_sends_it_back_with_the_objection(self):
-        t = self.team()
-        a = t.post("add mul", check="tests")
-        st = t.go({"worker": {a: {"append": {"calc.py": MUL}}}, "reviewer": {a: ["mul has no test of its own", "accept"]}})
-        item = st["items"][a]
-        self.assertEqual((item["state"], item["attempt"]), ("completed", 2))
-        self.assertEqual([r["verdict"] for r in item["reviews"]], ["reject", "accept"])
-        self.assertIn("mul has no test of its own", t.ws.p("prompts", f"{a}.do.md").read_text())
-        self.assertEqual(t.main().count("def mul"), 1)          # landed once, not once per attempt
 
     def test_a_task_that_keeps_coming_back_waits_for_a_person(self):
         t = self.team()
         a = t.post("add mul", check="tests")
-        sc = {"worker": {a: {"append": {"calc.py": MUL}}}, "reviewer": {a: "still not right"}}
+        sc = {"worker": {a: {"write": {"BROKEN": "x"}}}}
         st = t.go(sc, until=lambda st: st["items"][a]["state"] == "input-required")
         item = st["items"][a]
-        self.assertEqual((item["attempt"], item["asked_by"]), (3, "hub"))       # board.max_rework rejections, no more
-        self.assertEqual([r["verdict"] for r in item["reviews"]], ["reject"] * 3)
+        self.assertEqual((item["attempt"], item["asked_by"]), (3, "hub"))       # board.max_rework failures, no more
         self.assertNotIn(f"{a}.do", st["tasks"])                                # nobody is sent in a fourth time
         self.assertIn("Sent back 3 times in a row", [m["text"] for m in messages.read(t.ws, a)][-1])
         self.assertEqual(t.events("task_asked")[-1]["node"], "hub")
-        t.human(board.answer, a, "the reviewer is right: add a test for mul", "human", t.clock)
-        st = t.go({**sc, "reviewer": {a: "accept"}})
+        t.human(board.answer, a, "the check is right: add mul without breaking it", "human", t.clock)
+        st = t.go({"worker": {a: {"append": {"calc.py": MUL}}}})
         self.assertEqual(st["items"][a]["state"], "completed")
 
     def test_what_an_answer_relies_on_is_handed_in_with_it_and_litter_is_not(self):
@@ -253,7 +235,7 @@ class Board(unittest.TestCase):
         (t.ws.root / ".gitignore").unlink()                     # a project that ignores nothing
         t.go(sc)
         self.assertEqual(t.ws.p("board", q, "files", "count.py").read_text(), "print(42)\n")    # the hub has it,
-        self.assertEqual(t.ws.p("board", q, "files", "out", "log.txt").read_text(), "42\n")     # so the reviewer did
+        self.assertEqual(t.ws.p("board", q, "files", "out", "log.txt").read_text(), "42\n")     # so the board does
         files = sh(t.ws.root, "ls-tree", "-r", "--name-only", "ham/main").split()
         self.assertIn("pkg/a.py", files)
         self.assertEqual([f for f in files if "pycache" in f or f.endswith(".pyc")], [])
@@ -387,7 +369,7 @@ class Board(unittest.TestCase):
         self.assertEqual(sum(board.descriptor(t.ws, i)["kind"] == "scout" for i in t.board()["items"]), 2)
 
     def test_two_changes_to_the_same_files_are_not_worked_on_at_once(self):
-        t = self.team(board={"review": "unchecked"})
+        t = self.team()
         alice, bob = t.nodes["alice"], t.nodes["bob"]
         a = t.post("add mul", check="tests", scope=["calc.py"])
         b = t.post("add sub", check="tests", scope=["./calc.py"])
@@ -405,26 +387,6 @@ class Board(unittest.TestCase):
         (z,) = alice.next(1)["tasks"]                              # once that has landed, the next may start
         self.assertEqual(z["id"], f"{b}.do")
 
-    def test_nobody_whose_work_went_into_a_task_reviews_it(self):
-        t = self.team(names=("alice", "bob", "carol"))
-        alice, bob, carol = (t.nodes[n] for n in ("alice", "bob", "carol"))
-        a = t.post("add mul", check="tests")
-        t.hub.cycle(now=t.clock)
-        (task,) = alice.next(1)["tasks"]                           # alice's attempt fails its check
-        fake_agent.act(task["prompt_file"][:-3] + ".json", {"worker": {a: {"write": {"BROKEN": "x"}}}})
-        self.assertTrue(alice.submit(task["id"])["ok"])
-        for _ in range(5):
-            t.hub.cycle(now=t.clock)
-        self.assertEqual(t.board()["items"][a]["state"], "open")   # back, for anyone to redo
-        (task,) = bob.next(1)["tasks"]                             # bob redoes it, and it passes
-        fake_agent.act(task["prompt_file"][:-3] + ".json", {"worker": {a: {"append": {"calc.py": MUL}}}})
-        self.assertTrue(bob.submit(task["id"])["ok"])
-        for _ in range(5):
-            t.hub.cycle(now=t.clock)
-        self.assertEqual(t.board()["items"][a]["pushers"], ["alice", "bob"])
-        self.assertEqual(alice.next(1)["tasks"], [])               # neither of them reviews it
-        self.assertEqual(bob.next(1)["tasks"], [])
-        self.assertEqual([x["id"] for x in carol.next(1)["tasks"]], [f"{a}.review"])
 
     def test_shared_ideas_become_tasks_without_a_person_pushing(self):
         t = self.team()
@@ -554,7 +516,6 @@ class Board(unittest.TestCase):
         chk = t.ws.read_json(t.ws.p("board", a, "check.1.json"))
         self.assertIsNone(chk["ok"])
         self.assertIn("ran nothing", chk["unchecked"])
-        self.assertIn("did NOT run the check", t.ws.p("prompts", f"{a}.review.md").read_text())
         self.assertEqual(len(ran), 1)
 
     def test_a_question_for_a_person_parks_the_task_until_it_is_answered(self):
@@ -614,41 +575,23 @@ class Board(unittest.TestCase):
         self.assertEqual([e["files"] for e in said], [["calc.py"]])
         self.assertIn("reach no agent", hubmod.log_line(said[0]))
 
-    def test_a_review_waits_for_another_owner_however_long_that_takes(self):
-        t = self.team()
-        a = t.post("add mul", check="tests")
-        alice = [t.nodes["alice"]]                              # bob is on the roster and never turns up
-        t.go({"worker": {a: {"append": {"calc.py": MUL}}}}, nodes=alice,
-             until=lambda st: st["items"][a]["state"] == "review")
-        t.clock += 10 * 3600
-        t.hub.cycle(now=t.clock)
-        self.assertEqual(t.nodes["alice"].next(2)["tasks"], [])
-        self.assertEqual(t.board()["items"][a]["state"], "review")
-        # with nobody in the loop, a key that has not run out is not a reviewer at work: bob has not been heard
-        # from, so after autonomy.review_fallback_minutes alice's agent reviews it, in a fresh context
-        t.hub.ws.cfg["autonomy"]["mode"] = "full"
-        (got,) = t.nodes["alice"].next(1)["tasks"]
-        self.assertEqual(got["id"], f"{a}.review")
-        self.assertTrue(t.board()["tasks"][got["id"]]["self_check"])
-        t.hub.ws.cfg["autonomy"]["mode"] = "supervised"
-        t.nodes["alice"].release(got["id"])
-        t.clock += 3600                                         # its lease's backoff
-        self.assertEqual(t.go()["items"][a]["reviews"][-1]["by"], "bob")
 
-    def test_a_run_from_a_goal_plans_first_then_builds_it_milestone_by_milestone(self):
+    def test_a_run_from_a_goal_plans_first_then_its_first_milestone_then_all_the_rest(self):
         from hamstercule import plan as planmod
         self.assertEqual(planmod.validate((HERE.parent / "plan.md").read_text(), ["tests"]), [])   # ours does
-        t = self.team(names=("alice", "bob"), board={"review": "unchecked"})
+        t = self.team(names=("alice", "bob"))
         early = t.post("tidy the readme")
         t.human(lambda ws, st: st.update(plan={"phase": "planning"}))
         plan = ("# Calc\n\n## Goal & Non-Goals\n\nA calculator.\n\n## Architecture & Key Decisions\n\ncalc.py.\n\n"
                 "## Compute & Verification Strategy\n\n- check: smoke = python3 check.py\n\n## Milestones\n\n"
                 "### M1: Basics\n\n- [{a}] **M1.1** Add mul to calc.py · do · `calc.py`\n"
                 "- [{a}] **M1.2** Add div to calc.py · do · `calc.py` · deps M1.1\n\n### M2: More\n\n"
-                "- [{b}] **M2.1** Add pow to calc.py · do · smoke\n\n## Done Criteria\n\n- [{b}] all four work\n")
+                "- [{b}] **M2.1** Add pow to calc.py · do · smoke\n\n### M3: Questions\n\n"
+                "- [{b}] **M3.1** Say whether div by zero needs handling · research\n\n"
+                "## Done Criteria\n\n- [{b}] all four work\n")
         writes = {"architect": plan.format(a=" ", b=" "), "sync": None}
-        syncs = [plan.format(a="x", b=" "), plan.format(a="x", b="x")]
-        seen = []
+        syncs = [plan.format(a="x", b="x")]                             # one sync, at the end
+        seen, when = [], []
 
         def everyone(passes=40, until=lambda: False):
             for _ in range(passes):
@@ -660,6 +603,7 @@ class Board(unittest.TestCase):
                         item = task["id"].split(".")[0]
                         d, sc = board.descriptor(t.ws, item), {}
                         seen.append((item, d.get("plan"), d.get("plan_task")))
+                        when.append((item, phase()))
                         if task["role"] == "worker" and d.get("plan") == "architect":
                             sc = {"worker": {item: {"write": {"plan.md": writes["architect"]}}}}
                         elif task["role"] == "worker" and d.get("plan") == "sync":
@@ -671,24 +615,28 @@ class Board(unittest.TestCase):
         phase = lambda: t.board()["plan"]["phase"]
         everyone(until=lambda: phase() == "active")
         self.assertEqual(seen[0][1], "architect")                       # the plan first,
-        self.assertNotIn(early, [i for i, _, _ in seen])                # and nothing else while it is written
+        self.assertNotIn((early, "planning"), when)                     # and nothing else while it is written
         self.assertEqual(sh(t.ws.root, "show", "ham/main:plan.md"), plan.format(a=" ", b=" ").strip())
         st = t.board()
         one, two = (st["plan"]["posted"][x] for x in ("M1.1", "M1.2"))
         self.assertEqual(board.descriptor(t.ws, two)["deps"], [one])
         self.assertNotIn("M2.1", st["plan"]["posted"])                  # one milestone at a time
         self.assertEqual(planmod.read_json(t.ws)["milestones"][0]["id"], "M1")
+        everyone(until=lambda: "M2.1" in t.board()["plan"]["posted"])
+        self.assertIn("M3.1", t.board()["plan"]["posted"])              # every milestone past the first at once,
         everyone(until=lambda: phase() == "completed", passes=80)
         self.assertEqual(t.hub.ws.cfg["board"]["checks"]["smoke"], "python3 check.py")    # tried, then registered
         self.assertEqual(t.hub.ws.tampered(), [])
         st = t.board()
-        self.assertEqual(board.descriptor(t.ws, st["plan"]["posted"]["M2.1"])["check"], "smoke")
+        self.assertEqual(board.descriptor(t.ws, st["plan"]["posted"]["M2.1"])["check"], "smoke")  # once it is in
+        self.assertTrue(all(not x.get("reviews") for x in st["items"].values()))       # nothing was reviewed
+        self.assertTrue(st["items"][st["plan"]["posted"]["M3.1"]].get("finding"))      # the answer kept as handed in
         roles = [r for _, r, _ in seen if r]
         self.assertEqual([r for r in dict.fromkeys(roles)], ["architect", "sync", "final"])
         self.assertEqual(st["items"][early]["state"], "completed")
         from hamstercule import discord, httpd
         done = t.events("milestone_done")
-        self.assertEqual([(e["milestone"], e["landed"], e["tasks"]) for e in done], [("M1", 2, 2), ("M2", 1, 1)])
+        self.assertEqual([(e["milestone"], e["landed"], e["tasks"]) for e in done], [("M1", 2, 2), ("M2", 1, 1), ("M3", 1, 1)])
         posts = discord.plan(done, t.hub.team(), None, "proj")
         self.assertIn("milestone M1 (Basics) is over: 2 of 2 tasks landed", json.dumps(posts))
         self.assertIn("Plan: completed", httpd.status_html(t.hub))
@@ -714,101 +662,6 @@ class Board(unittest.TestCase):
         fresh = [board.descriptor(t.ws, i) for i in st["plan"]["posted"].values()]
         self.assertEqual(sorted(d["plan_task"] for d in fresh), ["M1.1", "M1.2"])
 
-    def test_at_the_fast_pace_nothing_is_reviewed_and_the_plan_goes_out_after_its_first_milestone(self):
-        t = self.team(names=("alice", "bob"), board={"pace": "fast"})
-        t.human(lambda ws, st: st.update(plan={"phase": "planning"}))
-        plan = ("# Calc\n\n## Goal & Non-Goals\n\nA calculator.\n\n## Architecture & Key Decisions\n\ncalc.py.\n\n"
-                "## Compute & Verification Strategy\n\n- check: smoke = python3 check.py\n\n## Milestones\n\n"
-                "### M1: Basics\n\n- [{a}] **M1.1** Add mul to calc.py · do · `calc.py`\n\n### M2: More\n\n"
-                "- [{a}] **M2.1** Add pow to calc.py · do · smoke\n\n### M3: Questions\n\n"
-                "- [{a}] **M3.1** Say whether div by zero needs handling · research\n\n"
-                "## Done Criteria\n\n- [{a}] all of it works\n")
-        writes = [plan.format(a=" "), plan.format(a="x")]       # the architect's plan, then the one sync's
-        seen = []
-
-        def everyone(until, passes=60):
-            for _ in range(passes):
-                t.hub.cycle(now=t.clock)
-                if until():
-                    return
-                for n in t.nodes.values():
-                    for task in n.next(1)["tasks"]:
-                        item = task["id"].split(".")[0]
-                        d = board.descriptor(t.ws, item)
-                        seen.append((task["role"], d.get("plan")))
-                        sc = {"worker": {item: {"write": {"plan.md": writes.pop(0)}}}} \
-                            if d.get("plan") in ("architect", "sync") else {}
-                        fake_agent.act(task["prompt_file"][:-3] + ".json", sc)
-                        self.assertTrue(n.submit(task["id"]).get("ok"))
-            raise AssertionError(board.text(t.ws, t.board()))
-        everyone(lambda: "M2.1" in t.board()["plan"]["posted"])
-        st = t.board()
-        self.assertIn("M3.1", st["plan"]["posted"])                     # every milestone past the first at once,
-        self.assertEqual(board.descriptor(t.ws, st["plan"]["posted"]["M2.1"])["check"], "smoke")  # once checks are in
-        everyone(lambda: t.board()["plan"]["phase"] == "completed")
-        st = t.board()
-        self.assertEqual([r for _, r in seen if r], ["architect", "sync", "final"])     # one sync, at the end
-        self.assertEqual([e["milestone"] for e in t.events("milestone_done")], ["M1", "M2", "M3"])
-        self.assertNotIn("board_reviewer", [r for r, _ in seen])
-        self.assertTrue(all(x["state"] == "completed" and not x.get("reviews") for x in st["items"].values()))
-        self.assertTrue(st["items"][st["plan"]["posted"]["M3.1"]].get("finding"))     # the answer kept as handed in
-
-    def test_a_lone_owner_reviews_in_a_fresh_context_and_it_is_on_the_record(self):
-        t = self.team(names=("alice",))
-        a = t.post("add mul", check="tests")
-        st = t.go({"worker": {a: {"append": {"calc.py": MUL}}}})
-        self.assertEqual(st["items"][a]["state"], "completed")
-        self.assertTrue(st["items"][a]["reviews"][-1]["self_check"])
-
-    def test_the_branch_moving_under_an_accepted_change_is_rechecked_before_it_lands(self):
-        t = self.team()
-        a = t.post("add mul", check="tests")
-        t.go({"worker": {a: {"append": {"calc.py": MUL}}}}, nodes=[t.nodes["alice"]],
-             until=lambda st: st["items"][a]["state"] == "review")           # checked once, waiting for bob's review
-        runs = []
-        real = t.hub.check_runner
-        t.hub.check_runner = lambda *x: runs.append(x[2]) or real(*x)
-        root = t.ws.root                                        # somebody else's change lands in between
-        tree = sh(root, "rev-parse", "ham/main^{tree}")
-        blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=root, input="other\n", capture_output=True,
-                              text=True, check=True).stdout.strip()
-        idx = {"GIT_INDEX_FILE": str(t.tmp / "idx")}
-        run = lambda *c: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *c], cwd=root, check=True,
-                                        capture_output=True, text=True, env={**__import__("os").environ, **idx}).stdout.strip()
-        run("read-tree", tree)
-        run("update-index", "--add", "--cacheinfo", f"100644,{blob},other.txt")
-        moved = run("commit-tree", run("write-tree"), "-p", sh(root, "rev-parse", "ham/main"), "-m", "other")
-        sh(root, "update-ref", "refs/heads/ham/main", moved)
-        st = t.go()
-        self.assertEqual(st["items"][a]["state"], "completed")
-        self.assertEqual(len(runs), 1)                          # checked again on the new base, once
-        landed = sh(t.remote, "ls-tree", "-r", "--name-only", "ham/main")
-        self.assertIn("other.txt", landed)                      # nothing was overwritten
-        self.assertIn("def mul", t.main())
-        self.assertEqual(sh(t.remote, "rev-parse", "ham/main~1"), moved)
-
-    def test_an_accepted_change_is_reviewed_again_when_the_branch_changed_the_same_file(self):
-        t = self.team()
-        a = t.post("add mul", check="tests")
-        t.go({"worker": {a: {"append": {"calc.py": MUL}}}}, nodes=[t.nodes["alice"]],
-             until=lambda st: st["items"][a]["state"] == "review")
-        root = t.ws.root                                        # meanwhile calc.py itself changes on the branch
-        idx = {"GIT_INDEX_FILE": str(t.tmp / "idx2")}
-        run = lambda *c, i=None: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *c], cwd=root, check=True,
-                                                capture_output=True, text=True, input=i,
-                                                env={**__import__("os").environ, **idx}).stdout.strip()
-        blob = run("hash-object", "-w", "--stdin", i='"""Calculator."""\n' + CALC)
-        run("read-tree", sh(root, "rev-parse", "ham/main^{tree}"))
-        run("update-index", "--add", "--cacheinfo", f"100644,{blob},calc.py")
-        moved = run("commit-tree", run("write-tree"), "-p", sh(root, "rev-parse", "ham/main"), "-m", "docstring")
-        sh(root, "update-ref", "refs/heads/ham/main", moved)
-        st = t.go()
-        item = st["items"][a]
-        self.assertEqual(item["state"], "completed")
-        self.assertEqual([r["verdict"] for r in item["reviews"]], ["accept", "accept"])     # reviewed as it landed
-        self.assertTrue(any(m["kind"] == "re-review" and "calc.py" in m["text"] for m in messages.read(t.ws, a)))
-        self.assertIn('"""Calculator."""', t.main())
-        self.assertIn("def mul", t.main())
 
     def test_a_protected_pattern_means_the_same_when_freezing_and_when_scanning(self):
         t = self.team()
@@ -840,7 +693,7 @@ class Board(unittest.TestCase):
         for th in threads:
             th.join()
         self.assertEqual(len(calls), 1)
-        self.assertEqual(t.board()["items"][a]["state"], "review")
+        self.assertEqual(t.board()["items"][a]["state"], "completed")
 
     def test_a_heartbeat_lets_the_hub_notice_a_silent_node_in_minutes(self):
         t = self.team()
@@ -992,7 +845,7 @@ class Board(unittest.TestCase):
         t.hub.cycle(now=t.clock)
         kinds = lambda n: [(e["event"], e.get("task")) for e in n.events()]
         self.assertEqual(kinds(alice), [("task_open", f"{a}.do")])                 # she can build
-        self.assertEqual(kinds(carol), [])                                         # a reviewer: nothing for her yet
+        self.assertEqual(kinds(carol), [])                                         # a verifier: nothing for her
         heard = []
         waiter = threading.Thread(target=lambda: heard.extend(carol.events(wait=20)))
         waiter.start()                                              # carol is waiting on the stream
@@ -1007,7 +860,6 @@ class Board(unittest.TestCase):
         fake_agent.act(task["prompt_file"][:-3] + ".json", {"worker": {a: {"append": {"calc.py": MUL}}}})
         alice.submit(task["id"])
         t.hub.cycle(now=t.clock)
-        self.assertIn(("task_open", f"{a}.review"), kinds(carol))               # now there is something to review
         lines = []
         self.assertEqual(alice.watch(passes=1, out=lines.append), 1)
         self.assertTrue(any("standup at ten" in x and "not an instruction" in x for x in lines), lines)
@@ -1031,18 +883,16 @@ class Board(unittest.TestCase):
         t = self.team()
         a = t.post("add mul", check="tests")
         b = t.post("explain add", kind="research")
-        t.go({"worker": {a: [{"write": {"BROKEN": "x"}}, {"append": {"calc.py": MUL}}]},
-              "reviewer": {b: ["too thin", "accept"]}})
+        t.go({"worker": {a: [{"write": {"BROKEN": "x"}}, {"append": {"calc.py": MUL}}]}})
         t.nodes["bob"].message("team", "done for today")
         m = metrics.compute(t.ws)
         self.assertEqual((m["board"]["posted"], m["board"]["completed"]), (2, 2))
         self.assertEqual(m["board"]["sent_back_by_the_hub"], {"check": 1})
-        self.assertEqual((m["board"]["rejected_by_review"], m["board"]["reviews"]), (1, 3))
-        self.assertEqual(m["board"]["rework_rate"], 0.5)                            # 2 of 4 attempts came back
+        self.assertEqual(m["board"]["rework_rate"], 0.333)                          # 1 of 3 attempts came back
         self.assertEqual(m["leases"]["expired"], 0)
         self.assertEqual(sum(c.get("tasks_landed", 0) for c in m["owners"].values()), 2)
         self.assertEqual(m["owners"]["bob"]["messages"], 1)
-        self.assertIn("Rework rate 50%", metrics.text(m))
+        self.assertIn("Rework rate 33%", metrics.text(m))
 
     def test_the_board_from_the_command_line(self):
         t = self.team()
@@ -1098,7 +948,7 @@ class Repairs(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(lambda: subprocess.run(["rm", "-rf", str(self.tmp)]))
-        self.ws, _ = board_project(self.tmp, board={"triage": False, "review": "unchecked"})
+        self.ws, _ = board_project(self.tmp, board={"triage": False})
         self.st = board.load(self.ws)
 
     def hand_in(self, item_id, part="do", node="alice", write=None):
@@ -1124,26 +974,6 @@ class Repairs(unittest.TestCase):
             out.append(git(root, "commit-tree", git(root, "write-tree", env=env), "-p", base, "-m", name, env=IDENT))
         return base, out
 
-    def test_a_review_asked_for_again_writes_a_file_of_its_own_and_is_not_a_retry(self):
-        ws, st = self.ws, self.st
-        a = board.post(ws, st, "Add mul", "add mul", "do", None, (), "human", True, 0)
-        st["items"][a].update(state="review", attempt=1, sub="x", base="y", by="alice", pushers=["alice"])
-        board.step(ws, st, 1)
-        accept = {"verdict": "accept", "summary": "fine", "checks": [{"what": "ran", "result": "pass"}],
-                  "tried": [{"input": "mul(0, 7)", "expected": "0", "got": "0"}],
-                  "objections": [], "confirmed": [], "refuted": []}
-        first = self.hand_in(a, "review", "bob", accept)["files"][0]
-        board.step(ws, st, 2)
-        self.assertEqual(st["items"][a]["state"], "integrating")
-        st["items"][a]["state"] = "review"          # the branch moved under it: reviewed again
-        board.step(ws, st, 3)
-        rec = st["tasks"][f"{a}.review"]
-        self.assertNotEqual(rec["files"][0], first)
-        self.assertEqual((rec["try"], rec["expiries"]), (1, 0))
-        self.hand_in(a, "review", "carol")          # whose agent wrote nothing: the earlier accept is not theirs
-        board.step(ws, st, 4)
-        self.assertEqual((st["items"][a]["state"], len(st["items"][a]["reviews"])), ("review", 1))
-        self.assertIn("missing file", st["tasks"][f"{a}.review"]["errors"][0])
 
     def test_an_earlier_attempts_report_is_put_aside_and_not_taken_for_this_ones(self):
         ws, st = self.ws, self.st

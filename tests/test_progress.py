@@ -128,7 +128,7 @@ class Progress(unittest.TestCase):
         task = bob.next(1)["tasks"][0]
         fake_agent.act(task["prompt_file"][:-3] + ".json", {"worker": {a: {"append": {"calc.py": MUL}}}})
         self.assertTrue(bob.submit(tid)["ok"])
-        self.assertEqual(t.board()["tasks"][tid].get("expired_in_a_row"), 0)      # a hand-in ends the run of them
+        self.assertEqual((t.board()["tasks"].get(tid) or {}).get("expired_in_a_row", 0), 0)    # a hand-in ends them
 
     def serve_once(self, t, node, agent):
         """Run the node's standing loop with `agent` in place of an agent program, until it is done with the task."""

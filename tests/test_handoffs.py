@@ -241,7 +241,7 @@ class Lessons(unittest.TestCase):
                       ws.p("library", "INDEX.md").read_text())
 
     def test_a_board_task_leaves_lessons_when_it_lands_and_a_pitfall_when_it_is_sent_back(self):
-        t = BoardTeam(self.tmp.name, board={"review": "unchecked"})
+        t = BoardTeam(self.tmp.name)
         self.addCleanup(t.close)
         a = t.post("add mul", body="Add mul(a, b) to calc.py.", check="tests")
         st = t.go({"worker": {a: [{"write": {"BROKEN": "x"}, "lessons": [lesson("Advice from a broken attempt")]},

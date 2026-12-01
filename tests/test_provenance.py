@@ -13,7 +13,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 
-from hamstercule import board, engine, instructions, library, mcp, render  # noqa: E402
+from hamstercule import board, engine, library, mcp, render  # noqa: E402
 from hamstercule.gitio import rev  # noqa: E402
 from hamstercule.ws import HamError  # noqa: E402
 from test_board import BoardTeam  # noqa: E402
@@ -68,27 +68,6 @@ class Provenance(unittest.TestCase):
         with self.assertRaises(HamError):
             library.mark(t.ws, e["id"], "adopted", trust="confirmed")
 
-    def test_an_answer_accepted_in_review_stays_provisional_and_names_its_reviewer(self):
-        t = self.team()
-        tid = t.post("what does add do with floats?", kind="research")
-        st = t.go()
-        item = st["items"][tid]
-        self.assertEqual(item["state"], "completed")
-        e = library.get(t.ws, item["finding"])
-        self.assertEqual(e["trust"], "provisional")             # an agent reviewed it; no person did
-        self.assertEqual(e["reviewed_by"], item["reviews"][-1]["by"])
-        self.assertEqual((e["origin"]["node"], e["origin"]["task"]), (item["by"], f"{tid}.do"))
-        self.assertIn("still a claim until a person confirms it", library.provenance(e))
-        # its reviewer was of its author's model family: still provisional. One of another family makes it
-        # verified, which every agent's instructions then carry, fenced, beside what a person confirmed
-        self.assertEqual(library.tier(e), "provisional")
-        self.assertEqual(e["reviewed_family"], e["origin"]["family"])
-        e["reviewed_family"] = "other"
-        t.ws.write_json(library.path(t.ws, e["id"]), e)
-        self.assertEqual(library.tier(library.get(t.ws, e["id"])), "verified")
-        self.assertIn(f'id="{e["id"]}"', instructions.section(t.ws).split("checked without a person")[1])
-        lesson = {"kind": library.LESSON, "helped": 3, "hurt": 0}
-        self.assertEqual((library.tier(lesson), library.tier({**lesson, "hurt": 1})), ("verified", "provisional"))
 
     def test_a_person_confirms_on_the_hub_machine_and_a_node_cannot(self):
         t = self.team()

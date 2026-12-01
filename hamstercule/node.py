@@ -1028,7 +1028,7 @@ class Node:
         acts = getattr(self, "activity", None)
         act = acts.setdefault(t["id"], stream.Activity(ws.root)) if acts is not None else None
         steer = Steer(self, t["id"]) if self.harness.stdin and ws.cfg["drive"].get("steer", True) is not False \
-            and t.get("role") in ("worker", "board_reviewer") else None
+            and t.get("role") == "worker" else None
         resume = self.resumable(t, ws)
         if resume:
             print(f"  {t['id']}: carrying on session {resume}, cut off when this node stopped", flush=True)

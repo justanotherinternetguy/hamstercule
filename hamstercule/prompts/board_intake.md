@@ -57,10 +57,10 @@ Then write `{{out_intake}}`:
 - `difficulty` is `easy`, `medium` or `hard`. Easy: one clear change in one place that a check settles. Medium:
   several places or a choice to make, but the way is clear. Hard: the way is unclear, the change reaches code every
   input passes through, or earlier attempts failed. It sets how much effort the agent is asked to spend, and a hard
-  task also gets twice the time and is always reviewed, so say hard only when it is.
+  task also gets twice the time, so say hard only when it is.
 - `behaviours` lists, one short sentence each, what the result must be seen to do: an input and what should come
-  of it, a command and what it should print. The reviewer judges the result against each one, so write only ones
-  a reviewer can check. Leave it out when the body already says exactly that.
+  of it, a command and what it should print. The agent doing it aims at each one, so write only ones
+  that can be checked. Leave it out when the body already says exactly that.
 - Prefer small, clear, independent tasks to big vague ones. Do not invent features nobody asked for, and do not
   propose rewriting what works.
 - Look at what is already on the board first (`{{ham}} task list`) and do not repeat it. When the open tasks there

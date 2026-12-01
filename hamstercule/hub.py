@@ -727,9 +727,8 @@ class Hub:
         self.ws.write_json(path, rate)
 
     def judged(self, st, team, rec) -> set:
-        """The owners whose own work this task would be judging: whoever holds what it judges, and, on the board,
-        everyone who handed in an attempt at the task."""
-        nodes = {(st["tasks"].get(j) or {}).get("node") for j in rec.get("judges", [])} | set(rec.get("pushers", []))
+        """The owners whose own work this task would be judging: whoever holds what it judges."""
+        nodes = {(st["tasks"].get(j) or {}).get("node") for j in rec.get("judges", [])}
         return {self.owner(team, n) for n in nodes - {None}}
 
     @staticmethod
@@ -762,10 +761,7 @@ class Hub:
         others = [n for n in self.judges_around(st, team, rec, now)
                   if team["members"][n].get("qualified") or self.text_only(rec)]
         if others:
-            return not rec.get("strict") and now - rec.get("opened", now) > self.cfg("solo_fallback_minutes") * 60
-        if rec.get("strict") and self.ws.autonomous() and self.judges_around(st, team, rec, now, online=False):
-            # others hold keys but none is online: a fresh context of the author's owner, after a while
-            return now - rec.get("opened", now) > self.ws.cfg["autonomy"]["review_fallback_minutes"] * 60
+            return now - rec.get("opened", now) > self.cfg("solo_fallback_minutes") * 60
         return True
 
     def judges_around(self, st, team, rec, now, online=True) -> list:
@@ -1011,19 +1007,6 @@ class Hub:
                 # around, not only for a moment: without its acceptance the candidate is not promoted.
                 wait = better if now - rec.get("opened", now) < self.cfg("spread_seconds") else \
                     better[-1:] if family(node) in wrote and rec.get("other_family") else []
-                # A change that failed its check or its review is tried next by someone else: first another owner's
-                # agent, or, with none of those around, another agent program. The same agent tends to miss its
-                # own mistake again, and to work round a check it has already failed. For a while, then anyone.
-                failed = [n for n in rec.get("failed_by", []) if n]
-                hold = 0 if board.fast(self.ws) else self.ws.cfg["board"]["retry_elsewhere_seconds"]
-                if failed and now - rec.get("opened", now) < hold:
-                    whose = {self.owner(turn.team, n) for n in failed}
-                    kind = lambda n: ((members.get(n) or {}).get("agent"), family(n))
-                    kinds = {kind(n) for n in failed}
-                    if mine in whose:
-                        wait = wait + [lambda n: self.owner(turn.team, n) not in whose]
-                        if kind(node) in kinds:
-                            wait.append(lambda n: kind(n) not in kinds)
                 if wait:
                     around = self.seen() if around is None else around
                     if any(any(ok(n) for ok in wait) and rec.get("cap") in x.get("roles", [])
@@ -1036,8 +1019,7 @@ class Hub:
                 rec.update(state="leased", node=node, lease=secrets.token_hex(4), until=now + self.ttl(rec),
                            base=self.base(turn, rec),
                            self_check=self.owner(turn.team, node) in self.judged(st, turn.team, rec))
-                self.ws.event("leased", task=tid, node=node, **({"after_failure": True, "another_owner": mine not in {
-                    self.owner(turn.team, n) for n in failed}} if failed else {}))
+                self.ws.event("leased", task=tid, node=node)
                 held.append(tid)
                 owned += 1
         leases = [{"task": t, **{k: turn.tasks[t][k] for k in ("lease", "until", "base", "role", "attempt")}}
@@ -1102,11 +1084,6 @@ class Hub:
         task = board.task(self.ws, st, tid) if "item" in rec else engine.task(self.ws, st, tid)
         if task is None:
             return {"ok": False, "error": f"{tid} is no longer a current task"}
-        judged = self.judged(st, turn.team, rec)
-        others = self.judges_around(st, turn.team, rec, now)       # the same test as when the task was handed out
-        if rec.get("strict") and self.owner(turn.team, node) in judged and others:
-            return {"ok": False, "error": f"{tid} judges the work of {self.owner(turn.team, node)}'s own agents, "   # checked
-                                          "and somebody else is on the run to judge it"}                          # again
         said = re.search(r"^Ham-Agent:\s*(\S+)", git(self.root, "log", "-1", "--format=%B", sha), re.M)
         mine = (turn.team["members"].get(node) or {}).get("uuid")
         if said and mine and said.group(1) != mine:
@@ -1469,11 +1446,7 @@ class Hub:
     # ---- where a round's task and the board's differ ----------------------
     def base(self, turn, rec):
         """The commit a task's worktree starts from, decided when the lease is granted."""
-        if "item" in rec:
-            item = turn.board["items"][rec["item"]]
-            if rec["role"] == "board_reviewer" and item.get("cand"):
-                return item["cand"]                     # the change as it would land, merged and checked
-        elif rec["role"] == "verifier" and rec.get("judges"):   # a verifier starts from the draft it checks
+        if "item" not in rec and rec["role"] == "verifier" and rec.get("judges"):   # a verifier starts from the draft it checks
             sub = (turn.tasks.get(rec["judges"][0]) or {}).get("sub")
             if sub:
                 return sub
@@ -1910,7 +1883,7 @@ class Hub:
         if not library.blob_path(self.ws, str(body.get("tar"))).is_file():
             return 400, {"error": "tar: upload the job's files first (POST /v1/blob)"}
         role = rec.get("role")
-        priority = ("verify" if role in ("board_reviewer", "verifier") else
+        priority = ("verify" if role == "verifier" else
                     "train" if role in ("worker", "prover") else "speculative")
         job = self.compute.submit(node, body, priority, tid, lease)
         return 200, {"ok": True, "job": job["id"]}

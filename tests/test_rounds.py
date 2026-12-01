@@ -39,7 +39,6 @@ def make_repo(tmp, mode="max", wrap="", **round_cfg):
         cfg = cfg.replace(old, f"{k} = {json.dumps(v)}")
     if wrap:
         cfg = cfg.replace("[runner]\n", f"[runner]\nwrap = {json.dumps(wrap)}\n", 1)
-    cfg = cfg.replace("[board]\n", '[board]\npace = "careful"\n', 1)     # the board tests here are about reviews
     ws.p("config.toml").write_text(cfg)
     ws.p("problem.md").write_text("# toy\n\nMaximise the score of x.\n")
     ws = Workspace(root)

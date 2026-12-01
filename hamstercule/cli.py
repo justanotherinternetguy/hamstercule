@@ -1741,7 +1741,7 @@ def cmd_progress(args):
 def cmd_notes(args):
     from . import node as nodemod
     n = nodemod.Node(nodemod.find_node(args.C))
-    tasks = [args.task] if args.task else [t for t, l in n.cfg["leases"].items() if l.get("role") in ("worker", "board_reviewer")]
+    tasks = [args.task] if args.task else [t for t, l in n.cfg["leases"].items() if l.get("role") == "worker"]
     notes = [m for t in tasks for m in n.notes(t, peek=args.peek)]
     _print_messages(notes, "no new notes")
     return 0

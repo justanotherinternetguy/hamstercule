@@ -128,7 +128,7 @@ class Board(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(lambda: subprocess.run(["rm", "-rf", str(self.tmp)]))
-        self.ws, _ = board_project(self.tmp, board={"triage": False, "review": "unchecked"})
+        self.ws, _ = board_project(self.tmp, board={"triage": False})
         self.st = board.load(self.ws)
 
     def submit(self, item_id, write, node="alice"):
@@ -530,7 +530,7 @@ class Placeholders(unittest.TestCase):
     def test_every_board_prompt_is_filled(self):
         tmp = Path(tempfile.mkdtemp())
         self.addCleanup(lambda: subprocess.run(["rm", "-rf", str(tmp)]))
-        ws, _ = board_project(tmp, board={"triage": False, "review": "always"})
+        ws, _ = board_project(tmp, board={"triage": False})
         st = board.load(ws)
         made = [board.post(ws, st, "Add mul", "x", "do", "tests", (), "human", True, 0),
                 board.post(ws, st, "Explain add", "x", "research", None, (), "human", True, 0)]
@@ -538,12 +538,8 @@ class Placeholders(unittest.TestCase):
             made.append(board.post(ws, st, kind, "", kind, None, (), "hub", True, 0))
         made.append(board.post(ws, st, "Decide", "", "steer", None, (), "hub", True, 0, target=made[0]))
         board.step(ws, st, 1)
-        for item_id in made[:2]:
-            st["items"][item_id].update(state="review", sub="x", base="y", by="alice", pushers=["alice"])
-            st["tasks"].pop(f"{item_id}.do")
-        board.step(ws, st, 2)
         files = sorted(ws.p("prompts").glob("T*.md"))
-        self.assertEqual(len(files), 8)
+        self.assertEqual(len(files), 6)
         used = set()
         for f in files:
             text = f.read_text()
@@ -551,8 +547,8 @@ class Placeholders(unittest.TestCase):
             self.assertNotIn("\x00", text, f.name)
         for f in PROMPTS.glob("board_*.md"):
             used.add(f.name)
-        self.assertEqual(used, {f"board_{k}.md" for k in ("do", "frame", "intake", "research", "review", "scout",
-                                                          "steer", "triage")})
+        self.assertEqual(used, {f"board_{k}.md" for k in ("do", "frame", "intake", "research", "scout", "steer",
+                                                          "triage")})
 
     def test_the_guide_and_the_sources_need_only_what_fills_them(self):
         need = lambda name: set(re.findall(r"\{\{(\w+)\}\}", (PROMPTS / name).read_text()))

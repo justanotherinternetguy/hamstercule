@@ -337,12 +337,11 @@ class Shared(unittest.TestCase):
                     self.assertTrue(n.submit(task["id"])["ok"])
             t.hub.cycle(now=t.clock)
         st = board.load(t.ws)
-        self.assertEqual(st["items"][item]["state"], "completed")      # the board task was reviewed and accepted,
-        self.assertEqual(st["items"][item]["reviews"][-1]["by"], "bob")
+        self.assertEqual(st["items"][item]["state"], "completed")      # the board task was kept as handed in,
         self.assertEqual(st["tasks"], {})                              # and the table is empty again
         entry = library.get(t.ws, st["items"][item]["finding"])       # the accepted answer is now something the run knows
         self.assertEqual((entry["kind"], entry["by"], entry["links"]), ("finding", "alice", [item]))
-        self.assertIn(f"Answer to {item}, accepted in review by bob.", entry["summary"])
+        self.assertIn(f"Answer to {item}.", entry["summary"])
         self.assertEqual(library.recall(t.ws, "filler text standing")[0]["id"], entry["id"])
         self.assertIn(f"- {entry['id']} ", t.ws.p("library", "INDEX.md").read_text())
         shown = subprocess.run([str(HERE.parent / "bin" / "ham"), "-C", str(t.ws.root), "task", "show", item],
@@ -465,15 +464,13 @@ class Shared(unittest.TestCase):
             first = board.post(t.ws, bst, "add a helper", now=t.clock)
             board.save(t.ws, bst)
         t.add("dave")
-        t.add("erin")
         sc = {"worker": {"T001": {"write": {"tools/helper.py": "the board's version\n"}},
                          "T002": {"write": {"tools/helper.py": "both, merged by hand\n"}}},
               "code": {"R001.P1": {"tools/helper.py": "the champion's version\n"}}}
-        for n in (t.nodes["dave"], t.nodes["erin"]):
-            t.hub.cycle(now=t.clock)
-            x, = n.next(1)["tasks"]
-            fake_agent.act(x["prompt_file"][:-3] + ".json", sc)
-            self.assertTrue(n.submit(x["id"])["ok"])
+        t.hub.cycle(now=t.clock)
+        x, = t.nodes["dave"].next(1)["tasks"]
+        fake_agent.act(x["prompt_file"][:-3] + ".json", sc)
+        self.assertTrue(t.nodes["dave"].submit(x["id"])["ok"])
         t.hub.cycle(now=t.clock)
         self.assertEqual(sh(t.ws.root, "show", "ham/main:tools/helper.py"), "the board's version")
         for n, x in provers:
@@ -505,7 +502,7 @@ class Shared(unittest.TestCase):
                     self.assertTrue(n.submit(x["id"])["ok"])
         st = t.ws.state()
         self.assertEqual(board.load(t.ws)["items"]["T002"]["state"], "completed")
-        self.assertNotIn("champion_unmerged", st)                       # merged by a member, reviewed by another
+        self.assertNotIn("champion_unmerged", st)                       # merged by a member
         self.assertEqual(st["main_has"], st["champion"]["commit"])
         self.assertEqual(sh(t.ws.root, "show", "ham/main:tools/helper.py"), "both, merged by hand")
         self.assertEqual(start(), sh(t.ws.root, "rev-parse", "ham/main"))
@@ -862,7 +859,6 @@ class Shared(unittest.TestCase):
         self.assertEqual((d["title"], d["kind"], item["round"]), (want[0]["title"], "research", "R002"))
         self.assertIn("Asked for by the plan of round R002, for direction D1.", d["body"])
         self.assertIn(d["posted_by"], t.nodes)                          # the planner's proposal, within its owner's quota
-        self.assertEqual(len(item["reviews"]), 1)                       # an answer is reviewed by another owner
         later = [t.ws.p("rounds", f"R{r:03d}", "digest.md").read_text() for r in (3, 4)]
         self.assertTrue(any(f"- Board {item_id} [completed] Plot the score along the line to the target" in x for x in later))
         prompts = [p.read_text() for p in t.ws.p("prompts").glob("R00[34].prove.P*.md")]

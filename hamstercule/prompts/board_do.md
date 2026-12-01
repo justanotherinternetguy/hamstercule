@@ -3,7 +3,7 @@
 Make the change the task describes, in this worktree. It is a checkout of the project's integration branch.
 
 - Keep the change as small as the task allows. Do not reformat or tidy code the task does not touch: every extra
-  line is something a reviewer must read and a place where another agent's change can collide with yours.
+  line is something the next agent must read and a place where another agent's change can collide with yours.
 - {{check_line}}
 - Do not commit. Everything you leave in this worktree (outside ignored files) is handed in as one change.
 - If the task cannot be done as written, or it needs a decision that neither the task nor the project settles
@@ -16,8 +16,8 @@ Make the change the task describes, in this worktree. It is a checkout of the pr
 Your change to the project's files is handed in, with `{{out_report}}` and anything you put under `{{files}}/`
 (a log or a result the report relies on). Nothing else under the workspace is, and no build artefacts.
 
-Then write `{{out_report}}`. A reviewer on another machine reads it next to your diff. It has these sections, and
-`{{ham}} check` looks for the first two:
+Then write `{{out_report}}`. Nobody reviews your change before it lands: its check and this report are all there
+is. It has these sections, and `{{ham}} check` looks for the first two:
 
 ```markdown
 ## What changed
@@ -26,6 +26,6 @@ What you changed and why.
 ## How it was checked
 The commands you ran and what they printed.
 
-## For the reviewer
-Anything to look at closely.
+## Worth knowing
+Anything a later agent should look at closely.
 ```

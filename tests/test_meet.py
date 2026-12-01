@@ -33,7 +33,7 @@ class Steps(unittest.TestCase):
     def setUp(self, **board_cfg):
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(lambda: subprocess.run(["rm", "-rf", str(self.tmp)]))
-        self.ws, _ = board_project(self.tmp, board={"triage": False, "review": "unchecked", **board_cfg})
+        self.ws, _ = board_project(self.tmp, board={"triage": False, **board_cfg})
 
     def changes(self, *files):
         """One commit per (name, text) on the project's head, as a node would hand them in."""
@@ -153,12 +153,10 @@ class Hot(Steps):
             board.save(self.ws, st)
         return a
 
-    def test_a_change_to_hot_code_runs_the_hot_check_alone_and_is_reviewed_even_when_it_passes(self):
+    def test_a_change_to_hot_code_runs_the_hot_check_alone(self):
         ws = self.ws
-        base, (hot1, hot2, cold1, cold2) = self.changes(("calc.py", CALC + MUL), ("calc.py", CALC + "\n# x\n"),
-                                                         ("A.md", "a\n"), ("B.md", "b\n"))
+        base, (hot1, cold1, cold2) = self.changes(("calc.py", CALC + MUL), ("A.md", "a\n"), ("B.md", "b\n"))
         unchecked = self.submitted("mul, unchecked", hot1, base)
-        checked = self.submitted("comment", hot2, base, check="tests")
         c1, c2 = (self.submitted(t, s, base, check="tests") for t, s in (("a", cold1), ("b", cold2)))
         st = board.load(ws)
         self.assertEqual(st["items"][unchecked]["hot"], ["calc.py"])
@@ -166,16 +164,10 @@ class Hot(Steps):
         hub = Hub(ws)
         board.work(hub, 100)
         st = board.load(ws)
-        # The task with no check of its own ran the hot check; neither hot change landed without a review.
+        # The task with no check of its own ran the hot check, on its own, and landed.
         self.assertEqual(st["items"][unchecked]["check"]["name"], "tests")
-        self.assertEqual([st["items"][i]["state"] for i in (unchecked, checked)], ["review", "review"])
-        self.assertEqual([st["items"][i]["state"] for i in (c1, c2)], ["completed", "completed"])
+        self.assertEqual([st["items"][i]["state"] for i in (unchecked, c1, c2)], ["completed"] * 3)
         self.assertNotIn("batch", json.dumps(ws.read_json(ws.p("board", unchecked, "check.1.json"))))
-        with ws.lock():                                 # the reviewer is told to try an input nobody tried
-            st = board.load(ws)
-            board.step(ws, st, 3)
-            board.save(ws, st)
-        self.assertIn("every input passes through", ws.p("prompts", f"{checked}.review.md").read_text())
 
     def test_a_hot_change_failing_the_hot_check_goes_back(self):
         base, (sub,) = self.changes(("calc.py", CALC + MUL))
@@ -185,14 +177,14 @@ class Hot(Steps):
         self.assertEqual(item["state"], "open")
         self.assertIn("the check `tests` failed", " ".join(item["why"]))
 
-    def test_a_hard_task_gets_twice_the_time_and_a_review(self):
+    def test_a_hard_task_gets_twice_the_time(self):
         ws = self.ws
         base, (sub,) = self.changes(("A.md", "a\n"))
         a = self.submitted("hard one", sub, base, check="tests", difficulty="hard")
         st = board.load(ws)
         self.assertEqual(st["tasks"][f"{a}.do"]["minutes"], 2 * ws.cfg["board"]["do_minutes"])
         board.work(Hub(ws), 100)
-        self.assertEqual(board.load(ws)["items"][a]["state"], "review")
+        self.assertEqual(board.load(ws)["items"][a]["state"], "completed")
 
     def test_a_difficulty_is_one_of_three_wherever_it_comes_from(self):
         ws = self.ws
@@ -215,7 +207,7 @@ class Running(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
 
     def test_two_agents_changing_one_file_hear_of_each_other_and_of_what_lands(self):
-        t = BoardTeam(self.tmp.name, board={"review": "unchecked"})
+        t = BoardTeam(self.tmp.name)
         self.addCleanup(t.close)
         a = t.post("add mul", body="Add mul(a, b) to calc.py.", check="tests", difficulty="easy")
         b = t.post("add sub", body="Add sub(a, b) to calc.py.", check="tests", difficulty="hard")

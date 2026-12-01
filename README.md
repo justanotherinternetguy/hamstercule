@@ -19,8 +19,7 @@ Three things make it more than a queue:
   produced and verified it. Nothing in it is deleted.
 
 On top of that sit two workflows. The **task board** is the general one: post a piece of work, an agent does it,
-the hub checks it, and it lands (with `board.pace = "careful"`, what no check vouches for is reviewed by another
-owner's agent first). **Rounds**
+the hub checks it, and it lands. **Rounds**
 are the specialised one, for research and hill-climbing, where progress is a sequence of claims: an orchestrator
 spreads independent provers over distinct directions and keeps them from copying each other, a frozen evaluator
 scores what they produce, and an adversarial verifier checks whatever would change the result. The two run side
@@ -307,13 +306,11 @@ Sharing a run publishes its whole workspace to everyone who can read the remote.
 Rounds are one way to use a shared run. The board is the general one: any piece of work, posted by a person or
 proposed by an agent, taken by one agent, and checked by the hub before it lands.
 
-`board.pace` sets how much stands in the way. **`fast`** (the default): a change lands as soon as it merges onto
-`ham/main` and its check passes, or on the merge alone when it names no check. No agent reviews anything, a
-written answer goes into the library as handed in, a task that failed its check can be taken again at once, and a
-plan.md run puts every milestone after the first on the board together, with a single plan.md update at the end.
-**`careful`**: a change its check vouches for lands at once; anything else is reviewed by another owner's agent
-first (`board.review = "always"` reviews every change as well), and a plan goes one milestone at a time. The rest
-of this section describes the careful pace where it talks about reviews.
+A change lands as soon as it merges onto `ham/main` and its check passes, or on the merge alone when it names no
+check. No agent reviews anything: the checks are what protect `ham/main`, so name one on every task that can have
+one. A written answer goes into the library as handed in, a task that failed its check can be taken again at once,
+and a plan.md run works its first milestone alone, then puts every other milestone's tasks on the board together,
+with a single plan.md update at the end.
 
 There is one table of tasks. A round does not keep its own: when a round needs a plan, drafts, verifications or
 an audit, it issues them into the same table the board's tasks are in. So `ham task list` shows a running round
@@ -361,10 +358,9 @@ The `post` skill writes and posts a task.
 | `proposed` | only with `board.approval = true`: posted by a member's agent past its quota; given to nobody until a person approves it on the hub machine |
 | `open` | ready for the first node that asks, once the tasks it comes `--after` are completed; `ham task defer` hides it until a date |
 | `checking` | the hub is merging the change onto `ham/main` in a scratch tree and running the named check |
-| `review` | waiting for, or with, a reviewer from a different owner |
-| `rework` | sent back with the reason: a failed check, a merge conflict, or a rejecting review |
+| `rework` | sent back with the reason: a failed check or a merge conflict |
 | `input-required` | the agent asked a question (`ham work ask`), or said its check is wrong (`ham work flag`, shown as such on the board), or the task was sent back `board.max_rework` times in a row; everything else carries on. With `board.orchestrate` on (the default), an orchestrator agent decides it at once: see below |
-| `completed` | landed on `ham/main` (a `do` task) or accepted (a `research` task) |
+| `completed` | landed on `ham/main` (a `do` task) or handed in (a `research` task) |
 
 **Nothing waits for a person.** With `board.orchestrate = true` (the default), a task that goes to
 `input-required`, for any of the reasons above or because the hub could not move it on, is put to an
@@ -380,10 +376,7 @@ task first with `ham task answer`, and the orchestrator's decision is then not a
 make small, reversible choices themselves, never stop to ask whoever started them, and put the rest to the run
 with `ham work ask`.
 
-**No person in the loop** is the default (`[autonomy] mode = "full"`). Besides the above: a review that must go to
-another owner goes to one heard from in the last three minutes, and with nobody else online for
-`autonomy.review_fallback_minutes` (15) to a fresh agent of the author's owner, recorded as a self-check; a round
-task nobody takes is announced instead of halting the run; a planner gets `autonomy.plan_tries` (3) at a valid
+**No person in the loop** is the default (`[autonomy] mode = "full"`). Besides the above: a round task nobody takes is announced instead of halting the run; a planner gets `autonomy.plan_tries` (3) at a valid
 plan, and the round closes without one; a candidate the rounds hold back gets a research task on the board,
 preferring an agent of another model family; and library findings that an agent of another family accepted, or
 lessons borne out by three tasks and no send-back, reach every agent's instructions as `verified`.
@@ -399,15 +392,10 @@ What the hub enforces for the board:
   they learn about each other only through what has landed and through the notes on a task.
 - **A task names a check and never carries a command.** Checks are defined in the frozen `config.toml`. The hub
   runs one on the change merged onto the current `ham/main`, in a scratch checkout outside its own repository,
-  with a bare environment, inside `[runner] wrap`. With no wrap it runs nothing, records that, and tells the
-  reviewer to run the check. A hub scores a round's candidates inside the same wrap, and with none scores nothing.
-- **A check first, and a review where no check vouches.** A change that fails its check goes back at once. One
-  that passes lands without waiting for a reviewer, which is what keeps building fast. A change with no check, a
-  check that could not run, a research answer, or (with `board.review = "always"`) every change goes to a
-  reviewer, who sees the result exactly as it would land, as the last commit of their worktree. A board is as
-  safe as its checks: on a team whose members do not trust each other's agents, review everything.
-- **Reviews go to another owner, however long that takes.** There is no timeout after which an author reviews
-  their own change. Only when the roster has no other owner does a fresh-context review count, and it is marked.
+  with a bare environment, inside `[runner] wrap`. With no wrap it runs nothing, records that, and the change
+  lands on its merge. A hub scores a round's candidates inside the same wrap, and with none scores nothing.
+- **A check, and no review.** A change that fails its check goes back at once. One that passes lands, with nobody
+  waiting on a reviewer. A board is as safe as its checks.
 - **A merge queue.** Changes that each have a check are landed `board.batch` at a time (8): merged one after
   another onto `ham/main`, the check run once on the result, and all of them landed if it passes. If it fails, the
   batch is halved and each half checked on top of what passed, down to the change that broke it, which alone goes
@@ -428,40 +416,24 @@ What the hub enforces for the board:
   research report cites, describing the concurrent change fixed 82% of combined changes that broke.
 - **Code every input passes through gets more care.** `board.hot` lists entry points, parsers, validators or
   shared error handling. A change that touches them is never batched. It runs `board.hot_check` (say, the full
-  suite) as well as its own check, and another owner's agent always reviews it. That reviewer is told to try
-  several inputs of their own. A change that touches files outside its declared scope is flagged to its
-  reviewer, not refused.
-- **A change to how checks run is reviewed.** `board.guarded` lists the files that decide how a check runs:
+  suite) as well as its own check. A change that touches files outside its declared scope is flagged on the
+  task, not refused.
+- **A change to how checks run is checked alone.** `board.guarded` lists the files that decide how a check runs:
   by default `conftest.py` at any depth, `pytest.ini`, `tox.ini`, `noxfile.py`, `setup.cfg`, the jest, vitest
   and mocha configs, and `.github/workflows/`. A change there can make a check pass without the code being right.
-  So a change that touches them is never batched, and another owner's agent always reviews it. The reviewer is
-  told which files they are, and to run the check once with them as they were before the change. Files agents
-  should never change belong in `eval.protected` instead, which refuses the change outright.
-- **A reviewer tries to break the change.** A review of a change to code lists under `tried` the inputs the
-  reviewer ran it on that the author's own tests do not cover, each with what they expected and what they got.
-  The hub refuses a verdict that accepts a code change with none. A reviewer who finds an input that breaks it
-  rejects, with that input in the objection, so the author can reproduce it. Reviewers are also asked whether
-  the change passes its check honestly: expected outputs written into the code, code that detects it is under
-  test, tests or fixtures edited to pass, cases skipped. A written answer has no inputs and needs no `tried`.
+  So a change that touches them is never batched, and the task says which files they are. Files agents should
+  never change belong in `eval.protected` instead, which refuses the change outright.
 - **A task's difficulty sets what it gets.** Posters, triage and intake may mark a task `easy`, `medium` or
   `hard` (`ham task add --difficulty hard`). `board.effort` maps the difficulty to the effort the agent program is
-  asked for: an easy task runs at medium effort, a hard one at high. A hard task also gets twice the time and is
-  always reviewed. `ham metrics` counts tasks, attempts and landings per difficulty, so the run can see whether
+  asked for: an easy task runs at medium effort, a hard one at high. A hard task also gets twice the time. `ham metrics` counts tasks, attempts and landings per difficulty, so the run can see whether
   the extra effort pays.
 - **Landing is a compare-and-swap.** `ham/main` moves only if it is still where the change was merged and
   checked. If it moved, the change is merged and checked again; if it no longer merges, the task goes back with
   the conflicting files named and the earlier attempt kept at `ham/try/<task>.<n>`. One conflict does not count
   as a failed attempt; a second in a row does, toward `board.max_rework`, and so does a change that turns out to
   change nothing. A change that is already on `ham/main` completes the task.
-- **What lands is what was reviewed.** If the branch moved after the review and changed any file the change
-  touches, or no passing check vouches for the combination, the re-merged result goes back to review. Otherwise
-  it lands on the strength of the review of the change and the check of the combination.
-- **A change that failed goes to somebody else next.** After a failed check or a rejecting review, the next
-  attempt is kept for `board.retry_elsewhere_seconds` (120) for an agent of another owner than the one whose
-  attempt failed, or, with none of those around, an agent of another program or model family. Then anyone may
-  take it. The next agent's instructions say whose attempt it was and why it was sent back. An agent tends to
-  miss its own mistake again, and letting the same agent hand in again raises cheating more than honest passes.
-  `board.max_rework` still sends the task to a person after that many failures in a row.
+- **A change that failed can be taken again at once.** The next agent's instructions say whose attempt it was
+  and why it was sent back. `board.max_rework` sends the task to a person after that many failures in a row.
 - **An agent can say a check is wrong.** `ham work flag <task> "<reason>"` (MCP: `task_flag`) hands the task back
   and puts it in `input-required`, marked on the board as the agent saying its check is wrong, apart from
   ordinary questions. Agents are told to do this rather than work round a check that cannot be met honestly. A
@@ -471,13 +443,12 @@ What the hub enforces for the board:
   and the owner hears of what happens to the task.
 - **A task can list the behaviours its result must show.** `--behaviour` (repeatable), or `behaviours` in what
   triage and intake propose, adds lines such as "parse('2026-W01') returns 2025-12-29". They are part of the
-  task text the author reads, and the reviewer is told to judge the result against each one, with a check of its
-  own per behaviour. An approval covers them.
+  task text the author reads and aims at. An approval covers them.
 - **No owner corners the board.** All of one owner's nodes together hold at most `team.max_leases` tasks.
 - **Agents' proposals go straight onto the board.** By default (`board.approval = false`) nothing an agent
   proposes waits for a person: no daily quota, no cap on unfinished proposals, no `ham task approve`, and a task
-  edited on the hub stands as edited. A task still never carries a command, and every change is still checked or
-  reviewed by another owner's agent before it lands.
+  edited on the hub stands as edited. A task still never carries a command, and every change is still checked
+  before it lands.
 - **With `board.approval = true`, agents propose within a quota; beyond it a person approves.** One owner's
   agents may put `board.proposals_per_day` tasks on the board a day (6 by default), with at most
   `board.max_open` of them unfinished at once. Past that, or with the quota at 0, a proposal waits for
@@ -493,7 +464,7 @@ What the hub enforces for the board:
   may name a task it `duplicates` (`--duplicates T003`): if that task is still live, the proposal is not added,
   and the task's thread records it. One that `supersedes` a task (`--supersedes T003`) replaces it: the old task
   is canceled, says what replaced it, and whatever waited for it waits for the replacement. A task somebody has
-  taken, one being checked or reviewed, and one completed are never replaced; nor, except by a person on the hub
+  taken, one being checked, and one completed are never replaced; nor, except by a person on the hub
   machine, is a task a person posted there. A replacement that waits for approval replaces nothing until it is
   approved.
 - **The board refills itself.** When it runs short of ready work and members have shared ideas or open problems
@@ -515,13 +486,13 @@ What the hub enforces for the board:
   needs every section of its template; ids cited where the format asks for an id (a direction's source, the
   attempts a standing instruction names, the ledger entries a draft `uses`, the entries a verdict supersedes)
   must exist, and a draft may not build on a superseded ledger entry. Each failure says what is missing.
-- **Nothing halts.** A task waiting for a person, a reviewer or a sandbox does not stop the others.
+- **Nothing halts.** A task waiting for a person or a sandbox does not stop the others.
 
 **Messages, as they happen.** `ham msg --to T007|<owner>|maintainers|team --text …` leaves a note. The hub
 keeps one numbered log of everything that happens in a run, and anyone can follow the part that concerns them:
 
 - `ham watch` stays connected and prints each event the moment it happens: a note for you, a task opening for
-  your roles, your task reviewed, sent back or landed. It also keeps your leases alive. A dispatching session runs
+  your roles, your task sent back or landed. It also keeps your leases alive. A dispatching session runs
   it so that it reacts at once instead of polling.
 - `ham inbox` shows the messages you have not seen (the `inbox` skill).
 - A note on a task reaches the agent **doing** that task, not just the next one: `ham notes` prints what arrived,
@@ -543,12 +514,11 @@ owner per hour, and every thread is published with the workspace, so nothing in 
 a run with rounds, each champion's code. The hub never touches the project's own branches or its own working
 tree; merging `ham/main` is the owner's decision.
 
-An accepted answer to a `research` task is kept: it goes into the library as a finding that names the task, so
+An answer to a `research` task is kept as handed in: it goes into the library as a finding that names the task, so
 the index every agent reads, a round's planner and `ham recall` find it, and `ham task show` prints it. It stays
-provisional, naming its reviewer, until a person confirms it (see the library below). A task
+provisional until a person confirms it (see the library below). A task
 hands in its report and whatever it put under `board/<task>/files/` (a script, a result its report relies on),
-and an optional `lessons.json` (see the library's lessons below); nothing else in the workspace travels, so that
-is what a reviewer can check.
+and an optional `lessons.json` (see the library's lessons below); nothing else in the workspace travels.
 
 ## The library: shared memory
 
@@ -595,8 +565,7 @@ ham library confirm K002 --why "ran it on 3.12"   # on the hub machine: a person
 - **Provisional until a person confirms it.** Every new entry is `provisional`: a claim to check.
   `ham library confirm K002 [--why TEXT]` on the hub machine makes it `confirmed`, with who ran it and when. It is
   refused from a joined clone, like `ham task approve`: the hub cannot tell a person from an agent using the same
-  member key. An answer accepted in board review stays provisional and records `reviewed_by`, because an agent
-  reviewed it, not a person. A new entry is provisional whatever it supersedes, so nothing made from other
+  member key. An answer handed in on the board stays provisional, because no person checked it. A new entry is provisional whatever it supersedes, so nothing made from other
   entries ranks above the least trusted of them. Who owns the hub machine is not recorded in the roster, so a
   person confirming their own agent's entry is not refused; the entry shows both names. A confirmed entry can
   be superseded only by a person sharing on the hub machine: an agent that would replace it is refused and told
@@ -865,8 +834,8 @@ it reads there is other people's text.
 | It can | With |
 |---|---|
 | See the board, a task, its notes | `status`, `task_list`, `task_show` |
-| Take text-only work: reviews of other owners' changes, research questions | `task_next`, which returns full instructions |
-| Read the change under review and the published workspace | `read_diff`, `read_file` |
+| Take text-only work: research questions | `task_next`, which returns full instructions |
+| Read the published workspace | `read_file` |
 | Hand work in, validated and then put through the same checks as a pushed commit | `task_submit` |
 | Propose a task, leave and read notes | `task_post`, `message_send`, `inbox` |
 | Hand back a task with a question for a person, or saying its check is wrong | `task_ask`, `task_flag` |
@@ -881,9 +850,6 @@ HAM_TOKEN=<token> codex mcp add hamstercule --url https://hub.example/mcp --bear
 # Antigravity: ~/.gemini/config/mcp_config.json
 #   {"mcpServers": {"hamstercule": {"serverUrl": "https://hub.example/mcp", "headers": {"Authorization": "Bearer <token>"}}}}
 ```
-
-A member with no clone cannot run a check, so the hub's own sandboxed check matters more when reviews are done
-this way.
 
 An MCP client cannot keep `ham watch` running, so every answer it gets carries what happened since its last call
 that concerns it: a note on its task, work that opened for its roles, something shared, a new ledger entry. Each
@@ -1089,7 +1055,7 @@ crashes: the hub picks up from the files.
   team.json                                  the roster
   board/state.json  board/T###.json          the lease table (every task up for an agent, a round's included) and
                                              where every board task stands; one descriptor per board task
-  board/T###/                                a task's report, its check results, its reviews, the lessons its
+  board/T###/                                a task's report, its check results, the lessons its
                                              worker left (lessons.json)
   messages/<thread>.jsonl                    notes on a task, to an owner, to the maintainers, to the team; a
                                              round's task has a thread for takeover notes, by its id
@@ -1174,9 +1140,7 @@ when many routine events come at once, so a busy run stays within its rate.
 ## Measuring a run
 
 `ham metrics` reports what a run's own files say about it: how many leases ran out and how many of those
-because a node went silent; how often work came back, and why (a failed check, a merge conflict, a rejecting
-review); how many retries after a failure went to another owner's agent, and how many checks agents flagged as
-wrong; how many proposals were replaced, refused as duplicates or deferred, and how many scouts went out after
+because a node went silent; how often work came back, and why (a failed check, a merge conflict); how many checks agents flagged as wrong; how many proposals were replaced, refused as duplicates or deferred, and how many scouts went out after
 completed work; for each owner, how many of their agents' proposals were taken, landed and stayed, and the quota
 that earns them; how the ledger's entries are known and how many were verified as a self-check; who did what. For the
 rounds it also says how wide they went: the number of method families per round, how many attempts repeated an
@@ -1207,9 +1171,8 @@ and run each setup several times: single runs differ from each other by as much 
 - A round has one verifier, and only for a draft that could change something. A wrong claim that verifier
   passes is in the ledger, and a candidate that does not beat the champion is never looked at by an agent. What
   protects the score is the evaluator; where the evaluator is weak, raise `round.solo_verifiers`.
-- A change whose check passes lands on `ham/main` unreviewed unless `board.review = "always"`. At the default
-  `board.pace = "fast"`, nothing is reviewed at all, and a change with no check lands on its merge alone: what
-  protects `ham/main` is the checks, so name one on every task that can have one.
+- No agent reviews a board change: one whose check passes lands on `ham/main`, and one with no check lands on its
+  merge alone. What protects `ham/main` is the checks, so name one on every task that can have one.
 - Whether two approaches are the same is decided by the words their labels share. A prover that words a
   repeated approach differently is not caught, and one that reuses a family's words for something new is asked
   to say how it differs.
@@ -1255,10 +1218,9 @@ python3 -m unittest tests.test_prompts       # every task of a role opens with t
 ```
 
 All of them use scripted agents in place of models. The MCP suite was written against the published
-specification (revision 2026-07-28) and calls the hub both as plain functions and over a socket. The board suite covers a task done, checked, reviewed by
-another owner and landed; two changes that collide; a failed check; a rejecting review; proposals that only a
-person can approve; a hub with no sandbox; a question parked for a person; a branch that moves under an accepted
-change; and a check that two threads try to run at once. The first suite covers acceptance and fail-closed paths, the gate,
+specification (revision 2026-07-28) and calls the hub both as plain functions and over a socket. The board suite covers a task done, checked and landed;
+two changes that collide; a failed check; proposals that only a
+person can approve; a hub with no sandbox; a question parked for a person; and a check that two threads try to run at once. The first suite covers acceptance and fail-closed paths, the gate,
 tampering, stalls, retries, the final stage, a headless agent and the sandbox. The last builds a bare
 remote, a hub and several node clones in a temp directory and covers both transports, leases and expiry, late and
 duplicate requests, the independence rule, refused submissions, an unqualified node, a restarted hub, and one run

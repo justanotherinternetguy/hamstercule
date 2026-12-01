@@ -25,7 +25,7 @@ known problems and first tasks on the board.
 
 Show the user what it printed: the checks kept, the ones left out and why, the linked directories. A check left out
 because it "passes outside the sandbox but not inside it" usually needs the network or a login; tell the user that
-changes then go to a reviewer instead, and that they can run `ham adopt --trust-checks` in a fresh clone only if
+changes then land with nothing checking them, and that they can run `ham adopt --trust-checks` in a fresh clone only if
 they trust every member with the hub's machine.
 
 ## 3. Start it

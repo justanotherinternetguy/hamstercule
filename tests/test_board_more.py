@@ -30,78 +30,13 @@ def ham(cwd, *args):
     return p.returncode, p.stdout + p.stderr
 
 
-class AfterAFailure(unittest.TestCase):
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-
-    def team(self, *a, **k):
-        t = BoardTeam(self.tmp.name, *a, **k)
-        self.addCleanup(t.close)
-        return t
-
-    def fail_once(self, t, node, item):
-        """`node` takes the item and hands in a change that fails its check; the hub sends it back."""
-        t.hub.cycle(now=t.clock)
-        (task,) = node.next(1)["tasks"]
-        fake_agent.act(task["prompt_file"][:-3] + ".json", {"worker": {item: [BROKEN, {"append": {"calc.py": MUL}}]}})
-        self.assertTrue(node.submit(task["id"])["ok"])
-        t.hub.cycle(now=t.clock)
-        t.hub.cycle(now=t.clock)
-        st = t.board()
-        self.assertEqual((st["items"][item]["state"], st["items"][item]["attempt"]), ("open", 2))
-
-    def test_a_change_that_failed_its_check_is_tried_next_by_another_owner_who_reads_why(self):
-        t = self.team(board={"review": "unchecked"})
-        alice, bob = t.nodes["alice"], t.nodes["bob"]
-        a = t.post("add mul", body="Add mul(a, b) to calc.py.", check="tests")
-        self.fail_once(t, alice, a)
-        self.assertEqual(t.board()["items"][a]["failed_by"], ["alice"])
-        self.assertEqual(alice.next(1)["tasks"], [])            # bob, of another owner, is around: it waits for him
-        (task,) = bob.next(1)["tasks"]
-        self.assertEqual(task["id"], f"{a}.do")
-        text = Path(task["prompt_file"]).read_text()
-        self.assertIn("An earlier attempt at this task (by alice) was not accepted", text)
-        self.assertIn("the check `tests` failed", text)
-        fake_agent.act(task["prompt_file"][:-3] + ".json", {"worker": {a: [BROKEN, {"append": {"calc.py": MUL}}]}})
-        self.assertTrue(bob.submit(task["id"])["ok"])
-        t.hub.cycle(now=t.clock)
-        self.assertEqual(t.board()["items"][a]["state"], "completed")
-        retry = [e for e in t.events("leased") if e.get("after_failure")]
-        self.assertEqual([(e["node"], e["another_owner"]) for e in retry], [("bob", True)])
-        m = metrics.compute(t.ws)["board"]["retries_after_a_failure"]
-        self.assertEqual(m, {"leased": 1, "to_another_owner": 1})
-        self.assertEqual(t.board()["items"][a]["attempt"], 2)   # max_rework untouched: one failure, one landing
-
-    def test_with_no_other_owner_around_another_agent_program_goes_first_and_then_anyone(self):
-        t = self.team(names=("alice",), board={"review": "unchecked", "retry_elsewhere_seconds": 30})
-        t.add("alice2", owner="alice")                          # one person, two agent programs
-        team = t.hub.team()
-        team["members"]["alice"].update(agent="claude", family="claude")
-        team["members"]["alice2"].update(agent="codex", family="openai")
-        t.hub.save_team(team)
-        alice, alice2 = t.nodes["alice"], t.nodes["alice2"]
-        a = t.post("add mul", body="Add mul(a, b) to calc.py.", check="tests")
-        b = t.post("add a note", body="Write notes/b.txt.", check="tests")
-        self.fail_once(t, alice, a)
-        self.assertNotIn(f"{a}.do", [x["id"] for x in alice.next(2)["tasks"]])     # left to the other program
-        self.assertIn(f"{b}.do", alice.cfg["leases"])
-        alice.release(f"{b}.do")
-        self.assertEqual([x["id"] for x in alice2.next(1)["tasks"]], [f"{a}.do"])
-        alice2.release(f"{a}.do")
-        # Once the preference has had its time, whoever asks takes it, though the other program is still around.
-        t.clock += 40
-        t.hub.cycle(now=t.clock)
-        self.assertIn(f"{a}.do", [x["id"] for x in alice.next(2)["tasks"]])
-
-
 class CheckFlagged(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
 
     def test_an_agent_says_its_check_is_wrong_and_a_person_can_tell_that_from_a_question(self):
-        t = BoardTeam(self.tmp.name, board={"review": "unchecked"})
+        t = BoardTeam(self.tmp.name)
         self.addCleanup(t.close)
         alice, bob = t.nodes["alice"], t.nodes["bob"]
         a = t.post("add mul", body="Add mul(a, b) to calc.py.", check="tests")
@@ -163,7 +98,7 @@ class Proposals(unittest.TestCase):
         self.addCleanup(lambda: subprocess.run(["rm", "-rf", str(self.tmp)]))
 
     def project(self, scout=None, **board_cfg):
-        ws, _ = board_project(self.tmp, board={"triage": False, "review": "unchecked", **board_cfg}, scout=scout)
+        ws, _ = board_project(self.tmp, board={"triage": False, **board_cfg}, scout=scout)
         return ws, board.load(ws)
 
     def hand_in(self, ws, st, item_id, write, node="alice"):
@@ -316,7 +251,7 @@ class Behaviours(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
 
-    def test_the_behaviours_a_task_lists_reach_its_author_and_its_reviewer(self):
+    def test_the_behaviours_a_task_lists_reach_its_author(self):
         t = BoardTeam(self.tmp.name)
         self.addCleanup(t.close)
         t.add("robot", owner="alice")                            # an agent of alice's, under another name
@@ -338,13 +273,6 @@ class Behaviours(unittest.TestCase):
         self.assertIn(a, messages.mine(t.ws, t.board(), t.hub.team(), "alice"))
         fake_agent.act(task["prompt_file"][:-3] + ".json", {"worker": {a: {"append": {"calc.py": MUL}}}})
         self.assertTrue(bob.submit(task["id"])["ok"])
-        t.hub.cycle(now=t.clock)
-        t.hub.cycle(now=t.clock)
-        (rev,) = alice.next(1)["tasks"]
-        self.assertEqual(rev["id"], f"{a}.review")
-        text = Path(rev["prompt_file"]).read_text()
-        self.assertIn("judge the result against each one", text)
-        self.assertIn("- mul(2, 3) returns 6", text)
 
     def test_an_approval_covers_behaviours_and_tasks_without_them_keep_theirs(self):
         with tempfile.TemporaryDirectory() as tmp:

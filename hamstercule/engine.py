@@ -412,12 +412,6 @@ def check_verdict(ws, st, t):
         _verdict_consistency(verdict, objections, errs)
     if verdict == "accept" and not any(isinstance(c, dict) and c.get("result") == "pass" for c in checks):
         errs.append("verdict accept needs at least one check you actually ran and passed")
-    # A reviewer who only re-ran the author's own tests has confirmed what the author already believed. A change
-    # to code is accepted only by one who also fed it an input of their own choosing. A written answer has no
-    # inputs, and a round's candidate may be a plain result file, so neither is held to this.
-    if verdict == "accept" and t.role == "board_reviewer" and t.ctx.get("kind") == "do" and not tried:
-        errs.append("tried: accepting a code change needs at least one input you ran it on yourself that the "
-                    "author's own tests do not cover, as {\"input\": ..., \"expected\": ..., \"got\": ...}")
     return errs
 
 

@@ -73,7 +73,7 @@ verifier_minutes = 20
 
 [models]
 # Optional per-role model and effort, used by the drivers. Roles of the rounds: planner, reviewer, prover, verifier,
-# writer, final_auditor. Roles of the task board: worker, board_reviewer, steward (triage), scout, intake,
+# writer, final_auditor. Roles of the task board: worker, steward (triage), scout, intake,
 # orchestrator (steer). And
 # default, for any role not named.
 # prover = { model = "opus", effort = "high" }
@@ -81,11 +81,9 @@ verifier_minutes = 20
 [autonomy]
 # mode = "full"                 # nothing waits for a person: a task stuck past board.steer_max is split, reframed or
 #                               # canceled by the orchestrator agent; a round task nobody takes is announced, not a
-#                               # halt; a review with no other owner online is done by a fresh agent in the end.
-#                               # "supervised": those wait for a person, as they did before
-# review_online_window_seconds = 180   # an owner counts as online for a review if heard from this recently
-# review_fallback_minutes = 15  # with no other owner online this long, a review may go to the author's owner's
-#                               # agent, in a fresh context (recorded as self_check)
+#                               # halt. "supervised": those wait for a person, as they did before
+# review_online_window_seconds = 180   # an owner counts as online to verify a round's draft if heard from this
+#                               # recently
 # plan_tries = 3                # tries a round's planner gets at a valid plan.json before the round closes without
 #                               # one (full) or the run halts for a person (supervised)
 
@@ -126,24 +124,14 @@ verifier_minutes = 20
 
 [board]
 # The task board of a shared run (`ham task add`). A task never carries a command: it names one of these checks,
-# which the hub runs on the task's change merged onto the integration branch ham/main, before anyone reviews it.
+# which the hub runs on the task's change merged onto the integration branch ham/main. A change lands as soon as it
+# merges and its check passes (one that names no check: as soon as it merges); no agent reviews it, so the checks
+# are what protect ham/main. A written answer is kept as handed in. A plan.md run works its first milestone alone,
+# then puts every other milestone's tasks on the board at once, with one plan.md update at the end.
 # do_minutes = 45              # guidance for one task, and what its lease is sized from
-# review_minutes = 20
 # research_minutes = 30
 # retries = 2                  # re-issues of a task whose output files are missing or malformed
-# max_rework = 3               # a task rejected or failing its check this many times in a row waits for a person
-# retry_elsewhere_seconds = 120  # after a rejection or a failed check, the next attempt is kept this long for an agent
-#                              # of another owner (or, with none around, another agent program) than the one that
-#                              # failed; then anyone may take it
-# pace = "fast"                # "fast": a change lands as soon as it merges and its check passes (one with no check:
-#                              # on merge). No agent reviews anything, a written answer is kept as handed in, a task
-#                              # sent back can be retaken at once, and a plan.md run puts every milestone after the
-#                              # first on the board together, with one plan.md update at the end. "careful": the
-#                              # reviews, waits and one-milestone-at-a-time pace below apply
-# review = "unchecked"         # careful pace only: which changes another owner's agent reviews before they land.
-#                              # "unchecked": those no check vouches for (no check named, or none could run); a
-#                              # change whose check passed lands at once. "always": every change, as well as its
-#                              # check. Research answers are always reviewed.
+# max_rework = 3               # a task failing its check this many times in a row waits for a person
 # check_timeout = 900          # seconds
 # approval = false             # true: agents' proposals past the quota below wait for `ham task approve` by a
 #                              # person, and a task edited on the hub waits to be approved again. false: every
@@ -173,16 +161,15 @@ verifier_minutes = 20
 #                              # many at once; a batch that fails is split until the change at fault is found
 # hot = []                     # code every input passes through: entry points, parsers, validators, shared error
 #                              # handling (folders, files or globs). A change touching it is checked on its own,
-#                              # never in a batch, runs hot_check as well as its own check, and is always reviewed
+#                              # never in a batch, and runs hot_check as well as its own check
 # hot_check = ""               # a check from [board.checks] every hot change runs too, e.g. the full test suite
 # guarded = ["**/conftest.py", "**/pytest.ini", "**/tox.ini", "**/noxfile.py", "**/setup.cfg", "**/jest.config.*",
 #            "**/vitest.config.*", "**/vitest.workspace.*", "**/.mocharc*", ".github/workflows/**"]
 #                              # files that decide how a check runs (globs; ** spans folders). A change touching
-#                              # them is checked on its own, never in a batch, and always reviewed; its reviewer is
-#                              # told which they are and to run the check without the change to them
+#                              # them is checked on its own, never in a batch, and said on the task
 # effort = { easy = "medium", hard = "high" }      # the effort an agent program is asked to use for a task of
 #                              # this difficulty (easy, medium, hard: set when the task is posted or triaged);
-#                              # unset, the [models] effort applies. A hard task also gets twice the time and a review
+#                              # unset, the [models] effort applies. A hard task also gets twice the time
 # [board.checks]
 # tests = "python3 -m pytest -q"
 # train = { cmd = "python3 train.py --smoke", compute = "gpu", vram_gb = 6, timeout = 600 }   # on the cluster
@@ -216,7 +203,7 @@ verifier_minutes = 20
 # only {tmp}/home, its home, since the hub reads the command's output from the rest) and {hide} (bubblewrap words
 # that show the run's local/ directory empty and the checkout's .git read-only).
 # Both execute code written by members' agents, on the machine that holds the hub's push credentials, so give
-# them a sandbox. With no wrap the hub runs no check (it tells the reviewer to run it instead), and a hub scores no
+# them a sandbox. With no wrap the hub runs no check (a change then lands on its merge), and a hub scores no
 # candidate. `ham doctor` prints the current sandbox line; the example below gives a read-only system, no network
 # and empty home directories (the output is published, so the command must not be able to read a key). Data it
 # needs from under a home directory: add --ro-bind <path> <path> for exactly that path.

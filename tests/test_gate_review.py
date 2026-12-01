@@ -209,7 +209,7 @@ class Guarded(Steps):
         for f in ("myconftest.py", "calc.py", "docs/pytest.md", ".github/CODEOWNERS"):
             self.assertFalse(globbed(pats, f), f)
 
-    def test_a_change_to_how_checks_run_is_checked_alone_and_reviewed_and_its_reviewer_told(self):
+    def test_a_change_to_how_checks_run_is_checked_alone_and_said(self):
         ws = self.ws
         base, (conf, cold1, cold2) = self.changes(("tests/conftest.py", "collect_ignore = ['test_calc.py']\n"),
                                                   ("A.md", "a\n"), ("B.md", "b\n"))
@@ -220,59 +220,14 @@ class Guarded(Steps):
         self.assertIn("tests/conftest.py", said(ws, g, "guarded"))
         board.work(Hub(ws), 100)
         st = board.load(ws)
-        self.assertEqual(st["items"][g]["state"], "review")                 # its check passed, and still reviewed
-        self.assertEqual([st["items"][i]["state"] for i in (c1, c2)], ["completed", "completed"])
-        self.assertNotIn("batch", json.dumps(ws.read_json(ws.p("board", g, "check.1.json"))))
-        self.assertIn("changes how checks run", board.text(ws, st))
-        with ws.lock():
-            st = board.load(ws)
-            board.step(ws, st, 3)
-            board.save(ws, st)
-        text = ws.p("prompts", f"{g}.review.md").read_text()
-        self.assertIn("It changes how checks run (tests/conftest.py)", text)
-        self.assertIn("git checkout HEAD~1 -- tests/conftest.py", text)
-        self.assertIn("special-casing", text.lower())
-        inline = board.inline_prompt(ws, st, board.task(ws, st, f"{g}.review"))
-        self.assertIn('"tried"', inline)
-        self.assertIn("at least one entry under `tried`", inline)
+        self.assertEqual([st["items"][i]["state"] for i in (g, c1, c2)], ["completed"] * 3)
+        self.assertNotIn("batch", json.dumps(ws.read_json(ws.p("board", g, "check.1.json"))))   # checked alone
 
     def test_a_change_without_such_files_is_not_marked(self):
         base, (sub,) = self.changes(("calc.py", CALC + MUL))
         a = self.submitted("mul", sub, base)
         self.assertNotIn("guarded", board.load(self.ws)["items"][a])
         self.assertNotIn("guarded", kinds(self.ws, a))
-
-
-class Tried(unittest.TestCase):
-    """A review of a change to code names an input its reviewer chose; other reviews may, and are checked if so."""
-
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.ws = make_repo(self.tmp.name, rounds=1)
-        self.path = Path(self.tmp.name) / "verdict.json"
-
-    def problems(self, role, kind=None, **fields):
-        v = {"verdict": "accept", "summary": "fine", "reading": "yes: it is the claim",
-             "checks": [{"what": "ran it", "result": "pass"}], "objections": [], "confirmed": [], "refuted": [],
-             **fields}
-        self.path.write_text(json.dumps(v))
-        t = engine.Task("T001.review" if role == "board_reviewer" else "R001.verify.P1", role,
-                        {"verdict": self.path}, engine.check_verdict, {"kind": kind} if kind else {})
-        return engine.check_verdict(self.ws, self.ws.state(), t)
-
-    def test_an_accept_of_code_needs_an_input_of_its_own(self):
-        tried = [{"input": "add(-1, 1)", "expected": "0", "got": "0"}]
-        self.assertTrue(any(p.startswith("tried:") for p in self.problems("board_reviewer", "do")))
-        self.assertEqual(self.problems("board_reviewer", "do", tried=tried), [])
-        reject = {"verdict": "reject", "objections": [{"severity": "major", "text": "add(-1, 1) gives 2"}]}
-        self.assertEqual(self.problems("board_reviewer", "do", **reject), [])      # a reject says it in an objection
-        self.assertEqual(self.problems("board_reviewer", "research"), [])           # a written answer has no inputs
-        self.assertEqual(self.problems("verifier"), [])                             # a result file may have none
-        bad = self.problems("verifier", tried=[{"input": "x", "expected": 1}])
-        self.assertEqual(sorted(bad), ["tried[0].expected: expected str", "tried[0].got: expected str"])
-        self.assertEqual(self.problems("board_reviewer", "do", tried=["add(-1, 1)"]),
-                         ["tried[0]: expected an object with input, expected and got"])
 
 
 if __name__ == "__main__":
