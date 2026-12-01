@@ -417,9 +417,10 @@ class Team(unittest.TestCase):
         self.assertEqual(t.board()["items"][self.a]["state"], "failed")     # max_expiries is 0 here
         self.assertTrue(any("handed back: its agent was stopped" in x for x in lines), lines)
 
-    def test_a_plain_release_says_nothing_as_before(self):
+    def test_a_plain_release_is_logged_and_does_not_count_once(self):
         self.alice.release(self.tid)
-        self.assertEqual(self.t.events("lease_released"), [])
+        (gone,) = self.t.events("lease_released")
+        self.assertEqual((gone["task"], gone["node"], "why" in gone), (self.tid, "alice", False))
         self.assertEqual(self.t.board()["tasks"][self.tid].get("expiries", 0), 0)
 
     def test_a_session_cut_off_by_a_crash_is_carried_on_and_no_other(self):

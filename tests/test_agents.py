@@ -248,7 +248,7 @@ class Programs(unittest.TestCase):
             n.cfg["leases"]["T001.do"] = {}
             return {"tasks": [{"id": "T001.do", "role": "worker", "worktree": "/w"}]}
         n.ask, n.idle = ask, lambda s: stop.wait(0.05)
-        n.release = lambda tid: (released.append(tid), n.cfg["leases"].pop(tid, None))
+        n.release = lambda tid, why=None: (released.append(tid), n.cfg["leases"].pop(tid, None))
         n.submit = lambda tid: self.fail("work done on an exhausted account is not handed in")
         n.beat = lambda *a, **k: {}
         until = time.time() + 1.5
@@ -968,7 +968,7 @@ class SeveralProjects(unittest.TestCase):
             n.cfg["leases"][tid] = {}
             return {"tasks": [{"id": tid, "role": "worker", "worktree": "/w"}]}
         n.ask, n.idle, n.beat = ask, lambda s: time.sleep(0.01), lambda *a, **k: {}
-        n.release = lambda tid: (pool_log.append(("released", tid)), n.cfg["leases"].pop(tid, None))
+        n.release = lambda tid, why=None: (pool_log.append(("released", tid)), n.cfg["leases"].pop(tid, None))
         n.submit = lambda tid: (n.cfg["leases"].pop(tid, None), {"ok": True})[1]
         return n
 

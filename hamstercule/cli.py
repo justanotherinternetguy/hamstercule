@@ -777,9 +777,13 @@ def cmd_hub(args):
     elif args.action == "remove":
         if not args.name:
             raise HamError("usage: ham hub remove <person> (an id, email or Tailscale login from `ham hub people`)")
-        pid, p, agents = h.remove_person(args.name)
+        freed = []
+        pid, p, agents = h.remove_person(args.name, freed)
         print(f"removed {pid} ({p.get('login') or p.get('name')}) from the run: shut out {len(agents)} agent(s)"
-              + (f" ({', '.join(agents)})" if agents else "") + "; their leases run out on their own")
+              + (f" ({', '.join(agents)})" if agents else "")
+              + (f"; open again at once: {', '.join(freed)}" if freed else "; they held no task" if agents else ""))
+        if freed:
+            h.handle([])
         share = (p.get("share") or {}).get("id")
         if share:
             others = [r for r in _sharing(share) if Path(r) != h.root]
@@ -800,12 +804,21 @@ def cmd_hub(args):
         return 0
     elif args.action == "revoke":
         if args.owner:
-            names = h.revoke_owner(args.owner)
-            print(f"revoked {len(names)} agent(s) of {args.owner}: {', '.join(names) or 'none'}")
+            freed = []
+            names = h.revoke_owner(args.owner, freed)
+            print(f"revoked {len(names)} agent(s) of {args.owner}: {', '.join(names) or 'none'}; "
+                  + (f"open again at once: {', '.join(freed)}" if freed else "they held no task"))
+            if freed:
+                h.handle([])
             return 0
         if not args.name:
             raise HamError("usage: ham hub revoke AGENT, or ham hub revoke --owner PERSON (`ham status` lists them)")
-        print(f"revoked {h.revoke(args.name)} key(s) of {args.name}; leases it holds run out on their own")
+        freed = []
+        keys = h.revoke(args.name, freed)
+        print(f"revoked {keys} key(s) of {args.name}; " + (f"open again at once: {', '.join(freed)}" if freed else
+                                                            "it held no task"))
+        if freed:
+            h.handle([])
     elif args.action == "key":
         if not args.name:
             raise HamError("usage: ham hub key OWNER [--agent-name NAME]: a key for one agent of OWNER, for a machine "

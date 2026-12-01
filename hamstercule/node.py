@@ -880,7 +880,7 @@ class Node:
                         return
                     if getattr(self, "closing", False):     # ended because this node is stopping: what it did
                         out(f"{t['id']} handed back: this node is stopping")    # is unfinished; the task is free
-                        self.release(t["id"])
+                        self.release(t["id"], why="this node is stopping")      # said, so the hub does not count it
                         return
                     loop = getattr(ran, "loop", None)
                     if loop:            # going round in a circle: run again, it would most likely do the same
@@ -895,14 +895,14 @@ class Node:
                         pool.pause(limited["until"])
                         out(f"{t['id']} handed back: this node's {self.harness.name} account is out of usage; "
                             f"{limited['say']}")
-                        self.release(t["id"])
+                        self.release(t["id"], why=f"this node's {self.harness.name} account is out of usage")
                         return
                     login = getattr(ran, "login", None)
                     if login:           # every task would end the same: stop, and say what is wrong
                         out(f"{t['id']} handed back: {self.harness.name} is not logged in where its agents run "
                             f"({login}). This node takes no more tasks. Log {self.harness.name} in, then start the "
                             "node again.")
-                        self.release(t["id"])
+                        self.release(t["id"], why=f"this node is stopping: {self.harness.name} is not logged in")
                         stop.set()
                         return
                     denied = list(getattr(ran, "denied", None) or [])
@@ -966,7 +966,7 @@ class Node:
                     fresh = [t for t in got["tasks"] if t["id"] not in busy]
                     for t in list(fresh):
                         if not pool.take():                 # another project took the last slot meanwhile: hand
-                            self.release(t["id"])           # it on
+                            self.release(t["id"], why="this node has no free slot for it")      # it on
                             fresh.remove(t)
                             continue
                         th = threading.Thread(target=work, args=(t,), daemon=True)
@@ -1499,7 +1499,8 @@ def describe(e) -> str:
             + (f", refused {'; '.join(e['denied'])}" if e.get("denied") else "")
         return f"{task}: {who}'s agent made {did}; lately {'; '.join(e.get('recent') or [])[:300]}"
     if k == "lease_released":
-        return f"{task} was handed back by {who}: {str(e.get('why', ''))[:400]}"
+        return f"{task} was handed back by {who}" + (f": {str(e['why'])[:400]}" if e.get("why") else
+                                                    ", which handed nothing in")
     if k == "task_open":
         return f"open for this node: {task} ({e.get('cap')}); `ham work next` takes it"
     if k == "task_sent_back":

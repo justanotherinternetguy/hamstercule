@@ -190,6 +190,7 @@ def folded(name) -> str:
     Windows trailing dots and spaces. `.GIT`, `.git.` and `.Hamstercule` are then `.git` and the workspace."""
     return IGNORED.sub("", name).lower().rstrip(". ")
 LOGIN_TRIES, LOGIN_WINDOW = 20, 600     # wrong logins one caller may make in ten minutes
+GIVE_BACKS = 3                          # unexplained give-backs of a task in a row by one node: then each counts
 SEEN_FLUSH = 10                         # seconds between writes of seen.json: a request only notes the time
 RENEW_GRACE = 86400                     # seconds an old key still works after an agent got a new one
 
@@ -207,6 +208,9 @@ def log_line(e) -> str | None:
     k, task, who = e.get("event"), e.get("task", ""), e.get("node") or e.get("by") or ""
     said = {
         "leased": f"{task} taken by {who}", "submitted": f"{task} handed in by {who}",
+        "lease_released": f"{task} handed back by {who}" + (f": {str(e['why'])[:200]}" if e.get("why") else "")
+                          + (f" ({e['given_back']} times in a row without a hand-in: counted as a stalled lease)"
+                             if e.get("given_back") else ""),
         "lease_expired": f"{task} is open again: {who} " + ("went silent" if e.get("lapsed") else
                                                             "changed nothing for too long" if e.get("stalled") else
                                                             "let the lease run out"),
@@ -489,7 +493,7 @@ class Hub:
         self.ws.event("invited", who=pid)
         return pid, code, entry
 
-    def remove_person(self, ref) -> tuple:
+    def remove_person(self, ref, freed=None) -> tuple:
         """Take someone off the run: their code stops working, their login is refused, and every agent of theirs is
         shut out. Returns (id, entry, agents revoked). All of it under one hold of the workspace lock: an agent
         logging in at the same moment is either in before this, and shut out with the rest, or refused after."""
@@ -506,7 +510,7 @@ class Hub:
                       if m.get("person") == pid or (login and (m.get("login") or "").lower() == login)
                       or (not m.get("login") and (m.get("owner") or a).lower() == str(p.get("name") or "").lower())]
             for a in agents:
-                self.revoke(a)
+                self.revoke(a, freed)
         self.ws.event("removed", who=pid, agents=agents)
         return pid, p, agents
 
@@ -641,25 +645,51 @@ class Hub:
             self.save_team(team)
         return {"agent": agent, "uuid": str(ident), "key": key, "owner": owner, "roles": sorted(roles)}
 
-    def revoke_owner(self, owner) -> list:
+    def revoke_owner(self, owner, freed=None) -> list:
         """Shut out every agent of one person."""
         team = self.team()
         names = [n for n, m in team["members"].items() if (m.get("owner") or n) == owner]
         for n in names:
-            self.revoke(n)
+            self.revoke(n, freed)
         return names
 
     def login_of(self, member) -> str | None:
         """The Tailscale login an agent's key is bound to, if it was given one when it logged in."""
         return ((self.team().get("members") or {}).get(member) or {}).get("login")
 
-    def revoke(self, name) -> int:
-        """Cancel a member's tokens. Their leases run out on their own; their roster entry stays for the record."""
+    def revoke(self, name, freed=None) -> int:
+        """Cancel a member's tokens and reopen every task it holds at once: a node shut out cannot hand them in,
+        and its leases would otherwise keep them from everyone until they ran out. The tasks reopened are added
+        to `freed`, if given. Its roster entry stays for the record."""
         with self.ws.lock():
             tokens = self.tokens()
             keep = {h: r for h, r in tokens.items() if r["member"] != name}
             self.save_tokens(keep)
+            got = self.free(name)
+        if freed is not None:
+            freed.extend(got)
         return len(tokens) - len(keep)
+
+    def free(self, name, now=None) -> list:
+        """Reopen every task `name` holds, as a give-back that counts against nobody. Returns the tasks."""
+        now = self.clock() if now is None else now
+        with self.ws.lock():
+            turn = Turn(self)
+            held = sorted(t for t, r in turn.tasks.items() if r["state"] == "leased" and r["node"] == name)
+            for tid in held:
+                rec = turn.tasks[tid]
+                lease = rec["lease"]
+                rec.update(state="open", last_node=name, node=None, opened=now, lease=None)
+                self.unbeat(tid, lease)
+                self.ws.event("lease_released", task=tid, node=name, why="its agent's key was revoked", revoked=True)
+            if held:
+                turn.save()
+        if held:
+            self.stale.set()
+            with self.changed:
+                self.version += 1
+                self.changed.notify_all()
+        return held
 
     def tokens(self) -> dict:
         return self.ws.read_json(self.ws.p("local", "tokens.json"), {})
@@ -778,8 +808,10 @@ class Hub:
         asks `inline`, and is offered only text-only tasks."""
         m = team["members"].get(node) or {}
         cap = rec.get("cap")
-        if rec.get("not_before", 0) > now:      # its last lease ran out a moment ago: see `expire`
-            return False
+        if rec.get("not_before", 0) > now and rec.get("not_before_node") in (None, node):
+            return False                        # its last lease ran out a moment ago (see `expire`), or this node
+        if (rec.get("node_not_before") or {}).get(node, 0) > now:
+            return False                        # keeps giving it back (see `on_release`)
         if cap not in m.get("roles", []) or inline and not self.text_only(rec) or not (m.get("qualified") or inline):
             return False
         authors = self.judged(st, team, rec)
@@ -864,7 +896,7 @@ class Hub:
             lapsed = bool(beat) and now <= rec["until"] and not stalled
             row = rec.get("expired_in_a_row", 0) + 1
             rec.update(state="open", last_node=rec["node"], node=None, expiries=rec["expiries"] + (0 if lapsed else 1),
-                       expired_in_a_row=row, not_before=now + min(10 * 2 ** (row - 1), 300))
+                       expired_in_a_row=row, not_before=now + min(10 * 2 ** (row - 1), 300), not_before_node=None)
             self.ws.event("lease_expired", task=tid, node=rec["last_node"], lapsed=lapsed,
                           **({"stalled": True, "minutes": (now - beat["changed_at"]) // 60} if stalled else {}))
             self.takeover(turn, tid, rec, beat, now,
@@ -1084,10 +1116,15 @@ class Hub:
                 "qualified": bool(member.get("qualified"))}
 
     def on_release(self, turn, node, body, now):
-        """A node hands a task back. With `why`, it says why, on the event log and on a board task's thread. With
-        `stuck` (its agent was stopped for repeating itself) or `refused` (its agent was refused calls it needed),
-        the release counts as a stalled lease does: toward `max_expiries`, and with the same wait before the task
-        is handed out again."""
+        """A node hands a task back, and the event log says so. With `why`, it says why, there and on a board
+        task's thread. With `stuck` (its agent was stopped for repeating itself) or `refused` (its agent was refused
+        calls it needed), the release counts as a stalled lease does: toward `max_expiries`, and with the same wait
+        before the task is handed out again.
+        A give-back with no `why` is one the node did not explain: its agent ended without handing anything in,
+        or it failed on the node. A node that does that `GIVE_BACKS` times in a row with one task is in a loop
+        (take it, start an agent that quits at once, give it back, take it again): from then on each such give-back
+        counts as a stalled lease too, but the wait holds back only that node. Other nodes may take the task at
+        once. A node that is stopping or out of usage says so, and is not counted."""
         tid = body.get("task")
         rec = turn.tasks.get(tid)
         if not (rec and rec["state"] == "leased" and rec["node"] == node and rec["lease"] == body.get("lease")):
@@ -1096,26 +1133,34 @@ class Hub:
         rec.update(state="open", last_node=node, node=None, opened=now, lease=None)
         beat = self.unbeat(tid, lease)
         why = " ".join(str(body.get("why") or "").split())[:400]
-        if not why:
-            return {"ok": True}
         stuck, refused = body.get("stuck") is True, body.get("refused") is True
-        if stuck or refused:
+        bare = 0
+        if not why and not stuck and not refused:
+            given = rec.setdefault("given_back", {})
+            bare = given[node] = given.get(node, 0) + 1
+        looping = bare >= GIVE_BACKS
+        if stuck or refused or looping:
             row = rec.get("expired_in_a_row", 0) + 1
+            until = now + min(10 * 2 ** (row - 1), 300)
             rec.update(expiries=rec.get("expiries", 0) + 1, expired_in_a_row=row,
-                       not_before=now + min(10 * 2 ** (row - 1), 300))
-        self.ws.event("lease_released", task=tid, node=node, why=why, **({"stuck": True} if stuck else {}),
-                      **({"refused": True} if refused else {}))
+                       not_before=until, not_before_node=node if looping else None)
+            if looping:
+                rec.setdefault("node_not_before", {})[node] = until
+        self.ws.event("lease_released", task=tid, node=node, **({"why": why} if why else {}),
+                      **({"stuck": True} if stuck else {}), **({"refused": True} if refused else {}),
+                      **({"given_back": bare} if looping else {}))
         if stuck:                           # the next holder starts where this one went round in circles
             self.takeover(turn, tid, rec, beat, now, f"its agent was stopped for repeating itself: {why}")
-        elif "item" in rec:
+        elif why and "item" in rec:
             messages.append(self.ws, rec["item"], node, "released", why, now)
-        if (stuck or refused) and rec["expiries"] > self.cfg("max_expiries"):
+        if (stuck or refused or looping) and rec["expiries"] > self.cfg("max_expiries"):
             rec["state"] = "failed"         # as `expire` does: the board's step marks the item
             if "item" not in rec:
                 turn.rounds["failed"].append(tid)
             self.ws.event("task_failed", task=tid, problems=[
-                "its agents were refused calls they needed too many times" if refused and not stuck
-                else "its agents were stopped as stuck too many times"])
+                "its agents were stopped as stuck too many times" if stuck else
+                "its agents were refused calls they needed too many times" if refused else
+                "its agents gave it back without handing anything in too many times"])
         return {"ok": True}
 
     def on_submit(self, turn, node, body, now):
@@ -1146,7 +1191,8 @@ class Hub:
             return {"ok": False, "error": "the submission was refused", "problems": errors[:20]}
         git(self.root, "update-ref", f"refs/ham/kept/{task_branch(self.ws, rec, tid, attempt)}", sha)
         self.unbeat(tid, rec.get("lease"))
-        rec.update(state="submitted", node=node, sub=sha, until=0, expired_in_a_row=0)
+        rec.update(state="submitted", node=node, sub=sha, until=0, expired_in_a_row=0, given_back={},
+                   node_not_before={}, not_before_node=None)
         if task.role == "prover":       # published so that a verifier on another machine can start from it
             git(self.root, "update-ref", f"refs/heads/ham/draft/{tid[:4]}-{task.ctx['slot']['slot']}", sha)
         self.ws.event("submitted", task=tid, node=node, sha=sha)
