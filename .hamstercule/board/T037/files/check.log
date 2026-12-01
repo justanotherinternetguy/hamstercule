@@ -1,0 +1,28 @@
+Job Jb3406696e71f on pve2-cpu (files/check.sh), output abridged:
+=== ham launch --no-start (scratch, empty folder)
+R&D loop 1 starts at its brainstorm: an agent splits the goal into tracks, each researched, planned, built and tested
+  The run works in R&D loops: brainstorm, research, plan, build, test, feedback; `ham loop status` shows where it is.
+=== ham loop status (launched)
+R&D loop 1: brainstorm
+  tracks at most 3, loops at most 5, builds per track at most 6
+  feedback: none yet
+=== ham status (launched)
+fresh: task board only, no rounds
+Board: no tasks. R&D loop 1: brainstorm
+=== ham adopt --no-start (scratch project)
+  The first task is an agent reading the project and putting its overview and known problems in the library; then R&D loop 1 starts from that overview (`ham loop status`).
+=== ham loop status (adopted)
+R&D loop 1: intake
+  tracks at most 3, loops at most 5, builds per track at most 6
+  feedback: none yet
+=== ham loop stop / status / start --tracks 2 --max-loops 1 / status
+R&D loop 1 stopped: no new stage is posted, and the tasks it has live finish. `ham loop start` goes on from here.
+R&D loop 1: stopped (live tasks finish; `ham loop start` goes on)
+R&D loop 1: intake
+R&D loop 1: intake
+  tracks at most 2, loops at most 1, builds per track at most 6
+=== full suite
+435 tests in 37s on 16 workers ... OK
+
+Job Jb1f9d9fe691d on pve2-cpu (files/merged.sh: T044's diff 83ab5f6 patched on top, then the suite):
+436 tests in 38s on 16 workers ... OK

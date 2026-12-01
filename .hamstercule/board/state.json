@@ -576,12 +576,33 @@
    "done": 1796140956
   },
   "T037": {
-   "state": "open",
+   "state": "checking",
    "attempt": 1,
    "why": [],
    "reviews": [],
    "approved": "a9ac4d9c1a3876d6",
-   "auto": true
+   "auto": true,
+   "briefed": [
+    "K010",
+    "K017",
+    "K013"
+   ],
+   "sub": "b1ae7181f969017674e44de644c5f21c7748fb9b",
+   "base": "b230074114d5260364b185b7a19453db35691b4f",
+   "by": "claude-laptop-3dcff640",
+   "outside": [
+    "hamstercule/discord.py",
+    "hamstercule/httpd.py",
+    "hamstercule/hub.py",
+    "hamstercule/hubs.py",
+    "hamstercule/loop.py",
+    "hamstercule/prompts/board_intake.md",
+    "hamstercule/prompts/plan_architect.md",
+    "hamstercule/prompts/plan_final.md",
+    "hamstercule/prompts/plan_ingest.md",
+    "hamstercule/prompts/plan_sync.md",
+    "hamstercule/templates/config.toml"
+   ]
   },
   "T038": {
    "state": "open",
@@ -675,17 +696,17 @@
  "blocked": "",
  "tasks": {
   "T037.do": {
-   "state": "leased",
+   "state": "done",
    "attempt": 1,
    "try": 1,
    "for": 1,
    "item": "T037",
    "node": "claude-laptop-3dcff640",
    "lease": "9b75d277",
-   "until": 1796151801,
+   "until": 0,
    "expiries": 0,
    "base": "b230074114d5260364b185b7a19453db35691b4f",
-   "sub": null,
+   "sub": "b1ae7181f969017674e44de644c5f21c7748fb9b",
    "opened": 1796140664,
    "errors": [],
    "last_node": null,
@@ -706,7 +727,8 @@
     "K017",
     "K013"
    ],
-   "self_check": false
+   "self_check": false,
+   "expired_in_a_row": 0
   }
  },
  "intaken": 1796127687,
