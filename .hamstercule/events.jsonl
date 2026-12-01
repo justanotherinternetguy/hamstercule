@@ -2945,3 +2945,5 @@
 {"t": 1796168036, "event": "seed_scored", "task": "T138", "files": ["hamstercule/metrics.py", "tests/test_metrics.py", "tests/run.py", "hamstercule/stream.py", "hamstercule/hub.py"], "changed": ["hamstercule/metrics.py", "tests/test_metrics.py"], "recall5": 1.0, "hit": true, "off": false}
 {"t": 1796168037, "event": "task_open", "task": "T139.do", "cap": "build", "arms": {"seed": false, "map": false}}
 {"t": 1796168037, "event": "leased", "task": "T139.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796168056, "event": "node_stale", "node": "claude-laptop-3dcff640", "commit": "58b005ddc639bea1d8f48d1e32258036b173b306", "offer": "8cccd0800ada529794da99d7771354d9ea796670", "why": "running 58b005ddc6, hub runs 8cccd0800a"}
+{"t": 1796168056, "event": "node_stale", "node": "CrippledJevil-fe6bf337", "commit": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064", "offer": "8cccd0800ada529794da99d7771354d9ea796670", "why": "running 53bc0b3c6c, hub runs 8cccd0800a"}
