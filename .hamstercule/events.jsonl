@@ -2409,3 +2409,9 @@
 {"t": 1796161224, "event": "submitted", "task": "T102.do", "node": "CrippledJevil-59c78958", "sha": "373578ea7daa638aeee6546bf0abb55b7fce0931"}
 {"t": 1796161225, "event": "compute_job", "job": "J71c2e6aac564", "by": "hub", "gpu": false, "heavy": true, "task": null}
 {"t": 1796161272, "event": "compute_done", "job": "J71c2e6aac564", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796161273, "event": "checked", "task": "T102", "name": "tests", "ok": true, "seconds": 48.1}
+{"t": 1796161273, "event": "task_completed", "task": "T102", "by": "CrippledJevil-59c78958", "commit": "a434bbcc33e1b3e50c31efa46e1c903230edacde"}
+{"t": 1796161273, "event": "seed_scored", "task": "T102", "files": ["ONBOARDING.md", "tests/run.py", "hamstercule/cli.py", "hamstercule/node.py", "tests/test_stream.py"], "changed": ["hamstercule/cli.py", "hamstercule/service.py"], "recall5": 0.5, "hit": true, "off": false}
+{"t": 1796161273, "event": "task_open", "task": "T103.do", "cap": "build", "arms": {"seed": false, "map": false}}
+{"t": 1796161273, "event": "leased", "task": "T093.do", "node": "agy-laptop-d7271a4f"}
+{"t": 1796161273, "event": "leased", "task": "T103.do", "node": "CrippledJevil-59c78958"}
