@@ -605,6 +605,99 @@ class NodeFollowsTheHub(unittest.TestCase):
         self.assertEqual((self.head(), selfupdate.read(mark)["phase"]), (self.c2, "switching"))
         self.assertNotIn("failed", selfupdate.read(mark))
 
+    def moved_by_sibling(self, state, ago=0):
+        """A sibling process (a marker of its own) moved the clone to c2 and restarted: its start of c2 is `state`
+        (`trying` until its first cycle reached the hub, then `ok`), recorded `ago` seconds ago. It is at work again
+        (holds `Active`). Returns the node of this process, which still runs c1."""
+        import json
+        sibling = selfupdate.Active(self.code)
+        sibling.acquire()
+        self.addCleanup(sibling.release)
+        n = self.node()
+        self.assertEqual(n.keep.commit, self.c1)                        # read before the clone moves: c1 runs
+        sib = selfupdate.Keep(self.d / "sibling", self.code, out=QUIET)
+        with patch.object(selfupdate, "exec_again", side_effect=SystemExit("exec")):
+            with self.assertRaises(SystemExit):
+                sib.take(self.c2, lambda: (self.d / "hub.bundle").read_bytes())
+        selfupdate.boot(sib.path, self.code, out=QUIET)
+        if state == "ok":
+            selfupdate.healthy(sib.path, self.code)
+        path = selfupdate.git_common(self.code) / selfupdate.COMMITS
+        data = json.loads(path.read_text())
+        data[self.c2]["at"] -= ago
+        path.write_text(json.dumps(data))
+        self.assertEqual((self.head(), selfupdate.commit_state(self.code, self.c2)["state"]), (self.c2, state))
+        n.ask = lambda k, skip=(): {"tasks": [], "code": self.c2}
+        n.idle = lambda s: None
+        return n
+
+    def tries_to_move(self, n, times):
+        """Serve `n` until it has tried to move `times` times, restarting never: what it said, and exec_again."""
+        import threading
+        import time
+        stop, lines, moves, move = threading.Event(), [], [], n.move
+        n.move = lambda *a: (moves.append(1), move(*a))[1]
+        th = threading.Thread(target=n.serve, kwargs={"parallel": 1, "out": lines.append, "stop": stop,
+                                                      "pool": self.pool(1)}, daemon=True)
+        with patch.object(selfupdate, "exec_again", side_effect=AssertionError("must not restart")) as again:
+            th.start()
+            deadline = time.time() + 20
+            while len(moves) < times and time.time() < deadline:
+                time.sleep(0.05)
+            stop.set()
+            th.join(20)
+        self.assertFalse(th.is_alive())
+        self.assertGreaterEqual(len(moves), times)
+        return lines, again
+
+    @unittest.skipIf(selfupdate.fcntl is None, "no flock on this platform")
+    def test_an_idle_sibling_restarts_at_once_onto_a_moved_clone_whose_start_went_well(self):
+        import threading
+        n = self.moved_by_sibling("ok")
+        stop, lines, passes, drain = threading.Event(), [], [], n.drain
+
+        def two_passes(*a):                 # a third pass ends serve without moving
+            passes.append(1)
+            if len(passes) > 2:
+                stop.set()
+                return 0
+            return drain(*a)
+        n.drain = two_passes
+        with patch.object(selfupdate, "exec_again", side_effect=SystemExit("exec")) as again:
+            with self.assertRaises(SystemExit):
+                n.serve(parallel=1, out=lines.append, stop=stop, pool=self.pool(1))
+        again.assert_called_once()
+        m = selfupdate.read(n.host / selfupdate.MARK)
+        self.assertEqual((m["phase"], m["from"], m["to"], m["moved_head"]), ("switching", self.c1, self.c2, False))
+        self.assertFalse([x for x in lines if "waiting for another ham process" in x], lines)
+        self.assertNotIn("/v1/code", self.hub.gets)
+        self.assertEqual(self.head(), self.c2)
+
+    @unittest.skipIf(selfupdate.fcntl is None, "no flock on this platform")
+    def test_a_sibling_still_starting_the_moved_clone_is_waited_for_and_said_once(self):
+        n = self.moved_by_sibling("trying")
+        lines, again = self.tries_to_move(n, 2)
+        again.assert_not_called()
+        said = [x for x in lines if "finish starting" in x]
+        self.assertEqual(len(said), 1, lines)
+        self.assertIn(self.c2[:10], said[0])
+        self.assertFalse([x for x in lines if "waiting for another ham process" in x], lines)
+        self.assertNotIn("/v1/code", self.hub.gets)
+        self.assertIsNone(selfupdate.read(n.host / selfupdate.MARK).get("failed"))
+        self.assertTrue(n.keep.wants(self.c2))
+
+    @unittest.skipIf(selfupdate.fcntl is None, "no flock on this platform")
+    def test_a_sibling_start_older_than_the_grace_falls_back_to_the_exclusive_lock(self):
+        n = self.moved_by_sibling("trying", ago=selfupdate.SIBLING_GRACE + 1)
+        lines, again = self.tries_to_move(n, 2)
+        again.assert_not_called()                                       # the sibling at work holds Active
+        said = [x for x in lines if "waiting for another ham process" in x]
+        self.assertEqual(len(said), 1, lines)
+        self.assertIn(self.c2[:10], said[0])
+        self.assertFalse([x for x in lines if "finish starting" in x], lines)
+        self.assertNotIn("/v1/code", self.hub.gets)
+        self.assertIsNone(selfupdate.read(n.host / selfupdate.MARK).get("failed"))
+
 
 # (section end)
 

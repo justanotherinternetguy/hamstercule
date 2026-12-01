@@ -56,6 +56,7 @@ MARKERS = ("hamstercule/hub.py", "bin/ham")         # a project with these is Ha
 LOCK = "ham-selfupdate.lock"                        # in the clone's git common dir: one git command on it at once
 ACTIVE = "ham-selfupdate-active.lock"               # shared while a process runs tasks on the clone's code
 COMMITS = "ham-selfupdate-commits.json"             # shared per-clone commit states (trying, ok, failed)
+SIBLING_GRACE = 300                                 # seconds a sibling's `trying` start is waited for
 
 # Run in a copy of the new commit: every module imports, and the command line answers. Its own folder is first on
 # sys.path (cwd, and PYTHONPATH), and it checks that the package came from there and not from the running clone.
@@ -373,6 +374,27 @@ def switch(path, new, d=HERE, running=None) -> str:
     if why:
         fail(path, new, why)
         return why
+    exec_again()
+    return "exec returned"                  # never: execv replaces the process or raises
+
+
+def join(path, new, d=HERE, running=None) -> str:
+    """Run this process's command again on `new`, which a sibling process already moved `d` to and found healthy
+    (its shared commit record says `ok`): nothing is merged and `d` does not change, so no exclusive active lock is
+    needed. The marker says `moved_head` false, with `from` the commit this process runs (`running`). Returns only
+    when it could not (`d` is not at `new`, or `new` is not `ok` there), with why; no failure is remembered, so the
+    next pass tries again or finds the commit failed."""
+    with clone_lock(d):
+        cur = head(d)
+        if cur != new:
+            return f"{d} is at {str(cur)[:10]}, not {new[:10]}"
+        st = commit_state(d, new) or {}
+        if st.get("state") != "ok":
+            return f"{new[:10]} is {st.get('state') or 'not verified'} in {d}, not ok"
+        m = read(path)
+        m.update({"phase": "switching", "to": new, "from": running or cur, "moved_head": False,
+                  "at": int(time.time())})
+        write(path, m)
     exec_again()
     return "exec returned"                  # never: execv replaces the process or raises
 

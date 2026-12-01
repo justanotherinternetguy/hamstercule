@@ -1237,12 +1237,36 @@ class Node:
 
     def move(self, pool, want, out) -> float:
         """No task runs in this process: move the code clone to `want` and restart, once no sibling process on the
-        same clone runs a task either. Returns only when it did not, with how long to wait before trying again."""
+        same clone runs a task either. Returns only when it did not, with how long to wait before trying again.
+
+        A sibling process that moved the clone to `want` already and whose start of it went well (the clone's
+        shared commit record says `ok`) leaves nothing to move: this process restarts onto it at once, without
+        waiting for the sibling's tasks (`selfupdate.join`). While that start is still under way (`trying`, for up
+        to `selfupdate.SIBLING_GRACE` seconds) it waits rather than run a commit that may yet fail; with no record,
+        or one that old, it moves as when the clone is behind."""
         if not pool.moving.acquire(blocking=False):    # another node of this process is at it
             return 2
         try:
             if pool.room() != pool.slots or time.time() - self.tried < 60:    # a failed try: again a minute later
                 return 2
+            if selfupdate.head(self.keep.d) == want:
+                st = selfupdate.commit_state(self.keep.d, want) or {}
+                state, at = st.get("state"), st.get("at")
+                if state == "ok":
+                    if pool.active is not None:
+                        pool.active.release()
+                    said, pool.waiting = pool.waiting, None
+                    why = selfupdate.join(self.keep.path, want, self.keep.d, running=self.keep.commit)
+                    if why and self.keep.wants(want):    # moved on or not ok meanwhile: the next pass looks again
+                        pool.waiting = ("join", want, why)
+                        if said != pool.waiting:
+                            out(f"could not move to the hub's code {want[:10]} yet: {why}")
+                    return 2
+                if state == "trying" and isinstance(at, (int, float)) and time.time() - at < selfupdate.SIBLING_GRACE:
+                    if pool.waiting != ("trying", want):
+                        pool.waiting = ("trying", want)
+                        out(f"waiting for a sibling process in {self.keep.d} to finish starting {want[:10]}")
+                    return 2
             if pool.active is not None:
                 pool.active.release()
             fd = selfupdate.try_exclusive_active(self.keep.d)
