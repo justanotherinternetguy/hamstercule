@@ -160,6 +160,32 @@
     "gpus": []
    },
    "load": 7.72
+  },
+  "CrippledJevil-fe6bf337": {
+   "roles": [
+    "build",
+    "plan",
+    "prove",
+    "research",
+    "review",
+    "verify"
+   ],
+   "maintainer": false,
+   "remote": null,
+   "owner": "drewshulman63@gmail.com",
+   "qualified": true,
+   "uuid": "fe6bf337-28e1-40be-a280-c83844d3850f",
+   "label": "CrippledJevil",
+   "joined": 1796155087,
+   "login": "drewshulman63@gmail.com",
+   "verified": true,
+   "person": "drewshulman63",
+   "agent": "gemini",
+   "family": "gemini",
+   "hardware": {
+    "cpus": 16,
+    "gpus": []
+   }
   }
  },
  "serves_code": true,
