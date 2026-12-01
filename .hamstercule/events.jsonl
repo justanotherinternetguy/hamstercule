@@ -1952,3 +1952,4 @@
 {"t": 1796156013, "event": "task_posted", "task": "T104", "by": "hub", "approved": true}
 {"t": 1796156013, "event": "task_open", "task": "T104.do", "cap": "plan"}
 {"t": 1796156013, "event": "leased", "task": "T104.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796156022, "event": "compute_done", "job": "J5faca9853158", "executor": "pve1-gpu", "exit": 0}
