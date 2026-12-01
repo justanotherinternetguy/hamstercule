@@ -304,28 +304,34 @@ def window_end(ws, ev) -> int | None:
     return None
 
 
+# The commits that added PREREG and AMEND, stamped so that a copy without .git (a compute job) still names them.
+# A commit cannot hold its own hash, so each stamp lands after its marker (T139).
+PREREG_COMMIT = "1f07d9d"
+AMEND_COMMIT = "b7640a62"
+
+
+def landed_in(marker: str, fallback: str) -> str:
+    """Short sha of the oldest commit whose diff adds or removes `marker` in hamstercule/metrics.py, as git gives
+    it; `fallback` when git fails or finds nothing (no .git in a compute job's copy)."""
+    here = Path(__file__).resolve()
+    try:
+        rc, out, _ = gitio.git_rc(here.parent, "log", "--format=%h", f"-S{marker}", "--", here.name)
+    except OSError:
+        return fallback
+    lines = [line.strip() for line in out.splitlines() if line.strip()]
+    return lines[-1] if rc == 0 and lines else fallback
+
+
 @functools.lru_cache(maxsize=1)
 def prereg_commit() -> str:
-    """Short sha of the commit that added `PREREG = {` to hamstercule/metrics.py, computed once per process."""
-    try:
-        rc, out, _ = gitio.git_rc(Path(__file__).resolve().parent, "log", "--format=%h", "-SPREREG = {", "--",
-                                  Path(__file__).resolve().name)
-    except OSError:
-        return "unknown"
-    lines = [line.strip() for line in out.splitlines() if line.strip()]
-    return lines[-1] if rc == 0 and lines else "unknown"
+    """Short sha of the commit that added `PREREG = {`, computed once per process; PREREG_COMMIT without git."""
+    return landed_in("PREREG = {", PREREG_COMMIT)
 
 
 @functools.lru_cache(maxsize=1)
 def amend_commit() -> str:
-    """Short sha of the commit that added `AMEND = {` to hamstercule/metrics.py, computed once per process."""
-    try:
-        rc, out, _ = gitio.git_rc(Path(__file__).resolve().parent, "log", "--format=%h", "-SAMEND = {", "--",
-                                  Path(__file__).resolve().name)
-    except OSError:
-        return "unknown"
-    lines = [line.strip() for line in out.splitlines() if line.strip()]
-    return lines[-1] if rc == 0 and lines else "unknown"
+    """Short sha of the commit that added `AMEND = {`, computed once per process; AMEND_COMMIT without git."""
+    return landed_in("AMEND = {", AMEND_COMMIT)
 
 
 def mask(a: dict) -> dict:

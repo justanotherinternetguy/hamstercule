@@ -306,6 +306,43 @@ class Arms(unittest.TestCase):
         self.assertIsInstance(metrics.amend_commit(), str)
         self.assertTrue(len(metrics.amend_commit()) > 0)
 
+    def test_landing_commits_are_stamped(self):
+        # T139: a copy without .git (a compute job) names the PREREG and AMEND landings from the stamps.
+        for sha in (metrics.PREREG_COMMIT, metrics.AMEND_COMMIT):
+            self.assertRegex(sha, r"^[0-9a-f]{7,12}$")
+        here = Path(metrics.__file__).resolve()
+        if not any((d / ".git").exists() for d in here.parents):
+            self.skipTest("no .git: cannot compare the stamps with git")
+        rc = subprocess.run(["git", "log", "--format=%h", "-SPREREG = {", "--", here.name], cwd=here.parent,
+                            capture_output=True, text=True)
+        if rc.returncode != 0 or not rc.stdout.strip():
+            self.skipTest("git log does not find the PREREG commit here")
+        for f in (metrics.prereg_commit, metrics.amend_commit):
+            f.cache_clear()
+        try:
+            self.assertEqual(metrics.prereg_commit()[:7], metrics.PREREG_COMMIT[:7])
+            self.assertEqual(metrics.amend_commit()[:7], metrics.AMEND_COMMIT[:7])
+        finally:
+            for f in (metrics.prereg_commit, metrics.amend_commit):
+                f.cache_clear()
+
+    def test_landing_commits_without_git(self):
+        a = dict(metrics.agents(self.ws, []), ab={"claude": {}})
+        for fail in (mock.Mock(side_effect=OSError("no git")), mock.Mock(return_value=(128, "", "not a git repo"))):
+            for f in (metrics.prereg_commit, metrics.amend_commit):
+                f.cache_clear()
+            try:
+                with mock.patch.object(metrics.gitio, "git_rc", fail):
+                    self.assertEqual(metrics.prereg_commit(), metrics.PREREG_COMMIT)
+                    self.assertEqual(metrics.amend_commit(), metrics.AMEND_COMMIT)
+                    out = "\n".join(metrics.agent_lines(a))
+                self.assertIn(f"A/B pre-registered: PREREG {metrics.PREREG_DIGEST} (landed in 1f07d9d)", out)
+                self.assertIn(f"A/B amended: AMEND {metrics.AMEND_DIGEST} (landed in {metrics.AMEND_COMMIT})", out)
+                self.assertNotIn("unknown", out.split("Without measures")[0])
+            finally:
+                for f in (metrics.prereg_commit, metrics.amend_commit):
+                    f.cache_clear()
+
     def test_frozen_fixture_estimator_and_final_blocks_unmasked(self):
         # T124 computed these through ab_block at 1667ea0 (board/T124/files/out/fixture.json, analysis.txt §6).
         fx, diffs, k = [], ("easy", "medium", "hard"), 0
