@@ -377,3 +377,4 @@
 {"t": 1796130538, "event": "task_completed", "task": "T022", "by": "codex-laptop-7104f128", "commit": "845da660a4b3219a5ea3030643733f4ce774ec04"}
 {"t": 1796130538, "event": "task_nearby", "task": "T017", "landed": "T022", "commit": "845da660a4b3219a5ea3030643733f4ce774ec04", "files": ["hamstercule/node.py"]}
 {"t": 1796130538, "event": "task_open", "task": "T021.do", "cap": "build"}
+{"t": 1796131308, "event": "lease_expired", "task": "T017.do", "node": "agy-laptop-d7271a4f", "lapsed": true}

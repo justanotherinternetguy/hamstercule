@@ -357,12 +357,12 @@
    "expired_in_a_row": 0
   },
   "T017.do": {
-   "state": "leased",
+   "state": "open",
    "attempt": 1,
    "try": 1,
    "for": 1,
    "item": "T017",
-   "node": "agy-laptop-d7271a4f",
+   "node": null,
    "lease": "cd591285",
    "until": 1796134713,
    "expiries": 0,
@@ -370,7 +370,7 @@
    "sub": null,
    "opened": 1796129313,
    "errors": [],
-   "last_node": null,
+   "last_node": "agy-laptop-d7271a4f",
    "role": "worker",
    "cap": "build",
    "judges": [],
@@ -387,7 +387,9 @@
     "K010",
     "K011"
    ],
-   "self_check": false
+   "self_check": false,
+   "expired_in_a_row": 1,
+   "not_before": 1796131318
   },
   "T020.do": {
    "state": "leased",
