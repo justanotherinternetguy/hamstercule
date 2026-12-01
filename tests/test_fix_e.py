@@ -1,5 +1,6 @@
 """Regressions for the board, its prompts, the library, messages and skills: what a review of them found."""
 import json
+import os
 import re
 import subprocess
 import sys
@@ -13,6 +14,7 @@ sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 
 from hamstercule import board, library, messages, render, skills  # noqa: E402
+from hamstercule.gitio import IDENT  # noqa: E402
 from hamstercule.ws import HamError  # noqa: E402
 import test_board  # noqa: E402
 from test_board import board_project  # noqa: E402
@@ -372,7 +374,7 @@ class Board(unittest.TestCase):
         tree = sh(root, "rev-parse", "HEAD^{tree}")
         msg = f"T009: This reverts commit {head}.\n\nby bob, attempt 1"
         spoof = subprocess.run(["git", "commit-tree", tree, "-p", head, "-m", msg], cwd=root, capture_output=True,
-                               text=True, check=True).stdout.strip()
+                               text=True, check=True, env={**os.environ, **IDENT}).stdout.strip()   # no global identity needed
         sh(root, "update-ref", board.MAIN, spoof)
         self.assertEqual(board.reverted(ws), set())
 

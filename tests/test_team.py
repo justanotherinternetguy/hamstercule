@@ -317,10 +317,10 @@ class Shared(unittest.TestCase):
         self.assertIn("R001 [round, phase survey] 0 of the 2 tasks issued so far are done", listing)   # a round is on the board
         self.assertIn("R001.survey.L001 [open] reviewer", listing)
         alice, bob = t.nodes["alice"], t.nodes["bob"]
-        got = [x["id"] for x in alice.next(3)["tasks"]]                # one request takes work of both kinds,
-        self.assertEqual(sorted(got), ["R001.survey.L001", f"{item}.do"])
-        other, = bob.next(3)["tasks"]                                  # and the second review is left for bob
-        self.assertEqual(other["id"], "R001.survey.L002")
+        other, = bob.next(3)["tasks"]                                  # the first to ask takes one review and leaves
+        self.assertEqual(other["id"], "R001.survey.L001")              # the rest to alice, who is idle;
+        got = [x["id"] for x in alice.next(3)["tasks"]]                # her one request takes work of both kinds
+        self.assertEqual(sorted(got), ["R001.survey.L002", f"{item}.do"])
         fake_agent.act(other["prompt_file"][:-3] + ".json")
         self.assertTrue(bob.submit(other["id"])["ok"])
         self.assertIn(f"{item} [working] what does score.py measure? (held by alice)", board.text(t.ws, board.load(t.ws)))
@@ -777,6 +777,7 @@ class Shared(unittest.TestCase):
         st["tasks"] = {f"X{i}": {**st["tasks"]["R001.survey.L001"], "state": "open", "node": None} for i in range(12)}
         t.ws.save_state(st)
         held = lambda: sum(1 for r in t.ws.state()["tasks"].values() if r["state"] == "leased")
+        t.clock += t.hub.cfg("spread_seconds") + 1              # past the moment the tasks wait for bob, who is idle
         t.hub.handle([{"proto": hubmod.PROTO, "node": "alice", "seq": 0, "type": "want", "body": {"n": 8}}], now=t.clock)
         self.assertEqual(held(), 4)                             # team.max_leases, whatever she asks for
         t.hub.handle([{"proto": hubmod.PROTO, "node": "alice-2", "seq": 0, "type": "want", "body": {"n": 8}}], now=t.clock)

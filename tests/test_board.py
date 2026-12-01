@@ -210,7 +210,9 @@ class Board(unittest.TestCase):
         self.assertNotIn("BROKEN", sh(t.remote, "ls-tree", "-r", "--name-only", "ham/main"))
         self.assertIn("the check `tests` failed", t.ws.p("prompts", f"{a}.do.md").read_text())
         # a check stopped with the hub (its service restarting) is no verdict: the item is judged again later
-        t.hub.ws.cfg["board"]["checks"]["stopped"] = "kill -TERM $$"
+        # The signal goes to the check's whole process group, as a stopping service's does: `$$` would be only the
+        # innermost shell, and a shell that does not exec the wrap's `sh -c` (dash on Ubuntu) then exits 143.
+        t.hub.ws.cfg["board"]["checks"]["stopped"] = "kill -TERM 0"
         res = board.run_check(t.hub, "stopped", sh(t.remote, "rev-parse", "ham/main"))
         self.assertEqual((res["ok"], res.get("interrupted")), (None, True))
         item, before = st["items"][a], dict(st["items"][a])
@@ -490,7 +492,8 @@ class Board(unittest.TestCase):
         calls, real = [], gitio.subprocess.run
 
         def counting(cmd, *x, **k):
-            calls.append(cmd[1] if isinstance(cmd, list) and cmd[:1] == ["git"] else None)
+            if isinstance(cmd, list) and cmd[:1] == ["git"]:    # who called: a request, or the hub's own threads
+                calls.append((cmd[1], threading.current_thread() in t.hub.threads))
             return real(cmd, *x, **k)
         gitio.subprocess.run = counting
         self.addCleanup(setattr, gitio.subprocess, "run", real)
@@ -502,9 +505,10 @@ class Board(unittest.TestCase):
             alice.send("ping", {})
             bob.events()
         burst = time.time() - t0
-        in_requests = [c for c in calls if c]
-        self.assertLess(len(in_requests), 25, in_requests)     # 60 requests: a few publishes, not ten git calls each
-        self.assertNotIn("push", in_requests[:1])
+        in_requests = [c for c, own in calls if not own]
+        self.assertEqual(in_requests, [])                       # 60 requests, and not one git call among them;
+        publishes = [c for c, own in calls if own].count("write-tree")
+        self.assertLessEqual(publishes, burst / 0.3 + 2, calls)   # a publish a moment, however many requests came
         until(lambda: "note 19" in sh(t.remote, "show", "ham/state:.hamstercule/messages/team.jsonl"))  # published
         self.assertLess(burst, 6)
         # a node given a task waits for the publish that carries it, then works as before

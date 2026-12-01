@@ -46,12 +46,15 @@ def main():
     failed, t0 = [], time.time()
 
     took, guard = {}, threading.Lock()
+    # An agent the node starts has HAM_ROOT set to its task's worktree, and `ham` would then work on that run, not on
+    # the one a test made: the suite gives the same result under an agent as in a terminal.
+    env = {k: v for k, v in os.environ.items() if k != "HAM_ROOT"}
 
     def one(name):
         t = time.time()
         try:
             p = subprocess.run([sys.executable, "-m", "unittest", name], cwd=HERE, capture_output=True, text=True,
-                               timeout=a.timeout)
+                               timeout=a.timeout, env=env)
             rc, out, err = p.returncode, p.stdout, p.stderr
         except subprocess.TimeoutExpired as e:      # the child is killed; what it printed so far is kept
             said = lambda b: (b.decode(errors="replace") if isinstance(b, bytes) else b or "")

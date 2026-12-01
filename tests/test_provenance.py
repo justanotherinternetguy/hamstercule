@@ -3,6 +3,7 @@ an entry, never from what the request says; every entry starts provisional, and 
 can confirm one; and wherever an entry's words reach an agent, they come fenced with who wrote them and their
 trust. Agents that repeat one another's unchecked claims otherwise turn them, a few entries later, into facts."""
 import getpass
+import os
 import subprocess
 import sys
 import tempfile
@@ -32,7 +33,8 @@ class Provenance(unittest.TestCase):
         return t
 
     def ham(self, cwd, *args, code=0):
-        p = subprocess.run([EXE, *args], cwd=cwd, capture_output=True, text=True, timeout=120)
+        env = {k: v for k, v in os.environ.items() if k != "HAM_ROOT"}    # the directory decides, even under an agent
+        p = subprocess.run([EXE, *args], cwd=cwd, capture_output=True, text=True, timeout=120, env=env)
         self.assertEqual(p.returncode, code, f"ham {' '.join(args)}\n{p.stdout}\n{p.stderr}")
         return p.stdout + p.stderr
 
@@ -143,7 +145,7 @@ class Provenance(unittest.TestCase):
         tasks = [x for n in t.nodes.values() for x in n.next(1)["tasks"]]     # the work, and a triage of the problem
         self.assertTrue(tasks)
         for task in tasks:
-            self.assertIn("`confirmed` were checked by a person", Path(task["prompt_file"]).read_text())
+            self.assertIn("an entry marked `provisional` is a claim to check first", Path(task["prompt_file"]).read_text())
 
 
 class Before(unittest.TestCase):
