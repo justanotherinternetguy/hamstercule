@@ -1,0 +1,4 @@
+[{"title": "seed replay --after SHA --select NAME scores a pack candidate on a commit slice with paired deltas",
+  "sentence": "To score a pack-order candidate, add fn(ctx)->order to seed.SELECTORS and run `python3 -m hamstercule.seed replay --pack 4500 --after 85058f3 --select NAME`; read pack.paired.eval, not pooled coverage alone.",
+  "content": "T133: with bm25 (today's order), pack.eval is 44/198 = 0.222 (hit@1 5/11, hit@3 7/11) on the 11 tasks after 85058f3, and paired.eval is all zeros; T119 is largest_task, and pooled coverage without it is 0.347. A full-history replay at 4500 B takes about 12 s on pve2-cpu.",
+  "pitfall": false}]

@@ -1,0 +1,16 @@
+host pve2-cpu, 20 cores / Python 3.12.3 / git 2.43.0
+tests exit 0  (557 tests in 47s on 16 workers ... OK)
+new_badsha exit 2; new_plain/old_plain/new_after/new_4500/old_4500/new_bm25 exit 0 (10-12s each)
+stdout plain byte-identical
+stdout 4500 byte-identical
+--out 4500 byte-identical
+error: --after 0000000: no such commit in .../r
+after 85058f3f462bbd656ec8aea9e561eab66c604bf6 eval_ids ['T107', 'T115', 'T110', 'T111', 'T116', 'T106', 'T102', 'T093', 'T103', 'T108', 'T119']
+eval {'n': 11, 'fused': {'R@5': 0.781, 'hit@5': 1.0, 'P@5': 0.545, 'MRR': 0.939}, 'named': {'R@5': 0.677, 'hit@5': 0.909, 'P@5': 0.473, 'MRR': 0.909}}
+pack.eval {'n': 11, 'hunks': 198, 'hunks_covered': 44, 'pooled_hunk_coverage': 0.222, 'mean_pack_bytes': 4471.8, 'max_pack_bytes': 4497, 'func_hit_at_1': 5, 'func_hit_at_1_rate': 0.455, 'func_hit_at_3': 7, 'func_hit_at_3_rate': 0.636}
+cand.eval == eval True
+paired all {'n': 70, 'up': 0, 'down': 0, 'net_hunks': 0, 'largest_gain_task': 'T006', 'net_without_largest_gain': 0, 'largest_task': 'T119', 'net_without_largest_task': 0, 'base_pooled_without_largest_task': 0.156, 'cand_pooled_without_largest_task': 0.156}
+paired held_out {'n': 31, 'up': 0, 'down': 0, 'net_hunks': 0, 'largest_gain_task': 'T074', 'net_without_largest_gain': 0, 'largest_task': 'T119', 'net_without_largest_task': 0, 'base_pooled_without_largest_task': 0.233, 'cand_pooled_without_largest_task': 0.233}
+paired post_t089 {'n': 18, 'up': 0, 'down': 0, 'net_hunks': 0, 'largest_gain_task': 'T105', 'net_without_largest_gain': 0, 'largest_task': 'T119', 'net_without_largest_task': 0, 'base_pooled_without_largest_task': 0.213, 'cand_pooled_without_largest_task': 0.213}
+paired eval {'n': 11, 'up': 0, 'down': 0, 'net_hunks': 0, 'largest_gain_task': 'T107', 'net_without_largest_gain': 0, 'largest_task': 'T119', 'net_without_largest_task': 0, 'base_pooled_without_largest_task': 0.347, 'cand_pooled_without_largest_task': 0.347}
+pack.eval same without select True
