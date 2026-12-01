@@ -666,3 +666,6 @@
 {"t": 1796140146, "event": "task_posted", "task": "T042", "by": "claude-laptop-3dcff640", "approved": true}
 {"t": 1796140146, "event": "task_open", "task": "T042.do", "cap": "build"}
 {"t": 1796140166, "event": "agent_activity", "task": "T035.do", "node": "agy-laptop-d7271a4f", "calls": 1, "recent": ["run_command: grep -rn \"_sources\" tests/ hamstercule/"]}
+{"t": 1796140172, "event": "compute_done", "job": "J2cf6ed30aeb4", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796140172, "event": "checked", "task": "T041", "name": "tests", "ok": true, "seconds": 38.0}
+{"t": 1796140172, "event": "task_completed", "task": "T041", "by": "claude-laptop-3dcff640", "commit": "7b287325a54230c50866a76568b16e7fe0bee45f"}
