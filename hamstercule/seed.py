@@ -8,7 +8,11 @@ code-mention prior, arXiv:2610.34967 section 3.2): more for a file the title nam
 named files. A task that names no file fuses a fourth list instead, BM25 over each module's docstring and top-level
 terms, and weighs history more (T072's measurement). Measure it on landed tasks with
 
-    python3 -m hamstercule.seed replay --repo REPO_OR_BUNDLE --board DIR [--out FILE.json]
+    python3 -m hamstercule.seed replay --repo REPO_OR_BUNDLE --board DIR [--out FILE.json] [--pack BYTES]
+
+Off by default (`[board] seed_pack = 0`), a seed can also carry a function-level evidence pack: the code of the symbols
+the task names first, then of its best word matches, each whole when it is at most 80 lines and else its signature
+(Rivet's representation ladder, arXiv:2610.34967 section 3.4; T099's measurement). `replay --pack` scores it offline.
 """
 from __future__ import annotations
 
@@ -39,6 +43,12 @@ PRIOR_BODY = 0.14                   # ... or only the body names
 PRIOR_DECAY = 0.5                   # the prior of the rk-th named file is divided by 1 + PRIOR_DECAY * rk
 MODULE_SYMS = ("<module>", "<top>", "<file>")
 NOTE_CHARS = 240
+DEFAULT_PACK_BUDGET = 6000          # bytes of the `## Code to start from` section, when [board] seed_pack turns it on
+PACK_CAP_LINES = 80                 # a longer symbol is packed as its signature
+PACK_NAMED_MAX = 6                  # symbols the task text names, packed before the word-match order
+PACK_CUT = 72                       # replay: tasks after T072 are the held-out slice
+PACK_HEADER = ("## Code to start from\n\nCut from ham/main at {head} by word match, not checked; line numbers are where "
+               "the code was then.")
 
 # --------------------------------------------------------------------------- words
 
@@ -371,12 +381,18 @@ def rank(title, body, files, earlier, n_files=5, n_syms=3) -> dict:
     want = set(chosen)
     ss = sym_bm.scores(q) if chosen else []
     best = defaultdict(list)
+    by_sym = []                         # every real symbol of the chosen files that matches at all, best first
     for i in sorted(range(len(flat)), key=lambda i: -ss[i]):
         f, s = flat[i]
         if ss[i] <= 0:
             break
-        if f in want and not s["q"].startswith("<") and len(best[f]) < n_syms:
-            best[f].append([s["q"], s["line"]])
+        if f in want and not s["q"].startswith("<"):
+            if len(best[f]) < n_syms:
+                best[f].append([s["q"], s["line"]])
+            by_sym.append([f, s["q"], s["line"], s["end"]])
+    order = _named_first(text, chosen, files)
+    first = {tuple(x) for x in order}
+    order += [x for x in by_sym if tuple(x) not in first]
     out = []
     for f in chosen:
         why = ("named in the task" if f in named else
@@ -391,7 +407,195 @@ def rank(title, body, files, earlier, n_files=5, n_syms=3) -> dict:
         if touched and len(notes) < 3:
             notes.append({"task": e["id"], "title": e.get("title") or "", "files": touched[:3],
                           "note": " ".join((e.get("note") or "").split())[:NOTE_CHARS]})
-    return {"files": out, "notes": notes, "ranked": ranked, "named": named}
+    return {"files": out, "notes": notes, "ranked": ranked, "named": named, "order": order}
+
+
+def _named_first(text, chosen, files):
+    """[path, q, line, end] of the symbols of the chosen files the text names (`Node.prepare`, seed.rank, snake_case
+    names), in the order the text names them, at most PACK_NAMED_MAX."""
+    idents = list(dict.fromkeys(next(g for g in m.groups() if g) for m in MENTION_SYM.finditer(text)))
+    out, seen = [], set()
+    for ident in idents:
+        for f in chosen:
+            stem = Path(f).stem
+            for s in files.get(f) or []:
+                if s["q"].startswith("<"):
+                    continue
+                last = s["q"].split(".")[-1]
+                key = (f, s["q"], s["line"], s["end"])
+                if ident in {s["q"], last, f"{stem}.{s['q']}", f"{stem}.{last}"} and key not in seen:
+                    seen.add(key)
+                    out.append(list(key))
+                    if len(out) >= PACK_NAMED_MAX:
+                        return out
+    return out
+
+# --------------------------------------------------------------------------- the evidence pack
+
+
+def _nb(s):
+    return len(s.encode("utf-8"))
+
+
+def _lines(text):
+    """A file's lines as git and `ast` number them. Not str.splitlines, which also splits at form feeds and other
+    separators and would shift every later line number."""
+    out = text.split("\n")
+    if out and out[-1] == "":
+        out.pop()
+    return [x[:-1] if x.endswith("\r") else x for x in out]
+
+
+def _is_func(lines, line):
+    """A def (not a class, whose span holds most of its file) starts at `line`."""
+    return 1 <= line <= len(lines) and lines[line - 1].lstrip().startswith(("def ", "async def "))
+
+
+def _read_texts(repo, sha, paths) -> dict:
+    """{path: text} of the files at `sha`, from one `git cat-file --batch`; missing or binary files are left out."""
+    paths = list(dict.fromkeys(paths))
+    if not paths:
+        return {}
+    data = gitio.read_blobs(repo, [f"{sha}:{p}" for p in paths])
+    out = {}
+    for p in paths:
+        b = data.get(f"{sha}:{p}")
+        if b is not None and b"\0" not in b[:8000]:
+            out[p] = b.decode("utf-8", "replace")
+    return out
+
+
+def _missing_tests(files, chosen, repo=None, head=None, files_text=None) -> list:
+    """[(module, test file)] for each seeded non-test .py whose test file is not among the seed's files: its
+    tests/test_<stem>.py, else the test file that names the module most (code2test by convention)."""
+    want, texts, read = set(chosen), dict(files_text or {}), False
+    tests = sorted(p for p in files if p.startswith("tests/") and p.endswith(".py"))
+    out, seen = [], set()
+    for f in chosen:
+        if not f.endswith(".py") or f.startswith("tests/"):
+            continue
+        stem = Path(f).stem
+        tp = f"tests/test_{stem}.py"
+        if tp not in files:
+            if not read and repo is not None and head:
+                need = [p for p in tests if p not in texts]
+                if need:
+                    texts.update(_read_texts(repo, head, need))
+                read = True
+            dot = re.compile(rf"\b{re.escape(stem)}\.")
+            imp = re.compile(rf"^\s*(?:from|import)\b.*\b{re.escape(stem)}\b", re.M)
+            tp, most = None, 0
+            for p in tests:                 # sorted: the first of equals wins
+                t = texts.get(p) or ""
+                n = len(dot.findall(t)) + len(imp.findall(t))
+                if n > most:
+                    tp, most = p, n
+        if tp and tp not in want and tp not in seen:
+            seen.add(tp)
+            out.append((f, tp))
+    return out
+
+
+def _fenced(title, lang, body):
+    """A code block whose fence is longer than any run of backticks in it."""
+    run = max((len(m) for m in re.findall(r"`{3,}", body)), default=2)
+    fence = "`" * max(3, run + 1)
+    return f"{title}\n{fence}{lang}\n{body}\n{fence}"
+
+
+def _ends_header(line):
+    t = line.rstrip()
+    return t.endswith(":") or bool(re.search(r":\s*#[^'\"]*$", t))
+
+
+def pack(order, files_text, budget=DEFAULT_PACK_BUDGET, *, files=None, tests=None) -> list:
+    """The evidence pack: for each [path, q, line, end] of `order` not already shown, the whole body when it has at
+    most PACK_CAP_LINES lines and fits, else its signature (the def or class lines, the first docstring line, a class's
+    methods). [{"path", "q", "line", "end", "shown_end", "mode", "text"}], with one "test" entry per (module, test
+    file) of `tests` that fits in a fifth of the budget. Rendered by `pack_text`, never more than `budget` bytes."""
+    used = _nb(PACK_HEADER.format(head="0" * 8))
+    if budget <= 0 or used > budget:
+        return []
+    room, reserve, links = min(budget // 5, budget - used), 0, []
+    for mod, tp in tests or []:
+        line = f"- Tests for `{mod}`: `{tp}`"
+        cost = _nb(line) + (1 if links else 2)      # "\n" between test lines, "\n\n" before the first
+        if reserve + cost <= room:
+            links.append((tp, line))
+            reserve += cost
+    out, shown, split, parsed = [], defaultdict(list), {}, {}
+    for item in order or []:
+        path, q, line, end = item[0], item[1], item[2], item[3]
+        t = files_text.get(path)
+        if not t:
+            continue
+        L = split.get(path)
+        if L is None:
+            L = split[path] = _lines(t)
+        lo, hi = max(1, int(line)), min(len(L), int(end))
+        if not L or lo > hi:
+            continue
+        spans = shown[path]
+        if all(any(a <= x <= b for a, b in spans) for x in range(lo, hi + 1)):
+            continue
+        py = path.endswith(".py") or _python_script(t)
+        lang = "python" if py else ""
+        if hi - lo + 1 <= PACK_CAP_LINES:
+            entry = _fenced(f"`{path}` `{q}` :{lo}-{hi}", lang, "\n".join(L[lo - 1:hi]))
+            cost = 2 + _nb(entry)
+            if used + cost + reserve <= budget:
+                out.append({"path": path, "q": q, "line": lo, "end": hi, "shown_end": hi, "mode": "body",
+                            "text": entry})
+                spans.append((lo, hi))
+                used += cost
+                continue
+        sig, i = [], lo - 1
+        while i < hi and len(sig) < (6 if py else 2):
+            sig.append(L[i])
+            i += 1
+            if _ends_header(sig[-1]):
+                break
+        if py and i < hi and L[i].lstrip().startswith(('"""', "'''", 'r"""', "r'''")):
+            sig.append(L[i])                    # the docstring's first line
+            i += 1
+        span_end = i
+        if py and L[lo - 1].lstrip().startswith("class "):
+            syms = (files or {}).get(path)
+            if syms is None:
+                syms = parsed[path] = parsed.get(path) or symbols(path, t)
+            pre = f"{q}."
+            ms = [s for s in syms if s["q"].startswith(pre) and "." not in s["q"][len(pre):]
+                  and lo <= s["line"] <= hi and _is_func(L, s["line"])][:12]
+            if ms:
+                sig.append("# methods: " + ", ".join(f"{s['q'][len(pre):]} :{s['line']}" for s in ms))
+        entry = _fenced(f"`{path}` `{q}` :{lo}-{hi} (signature)", lang, "\n".join(sig))
+        cost = 2 + _nb(entry)
+        if used + cost + reserve <= budget:
+            out.append({"path": path, "q": q, "line": lo, "end": hi, "shown_end": span_end, "mode": "signature",
+                        "text": entry})
+            spans.append((lo, span_end))        # not (lo, hi): a long class's methods can still go in whole
+            used += cost
+    return out + [{"path": tp, "q": "", "line": 0, "end": 0, "shown_end": 0, "mode": "test", "text": line}
+                  for tp, line in links]
+
+
+def pack_text(seed) -> str:
+    """The `## Code to start from` section of a seed's pack, or "" when it has none."""
+    if not seed or not seed.get("pack"):
+        return ""
+    code = [e["text"] for e in seed["pack"] if e.get("mode") != "test"]
+    links = [e["text"] for e in seed["pack"] if e.get("mode") == "test"]
+    blocks = (["\n\n".join(code)] if code else []) + (["\n".join(links)] if links else [])
+    return PACK_HEADER.format(head=str(seed.get("head") or "")[:8]) + "\n\n" + "\n\n".join(blocks)
+
+
+def _pack_budget(ws) -> int:
+    """[board] seed_pack: the pack's budget in bytes; 0, false or anything else that is not a number turns it off."""
+    raw = ((getattr(ws, "cfg", None) or {}).get("board") or {}).get("seed_pack", 0)
+    try:
+        return 0 if isinstance(raw, bool) else int(raw)
+    except (TypeError, ValueError):
+        return 0
 
 # --------------------------------------------------------------------------- the hub's entry point
 
@@ -477,13 +681,24 @@ def choose(ws, st, title, body, n_files=5, n_syms=3) -> dict:
         files = index(ws.root, head, cache=cdir)
         res = rank(title or "", body or "", files, earlier_tasks(ws, st or {}, cdir), n_files, n_syms)
         res["head"] = head
+        order = res.pop("order", [])        # kept only as the pack: the seed stored with the task stays as it was
+        budget = _pack_budget(ws)
+        if budget > 0:                      # off by default: no blob is read for it
+            try:
+                chosen = [f["path"] for f in res["files"]]
+                texts = _read_texts(ws.root, head, chosen)
+                tests = _missing_tests(files, chosen, repo=ws.root, head=head, files_text=texts)
+                res["pack"] = pack(order, texts, budget, files=files, tests=tests)
+            except Exception:               # nor does a pack stop the seed from being given
+                res.pop("pack", None)
         return res
     except Exception:
         return {}
 
 
 def text(seed, cap=1500) -> str:
-    """The prompt section for a seed, at most `cap` bytes: notes go first, then files from the end."""
+    """The prompt section for a seed, at most `cap` bytes: notes go first, then files from the end. A seed with a
+    pack has its `## Code to start from` section after it, bounded by the pack's own budget, not by `cap`."""
     if not seed or not seed.get("files"):
         return ""
     head = ["## Where to start", "",
@@ -502,12 +717,18 @@ def text(seed, cap=1500) -> str:
     while files:
         out = "\n".join(head + files + (["", "Earlier tasks on these files:"] + notes if notes else []))
         if len(out.encode()) <= cap:
-            return out
+            return _and_pack(out, seed)
         if notes:
             notes.pop()
         else:
             files.pop()
-    return ""
+    return _and_pack("", seed)
+
+
+def _and_pack(where, seed):
+    if not seed.get("pack"):
+        return where                        # no pack: exactly the section it always was
+    return "\n\n".join(x for x in (where, pack_text(seed)) if x)
 
 # --------------------------------------------------------------------------- replay
 
@@ -552,8 +773,85 @@ def _mean(rows, key):
     return round(sum(r[key] for r in rows) / len(rows), 3) if rows else None
 
 
-def replay(repo, board):
-    """Rank every landed task from what was known before it, and score the ranking against what it changed."""
+HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+\d+(?:,\d+)? @@")
+
+
+def _hunks(repo, parent, sha) -> dict:
+    """{path: [(old_start, old_count)]} of the files that existed before a commit and still do after it."""
+    out = gitio.git(repo, "diff", "-U0", "--no-renames", "--no-color", "--no-ext-diff", "--src-prefix=a/",
+                    "--dst-prefix=b/", parent, sha, raw=True)
+    res, status, old, cur, header = defaultdict(list), {}, None, None, False
+    for line in out.splitlines():
+        if line.startswith("diff --git "):
+            old = cur = None
+            header = True
+        elif header and line.startswith("--- "):
+            old = None if line[4:] == "/dev/null" else line[6:]
+        elif header and line.startswith("+++ "):
+            new = None if line[4:] == "/dev/null" else line[6:]
+            cur = old or new
+            status[cur] = "A" if old is None else ("D" if new is None else "M")
+        elif line.startswith("@@"):
+            header = False                  # a removed "-- x" line reads "--- x": not a file name past here
+            m = HUNK.match(line)
+            if m and cur:
+                res[cur].append((int(m.group(1)), int(m.group(2)) if m.group(2) is not None else 1))
+    return {p: v for p, v in res.items() if status.get(p) == "M" and not p.startswith(SKIP)}
+
+
+def _hunk_in(spans, a, n) -> bool:
+    """A hunk of `n` old lines from `a` lies inside the spans; an insertion (n == 0, after line a) next to them."""
+    if n == 0:
+        return any(lo <= a <= hi or lo <= a + 1 <= hi for lo, hi in spans)
+    return all(any(lo <= x <= hi for lo, hi in spans) for x in range(a, a + n))
+
+
+def _overlaps(lo_s, hi_s, a, n) -> bool:
+    lo_h, hi_h = (a, a + n - 1) if n else (a, a + 1)
+    return lo_s <= hi_h and lo_h <= hi_s
+
+
+def _pack_row(repo, t, sd, files, budget) -> dict:
+    """The pack a task would have been given, and how much of what it then changed the pack showed."""
+    chosen = [f["path"] for f in sd["files"]]
+    texts = _read_texts(repo, t["parent"], chosen)
+    entries = pack(sd["order"], texts, budget, files=files,
+                   tests=_missing_tests(files, chosen, repo=repo, head=t["parent"], files_text=texts))
+    pbytes = len(pack_text({"head": t["parent"], "pack": entries}).encode())
+    shown = defaultdict(list)
+    for e in entries:
+        if e["line"] > 0:
+            shown[e["path"]].append((e["line"], e.get("shown_end", e["end"])))
+    hk = {p: v for p, v in _hunks(repo, t["parent"], t["sha"]).items() if p in files}
+    allh = [(p, a, n) for p, v in hk.items() for a, n in v]
+    cov = sum(_hunk_in(shown.get(p, []), a, n) for p, a, n in allh)
+    split = {p: _lines(x) for p, x in texts.items()}
+    func_order = [item for item in sd["order"] if _is_func(split.get(item[0], []), item[2])]
+
+    def hit(k):
+        return any(p == item[0] and _overlaps(item[2], item[3], a, n) for item in func_order[:k] for p, a, n in allh)
+    modes = Counter(e["mode"] for e in entries)
+    return {"bytes": pbytes, "hunks": len(allh), "hunks_covered": cov,
+            "hunk_coverage": round(cov / len(allh), 3) if allh else None, "func_hit_at_1": hit(1),
+            "func_hit_at_3": hit(3), "full": modes["body"], "sig": modes["signature"], "tests": modes["test"],
+            "top": [f"{p}:{q}" for p, q, *_ in func_order[:3]]}
+
+
+def _pack_slice(rows, keep) -> dict:
+    rs = [r["pack"] for r in rows if keep(int(re.sub(r"\D", "", r["id"]) or 0)) and r["pack"]["hunks"] > 0]
+    n, hunks, cov = len(rs), sum(r["hunks"] for r in rs), sum(r["hunks_covered"] for r in rs)
+    h1, h3 = sum(r["func_hit_at_1"] for r in rs), sum(r["func_hit_at_3"] for r in rs)
+    return {"n": n, "hunks": hunks, "hunks_covered": cov,
+            "pooled_hunk_coverage": round(cov / hunks, 3) if hunks else None,
+            "mean_pack_bytes": round(sum(r["bytes"] for r in rs) / n, 1) if n else None,
+            "max_pack_bytes": max((r["bytes"] for r in rs), default=0),
+            "func_hit_at_1": h1, "func_hit_at_1_rate": round(h1 / n, 3) if n else None,
+            "func_hit_at_3": h3, "func_hit_at_3_rate": round(h3 / n, 3) if n else None}
+
+
+def replay(repo, board, pack_budget=0):
+    """Rank every landed task from what was known before it, and score the ranking against what it changed. With a
+    `pack_budget`, also cut each task's pack and score it against the hunks the task changed."""
     tasks = landed_tasks(repo, board)
     rows, biggest = [], 0
     for i, t in enumerate(tasks):
@@ -563,14 +861,21 @@ def replay(repo, board):
             continue
         seed = rank(t["title"], t["body"], files, tasks[:i])
         seed["head"] = t["parent"]
-        biggest = max(biggest, len(text(seed).encode()))
+        biggest = max(biggest, len(text(seed).encode()))       # today's section alone, never the pack
         rows.append({"id": t["id"], "gold": gold, "top5": seed["ranked"][:5], "named": seed["named"],
                      "fused": metrics(seed["ranked"], gold), "baseline": metrics(seed["named"], gold)})
+        if pack_budget > 0:
+            rows[-1]["pack"] = _pack_row(repo, t, seed, files, pack_budget)
     keys = ("R@5", "hit@5", "P@5", "MRR")
-    return {"n": len(rows),
-            "fused": {k: _mean([r["fused"] for r in rows], k) for k in keys},
-            "named": {k: _mean([r["baseline"] for r in rows], k) for k in keys},
-            "max_text_bytes": biggest, "tasks": rows}
+    res = {"n": len(rows),
+           "fused": {k: _mean([r["fused"] for r in rows], k) for k in keys},
+           "named": {k: _mean([r["baseline"] for r in rows], k) for k in keys},
+           "max_text_bytes": biggest, "tasks": rows}
+    if pack_budget > 0:
+        res["pack"] = {"budget": pack_budget, "all": _pack_slice(rows, lambda n: True),
+                       "held_out": _pack_slice(rows, lambda n: n > PACK_CUT),
+                       "post_t089": _pack_slice(rows, lambda n: n > 89)}
+    return res
 
 
 def main(argv=None):
@@ -580,6 +885,8 @@ def main(argv=None):
     r.add_argument("--repo", required=True, help="a repository directory or a git bundle")
     r.add_argument("--board", required=True, help="the directory holding Tnnn.json and Tnnn/report.md")
     r.add_argument("--out", help="write the result here as JSON too")
+    r.add_argument("--pack", type=int, default=0,
+                   help="score a function-level evidence pack at this byte budget (e.g. 6000)")
     a = ap.parse_args(argv)
     tmp = None
     try:
@@ -588,7 +895,7 @@ def main(argv=None):
             tmp = tempfile.mkdtemp(prefix="seed_replay_")
             subprocess.run(["git", "clone", "-q", str(repo), str(Path(tmp) / "r")], check=True)
             repo = Path(tmp) / "r"
-        res = replay(repo, a.board)
+        res = replay(repo, a.board, pack_budget=a.pack)
     finally:
         if tmp:
             shutil.rmtree(tmp, ignore_errors=True)

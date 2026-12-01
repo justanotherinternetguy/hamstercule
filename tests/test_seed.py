@@ -304,5 +304,225 @@ class ABSplit(unittest.TestCase):
         self.assertTrue(board._ab_on(real, live, "seed_ab"))
 
 
+ENGINE = "pkg/engine.py"
+SRC = ('"""Engine: jobs, queues and the big class."""\n\n\n'
+       'def tiny_helper(a):\n    return a\n\n\n'
+       'def busy_queue(jobs):\n    """Frobnicate the queue of jobs: wibble wobble zorp quux blarg flimflam snork grue plugh '
+       'xyzzy."""\n'
+       '    return [frobnicate(j) for j in jobs if queue(j)]  # queue jobs frobnicate\n\n\n'
+       'def greet():\n    return "' + "✓" * 200 + '"\n\n\n'
+       'def edge80(x):\n' + "".join(f"    x += {i}\n" for i in range(78)) + '    return x\n\n\n'
+       'def long_fn(x):\n    """Long one."""\n' + "".join(f"    x = x + {i}\n" for i in range(90)) + '    return x\n\n\n'
+       'class Big:\n    """Big things: ``` fenced, naïve café ✓."""\n\n'
+       + "".join(f"    def m{i}(self, x):\n        return x + {i}\n\n" for i in range(30))
+       + "    def last(self):\n        return '✓'\n\n\n"
+       'class Small:\n    def keep(self, item):\n        return item\n\n    def drop(self, item):\n        return None\n')
+OTHER = '"""Other: frobnicate queue jobs."""\n\n\ndef frob_jobs(queue):\n    """Frobnicate queue jobs."""\n' \
+        '    return queue\n'
+MOD = ('"""Tables: parse rows and render them."""\n\n\n'
+       'def parse_rows(text):\n    """Split text into rows."""\n    rows = []\n'
+       '    for line in text.splitlines():\n        rows.append(line.split(","))\n    return rows\n\n\n'
+       'def render_table(rows):\n    """Render rows as text."""\n    out = []\n'
+       '    for row in rows:\n        out.append(" | ".join(row))\n    return "\\n".join(out)\n\n\n'
+       'def unrelated(x):\n    return x * 2\n')
+TEST_OTHER = 'import mod\n\n\ndef test_parse():\n    assert mod.parse_rows("a,b") == [["a", "b"]]\n'
+
+
+def ast_spans(src):
+    import ast
+    out = {}
+
+    def visit(node, prefix):
+        for ch in ast.iter_child_nodes(node):
+            if isinstance(ch, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                out[prefix + ch.name] = (ch.lineno, ch.end_lineno)
+                visit(ch, prefix + ch.name + ".")
+    visit(ast.parse(src), "")
+    return out
+
+
+class EvidencePack(unittest.TestCase):
+    """The off-by-default function-level pack: named symbols first, whole bodies up to 80 lines, else signatures."""
+
+    def setUp(self):
+        Seed.setUp(self)
+        self.files = {ENGINE: seed.symbols(ENGINE, SRC), "pkg/other.py": seed.symbols("pkg/other.py", OTHER)}
+        self.order = [[ENGINE, s["q"], s["line"], s["end"]] for s in self.files[ENGINE] if not s["q"].startswith("<")]
+
+    def test_the_pack_and_its_section_stay_within_the_budget_in_bytes(self):
+        tests = [(ENGINE, "tests/test_engine.py")]
+        for budget in [0, 1, 50, 121, 122, 123, 124, 200, 500, 1500, 6000] + list(range(0, 4000, 41)):
+            entries = seed.pack(self.order, {ENGINE: SRC}, budget, files=self.files, tests=tests)
+            out = seed.pack_text({"head": "f" * 40, "pack": entries})
+            self.assertLessEqual(len(out.encode("utf-8")), budget, budget)
+            self.assertEqual(bool(entries), bool(out))
+        self.assertEqual([], seed.pack(self.order, {ENGINE: SRC}, 0))
+        entries = seed.pack(self.order, {ENGINE: SRC}, 6000, files=self.files, tests=tests)
+        out = seed.pack_text({"head": "f" * 40, "pack": entries})
+        self.assertTrue(out.startswith("## Code to start from\n\nCut from ham/main at ffffffff by word match"))
+        self.assertTrue(out.endswith("```\n\n- Tests for `pkg/engine.py`: `tests/test_engine.py`"), out[-200:])
+        self.assertIn("✓" * 200, out)
+        self.assertGreater(len(out.encode()), 4000)         # the rest of the budget goes to code
+        self.assertIn('````python\nclass Big:\n    """Big things: ``` fenced', out)    # a fence longer than ```
+
+    def test_a_symbol_the_task_names_goes_first(self):
+        paths, _, flat, sym_bm, _ = seed._indexes(self.files)
+        texts = {ENGINE: SRC, "pkg/other.py": OTHER}
+        for title, named in (("Make tiny_helper frobnicate the queue jobs", "tiny_helper"),
+                             ("Fix `Small.keep` when frobnicate queue jobs pile up", "Small.keep"),
+                             ("engine.tiny_helper drops frobnicate queue jobs", "tiny_helper")):
+            with self.subTest(title=title):
+                body = "Frobnicate the queue jobs: wibble wobble zorp quux blarg flimflam snork grue plugh xyzzy."
+                r = seed.rank(title, body, self.files, [])
+                ss = sym_bm.scores(seed.words(f"{title}\n{title}\n{body}"))
+                score = {(f, s["q"]): ss[i] for i, (f, s) in enumerate(flat)}
+                self.assertGreater(score[(ENGINE, "busy_queue")], score[(ENGINE, named)])
+                self.assertEqual([ENGINE, named], r["order"][0][:2])
+                self.assertEqual(1, sum(1 for x in r["order"] if x[:2] == [ENGINE, named]))
+                self.assertIn([ENGINE, "busy_queue"], [x[:2] for x in r["order"][1:3]])
+                self.assertEqual(named, seed.pack(r["order"], texts, 6000, files=self.files)[0]["q"])
+                self.assertEqual({"files", "notes", "ranked", "named", "order"}, set(r))
+
+    def test_the_ladder_follows_the_80_line_cap_and_the_ast(self):
+        entries = seed.pack(self.order, {ENGINE: SRC}, 100_000, files=self.files)
+        spans, lines = ast_spans(SRC), SRC.splitlines()
+        by = {e["q"]: e for e in entries}
+        for e in entries:
+            self.assertEqual(spans[e["q"]], (e["line"], e["end"]), e["q"])
+            self.assertTrue(e["text"].startswith(f"`{ENGINE}` `{e['q']}` :{e['line']}-{e['end']}"), e["text"][:80])
+            if e["mode"] == "body":
+                self.assertEqual(e["end"], e["shown_end"])
+                self.assertLessEqual(e["end"] - e["line"] + 1, seed.PACK_CAP_LINES)
+                self.assertIn("\n".join(lines[e["line"] - 1:e["end"]]), e["text"])
+        self.assertEqual(("body", 80), (by["edge80"]["mode"], by["edge80"]["end"] - by["edge80"]["line"] + 1))
+        lf = by["long_fn"]
+        self.assertEqual("signature", lf["mode"])
+        self.assertLess(lf["shown_end"], lf["end"])
+        self.assertIn('def long_fn(x):\n    """Long one."""\n```', lf["text"])
+        self.assertNotIn("x = x + 5", lf["text"])
+        big = by["Big"]
+        self.assertEqual(("signature", big["line"] + 1), (big["mode"], big["shown_end"]))
+        self.assertIn('class Big:\n    """Big things: ``` fenced, naïve café ✓."""\n# methods: m0 :', big["text"])
+        self.assertIn(f"m11 :{spans['Big.m11'][0]}", big["text"])
+        self.assertNotIn("m12 :", big["text"])              # at most 12 methods
+        for m in ("Big.m0", "Big.m29", "Big.last"):         # the class's signature does not hide its methods
+            self.assertEqual("body", by[m]["mode"])
+        self.assertEqual("body", by["Small"]["mode"])
+        self.assertNotIn("Small.keep", by)                  # already shown inside the class's body
+        self.assertNotIn("Small.drop", by)
+
+    def test_a_test_file_is_linked_only_when_the_seed_lacks_it(self):
+        files = {p: seed.symbols(p, "def f():\n    return 1\n") for p in
+                 ("pkg/alpha.py", "pkg/beta.py", "tests/test_alpha.py", "tests/test_zeta.py", "README.md")}
+        files["tests/test_misc.py"] = seed.symbols("tests/test_misc.py", "x = 1\n")
+        texts = {"tests/test_misc.py": "from pkg import beta\n\n\ndef test_b():\n    assert beta.run()\n",
+                 "tests/test_zeta.py": "import beta\n", "tests/test_alpha.py": "import alpha\n"}
+        both = [("pkg/alpha.py", "tests/test_alpha.py"), ("pkg/beta.py", "tests/test_misc.py")]
+        self.assertEqual(both, seed._missing_tests(files, ["pkg/alpha.py", "README.md", "pkg/beta.py"],
+                                                   files_text=texts))
+        self.assertEqual(both[1:], seed._missing_tests(files, ["pkg/alpha.py", "tests/test_alpha.py", "pkg/beta.py"],
+                                                       files_text=texts))
+        self.assertEqual([], seed._missing_tests(files, ["pkg/alpha.py", "pkg/beta.py", "tests/test_alpha.py",
+                                                         "tests/test_misc.py"], files_text=texts))
+        entries = seed.pack([["pkg/beta.py", "f", 1, 2]], {"pkg/beta.py": "def f():\n    return 1\n"}, 6000,
+                            tests=both[1:])
+        self.assertEqual(["body", "test"], [e["mode"] for e in entries])
+        self.assertEqual("- Tests for `pkg/beta.py`: `tests/test_misc.py`", entries[-1]["text"])
+
+    def test_off_by_default_and_on_with_seed_pack(self):
+        git(self.repo, "update-ref", "refs/heads/ham/main", self.head)
+        args = (self.st, "Make b.py frobnicate faster", "The jobs wait too long.")
+        base = seed.choose(self.ws, *args, n_files=2)                   # no cfg at all: a fixture's namespace
+        self.assertTrue(base["files"])
+        self.assertNotIn("pack", base)
+        self.assertNotIn("order", base)
+        for off in (0, False, None, "x"):
+            self.ws.cfg = {"board": {"seed_pack": off}}
+            s = seed.choose(self.ws, *args, n_files=2)
+            self.assertEqual(base, s)
+            self.assertEqual(seed.text(base), seed.text(s))
+        self.ws.cfg = {"board": {"seed_pack": 6000}}
+        s = seed.choose(self.ws, *args, n_files=2)
+        self.assertTrue(s["pack"])
+        self.assertEqual(base, {k: v for k, v in s.items() if k != "pack"})
+        out = seed.text(s)
+        self.assertTrue(out.startswith(seed.text(base) + "\n\n## Code to start from\n\nCut from ham/main at "
+                                       + self.head[:8]))
+        self.assertIn("`b.py` `frobnicate` :5-7\n```python\ndef frobnicate(jobs):", out)
+        self.assertLessEqual(len(seed.pack_text(s).encode()), 6000)
+        self.assertEqual(seed.text(base), seed.text({**s, "pack": []}))
+
+    def test_a_do_task_prompt_shows_the_pack_only_when_seed_pack_is_set(self):
+        for budget in (None, 6000):
+            with self.subTest(budget=budget):
+                self.tmp = tempfile.TemporaryDirectory()
+                self.addCleanup(self.tmp.cleanup)
+                t = BoardSeed.team(self, **({"seed_pack": budget} if budget else {}))
+                t.post("add mul", body="Add mul(a, b) to calc.py next to `add`.", check="tests")
+                task, text = BoardSeed.prompt(self, t)
+                rec = board.load(t.ws)["tasks"][task["id"]]
+                self.assertIn("## Where to start", text)
+                if budget:
+                    self.assertTrue(rec["seed"]["pack"])
+                    self.assertLess(text.index("## Where to start"), text.index("## Code to start from"))
+                    self.assertIn("`calc.py` `add` :1-2\n```python\ndef add(a, b):\n    return a + b\n```", text)
+                else:
+                    self.assertNotIn("pack", rec["seed"])
+                    self.assertNotIn("## Code to start from", text)
+
+    def test_replay_scores_the_pack_on_landed_tasks(self):
+        import contextlib
+        import io
+        repo, bd = self.root / "rp", self.root / "rb"
+        repo.mkdir()
+        (repo / "tests").mkdir()
+        git(repo, "init", "-q", "-b", "main")
+        start = commit(repo, "start", {"mod.py": MOD, "tests/test_other.py": TEST_OTHER})
+        t1 = commit(repo, "T001: parse_rows drops empty lines", {"mod.py": MOD.replace(
+            '        rows.append(line.split(","))\n',
+            '        if line.strip():\n            rows.append(line.split(","))\n')})
+        cur = (repo / "mod.py").read_text()
+        commit(repo, "T075: render_table pads columns", {"mod.py": cur.replace(
+            'out.append(" | ".join(row))', 'out.append(" | ".join(c.ljust(8) for c in row))')})
+        bd.mkdir()
+        (bd / "T001.json").write_text(json.dumps({"title": "parse_rows drops empty lines",
+                                                  "body": "Fix parse_rows in mod.py so empty lines are skipped."}))
+        (bd / "T075.json").write_text(json.dumps({"title": "render_table pads columns",
+                                                  "body": "render_table in mod.py should pad each cell."}))
+        self.assertEqual({"mod.py": [(8, 1)]}, seed._hunks(repo, start, t1))
+        files = seed.index(repo, start)
+        self.assertEqual([("mod.py", "tests/test_other.py")], seed._missing_tests(files, ["mod.py"], repo=repo,
+                                                                                    head=start))
+        plain = seed.replay(repo, bd)
+        res = seed.replay(repo, bd, pack_budget=6000)
+        self.assertNotIn("pack", plain)
+        self.assertFalse(any("pack" in r for r in plain["tasks"]))
+        self.assertEqual(plain, {**{k: v for k, v in res.items() if k != "pack"},
+                                 "tasks": [{k: v for k, v in r.items() if k != "pack"} for r in res["tasks"]]})
+        p = res["pack"]
+        self.assertEqual(6000, p["budget"])
+        self.assertEqual((2, 1, 0), (p["all"]["n"], p["held_out"]["n"], p["post_t089"]["n"]))
+        for sl in ("all", "held_out"):
+            self.assertGreater(p[sl]["pooled_hunk_coverage"], 0)
+            self.assertEqual(p[sl]["n"], p[sl]["func_hit_at_1"])
+            self.assertLessEqual(p[sl]["mean_pack_bytes"], 6000)
+            self.assertLessEqual(p[sl]["max_pack_bytes"], 6000)
+        self.assertEqual((0, None, None), (p["post_t089"]["hunks"], p["post_t089"]["pooled_hunk_coverage"],
+                                           p["post_t089"]["func_hit_at_1_rate"]))
+        row = res["tasks"][0]["pack"]
+        self.assertEqual((1, 1, 1.0, True, True), (row["hunks"], row["hunks_covered"], row["hunk_coverage"],
+                                                   row["func_hit_at_1"], row["func_hit_at_3"]))
+        self.assertLessEqual(row["bytes"], 6000)
+        self.assertEqual(["mod.py:parse_rows"], row["top"][:1])
+        for argv, has in ((["--pack", "6000"], True), ([], False)):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                self.assertEqual(0, seed.main(["replay", "--repo", str(repo), "--board", str(bd), *argv]))
+            out = json.loads(buf.getvalue())
+            self.assertEqual(has, "pack" in out)
+            if has:
+                self.assertEqual(p, out["pack"])
+
+
 if __name__ == "__main__":
     unittest.main()
