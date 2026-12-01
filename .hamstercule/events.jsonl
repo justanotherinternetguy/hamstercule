@@ -9,3 +9,5 @@
 {"t": 1796127772, "event": "joined", "node": "claude-laptop-3dcff640", "owner": "justanotherinternetguy@github", "uuid": "3dcff640-8bac-44c6-a5c0-b015b696f295", "verified": true}
 {"t": 1796127775, "event": "joined", "node": "codex-laptop-7104f128", "owner": "justanotherinternetguy@github", "uuid": "7104f128-72e2-4d36-9eca-dea94aa45094", "verified": true}
 {"t": 1796127777, "event": "joined", "node": "agy-laptop-d7271a4f", "owner": "justanotherinternetguy@github", "uuid": "d7271a4f-214d-43a3-9afc-e33a7647aec2", "verified": true}
+{"t": 1796127786, "event": "leased", "task": "T001.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796127786, "event": "leased", "task": "T002.do", "node": "claude-laptop-3dcff640"}
