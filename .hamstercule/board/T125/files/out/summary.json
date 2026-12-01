@@ -1,0 +1,5434 @@
+{
+ "skipped": [
+  {
+   "task": "T041",
+   "why": "no project edit",
+   "calls": 5
+  }
+ ],
+ "replay_agreement": {
+  "same": 36,
+  "n": 36,
+  "differ": []
+ },
+ "claude_logs_all": {
+  "label": "claude, saved logs, every task with a project edit",
+  "tasks": [
+   "T002",
+   "T008",
+   "T010",
+   "T013",
+   "T017",
+   "T020",
+   "T036",
+   "T037",
+   "T038",
+   "T045",
+   "T046",
+   "T048",
+   "T057",
+   "T059",
+   "T060",
+   "T061",
+   "T063",
+   "T064",
+   "T065",
+   "T074",
+   "T076",
+   "T077",
+   "T078",
+   "T081",
+   "T082",
+   "T083",
+   "T084",
+   "T085",
+   "T087",
+   "T088",
+   "T089",
+   "T092",
+   "T095",
+   "T102",
+   "T107",
+   "T114"
+  ],
+  "pre_calls": {
+   "n": 36,
+   "median": 11.0,
+   "p25": 6.0,
+   "p75": 16.0,
+   "min": 2,
+   "max": 26
+  },
+  "units": {
+   "n": 36,
+   "median": 29.0,
+   "p25": 15.75,
+   "p75": 38.25,
+   "min": 3,
+   "max": 68
+  },
+  "units_by_kind": {
+   "read": {
+    "n": 36,
+    "median": 11.0,
+    "p25": 5.0,
+    "p75": 14.75,
+    "min": 2,
+    "max": 36
+   },
+   "search": {
+    "n": 36,
+    "median": 13.0,
+    "p25": 6.75,
+    "p75": 15.25,
+    "min": 1,
+    "max": 24
+   },
+   "list": {
+    "n": 36,
+    "median": 2.0,
+    "p25": 2.0,
+    "p75": 3.25,
+    "min": 0,
+    "max": 9
+   },
+   "ham": {
+    "n": 36,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 1.0,
+    "min": 0,
+    "max": 3
+   },
+   "git": {
+    "n": 36,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 1.0,
+    "min": 0,
+    "max": 19
+   },
+   "other": {
+    "n": 36,
+    "median": 1.0,
+    "p25": 0.0,
+    "p75": 3.25,
+    "min": 0,
+    "max": 25
+   }
+  },
+  "pooled_units": {
+   "module": 599.27,
+   "tests": 214.23,
+   "docs": 23.83,
+   "instructions": 15.0,
+   "board": 43.0,
+   "ham": 21.0,
+   "git": 46.0,
+   "other-project": 18.67,
+   "repo-wide": 25.0,
+   "outside": 16.0
+  },
+  "pooled_share": {
+   "module": 0.586,
+   "tests": 0.21,
+   "docs": 0.023,
+   "instructions": 0.015,
+   "board": 0.042,
+   "ham": 0.021,
+   "git": 0.045,
+   "other-project": 0.018,
+   "repo-wide": 0.024,
+   "outside": 0.016
+  },
+  "task_median_share": {
+   "module": 0.61,
+   "tests": 0.2,
+   "docs": 0.0,
+   "instructions": 0.0,
+   "board": 0.02,
+   "ham": 0.0,
+   "git": 0.0,
+   "other-project": 0.0,
+   "repo-wide": 0.0,
+   "outside": 0.0
+  },
+  "bytes_per_task": {
+   "module": {
+    "n": 36,
+    "median": 49192.0,
+    "p25": 24693.0,
+    "p75": 80507.25,
+    "min": 10777,
+    "max": 201968
+   },
+   "tests": {
+    "n": 36,
+    "median": 17247.5,
+    "p25": 8325.5,
+    "p75": 24070.75,
+    "min": 0,
+    "max": 73624
+   },
+   "docs": {
+    "n": 36,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 0.0,
+    "min": 0,
+    "max": 27348
+   },
+   "instructions": {
+    "n": 36,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 554.0,
+    "min": 0,
+    "max": 5698
+   },
+   "board": {
+    "n": 36,
+    "median": 6.0,
+    "p25": 0.0,
+    "p75": 3343.75,
+    "min": 0,
+    "max": 45851
+   },
+   "ham": {
+    "n": 36,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 897.75,
+    "min": 0,
+    "max": 9004
+   },
+   "git": {
+    "n": 36,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 407.75,
+    "min": 0,
+    "max": 27087
+   },
+   "other-project": {
+    "n": 36,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 0.0,
+    "min": 0,
+    "max": 13337
+   },
+   "repo-wide": {
+    "n": 36,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 1071.25,
+    "min": 0,
+    "max": 6060
+   },
+   "outside": {
+    "n": 36,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 0.0,
+    "min": 0,
+    "max": 34856
+   }
+  },
+  "calls_single_target": {
+   "(mixed targets)": 143,
+   "tests": 50,
+   "module": 187,
+   "outside": 7,
+   "git": 6,
+   "docs": 3,
+   "board": 7,
+   "other-project": 2,
+   "ham": 2,
+   "repo-wide": 2
+  },
+  "module_reads": {
+   "n": 276,
+   "in_seeded_task": 122,
+   "seed_named_file": 88,
+   "seed_named_symbol_in_range": 41,
+   "in_map_task": 113,
+   "map_named_file": 112,
+   "map_named_symbol_in_range": 26,
+   "neither_named_file": 151
+  },
+  "distinct_read_bytes_per_task": {
+   "module": {
+    "n": 36,
+    "median": 31241.0,
+    "p25": 19850.25,
+    "p75": 58325.0,
+    "min": 1934,
+    "max": 122436
+   },
+   "tests": {
+    "n": 36,
+    "median": 9869.0,
+    "p25": 3791.0,
+    "p75": 14244.0,
+    "min": 0,
+    "max": 48063
+   }
+  },
+  "module_read_shape": {
+   "n": 273,
+   "whole_file": 32,
+   "from_line_1_partial": 12,
+   "range_lines": {
+    "n": 273,
+    "median": 56.0,
+    "p25": 30.0,
+    "p75": 109.0,
+    "min": 2,
+    "max": 1010
+   },
+   "distinct_files_per_task": {
+    "n": 36,
+    "median": 3.0,
+    "p25": 2.0,
+    "p75": 5.0,
+    "min": 1,
+    "max": 10
+   }
+  },
+  "tests_read_shape": {
+   "n": 108,
+   "whole_file": 8,
+   "from_line_1_partial": 25,
+   "range_lines": {
+    "n": 108,
+    "median": 48.0,
+    "p25": 26.0,
+    "p75": 82.25,
+    "min": 8,
+    "max": 680
+   },
+   "distinct_files_per_task": {
+    "n": 36,
+    "median": 1.0,
+    "p25": 1.0,
+    "p75": 3.0,
+    "min": 0,
+    "max": 7
+   }
+  },
+  "harness_answerable": {
+   "classes": [
+    "board",
+    "ham",
+    "git",
+    "docs",
+    "instructions"
+   ],
+   "units_per_task": {
+    "n": 36,
+    "median": 3.0,
+    "p25": 1.0,
+    "p75": 5.0,
+    "min": 0.0,
+    "max": 25.0
+   },
+   "bytes_per_task": {
+    "n": 36,
+    "median": 5073.0,
+    "p25": 355.5,
+    "p75": 18023.0,
+    "min": 0,
+    "max": 46815
+   },
+   "calls_wholly": 24,
+   "calls_with_units": 409
+  },
+  "module_outline_greps": 3,
+  "module_named_def_greps": 147,
+  "light_upper_bound": {
+   "units": 174.8,
+   "of_units": 1022.0,
+   "calls_wholly": 27,
+   "of_calls": 409,
+   "by_class": {
+    "instructions": 15.0,
+    "git": 46.0,
+    "ham": 21.0,
+    "tests:head": 23.0,
+    "docs": 23.8,
+    "board": 43.0,
+    "tests:outline": 3.0
+   }
+  },
+  "first_edit": {
+   "tool": {
+    "Bash": 29,
+    "Write": 4,
+    "Edit": 3
+   },
+   "file_read_before": 31
+  },
+  "segment_units_vs_contains": {
+   "segment_units_read_search_list": 955,
+   "contains_read_plus_search": 592,
+   "ratio": 1.61
+  },
+  "module_reads_seeded_tasks": {
+   "n": 122,
+   "seed_file": 88,
+   "seed_symbol_in_range": 41
+  },
+  "per_task": [
+   {
+    "task": "T002",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 26,
+    "units": 40.0,
+    "contains_r_s": 27,
+    "module": 14.5,
+    "tests": 11.5,
+    "instructions": 1.0,
+    "ham": 1.0,
+    "git": 9.0,
+    "other-project": 1.0,
+    "repo-wide": 1.0,
+    "outside": 1.0
+   },
+   {
+    "task": "T008",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 7,
+    "units": 22.0,
+    "contains_r_s": 9,
+    "module": 9.0,
+    "docs": 3.0,
+    "ham": 1.0,
+    "git": 9.0
+   },
+   {
+    "task": "T010",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 3,
+    "units": 12.0,
+    "contains_r_s": 5,
+    "module": 7.5,
+    "tests": 3.0,
+    "docs": 1.5
+   },
+   {
+    "task": "T013",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 16,
+    "units": 38.0,
+    "contains_r_s": 23,
+    "module": 20.1,
+    "tests": 4.3,
+    "docs": 3.0,
+    "instructions": 2.0,
+    "board": 2.0,
+    "ham": 3.0,
+    "other-project": 2.6,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T017",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 23,
+    "units": 68.0,
+    "contains_r_s": 33,
+    "module": 46.6,
+    "tests": 4.8,
+    "docs": 1.3,
+    "instructions": 1.0,
+    "ham": 2.0,
+    "git": 1.0,
+    "other-project": 9.2,
+    "repo-wide": 2.0
+   },
+   {
+    "task": "T020",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 16,
+    "units": 45.0,
+    "contains_r_s": 20,
+    "module": 24.5,
+    "tests": 19.5,
+    "instructions": 1.0
+   },
+   {
+    "task": "T036",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 13,
+    "units": 28.0,
+    "contains_r_s": 18,
+    "module": 24.0,
+    "tests": 2.0,
+    "ham": 1.0,
+    "git": 1.0
+   },
+   {
+    "task": "T037",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 24,
+    "units": 55.0,
+    "contains_r_s": 34,
+    "module": 43.5,
+    "tests": 4.5,
+    "instructions": 1.0,
+    "ham": 2.0,
+    "git": 1.0,
+    "repo-wide": 2.0,
+    "outside": 1.0
+   },
+   {
+    "task": "T038",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 10,
+    "units": 30.0,
+    "contains_r_s": 17,
+    "module": 15.0,
+    "docs": 11.0,
+    "ham": 2.0,
+    "git": 1.0,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T045",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 14,
+    "units": 33.0,
+    "contains_r_s": 22,
+    "module": 23.5,
+    "tests": 1.0,
+    "instructions": 1.0,
+    "board": 1.0,
+    "git": 1.0,
+    "other-project": 0.5,
+    "repo-wide": 5.0
+   },
+   {
+    "task": "T046",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 21,
+    "units": 54.0,
+    "contains_r_s": 30,
+    "module": 15.0,
+    "tests": 9.0,
+    "instructions": 1.0,
+    "board": 3.0,
+    "ham": 2.0,
+    "git": 19.0,
+    "other-project": 1.0,
+    "repo-wide": 4.0
+   },
+   {
+    "task": "T048",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 23,
+    "units": 51.0,
+    "contains_r_s": 32,
+    "module": 34.5,
+    "tests": 10.5,
+    "instructions": 1.0,
+    "board": 1.0,
+    "ham": 1.0,
+    "git": 3.0
+   },
+   {
+    "task": "T057",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 6,
+    "units": 14.0,
+    "contains_r_s": 8,
+    "module": 5.0,
+    "tests": 9.0
+   },
+   {
+    "task": "T059",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 8,
+    "units": 23.0,
+    "contains_r_s": 12,
+    "module": 12.5,
+    "tests": 4.5,
+    "board": 5.0,
+    "other-project": 1.0
+   },
+   {
+    "task": "T060",
+    "arms": null,
+    "seed": false,
+    "map": true,
+    "pre_calls": 6,
+    "units": 20.0,
+    "contains_r_s": 8,
+    "module": 13.0,
+    "tests": 7.0
+   },
+   {
+    "task": "T061",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 6,
+    "units": 16.0,
+    "contains_r_s": 10,
+    "module": 3.0,
+    "tests": 7.0,
+    "board": 4.0,
+    "ham": 1.0,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T063",
+    "arms": null,
+    "seed": false,
+    "map": true,
+    "pre_calls": 10,
+    "units": 22.0,
+    "contains_r_s": 11,
+    "module": 2.0,
+    "tests": 4.0,
+    "instructions": 1.0,
+    "board": 2.0,
+    "outside": 13.0
+   },
+   {
+    "task": "T064",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 15,
+    "units": 32.0,
+    "contains_r_s": 19,
+    "module": 19.2,
+    "tests": 9.8,
+    "board": 1.0,
+    "ham": 1.0,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T065",
+    "arms": null,
+    "seed": false,
+    "map": true,
+    "pre_calls": 13,
+    "units": 30.0,
+    "contains_r_s": 20,
+    "module": 16.7,
+    "tests": 10.3,
+    "board": 2.0,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T074",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 6,
+    "units": 14.0,
+    "contains_r_s": 7,
+    "module": 12.0,
+    "tests": 2.0
+   },
+   {
+    "task": "T076",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 7,
+    "units": 13.0,
+    "contains_r_s": 10,
+    "module": 3.5,
+    "tests": 3.5,
+    "instructions": 1.0,
+    "board": 1.0,
+    "ham": 1.0,
+    "git": 1.0,
+    "repo-wide": 2.0
+   },
+   {
+    "task": "T077",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 6,
+    "units": 11.0,
+    "contains_r_s": 8,
+    "module": 5.5,
+    "tests": 2.5,
+    "ham": 2.0,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T078",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 5,
+    "units": 20.0,
+    "contains_r_s": 8,
+    "module": 12.5,
+    "tests": 2.5,
+    "board": 5.0
+   },
+   {
+    "task": "T081",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 9,
+    "units": 19.0,
+    "contains_r_s": 13,
+    "module": 4.5,
+    "tests": 11.5,
+    "board": 3.0
+   },
+   {
+    "task": "T082",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 20,
+    "units": 44.0,
+    "contains_r_s": 29,
+    "module": 34.8,
+    "tests": 8.2,
+    "board": 1.0
+   },
+   {
+    "task": "T083",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 16,
+    "units": 40.0,
+    "contains_r_s": 20,
+    "module": 30.8,
+    "tests": 6.2,
+    "instructions": 1.0,
+    "board": 1.0,
+    "ham": 1.0
+   },
+   {
+    "task": "T084",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 13,
+    "units": 30.0,
+    "contains_r_s": 17,
+    "module": 19.5,
+    "tests": 10.5
+   },
+   {
+    "task": "T085",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 15,
+    "units": 39.0,
+    "contains_r_s": 21,
+    "module": 24.3,
+    "tests": 12.7,
+    "board": 1.0,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T087",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 4,
+    "units": 10.0,
+    "contains_r_s": 6,
+    "module": 1.5,
+    "tests": 1.5,
+    "instructions": 1.0,
+    "board": 3.0,
+    "other-project": 2.0,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T088",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 5,
+    "units": 10.0,
+    "contains_r_s": 8,
+    "module": 1.3,
+    "tests": 2.3,
+    "board": 5.0,
+    "other-project": 0.3,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T089",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 7,
+    "units": 18.0,
+    "contains_r_s": 10,
+    "module": 14.5,
+    "tests": 3.5
+   },
+   {
+    "task": "T092",
+    "arms": {
+     "seed": true,
+     "map": true
+    },
+    "seed": true,
+    "map": true,
+    "pre_calls": 13,
+    "units": 32.0,
+    "contains_r_s": 20,
+    "module": 17.0,
+    "tests": 8.0,
+    "docs": 4.0,
+    "board": 1.0,
+    "other-project": 1.0,
+    "outside": 1.0
+   },
+   {
+    "task": "T095",
+    "arms": {
+     "seed": false,
+     "map": false
+    },
+    "seed": false,
+    "map": false,
+    "pre_calls": 6,
+    "units": 15.0,
+    "contains_r_s": 8,
+    "module": 11.0,
+    "tests": 4.0
+   },
+   {
+    "task": "T102",
+    "arms": {
+     "seed": true,
+     "map": false
+    },
+    "seed": true,
+    "map": false,
+    "pre_calls": 12,
+    "units": 33.0,
+    "contains_r_s": 18,
+    "module": 23.5,
+    "tests": 8.5,
+    "instructions": 1.0
+   },
+   {
+    "task": "T107",
+    "arms": {
+     "seed": false,
+     "map": false
+    },
+    "seed": false,
+    "map": false,
+    "pre_calls": 2,
+    "units": 3.0,
+    "contains_r_s": 3,
+    "module": 3.0
+   },
+   {
+    "task": "T114",
+    "arms": {
+     "seed": true,
+     "map": false
+    },
+    "seed": true,
+    "map": false,
+    "pre_calls": 20,
+    "units": 38.0,
+    "contains_r_s": 28,
+    "module": 31.0,
+    "tests": 5.0,
+    "instructions": 1.0,
+    "board": 1.0
+   }
+  ],
+  "ham_git_other_detail": {
+   "echo": 26,
+   "git show": 18,
+   "git log": 17,
+   "ham notes": 12,
+   "cut": 11,
+   "python-script": 9,
+   "sort": 7,
+   "env": 6,
+   "ham read": 6,
+   "for": 6,
+   "do": 6,
+   "done": 6,
+   "timeout": 4,
+   "sed": 4,
+   "git diff": 4,
+   "uniq": 4,
+   "ham recall": 3,
+   "mkdir": 2,
+   "git ls-files": 2,
+   "xargs": 2,
+   "git branch": 2,
+   "git merge-base": 2,
+   "$ham": 2,
+   "git config": 1,
+   "python": 1
+  },
+  "top_nonsource_paths": {
+   ".hamstercule/problem.md": 14,
+   ".hamstercule/board/T###": 14,
+   "INFO.md": 11,
+   "deploy/README.md": 7,
+   ".hamstercule/board/T###/report.md": 7,
+   ".hamstercule": 6,
+   "deploy": 5,
+   "README.md": 5,
+   "bin": 4,
+   "ONBOARDING.md": 4,
+   ".hamstercule/board/T###/files": 4,
+   "plan.md": 3,
+   "../../../../$f": 3,
+   "deploy/proxmox-cluster-setup.sh": 2,
+   "deploy/ham-executor.service": 2,
+   ".hamstercule/board": 2,
+   ".hamstercule/board/T###/files/seed_eval.py": 2,
+   "../../logs": 2,
+   "../../../../codex/.ham-node/logs": 2,
+   "../../../../codex/.ham-node/logs/*.json": 2,
+   "../../../../agy/.ham-node/logs/*.json": 2,
+   ".hamstercule/board/T###/files/proto_eval.py": 2,
+   ".hamstercule/board/T###/files/proto_seed_final.py": 2,
+   "../../../../../../../../tmp/tmp*/hub/.hamstercule/library": 1,
+   "deploy/*": 1
+  }
+ },
+ "claude_logs_window": {
+  "label": "claude, saved logs, window (arms)",
+  "tasks": [
+   "T092",
+   "T095",
+   "T102",
+   "T107",
+   "T114"
+  ],
+  "pre_calls": {
+   "n": 5,
+   "median": 12.0,
+   "p25": 6.0,
+   "p75": 13.0,
+   "min": 2,
+   "max": 20
+  },
+  "units": {
+   "n": 5,
+   "median": 32.0,
+   "p25": 15.0,
+   "p75": 33.0,
+   "min": 3,
+   "max": 38
+  },
+  "units_by_kind": {
+   "read": {
+    "n": 5,
+    "median": 13.0,
+    "p25": 6.0,
+    "p75": 17.0,
+    "min": 2,
+    "max": 18
+   },
+   "search": {
+    "n": 5,
+    "median": 13.0,
+    "p25": 7.0,
+    "p75": 18.0,
+    "min": 1,
+    "max": 18
+   },
+   "list": {
+    "n": 5,
+    "median": 2.0,
+    "p25": 2.0,
+    "p75": 2.0,
+    "min": 0,
+    "max": 2
+   },
+   "ham": {
+    "n": 5,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 0.0,
+    "min": 0,
+    "max": 0
+   },
+   "git": {
+    "n": 5,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 0.0,
+    "min": 0,
+    "max": 0
+   },
+   "other": {
+    "n": 5,
+    "median": 1.0,
+    "p25": 0.0,
+    "p75": 1.0,
+    "min": 0,
+    "max": 1
+   }
+  },
+  "pooled_units": {
+   "module": 85.5,
+   "tests": 25.5,
+   "docs": 4.0,
+   "instructions": 2.0,
+   "board": 2.0,
+   "ham": 0,
+   "git": 0,
+   "other-project": 1.0,
+   "repo-wide": 0,
+   "outside": 1.0
+  },
+  "pooled_share": {
+   "module": 0.707,
+   "tests": 0.211,
+   "docs": 0.033,
+   "instructions": 0.017,
+   "board": 0.017,
+   "ham": 0.0,
+   "git": 0.0,
+   "other-project": 0.008,
+   "repo-wide": 0.0,
+   "outside": 0.008
+  },
+  "task_median_share": {
+   "module": 0.73,
+   "tests": 0.25,
+   "docs": 0.0,
+   "instructions": 0.0,
+   "board": 0.0,
+   "ham": 0.0,
+   "git": 0.0,
+   "other-project": 0.0,
+   "repo-wide": 0.0,
+   "outside": 0.0
+  },
+  "bytes_per_task": {
+   "module": {
+    "n": 5,
+    "median": 65454.0,
+    "p25": 38245.0,
+    "p75": 82968.0,
+    "min": 12559,
+    "max": 131354
+   },
+   "tests": {
+    "n": 5,
+    "median": 8544.0,
+    "p25": 7145.0,
+    "p75": 23805.0,
+    "min": 0,
+    "max": 29121
+   },
+   "docs": {
+    "n": 5,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 0.0,
+    "min": 0,
+    "max": 14360
+   },
+   "instructions": {
+    "n": 5,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 989.0,
+    "min": 0,
+    "max": 5078
+   },
+   "board": {
+    "n": 5,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 989.0,
+    "min": 0,
+    "max": 8839
+   },
+   "ham": {
+    "n": 5,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 0.0,
+    "min": 0,
+    "max": 0
+   },
+   "git": {
+    "n": 5,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 0.0,
+    "min": 0,
+    "max": 0
+   },
+   "other-project": {
+    "n": 5,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 0.0,
+    "min": 0,
+    "max": 2726
+   },
+   "repo-wide": {
+    "n": 5,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 0.0,
+    "min": 0,
+    "max": 0
+   },
+   "outside": {
+    "n": 5,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 0.0,
+    "min": 0,
+    "max": 34856
+   }
+  },
+  "calls_single_target": {
+   "(mixed targets)": 14,
+   "module": 31,
+   "outside": 1,
+   "tests": 6,
+   "docs": 1
+  },
+  "module_reads": {
+   "n": 41,
+   "in_seeded_task": 35,
+   "seed_named_file": 15,
+   "seed_named_symbol_in_range": 7,
+   "in_map_task": 11,
+   "map_named_file": 11,
+   "map_named_symbol_in_range": 5,
+   "neither_named_file": 17
+  },
+  "distinct_read_bytes_per_task": {
+   "module": {
+    "n": 5,
+    "median": 34639.0,
+    "p25": 25283.0,
+    "p75": 56435.0,
+    "min": 8846,
+    "max": 101809
+   },
+   "tests": {
+    "n": 5,
+    "median": 5335.0,
+    "p25": 3677.0,
+    "p75": 13820.0,
+    "min": 0,
+    "max": 19743
+   }
+  },
+  "module_read_shape": {
+   "n": 41,
+   "whole_file": 4,
+   "from_line_1_partial": 0,
+   "range_lines": {
+    "n": 41,
+    "median": 61.0,
+    "p25": 41.0,
+    "p75": 91.0,
+    "min": 12,
+    "max": 598
+   },
+   "distinct_files_per_task": {
+    "n": 5,
+    "median": 5.0,
+    "p25": 3.0,
+    "p75": 5.0,
+    "min": 1,
+    "max": 7
+   }
+  },
+  "tests_read_shape": {
+   "n": 9,
+   "whole_file": 0,
+   "from_line_1_partial": 4,
+   "range_lines": {
+    "n": 9,
+    "median": 80.0,
+    "p25": 71.0,
+    "p75": 105.0,
+    "min": 24,
+    "max": 175
+   },
+   "distinct_files_per_task": {
+    "n": 5,
+    "median": 1.0,
+    "p25": 1.0,
+    "p75": 1.0,
+    "min": 0,
+    "max": 2
+   }
+  },
+  "harness_answerable": {
+   "classes": [
+    "board",
+    "ham",
+    "git",
+    "docs",
+    "instructions"
+   ],
+   "units_per_task": {
+    "n": 5,
+    "median": 1.0,
+    "p25": 0.0,
+    "p75": 2.0,
+    "min": 0.0,
+    "max": 5.0
+   },
+   "bytes_per_task": {
+    "n": 5,
+    "median": 1979.0,
+    "p25": 0.0,
+    "p75": 5078.0,
+    "min": 0,
+    "max": 23199
+   },
+   "calls_wholly": 1,
+   "calls_with_units": 53
+  },
+  "module_outline_greps": 1,
+  "module_named_def_greps": 22,
+  "light_upper_bound": {
+   "units": 11.0,
+   "of_units": 121.0,
+   "calls_wholly": 1,
+   "of_calls": 53,
+   "by_class": {
+    "board": 2.0,
+    "tests:head": 3.0,
+    "docs": 4.0,
+    "instructions": 2.0
+   }
+  },
+  "first_edit": {
+   "tool": {
+    "Bash": 4,
+    "Edit": 1
+   },
+   "file_read_before": 5
+  },
+  "segment_units_vs_contains": {
+   "segment_units_read_search_list": 121,
+   "contains_read_plus_search": 77,
+   "ratio": 1.57
+  },
+  "module_reads_seeded_tasks": {
+   "n": 35,
+   "seed_file": 15,
+   "seed_symbol_in_range": 7
+  },
+  "per_task": [
+   {
+    "task": "T092",
+    "arms": {
+     "seed": true,
+     "map": true
+    },
+    "seed": true,
+    "map": true,
+    "pre_calls": 13,
+    "units": 32.0,
+    "contains_r_s": 20,
+    "module": 17.0,
+    "tests": 8.0,
+    "docs": 4.0,
+    "board": 1.0,
+    "other-project": 1.0,
+    "outside": 1.0
+   },
+   {
+    "task": "T095",
+    "arms": {
+     "seed": false,
+     "map": false
+    },
+    "seed": false,
+    "map": false,
+    "pre_calls": 6,
+    "units": 15.0,
+    "contains_r_s": 8,
+    "module": 11.0,
+    "tests": 4.0
+   },
+   {
+    "task": "T102",
+    "arms": {
+     "seed": true,
+     "map": false
+    },
+    "seed": true,
+    "map": false,
+    "pre_calls": 12,
+    "units": 33.0,
+    "contains_r_s": 18,
+    "module": 23.5,
+    "tests": 8.5,
+    "instructions": 1.0
+   },
+   {
+    "task": "T107",
+    "arms": {
+     "seed": false,
+     "map": false
+    },
+    "seed": false,
+    "map": false,
+    "pre_calls": 2,
+    "units": 3.0,
+    "contains_r_s": 3,
+    "module": 3.0
+   },
+   {
+    "task": "T114",
+    "arms": {
+     "seed": true,
+     "map": false
+    },
+    "seed": true,
+    "map": false,
+    "pre_calls": 20,
+    "units": 38.0,
+    "contains_r_s": 28,
+    "module": 31.0,
+    "tests": 5.0,
+    "instructions": 1.0,
+    "board": 1.0
+   }
+  ],
+  "ham_git_other_detail": {
+   "cut": 1,
+   "$ham": 1,
+   "tr": 1
+  },
+  "top_nonsource_paths": {
+   "deploy/README.md": 3,
+   ".hamstercule/problem.md": 2,
+   ".hamstercule": 1,
+   ".hamstercule/board/T###": 1,
+   "../../../../../../.claude/projects/-home-thinkies-NewGit-hamstercule-agents-claude--ham-node-wt-T###-do/4720734e-7368-4f95-80ba-dc4dc1781196/tool-results/bfw23hjij.txt": 1,
+   "INFO.md": 1,
+   "deploy": 1,
+   ".hamstercule/board/T###*": 1
+  }
+ },
+ "claude_logs_prewindow": {
+  "label": "claude, saved logs, before",
+  "tasks": [
+   "T002",
+   "T008",
+   "T010",
+   "T013",
+   "T017",
+   "T020",
+   "T036",
+   "T037",
+   "T038",
+   "T045",
+   "T046",
+   "T048",
+   "T057",
+   "T059",
+   "T060",
+   "T061",
+   "T063",
+   "T064",
+   "T065",
+   "T074",
+   "T076",
+   "T077",
+   "T078",
+   "T081",
+   "T082",
+   "T083",
+   "T084",
+   "T085",
+   "T087",
+   "T088",
+   "T089"
+  ],
+  "pre_calls": {
+   "n": 31,
+   "median": 10.0,
+   "p25": 6.0,
+   "p75": 16.0,
+   "min": 3,
+   "max": 26
+  },
+  "units": {
+   "n": 31,
+   "median": 28.0,
+   "p25": 17.0,
+   "p75": 39.5,
+   "min": 10,
+   "max": 68
+  },
+  "units_by_kind": {
+   "read": {
+    "n": 31,
+    "median": 11.0,
+    "p25": 5.0,
+    "p75": 14.0,
+    "min": 3,
+    "max": 36
+   },
+   "search": {
+    "n": 31,
+    "median": 13.0,
+    "p25": 6.5,
+    "p75": 15.0,
+    "min": 3,
+    "max": 24
+   },
+   "list": {
+    "n": 31,
+    "median": 2.0,
+    "p25": 2.0,
+    "p75": 4.0,
+    "min": 0,
+    "max": 9
+   },
+   "ham": {
+    "n": 31,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 1.0,
+    "min": 0,
+    "max": 3
+   },
+   "git": {
+    "n": 31,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 1.0,
+    "min": 0,
+    "max": 19
+   },
+   "other": {
+    "n": 31,
+    "median": 2.0,
+    "p25": 0.0,
+    "p75": 4.0,
+    "min": 0,
+    "max": 25
+   }
+  },
+  "pooled_units": {
+   "module": 513.77,
+   "tests": 188.73,
+   "docs": 19.83,
+   "instructions": 13.0,
+   "board": 41.0,
+   "ham": 21.0,
+   "git": 46.0,
+   "other-project": 17.67,
+   "repo-wide": 25.0,
+   "outside": 15.0
+  },
+  "pooled_share": {
+   "module": 0.57,
+   "tests": 0.209,
+   "docs": 0.022,
+   "instructions": 0.014,
+   "board": 0.046,
+   "ham": 0.023,
+   "git": 0.051,
+   "other-project": 0.02,
+   "repo-wide": 0.028,
+   "outside": 0.017
+  },
+  "task_median_share": {
+   "module": 0.56,
+   "tests": 0.2,
+   "docs": 0.0,
+   "instructions": 0.0,
+   "board": 0.02,
+   "ham": 0.0,
+   "git": 0.0,
+   "other-project": 0.0,
+   "repo-wide": 0.0,
+   "outside": 0.0
+  },
+  "bytes_per_task": {
+   "module": {
+    "n": 31,
+    "median": 48744.0,
+    "p25": 24108.0,
+    "p75": 79625.0,
+    "min": 10777,
+    "max": 201968
+   },
+   "tests": {
+    "n": 31,
+    "median": 18073.0,
+    "p25": 9262.5,
+    "p75": 24216.5,
+    "min": 0,
+    "max": 73624
+   },
+   "docs": {
+    "n": 31,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 0.0,
+    "min": 0,
+    "max": 27348
+   },
+   "instructions": {
+    "n": 31,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 468.0,
+    "min": 0,
+    "max": 5698
+   },
+   "board": {
+    "n": 31,
+    "median": 6.0,
+    "p25": 0.0,
+    "p75": 5619.5,
+    "min": 0,
+    "max": 45851
+   },
+   "ham": {
+    "n": 31,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 2153.5,
+    "min": 0,
+    "max": 9004
+   },
+   "git": {
+    "n": 31,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 558.5,
+    "min": 0,
+    "max": 27087
+   },
+   "other-project": {
+    "n": 31,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 0.0,
+    "min": 0,
+    "max": 13337
+   },
+   "repo-wide": {
+    "n": 31,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 1387.0,
+    "min": 0,
+    "max": 6060
+   },
+   "outside": {
+    "n": 31,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 0.0,
+    "min": 0,
+    "max": 18827
+   }
+  },
+  "calls_single_target": {
+   "(mixed targets)": 129,
+   "tests": 44,
+   "module": 156,
+   "outside": 6,
+   "git": 6,
+   "docs": 2,
+   "board": 7,
+   "other-project": 2,
+   "ham": 2,
+   "repo-wide": 2
+  },
+  "module_reads": {
+   "n": 235,
+   "in_seeded_task": 87,
+   "seed_named_file": 73,
+   "seed_named_symbol_in_range": 34,
+   "in_map_task": 102,
+   "map_named_file": 101,
+   "map_named_symbol_in_range": 21,
+   "neither_named_file": 134
+  },
+  "distinct_read_bytes_per_task": {
+   "module": {
+    "n": 31,
+    "median": 31077.0,
+    "p25": 19668.5,
+    "p75": 55926.0,
+    "min": 1934,
+    "max": 122436
+   },
+   "tests": {
+    "n": 31,
+    "median": 10140.0,
+    "p25": 4683.5,
+    "p75": 14253.0,
+    "min": 0,
+    "max": 48063
+   }
+  },
+  "module_read_shape": {
+   "n": 232,
+   "whole_file": 28,
+   "from_line_1_partial": 12,
+   "range_lines": {
+    "n": 232,
+    "median": 53.5,
+    "p25": 28.0,
+    "p75": 121.0,
+    "min": 2,
+    "max": 1010
+   },
+   "distinct_files_per_task": {
+    "n": 31,
+    "median": 3.0,
+    "p25": 2.0,
+    "p75": 5.0,
+    "min": 1,
+    "max": 10
+   }
+  },
+  "tests_read_shape": {
+   "n": 99,
+   "whole_file": 8,
+   "from_line_1_partial": 21,
+   "range_lines": {
+    "n": 99,
+    "median": 40.0,
+    "p25": 26.0,
+    "p75": 81.0,
+    "min": 8,
+    "max": 680
+   },
+   "distinct_files_per_task": {
+    "n": 31,
+    "median": 1.0,
+    "p25": 1.0,
+    "p75": 3.0,
+    "min": 0,
+    "max": 7
+   }
+  },
+  "harness_answerable": {
+   "classes": [
+    "board",
+    "ham",
+    "git",
+    "docs",
+    "instructions"
+   ],
+   "units_per_task": {
+    "n": 31,
+    "median": 3.0,
+    "p25": 1.25,
+    "p75": 5.0,
+    "min": 0.0,
+    "max": 25.0
+   },
+   "bytes_per_task": {
+    "n": 31,
+    "median": 6243.0,
+    "p25": 736.5,
+    "p75": 18038.0,
+    "min": 0,
+    "max": 46815
+   },
+   "calls_wholly": 23,
+   "calls_with_units": 356
+  },
+  "module_outline_greps": 2,
+  "module_named_def_greps": 125,
+  "light_upper_bound": {
+   "units": 163.8,
+   "of_units": 901.0,
+   "calls_wholly": 26,
+   "of_calls": 356,
+   "by_class": {
+    "instructions": 13.0,
+    "git": 46.0,
+    "ham": 21.0,
+    "tests:head": 20.0,
+    "docs": 19.8,
+    "board": 41.0,
+    "tests:outline": 3.0
+   }
+  },
+  "first_edit": {
+   "tool": {
+    "Bash": 25,
+    "Write": 4,
+    "Edit": 2
+   },
+   "file_read_before": 26
+  },
+  "segment_units_vs_contains": {
+   "segment_units_read_search_list": 834,
+   "contains_read_plus_search": 515,
+   "ratio": 1.62
+  },
+  "module_reads_seeded_tasks": {
+   "n": 87,
+   "seed_file": 73,
+   "seed_symbol_in_range": 34
+  },
+  "per_task": [
+   {
+    "task": "T002",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 26,
+    "units": 40.0,
+    "contains_r_s": 27,
+    "module": 14.5,
+    "tests": 11.5,
+    "instructions": 1.0,
+    "ham": 1.0,
+    "git": 9.0,
+    "other-project": 1.0,
+    "repo-wide": 1.0,
+    "outside": 1.0
+   },
+   {
+    "task": "T008",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 7,
+    "units": 22.0,
+    "contains_r_s": 9,
+    "module": 9.0,
+    "docs": 3.0,
+    "ham": 1.0,
+    "git": 9.0
+   },
+   {
+    "task": "T010",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 3,
+    "units": 12.0,
+    "contains_r_s": 5,
+    "module": 7.5,
+    "tests": 3.0,
+    "docs": 1.5
+   },
+   {
+    "task": "T013",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 16,
+    "units": 38.0,
+    "contains_r_s": 23,
+    "module": 20.1,
+    "tests": 4.3,
+    "docs": 3.0,
+    "instructions": 2.0,
+    "board": 2.0,
+    "ham": 3.0,
+    "other-project": 2.6,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T017",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 23,
+    "units": 68.0,
+    "contains_r_s": 33,
+    "module": 46.6,
+    "tests": 4.8,
+    "docs": 1.3,
+    "instructions": 1.0,
+    "ham": 2.0,
+    "git": 1.0,
+    "other-project": 9.2,
+    "repo-wide": 2.0
+   },
+   {
+    "task": "T020",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 16,
+    "units": 45.0,
+    "contains_r_s": 20,
+    "module": 24.5,
+    "tests": 19.5,
+    "instructions": 1.0
+   },
+   {
+    "task": "T036",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 13,
+    "units": 28.0,
+    "contains_r_s": 18,
+    "module": 24.0,
+    "tests": 2.0,
+    "ham": 1.0,
+    "git": 1.0
+   },
+   {
+    "task": "T037",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 24,
+    "units": 55.0,
+    "contains_r_s": 34,
+    "module": 43.5,
+    "tests": 4.5,
+    "instructions": 1.0,
+    "ham": 2.0,
+    "git": 1.0,
+    "repo-wide": 2.0,
+    "outside": 1.0
+   },
+   {
+    "task": "T038",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 10,
+    "units": 30.0,
+    "contains_r_s": 17,
+    "module": 15.0,
+    "docs": 11.0,
+    "ham": 2.0,
+    "git": 1.0,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T045",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 14,
+    "units": 33.0,
+    "contains_r_s": 22,
+    "module": 23.5,
+    "tests": 1.0,
+    "instructions": 1.0,
+    "board": 1.0,
+    "git": 1.0,
+    "other-project": 0.5,
+    "repo-wide": 5.0
+   },
+   {
+    "task": "T046",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 21,
+    "units": 54.0,
+    "contains_r_s": 30,
+    "module": 15.0,
+    "tests": 9.0,
+    "instructions": 1.0,
+    "board": 3.0,
+    "ham": 2.0,
+    "git": 19.0,
+    "other-project": 1.0,
+    "repo-wide": 4.0
+   },
+   {
+    "task": "T048",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 23,
+    "units": 51.0,
+    "contains_r_s": 32,
+    "module": 34.5,
+    "tests": 10.5,
+    "instructions": 1.0,
+    "board": 1.0,
+    "ham": 1.0,
+    "git": 3.0
+   },
+   {
+    "task": "T057",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 6,
+    "units": 14.0,
+    "contains_r_s": 8,
+    "module": 5.0,
+    "tests": 9.0
+   },
+   {
+    "task": "T059",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 8,
+    "units": 23.0,
+    "contains_r_s": 12,
+    "module": 12.5,
+    "tests": 4.5,
+    "board": 5.0,
+    "other-project": 1.0
+   },
+   {
+    "task": "T060",
+    "arms": null,
+    "seed": false,
+    "map": true,
+    "pre_calls": 6,
+    "units": 20.0,
+    "contains_r_s": 8,
+    "module": 13.0,
+    "tests": 7.0
+   },
+   {
+    "task": "T061",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 6,
+    "units": 16.0,
+    "contains_r_s": 10,
+    "module": 3.0,
+    "tests": 7.0,
+    "board": 4.0,
+    "ham": 1.0,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T063",
+    "arms": null,
+    "seed": false,
+    "map": true,
+    "pre_calls": 10,
+    "units": 22.0,
+    "contains_r_s": 11,
+    "module": 2.0,
+    "tests": 4.0,
+    "instructions": 1.0,
+    "board": 2.0,
+    "outside": 13.0
+   },
+   {
+    "task": "T064",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 15,
+    "units": 32.0,
+    "contains_r_s": 19,
+    "module": 19.2,
+    "tests": 9.8,
+    "board": 1.0,
+    "ham": 1.0,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T065",
+    "arms": null,
+    "seed": false,
+    "map": true,
+    "pre_calls": 13,
+    "units": 30.0,
+    "contains_r_s": 20,
+    "module": 16.7,
+    "tests": 10.3,
+    "board": 2.0,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T074",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 6,
+    "units": 14.0,
+    "contains_r_s": 7,
+    "module": 12.0,
+    "tests": 2.0
+   },
+   {
+    "task": "T076",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 7,
+    "units": 13.0,
+    "contains_r_s": 10,
+    "module": 3.5,
+    "tests": 3.5,
+    "instructions": 1.0,
+    "board": 1.0,
+    "ham": 1.0,
+    "git": 1.0,
+    "repo-wide": 2.0
+   },
+   {
+    "task": "T077",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 6,
+    "units": 11.0,
+    "contains_r_s": 8,
+    "module": 5.5,
+    "tests": 2.5,
+    "ham": 2.0,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T078",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 5,
+    "units": 20.0,
+    "contains_r_s": 8,
+    "module": 12.5,
+    "tests": 2.5,
+    "board": 5.0
+   },
+   {
+    "task": "T081",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 9,
+    "units": 19.0,
+    "contains_r_s": 13,
+    "module": 4.5,
+    "tests": 11.5,
+    "board": 3.0
+   },
+   {
+    "task": "T082",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 20,
+    "units": 44.0,
+    "contains_r_s": 29,
+    "module": 34.8,
+    "tests": 8.2,
+    "board": 1.0
+   },
+   {
+    "task": "T083",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 16,
+    "units": 40.0,
+    "contains_r_s": 20,
+    "module": 30.8,
+    "tests": 6.2,
+    "instructions": 1.0,
+    "board": 1.0,
+    "ham": 1.0
+   },
+   {
+    "task": "T084",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 13,
+    "units": 30.0,
+    "contains_r_s": 17,
+    "module": 19.5,
+    "tests": 10.5
+   },
+   {
+    "task": "T085",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 15,
+    "units": 39.0,
+    "contains_r_s": 21,
+    "module": 24.3,
+    "tests": 12.7,
+    "board": 1.0,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T087",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 4,
+    "units": 10.0,
+    "contains_r_s": 6,
+    "module": 1.5,
+    "tests": 1.5,
+    "instructions": 1.0,
+    "board": 3.0,
+    "other-project": 2.0,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T088",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 5,
+    "units": 10.0,
+    "contains_r_s": 8,
+    "module": 1.3,
+    "tests": 2.3,
+    "board": 5.0,
+    "other-project": 0.3,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T089",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 7,
+    "units": 18.0,
+    "contains_r_s": 10,
+    "module": 14.5,
+    "tests": 3.5
+   }
+  ],
+  "ham_git_other_detail": {
+   "echo": 26,
+   "git show": 18,
+   "git log": 17,
+   "ham notes": 12,
+   "cut": 10,
+   "python-script": 9,
+   "sort": 7,
+   "env": 6,
+   "ham read": 6,
+   "for": 6,
+   "do": 6,
+   "done": 6,
+   "timeout": 4,
+   "sed": 4,
+   "git diff": 4,
+   "uniq": 4,
+   "ham recall": 3,
+   "mkdir": 2,
+   "git ls-files": 2,
+   "xargs": 2,
+   "git branch": 2,
+   "git merge-base": 2,
+   "git config": 1,
+   "python": 1,
+   "export": 1
+  },
+  "top_nonsource_paths": {
+   ".hamstercule/board/T###": 13,
+   ".hamstercule/problem.md": 12,
+   "INFO.md": 10,
+   ".hamstercule/board/T###/report.md": 7,
+   "README.md": 5,
+   ".hamstercule": 5,
+   "bin": 4,
+   "ONBOARDING.md": 4,
+   "deploy": 4,
+   "deploy/README.md": 4,
+   ".hamstercule/board/T###/files": 4,
+   "plan.md": 3,
+   "../../../../$f": 3,
+   "deploy/proxmox-cluster-setup.sh": 2,
+   "deploy/ham-executor.service": 2,
+   ".hamstercule/board": 2,
+   ".hamstercule/board/T###/files/seed_eval.py": 2,
+   "../../logs": 2,
+   "../../../../codex/.ham-node/logs": 2,
+   "../../../../codex/.ham-node/logs/*.json": 2,
+   "../../../../agy/.ham-node/logs/*.json": 2,
+   ".hamstercule/board/T###/files/proto_eval.py": 2,
+   ".hamstercule/board/T###/files/proto_seed_final.py": 2,
+   "../../../../../../../../tmp/tmp*/hub/.hamstercule/library": 1,
+   "deploy/*": 1
+  }
+ },
+ "claude_logs_seed_on": {
+  "label": "claude logs, seed in prompt",
+  "tasks": [
+   "T064",
+   "T074",
+   "T076",
+   "T077",
+   "T078",
+   "T081",
+   "T082",
+   "T083",
+   "T084",
+   "T085",
+   "T087",
+   "T088",
+   "T089",
+   "T092",
+   "T102",
+   "T114"
+  ],
+  "pre_calls": {
+   "n": 16,
+   "median": 10.5,
+   "p25": 6.0,
+   "p75": 15.0,
+   "min": 4,
+   "max": 20
+  },
+  "units": {
+   "n": 16,
+   "median": 25.0,
+   "p25": 13.75,
+   "p75": 34.25,
+   "min": 10,
+   "max": 44
+  },
+  "units_by_kind": {
+   "read": {
+    "n": 16,
+    "median": 12.0,
+    "p25": 5.0,
+    "p75": 14.75,
+    "min": 3,
+    "max": 22
+   },
+   "search": {
+    "n": 16,
+    "median": 12.0,
+    "p25": 4.75,
+    "p75": 16.5,
+    "min": 3,
+    "max": 23
+   },
+   "list": {
+    "n": 16,
+    "median": 2.0,
+    "p25": 1.5,
+    "p75": 2.0,
+    "min": 0,
+    "max": 4
+   },
+   "ham": {
+    "n": 16,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 0.25,
+    "min": 0,
+    "max": 2
+   },
+   "git": {
+    "n": 16,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 0.0,
+    "min": 0,
+    "max": 1
+   },
+   "other": {
+    "n": 16,
+    "median": 0.5,
+    "p25": 0.0,
+    "p75": 1.0,
+    "min": 0,
+    "max": 4
+   }
+  },
+  "pooled_units": {
+   "module": 255.43,
+   "tests": 98.23,
+   "docs": 4.0,
+   "instructions": 5.0,
+   "board": 23.0,
+   "ham": 5.0,
+   "git": 1.0,
+   "other-project": 3.33,
+   "repo-wide": 7.0,
+   "outside": 1.0
+  },
+  "pooled_share": {
+   "module": 0.634,
+   "tests": 0.244,
+   "docs": 0.01,
+   "instructions": 0.012,
+   "board": 0.057,
+   "ham": 0.012,
+   "git": 0.002,
+   "other-project": 0.008,
+   "repo-wide": 0.017,
+   "outside": 0.002
+  },
+  "task_median_share": {
+   "module": 0.62,
+   "tests": 0.23,
+   "docs": 0.0,
+   "instructions": 0.0,
+   "board": 0.03,
+   "ham": 0.0,
+   "git": 0.0,
+   "other-project": 0.0,
+   "repo-wide": 0.0,
+   "outside": 0.0
+  },
+  "bytes_per_task": {
+   "module": {
+    "n": 16,
+    "median": 50650.0,
+    "p25": 39183.0,
+    "p75": 86006.75,
+    "min": 22205,
+    "max": 131354
+   },
+   "tests": {
+    "n": 16,
+    "median": 19426.5,
+    "p25": 14305.25,
+    "p75": 24070.75,
+    "min": 5135,
+    "max": 73624
+   },
+   "docs": {
+    "n": 16,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 0.0,
+    "min": 0,
+    "max": 14360
+   },
+   "instructions": {
+    "n": 16,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 764.0,
+    "min": 0,
+    "max": 5698
+   },
+   "board": {
+    "n": 16,
+    "median": 303.0,
+    "p25": 0.0,
+    "p75": 9061.0,
+    "min": 0,
+    "max": 30981
+   },
+   "ham": {
+    "n": 16,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 1.5,
+    "min": 0,
+    "max": 5068
+   },
+   "git": {
+    "n": 16,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 0.0,
+    "min": 0,
+    "max": 608
+   },
+   "other-project": {
+    "n": 16,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 0.0,
+    "min": 0,
+    "max": 13337
+   },
+   "repo-wide": {
+    "n": 16,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 768.5,
+    "min": 0,
+    "max": 6060
+   },
+   "outside": {
+    "n": 16,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 0.0,
+    "min": 0,
+    "max": 34856
+   }
+  },
+  "calls_single_target": {
+   "(mixed targets)": 53,
+   "module": 84,
+   "tests": 27,
+   "repo-wide": 2,
+   "board": 3,
+   "other-project": 1,
+   "outside": 1,
+   "docs": 1
+  },
+  "module_reads": {
+   "n": 122,
+   "in_seeded_task": 122,
+   "seed_named_file": 88,
+   "seed_named_symbol_in_range": 41,
+   "in_map_task": 98,
+   "map_named_file": 97,
+   "map_named_symbol_in_range": 22,
+   "neither_named_file": 12
+  },
+  "distinct_read_bytes_per_task": {
+   "module": {
+    "n": 16,
+    "median": 33141.5,
+    "p25": 22255.5,
+    "p75": 59291.5,
+    "min": 20032,
+    "max": 101809
+   },
+   "tests": {
+    "n": 16,
+    "median": 12501.5,
+    "p25": 9274.25,
+    "p75": 15639.0,
+    "min": 2156,
+    "max": 48063
+   }
+  },
+  "module_read_shape": {
+   "n": 122,
+   "whole_file": 14,
+   "from_line_1_partial": 3,
+   "range_lines": {
+    "n": 122,
+    "median": 58.5,
+    "p25": 28.0,
+    "p75": 108.75,
+    "min": 10,
+    "max": 925
+   },
+   "distinct_files_per_task": {
+    "n": 16,
+    "median": 3.0,
+    "p25": 1.75,
+    "p75": 5.0,
+    "min": 1,
+    "max": 7
+   }
+  },
+  "tests_read_shape": {
+   "n": 50,
+   "whole_file": 6,
+   "from_line_1_partial": 12,
+   "range_lines": {
+    "n": 50,
+    "median": 66.5,
+    "p25": 31.0,
+    "p75": 119.25,
+    "min": 13,
+    "max": 680
+   },
+   "distinct_files_per_task": {
+    "n": 16,
+    "median": 1.5,
+    "p25": 1.0,
+    "p75": 2.25,
+    "min": 1,
+    "max": 4
+   }
+  },
+  "harness_answerable": {
+   "classes": [
+    "board",
+    "ham",
+    "git",
+    "docs",
+    "instructions"
+   ],
+   "units_per_task": {
+    "n": 16,
+    "median": 2.0,
+    "p25": 1.0,
+    "p75": 4.0,
+    "min": 0.0,
+    "max": 5.0
+   },
+   "bytes_per_task": {
+    "n": 16,
+    "median": 2351.0,
+    "p25": 151.5,
+    "p75": 11747.75,
+    "min": 0,
+    "max": 30981
+   },
+   "calls_wholly": 6,
+   "calls_with_units": 172
+  },
+  "module_outline_greps": 1,
+  "module_named_def_greps": 68,
+  "light_upper_bound": {
+   "units": 49.0,
+   "of_units": 403.0,
+   "calls_wholly": 8,
+   "of_calls": 172,
+   "by_class": {
+    "board": 23.0,
+    "ham": 5.0,
+    "instructions": 5.0,
+    "git": 1.0,
+    "tests:head": 10.0,
+    "tests:outline": 1.0,
+    "docs": 4.0
+   }
+  },
+  "first_edit": {
+   "tool": {
+    "Bash": 15,
+    "Edit": 1
+   },
+   "file_read_before": 16
+  },
+  "segment_units_vs_contains": {
+   "segment_units_read_search_list": 397,
+   "contains_read_plus_search": 242,
+   "ratio": 1.64
+  },
+  "module_reads_seeded_tasks": {
+   "n": 122,
+   "seed_file": 88,
+   "seed_symbol_in_range": 41
+  },
+  "per_task": [
+   {
+    "task": "T064",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 15,
+    "units": 32.0,
+    "contains_r_s": 19,
+    "module": 19.2,
+    "tests": 9.8,
+    "board": 1.0,
+    "ham": 1.0,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T074",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 6,
+    "units": 14.0,
+    "contains_r_s": 7,
+    "module": 12.0,
+    "tests": 2.0
+   },
+   {
+    "task": "T076",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 7,
+    "units": 13.0,
+    "contains_r_s": 10,
+    "module": 3.5,
+    "tests": 3.5,
+    "instructions": 1.0,
+    "board": 1.0,
+    "ham": 1.0,
+    "git": 1.0,
+    "repo-wide": 2.0
+   },
+   {
+    "task": "T077",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 6,
+    "units": 11.0,
+    "contains_r_s": 8,
+    "module": 5.5,
+    "tests": 2.5,
+    "ham": 2.0,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T078",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 5,
+    "units": 20.0,
+    "contains_r_s": 8,
+    "module": 12.5,
+    "tests": 2.5,
+    "board": 5.0
+   },
+   {
+    "task": "T081",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 9,
+    "units": 19.0,
+    "contains_r_s": 13,
+    "module": 4.5,
+    "tests": 11.5,
+    "board": 3.0
+   },
+   {
+    "task": "T082",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 20,
+    "units": 44.0,
+    "contains_r_s": 29,
+    "module": 34.8,
+    "tests": 8.2,
+    "board": 1.0
+   },
+   {
+    "task": "T083",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 16,
+    "units": 40.0,
+    "contains_r_s": 20,
+    "module": 30.8,
+    "tests": 6.2,
+    "instructions": 1.0,
+    "board": 1.0,
+    "ham": 1.0
+   },
+   {
+    "task": "T084",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 13,
+    "units": 30.0,
+    "contains_r_s": 17,
+    "module": 19.5,
+    "tests": 10.5
+   },
+   {
+    "task": "T085",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 15,
+    "units": 39.0,
+    "contains_r_s": 21,
+    "module": 24.3,
+    "tests": 12.7,
+    "board": 1.0,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T087",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 4,
+    "units": 10.0,
+    "contains_r_s": 6,
+    "module": 1.5,
+    "tests": 1.5,
+    "instructions": 1.0,
+    "board": 3.0,
+    "other-project": 2.0,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T088",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 5,
+    "units": 10.0,
+    "contains_r_s": 8,
+    "module": 1.3,
+    "tests": 2.3,
+    "board": 5.0,
+    "other-project": 0.3,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T089",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 7,
+    "units": 18.0,
+    "contains_r_s": 10,
+    "module": 14.5,
+    "tests": 3.5
+   },
+   {
+    "task": "T092",
+    "arms": {
+     "seed": true,
+     "map": true
+    },
+    "seed": true,
+    "map": true,
+    "pre_calls": 13,
+    "units": 32.0,
+    "contains_r_s": 20,
+    "module": 17.0,
+    "tests": 8.0,
+    "docs": 4.0,
+    "board": 1.0,
+    "other-project": 1.0,
+    "outside": 1.0
+   },
+   {
+    "task": "T102",
+    "arms": {
+     "seed": true,
+     "map": false
+    },
+    "seed": true,
+    "map": false,
+    "pre_calls": 12,
+    "units": 33.0,
+    "contains_r_s": 18,
+    "module": 23.5,
+    "tests": 8.5,
+    "instructions": 1.0
+   },
+   {
+    "task": "T114",
+    "arms": {
+     "seed": true,
+     "map": false
+    },
+    "seed": true,
+    "map": false,
+    "pre_calls": 20,
+    "units": 38.0,
+    "contains_r_s": 28,
+    "module": 31.0,
+    "tests": 5.0,
+    "instructions": 1.0,
+    "board": 1.0
+   }
+  ],
+  "ham_git_other_detail": {
+   "echo": 8,
+   "ham notes": 5,
+   "$ham": 2,
+   "git log": 1,
+   "sed": 1,
+   "cut": 1,
+   "tr": 1
+  },
+  "top_nonsource_paths": {
+   ".hamstercule/board/T###": 8,
+   ".hamstercule/problem.md": 5,
+   ".hamstercule": 4,
+   ".hamstercule/board/T###/report.md": 4,
+   "deploy/README.md": 3,
+   ".hamstercule/board/T###/files": 2,
+   ".hamstercule/board/T###/files/proto_eval.py": 2,
+   ".hamstercule/board/T###/files/proto_seed_final.py": 2,
+   ".hamstercule/loops/L001/feedback.md": 1,
+   ".hamstercule/measure": 1,
+   ".hamstercule/board/T###/*.md": 1,
+   ".hamstercule/board/T###/files/proto_eval2.py": 1,
+   "proto_eval.py": 1,
+   "proto_eval2.py": 1,
+   "bin": 1,
+   "../../../../../../.claude/projects/-home-thinkies-NewGit-hamstercule-agents-claude--ham-node-wt-T###-do/4720734e-7368-4f95-80ba-dc4dc1781196/tool-results/bfw23hjij.txt": 1,
+   "INFO.md": 1,
+   "deploy": 1,
+   ".hamstercule/board/T###*": 1
+  }
+ },
+ "claude_logs_seed_off": {
+  "label": "claude logs, no seed",
+  "tasks": [
+   "T002",
+   "T008",
+   "T010",
+   "T013",
+   "T017",
+   "T020",
+   "T036",
+   "T037",
+   "T038",
+   "T045",
+   "T046",
+   "T048",
+   "T057",
+   "T059",
+   "T060",
+   "T061",
+   "T063",
+   "T065",
+   "T095",
+   "T107"
+  ],
+  "pre_calls": {
+   "n": 20,
+   "median": 11.5,
+   "p25": 6.0,
+   "p75": 17.25,
+   "min": 2,
+   "max": 26
+  },
+  "units": {
+   "n": 20,
+   "median": 29.0,
+   "p25": 19.0,
+   "p75": 41.25,
+   "min": 3,
+   "max": 68
+  },
+  "units_by_kind": {
+   "read": {
+    "n": 20,
+    "median": 10.5,
+    "p25": 5.75,
+    "p75": 15.0,
+    "min": 2,
+    "max": 36
+   },
+   "search": {
+    "n": 20,
+    "median": 13.0,
+    "p25": 7.0,
+    "p75": 14.25,
+    "min": 1,
+    "max": 24
+   },
+   "list": {
+    "n": 20,
+    "median": 3.0,
+    "p25": 2.0,
+    "p75": 5.0,
+    "min": 0,
+    "max": 9
+   },
+   "ham": {
+    "n": 20,
+    "median": 0.5,
+    "p25": 0.0,
+    "p75": 1.25,
+    "min": 0,
+    "max": 3
+   },
+   "git": {
+    "n": 20,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 1.0,
+    "min": 0,
+    "max": 19
+   },
+   "other": {
+    "n": 20,
+    "median": 3.0,
+    "p25": 0.0,
+    "p75": 5.25,
+    "min": 0,
+    "max": 25
+   }
+  },
+  "pooled_units": {
+   "module": 343.83,
+   "tests": 116.0,
+   "docs": 19.83,
+   "instructions": 10.0,
+   "board": 20.0,
+   "ham": 16.0,
+   "git": 45.0,
+   "other-project": 15.33,
+   "repo-wide": 18.0,
+   "outside": 15.0
+  },
+  "pooled_share": {
+   "module": 0.555,
+   "tests": 0.187,
+   "docs": 0.032,
+   "instructions": 0.016,
+   "board": 0.032,
+   "ham": 0.026,
+   "git": 0.073,
+   "other-project": 0.025,
+   "repo-wide": 0.029,
+   "outside": 0.024
+  },
+  "task_median_share": {
+   "module": 0.55,
+   "tests": 0.19,
+   "docs": 0.0,
+   "instructions": 0.0,
+   "board": 0.0,
+   "ham": 0.01,
+   "git": 0.0,
+   "other-project": 0.0,
+   "repo-wide": 0.0,
+   "outside": 0.0
+  },
+  "bytes_per_task": {
+   "module": {
+    "n": 20,
+    "median": 40428.5,
+    "p25": 15719.75,
+    "p75": 79594.0,
+    "min": 10777,
+    "max": 201968
+   },
+   "tests": {
+    "n": 20,
+    "median": 10276.0,
+    "p25": 5697.0,
+    "p75": 22095.75,
+    "min": 0,
+    "max": 45181
+   },
+   "docs": {
+    "n": 20,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 792.5,
+    "min": 0,
+    "max": 27348
+   },
+   "instructions": {
+    "n": 20,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 447.5,
+    "min": 0,
+    "max": 4551
+   },
+   "board": {
+    "n": 20,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 698.25,
+    "min": 0,
+    "max": 45851
+   },
+   "ham": {
+    "n": 20,
+    "median": 190.0,
+    "p25": 0.0,
+    "p75": 2946.0,
+    "min": 0,
+    "max": 9004
+   },
+   "git": {
+    "n": 20,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 2762.0,
+    "min": 0,
+    "max": 27087
+   },
+   "other-project": {
+    "n": 20,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 8.5,
+    "min": 0,
+    "max": 11924
+   },
+   "repo-wide": {
+    "n": 20,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 1298.75,
+    "min": 0,
+    "max": 2776
+   },
+   "outside": {
+    "n": 20,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 0.0,
+    "min": 0,
+    "max": 18827
+   }
+  },
+  "calls_single_target": {
+   "(mixed targets)": 90,
+   "tests": 23,
+   "module": 103,
+   "outside": 6,
+   "git": 6,
+   "docs": 2,
+   "board": 4,
+   "other-project": 1,
+   "ham": 2
+  },
+  "module_reads": {
+   "n": 154,
+   "in_seeded_task": 0,
+   "seed_named_file": 0,
+   "seed_named_symbol_in_range": 0,
+   "in_map_task": 15,
+   "map_named_file": 15,
+   "map_named_symbol_in_range": 4,
+   "neither_named_file": 139
+  },
+  "distinct_read_bytes_per_task": {
+   "module": {
+    "n": 20,
+    "median": 25426.5,
+    "p25": 12093.75,
+    "p75": 51891.5,
+    "min": 1934,
+    "max": 122436
+   },
+   "tests": {
+    "n": 20,
+    "median": 8220.5,
+    "p25": 2238.5,
+    "p75": 12071.5,
+    "min": 0,
+    "max": 32159
+   }
+  },
+  "module_read_shape": {
+   "n": 151,
+   "whole_file": 18,
+   "from_line_1_partial": 9,
+   "range_lines": {
+    "n": 151,
+    "median": 54.0,
+    "p25": 30.5,
+    "p75": 113.0,
+    "min": 2,
+    "max": 1010
+   },
+   "distinct_files_per_task": {
+    "n": 20,
+    "median": 3.5,
+    "p25": 2.0,
+    "p75": 5.0,
+    "min": 1,
+    "max": 10
+   }
+  },
+  "tests_read_shape": {
+   "n": 58,
+   "whole_file": 2,
+   "from_line_1_partial": 13,
+   "range_lines": {
+    "n": 58,
+    "median": 38.0,
+    "p25": 26.0,
+    "p75": 65.25,
+    "min": 8,
+    "max": 520
+   },
+   "distinct_files_per_task": {
+    "n": 20,
+    "median": 1.0,
+    "p25": 1.0,
+    "p75": 3.0,
+    "min": 0,
+    "max": 7
+   }
+  },
+  "harness_answerable": {
+   "classes": [
+    "board",
+    "ham",
+    "git",
+    "docs",
+    "instructions"
+   ],
+   "units_per_task": {
+    "n": 20,
+    "median": 3.5,
+    "p25": 1.38,
+    "p75": 7.0,
+    "min": 0.0,
+    "max": 25.0
+   },
+   "bytes_per_task": {
+    "n": 20,
+    "median": 13681.0,
+    "p25": 2643.75,
+    "p75": 18301.5,
+    "min": 0,
+    "max": 46815
+   },
+   "calls_wholly": 18,
+   "calls_with_units": 237
+  },
+  "module_outline_greps": 2,
+  "module_named_def_greps": 79,
+  "light_upper_bound": {
+   "units": 125.8,
+   "of_units": 619.0,
+   "calls_wholly": 19,
+   "of_calls": 237,
+   "by_class": {
+    "instructions": 10.0,
+    "git": 45.0,
+    "ham": 16.0,
+    "tests:head": 13.0,
+    "docs": 19.8,
+    "board": 20.0,
+    "tests:outline": 2.0
+   }
+  },
+  "first_edit": {
+   "tool": {
+    "Bash": 14,
+    "Write": 4,
+    "Edit": 2
+   },
+   "file_read_before": 15
+  },
+  "segment_units_vs_contains": {
+   "segment_units_read_search_list": 558,
+   "contains_read_plus_search": 350,
+   "ratio": 1.59
+  },
+  "module_reads_seeded_tasks": {
+   "n": 0,
+   "seed_file": 0,
+   "seed_symbol_in_range": 0
+  },
+  "per_task": [
+   {
+    "task": "T002",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 26,
+    "units": 40.0,
+    "contains_r_s": 27,
+    "module": 14.5,
+    "tests": 11.5,
+    "instructions": 1.0,
+    "ham": 1.0,
+    "git": 9.0,
+    "other-project": 1.0,
+    "repo-wide": 1.0,
+    "outside": 1.0
+   },
+   {
+    "task": "T008",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 7,
+    "units": 22.0,
+    "contains_r_s": 9,
+    "module": 9.0,
+    "docs": 3.0,
+    "ham": 1.0,
+    "git": 9.0
+   },
+   {
+    "task": "T010",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 3,
+    "units": 12.0,
+    "contains_r_s": 5,
+    "module": 7.5,
+    "tests": 3.0,
+    "docs": 1.5
+   },
+   {
+    "task": "T013",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 16,
+    "units": 38.0,
+    "contains_r_s": 23,
+    "module": 20.1,
+    "tests": 4.3,
+    "docs": 3.0,
+    "instructions": 2.0,
+    "board": 2.0,
+    "ham": 3.0,
+    "other-project": 2.6,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T017",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 23,
+    "units": 68.0,
+    "contains_r_s": 33,
+    "module": 46.6,
+    "tests": 4.8,
+    "docs": 1.3,
+    "instructions": 1.0,
+    "ham": 2.0,
+    "git": 1.0,
+    "other-project": 9.2,
+    "repo-wide": 2.0
+   },
+   {
+    "task": "T020",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 16,
+    "units": 45.0,
+    "contains_r_s": 20,
+    "module": 24.5,
+    "tests": 19.5,
+    "instructions": 1.0
+   },
+   {
+    "task": "T036",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 13,
+    "units": 28.0,
+    "contains_r_s": 18,
+    "module": 24.0,
+    "tests": 2.0,
+    "ham": 1.0,
+    "git": 1.0
+   },
+   {
+    "task": "T037",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 24,
+    "units": 55.0,
+    "contains_r_s": 34,
+    "module": 43.5,
+    "tests": 4.5,
+    "instructions": 1.0,
+    "ham": 2.0,
+    "git": 1.0,
+    "repo-wide": 2.0,
+    "outside": 1.0
+   },
+   {
+    "task": "T038",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 10,
+    "units": 30.0,
+    "contains_r_s": 17,
+    "module": 15.0,
+    "docs": 11.0,
+    "ham": 2.0,
+    "git": 1.0,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T045",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 14,
+    "units": 33.0,
+    "contains_r_s": 22,
+    "module": 23.5,
+    "tests": 1.0,
+    "instructions": 1.0,
+    "board": 1.0,
+    "git": 1.0,
+    "other-project": 0.5,
+    "repo-wide": 5.0
+   },
+   {
+    "task": "T046",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 21,
+    "units": 54.0,
+    "contains_r_s": 30,
+    "module": 15.0,
+    "tests": 9.0,
+    "instructions": 1.0,
+    "board": 3.0,
+    "ham": 2.0,
+    "git": 19.0,
+    "other-project": 1.0,
+    "repo-wide": 4.0
+   },
+   {
+    "task": "T048",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 23,
+    "units": 51.0,
+    "contains_r_s": 32,
+    "module": 34.5,
+    "tests": 10.5,
+    "instructions": 1.0,
+    "board": 1.0,
+    "ham": 1.0,
+    "git": 3.0
+   },
+   {
+    "task": "T057",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 6,
+    "units": 14.0,
+    "contains_r_s": 8,
+    "module": 5.0,
+    "tests": 9.0
+   },
+   {
+    "task": "T059",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 8,
+    "units": 23.0,
+    "contains_r_s": 12,
+    "module": 12.5,
+    "tests": 4.5,
+    "board": 5.0,
+    "other-project": 1.0
+   },
+   {
+    "task": "T060",
+    "arms": null,
+    "seed": false,
+    "map": true,
+    "pre_calls": 6,
+    "units": 20.0,
+    "contains_r_s": 8,
+    "module": 13.0,
+    "tests": 7.0
+   },
+   {
+    "task": "T061",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 6,
+    "units": 16.0,
+    "contains_r_s": 10,
+    "module": 3.0,
+    "tests": 7.0,
+    "board": 4.0,
+    "ham": 1.0,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T063",
+    "arms": null,
+    "seed": false,
+    "map": true,
+    "pre_calls": 10,
+    "units": 22.0,
+    "contains_r_s": 11,
+    "module": 2.0,
+    "tests": 4.0,
+    "instructions": 1.0,
+    "board": 2.0,
+    "outside": 13.0
+   },
+   {
+    "task": "T065",
+    "arms": null,
+    "seed": false,
+    "map": true,
+    "pre_calls": 13,
+    "units": 30.0,
+    "contains_r_s": 20,
+    "module": 16.7,
+    "tests": 10.3,
+    "board": 2.0,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T095",
+    "arms": {
+     "seed": false,
+     "map": false
+    },
+    "seed": false,
+    "map": false,
+    "pre_calls": 6,
+    "units": 15.0,
+    "contains_r_s": 8,
+    "module": 11.0,
+    "tests": 4.0
+   },
+   {
+    "task": "T107",
+    "arms": {
+     "seed": false,
+     "map": false
+    },
+    "seed": false,
+    "map": false,
+    "pre_calls": 2,
+    "units": 3.0,
+    "contains_r_s": 3,
+    "module": 3.0
+   }
+  ],
+  "ham_git_other_detail": {
+   "git show": 18,
+   "echo": 18,
+   "git log": 16,
+   "cut": 10,
+   "python-script": 9,
+   "ham notes": 7,
+   "sort": 7,
+   "env": 6,
+   "ham read": 6,
+   "for": 6,
+   "do": 6,
+   "done": 6,
+   "timeout": 4,
+   "git diff": 4,
+   "uniq": 4,
+   "sed": 3,
+   "ham recall": 3,
+   "mkdir": 2,
+   "git ls-files": 2,
+   "xargs": 2,
+   "git branch": 2,
+   "git merge-base": 2,
+   "git config": 1,
+   "python": 1,
+   "export": 1
+  },
+  "top_nonsource_paths": {
+   "INFO.md": 10,
+   ".hamstercule/problem.md": 9,
+   ".hamstercule/board/T###": 6,
+   "README.md": 5,
+   "ONBOARDING.md": 4,
+   "deploy": 4,
+   "deploy/README.md": 4,
+   "bin": 3,
+   "plan.md": 3,
+   ".hamstercule/board/T###/report.md": 3,
+   "../../../../$f": 3,
+   "deploy/proxmox-cluster-setup.sh": 2,
+   "deploy/ham-executor.service": 2,
+   ".hamstercule/board": 2,
+   ".hamstercule": 2,
+   ".hamstercule/board/T###/files": 2,
+   ".hamstercule/board/T###/files/seed_eval.py": 2,
+   "../../logs": 2,
+   "../../../../codex/.ham-node/logs": 2,
+   "../../../../codex/.ham-node/logs/*.json": 2,
+   "../../../../agy/.ham-node/logs/*.json": 2,
+   "../../../../../../../../tmp/tmp*/hub/.hamstercule/library": 1,
+   "deploy/*": 1,
+   ".hamstercule/prompts/T###.do.md": 1,
+   ".hamstercule/board/T###/*": 1
+  }
+ },
+ "claude_logs_map_on": {
+  "label": "claude logs, map on",
+  "tasks": [
+   "T060",
+   "T063",
+   "T064",
+   "T065",
+   "T074",
+   "T076",
+   "T077",
+   "T078",
+   "T081",
+   "T082",
+   "T083",
+   "T084",
+   "T085",
+   "T087",
+   "T088",
+   "T089",
+   "T092"
+  ],
+  "pre_calls": {
+   "n": 17,
+   "median": 9.0,
+   "p25": 6.0,
+   "p75": 13.0,
+   "min": 4,
+   "max": 20
+  },
+  "units": {
+   "n": 17,
+   "median": 20.0,
+   "p25": 14.0,
+   "p75": 32.0,
+   "min": 10,
+   "max": 44
+  },
+  "units_by_kind": {
+   "read": {
+    "n": 17,
+    "median": 10.0,
+    "p25": 5.0,
+    "p75": 14.0,
+    "min": 3,
+    "max": 22
+   },
+   "search": {
+    "n": 17,
+    "median": 11.0,
+    "p25": 5.0,
+    "p75": 15.0,
+    "min": 3,
+    "max": 23
+   },
+   "list": {
+    "n": 17,
+    "median": 2.0,
+    "p25": 1.0,
+    "p75": 2.0,
+    "min": 0,
+    "max": 8
+   },
+   "ham": {
+    "n": 17,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 0.0,
+    "min": 0,
+    "max": 2
+   },
+   "git": {
+    "n": 17,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 0.0,
+    "min": 0,
+    "max": 1
+   },
+   "other": {
+    "n": 17,
+    "median": 1.0,
+    "p25": 0.0,
+    "p75": 2.0,
+    "min": 0,
+    "max": 25
+   }
+  },
+  "pooled_units": {
+   "module": 232.6,
+   "tests": 106.07,
+   "docs": 4.0,
+   "instructions": 4.0,
+   "board": 26.0,
+   "ham": 5.0,
+   "git": 1.0,
+   "other-project": 3.33,
+   "repo-wide": 8.0,
+   "outside": 14.0
+  },
+  "pooled_share": {
+   "module": 0.576,
+   "tests": 0.263,
+   "docs": 0.01,
+   "instructions": 0.01,
+   "board": 0.064,
+   "ham": 0.012,
+   "git": 0.002,
+   "other-project": 0.008,
+   "repo-wide": 0.02,
+   "outside": 0.035
+  },
+  "task_median_share": {
+   "module": 0.6,
+   "tests": 0.23,
+   "docs": 0.0,
+   "instructions": 0.0,
+   "board": 0.03,
+   "ham": 0.0,
+   "git": 0.0,
+   "other-project": 0.0,
+   "repo-wide": 0.0,
+   "outside": 0.0
+  },
+  "bytes_per_task": {
+   "module": {
+    "n": 17,
+    "median": 48744.0,
+    "p25": 29088.0,
+    "p75": 59293.0,
+    "min": 21913,
+    "max": 131354
+   },
+   "tests": {
+    "n": 17,
+    "median": 19438.0,
+    "p25": 14997.0,
+    "p75": 23805.0,
+    "min": 5135,
+    "max": 73624
+   },
+   "docs": {
+    "n": 17,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 0.0,
+    "min": 0,
+    "max": 14360
+   },
+   "instructions": {
+    "n": 17,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 0.0,
+    "min": 0,
+    "max": 5698
+   },
+   "board": {
+    "n": 17,
+    "median": 408.0,
+    "p25": 0.0,
+    "p75": 10200.0,
+    "min": 0,
+    "max": 30981
+   },
+   "ham": {
+    "n": 17,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 0.0,
+    "min": 0,
+    "max": 5068
+   },
+   "git": {
+    "n": 17,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 0.0,
+    "min": 0,
+    "max": 608
+   },
+   "other-project": {
+    "n": 17,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 0.0,
+    "min": 0,
+    "max": 13337
+   },
+   "repo-wide": {
+    "n": 17,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 680.0,
+    "min": 0,
+    "max": 6060
+   },
+   "outside": {
+    "n": 17,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 0.0,
+    "min": 0,
+    "max": 34856
+   }
+  },
+  "calls_single_target": {
+   "module": 69,
+   "(mixed targets)": 55,
+   "tests": 27,
+   "outside": 5,
+   "board": 4,
+   "repo-wide": 2,
+   "other-project": 1,
+   "docs": 1
+  },
+  "module_reads": {
+   "n": 113,
+   "in_seeded_task": 98,
+   "seed_named_file": 75,
+   "seed_named_symbol_in_range": 36,
+   "in_map_task": 113,
+   "map_named_file": 112,
+   "map_named_symbol_in_range": 26,
+   "neither_named_file": 1
+  },
+  "distinct_read_bytes_per_task": {
+   "module": {
+    "n": 17,
+    "median": 31405.0,
+    "p25": 22127.0,
+    "p75": 39528.0,
+    "min": 16814,
+    "max": 101809
+   },
+   "tests": {
+    "n": 17,
+    "median": 11269.0,
+    "p25": 9382.0,
+    "p75": 14271.0,
+    "min": 2156,
+    "max": 48063
+   }
+  },
+  "module_read_shape": {
+   "n": 113,
+   "whole_file": 15,
+   "from_line_1_partial": 4,
+   "range_lines": {
+    "n": 113,
+    "median": 61.0,
+    "p25": 26.0,
+    "p75": 125.0,
+    "min": 10,
+    "max": 925
+   },
+   "distinct_files_per_task": {
+    "n": 17,
+    "median": 2.0,
+    "p25": 1.0,
+    "p75": 5.0,
+    "min": 1,
+    "max": 7
+   }
+  },
+  "tests_read_shape": {
+   "n": 52,
+   "whole_file": 7,
+   "from_line_1_partial": 13,
+   "range_lines": {
+    "n": 52,
+    "median": 60.0,
+    "p25": 30.75,
+    "p75": 106.0,
+    "min": 13,
+    "max": 680
+   },
+   "distinct_files_per_task": {
+    "n": 17,
+    "median": 2.0,
+    "p25": 1.0,
+    "p75": 3.0,
+    "min": 1,
+    "max": 4
+   }
+  },
+  "harness_answerable": {
+   "classes": [
+    "board",
+    "ham",
+    "git",
+    "docs",
+    "instructions"
+   ],
+   "units_per_task": {
+    "n": 17,
+    "median": 2.0,
+    "p25": 1.0,
+    "p75": 4.0,
+    "min": 0.0,
+    "max": 5.0
+   },
+   "bytes_per_task": {
+    "n": 17,
+    "median": 2635.0,
+    "p25": 12.0,
+    "p75": 15617.0,
+    "min": 0,
+    "max": 30981
+   },
+   "calls_wholly": 7,
+   "calls_with_units": 164
+  },
+  "module_outline_greps": 0,
+  "module_named_def_greps": 59,
+  "light_upper_bound": {
+   "units": 55.0,
+   "of_units": 404.0,
+   "calls_wholly": 9,
+   "of_calls": 164,
+   "by_class": {
+    "tests:head": 12.0,
+    "tests:outline": 3.0,
+    "board": 26.0,
+    "instructions": 4.0,
+    "ham": 5.0,
+    "git": 1.0,
+    "docs": 4.0
+   }
+  },
+  "first_edit": {
+   "tool": {
+    "Bash": 17
+   },
+   "file_read_before": 17
+  },
+  "segment_units_vs_contains": {
+   "segment_units_read_search_list": 398,
+   "contains_read_plus_search": 235,
+   "ratio": 1.69
+  },
+  "module_reads_seeded_tasks": {
+   "n": 98,
+   "seed_file": 75,
+   "seed_symbol_in_range": 36
+  },
+  "per_task": [
+   {
+    "task": "T060",
+    "arms": null,
+    "seed": false,
+    "map": true,
+    "pre_calls": 6,
+    "units": 20.0,
+    "contains_r_s": 8,
+    "module": 13.0,
+    "tests": 7.0
+   },
+   {
+    "task": "T063",
+    "arms": null,
+    "seed": false,
+    "map": true,
+    "pre_calls": 10,
+    "units": 22.0,
+    "contains_r_s": 11,
+    "module": 2.0,
+    "tests": 4.0,
+    "instructions": 1.0,
+    "board": 2.0,
+    "outside": 13.0
+   },
+   {
+    "task": "T064",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 15,
+    "units": 32.0,
+    "contains_r_s": 19,
+    "module": 19.2,
+    "tests": 9.8,
+    "board": 1.0,
+    "ham": 1.0,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T065",
+    "arms": null,
+    "seed": false,
+    "map": true,
+    "pre_calls": 13,
+    "units": 30.0,
+    "contains_r_s": 20,
+    "module": 16.7,
+    "tests": 10.3,
+    "board": 2.0,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T074",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 6,
+    "units": 14.0,
+    "contains_r_s": 7,
+    "module": 12.0,
+    "tests": 2.0
+   },
+   {
+    "task": "T076",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 7,
+    "units": 13.0,
+    "contains_r_s": 10,
+    "module": 3.5,
+    "tests": 3.5,
+    "instructions": 1.0,
+    "board": 1.0,
+    "ham": 1.0,
+    "git": 1.0,
+    "repo-wide": 2.0
+   },
+   {
+    "task": "T077",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 6,
+    "units": 11.0,
+    "contains_r_s": 8,
+    "module": 5.5,
+    "tests": 2.5,
+    "ham": 2.0,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T078",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 5,
+    "units": 20.0,
+    "contains_r_s": 8,
+    "module": 12.5,
+    "tests": 2.5,
+    "board": 5.0
+   },
+   {
+    "task": "T081",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 9,
+    "units": 19.0,
+    "contains_r_s": 13,
+    "module": 4.5,
+    "tests": 11.5,
+    "board": 3.0
+   },
+   {
+    "task": "T082",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 20,
+    "units": 44.0,
+    "contains_r_s": 29,
+    "module": 34.8,
+    "tests": 8.2,
+    "board": 1.0
+   },
+   {
+    "task": "T083",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 16,
+    "units": 40.0,
+    "contains_r_s": 20,
+    "module": 30.8,
+    "tests": 6.2,
+    "instructions": 1.0,
+    "board": 1.0,
+    "ham": 1.0
+   },
+   {
+    "task": "T084",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 13,
+    "units": 30.0,
+    "contains_r_s": 17,
+    "module": 19.5,
+    "tests": 10.5
+   },
+   {
+    "task": "T085",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 15,
+    "units": 39.0,
+    "contains_r_s": 21,
+    "module": 24.3,
+    "tests": 12.7,
+    "board": 1.0,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T087",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 4,
+    "units": 10.0,
+    "contains_r_s": 6,
+    "module": 1.5,
+    "tests": 1.5,
+    "instructions": 1.0,
+    "board": 3.0,
+    "other-project": 2.0,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T088",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 5,
+    "units": 10.0,
+    "contains_r_s": 8,
+    "module": 1.3,
+    "tests": 2.3,
+    "board": 5.0,
+    "other-project": 0.3,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T089",
+    "arms": null,
+    "seed": true,
+    "map": true,
+    "pre_calls": 7,
+    "units": 18.0,
+    "contains_r_s": 10,
+    "module": 14.5,
+    "tests": 3.5
+   },
+   {
+    "task": "T092",
+    "arms": {
+     "seed": true,
+     "map": true
+    },
+    "seed": true,
+    "map": true,
+    "pre_calls": 13,
+    "units": 32.0,
+    "contains_r_s": 20,
+    "module": 17.0,
+    "tests": 8.0,
+    "docs": 4.0,
+    "board": 1.0,
+    "other-project": 1.0,
+    "outside": 1.0
+   }
+  ],
+  "ham_git_other_detail": {
+   "echo": 13,
+   "cut": 8,
+   "python-script": 5,
+   "ham notes": 5,
+   "for": 3,
+   "do": 3,
+   "done": 3,
+   "sort": 3,
+   "uniq": 2,
+   "sed": 2,
+   "*.json": 1,
+   "git log": 1,
+   "$ham": 1
+  },
+  "top_nonsource_paths": {
+   ".hamstercule/board/T###": 11,
+   ".hamstercule/board/T###/report.md": 5,
+   ".hamstercule/problem.md": 4,
+   ".hamstercule": 4,
+   "../../../../$f": 3,
+   "deploy/README.md": 3,
+   "../../logs": 2,
+   "../../../../codex/.ham-node/logs": 2,
+   "../../../../codex/.ham-node/logs/*.json": 2,
+   "../../../../agy/.ham-node/logs/*.json": 2,
+   ".hamstercule/board/T###/files": 2,
+   ".hamstercule/board/T###/files/proto_eval.py": 2,
+   ".hamstercule/board/T###/files/proto_seed_final.py": 2,
+   "../../..": 1,
+   "../../../..": 1,
+   "../../../../agy/.ham-node/logs": 1,
+   ".hamstercule/events.jsonl": 1,
+   ".hamstercule/loops/L001/feedback.md": 1,
+   ".hamstercule/measure": 1,
+   ".hamstercule/board/T###/*.md": 1,
+   ".hamstercule/board/T###/files/proto_eval2.py": 1,
+   "proto_eval.py": 1,
+   "proto_eval2.py": 1,
+   "bin": 1,
+   "../../../../../../.claude/projects/-home-thinkies-NewGit-hamstercule-agents-claude--ham-node-wt-T###-do/4720734e-7368-4f95-80ba-dc4dc1781196/tool-results/bfw23hjij.txt": 1
+  }
+ },
+ "claude_logs_map_off": {
+  "label": "claude logs, map off",
+  "tasks": [
+   "T002",
+   "T008",
+   "T010",
+   "T013",
+   "T017",
+   "T020",
+   "T036",
+   "T037",
+   "T038",
+   "T045",
+   "T046",
+   "T048",
+   "T057",
+   "T059",
+   "T061",
+   "T095",
+   "T102",
+   "T107",
+   "T114"
+  ],
+  "pre_calls": {
+   "n": 19,
+   "median": 13.0,
+   "p25": 6.5,
+   "p75": 20.5,
+   "min": 2,
+   "max": 26
+  },
+  "units": {
+   "n": 19,
+   "median": 33.0,
+   "p25": 19.0,
+   "p75": 42.5,
+   "min": 3,
+   "max": 68
+  },
+  "units_by_kind": {
+   "read": {
+    "n": 19,
+    "median": 12.0,
+    "p25": 6.0,
+    "p75": 18.0,
+    "min": 2,
+    "max": 36
+   },
+   "search": {
+    "n": 19,
+    "median": 13.0,
+    "p25": 7.0,
+    "p75": 16.5,
+    "min": 1,
+    "max": 24
+   },
+   "list": {
+    "n": 19,
+    "median": 3.0,
+    "p25": 2.0,
+    "p75": 4.5,
+    "min": 0,
+    "max": 9
+   },
+   "ham": {
+    "n": 19,
+    "median": 1.0,
+    "p25": 0.0,
+    "p75": 1.5,
+    "min": 0,
+    "max": 3
+   },
+   "git": {
+    "n": 19,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 1.0,
+    "min": 0,
+    "max": 19
+   },
+   "other": {
+    "n": 19,
+    "median": 2.0,
+    "p25": 0.0,
+    "p75": 4.0,
+    "min": 0,
+    "max": 18
+   }
+  },
+  "pooled_units": {
+   "module": 366.67,
+   "tests": 108.17,
+   "docs": 19.83,
+   "instructions": 11.0,
+   "board": 17.0,
+   "ham": 16.0,
+   "git": 45.0,
+   "other-project": 15.33,
+   "repo-wide": 17.0,
+   "outside": 2.0
+  },
+  "pooled_share": {
+   "module": 0.593,
+   "tests": 0.175,
+   "docs": 0.032,
+   "instructions": 0.018,
+   "board": 0.028,
+   "ham": 0.026,
+   "git": 0.073,
+   "other-project": 0.025,
+   "repo-wide": 0.028,
+   "outside": 0.003
+  },
+  "task_median_share": {
+   "module": 0.62,
+   "tests": 0.17,
+   "docs": 0.0,
+   "instructions": 0.01,
+   "board": 0.0,
+   "ham": 0.02,
+   "git": 0.0,
+   "other-project": 0.0,
+   "repo-wide": 0.0,
+   "outside": 0.0
+  },
+  "bytes_per_task": {
+   "module": {
+    "n": 19,
+    "median": 61542.0,
+    "p25": 15416.5,
+    "p75": 81327.5,
+    "min": 10777,
+    "max": 201968
+   },
+   "tests": {
+    "n": 19,
+    "median": 9316.0,
+    "p25": 4612.0,
+    "p75": 23388.5,
+    "min": 0,
+    "max": 35895
+   },
+   "docs": {
+    "n": 19,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 1585.0,
+    "min": 0,
+    "max": 27348
+   },
+   "instructions": {
+    "n": 19,
+    "median": 374.0,
+    "p25": 0.0,
+    "p75": 749.0,
+    "min": 0,
+    "max": 5078
+   },
+   "board": {
+    "n": 19,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 371.5,
+    "min": 0,
+    "max": 45851
+   },
+   "ham": {
+    "n": 19,
+    "median": 380.0,
+    "p25": 0.0,
+    "p75": 2960.0,
+    "min": 0,
+    "max": 9004
+   },
+   "git": {
+    "n": 19,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 2882.0,
+    "min": 0,
+    "max": 27087
+   },
+   "other-project": {
+    "n": 19,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 17.0,
+    "min": 0,
+    "max": 11924
+   },
+   "repo-wide": {
+    "n": 19,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 1414.5,
+    "min": 0,
+    "max": 2776
+   },
+   "outside": {
+    "n": 19,
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 0.0,
+    "min": 0,
+    "max": 18827
+   }
+  },
+  "calls_single_target": {
+   "(mixed targets)": 88,
+   "tests": 23,
+   "module": 118,
+   "outside": 2,
+   "git": 6,
+   "docs": 2,
+   "board": 3,
+   "other-project": 1,
+   "ham": 2
+  },
+  "module_reads": {
+   "n": 163,
+   "in_seeded_task": 24,
+   "seed_named_file": 13,
+   "seed_named_symbol_in_range": 5,
+   "in_map_task": 0,
+   "map_named_file": 0,
+   "map_named_symbol_in_range": 0,
+   "neither_named_file": 150
+  },
+  "distinct_read_bytes_per_task": {
+   "module": {
+    "n": 19,
+    "median": 31077.0,
+    "p25": 11671.5,
+    "p75": 60215.0,
+    "min": 1934,
+    "max": 122436
+   },
+   "tests": {
+    "n": 19,
+    "median": 7713.0,
+    "p25": 2040.0,
+    "p75": 12515.0,
+    "min": 0,
+    "max": 25306
+   }
+  },
+  "module_read_shape": {
+   "n": 160,
+   "whole_file": 17,
+   "from_line_1_partial": 8,
+   "range_lines": {
+    "n": 160,
+    "median": 53.5,
+    "p25": 31.0,
+    "p75": 102.25,
+    "min": 2,
+    "max": 1010
+   },
+   "distinct_files_per_task": {
+    "n": 19,
+    "median": 4.0,
+    "p25": 3.0,
+    "p75": 5.0,
+    "min": 1,
+    "max": 10
+   }
+  },
+  "tests_read_shape": {
+   "n": 56,
+   "whole_file": 1,
+   "from_line_1_partial": 12,
+   "range_lines": {
+    "n": 56,
+    "median": 40.0,
+    "p25": 25.75,
+    "p75": 80.0,
+    "min": 8,
+    "max": 171
+   },
+   "distinct_files_per_task": {
+    "n": 19,
+    "median": 1.0,
+    "p25": 1.0,
+    "p75": 2.5,
+    "min": 0,
+    "max": 7
+   }
+  },
+  "harness_answerable": {
+   "classes": [
+    "board",
+    "ham",
+    "git",
+    "docs",
+    "instructions"
+   ],
+   "units_per_task": {
+    "n": 19,
+    "median": 4.0,
+    "p25": 1.25,
+    "p75": 8.0,
+    "min": 0.0,
+    "max": 25.0
+   },
+   "bytes_per_task": {
+    "n": 19,
+    "median": 6243.0,
+    "p25": 2574.5,
+    "p75": 18535.0,
+    "min": 0,
+    "max": 46815
+   },
+   "calls_wholly": 17,
+   "calls_with_units": 245
+  },
+  "module_outline_greps": 3,
+  "module_named_def_greps": 88,
+  "light_upper_bound": {
+   "units": 119.8,
+   "of_units": 618.0,
+   "calls_wholly": 18,
+   "of_calls": 245,
+   "by_class": {
+    "instructions": 11.0,
+    "git": 45.0,
+    "ham": 16.0,
+    "tests:head": 11.0,
+    "docs": 19.8,
+    "board": 17.0
+   }
+  },
+  "first_edit": {
+   "tool": {
+    "Bash": 12,
+    "Write": 4,
+    "Edit": 3
+   },
+   "file_read_before": 14
+  },
+  "segment_units_vs_contains": {
+   "segment_units_read_search_list": 557,
+   "contains_read_plus_search": 357,
+   "ratio": 1.56
+  },
+  "module_reads_seeded_tasks": {
+   "n": 24,
+   "seed_file": 13,
+   "seed_symbol_in_range": 5
+  },
+  "per_task": [
+   {
+    "task": "T002",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 26,
+    "units": 40.0,
+    "contains_r_s": 27,
+    "module": 14.5,
+    "tests": 11.5,
+    "instructions": 1.0,
+    "ham": 1.0,
+    "git": 9.0,
+    "other-project": 1.0,
+    "repo-wide": 1.0,
+    "outside": 1.0
+   },
+   {
+    "task": "T008",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 7,
+    "units": 22.0,
+    "contains_r_s": 9,
+    "module": 9.0,
+    "docs": 3.0,
+    "ham": 1.0,
+    "git": 9.0
+   },
+   {
+    "task": "T010",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 3,
+    "units": 12.0,
+    "contains_r_s": 5,
+    "module": 7.5,
+    "tests": 3.0,
+    "docs": 1.5
+   },
+   {
+    "task": "T013",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 16,
+    "units": 38.0,
+    "contains_r_s": 23,
+    "module": 20.1,
+    "tests": 4.3,
+    "docs": 3.0,
+    "instructions": 2.0,
+    "board": 2.0,
+    "ham": 3.0,
+    "other-project": 2.6,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T017",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 23,
+    "units": 68.0,
+    "contains_r_s": 33,
+    "module": 46.6,
+    "tests": 4.8,
+    "docs": 1.3,
+    "instructions": 1.0,
+    "ham": 2.0,
+    "git": 1.0,
+    "other-project": 9.2,
+    "repo-wide": 2.0
+   },
+   {
+    "task": "T020",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 16,
+    "units": 45.0,
+    "contains_r_s": 20,
+    "module": 24.5,
+    "tests": 19.5,
+    "instructions": 1.0
+   },
+   {
+    "task": "T036",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 13,
+    "units": 28.0,
+    "contains_r_s": 18,
+    "module": 24.0,
+    "tests": 2.0,
+    "ham": 1.0,
+    "git": 1.0
+   },
+   {
+    "task": "T037",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 24,
+    "units": 55.0,
+    "contains_r_s": 34,
+    "module": 43.5,
+    "tests": 4.5,
+    "instructions": 1.0,
+    "ham": 2.0,
+    "git": 1.0,
+    "repo-wide": 2.0,
+    "outside": 1.0
+   },
+   {
+    "task": "T038",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 10,
+    "units": 30.0,
+    "contains_r_s": 17,
+    "module": 15.0,
+    "docs": 11.0,
+    "ham": 2.0,
+    "git": 1.0,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T045",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 14,
+    "units": 33.0,
+    "contains_r_s": 22,
+    "module": 23.5,
+    "tests": 1.0,
+    "instructions": 1.0,
+    "board": 1.0,
+    "git": 1.0,
+    "other-project": 0.5,
+    "repo-wide": 5.0
+   },
+   {
+    "task": "T046",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 21,
+    "units": 54.0,
+    "contains_r_s": 30,
+    "module": 15.0,
+    "tests": 9.0,
+    "instructions": 1.0,
+    "board": 3.0,
+    "ham": 2.0,
+    "git": 19.0,
+    "other-project": 1.0,
+    "repo-wide": 4.0
+   },
+   {
+    "task": "T048",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 23,
+    "units": 51.0,
+    "contains_r_s": 32,
+    "module": 34.5,
+    "tests": 10.5,
+    "instructions": 1.0,
+    "board": 1.0,
+    "ham": 1.0,
+    "git": 3.0
+   },
+   {
+    "task": "T057",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 6,
+    "units": 14.0,
+    "contains_r_s": 8,
+    "module": 5.0,
+    "tests": 9.0
+   },
+   {
+    "task": "T059",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 8,
+    "units": 23.0,
+    "contains_r_s": 12,
+    "module": 12.5,
+    "tests": 4.5,
+    "board": 5.0,
+    "other-project": 1.0
+   },
+   {
+    "task": "T061",
+    "arms": null,
+    "seed": false,
+    "map": false,
+    "pre_calls": 6,
+    "units": 16.0,
+    "contains_r_s": 10,
+    "module": 3.0,
+    "tests": 7.0,
+    "board": 4.0,
+    "ham": 1.0,
+    "repo-wide": 1.0
+   },
+   {
+    "task": "T095",
+    "arms": {
+     "seed": false,
+     "map": false
+    },
+    "seed": false,
+    "map": false,
+    "pre_calls": 6,
+    "units": 15.0,
+    "contains_r_s": 8,
+    "module": 11.0,
+    "tests": 4.0
+   },
+   {
+    "task": "T102",
+    "arms": {
+     "seed": true,
+     "map": false
+    },
+    "seed": true,
+    "map": false,
+    "pre_calls": 12,
+    "units": 33.0,
+    "contains_r_s": 18,
+    "module": 23.5,
+    "tests": 8.5,
+    "instructions": 1.0
+   },
+   {
+    "task": "T107",
+    "arms": {
+     "seed": false,
+     "map": false
+    },
+    "seed": false,
+    "map": false,
+    "pre_calls": 2,
+    "units": 3.0,
+    "contains_r_s": 3,
+    "module": 3.0
+   },
+   {
+    "task": "T114",
+    "arms": {
+     "seed": true,
+     "map": false
+    },
+    "seed": true,
+    "map": false,
+    "pre_calls": 20,
+    "units": 38.0,
+    "contains_r_s": 28,
+    "module": 31.0,
+    "tests": 5.0,
+    "instructions": 1.0,
+    "board": 1.0
+   }
+  ],
+  "ham_git_other_detail": {
+   "git show": 18,
+   "git log": 16,
+   "echo": 13,
+   "ham notes": 7,
+   "env": 6,
+   "ham read": 6,
+   "timeout": 4,
+   "sort": 4,
+   "python-script": 4,
+   "git diff": 4,
+   "cut": 3,
+   "ham recall": 3,
+   "for": 3,
+   "do": 3,
+   "done": 3,
+   "sed": 2,
+   "mkdir": 2,
+   "git ls-files": 2,
+   "xargs": 2,
+   "git branch": 2,
+   "git merge-base": 2,
+   "uniq": 2,
+   "git config": 1,
+   "python": 1,
+   "export": 1
+  },
+  "top_nonsource_paths": {
+   ".hamstercule/problem.md": 10,
+   "INFO.md": 10,
+   "README.md": 5,
+   "ONBOARDING.md": 4,
+   "deploy": 4,
+   "deploy/README.md": 4,
+   "bin": 3,
+   "plan.md": 3,
+   ".hamstercule/board/T###": 3,
+   "deploy/proxmox-cluster-setup.sh": 2,
+   "deploy/ham-executor.service": 2,
+   ".hamstercule/board": 2,
+   ".hamstercule/board/T###/report.md": 2,
+   ".hamstercule": 2,
+   ".hamstercule/board/T###/files": 2,
+   ".hamstercule/board/T###/files/seed_eval.py": 2,
+   "../../../../../../../../tmp/tmp*/hub/.hamstercule/library": 1,
+   "deploy/*": 1,
+   ".hamstercule/prompts/T###.do.md": 1,
+   ".hamstercule/board/T###/*": 1,
+   "deploy/ham-hub@.service": 1,
+   "deploy/ham-node@.service": 1,
+   "deploy/ham-up@.service": 1,
+   "deploy/ham-agent@.service": 1,
+   "deploy/ham-index.service": 1
+  }
+ },
+ "units_vs_contains": [
+  {
+   "task": "T002",
+   "segment_units_read_search_list": 30,
+   "contains_read_plus_search": 27,
+   "pre_calls": 26
+  },
+  {
+   "task": "T008",
+   "segment_units_read_search_list": 12,
+   "contains_read_plus_search": 9,
+   "pre_calls": 7
+  },
+  {
+   "task": "T010",
+   "segment_units_read_search_list": 12,
+   "contains_read_plus_search": 5,
+   "pre_calls": 3
+  },
+  {
+   "task": "T013",
+   "segment_units_read_search_list": 35,
+   "contains_read_plus_search": 23,
+   "pre_calls": 16
+  },
+  {
+   "task": "T017",
+   "segment_units_read_search_list": 65,
+   "contains_read_plus_search": 33,
+   "pre_calls": 23
+  },
+  {
+   "task": "T020",
+   "segment_units_read_search_list": 45,
+   "contains_read_plus_search": 20,
+   "pre_calls": 16
+  },
+  {
+   "task": "T036",
+   "segment_units_read_search_list": 26,
+   "contains_read_plus_search": 18,
+   "pre_calls": 13
+  },
+  {
+   "task": "T037",
+   "segment_units_read_search_list": 52,
+   "contains_read_plus_search": 34,
+   "pre_calls": 24
+  },
+  {
+   "task": "T038",
+   "segment_units_read_search_list": 27,
+   "contains_read_plus_search": 17,
+   "pre_calls": 10
+  },
+  {
+   "task": "T045",
+   "segment_units_read_search_list": 32,
+   "contains_read_plus_search": 22,
+   "pre_calls": 14
+  },
+  {
+   "task": "T046",
+   "segment_units_read_search_list": 33,
+   "contains_read_plus_search": 30,
+   "pre_calls": 21
+  },
+  {
+   "task": "T048",
+   "segment_units_read_search_list": 47,
+   "contains_read_plus_search": 32,
+   "pre_calls": 23
+  },
+  {
+   "task": "T057",
+   "segment_units_read_search_list": 14,
+   "contains_read_plus_search": 8,
+   "pre_calls": 6
+  },
+  {
+   "task": "T059",
+   "segment_units_read_search_list": 23,
+   "contains_read_plus_search": 12,
+   "pre_calls": 8
+  },
+  {
+   "task": "T060",
+   "segment_units_read_search_list": 20,
+   "contains_read_plus_search": 8,
+   "pre_calls": 6
+  },
+  {
+   "task": "T061",
+   "segment_units_read_search_list": 15,
+   "contains_read_plus_search": 10,
+   "pre_calls": 6
+  },
+  {
+   "task": "T063",
+   "segment_units_read_search_list": 22,
+   "contains_read_plus_search": 11,
+   "pre_calls": 10
+  },
+  {
+   "task": "T064",
+   "segment_units_read_search_list": 31,
+   "contains_read_plus_search": 19,
+   "pre_calls": 15
+  },
+  {
+   "task": "T065",
+   "segment_units_read_search_list": 30,
+   "contains_read_plus_search": 20,
+   "pre_calls": 13
+  },
+  {
+   "task": "T074",
+   "segment_units_read_search_list": 14,
+   "contains_read_plus_search": 7,
+   "pre_calls": 6
+  },
+  {
+   "task": "T076",
+   "segment_units_read_search_list": 11,
+   "contains_read_plus_search": 10,
+   "pre_calls": 7
+  },
+  {
+   "task": "T077",
+   "segment_units_read_search_list": 9,
+   "contains_read_plus_search": 8,
+   "pre_calls": 6
+  },
+  {
+   "task": "T078",
+   "segment_units_read_search_list": 20,
+   "contains_read_plus_search": 8,
+   "pre_calls": 5
+  },
+  {
+   "task": "T081",
+   "segment_units_read_search_list": 19,
+   "contains_read_plus_search": 13,
+   "pre_calls": 9
+  },
+  {
+   "task": "T082",
+   "segment_units_read_search_list": 44,
+   "contains_read_plus_search": 29,
+   "pre_calls": 20
+  },
+  {
+   "task": "T083",
+   "segment_units_read_search_list": 39,
+   "contains_read_plus_search": 20,
+   "pre_calls": 16
+  },
+  {
+   "task": "T084",
+   "segment_units_read_search_list": 30,
+   "contains_read_plus_search": 17,
+   "pre_calls": 13
+  },
+  {
+   "task": "T085",
+   "segment_units_read_search_list": 39,
+   "contains_read_plus_search": 21,
+   "pre_calls": 15
+  },
+  {
+   "task": "T087",
+   "segment_units_read_search_list": 10,
+   "contains_read_plus_search": 6,
+   "pre_calls": 4
+  },
+  {
+   "task": "T088",
+   "segment_units_read_search_list": 10,
+   "contains_read_plus_search": 8,
+   "pre_calls": 5
+  },
+  {
+   "task": "T089",
+   "segment_units_read_search_list": 18,
+   "contains_read_plus_search": 10,
+   "pre_calls": 7
+  },
+  {
+   "task": "T092",
+   "segment_units_read_search_list": 32,
+   "contains_read_plus_search": 20,
+   "pre_calls": 13
+  },
+  {
+   "task": "T095",
+   "segment_units_read_search_list": 15,
+   "contains_read_plus_search": 8,
+   "pre_calls": 6
+  },
+  {
+   "task": "T102",
+   "segment_units_read_search_list": 33,
+   "contains_read_plus_search": 18,
+   "pre_calls": 12
+  },
+  {
+   "task": "T107",
+   "segment_units_read_search_list": 3,
+   "contains_read_plus_search": 3,
+   "pre_calls": 2
+  },
+  {
+   "task": "T114",
+   "segment_units_read_search_list": 38,
+   "contains_read_plus_search": 28,
+   "pre_calls": 20
+  }
+ ],
+ "measures_before_edit": {
+  "claude": {
+   "rows": [
+    {
+     "task": "T084.do",
+     "node": "claude-laptop-3d",
+     "arms": null,
+     "calls": 13,
+     "read": 7,
+     "search": 10,
+     "run": 0
+    },
+    {
+     "task": "T092.do",
+     "node": "claude-laptop-3d",
+     "arms": {
+      "seed": true,
+      "map": true
+     },
+     "calls": 13,
+     "read": 10,
+     "search": 10,
+     "run": 0
+    },
+    {
+     "task": "T095.do",
+     "node": "claude-laptop-3d",
+     "arms": {
+      "seed": false,
+      "map": false
+     },
+     "calls": 6,
+     "read": 4,
+     "search": 4,
+     "run": 0
+    },
+    {
+     "task": "T097.do",
+     "node": "claude-laptop-3d",
+     "arms": null,
+     "calls": 25,
+     "read": 16,
+     "search": 13,
+     "run": 4
+    },
+    {
+     "task": "T106.do",
+     "node": "CrippledJevil-fe",
+     "arms": {
+      "seed": true,
+      "map": false
+     },
+     "calls": 7,
+     "read": 5,
+     "search": 4,
+     "run": 0
+    },
+    {
+     "task": "T107.do",
+     "node": "claude-laptop-3d",
+     "arms": {
+      "seed": false,
+      "map": false
+     },
+     "calls": 2,
+     "read": 2,
+     "search": 1,
+     "run": 0
+    },
+    {
+     "task": "T111.do",
+     "node": "CrippledJevil-fe",
+     "arms": {
+      "seed": false,
+      "map": false
+     },
+     "calls": 17,
+     "read": 11,
+     "search": 12,
+     "run": 0
+    },
+    {
+     "task": "T113.do",
+     "node": "CrippledJevil-fe",
+     "arms": {
+      "seed": false,
+      "map": true
+     },
+     "calls": 14,
+     "read": 10,
+     "search": 9,
+     "run": 0
+    },
+    {
+     "task": "T114.do",
+     "node": "claude-laptop-3d",
+     "arms": {
+      "seed": true,
+      "map": false
+     },
+     "calls": 20,
+     "read": 13,
+     "search": 15,
+     "run": 0
+    },
+    {
+     "task": "T116.do",
+     "node": "CrippledJevil-fe",
+     "arms": {
+      "seed": true,
+      "map": true
+     },
+     "calls": 15,
+     "read": 13,
+     "search": 12,
+     "run": 0
+    },
+    {
+     "task": "T117.do",
+     "node": "CrippledJevil-fe",
+     "arms": null,
+     "calls": 33,
+     "read": 27,
+     "search": 18,
+     "run": 4
+    },
+    {
+     "task": "T119.do",
+     "node": "CrippledJevil-fe",
+     "arms": {
+      "seed": false,
+      "map": false
+     },
+     "calls": 18,
+     "read": 13,
+     "search": 5,
+     "run": 1
+    }
+   ],
+   "calls": {
+    "n": 12,
+    "median": 14.5,
+    "p25": 11.5,
+    "p75": 18.5,
+    "min": 2,
+    "max": 33
+   },
+   "read": {
+    "n": 12,
+    "median": 10.5,
+    "p25": 6.5,
+    "p75": 13.0,
+    "min": 2,
+    "max": 27
+   },
+   "search": {
+    "n": 12,
+    "median": 10.0,
+    "p25": 4.75,
+    "p75": 12.25,
+    "min": 1,
+    "max": 18
+   },
+   "read_plus_search": {
+    "n": 12,
+    "median": 19.5,
+    "p25": 15.0,
+    "p75": 25.75,
+    "min": 3,
+    "max": 45
+   },
+   "window_read_plus_search": {
+    "n": 9,
+    "median": 19.0,
+    "p25": 9.0,
+    "p75": 23.0,
+    "min": 3,
+    "max": 28
+   },
+   "window_calls": {
+    "n": 9,
+    "median": 14.0,
+    "p25": 7.0,
+    "p75": 17.0,
+    "min": 2,
+    "max": 20
+   }
+  },
+  "agy": {
+   "rows": [
+    {
+     "task": "T093.do",
+     "node": "agy-laptop-d7271",
+     "arms": {
+      "seed": false,
+      "map": true
+     },
+     "calls": 9,
+     "read": 6,
+     "search": 3,
+     "run": 0
+    },
+    {
+     "task": "T101.do",
+     "node": "agy-laptop-d7271",
+     "arms": {
+      "seed": false,
+      "map": true
+     },
+     "calls": 42,
+     "read": 23,
+     "search": 10,
+     "run": 0
+    },
+    {
+     "task": "T102.do",
+     "node": "CrippledJevil-59",
+     "arms": {
+      "seed": true,
+      "map": false
+     },
+     "calls": 32,
+     "read": 21,
+     "search": 11,
+     "run": 0
+    },
+    {
+     "task": "T103.do",
+     "node": "CrippledJevil-59",
+     "arms": {
+      "seed": false,
+      "map": false
+     },
+     "calls": 22,
+     "read": 14,
+     "search": 8,
+     "run": 0
+    },
+    {
+     "task": "T105.do",
+     "node": "agy-laptop-d7271",
+     "arms": {
+      "seed": false,
+      "map": true
+     },
+     "calls": 5,
+     "read": 5,
+     "search": 0,
+     "run": 0
+    },
+    {
+     "task": "T108.do",
+     "node": "agy-laptop-d7271",
+     "arms": {
+      "seed": true,
+      "map": true
+     },
+     "calls": 15,
+     "read": 11,
+     "search": 4,
+     "run": 0
+    },
+    {
+     "task": "T109.do",
+     "node": "CrippledJevil-59",
+     "arms": {
+      "seed": false,
+      "map": true
+     },
+     "calls": 18,
+     "read": 13,
+     "search": 2,
+     "run": 0
+    },
+    {
+     "task": "T110.do",
+     "node": "CrippledJevil-59",
+     "arms": {
+      "seed": true,
+      "map": false
+     },
+     "calls": 12,
+     "read": 8,
+     "search": 3,
+     "run": 0
+    },
+    {
+     "task": "T115.do",
+     "node": "agy-laptop-d7271",
+     "arms": {
+      "seed": false,
+      "map": false
+     },
+     "calls": 32,
+     "read": 15,
+     "search": 17,
+     "run": 0
+    },
+    {
+     "task": "T119.do",
+     "node": "CrippledJevil-59",
+     "arms": {
+      "seed": false,
+      "map": false
+     },
+     "calls": 42,
+     "read": 31,
+     "search": 6,
+     "run": 2
+    }
+   ],
+   "calls": {
+    "n": 10,
+    "median": 20.0,
+    "p25": 12.75,
+    "p75": 32.0,
+    "min": 5,
+    "max": 42
+   },
+   "read": {
+    "n": 10,
+    "median": 13.5,
+    "p25": 8.75,
+    "p75": 19.5,
+    "min": 5,
+    "max": 31
+   },
+   "search": {
+    "n": 10,
+    "median": 5.0,
+    "p25": 3.0,
+    "p75": 9.5,
+    "min": 0,
+    "max": 17
+   },
+   "read_plus_search": {
+    "n": 10,
+    "median": 18.5,
+    "p25": 12.0,
+    "p75": 32.0,
+    "min": 5,
+    "max": 37
+   },
+   "window_read_plus_search": {
+    "n": 10,
+    "median": 18.5,
+    "p25": 12.0,
+    "p75": 32.0,
+    "min": 5,
+    "max": 37
+   },
+   "window_calls": {
+    "n": 10,
+    "median": 20.0,
+    "p25": 12.75,
+    "p75": 32.0,
+    "min": 5,
+    "max": 42
+   }
+  }
+ },
+ "heartbeats": {
+  "agy": {
+   "tasks": [
+    "T093.do",
+    "T101.do",
+    "T102.do",
+    "T103.do",
+    "T105.do",
+    "T108.do",
+    "T109.do",
+    "T110.do",
+    "T115.do",
+    "T119.do"
+   ],
+   "pre_calls": 229,
+   "visible_calls": 123,
+   "cut_lines": 15,
+   "pathless_reads": 56,
+   "unit_kinds": {
+    "read": 56,
+    "search": 39,
+    "ham": 5,
+    "other": 28,
+    "list": 1,
+    "git": 10
+   },
+   "targets": {
+    "(no path in brief)": 56,
+    "module": 22.0,
+    "tests": 12.0,
+    "git": 10.0,
+    "ham": 5.0,
+    "other-project": 3.0,
+    "repo-wide": 2.0,
+    "outside": 1.0
+   }
+  },
+  "claude": {
+   "tasks": [
+    "T097.do",
+    "T106.do",
+    "T111.do",
+    "T113.do",
+    "T116.do",
+    "T117.do",
+    "T119.do"
+   ],
+   "pre_calls": 129,
+   "visible_calls": 91,
+   "cut_lines": 68,
+   "pathless_reads": 0,
+   "unit_kinds": {
+    "read": 44,
+    "other": 35,
+    "list": 8,
+    "search": 25,
+    "ham": 1,
+    "git": 1
+   },
+   "targets": {
+    "module": 25.0,
+    "board": 20.0,
+    "tests": 16.0,
+    "other-project": 7.0,
+    "outside": 6.0,
+    "repo-wide": 2.0,
+    "instructions": 1.0,
+    "ham": 1.0,
+    "git": 1.0
+   }
+  }
+ }
+}

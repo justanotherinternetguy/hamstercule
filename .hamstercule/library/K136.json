@@ -1,0 +1,29 @@
+{
+ "id": "K136",
+ "kind": "lesson",
+ "title": "The seed and code map already name the files agents read; the gap is content, not pointers",
+ "summary": "When judging seed or map changes, check symbol-in-range rather than file naming: 72% of module reads in seeded tasks hit a seed-named file, but only 34% covered a seed-named symbol line.",
+ "tags": [],
+ "links": [
+  "T125.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796166452,
+ "status": "open",
+ "chars": 246,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T125.do",
+  "commit": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

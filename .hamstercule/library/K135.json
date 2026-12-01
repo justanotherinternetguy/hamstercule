@@ -1,0 +1,31 @@
+{
+ "id": "K135",
+ "kind": "lesson",
+ "title": "agy heartbeats drop read_file's path, so agy read targets are unmeasured",
+ "summary": "Do not infer agy's read targets from agent_activity 'recent' lines; get agy's saved logs from its node.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T125.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796166452,
+ "status": "open",
+ "chars": 259,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T125.do",
+  "commit": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

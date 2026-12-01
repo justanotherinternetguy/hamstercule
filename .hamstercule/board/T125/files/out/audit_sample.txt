@@ -1,0 +1,80 @@
+T092 call 8 read/sed -> {'module': 1.0} paths=['hamstercule/httpd.py'] lines=[795, 810]
+    Bash: 'grep -n "^class Team" -A50 tests/test_agents.py tests/*.py | head -70; sed -n 655,700p hamstercule/…'
+T036 call 10 read/sed -> {'module': 1.0} paths=['hamstercule/board.py'] lines=[2040, 2080]
+    Bash: 'sed -n 2040,2080p hamstercule/board.py; grep -n \'"output"\\|"tail"\\|"out":\' hamstercule/board.py | h…'
+T036 call 0 list/wc -> {'module': 1.0} paths=['hamstercule/loop.py', 'hamstercule/board.py'] lines=None
+    Bash: '/home/thinkies/NewGit/hamstercule-agents/claude/bin/ham read K016; ls hamstercule/prompts; wc -l ha…'
+T085 call 9 search/grep|^class Team -> {'tests': 1.0} paths=['tests/test_team.py'] lines=None
+    Bash: 'grep -n "^class Team" -A90 tests/test_team.py | head -150'
+T085 call 1 read/sed -> {'module': 1.0} paths=['hamstercule/hub.py'] lines=[1460, 1600]
+    Bash: 'sed -n 1060,1200p hamstercule/hub.py; echo ------; sed -n 1460,1600p hamstercule/hub.py'
+T065 call 4 search/grep|class Team -> {'tests': 1.0} paths=['tests/test_stream.py'] lines=None
+    Bash: 'cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T065.do; grep -n "class \\|def test_…'
+T038 call 0 ham/ham read -> {'ham': 1.0} paths=[] lines=None
+    Bash: "/home/thinkies/NewGit/hamstercule-agents/claude/bin/ham read K016 | sed -n '/5\\. Docs/,$p' | head -…"
+T064 call 5 read/sed -> {'tests': 1.0} paths=['tests/test_stream.py'] lines=[255, 340]
+    Bash: 'sed -n 40,120p tests/test_stream.py; echo ----; sed -n 255,340p tests/test_stream.py; echo ----; se…'
+T083 call 0 read/cat -> {'instructions': 1.0} paths=['.hamstercule/problem.md'] lines=None
+    Bash: 'cat .hamstercule/problem.md | head -50; ls .hamstercule/board/T083/; wc -l hamstercule/node.py hams…'
+T020 call 1 search/grep|def closing\|def compute_text\|def problem_rules -> {'module': 1.0} paths=['hamstercule/render.py'] lines=None
+    Bash: 'for f in board_frame board_do board_research _frame; do echo "=== $f"; cat hamstercule/prompts/$f.m…'
+T045 call 8 search/grep|dashboard -> {'repo-wide': 1.0} paths=['.'] lines=None
+    Bash: 'grep -rn -i "dashboard" --exclude-dir=.hamstercule . | grep -v "^./tests" | head -20; sed -n 360,52…'
+T017 call 14 search/grep|def lock -> {'module': 1.0} paths=['hamstercule/ws.py'] lines=None
+    Bash: 'sed -n 616,712p hamstercule/httpd.py; sed -n 800,830p hamstercule/httpd.py; grep -n "def lock" -A15…'
+T065 call 8 read/sed -> {'module': 1.0} paths=['hamstercule/board.py'] lines=[36, 45]
+    Bash: 'cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T065.do; sed -n 36,45p hamstercule/…'
+T038 call 1 search/grep|Outside sources -> {'docs': 1.0} paths=['INFO.md'] lines=None
+    Bash: 'sed -n 70,110p INFO.md; echo ----; sed -n 315,335p INFO.md; echo ---; grep -n "Outside sources" -A2…'
+T065 call 10 read/sed -> {'module': 1.0} paths=['hamstercule/node.py'] lines=[1490, 1502]
+    Bash: 'cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T065.do; sed -n 235,255p hamstercul…'
+T076 call 0 read/cat -> {'instructions': 1.0} paths=['.hamstercule/problem.md'] lines=None
+    Bash: 'cat .hamstercule/problem.md | head -50; wc -l hamstercule/stream.py tests/test_stream.py; grep -n "…'
+T002 call 0 ham/ham notes -> {'ham': 1.0} paths=[] lines=None
+    Bash: 'cat .hamstercule/problem.md | head -60 && ls && ls tests && git log --oneline | head -5 && /home/th…'
+T013 call 0 list/wc -> {'module': 0.75, 'other-project': 0.25} paths=['hamstercule/executor.py', 'hamstercule/compute.py', 'deploy/*', 'hamstercule/cli.py'] lines=None
+    Bash: 'cat .hamstercule/problem.md | head -80 && ls && ls deploy hamstercule tests && wc -l hamstercule/ex…'
+T082 call 8 read/sed -> {'module': 1.0} paths=['hamstercule/httpd.py'] lines=[369, 525]
+    Bash: 'sed -n 369,525p hamstercule/httpd.py'
+T076 call 4 read/sed -> {'tests': 1.0} paths=['tests/test_stream.py'] lines=[590, 602]
+    Bash: 'sed -n 180,360p tests/test_stream.py; sed -n 590,602p tests/test_stream.py'
+T017 call 16 search/grep|DEFAULTS -> {'module': 1.0} paths=['hamstercule/ws.py'] lines=None
+    Bash: 'grep -n "DEFAULTS" -A50 hamstercule/ws.py | sed -n 1,80p; grep -n "def cfg" -A8 hamstercule/hub.py;…'
+T057 call 2 search/grep|cmd_join\|"join" -> {'tests': 1.0} paths=['tests/*.py'] lines=None
+    Bash: 'cd \'/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T057.do\'; grep -rn "cmd_join\\|\\"join\\"" …'
+T060 call 1 read/sed -> {'module': 1.0} paths=['hamstercule/board.py'] lines=[1151, 1215]
+    Bash: "cd '/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T060.do'; sed -n 1151,1215p hamstercule/…"
+T078 call 3 search/grep|MEASURE_KINDS = -> {'module': 1.0} paths=['hamstercule/hub.py'] lines=None
+    Bash: 'grep -n "def counts\\|def measure" -A14 hamstercule/stream.py | head -60; grep -n "MEASURE_KINDS =" …'
+T085 call 8 search/grep|_code_guard\|_ahead\b\|_ahead =\|_stale_told = -> {'module': 1.0} paths=['hamstercule/hub.py'] lines=None
+    Bash: 'sed -n 495,540p hamstercule/httpd.py; grep -n "unmovable" hamstercule/*.py | grep -v "^hamstercule/…'
+T048 call 0 list/wc -> {'module': 1.0} paths=['hamstercule/hub.py', 'hamstercule/node.py', 'hamstercule/cli.py'] lines=None
+    Bash: 'git log --oneline -3 && wc -l hamstercule/hub.py hamstercule/node.py hamstercule/cli.py && git show…'
+T076 call 1 ham/ham notes -> {'ham': 1.0} paths=[] lines=None
+    Bash: 'ls .hamstercule/board/T076/ 2>/dev/null; /home/thinkies/NewGit/hamstercule/bin/ham notes T076.do 2>…'
+T013 call 12 read/sed -> {'tests': 1.0} paths=['tests/test_compute_cluster.py'] lines=[1, 87]
+    Bash: 'sed -n 1,87p tests/test_compute_cluster.py; sed -n 150,260p tests/test_compute_cluster.py; grep -rn…'
+T083 call 6 search/grep|ping -> {'module': 1.0} paths=['hamstercule/node.py'] lines=None
+    Bash: 'grep -n "def follow" -A80 hamstercule/executor.py; grep -n "ping" hamstercule/node.py | head'
+T037 call 3 search/grep|plan\|loop -> {'module': 1.0} paths=['hamstercule/board.py'] lines=None
+    Bash: 'grep -n "plan\\|loop" hamstercule/board.py | sed -n \'1,300p\''
+T037 call 21 search/grep|def _place -> {'module': 1.0} paths=['hamstercule/cli.py'] lines=None
+    Bash: 'grep -n "def _place" -A25 hamstercule/cli.py; grep -n "def cmd_up" -A30 hamstercule/cli.py | head -…'
+T017 call 16 search/grep|prog= -> {'module': 1.0} paths=['hamstercule/cli.py'] lines=None
+    Bash: 'grep -n "DEFAULTS" -A50 hamstercule/ws.py | sed -n 1,80p; grep -n "def cfg" -A8 hamstercule/hub.py;…'
+T059 call 3 search/grep|MAIN\s*= -> {'module': 1.0} paths=['hamstercule/board.py'] lines=None
+    Bash: 'cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T059.do; sed -n 80,140p hamstercule…'
+T020 call 4 read/sed -> {'module': 1.0} paths=['hamstercule/board.py'] lines=[1190, 1220]
+    Bash: 'sed -n 1190,1220p hamstercule/board.py; sed -n 140,200p hamstercule/render.py; sed -n 770,800p hams…'
+T089 call 2 read/sed -> {'module': 1.0} paths=['hamstercule/board.py'] lines=[1150, 1210]
+    Bash: 'cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T089.do; sed -n 25,60p hamstercule/…'
+T059 call 3 read/sed -> {'tests': 1.0} paths=['tests/test_board_more.py'] lines=[1, 40]
+    Bash: 'cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T059.do; sed -n 80,140p hamstercule…'
+T102 call 3 read/sed -> {'module': 1.0} paths=['hamstercule/cli.py'] lines=[100, 175]
+    Bash: 'cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T102.do; sed -n 100,175p hamstercul…'
+T017 call 12 read/sed -> {'module': 1.0} paths=['hamstercule/compute.py'] lines=[227, 296]
+    Bash: 'sed -n 1,53p hamstercule/compute.py; sed -n 227,296p hamstercule/compute.py; sed -n 1914,1972p hams…'
+T092 call 10 read/sed -> {'docs': 1.0} paths=['deploy/README.md'] lines=[100, 115]
+    Bash: 'sed -n 100,115p deploy/README.md; sed -n 211,300p deploy/README.md; grep -n "executor.env\\|HAM_HUB"…'
+T095 call 5 read/sed -> {'tests': 1.0} paths=['tests/test_stream.py'] lines=[655, 725]
+    Bash: 'sed -n 52,75p tests/test_stream.py; sed -n 655,725p tests/test_stream.py'

@@ -1,0 +1,19 @@
+{
+ "id": "T127.do",
+ "role": "architect",
+ "attempt": 1,
+ "outputs": {
+  "blueprint": ".hamstercule/board/T127/blueprint.json"
+ },
+ "ctx": {
+  "item": "T127",
+  "part": "do",
+  "kind": "blueprint",
+  "title": "Loop 4 read-census: blueprint",
+  "loop": {
+   "n": 4,
+   "track": "read-census",
+   "stage": "blueprint"
+  }
+ }
+}

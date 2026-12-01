@@ -1,0 +1,14 @@
+[
+ {"title": "Pre-edit reads go to modules and tests, which do not fit a prompt budget",
+  "sentence": "Before proposing a hub-side prompt addition to cut pre-edit reads, score it per call against T125's census (files/census.py, out/summary.json) and require at least 1 wholly answered call per task.",
+  "content": "Over 36 saved Claude change-task logs, 59% of pre-edit read/search units target hamstercule/ modules and 21% tests (71% and 21% in the window). Distinct lines read per task: 31 KB of modules, 10 KB of tests. Everything a hub holds cheaply (board, ham output, git history, docs, AGENTS.md, test heads) wholly answers 27 of 409 calls overall and 1 of 53 in the window.",
+  "pitfall": false},
+ {"title": "agy heartbeats drop read_file's path, so agy read targets are unmeasured",
+  "sentence": "Do not infer agy's read targets from agent_activity 'recent' lines; get agy's saved logs from its node.",
+  "content": "In 10 agy window runs, 123 of 229 pre-edit calls were visible in heartbeats, and 56 of those were 'read_file' with no path (its argument key is not one stream.brief prints). stream.py is frozen (K061), so the fix needs saved agy logs, not a classifier change.",
+  "pitfall": true},
+ {"title": "The seed and code map already name the files agents read; the gap is content, not pointers",
+  "sentence": "When judging seed or map changes, check symbol-in-range rather than file naming: 72% of module reads in seeded tasks hit a seed-named file, but only 34% covered a seed-named symbol line.",
+  "content": "The map names every module (112 of 113 module reads in map-on tasks); a map symbol line fell inside the read range for 23%. Agents read 30-60-line ranges of 3-5 files, mostly via named 'def X' greps with -A context (147) rather than outlines (3).",
+  "pitfall": false}
+]
