@@ -742,14 +742,14 @@
    "self_check": false
   },
   "T038.do": {
-   "state": "open",
+   "state": "leased",
    "attempt": 1,
    "try": 1,
    "for": 1,
    "item": "T038",
-   "node": null,
-   "lease": null,
-   "until": 1796146951,
+   "node": "claude-laptop-3dcff640",
+   "lease": "2b7195e6",
+   "until": 1796146976,
    "expiries": 0,
    "base": "d94714b8c31d42b53d2fd70615f84f7a2aa5482a",
    "sub": null,
