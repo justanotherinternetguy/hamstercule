@@ -1012,12 +1012,18 @@
    "done": 1796146679
   },
   "T066": {
-   "state": "open",
+   "state": "completed",
    "attempt": 1,
    "why": [],
    "reviews": [],
    "approved": "27ee83a1736d9c36",
-   "auto": true
+   "auto": true,
+   "sub": "fe41ac8f470bbe853dbd706ceb14316649c8a834",
+   "base": "d5c80e34f3cfc456ed32de2c92d180ca83b8ff2e",
+   "by": "Pommedeterre08314-dc730941",
+   "done": 1796146769,
+   "finding": "K042",
+   "absorbed": true
   }
  },
  "blocked": "",
@@ -1127,40 +1133,6 @@
     "K036"
    ],
    "self_check": false
-  },
-  "T066.do": {
-   "state": "leased",
-   "attempt": 1,
-   "try": 1,
-   "for": 1,
-   "item": "T066",
-   "node": "Pommedeterre08314-dc730941",
-   "lease": "304f23ef",
-   "until": 1796150197,
-   "expiries": 0,
-   "base": "d5c80e34f3cfc456ed32de2c92d180ca83b8ff2e",
-   "sub": null,
-   "opened": 1796146597,
-   "errors": [],
-   "last_node": null,
-   "role": "worker",
-   "cap": "research",
-   "judges": [],
-   "files": [
-    ".hamstercule/board/T066/report.md",
-    ".hamstercule/board/T066/lessons.json"
-   ],
-   "prefixes": [
-    ".hamstercule/board/T066/files/"
-   ],
-   "code": false,
-   "minutes": 30,
-   "lessons": [
-    "K039",
-    "K010",
-    "K037"
-   ],
-   "self_check": false
   }
  },
  "intaken": 1796127687,
@@ -1268,7 +1240,7 @@
       "tests/test_seed.py"
      ]
     },
-    "stage": "test",
+    "stage": "done",
     "research": "T053",
     "blueprint": "T055",
     "builds": [
@@ -1276,7 +1248,7 @@
      "T060"
     ],
     "test": "T066",
-    "verdict": null,
+    "verdict": "**partly.** Measured against the blueprint's success criteria:\n\n1. Met, narrowly. n = 35 ≥ 31, fused R@5 0.609 ≥ 0.60, hit@5 0.914 ≥ 0.90, and the gain over the baseline is +0.172 ≥ 0.10.\n   The R@5 margin is only 0.009. It was 0.030 at 32 tasks and fell as tasks landed, so a few more tasks like T061 would\n   drop it below the bar.\n2. Met for the replay: the largest section is 1460 bytes ≤ 1500. The live half could not be tested, because no `do` task has been\n   issued since the wiring landed.\n3. Met: test_seed passes, 7/7.\n4. No verdict: there are 0 `seed_scored` events, fewer than the 5 the criterion needs.\n\nThe offline instrument works and reproduces T059. The wiring itself, meaning the seed in real do prompts and the\n`seed_scored` logging on landing, has evidence only from its unit tests, not from the live run. That is why this is not `works`.\n`files/results.json` says `\"passed\": false` for the same reason.",
     "checks_tried": true
    }
   },

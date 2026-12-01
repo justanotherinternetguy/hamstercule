@@ -1,0 +1,69 @@
+Jb77ddad9fafe: queued, next to start
+Jb77ddad9fafe: placed on pve1-cpu
+== host pve1-cpu commit  python Python 3.12.3
+== (1) replay
+Note: switching to 'd5c80e34f3cfc456ed32de2c92d180ca83b8ff2e'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+Jb77ddad9fafe: running on pve1-cpu
+{
+ "n": 35,
+ "fused": {
+  "R@5": 0.609,
+  "hit@5": 0.914,
+  "P@5": 0.371,
+  "MRR": 0.713
+ },
+ "named": {
+  "R@5": 0.437,
+  "hit@5": 0.686,
+  "P@5": 0.246,
+  "MRR": 0.574
+ },
+ "max_text_bytes": 1460
+}
+replay exit 0
+== (2) live
+{
+ "wiring_landed_t": 1796146597,
+ "opened_after": [
+  {
+   "task": "T066.do",
+   "kind": "research",
+   "seed_off": null,
+   "has_section": false,
+   "bytes": 0,
+   "files": 0
+  }
+ ],
+ "do_opened_after": [],
+ "seed_scored": {
+  "n": 0,
+  "mean_recall5": null,
+  "mean_hit": null,
+  "seeded": 0,
+  "off": 0,
+  "events": []
+ }
+}
+live exit 0
+== (3) test_seed
+.......
+7 tests in 1s on 16 workers; slowest: test_a_do_task_starts_where_the_seed_points_and_is 1s, test_the_odd_half_has_a_seed_but_is_not_shown_it 1s, test_no_seed_when_seed_files_is_zero 1s, test_replay 0s, test_index_lines_and_broken_files 0s
+OK
+test_seed exit 0
+Jb77ddad9fafe: .hamstercule/board/T066/files/out/live.json -> /Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T066.do/compute-out/Jb77ddad9fafe/.hamstercule/board/T066/files/out/live.json
+Jb77ddad9fafe: .hamstercule/board/T066/files/out/replay.json -> /Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T066.do/compute-out/Jb77ddad9fafe/.hamstercule/board/T066/files/out/replay.json

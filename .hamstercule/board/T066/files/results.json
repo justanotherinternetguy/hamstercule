@@ -1,0 +1,5 @@
+{"metrics": {"n": 35, "fused_R@5": 0.609, "fused_hit@5": 0.914, "fused_P@5": 0.371, "fused_MRR": 0.713,
+  "named_R@5": 0.437, "named_hit@5": 0.686, "R@5_gain_over_named": 0.172, "max_seed_bytes": 1460,
+  "fused_R@5_first32": 0.630, "fused_hit@5_first32": 0.938,
+  "live_do_tasks_after_wiring": 0, "seed_scored_events": 0, "test_seed_tests": 7, "test_seed_failures": 0},
+ "passed": false}

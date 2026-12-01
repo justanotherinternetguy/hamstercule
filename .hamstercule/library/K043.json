@@ -1,0 +1,31 @@
+{
+ "id": "K043",
+ "kind": "lesson",
+ "title": "ham compute run copies outputs to compute-out/<job>/, not to --output",
+ "summary": "Run mkdir -p on the files/out folder before copying job results out of compute-out/<job>/..., and copy before deleting anything.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T066.do"
+ ],
+ "by": "Pommedeterre08314-dc730941",
+ "owner": "wintersnowman140@gmail.com",
+ "t": 1796146769,
+ "status": "open",
+ "chars": 300,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "Pommedeterre08314-dc730941",
+  "owner": "wintersnowman140@gmail.com",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T066.do",
+  "commit": "c6163bd32cd237c449a2886aa42dffe98345d251"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

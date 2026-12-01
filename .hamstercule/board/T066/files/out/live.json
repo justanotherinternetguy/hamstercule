@@ -1,0 +1,22 @@
+{
+ "wiring_landed_t": 1796146597,
+ "opened_after": [
+  {
+   "task": "T066.do",
+   "kind": "research",
+   "seed_off": null,
+   "has_section": false,
+   "bytes": 0,
+   "files": 0
+  }
+ ],
+ "do_opened_after": [],
+ "seed_scored": {
+  "n": 0,
+  "mean_recall5": null,
+  "mean_hit": null,
+  "seeded": 0,
+  "off": 0,
+  "events": []
+ }
+}
