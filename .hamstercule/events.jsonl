@@ -721,3 +721,4 @@
 {"t": 1796140664, "event": "leased", "task": "T043.do", "node": "agy-laptop-d7271a4f"}
 {"t": 1796140664, "event": "leased", "task": "T036.do", "node": "claude-laptop-3dcff640"}
 {"t": 1796140668, "event": "agent_activity", "task": "T042.do", "node": "agy-laptop-d7271a4f", "calls": 4, "recent": ["read_file", "edit_file", "edit_file", "edit_file"]}
+{"t": 1796140711, "event": "compute_job", "job": "J3a0b283e865f", "by": "agy-laptop-d7271a4f", "gpu": false, "heavy": false, "task": "T042.do"}
