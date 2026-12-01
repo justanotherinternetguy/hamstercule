@@ -166,6 +166,9 @@ def status_json(hub) -> dict:
     ws = hub.ws
     st, team, seen = ws.state(), hub.team(), hub.seen()
     now = hub.clock()
+    # The roster keeps history; the dashboard shows agents whose keys still work, as the hub index does.
+    active = {r.get("member") for r in hub.tokens().values() if not r.get("expires") or r["expires"] >= now}
+    team = {**team, "members": {n: m for n, m in team["members"].items() if n in active}}
     credit = {}
     for e in ws.record():
         if e.get("node"):
