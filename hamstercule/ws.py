@@ -117,15 +117,15 @@ def _remember(table: dict, key, value):
 
 
 def find_root(start=None) -> Path:
-    """The repository whose run a command is about: `-C`, else HAM_ROOT (set for every agent the node starts, so
-    a task's `ham` commands work from any directory), else the nearest one above the current directory."""
-    env = os.environ.get("HAM_ROOT")
-    if env and not start:
-        return Path(env).resolve()
+    """The repository whose run a command is about: `-C`, else the nearest one above the current directory, else
+    HAM_ROOT (set for every agent the node starts, so a task's `ham` commands still find it outside its worktree)."""
     here = Path(start or os.getcwd()).resolve()
     for d in [here, *here.parents]:
         if (d / WS / "config.toml").exists():
             return d
+    env = os.environ.get("HAM_ROOT")
+    if env and not start:
+        return Path(env).resolve()
     raise HamError(f"no {WS}/config.toml here or in any parent directory; run `ham init` first")
 
 

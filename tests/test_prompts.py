@@ -2,6 +2,7 @@
 to the first difference, so whatever is particular to a task (its id, its paths, its text, the score to beat)
 belongs after everything that is the same for all of them."""
 import os
+import shlex
 import sys
 import tempfile
 import unittest
@@ -10,7 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from hamstercule import drive  # noqa: E402
+from hamstercule import drive, render  # noqa: E402
 from test_board import BoardTeam  # noqa: E402
 from test_team import Team  # noqa: E402
 
@@ -37,7 +38,8 @@ class Openings(unittest.TestCase):
             texts.append(Path(task["prompt_file"]).read_text())
         self.assertNotEqual(texts[0], texts[1])
         self.assertGreater(shared(*texts), SHARED)
-        self.assertNotIn("R001", texts[0][:shared(*texts)])     # nothing of the task's own in the shared part
+        opening = texts[0][:shared(*texts)].replace(shlex.quote(str(render.HAM)), "<ham>")
+        self.assertNotIn("R001", opening)     # nothing of the task's own in the shared part
 
     def test_two_board_tasks_are_told_the_same_first(self):
         t = BoardTeam(self.tmp.name)
@@ -53,7 +55,8 @@ class Openings(unittest.TestCase):
         texts = [Path(task["prompt_file"]).read_text() for n in t.nodes.values() for task in n.next(1)["tasks"]]
         self.assertEqual(len(texts), 2)
         self.assertGreater(shared(*texts), SHARED)
-        self.assertNotIn("T001", texts[0][:shared(*texts)])
+        opening = texts[0][:shared(*texts)].replace(shlex.quote(str(render.HAM)), "<ham>")
+        self.assertNotIn("T001", opening)
         self.assertIn("`pve9-gpu`: GPU RTX 9090 24 GB (sm_120); 8 CPU cores, 10 GB RAM. torch is in /opt/py", texts[0])
         self.assertNotIn('"x"', Path(t.hub.ws.p("cluster.json")).read_text())       # no agent ids or keys
 

@@ -413,10 +413,22 @@ class Flow(unittest.TestCase):
         self.assertIn("not a git repository", sh("doctor").stdout)      # work travels as commits
         subprocess.run(["git", "init", "-q"], cwd=ws.root, check=True)
         self.assertEqual(sh("doctor").returncode, 0)
-        # run from a subdirectory without -C: the workspace is found by walking up
+        # run from a subdirectory without -C: the workspace is found by walking up, even when HAM_ROOT points elsewhere
         (ws.root / "sub").mkdir()
-        p = subprocess.run([ham[0], "status"], cwd=ws.root / "sub", capture_output=True, text=True)
+        other = tempfile.TemporaryDirectory()
+        self.addCleanup(other.cleanup)
+        engine.init(Path(other.name), "other", "none", "")
+        with_env = {**os.environ, "HAM_ROOT": other.name}
+        p = subprocess.run([ham[0], "status"], cwd=ws.root / "sub", capture_output=True, text=True, env=with_env)
         self.assertIn("toy: running", p.stdout)
+        self.assertNotIn("other:", p.stdout)
+        # outside any workspace, HAM_ROOT still finds the task; an explicit -C never falls back to it
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        p = subprocess.run([ham[0], "status"], cwd=outside.name, capture_output=True, text=True, env=with_env)
+        self.assertIn("other:", p.stdout)
+        self.assertNotEqual(subprocess.run([ham[0], "-C", outside.name, "status"], capture_output=True, text=True,
+                                           env=with_env).returncode, 0)
 
 
 class Divergence(unittest.TestCase):

@@ -5,6 +5,7 @@ copied word for word with their sources; the hub checks at hand-in whatever rule
 finished task learned is kept as a lesson that counts how often it helped and hurt the tasks it was given to."""
 import json
 import os
+import shlex
 import sys
 import tempfile
 import unittest
@@ -96,7 +97,8 @@ class BoardHandoffs(unittest.TestCase):
         self.assertIn("## Lessons you leave", mine)
         shared = len(os.path.commonprefix(list(texts.values())))
         self.assertGreater(shared, 3000)
-        self.assertNotIn(a, mine[:shared])                          # everything particular comes after the opening
+        opening = mine[:shared].replace(shlex.quote(str(render.HAM)), "<ham>")
+        self.assertNotIn(a, opening)                          # everything particular comes after the opening
 
     def test_a_takeover_note_is_written_from_the_record_with_the_rules(self):
         t = self.team()
