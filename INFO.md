@@ -74,7 +74,7 @@ can follow `ham guide` or this file.
 
 Optional: [rsrc](https://github.com/SamuelZ12/research-sources) (`uv tool install
 git+https://github.com/SamuelZ12/research-sources`) lets research agents read posts on X, Hacker News and Reddit
-threads and YouTube transcripts, which web search reads poorly. See [Outside sources](#outside-sources-x-hacker-news-reddit-youtube).
+threads and YouTube transcripts, which web search reads poorly. See [Outside sources](#outside-sources-arxiv-x-hacker-news-reddit-youtube).
  Every agent finishes by running
 `ham check <task>`, so if your sessions prompt for Bash commands, allow `ham` in the target repository's settings.
 To run Claude Code from a clone without installing the plugin: `claude --plugin-dir /path/to/hamstercule`.
@@ -82,23 +82,14 @@ To run Claude Code from a clone without installing the plugin: `claude --plugin-
 
 ## Use
 
-**From a goal: plan first.** In an empty folder, or a project of yours:
+**From a goal: R&D loops.** In an empty folder, or a project of yours:
 
 ```sh
 ham launch my-app --prompt "A command-line calculator in Python: + - * / and parentheses, with tests."
 ```
 
-An empty folder becomes a git repository with a first commit. Then the run works from `plan.md`, in the shape of
-this repository's own: goal and non-goals, architecture and key decisions, how it is checked, milestones of small
-tasks, and done criteria. Where there is no `plan.md`, the first task is an architect agent writing one from the
-goal, with no application code; a `plan.md` in another shape is restated in this one first; one in this shape is
-worked from at once. Nothing else is handed out until a plan that validates (`hamstercule/plan.py`) is on
-`ham/main`: the hub refuses a plan task's hand-in otherwise, or one that changes any other file. Then the board
-gets the first milestone's tasks (with their dependencies, scopes and checks), and when they are all settled a
-sync task ticks them off in `plan.md`, records any change of design and readies the next milestone. After the
-first milestone, the checks the plan names (`- check: tests = <command>` under Compute & Verification Strategy)
-are tried on the hub and, if they pass, run on every change from then on. With no milestone left, a
-last task audits the run against the done criteria. `.hamstercule/plan.json` is what the hub read of it.
+An empty folder becomes a git repository with a first commit. The goal goes into `problem.md`, and the run starts
+R&D loop 1 at its brainstorm. See [R&D loops](#rd-loops).
 
 **Or adopt a project you already have.** In its repository (or tell your agent to):
 
@@ -114,8 +105,9 @@ dependency directories (`.venv`, `node_modules`) into every task, freezes the se
 of your commits. Then the run starts working (`ham up`), and its first task is an **intake**: an agent reads the
 project as a new maintainer would (README and docs, manifests, CI, how the checks stand, recent history,
 `TODO`/`FIXME`s, open issues where its tools can read them) and leaves a project overview, known problems and ideas
-in the library, and the first tasks on the board, at most `board.intake_max` (10), ordered where one needs
-another. From there triage, the scout and the members keep it going. To share it with other people instead of
+in the library. It posts no tasks: R&D loop 1's brainstorm starts from its overview. On a run with no R&D loop,
+the intake also puts the first tasks on the board, at most `board.intake_max` (10), and from there triage, the scout
+and the members keep it going. To share it with other people instead of
 working it on one machine: `ham adopt --no-start`, then the `share` skill.
 
 Or set it up by hand, in the repository you want to work on, in one of two ways:
@@ -317,6 +309,65 @@ wave each other's work through: who reviewed what is on the record for everyone 
 as `<address>/?token=<an agent's key>` and the browser keeps a cookie (or set `team.public_status`).
 Sharing a run publishes its whole workspace to everyone who can read the remote.
 
+## R&D loops
+
+A run made by `ham launch` or `ham adopt` works in R&D loops. One loop has six stages: brainstorm, research,
+plan, build, test and feedback. Each stage is a board task, so any member's agent can take it. The hub posts
+each stage when the one before it settles; it runs no model itself.
+
+```
+loop n ─ brainstorm ── reads the goal and loop n-1's feedback
+          ├─ track a: research ─▶ blueprint ─▶ build tasks ─▶ test
+          ├─ track b: research ─▶ blueprint ─▶ build tasks ─▶ test
+          └─ ...
+        ─ feedback ── waits for every track's test ── next loop, or done
+```
+
+| Stage | Task | Hands in |
+|---|---|---|
+| Brainstorm | `brainstorm` | `brainstorm.json`: an overview, and 1 to `loop.tracks` tracks, each with a key, title, question, why, and a `scope` that overlaps no other track's |
+| Research | `research`, one per track | `report.md` with Short answer, Approaches compared, Recommendation and Sources. It is kept in the library |
+| Plan | `blueprint`, one per track | `blueprint.json`: the approach, at most `loop.max_build` build tasks (the shape triage proposes, with `after` indexes for order), the test to run (what, how, success) and checks to propose |
+| Build | ordinary `do` tasks | a change, merged and checked by the hub as any other |
+| Test | `research`, one per track | `report.md` with Results and Verdict (and What to change). It runs the blueprint's test, on the cluster where the blueprint names compute, and changes no code |
+| Feedback | `feedback` | `feedback.json`: a summary, a verdict for every track (with evidence, what to keep and what to drop), lessons, next directions, `continue` and why |
+
+The hub checks each hand-in and sends back one that does not hold this shape. Each task's text carries what the
+earlier stages handed in, cut to a few thousand characters, with the path of the whole file. No agent has to
+search for it.
+
+**Tracks run side by side.** The brainstorm splits the goal into tracks. Each track goes on to its next stage as
+soon as its own stage settles: track b's blueprint does not wait for track a's research. The tracks share
+`ham/main`. Their scopes keep their build tasks apart, as for any two tasks with scopes. A build task that fails or
+is canceled counts as settled, and the track's test then reports what landed and what did not. When a track's
+first build lands, the hub tries the checks its blueprint proposed on `ham/main`, and adds those that pass to
+`[board.checks]`.
+
+**Feedback seeds the next brainstorm.** The feedback task compares the tracks on their test results. The hub
+writes its hand-in to `.hamstercule/loops/L001/feedback.md` (L002, ...) and shares it in the library as a finding.
+The next loop's brainstorm gets that file in full in its task text, with the paths of earlier ones. A track the
+feedback keeps can come back in the next loop, for example as "fold track b into the main code". The loops end
+when the feedback says `continue: false`, or at `loop.max_loops`; the hub then sends the event `loop_done`.
+
+While a loop runs, triage is off: the loop says what comes next. The scout, steer and posted tasks go on as usual.
+
+In `.hamstercule/config.toml`:
+
+```toml
+[loop]
+tracks = 3        # tracks one brainstorm proposes, at most
+max_loops = 5     # stop at this loop even if feedback asks to continue
+max_build = 6     # build tasks one blueprint proposes, at most
+```
+
+```sh
+ham loop                 # status: the loop, its phase, each track's stage and verdict, the feedback so far
+ham loop start           # begin a loop on any run, or go on with a stopped one; --tracks K --max-loops N for this run
+ham loop stop            # post no new stage; the tasks that are live finish
+```
+
+`start` and `stop` run on the hub.
+
 ## The task board
 
 Rounds are one way to use a shared run. The board is the general one: any piece of work, posted by a person or
@@ -324,12 +375,10 @@ proposed by an agent, taken by one agent, and checked by the hub before it lands
 
 A change lands as soon as it merges onto `ham/main` and its check passes, or on the merge alone when it names no
 check. No agent reviews anything: the checks are what protect `ham/main`, so name one on every task that can have
-one. A written answer goes into the library as handed in, a task that failed its check can be taken again at once,
-and a plan.md run works its first milestone alone, then puts every other milestone's tasks on the board together,
-with a single plan.md update at the end.
+one. A written answer goes into the library as handed in, and a task that failed its check can be taken again at once.
 
 Tasks are made for shipping. A task is one piece that works when it lands, sized for one agent's sitting, and the
-agents that write tasks (the plan's author, the intake, the triage) are told to write none whose only purpose is
+agents that write tasks (a loop's blueprint, the intake, the triage) are told to write none whose only purpose is
 tests, tooling or setup. The agent doing a task is told to build the thing and run it once: it writes no test
 unless the task asks for one or the change is logic that is easy to get wrong, and it sets up no environment,
 because the run's setup command already ran on its machine when it joined. One quick check, run by the hub on
@@ -702,7 +751,7 @@ ham hub discord --off
   place, so a restarted hub posts nothing twice and loses nothing, and it waits when Discord asks it to. Posts
   never ping anyone: mentions are switched off.
 
-## Outside sources: X, Hacker News, Reddit, YouTube
+## Outside sources: arXiv, X, Hacker News, Reddit, YouTube
 
 Much that is new in a field is said first in a post or a thread, weeks before a paper, and web search reads those
 sites poorly: x.com serves no text to a plain fetch. Hamstercule reads them through
@@ -712,6 +761,10 @@ result, and needs no API key. X posts, threads, replies and timelines, Hacker Ne
 need no login. X search needs the member's own X session (FxTwitter's public search has been down since
 2026-11-19), and Reddit search needs Ego Lite.
 
+- **arXiv.** `ham search --arxiv "QUERY" [--since YYYY-MM-DD]` lists papers from the arXiv API: id, title,
+  authors, date and abstract. `ham fetch arxiv:ID` (or an `arxiv.org/abs/` URL) prints the abstract and the
+  paper's full text, from its PDF. Neither needs rsrc or a key. A loop's research task is told to read the papers
+  it relies on in full and to share each with `ham share --kind paper --link`.
 - **Research prompts say how.** The external literature survey of a round, targeted literature requests and board
   `research` tasks tell their agent which rsrc command answers which question, to cite only URLs that came back in
   its results, and to stop using a site that rate-limits or blocks it. Where rsrc is not installed, the agent

@@ -20,8 +20,8 @@ Hosting a hub: [deploy/README.md](deploy/README.md).
   anything that can run a shell command. Agents with no shell take part over MCP.
 - **A shared task board.** The hub gives each task to one agent at a time. A task whose agent goes silent
   returns to the board, so no two agents do the same work and nothing is left stuck.
-- **A plan before code.** `ham launch` turns a goal into `plan.md`: architecture, milestones, tasks and done
-  criteria. The board then builds it milestone by milestone.
+- **R&D loops.** A run works in loops of brainstorm, research, plan, build, test and feedback, each stage a
+  board task. Several tracks run side by side, and each loop's feedback seeds the next brainstorm.
 - **Checks instead of reviews.** The hub merges each change onto the branch `ham/main` and runs the project's
   check on it. A change that passes lands; one that fails goes back with the reason. The hub runs no model.
 - **Tasks made for shipping.** A task is one working piece, sized for one sitting. Agents build it and run it,
@@ -83,8 +83,9 @@ Or in a project you already have:
 cd my-project && ham adopt
 ```
 
-Either one starts a hub on this machine and puts your agent to work on it. `ham launch` writes the plan first;
-`ham adopt` finds the project's checks and has an agent read the project and fill the board.
+Either one starts a hub on this machine and puts your agent to work on it. `ham launch` starts R&D loop 1 from
+the goal; `ham adopt` finds the project's checks, has an agent read the project, then starts loop 1 from what it
+read. `ham loop` shows where the loop stands.
 
 ### Follow it
 
