@@ -647,6 +647,23 @@ class Measure(unittest.TestCase):
         self.assertEqual((none["root"], none["root_source"]), (None, "none"))
         self.assertTrue(all(x["rules_digest"] == stream.RULES_DIGEST for x in (found, path, none, given)))
 
+    def test_two_replays_of_a_log_print_the_same_bytes(self):
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        log = d / "T7.do.1.json"
+        log.write_text(J({"type": "system", "subtype": "init", "session_id": "S1", "cwd": "/x/.ham-node/wt/T7.do"},
+                         use("r1", "Read", {"file_path": "a.py"}), got("r1", "x"),
+                         use("e1", "Edit", {"file_path": "a.py", "old_string": "a", "new_string": "b"}),
+                         got("e1", "ok")))
+        outs = []
+        for _ in range(2):
+            out = io.StringIO()
+            stream.replay("claude", [log], out=out, calls=True)
+            outs.append(out.getvalue())
+        self.assertEqual(outs[0], outs[1])
+        import hashlib
+        self.assertEqual(json.loads(outs[0])["run"], hashlib.sha256(log.read_bytes()).hexdigest()[:12])
+
     def test_the_classifiers_rules_are_pinned(self):
         PINNED = {1: "09e030b15ddeb55b",                       # v1, kept as history
                   2: "1ae79961fc0320d9"}                       # v2, final: inline Python read with ast, ssh, for/

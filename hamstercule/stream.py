@@ -1379,6 +1379,7 @@ def replay(program, logs, calls=False, out=sys.stdout, root=None):
             source = "none"
         said = {"log": Path(log).name, "program": program, "classifier": CLASSIFIER, "root": act.root,
                 "root_source": source, "rules_digest": RULES_DIGEST, **act.counts(), **act.measure()}
+        said["run"] = hashlib.sha256(data).hexdigest()[:12]     # the log's own, so two replays print the same bytes
         if calls:
             said["trace"] = act.trace
         print(json.dumps(said), file=out)

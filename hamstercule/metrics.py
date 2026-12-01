@@ -607,42 +607,125 @@ def baseline_line(r) -> bool:
             and _int(r.get("calls")) and r["calls"] >= 0 and isinstance(r.get("kinds"), dict))
 
 
-def baseline(ws, by_program=None) -> dict | None:
+LOG_NAME = re.compile(r"[^.]+\.do\.(\d+)(?:\.(\d+))?\.json")
+BASELINE_DIFFICULTIES = DIFFICULTIES + ("unlabelled",)
+HISTORICAL = "historical, confounded with time"
+AA = "A/A (no treatment ran)"
+
+
+def _log_key(log) -> tuple:
+    """Where a saved log sorts among its item's logs: lowest attempt, then lowest index (none is the first); a name
+    that does not parse as <item>.do.<attempt>[.<k>].json sorts last."""
+    m = LOG_NAME.fullmatch(str(log))
+    return (0, int(m.group(1)), int(m.group(2) or 1), str(log)) if m else (1, 0, 0, str(log))
+
+
+def baseline_units(rows) -> list:
+    """One baseline unit per do item: its first log (`_log_key`), sorted by task number."""
+    first = {}
+    for r in rows:
+        if r["item"] not in first or _log_key(r.get("log")) < _log_key(first[r["item"]].get("log")):
+            first[r["item"]] = r
+    return sorted(first.values(), key=lambda r: _item_key(r["item"]))
+
+
+def most_first(c) -> dict:
+    return dict(sorted(c.items(), key=lambda kv: (-kv[1], kv[0])))
+
+
+def baseline(ws, agents=None) -> dict | None:
     """The frozen 'before': replay output of archived logs (`stream replay PROGRAM LOG... >
-    .hamstercule/measure/baseline.jsonl`), summed up per program, and each live version of a program compared with
-    it (after minus before) when both come from the same classifier. None when there is no such file.
+    .hamstercule/measure/baseline.jsonl`), summed up per program over the logs of `do` tasks only (a log's item is
+    its name up to the first '.', its kind the descriptor's), and each live version of a program compared with it
+    (`before_after`) when both come from the same classifier, plus an A/A check of the task-number bits on it
+    (`aa`). `agents` is `agents()`'s output (its `runs` and `by_program`). None when there is no such file.
     A job on the cluster gets only its task's own files/ folder of the workspace (K039): one that needs the
     baseline must copy it into .hamstercule/board/<id>/files/ and point a workspace there."""
     path = ws.p("measure", "baseline.jsonl")
     if not path.is_file():
         return None
+    agents = agents or {}
     raw = ws.read_jsonl(path)
     rows = [r for r in raw if baseline_line(r)]
     skipped = sum(1 for line in path.read_text(errors="replace").splitlines() if line.strip()) - len(rows)
+    kinds, by_prog, do_rows = Counter(), {}, []
+    for r in rows:
+        item = str(r.get("log") or "").split(".")[0]
+        kind = task_kind(ws, item + ".do")
+        if kind != "do":
+            kinds[kind] += 1
+            by_prog.setdefault(r["program"], Counter())[kind] += 1
+            continue
+        diff = (board.descriptor(ws, item) or {}).get("difficulty")
+        do_rows.append({**r, "item": item, "difficulty": diff if diff in DIFFICULTIES else "unlabelled"})
     med = lambda xs: statistics.median(xs) if xs else None
-    programs = {}
-    for prog in sorted({r["program"] for r in rows}):
-        mine = [r for r in rows if r["program"] == prog]
+    programs, units_of = {}, {}
+    for prog in sorted({r["program"] for r in do_rows}):
+        mine = [r for r in do_rows if r["program"] == prog]
         # One classifier per program: the newest the file holds. Versions are never pooled.
         cls = max(r["classifier"] for r in mine)
         other = sum(r["classifier"] != cls for r in mine)
         mine = [r for r in mine if r["classifier"] == cls]
         digests = Counter(r.get("rules_digest") for r in mine if isinstance(r.get("rules_digest"), str))
         fe = [r.get("first_edit_ms") for r in mine]
+        nums = lambda group, k: [r.get(k) for r in group if _num(r.get(k))]
+        by_diff = {}
+        for d in BASELINE_DIFFICULTIES:
+            grp = [r for r in mine if r["difficulty"] == d]
+            by_diff[d] = {"n": len(grp), **{k: {"median": med(nums(grp, k)), "n": len(nums(grp, k))}
+                                            for k in ("first_edit_ms", "elapsed_ms", "calls")}}
+        units_of[prog] = baseline_units(mine)
         programs[prog] = {
             "classifier": cls, "rules_digest": digests.most_common(1)[0][0] if digests else None,
             "rules_digests": len(digests), "logs": len(mine), "other_classifier_logs": other,
+            "skipped_kinds": most_first(by_prog.get(prog, {})),
             "first_edit_ms": med([x for x in fe if _num(x)]),
+            "elapsed_ms": med(nums(mine, "elapsed_ms")),
             "before_edit_read": med([r["before_edit"]["read"] for r in mine if isinstance(r.get("before_edit"), dict)
                                      and _num(r["before_edit"].get("read"))]),
             "calls": med([r["calls"] for r in mine]),
             "unknown_share": med([r["kinds"].get("unknown", 0) / r["calls"] for r in mine
                                   if r["calls"] and _num(r["kinds"].get("unknown", 0))]),
             "no_first_edit": sum(not _num(x) for x in fe),
+            "by_difficulty": by_diff,
+            "units": [r["item"] for r in units_of[prog]],
             "root_sources": Counter(r.get("root_source") if isinstance(r.get("root_source"), str) else "missing"
                                     for r in mine)}
-    return {"path": ws.rel(path), "lines": len(rows), "skipped": skipped,
-            "programs": programs, "before_after": before_after(programs, by_program or {})}
+    return {"path": ws.rel(path), "lines": len(rows), "do_logs": len(do_rows), "skipped": skipped,
+            "skipped_kinds": most_first(kinds),
+            "programs": programs,
+            "before_after": before_after(programs, agents.get("by_program") or {}, agents.get("runs") or [],
+                                         units_of),
+            "aa": {prog: aa(us) for prog, us in units_of.items()}}
+
+
+def historical(live, base) -> dict:
+    """Live units ('on') against baseline units ('off') with `effect`, difficulty strata, for every metric; a metric
+    the baseline has no value of is not compared."""
+    out = {}
+    for m in METRICS:
+        b = [(value(r, m), r["difficulty"]) for r in base if value(r, m) is not None]
+        if not b:
+            out[m] = {"why": "no baseline values"}
+            continue
+        a = [(value(r, m), r["difficulty"]) for r in live if value(r, m) is not None]
+        out[m] = effect([y for y, _ in a + b], [True] * len(a) + [False] * len(b), [s for _, s in a + b])
+    return {"label": HISTORICAL, "n": len(live), "n_baseline": len(base), "effects": out}
+
+
+def aa(base) -> dict:
+    """The A/A check: baseline units with a first edit, given the arms board.issue would give their task number
+    (bit 0 set: seed off; bit 1 set: map off), and each factor's effect on log first edit within difficulty
+    strata. No treatment ran, so an interval that excludes 1 says the bits track task size."""
+    us = [r for r in base if value(r, "first_edit_ms") is not None]
+    num = lambda r: int(re.sub(r"\D", "", r["item"]) or 0)
+    out = {"label": AA, "n": len(us)}
+    for f, bit in (("seed", 0), ("map", 1)):
+        e = effect([value(r, "first_edit_ms") for r in us], [not ((num(r) >> bit) & 1) for r in us],
+                   [r["difficulty"] for r in us])
+        e["excludes_1"] = bool(e["ci"]) and (e["ci"][0] > 1 or e["ci"][1] < 1)
+        out[f] = e
+    return out
 
 
 def live_versions(p) -> dict:
@@ -662,14 +745,36 @@ def live_medians(t) -> dict:
             "unknown_share": t.get("unknown_share") if _num(t.get("unknown_share")) else None}
 
 
-def before_after(programs, by_program) -> dict:
-    """For each live program and version: after minus before of the four medians, only when the baseline's
-    classifier is the runs' version. Rework has no 'before' in a replay: the live rate is given beside loop 1's
-    board rate (BASELINE_REWORK)."""
+def unit_medians(us) -> dict:
+    """The four compared medians over live units; the unknown share is pooled over their calls, as in `tally`."""
+    med = lambda xs: statistics.median(xs) if xs else None
+    return {"first_edit_ms": med([r["first_edit_ms"] for r in us if _num(r.get("first_edit_ms"))]),
+            "calls": med([r["calls"] for r in us if _num(r.get("calls"))]),
+            "before_edit_read": med([r["before_edit"]["read"] for r in us if isinstance(r.get("before_edit"), dict)
+                                     and _num(r["before_edit"].get("read"))]),
+            "unknown_share": rate(sum((r.get("kinds") or {}).get("unknown", 0) for r in us),
+                                  sum(r.get("calls") or 0 for r in us))}
+
+
+def before_after(programs, by_program, runs=(), base_units=None) -> dict:
+    """For each program, live or in the baseline: not compared when it has no live units (first settled attempts);
+    else for each live version, when the baseline's classifier is the runs' version, after minus before of the four
+    medians over units, and the 'historical' effects (live units against baseline units, stratified by difficulty,
+    confounded with time) for the control cell and for all units. Rework has no 'before' in a replay: the units'
+    sent-back rate is given beside loop 1's board rate (BASELINE_REWORK)."""
+    base_units = base_units or {}
     out = {}
-    for prog, p in sorted(by_program.items()):
-        for v, t in live_versions(p).items():
-            b = programs.get(prog)
+    progs = set(by_program) | set(programs) | {r.get("program") for r in runs if r.get("kind") == "do"}
+    for prog in sorted(p for p in progs if isinstance(p, str)):
+        vs = set(live_versions(by_program.get(prog))) | {f"v{r['v']}" for r in runs
+                                                         if r.get("program") == prog and r.get("kind") == "do"}
+        ver = lambda v: int(v[1:]) if v[1:].isdigit() else None
+        live = {v: units(runs, prog, ver(v), need_arms=False)[0] for v in sorted(vs)}
+        if not any(live.values()):
+            out[prog] = {"compared": False, "why": "no live runs"}
+            continue
+        b = programs.get(prog)
+        for v, us in live.items():
             if b is None:
                 out.setdefault(prog, {})[v] = {"compared": False, "why": f"no baseline logs of {prog}"}
                 continue
@@ -677,14 +782,22 @@ def before_after(programs, by_program) -> dict:
                 out.setdefault(prog, {})[v] = {"compared": False,
                                                "why": f"baseline is v{b['classifier']}, runs are {v}"}
                 continue
-            after = live_medians(t)
+            if not us:
+                out.setdefault(prog, {})[v] = {"compared": False, "why": "no live runs"}
+                continue
+            after = unit_medians(us)
             before = {k: b[k] for k in COMPARED}
+            control = [r for r in units(runs, prog, ver(v))[0] if _cell_of(r) == "seed_off/map_off"]
+            base = base_units.get(prog, [])
+            back = sum(r.get("outcome") == "sent_back" for r in us)
             out.setdefault(prog, {})[v] = {
                 "compared": True, "before": before, "after": after,
                 "delta": {k: None if after[k] is None or before[k] is None else round(after[k] - before[k], 3)
                           for k in COMPARED},
-                "n_before": b["logs"], "n_after": t.get("ended", t.get("runs")),
-                "rework_rate": t.get("rework_rate"), "baseline_rework": BASELINE_REWORK}
+                "n_before": b["logs"], "n_after": len(us),
+                "historical": {"label": HISTORICAL, "control": historical(control, base),
+                               "all": historical(us, base)},
+                "sent_back": back, "rework_rate": rate(back, len(us)), "baseline_rework": BASELINE_REWORK}
     return out
 
 
@@ -811,7 +924,7 @@ def compute(ws) -> dict:
             who.setdefault(owner(e["node"]), Counter())["tasks_handed_in"] += 1
     out["owners"] = {o: dict(c) for o, c in sorted(who.items())}
     out["agents"] = agents(ws, ev)
-    out["agents"]["baseline"] = baseline(ws, out["agents"]["by_program"])
+    out["agents"]["baseline"] = baseline(ws, out["agents"])
     out["not_measured"] = NOT_MEASURED
     return out
 
@@ -978,8 +1091,54 @@ def baseline_lines(a) -> list:
     pct = lambda x: "n/a" if x is None else f"{100 * x:.0f}%"
     sign = lambda x, f: "n/a" if x is None else ("+" if x > 0 else "") + f(x)
     pts = lambda x: sign(None if x is None else round(100 * x, 1), num) + " points"
-    lines = [f"  Baseline ({b['path']}: {b['lines']} log(s), {b['skipped']} bad line(s) skipped), after - before:"]
-    for prog, vs in b["before_after"].items():
+    sk = b.get("skipped_kinds") or {}
+    lines = [f"  Baseline ({b['path']}: {b.get('do_logs', b['lines'])} do logs, {sum(sk.values())} other kinds skipped"
+             + (": " + ", ".join(f"{k} {n}" for k, n in sk.items()) if sk else "")
+             + f"; {b['skipped']} bad line(s) skipped), after - before:"]
+    ci = lambda e: f"{e['ci'][0]:.2f}-{e['ci'][1]:.2f}" if e.get("ci") else "n/a"
+
+    def hist(name, h):
+        parts = []
+        for m, e in h["effects"].items():
+            if "why" in e:
+                parts.append(f"{m}: {e['why']}")
+            elif e.get("ratio") is None:
+                parts.append(f"{m} n/a (on n={e['n_on']}, off n={e['n_off']})")
+            else:
+                parts.append(f"{m} ratio {e['ratio']:.2f} (90% CI {ci(e)}) p={e['p']:.2f}")
+        return (f"      {h['label']}, {name} (n={h['n']} vs baseline n={h['n_baseline']}): " + ", ".join(parts))
+
+    def aa_lines(prog):
+        x = (b.get("aa") or {}).get(prog)
+        if not x:
+            return []
+        if not x["n"]:
+            return [f"    {prog} {x['label']}: no baseline first edits"]
+        out = []
+        for f in ARMS:
+            e = x[f]
+            if e.get("ratio") is None or not e.get("ci"):
+                r = "n/a" if e.get("ratio") is None else f"{e['ratio']:.2f}"
+                out.append(f"    {prog} {x['label']} {f}: ratio {r} (90% CI n/a, on n={e['n_on']}, "
+                           f"off n={e['n_off']}): too few units to say")
+                continue
+            out.append(f"    {prog} {x['label']} {f}: ratio {e['ratio']:.2f} (90% CI {ci(e)}): "
+                       + ("EXCLUDES 1: the task-number bits track task size; read the A/B effects with that"
+                          if e["excludes_1"] else "includes 1"))
+        return out
+
+    ba = b["before_after"]
+    none_live = all(vs.get("compared") is False for vs in ba.values())
+    if none_live:
+        lines.append("    no live runs: not compared")
+    for prog, vs in ba.items():
+        if none_live:
+            lines += aa_lines(prog)
+            continue
+        if vs.get("compared") is False:
+            lines.append(f"    {prog}: {vs['why']}: not compared")
+            lines += aa_lines(prog)
+            continue
         for v, c in vs.items():
             if not c["compared"]:
                 lines.append(f"    {prog} {v}: not compared ({c['why']})")
@@ -987,13 +1146,16 @@ def baseline_lines(a) -> list:
             d, be, af = c["delta"], c["before"], c["after"]
             lo, hi = c["baseline_rework"]
             lines.append(
-                f"    {prog} {v} ({c['n_before']} logs before, {c['n_after']} ended runs after): first edit median "
+                f"    {prog} {v} ({c['n_before']} logs before, {c['n_after']} settled units after): first edit median "
                 f"{sign(d['first_edit_ms'], sec)}s ({sec(af['first_edit_ms'])}s vs {sec(be['first_edit_ms'])}s), "
                 f"reads before edit {sign(d['before_edit_read'], num)} ({num(af['before_edit_read'])} vs "
                 f"{num(be['before_edit_read'])}), calls {sign(d['calls'], num)} ({num(af['calls'])} vs "
                 f"{num(be['calls'])}), unknown share {pts(d['unknown_share'])} ({pct(af['unknown_share'])} vs "
                 f"{pct(be['unknown_share'])}); sent back {pct(c['rework_rate'])} (loop 1 board {pct(lo)} to "
                 f"{pct(hi)})")
+            lines.append(hist("control cell", c["historical"]["control"]))
+            lines.append(hist("all units", c["historical"]["all"]))
+        lines += aa_lines(prog)
     lines.append("  Drift checks:")
     running = getattr(stream, "RULES_DIGEST", None)
     classifier = getattr(stream, "CLASSIFIER", None)

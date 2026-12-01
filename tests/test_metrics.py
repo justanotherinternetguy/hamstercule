@@ -555,7 +555,9 @@ class Baseline(unittest.TestCase):
         self.assertEqual(c["delta"], {"first_edit_ms": 15000, "before_edit_read": 1, "calls": 0,
                                       "unknown_share": -0.05})
         self.assertEqual((c["rework_rate"], c["baseline_rework"]), (0.5, metrics.BASELINE_REWORK))
-        self.assertIn("claude v2 (3 logs before, 2 ended runs after): first edit median +15s (60s vs 45s), reads "
+        # n_after counts settled units (first settled attempts, need_arms=False) now, not ended runs: T101 (landed)
+        # and T102 (sent back) are both, so it stays 2 and only the words change.
+        self.assertIn("claude v2 (3 logs before, 2 settled units after): first edit median +15s (60s vs 45s), reads "
                       "before edit +1 (7 vs 6), calls 0 (40 vs 40), unknown share -5 points (5% vs 10%); sent back "
                       "50% (loop 1 board 14% to 16%)", out)
         self.assertIn("claude runs by version: v2 2", out)
@@ -586,7 +588,8 @@ class Baseline(unittest.TestCase):
                                 json.dumps({**replayed(9), "calls": "many"}) + "\n"])
         self.assertEqual((m["agents"]["baseline"]["lines"], m["agents"]["baseline"]["skipped"]), (3, 3))
         self.assertEqual(m["agents"]["baseline"]["programs"]["claude"]["logs"], 3)
-        self.assertIn("3 log(s), 3 bad line(s) skipped", out)
+        # the header counts do logs and names the kinds it skipped (none here: no descriptors, so every log is do)
+        self.assertIn("3 do logs, 0 other kinds skipped; 3 bad line(s) skipped", out)
 
     def test_no_baseline_changes_nothing_but_one_line(self):
         m = metrics.compute(self.ws)
@@ -597,6 +600,87 @@ class Baseline(unittest.TestCase):
         with mock.patch.object(metrics, "baseline_lines", lambda a: []):
             self.assertEqual([x for x in out if x not in said], metrics.text(m).splitlines())
         self.assertNotIn("Drift", "\n".join(out))
+
+    def describe(self, item, kind="do", difficulty=None):
+        self.ws.write_json(self.ws.p("board", f"{item}.json"),
+                           {"id": item, "kind": kind, "title": item, **({"difficulty": difficulty} if difficulty else {})})
+
+    def test_other_kinds_are_skipped_and_counted(self):
+        for n, kind in ((4, "steer"), (5, "steer"), (6, "intake")):
+            self.describe(f"T{n:03d}", kind)
+        m, out = self.base(*(replayed(i, fe=None if i > 3 else 50000, calls=10 if i > 3 else 40) for i in range(1, 7)))
+        b = m["agents"]["baseline"]
+        self.assertEqual((b["lines"], b["do_logs"], b["skipped_kinds"]), (6, 3, {"steer": 2, "intake": 1}))
+        self.assertEqual((b["programs"]["claude"]["logs"], b["programs"]["claude"]["calls"],
+                          b["programs"]["claude"]["no_first_edit"]), (3, 40, 0))     # the steer/intake logs not in
+        self.assertIn("baseline.jsonl: 3 do logs, 3 other kinds skipped: steer 2, intake 1; 0 bad line(s) skipped), "
+                      "after - before:", out)
+
+    def test_no_live_runs_are_not_compared(self):
+        codex = {**replayed(7), "program": "codex", "first_edit_ms": None, "elapsed_ms": None, "before_edit": None}
+        m, out = self.base(replayed(1), codex)                  # live claude runs, codex only in the baseline
+        self.assertEqual(m["agents"]["baseline"]["before_after"]["codex"],
+                         {"compared": False, "why": "no live runs"})
+        self.assertIn("\n    codex: no live runs: not compared\n", out)
+        self.assertIn("\n    codex A/A (no treatment ran): no baseline first edits\n", out)
+        self.assertNotIn("\n    no live runs: not compared", out)
+        self.ws.p("events.jsonl").write_text("")
+        m, out = self.base(replayed(1), codex)
+        self.assertEqual(m["agents"]["baseline"]["before_after"],
+                         {p: {"compared": False, "why": "no live runs"} for p in ("claude", "codex")})
+        self.assertIn("after - before:\n    no live runs: not compared\n", out)
+        self.assertNotIn("claude: no live runs", out)
+        self.assertEqual(metrics.historical([], [{**codex, "item": "T007", "difficulty": "unlabelled"}])
+                         ["effects"]["first_edit_ms"], {"why": "no baseline values"})
+
+    def test_historical_and_aa_lines(self):
+        # baseline first edits: T002/T004/T006 (bit 0 clear: would-be seed on) 30, 36, 25 s, geometric mean 30 s;
+        # T001/T003/T005 100, 120, 144 s, geometric mean 120 s. All six: geometric mean 60 s.
+        fe = {1: 100000, 2: 30000, 3: 120000, 4: 36000, 5: 144000, 6: 25000}
+        off = {"seed": False, "map": False}
+        ev = (Arms.run_(self, 1, "T107", arms=off, fe=50000) + Arms.run_(self, 2, "T108", arms=off, fe=60000)
+              + Arms.run_(self, 3, "T111", arms=off, fe=72000)
+              + Arms.run_(self, 4, "T112", arms={"seed": True, "map": True}, fe=60000))
+        self.ws.p("events.jsonl").write_text("".join(json.dumps({"t": 1, **x}) + "\n" for x in ev))
+        m, out = self.base(*(replayed(i, fe=fe[i]) for i in range(1, 7)))
+        c = m["agents"]["baseline"]["before_after"]["claude"]["v2"]
+        self.assertEqual((c["n_after"], c["rework_rate"], c["sent_back"]), (4, 0.0, 0))
+        h = c["historical"]
+        self.assertEqual((h["control"]["n"], h["all"]["n"], h["all"]["n_baseline"]), (3, 4, 6))
+        e = h["control"]["effects"]
+        self.assertEqual((e["first_edit_ms"]["ratio"], e["elapsed_ms"]["ratio"], e["calls"]["ratio"]),
+                         (1.0, 0.5, 1.0))                       # live 100 s elapsed vs baseline 200 s
+        self.assertEqual((e["first_edit_ms"]["n_on"], e["first_edit_ms"]["n_off"]), (3, 6))
+        self.assertRegex(out, r"\n      historical, confounded with time, control cell \(n=3 vs baseline n=6\): "
+                              r"first_edit_ms ratio 1\.00 \(90% CI [\d.]+-[\d.]+\) p=\d\.\d\d, elapsed_ms ratio "
+                              r"0\.50 \(90% CI \d\.\d\d-\d\.\d\d\) p=\d\.\d\d, calls ratio 1\.00 ")
+        self.assertIn("      historical, confounded with time, all units (n=4 vs baseline n=6): first_edit_ms ratio ",
+                      out)
+        aa = m["agents"]["baseline"]["aa"]["claude"]
+        self.assertEqual((aa["n"], aa["seed"]["ratio"], aa["seed"]["n_on"], aa["seed"]["p"]), (6, 0.25, 3, 0.1))
+        self.assertTrue(aa["seed"]["excludes_1"])               # the seed bit splits small from large here
+        self.assertFalse(aa["map"]["excludes_1"])
+        self.assertRegex(out, r"\n    claude A/A \(no treatment ran\) seed: ratio 0\.25 \(90% CI 0\.\d\d-0\.\d\d\): "
+                              r"EXCLUDES 1: the task-number bits track task size; read the A/B effects with that\n")
+        self.assertRegex(out, r"\n    claude A/A \(no treatment ran\) map: ratio 1\.79 \(90% CI [\d.]+-[\d.]+\): "
+                              r"includes 1\n")
+
+    def test_medians_by_difficulty_and_first_log_per_item(self):
+        for item, d in (("T001", "easy"), ("T002", "easy"), ("T003", "hard")):
+            self.describe(item, difficulty=d)
+        m, _ = self.base(replayed(1, fe=40000, calls=30), replayed(2, fe=60000, calls=50),
+                         replayed(3, fe=90000), replayed(4, fe=None))
+        by = m["agents"]["baseline"]["programs"]["claude"]["by_difficulty"]
+        self.assertEqual(by["easy"], {"n": 2, "first_edit_ms": {"median": 50000, "n": 2},
+                                      "elapsed_ms": {"median": 200000, "n": 2}, "calls": {"median": 40, "n": 2}})
+        self.assertEqual((by["hard"]["n"], by["hard"]["first_edit_ms"]), (1, {"median": 90000, "n": 1}))
+        self.assertEqual(by["medium"]["n"], 0)
+        self.assertEqual((by["unlabelled"]["n"], by["unlabelled"]["first_edit_ms"]), (1, {"median": None, "n": 0}))
+        self.assertEqual(m["agents"]["baseline"]["programs"]["claude"]["elapsed_ms"], 200000)
+        logs = ["T046.do.2.json", "T046.do.1.2.json", "T046.odd", "T046.do.1.json", "T009.do.1.json"]
+        self.assertEqual([r["log"] for r in metrics.baseline_units([{"log": x, "item": x.split(".")[0]}
+                                                                    for x in logs])],
+                         ["T009.do.1.json", "T046.do.1.json"])
 
 
 if __name__ == "__main__":
