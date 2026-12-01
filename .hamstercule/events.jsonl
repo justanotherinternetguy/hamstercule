@@ -436,3 +436,4 @@
 {"t": 1796138125, "event": "agent_activity", "task": "T017.do", "node": "claude-laptop-3dcff640", "calls": 16, "recent": ["Edit: hamstercule/cli.py", "Read: hamstercule/cli.py", "Edit: hamstercule/cli.py", "Bash: cat > /dev/null <<'EOF' EOF perl -0pi -e 's/from \\. import compute, gate\\n/from . import comp…", "Edit: hamstercule/executor.py", "Edit: hamstercule/executor.py"], "files": ["hamstercule/httpd.py", "hamstercule/cli.py", "hamstercule/executor.py"]}
 {"t": 1796138125, "event": "agent_activity", "task": "T020.do", "node": "claude-laptop-3dcff640", "calls": 1, "recent": ["Bash: sed -e '/<task-text>/,/<\\/task-text>/d' compute-out/Jd11072ffe78f/after/do-with-check.md"]}
 {"t": 1796138130, "event": "compute_job", "job": "J48cdd207c9ca", "by": "codex-laptop-7104f128", "gpu": false, "heavy": true, "task": "T025.do"}
+{"t": 1796138141, "event": "compute_done", "job": "J48cdd207c9ca", "executor": "pve2-cpu", "exit": 0}
