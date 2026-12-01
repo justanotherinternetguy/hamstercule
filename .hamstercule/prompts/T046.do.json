@@ -1,0 +1,14 @@
+{
+ "id": "T046.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T046/report.md"
+ },
+ "ctx": {
+  "item": "T046",
+  "part": "do",
+  "kind": "do",
+  "title": "make the dashboard look alot better"
+ }
+}
