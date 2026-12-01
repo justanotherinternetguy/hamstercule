@@ -1660,3 +1660,4 @@
 {"t": 1796151529, "event": "agent_activity", "task": "T088.do", "node": "claude-laptop-3dcff640", "calls": 3, "recent": ["Bash: python3 - <<'EOF' from pathlib import Path p = Path(\"tests/test_seed.py\") s = p.read_text() a…", "Bash: /home/thinkies/NewGit/hamstercule/bin/ham compute run -- sh .hamstercule/board/T088/files/che…", "Bash: cat > .hamstercule/board/T088/files/probe.py <<'EOF' \"\"\"Print old and new rankings for the pr…"]}
 {"t": 1796151531, "event": "compute_done", "job": "J425b0b1ce36e", "executor": "pve1-gpu", "exit": 0}
 {"t": 1796151535, "event": "submitted", "task": "T087.do", "node": "claude-laptop-3dcff640", "sha": "454a6e4ac85d95bf780bbc2fc23990b16b33c102"}
+{"t": 1796151563, "event": "compute_job", "job": "Jace9ec617cdc", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T088.do"}
