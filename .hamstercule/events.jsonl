@@ -1184,3 +1184,5 @@
 {"t": 1796146290, "event": "task_open", "task": "T062.do", "cap": "research"}
 {"t": 1796146309, "event": "compute_job", "job": "J1ab3d6c7058e", "by": "codex-laptop-7104f128", "gpu": false, "heavy": false, "task": "T060.do"}
 {"t": 1796146310, "event": "leased", "task": "T062.do", "node": "codex-laptop-7104f128"}
+{"t": 1796146314, "event": "compute_done", "job": "J1ab3d6c7058e", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796146316, "event": "agent_activity", "task": "T058.do", "node": "agy-laptop-d7271a4f", "calls": 8, "recent": ["edit_file", "edit_file", "edit_file", "edit_file", "read_file", "read_file"]}
