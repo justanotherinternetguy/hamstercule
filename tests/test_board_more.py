@@ -272,6 +272,15 @@ class Behaviours(unittest.TestCase):
             ctx, outputs = desc["ctx"], desc["outputs"]
             n, key, stage = (ctx["loop"][k] for k in ("n", "track", "stage"))
             seen.append((n, key, stage))
+            text = Path(task["prompt_file"]).read_text()
+            self.assertNotIn("{{", text)
+            # Each stage is told its own job, and handed the earlier stages' outputs inline.
+            said = {"brainstorm": "tracks, each a distinct direction", "research": "arXiv papers on a topic",
+                    "blueprint": "Use arithmetic and measure it.", "build": "Ship the change in this worktree",
+                    "test": "Read the landed notes", "feedback": "works: the requested pieces exist."}
+            self.assertIn(said[stage], text)
+            if stage == "test":
+                self.assertIn("landed commit: ", text)
             out = sidecar.parent.parent.parent / next(iter(outputs.values()))
             out.parent.mkdir(parents=True, exist_ok=True)
             if stage == "brainstorm":

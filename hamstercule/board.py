@@ -1783,6 +1783,18 @@ def prompt(ws, st, t, errors) -> str:
         if d["kind"] == "research" and was.exists():
             rework += f"\n\nThe answer that was sent back is `{was}`; write this attempt's own."
         v["rework"] = rework.rstrip() + "\n\n"
+    # An R&D loop's stage: its own kind (brainstorm, blueprint, feedback), or a research task the loop tagged with
+    # its stage (research, test). A loop's build task is an ordinary `do` task.
+    from . import loop
+    stage = d["kind"] if d["kind"] in loop.ROLES else (d.get("loop") or {}).get("stage")
+    if stage in loop.STAGES:
+        lc = ws.cfg["loop"]
+        v.update(loop_n=(d.get("loop") or {}).get("n", 1), loop_tracks=lc["tracks"], max_loops=lc["max_loops"],
+                 max_build=lc["max_build"])
+        if stage in ("blueprint", "test"):      # they plan or run jobs on the machines: name every one
+            comp = render.compute_text(ws, full=True)
+            v["compute"] = comp.rstrip() + "\n\n" if comp else ""
+        return framed(f"loop_{stage}.md")
     body = "board_do.md" if d["kind"] == "do" else "board_research.md"
     return framed(body)
 

@@ -171,49 +171,122 @@ def apply(ws, st, item_id, item, rec, t, now):
     ws.event("task_completed", task=item_id, by=rec["node"])
 
 
-def loop_body(ws, st, stage, track=None):
-    """Plain stage hand-over. Prompts can replace the wording without changing the state machine."""
-    p = st["loop"]
-    parts = [f"R&D loop {p['n']}: {stage}."]
+STAGES = ("brainstorm", "research", "blueprint", "test", "feedback")
 
-    def include(label, item_id, filename, cap=5000):
-        parts.append(f"{label} ({ws.rel(ws.p('board', item_id, filename))}):\n"
-                     + read_output(ws, item_id, filename)[:cap])
+
+def section(text, name):
+    """The body of a report's `## <name>` section (any heading level, any case), or ""."""
+    m = re.search(r"^#{1,6}\s+" + re.escape(name) + r"[^\n]*\n(.*?)(?=^#{1,6}\s|\Z)", text,
+                  re.IGNORECASE | re.MULTILINE | re.DOTALL)
+    return m[1].strip() if m else ""
+
+
+def capped(text, cap, path=None):
+    """Text cut to `cap` characters; a cut says so, and where the rest is."""
+    text = text.strip()
+    if len(text) <= cap:
+        return text
+    return text[:cap].rstrip() + f"\n[... cut at {cap} characters" + (f"; the whole is in `{path}`]" if path else "]")
+
+
+def check_tail(ws, item_id):
+    """The last 600 characters of the latest check output an item has, or ""."""
+    files = sorted(ws.p("board", item_id).glob("check.*.json"),
+                   key=lambda f: int(f.stem.split(".")[1]) if f.stem.split(".")[1].isdigit() else 0)
+    res = ws.read_json(files[-1], {}) if files else {}
+    return " ".join(str((res or {}).get("tail") or "").split())[-600:]
+
+
+def loop_body(ws, st, stage, track=None):
+    """What one stage is handed, inline: the earlier stages' outputs it needs, each capped, and the paths of the
+    whole files. How to do the stage is the prompt's (`prompts/loop_<stage>.md`); this is only the material."""
+    p = st["loop"]
+    parts = [f"R&D loop {p['n']}, stage: {stage}" + (f", track `{track['idea']['key']}`" if track else "") + "."]
+    rel = lambda item_id, name: ws.rel(ws.p("board", item_id, name))
+
+    def idea(tr):
+        x = tr["idea"]
+        lines = [f"Track `{x.get('key')}`: {x.get('title', '')}", f"Question: {x.get('question', '')}",
+                 f"Why: {x.get('why', '')}"]
+        for k in ("builds_on", "search_hints", "scope"):
+            if x.get(k):
+                lines.append(f"{k.replace('_', ' ').capitalize()}: " + ", ".join(map(str, x[k])))
+        return capped("\n".join(lines), 3000)
 
     if stage == "brainstorm":
-        parts.append("Goal (problem.md):\n" + ws.p("problem.md").read_text()[:2000])
-        if p["history"]:
-            previous = ws.p("loops", f"L{p['history'][-1]['n']:03}", "feedback.md")
-            if previous.exists():
-                parts.append("Previous loop's full feedback:\n" + previous.read_text())
-        parts.append(f"Write brainstorm.json: overview, tracks (1..{ws.cfg['loop']['tracks']}), notes. "
-                     "Each track has key, title, question, why, builds_on[], search_hints[], scope[]. "
-                     "Keys must be distinct and scopes must not overlap.")
+        try:
+            goal = ws.p("problem.md").read_text()
+        except OSError:
+            goal = "(no problem.md)"
+        parts.append(f"### Goal ({ws.rel(ws.p('problem.md'))})\n\n" + capped(goal, 2000, ws.rel(ws.p("problem.md"))))
+        old = [ws.p("loops", f"L{h['n']:03}", "feedback.md") for h in p["history"]]
+        old = [f for f in old if f.exists()]
+        if not old:     # loop 1: an adopted project's intake overview, when there is one
+            for item_id, x in st["items"].items():
+                if x["state"] == "completed" and (board.descriptor(ws, item_id) or {}).get("kind") == "intake":
+                    overview = str((ws.read_json(ws.p("board", item_id, "intake.json"), {}) or {}).get("overview") or "")
+                    if overview.strip():
+                        parts.append(f"### Project overview, from intake ({rel(item_id, 'intake.json')})\n\n"
+                                     + capped(overview, 4000, rel(item_id, "intake.json")))
+            parts.append("This is the first loop: there is no earlier feedback.")
+        else:
+            if len(old) > 1:
+                parts.append("### Earlier loops' feedback, by path\n\n"
+                             + "\n".join(f"- `{ws.rel(f)}`" for f in old[:-1]))
+            # In full: check_feedback keeps it under 16000 characters so that it fits here beside the goal.
+            parts.append(f"### The previous loop's feedback, in full ({ws.rel(old[-1])})\n\n" + old[-1].read_text().strip())
     elif stage == "research":
-        include("Brainstorm", p["brainstorm"], "brainstorm.json")
-        parts.append("Track:\n" + json.dumps(track["idea"], ensure_ascii=False)[:4000])
-        parts.append("Write report.md with sections Short answer, Approaches compared, Recommendation, Sources.")
+        bs = ws.read_json(ws.p("board", p["brainstorm"], "brainstorm.json"), {}) or {}
+        parts.append(idea(track))
+        parts.append(f"### The brainstorm's overview ({rel(p['brainstorm'], 'brainstorm.json')})\n\n"
+                     + capped(str(bs.get("overview") or "(none)"), 3000, rel(p["brainstorm"], "brainstorm.json")))
+        others = [f"- `{k}`: {tr['idea'].get('title', '')}" for k, tr in p["tracks"].items() if tr is not track]
+        if others:
+            parts.append("### The other tracks of this loop (researched by others)\n\n" + "\n".join(others))
     elif stage == "blueprint":
-        include("Research", track["research"], "report.md")
-        parts.append("Track:\n" + json.dumps(track["idea"], ensure_ascii=False)[:4000])
-        parts.append(f"Write blueprint.json: approach, tasks (at most {ws.cfg['loop']['max_build']}), "
-                     "test {what, how, success, compute (optional)}, checks [{name, cmd}]. "
-                     "Tasks use title, body, kind (do or research), check (a registered check), scope[], "
-                     "difficulty, compute, behaviours[], after[] (zero-based indexes of earlier tasks).")
+        path = rel(track["research"], "report.md")
+        report = read_output(ws, track["research"], "report.md")
+        parts.append(idea(track))
+        for name in ("Short answer", "Recommendation"):
+            parts.append(f"### Research: {name} (from `{path}`)\n\n"
+                         + capped(section(report, name) or "(the report has no such section)", 4000, path))
+        parts.append(f"The whole research report, with the approaches compared and the sources: `{path}`.")
     elif stage == "test":
-        include("Blueprint", track["blueprint"], "blueprint.json")
+        bp = ws.read_json(ws.p("board", track["blueprint"], "blueprint.json"), {}) or {}
+        path = rel(track["blueprint"], "blueprint.json")
+        parts.append(idea(track))
+        parts.append(f"### Approach (from `{path}`)\n\n" + capped(str(bp.get("approach") or "(none)"), 1500, path))
+        parts.append(f"### The test to run (from `{path}`)\n\n"
+                     + capped(json.dumps(bp.get("test") or {}, ensure_ascii=False, indent=2), 3000, path))
+        builds = []
         for tid in track["builds"]:
-            item = st["items"][tid]
-            parts.append(f"{tid}: {item['state']}; landed={item.get('landed')}; check={item.get('check')}")
-        parts.append("Write report.md with sections Results and Verdict. Run the blueprint's test and report evidence.")
+            item, d = st["items"][tid], board.descriptor(ws, tid) or {}
+            check = item.get("check") or {}
+            line = (f"- {tid} \"{d.get('title', '')}\": {item['state']}; landed commit: {item.get('landed') or 'none'}; "
+                    f"check: " + (f"{check.get('name')} " + ("passed" if check.get("ok") else
+                                  "failed" if check.get("ok") is False else "not run") if check else "none"))
+            tail = check_tail(ws, tid)
+            builds.append(line + (f"\n  last check output: {tail}" if tail else ""))
+        parts.append("### The track's build tasks\n\n" + ("\n".join(builds) or "(the blueprint planned none)"))
     elif stage == "feedback":
-        cap = max(300, 14000 // max(1, len(p["tracks"])) // 2)
+        cap = max(300, 12000 // max(1, len(p["tracks"])) // 4)
         for key, tr in p["tracks"].items():
-            include(f"Track {key} blueprint", tr["blueprint"], "blueprint.json", cap)
-            include(f"Track {key} test ({st['items'][tr['test']]['state']})", tr["test"], "report.md", cap)
-        parts.append("Write feedback.json: summary, tracks {key: {verdict, evidence, keep, drop}}, "
-                     "lessons[], next[], continue (boolean), why. Give a verdict for every track. "
-                     "Keep feedback under 16000 characters so the next brainstorm receives it in full.")
+            bp = ws.read_json(ws.p("board", tr["blueprint"], "blueprint.json"), {}) or {} if tr["blueprint"] else {}
+            lines = [f"### Track `{key}`: {tr['idea'].get('title', '')}",
+                     f"Question: {capped(str(tr['idea'].get('question', '')), cap)}",
+                     "Approach" + (f" (`{rel(tr['blueprint'], 'blueprint.json')}`)" if tr["blueprint"] else "") + ": "
+                     + capped(str(bp.get("approach") or "(no blueprint)"), cap)]
+            test = tr["test"] and st["items"][tr["test"]]
+            if not test or test["state"] != "completed":
+                lines.append(f"Test: {test['state'] if test else 'never posted'}; it has no results.")
+            else:
+                path = rel(tr["test"], "report.md")
+                report = read_output(ws, tr["test"], "report.md")
+                for name in ("Results", "Verdict", "What to change"):
+                    lines.append(f"{name} (from `{path}`):\n" + capped(section(report, name) or "(none)", cap, path))
+            builds = [st["items"][tid]["state"] for tid in tr["builds"]]
+            lines.append(f"Builds: {len(builds)} planned, {builds.count('completed')} landed.")
+            parts.append("\n\n".join(lines))
     return "\n\n".join(parts)[:board.MAX_TEXT]
 
 
@@ -308,10 +381,7 @@ def loops(ws, st, now):
                 tr["stage"] = "done"
                 tr["verdict"] = st["items"][tr["test"]]["state"]
                 if tr["verdict"] == "completed":
-                    report = read_output(ws, tr["test"], "report.md")
-                    verdict = re.search(r"^#{1,6}\s+Verdict[^\n]*\n(.*?)(?=^#{1,6}\s|\Z)", report,
-                                        re.IGNORECASE | re.MULTILINE | re.DOTALL)
-                    tr["verdict"] = verdict[1].strip() if verdict else "(no verdict text)"
+                    tr["verdict"] = section(read_output(ws, tr["test"], "report.md"), "Verdict") or "(no verdict text)"
         if not all(settled(tr["test"]) for tr in p["tracks"].values()):
             return
         p["phase"] = "feedback"
