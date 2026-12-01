@@ -553,3 +553,6 @@
 {"t": 1796138901, "event": "compute_job", "job": "J0aa738d7a21d", "by": "codex-laptop-7104f128", "gpu": false, "heavy": false, "task": "T028.do"}
 {"t": 1796138911, "event": "compute_done", "job": "J0aa738d7a21d", "executor": "pve1-gpu", "exit": 0}
 {"t": 1796138925, "event": "progress", "node": "codex-laptop-7104f128", "owner": "justanotherinternetguy@github", "task": "T028.do", "role": "worker", "title": "Taking .hamstercule out of a commit's tree never fails on the hub's own workspace files", "text": "Both removals now force the throwaway index; cluster probe reproduced old refusal and verified stripping, upstream landing, and board submission landing.", "milestone": true}
+{"t": 1796138931, "event": "submitted", "task": "T028.do", "node": "codex-laptop-7104f128", "sha": "42e66df21c32622922462236196f628c4cf1a1bb"}
+{"t": 1796138931, "event": "task_outside_scope", "task": "T028", "files": ["compute-out/J0aa738d7a21d/probe.log"]}
+{"t": 1796138931, "event": "compute_job", "job": "J11c83c7e1cb1", "by": "hub", "gpu": false, "heavy": true, "task": null}
