@@ -2868,3 +2868,4 @@
 {"t": 1796167456, "event": "node_stale", "node": "Pommedeterre08314-dc730941", "commit": null, "offer": "d02b6bfcff412a7212f7249eaf2664f7a491bc1f", "why": "no code commit reported (pre-update node)"}
 {"t": 1796167456, "event": "node_stale", "node": "CrippledJevil-fe6bf337", "commit": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064", "offer": "d02b6bfcff412a7212f7249eaf2664f7a491bc1f", "why": "running 53bc0b3c6c, hub runs d02b6bfcff"}
 {"t": 1796167456, "event": "node_stale", "node": "CrippledJevil-59c78958", "commit": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf", "offer": "d02b6bfcff412a7212f7249eaf2664f7a491bc1f", "why": "running 1667ea0ab5, hub runs d02b6bfcff"}
+{"t": 1796167470, "event": "lease_released", "task": "T137.do", "node": "CrippledJevil-fe6bf337", "why": "it could not be set up on this node: base commit 53779a28363b79c9d10f4e3a26b9e7f0f3dce9a6 of T137.do is not on the remote yet; run `ham work next` again"}
