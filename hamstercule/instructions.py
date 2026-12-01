@@ -14,8 +14,13 @@ skills a person approved. Nothing provisional goes in,
 because a program reads an instructions file as its user's own words. Everything else in these files (the
 project's own AGENTS.md or CLAUDE.md) is left as it is. The section is taken out again when the change is
 committed, and a file that differs only by it is not reported as one the agent changed: it never lands on the
-project's branch, and never makes every agent look as if it works on the same file. With nothing trusted yet,
-nothing is written.
+project's branch, and never makes every agent look as if it works on the same file.
+
+When the repository is not a small one, the section also holds a code map (codemap.build): an index of its modules,
+their symbols with exact line numbers, its tests and the headings of its long reference docs. The map is derived
+from the commit checked out in the worktree each time the section is written, so it holds no provisional claim and
+no path from another commit. It comes after the trusted records and only takes the room they leave. With nothing
+trusted yet and a small repository, nothing is written.
 """
 from __future__ import annotations
 
@@ -24,7 +29,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from . import library, skills
+from . import codemap, library, skills
 from .gitio import git, git_rc
 from .ws import Workspace
 
@@ -35,10 +40,28 @@ MAIN = "AGENTS.md"
 IMPORTS = {"CLAUDE.md": "@AGENTS.md", "GEMINI.md": "@./AGENTS.md"}
 FILES = (MAIN, *IMPORTS)
 BUDGET = 12_000     # characters: Codex reads at most 32 KiB of AGENTS.md in all, Antigravity 24 KB per file
+MAP_BUDGET = 6_000  # characters the code map may take at most, within BUDGET
+MIN_MAP_HEADROOM = 800      # room the trusted records must leave for a code map to be written at all
 
 
-def section(ws) -> str:
-    """The shared section's text, or "" when the run trusts nothing yet."""
+def section(ws, wt=None) -> str:
+    """The shared section's text: what the run trusts, then the code map of the worktree `wt` in the room left
+    within BUDGET; "" when there is neither."""
+    trusted = _trusted(ws)
+    if wt is None:
+        return trusted
+    room = BUDGET - len(trusted) - (2 if trusted else 0)
+    cmap = ""
+    if room >= MIN_MAP_HEADROOM:
+        try:
+            cmap = codemap.build(Path(wt), min(MAP_BUDGET, room))
+        except Exception:       # a map that cannot be made must never keep a task from starting
+            cmap = ""
+    return "\n\n".join(x for x in (trusted, cmap) if x)
+
+
+def _trusted(ws) -> str:
+    """The section's trusted records, or "" when the run trusts nothing yet."""
     from .engine import superseded
     led = ws.ledger()
     gone = superseded(led)
@@ -136,7 +159,7 @@ def _text(path):
 def write(wt, ws) -> list:
     """Write the shared section into AGENTS.md at the root of a task's worktree, and the imports that let Claude
     Code and Gemini CLI read it. Returns the names written."""
-    body = section(ws)
+    body = section(ws, wt=wt)
     if not body:
         return []
     root = Path(wt).resolve()
