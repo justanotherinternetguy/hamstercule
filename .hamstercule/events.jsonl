@@ -2750,3 +2750,4 @@
 {"t": 1796166879, "event": "compute_job", "job": "J3174b3f93f8c", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T135.do"}
 {"t": 1796166879, "event": "compute_done", "job": "J6d7bf43844d3", "executor": "pve2-cpu", "exit": 0}
 {"t": 1796166881, "event": "compute_done", "job": "J3174b3f93f8c", "executor": "pve2-cpu", "exit": 1}
+{"t": 1796166885, "event": "compute_job", "job": "J4a0947fa3296", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T135.do"}
