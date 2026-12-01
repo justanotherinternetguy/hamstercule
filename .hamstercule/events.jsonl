@@ -2907,3 +2907,4 @@
 {"t": 1796167792, "event": "lesson", "id": "K155", "what": "lesson", "title": "agy's first edit is the first step to end well, counted in start order", "summary": "When finding agy's first project edit from a saved log, pick the first tool step that ends DONE and edits the project, and take its index in start order; do not take the first edit in log order.", "node": "claude-laptop-3dcff640"}
 {"t": 1796167792, "event": "task_posted", "task": "T142", "by": "hub", "approved": true}
 {"t": 1796167792, "event": "task_open", "task": "T142.do", "cap": "research"}
+{"t": 1796167794, "event": "leased", "task": "T142.do", "node": "Pommedeterre08314-dc730941"}
