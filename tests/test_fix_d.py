@@ -47,8 +47,9 @@ class Artifact(unittest.TestCase):
                 self.assertIsNone(res["score"])
                 self.assertNotIn("returncode", res)             # nothing ran
         self.assertFalse((self.root / "pwned").exists())
+        self._a_quoted_artifact_placeholder_cannot_be_broken_out_of()
 
-    def test_a_quoted_artifact_placeholder_cannot_be_broken_out_of(self):
+    def _a_quoted_artifact_placeholder_cannot_be_broken_out_of(self):
         self.ws.cfg["eval"]["cmd"] = 'python3 score.py "{artifact}"'
         res = gate.run_eval(self.ws, 'base.json"; touch pwned; echo "')
         self.assertFalse(res["ok"])
@@ -61,6 +62,7 @@ class Artifact(unittest.TestCase):
         stored = self.ws.state()["champion"]["stored"]
         self.assertTrue(stored.startswith(".hamstercule/champion/baseline/"))
         self.assertTrue(gate.run_eval(self.ws, stored)["ok"])
+        self._a_baseline_set_again_replaces_the_stored_copy_and_a_link_is_not_copied()
 
     def test_the_evaluator_is_told_the_artifact_in_its_environment(self):
         (self.root / "sub").mkdir()
@@ -101,7 +103,7 @@ class Artifact(unittest.TestCase):
                 errs = [e for e in t.problems(self.ws, st) if e.startswith("candidate.artifact")]
                 self.assertTrue(errs, name)
 
-    def test_a_baseline_set_again_replaces_the_stored_copy_and_a_link_is_not_copied(self):
+    def _a_baseline_set_again_replaces_the_stored_copy_and_a_link_is_not_copied(self):
         (self.root / "base.json").write_text(json.dumps({"x": [3.0, -2.0, 4.0]}))
         engine.set_baseline(self.ws, "base.json")
         stored = self.root / self.ws.state()["champion"]["stored"]

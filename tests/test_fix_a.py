@@ -77,8 +77,9 @@ class Served(unittest.TestCase):
             team["url"] = "https://hub.example/$(reboot)"
             self.t.hub.save_team(team)
         self.assertEqual(self.call("GET", "/join.sh", token=False)[0], 400)            # the remembered one too
+        self._join_sh_is_not_served_to_the_internet_or_at_any_path_that_ends_in_it()
 
-    def test_join_sh_is_not_served_to_the_internet_or_at_any_path_that_ends_in_it(self):
+    def _join_sh_is_not_served_to_the_internet_or_at_any_path_that_ends_in_it(self):
         self.assertEqual(self.call("GET", "/join.sh", token=False, headers={"Tailscale-Funnel-Request": "?1"})[0], 403)
         self.assertEqual(self.call("GET", "/v1/library/join.sh", token=False)[0], 401)  # an API path: needs a key
 
@@ -95,8 +96,9 @@ class Served(unittest.TestCase):
                       + b"\r\nTransfer-Encoding: chunked\r\n\r\n" + b"%x\r\n" % len(env) + env)
             s.shutdown(socket.SHUT_WR)                                      # ends without its last chunk
             self.assertIn(b" 400 ", s.makefile("rb").readline())          # an error, not an empty body taken
+        self._a_chunked_request_that_is_not_a_push_is_read_whole()
 
-    def test_a_chunked_request_that_is_not_a_push_is_read_whole(self):
+    def _a_chunked_request_that_is_not_a_push_is_read_whole(self):
         env = json.dumps({"proto": 2, "seq": 0, "type": "want", "body": {}}).encode()
         framed = b"%x\r\n" % 10 + env[:10] + b"\r\n" + b"%x\r\n" % (len(env) - 10) + env[10:] + b"\r\n0\r\n\r\n"
         status, _, body = self.call("POST", "/v1/envelope", raw=framed, headers={"Transfer-Encoding": "chunked"})
@@ -153,8 +155,9 @@ class Served(unittest.TestCase):
         status, _, _ = self.call("GET", f"/?token={self.token}", token=False,
                                  headers={"Tailscale-Funnel-Request": "?1"})
         self.assertEqual(status, 403)
+        self._a_key_carried_to_another_person_does_not_open_the_status_page()
 
-    def test_a_key_carried_to_another_person_does_not_open_the_status_page(self):
+    def _a_key_carried_to_another_person_does_not_open_the_status_page(self):
         self.t.hub.trust_identity = True
         with self.t.ws.lock():
             team = self.t.hub.team()

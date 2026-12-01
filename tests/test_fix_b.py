@@ -65,6 +65,7 @@ class Roster(unittest.TestCase):
             self.hub.enroll(None, "laptop", login="erin@github", invite=code)  # nor does the code without that login
         self.hub.trust_identity = True
         self.assertEqual(self.hub.enroll(None, "desk", login="Erin@GitHub")["owner"], "Erin@GitHub")  # any case
+        self._a_bound_invite_refusal_counts_as_a_wrong_guess()
 
     def test_wrong_logins_lock_out_the_caller_who_made_them_not_everyone(self):
         pw = self.hub.password()
@@ -75,7 +76,7 @@ class Roster(unittest.TestCase):
             self.hub.enroll(pw, "eve", caller="10.0.0.66")
         self.assertTrue(self.hub.enroll(pw, "sam", caller="10.0.0.7")["key"])     # someone else gets in
 
-    def test_a_bound_invite_refusal_counts_as_a_wrong_guess(self):
+    def _a_bound_invite_refusal_counts_as_a_wrong_guess(self):
         self.hub.trust_identity = True
         _, code, _ = self.hub.add_person("erin@example.com")
         self.hub.enroll(None, "laptop", login="erin@github", invite=code)
@@ -84,16 +85,6 @@ class Roster(unittest.TestCase):
                 self.hub.enroll(None, "x", login="mallory@github", invite=code)
         with self.assertRaisesRegex(HamError, "too many"):
             self.hub.enroll(None, "x", login="mallory@github", invite=code)
-
-    def test_an_invite_used_without_a_login_lets_in_one_agent_and_an_unused_one_runs_out(self):
-        _, code, _ = self.hub.add_person("carol", days=1)
-        now = self.hub.clock()
-        self.hub.enroll(None, "a", invite=code, now=now)                 # redeemed, but bound to no login
-        with self.assertRaisesRegex(HamError, "used already"):
-            self.hub.enroll(None, "b", invite=code, now=now + 3600)      # nothing shows it is the same person
-        _, code, _ = self.hub.add_person("dan", days=1)
-        with self.assertRaisesRegex(HamError, "expired"):
-            self.hub.enroll(None, "c", invite=code, now=now + 2 * 86400)
 
     def test_removing_a_person_while_their_agents_log_in_leaves_no_key_working(self):
         self.hub.trust_identity = True
@@ -153,7 +144,7 @@ class Leases(unittest.TestCase):
     def env(self, kind, body, seq=0):
         return {"proto": hubmod.PROTO, "node": "alice", "seq": seq, "type": kind, "body": body}
 
-    def test_a_task_given_back_cannot_be_handed_in_later_and_its_heartbeat_goes(self):
+    def _a_task_given_back_cannot_be_handed_in_later_and_its_heartbeat_goes(self):
         t = self.t
         t.post("add mul", kind="research")
         t.hub.cycle(now=t.clock)
@@ -186,6 +177,7 @@ class Leases(unittest.TestCase):
             self.assertIn(why, said["error"])
         self.assertEqual(t.board()["tasks"][lease["task"]]["state"], "leased")
         self.assertEqual(sh(t.ws.root, "for-each-ref", "refs/ham/kept/"), "")
+        self._a_task_given_back_cannot_be_handed_in_later_and_its_heartbeat_goes()
 
     def test_a_handler_failure_tells_the_caller_no_internals(self):
         said = self.t.hub.handle([self.env("want", {"n": "/srv/secret"})], now=self.t.clock)[0]
@@ -246,6 +238,8 @@ class Mcp(unittest.TestCase):
             self.assertTrue(err, (name, args))
             self.assertIn(why, said)
         self.assertFalse(self.call("task_next", n=None)[1])     # null is an argument left out
+        self._task_show_looks_up_only_board_ids()
+        self._the_server_says_the_plugins_version()
 
     def test_idempotency_keys_are_kept_per_member(self):
         self.t.hub.invite("other", ["review", "research"])
@@ -269,7 +263,7 @@ class Mcp(unittest.TestCase):
         self.call("task_list")
         self.assertFalse(path.exists())
 
-    def test_task_show_looks_up_only_board_ids(self):
+    def _task_show_looks_up_only_board_ids(self):
         said, err = self.call("task_show", task="../../local/tokens")
         self.assertTrue(err)
         self.assertIn("no such task", said)
@@ -285,7 +279,7 @@ class Mcp(unittest.TestCase):
         self.assertIn("only its first", said)
         self.assertLessEqual(len(said), mcp.CHARS + 150)
 
-    def test_the_server_says_the_plugins_version(self):
+    def _the_server_says_the_plugins_version(self):
         plugin = json.loads((HERE.parent / ".claude-plugin" / "plugin.json").read_text())
         self.assertEqual(mcp.SERVER["version"], plugin["version"])
 

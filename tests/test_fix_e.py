@@ -224,8 +224,9 @@ class Board(unittest.TestCase):
         self.assertIn("&lt;/task-text>", text)
         inline = board.inline_prompt(ws, st, board.task(ws, st, f"{a}.do"))
         self.assertEqual((inline.count("</task-text>"), inline.count("<task-text>")), (1, 1))
+        self._the_posters_rules_stay_in_the_task_text_and_never_among_the_hubs()
 
-    def test_the_posters_rules_stay_in_the_task_text_and_never_among_the_hubs(self):
+    def _the_posters_rules_stay_in_the_task_text_and_never_among_the_hubs(self):
         ws, st = self.ws, self.st
         a = board.post(ws, st, "Add mul", "Add mul.\n\nMust not:\n- edit add()\n", "do", "tests", (), "bob", True, 0)
         board.step(ws, st, 1)
@@ -336,6 +337,7 @@ class Board(unittest.TestCase):
         self.assertFalse(board.covers("src", "srcs/a.py"))
         self.assertEqual(board.within(["src/"], ["*", "src/x.py", "lib/[a].py"]), ["src/x.py"])   # names are names
         self.assertTrue(board.overlaps(["src/**"], ["src/x"]))
+        self._query_parameters_that_only_say_who_shared_a_link_go()
 
     def test_a_title_that_says_it_reverts_a_commit_reverts_nothing(self):
         ws = self.ws
@@ -349,7 +351,7 @@ class Board(unittest.TestCase):
         sh(root, "update-ref", board.MAIN, spoof)
         self.assertEqual(board.reverted(ws), set())
 
-    def test_query_parameters_that_only_say_who_shared_a_link_go(self):
+    def _query_parameters_that_only_say_who_shared_a_link_go(self):
         self.assertEqual(board.norm_link("https://x.com/a?utm_source=x&id=5"), "x.com/a?id=5")
         self.assertEqual(board.norm_link("https://www.example.com/p/?s=20&t=1"), "example.com/p")
 

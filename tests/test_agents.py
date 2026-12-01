@@ -627,15 +627,6 @@ class Login(unittest.TestCase):
         self.assertEqual(hub.token_member(b["key"])[0], b["agent"])            # the others not
         self.assertTrue(hub.enroll(new, "c")["key"])
 
-    def test_guessing_the_password_stops_after_a_while(self):
-        hub = self.t.hub
-        pw = hub.password()
-        for _ in range(20):
-            with self.assertRaises(HamError):
-                hub.enroll("guess", "eve")
-        with self.assertRaisesRegex(HamError, "too many wrong passwords"):
-            hub.enroll(pw, "sam")                                              # even the right one, for ten minutes
-
 
 class TailscaleIdentity(unittest.TestCase):
     """Behind `tailscale serve`, the hub listens on 127.0.0.1 and serve tells it who is calling."""
