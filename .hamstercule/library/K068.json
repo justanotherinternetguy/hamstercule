@@ -1,0 +1,29 @@
+{
+ "id": "K068",
+ "kind": "lesson",
+ "title": "Kind.paths is read only by Activity.project_edit",
+ "summary": "A change that only rewrites Kind.paths (for example joining relative paths onto a shell `cd DIR`) cannot change a call's label; check first_edit_ms on saved logs instead.",
+ "tags": [],
+ "links": [
+  "T075.do"
+ ],
+ "by": "Pommedeterre08314-dc730941",
+ "owner": "wintersnowman140@gmail.com",
+ "t": 1796150282,
+ "status": "open",
+ "chars": 261,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "Pommedeterre08314-dc730941",
+  "owner": "wintersnowman140@gmail.com",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T075.do",
+  "commit": "c89321835e455bc2db3f2af6c8ff6d35a393e5ef"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

@@ -1,0 +1,12 @@
+{
+ "name": "tests",
+ "cmd": "python3 tests/run.py -j 16",
+ "commit": "c89321835e455bc2db3f2af6c8ff6d35a393e5ef",
+ "ok": true,
+ "exit": 0,
+ "job": "Jce660e3b5028",
+ "executor": "pve1-gpu",
+ "log": "...........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n475 tests in 37s on 16 workers; slowest: test_one_command_serves_a_run_and_works_it_with_lo 36s, test_any_agent_program_that_takes_a_prompt_can_wor 35s, test_an_existing_project_is_adopted_and_its_first_ 33s, test_from_the_password_to_a_finished_run 15s, test_joining_with_an_address_and_a_password_and_wo 13s\nOK\n",
+ "tail": "...........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n475 tests in 37s on 16 workers; slowest: test_one_command_serves_a_run_and_works_it_with_lo 36s, test_any_agent_program_that_takes_a_prompt_can_wor 35s, test_an_existing_project_is_adopted_and_its_first_ 33s, test_from_the_password_to_a_finished_run 15s, test_joining_with_an_address_and_a_password_and_wo 13s\nOK\n",
+ "seconds": 45.1
+}
