@@ -2,6 +2,7 @@
 import json
 import os
 import socket
+import shlex
 import shutil
 import subprocess
 import sys
@@ -1083,6 +1084,21 @@ class CommandLine(unittest.TestCase):
         self.assertNotEqual(agents["alice"]["token"], agents["bob"]["token"])               # each its own key
         again = ham(clones["alice"], *join[1:])                                             # joining twice is the
         self.assertIn(f" as {agents['alice']['name']} ", again)                       # same agent
+        carol = tmp / "carol"                                                               # a revoked agent, given
+        sh(tmp, "clone", "-q", str(remote), str(carol))                                     # a fresh key, rejoins
+        ham(carol, *join[1:], "--name", "carol-laptop", "--owner", "carol")                 # with it, not with the
+        old = json.loads((carol / ".ham-node" / "node.json").read_text())                   # token node.json keeps
+        ham(ws.root, "hub", "revoke", old["name"])
+        line = next(ln for ln in ham(ws.root, "hub", "key", "carol").splitlines() if "HAM_KEY=" in ln)
+        words = shlex.split(line)
+        key, name = words[0].split("=", 1)[1], words[words.index("--name") + 1]
+        p = subprocess.run([exe, "join", "--hub", url, "--name", name, "--no-setup", "--no-background"], cwd=carol,
+                           capture_output=True, text=True, timeout=120, env={**os.environ, "HAM_KEY": key})
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn("not the one saved in .ham-node/node.json", p.stdout)
+        now = json.loads((carol / ".ham-node" / "node.json").read_text())
+        self.assertEqual((now["token"], now["name"]), (key, name))
+        ham(ws.root, "hub", "revoke", name)                                                 # out of the run again
         self.assertIn("shared as K001", ham(clones["alice"], "share", "--kind", "note", "--title", "t", "--summary", "c"))
         seen = ""
         for _ in range(50):                                                                 # once it is published

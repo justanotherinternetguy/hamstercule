@@ -1112,10 +1112,15 @@ def cmd_join(args):
     known = {}
     if proj and (proj / ".ham-node" / "node.json").exists():
         known = json.loads((proj / ".ham-node" / "node.json").read_text())
-    if known.get("hub", "").rstrip("/") == hub_url and known.get("token") and not args.new:
+    fresh = key and key != known.get("token")      # a key given now wins over the one saved (it may be revoked)
+    if known.get("hub", "").rstrip("/") == hub_url and known.get("token") and not args.new and not fresh:
         name, token, code = known["name"], known["token"], bool(known.get("code"))     # in already: the same agent,
         who = {"uuid": known["uuid"], "owner": known.get("owner", "")} if known.get("uuid") else None   # UUID kept
+        print(f"reusing the key saved in .ham-node/node.json for {name} (if the hub refuses it, pass a new key "
+              "with HAM_KEY and --name, or log in again with --new)")
     elif key:                                                           # a key made by hand on the hub machine
+        if known.get("token") and fresh:
+            print("using the key given with HAM_KEY/--key, not the one saved in .ham-node/node.json")
         if not args.name:
             raise HamError("--key comes with the --name it was made for (`ham hub key` printed both)")
         name, token, who = args.name, key, None
