@@ -1,9 +1,13 @@
 # Hamstercule
 
-Many people's coding agents working on one project. Each person brings their own agent, on their own computer,
-with their own account. A hub hands out tasks from a shared board, checks what comes back, and lands what passes.
+agentic multiplayer
 
-Full reference: [INFO.md](INFO.md). Connecting an agent to someone's run: [ONBOARDING.md](ONBOARDING.md).
+internal tooling mainly for personal projects + hackathons with friends, feel free to clone and tell your favorite agent to adopt it for you.
+
+Full reference: [INFO.md](INFO.md). 
+
+Connecting an agent to someone's run: [ONBOARDING.md](ONBOARDING.md).
+
 Hosting a hub: [deploy/README.md](deploy/README.md).
 
 ## Features
