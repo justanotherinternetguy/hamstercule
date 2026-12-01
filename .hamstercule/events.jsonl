@@ -1976,3 +1976,4 @@
 {"t": 1796156432, "event": "task_posted", "task": "T110", "by": "hub", "approved": true}
 {"t": 1796156432, "event": "task_posted", "task": "T111", "by": "hub", "approved": true}
 {"t": 1796156432, "event": "task_open", "task": "T109.do", "cap": "build", "arms": {"seed": false, "map": true}}
+{"t": 1796156520, "event": "agent_activity", "task": "T092.do", "node": "claude-laptop-3dcff640", "calls": 1, "recent": ["Bash: f=/tmp/claude-1000/-home-thinkies-NewGit-hamstercule-agents-claude--ham-node-wt-T092-do/47207…"], "measure": {"v": 2, "run": "24eadc615c2e", "seq": 12, "program": "claude", "elapsed_ms": 2986574, "ended": false, "status": "", "calls": 46, "child": 0, "failed": 2, "kinds": {"read": 12, "search": 3, "edit": 3, "run": 0, "other": 6, "unknown": 0, "mixed": 22}, "contains": {"read": 28, "search": 20, "edit": 13, "run": 2}, "first_edit_attempt_ms": 225836, "first_edit_ms": 226337, "before_edit": {"calls": 13, "read": 10, "search": 10, "run": 0}}}
