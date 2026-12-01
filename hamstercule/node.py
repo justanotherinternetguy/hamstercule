@@ -1087,6 +1087,10 @@ class Node:
                 self.sessions(t["id"], lease=t.get("lease"), harness=self.harness.name, state="running", **kw)
         ran = drive.run_task(ws, t, logs=self.dir / "logs", stop=stop, h=self.harness, activity=act, steer=steer,
                              resume=resume, started=remember)
+        # The process has exited: its run's final measure (ended) goes to the hub now, before the work is handed in.
+        # A beat that cannot be sent is kept in the outbox and sent ahead of the next envelope.
+        with contextlib.suppress(HamError, OSError):
+            self.beat(t["id"])
         # Ended, however it ended. A run stopped as stuck starts afresh next time, whoever takes the task.
         with contextlib.suppress(OSError, HamError):
             if t["id"] in self.sessions():          # not one whose lease went meanwhile

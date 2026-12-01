@@ -14,11 +14,15 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import shlex
 import sys
 import threading
+import time
+import uuid
 from collections import deque, namedtuple
+from datetime import datetime, timezone
 from pathlib import Path
 
 # A call that names something worth showing names it under one of these. Anything else it was given (the text of an
@@ -600,26 +604,81 @@ def shell_kinds(command, depth=0) -> Kind:
 class Activity:
     """What one agent did since the node last told the hub: calls started and how many failed, the last few of
     them, the files it changed, API retries and refused calls. The node takes it with every heartbeat, so the hub
-    hears at most one summary per task per beat, whatever the agent does in between."""
-    KEEP = 6
+    hears at most one summary per task per beat, whatever the agent does in between.
 
-    def __init__(self, root=None, trace=None):
-        """`trace`: a list to append [line, label, rule] to for every call started (replay), or None."""
-        self.root, self.lock, self.trace = root, threading.Lock(), trace
-        # since the agent started, never emptied by reset() or take(): calls, a subagent's among them, and by kind
-        self.total, self.child = 0, 0
-        self.kinds, self.contains = dict.fromkeys(LABELS, 0), dict.fromkeys(CONTAINS, 0)
+    Beside that interval it keeps a measure of the whole agent process run, from `begin()` (the Stream that reads
+    the process starts it) to `end()` (the Stream is closed when the process has exited): every call by kind, how
+    long the run took, and when the agent first changed a file of the project. `measure()` is that snapshot, and
+    take() carries one in every summary while there is something to say, and a final one once the run ended."""
+    KEEP = 6
+    SKIP = (".git", ".hamstercule", ".ham-node")    # where a change is the harness's or git's, not the project's
+
+    def __init__(self, root=None, trace=None, clock=time.monotonic):
+        """`trace`: a list to append [line, label, rule] to for every call started (replay), or None. `clock`:
+        seconds, monotonic (a replay's may say None: the time is not known yet)."""
+        self.root, self.lock, self.trace, self.clock = root, threading.Lock(), trace, clock
+        self.run, self.program, self.seq, self.status = None, "", 0, ""        # no run until begin()
+        self.t0, self.t_end, self.ended, self.final = None, None, False, False
+        self._lifetime()
         self.reset()
+
+    def _lifetime(self):
+        # since the run began, never emptied by reset() or take(): calls, a subagent's among them, and by kind
+        self.total, self.child, self.failed_total = 0, 0, 0
+        self.kinds, self.contains = dict.fromkeys(LABELS, 0), dict.fromkeys(CONTAINS, 0)
+        self.first_attempt, self.first_edit, self.before_edit = None, None, None
+
+    def begin(self, program):
+        """An agent process run starts: a new run id, its clock at 0, its counts at 0."""
+        with self.lock:
+            self.run, self.program, self.seq = uuid.uuid4().hex[:12], str(program or ""), 0
+            self.t0, self.t_end, self.ended, self.status, self.final = self.clock(), None, False, "", False
+            self._lifetime()
+
+    def end(self, status=None):
+        """The run is over (its process exited): its time stops, and its last snapshot says so."""
+        with self.lock:
+            if self.run is not None and not self.ended:
+                self.t_end, self.ended = self.clock(), True
+                self.status = str(status or "")[:20]
 
     def reset(self):
         self.calls, self.failed, self.retries, self.retry_error = 0, 0, 0, ""
         self.recent, self.files, self.denied = deque(maxlen=self.KEEP), {}, []
 
-    def started(self, line, kind=None, child=False):
-        """A call started: `kind` what classify() made of it (None: not known), `child` one of a subagent's."""
+    def _ms(self, now):
+        """Milliseconds since the run began, None when either time is not known."""
+        return None if now is None or self.t0 is None else max(0, int(round((now - self.t0) * 1000)))
+
+    def project_edit(self, kind) -> bool:
+        """A call that tries to change a file of the project: an edit naming a path inside the root, not under
+        .git/, .hamstercule/ or .ham-node/ (with no root, any relative path). An edit of unknown paths is not."""
+        if not isinstance(kind, Kind) or "edit" not in kind.kinds:
+            return False
+        for path in kind.paths:
+            if not isinstance(path, str) or not path or path[0] in "~$":
+                continue
+            if self.root is None:
+                if os.path.isabs(path):
+                    continue
+                rel = os.path.normpath(path)
+            else:
+                root = os.path.normpath(str(self.root))
+                rel = os.path.relpath(os.path.normpath(os.path.join(root, path)), root)
+            parts = Path(rel).parts
+            if parts and parts[0] not in self.SKIP and parts[0] not in ("..", "."):
+                return True
+        return False
+
+    def started(self, line, kind=None, child=False, timed=True) -> dict:
+        """A call started: `kind` what classify() made of it (None: not known), `child` one of a subagent's,
+        `timed` False when the program says of a call only once it is over (its start is not this moment). The
+        counts of the calls started before it, for finished() to take as `before`."""
         kind = kind if isinstance(kind, Kind) else Kind(UNKNOWN, "none", ())
         name = label(kind)
+        edit = timed and self.project_edit(kind)
         with self.lock:
+            before = {"calls": self.total, **{k: self.contains[k] for k in ("read", "search", "run")}}
             self.calls += 1
             self.recent.append(line)
             self.total += 1
@@ -627,8 +686,11 @@ class Activity:
             self.kinds[name] += 1
             for k in CONTAINS:
                 self.contains[k] += k in kind.kinds
+            if edit and self.first_attempt is None:
+                self.first_attempt = self._ms(self.clock())
             if self.trace is not None:
                 self.trace.append([line, name, kind.rule])
+        return before
 
     def counts(self) -> dict:
         """Every call since the agent started, by kind: `kinds` one label a call, `contains` each call once for
@@ -637,10 +699,20 @@ class Activity:
             return {"calls": self.total, "child": self.child, "kinds": dict(self.kinds),
                     "contains": dict(self.contains)}
 
-    def finished(self, ok):
-        if not ok:
-            with self.lock:
+    def finished(self, ok, kind=None, before=None):
+        """A call ended, `ok` or not. `kind` what it was, when a success of it may be the first change to the
+        project (None: it is not), and `before` what started() said of the calls before it."""
+        edit = ok and self.project_edit(kind)
+        with self.lock:
+            if not ok:
                 self.failed += 1
+                self.failed_total += 1
+            elif edit and self.before_edit is None:
+                self.first_edit = self._ms(self.clock())
+                if self.first_attempt is None:      # its start was not seen: it was tried when it was done
+                    self.first_attempt = self.first_edit
+                b = before if isinstance(before, dict) else {}
+                self.before_edit = {k: int(b.get(k) or 0) for k in ("calls", "read", "search", "run")}
 
     def changed(self, path):
         with self.lock:
@@ -657,13 +729,31 @@ class Activity:
             if len(self.denied) < 5:
                 self.denied.append(scrub(line))
 
+    def _measure(self) -> dict:
+        self.seq += 1
+        return {"v": CLASSIFIER, "run": self.run, "seq": self.seq, "program": self.program,
+                "elapsed_ms": self._ms(self.t_end if self.ended else self.clock()), "ended": self.ended,
+                "status": self.status, "calls": self.total, "child": self.child, "failed": self.failed_total,
+                "kinds": dict(self.kinds), "contains": dict(self.contains),
+                "first_edit_attempt_ms": self.first_attempt, "first_edit_ms": self.first_edit,
+                "before_edit": dict(self.before_edit) if self.before_edit is not None else None}
+
+    def measure(self) -> dict:
+        """The run so far, cumulative: the snapshot the hub keeps for each agent process run."""
+        with self.lock:
+            return self._measure()
+
     def take(self) -> dict | None:
-        """The summary so far, emptied; None when there is nothing to say."""
+        """The summary so far, emptied, with the run's measure; None when there is nothing to say. A run that
+        ended has its final measure said once, and nothing after it."""
         with self.lock:
             out = {k: v for k, v in (("calls", self.calls), ("failed", self.failed), ("recent", list(self.recent)),
                                      ("files", list(self.files)), ("retries", self.retries),
                                      ("retry_error", self.retry_error), ("denied", self.denied)) if v}
             self.reset()
+            if self.run is not None and not self.final and (out or self.ended):
+                out["measure"] = self._measure()
+                self.final = self.ended
         return out or None
 
 
@@ -683,6 +773,7 @@ class Stream:
         self.buf, self.session, self.results, self.status, self.loop = b"", None, 0, None, None
         self.pending, self.seen, self.acked, self.skipping = {}, {}, set(), False
         self.anon = {}                  # Codex items with no id, started and not yet completed, by what they were given
+        self.activity.begin(kind)       # made just before the program's process starts: its run starts now
 
     def feed(self, data: bytes):
         self.buf += data
@@ -700,6 +791,7 @@ class Stream:
         if self.buf.strip() and not self.skipping:
             self.line(self.buf)
         self.buf = b""
+        self.activity.end(self.status)
 
     def line(self, raw):
         try:
@@ -721,10 +813,10 @@ class Stream:
             del self.seen[next(iter(self.seen))]
         return True
 
-    def opened(self, key, name, args, main=True, kind=None):
-        """A call started: remember what the loop check and a refusal need of it, and what kind of call it is, not
-        the call itself."""
-        self.pending[key] = (name, digest(args), brief(name, args, self.root), main, kind)
+    def opened(self, key, name, args, main=True, kind=None, before=None, line=None):
+        """A call started: remember what the loop check and a refusal need of it, what kind of call it is and the
+        counts of the calls before it (Activity.started), not the call itself."""
+        self.pending[key] = (name, digest(args), line or brief(name, args, self.root), main, kind, before)
         if len(self.pending) > self.MAX_OPEN:
             del self.pending[next(iter(self.pending))]
 
@@ -753,9 +845,9 @@ class Stream:
                 if isinstance(b, dict) and b.get("type") == "tool_use" and isinstance(b.get("id"), str) \
                         and b["id"] not in self.pending:
                     name, args = str(b.get("name") or "tool"), b.get("input") or {}
-                    kind = classify(name, args)
-                    self.opened(b["id"], name, args, main, kind)
-                    self.activity.started(self.pending[b["id"]][2], kind, child=not main)
+                    kind, line = classify(name, args), brief(name, args, self.root)
+                    before = self.activity.started(line, kind, child=not main)
+                    self.opened(b["id"], name, args, main, kind, before, line)
                     if name in EDITS and isinstance(args, dict):
                         path = args.get("file_path") or args.get("notebook_path")
                         if path and isinstance(path, str):
@@ -766,8 +858,8 @@ class Stream:
             for b in blocks:
                 if isinstance(b, dict) and b.get("type") == "tool_result" and isinstance(b.get("tool_use_id"), str) \
                         and b["tool_use_id"] in self.pending:
-                    name, args, line, own, _ = self.pending.pop(b["tool_use_id"])
-                    self.activity.finished(not b.get("is_error"))
+                    name, args, line, own, kind, before = self.pending.pop(b["tool_use_id"])
+                    self.activity.finished(not b.get("is_error"), kind, before)
                     if own:
                         self.step(name, args, b.get("content"), line)
         elif t == "system" and sub == "api_retry":
@@ -800,12 +892,12 @@ class Stream:
             # counted and classified once, on the first update that says what it was given (or the last, if none
             # does): a DONE without parameters keeps what its ACTIVE was
             if (info.get("parameters") or state in self.AGY_ENDED) and self.mark(("started", idx)):
-                kind = classify(name, args)
-                self.activity.started(brief(name, args, self.root), kind)
-                self.opened(("agy", idx), name, args, kind=kind)
+                kind, line = classify(name, args), brief(name, args, self.root)
+                before = self.activity.started(line, kind)
+                self.opened(("agy", idx), name, args, kind=kind, before=before, line=line)
             if state in self.AGY_ENDED and self.mark(("done", idx)):
-                self.activity.finished(state == "DONE" and not info.get("error"))
                 was = self.pending.pop(("agy", idx), None)
+                self.activity.finished(state == "DONE" and not info.get("error"), *(was[4:6] if was else ()))
                 said = [info.get("output"), info.get("error")]
                 # Antigravity 1.5 ends a step with neither what it was given nor what came of it: four different
                 # edits of one file would look like one call repeated. With no result there is no loop to tell.
@@ -837,13 +929,15 @@ class Stream:
             # one call however many files it changes, counted when first heard of
             paths = [c["path"] for c in item.get("changes") or []
                      if isinstance(c, dict) and isinstance(c.get("path"), str)]
-            if t in ("item.started", "item.completed") and self.begun(t, iid, ("file_change", paths)):
-                self.activity.started(brief("file_change", {"path": paths[0]} if paths else {}, self.root),
-                                      classify("file_change", item))
+            line = brief("file_change", {"path": paths[0]} if paths else {}, self.root)
+            k = classify("file_change", item)
+            if t == "item.started":         # its start is not when it changed anything: timed at its completion
+                self.codex_call(t, iid, ("file_change", paths), line, k, timed=False)
             if t == "item.completed" and (iid is None or self.mark(("done", iid))):
+                before = self.codex_call(t, iid, ("file_change", paths), line, k, timed=False)
                 for p in paths:
                     self.activity.changed(p)
-                self.activity.finished(str(item.get("status") or "completed").lower() == "completed")
+                self.activity.finished(str(item.get("status") or "completed").lower() == "completed", k, before)
             return
         else:
             if t in ("turn.completed", "turn.failed"):
@@ -851,35 +945,46 @@ class Stream:
                 self.status = "failed" if t == "turn.failed" else "completed"
             return
         what = ("command_execution", item.get("command")) if kind == "command_execution" else (name, args)
-        if t == "item.started" and self.begun(t, iid, what):
-            self.activity.started(brief(name, args, self.root), classify(*what))
+        line, k = brief(name, args, self.root), classify(*what)
+        if t == "item.started":
+            self.codex_call(t, iid, what, line, k)
         elif t == "item.completed" and (iid is None or self.mark(("done", iid))):     # once, however often said
-            if self.begun(t, iid, what):        # a call reported only once it was over
-                self.activity.started(brief(name, args, self.root), classify(*what))
+            before = self.codex_call(t, iid, what, line, k)     # started here if reported only once it was over
             status = str(item.get("status") or "").lower()
             if status in ("declined", "rejected", "denied"):
-                self.activity.refused(brief(name, args, self.root))
-            self.activity.finished(status == "completed" and item.get("exit_code") in (0, None)
-                                   and not item.get("error"))
+                self.activity.refused(line)
+            ok = status == "completed" and item.get("exit_code") in (0, None) and not item.get("error")
+            # a command changes the project when it ran to the end and said so
+            edited = ok and (kind != "command_execution" or item.get("exit_code") == 0)
+            self.activity.finished(ok, k if edited else None, before)
             self.step(name, args, [item.get("aggregated_output"), item.get("exit_code"), item.get("result"),
                                    item.get("error")])
 
-    def begun(self, t, iid, what) -> bool:
-        """Codex: True when this item event is the first heard of its call. An item without an id is told by what
-        it was given: its completion pairs with one started before it, else it is a call of its own."""
+    def codex_call(self, t, iid, what, line, kind, timed=True):
+        """Codex: count the call of this item event if it is the first heard of it, and give the counts of the
+        calls before it (Activity.started) for its completion. An item without an id is told by what it was given:
+        its completion pairs with one started before it, else it is a call of its own."""
+        done = t == "item.completed"
         if iid is not None:
-            return self.mark(("started", iid))
+            if not self.mark(("started", iid)):
+                was = self.pending.pop(("codex", iid), None) if done else None
+                return was[5] if was else None
+            before = self.activity.started(line, kind, timed=timed)
+            if not done:
+                self.opened(("codex", iid), what[0], what[1], kind=kind, before=before, line=line)
+            return before
         key = digest(*what)
-        if t == "item.completed" and self.anon.get(key):
-            self.anon[key] -= 1
+        if done and self.anon.get(key):
+            before = self.anon[key].pop(0)
             if not self.anon[key]:
                 del self.anon[key]
-            return False
-        if t == "item.started":
-            self.anon[key] = self.anon.get(key, 0) + 1
+            return before
+        before = self.activity.started(line, kind, timed=timed)
+        if not done:
+            self.anon.setdefault(key, []).append(before)
             if len(self.anon) > self.MAX_OPEN:
                 del self.anon[next(iter(self.anon))]
-        return True
+        return before
 
 
 def user_message(text, uuid=None) -> bytes:
@@ -890,19 +995,46 @@ def user_message(text, uuid=None) -> bytes:
     return (json.dumps(msg) + "\n").encode()
 
 
+def when(e):
+    """An event's own time, in seconds since the epoch: its `timestamp`, ISO-8601 (Claude's stream-json) or epoch
+    seconds. None when it has none."""
+    ts = e.get("timestamp") if isinstance(e, dict) else None
+    if isinstance(ts, (int, float)) and not isinstance(ts, bool):
+        return float(ts) if abs(ts) < 1e11 else None        # not NaN, not infinite, not in milliseconds
+    if isinstance(ts, str) and ts:
+        try:
+            d = datetime.fromisoformat(ts[:-1] + "+00:00" if ts.endswith(("Z", "z")) else ts)
+            return (d if d.tzinfo else d.replace(tzinfo=timezone.utc)).timestamp()
+        except (ValueError, OverflowError, OSError):
+            return None
+    return None
+
+
 def replay(program, logs, calls=False, out=sys.stdout):
-    """Each saved log of `program` read again as the node read it: one JSON line of its call counts."""
+    """Each saved log of `program` read again as the node read it: one JSON line of its call counts and its run's
+    measure. The clock is the latest `timestamp` of the events read so far: the times are the log's own, from its
+    first timestamped event, and unknown (null) in a log without them."""
     for log in logs:
         try:
             data = Path(log).read_bytes()
         except OSError as e:
             print(json.dumps({"log": Path(log).name, "error": str(e)}), file=out)
             continue
-        act = Activity(trace=[] if calls else None)
+        now = [None]
+        act = Activity(trace=[] if calls else None, clock=lambda: now[0])
         s = Stream(program, act, repeats=0)
-        s.feed(data)
+        for raw in data.split(b"\n"):
+            try:
+                ts = when(json.loads(raw))
+            except ValueError:
+                ts = None
+            if ts is not None:
+                now[0] = ts if now[0] is None else max(now[0], ts)
+                if act.t0 is None:
+                    act.t0 = ts
+            s.feed(raw + b"\n")
         s.close()
-        said = {"log": Path(log).name, "program": program, "classifier": CLASSIFIER, **act.counts()}
+        said = {"log": Path(log).name, "program": program, "classifier": CLASSIFIER, **act.counts(), **act.measure()}
         if calls:
             said["trace"] = act.trace
         print(json.dumps(said), file=out)
@@ -911,7 +1043,8 @@ def replay(program, logs, calls=False, out=sys.stdout):
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="python3 -m hamstercule.stream", description=__doc__.split("\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
-    r = sub.add_parser("replay", help="count the calls of saved node logs by kind")
+    r = sub.add_parser("replay", help="count the calls of saved node logs by kind, and time each run by its "
+                                      "events' own timestamps")
     r.add_argument("program", choices=("claude", "agy", "codex"))
     r.add_argument("logs", nargs="+", metavar="LOG")
     r.add_argument("--calls", action="store_true", help="add each call: its line, label and rule")

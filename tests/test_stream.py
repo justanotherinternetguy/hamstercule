@@ -118,7 +118,8 @@ class Parsing(unittest.TestCase):
                                                      "output": "ok"}},
                  {"type": "result", "conversation_id": "c-123", "status": "CANCELED"}).encode())
         self.assertEqual((a.session, a.status, a.results), ("c-123", "CANCELED", 1))
-        self.assertEqual(a.activity.take(), {"calls": 1, "recent": ["run_command: make test"]})
+        got = a.activity.take()
+        self.assertEqual((got.pop("measure")["calls"], got), (1, {"calls": 1, "recent": ["run_command: make test"]}))
         # as Antigravity 1.5 writes them: each event's fields under its own name
         nested = J(*({"event": k, "conversation_id": "c-9", k: {kk: v for kk, v in e.items() if kk != "type"}}
                      for k, e in (("step_update", {"step_index": 3, "state": "ACTIVE", "step_type": "tool",
@@ -148,7 +149,9 @@ class Parsing(unittest.TestCase):
                                                      "status": "declined"}},
                  {"type": "turn.completed", "usage": {"input_tokens": 3, "output_tokens": 4}}).encode())
         self.assertEqual((c.session, c.results), ("0199a213-81c0-7800-8aa1-bbab2a035a53", 1))
-        self.assertEqual(c.activity.take(), {"calls": 3, "failed": 1, "recent": ["shell: bash -lc ls", "file_change: calc.py",
+        got = c.activity.take()
+        self.assertEqual((got.pop("measure")["calls"], got["failed"]), (3, 1))     # and the run's so far
+        self.assertEqual(got, {"calls": 3, "failed": 1, "recent": ["shell: bash -lc ls", "file_change: calc.py",
                                                                                  "shell: curl x.org"],
                                              "files": ["calc.py"], "denied": ["shell: curl x.org"]})
 
@@ -332,6 +335,152 @@ class Classify(unittest.TestCase):
                                           ["Bash: git push origin main", "other", "shell.git-push"]])
         self.assertEqual(second["log"], "missing.json")
         self.assertIn("error", second)
+
+
+class Clock:
+    """A monotonic clock a test moves by hand."""
+    def __init__(self, t=100.0):
+        self.t = t
+
+    def __call__(self):
+        return self.t
+
+
+MEASURE = {"v", "run", "seq", "program", "elapsed_ms", "ended", "status", "calls", "child", "failed", "kinds",
+           "contains", "first_edit_attempt_ms", "first_edit_ms", "before_edit"}
+
+
+class Measure(unittest.TestCase):
+    def run_of(self, program="claude", root="/w"):
+        clock = Clock()
+        act = stream.Activity(root, clock=clock)
+        return stream.Stream(program, act, repeats=0, root=root), act, clock
+
+    def test_a_runs_counts_keep_growing_across_beats_and_its_end_is_said_once(self):
+        from hamstercule.hub import measure
+        s, act, clock = self.run_of()
+        self.assertIsNone(act.take())                           # begun, nothing done: nothing to say
+        clock.t += 1
+        s.feed(J(use("u1", "Read", {"file_path": "/w/a.py"}), got("u1", "x"),
+                 use("u2", "Grep", {"pattern": "mul"}), got("u2", "y")).encode())
+        one = act.take()
+        m1 = one["measure"]
+        self.assertEqual(set(m1), MEASURE)
+        self.assertEqual((one["calls"], m1["calls"], m1["seq"], m1["ended"], m1["elapsed_ms"], m1["program"]),
+                         (2, 2, 1, False, 1000, "claude"))
+        self.assertEqual((m1["first_edit_attempt_ms"], m1["first_edit_ms"], m1["before_edit"]), (None, None, None))
+        clock.t += 2
+        s.feed(J(use("u3", "Bash", {"command": "cat a.py; rg x"}), got("u3", "boom", err=True),
+                 use("u4", "Read", {"file_path": "/w/b.py"}, parent="t1")).encode())
+        two = act.take()
+        m2 = two["measure"]
+        self.assertEqual(two["calls"], 2)                       # the interval starts again at every beat
+        self.assertEqual((m2["calls"], m2["child"], m2["failed"], m2["seq"], m2["run"], m2["elapsed_ms"]),
+                         (4, 1, 1, 2, m1["run"], 3000))         # the run's counts do not
+        self.assertEqual(set(m2["kinds"]), set(stream.LABELS))
+        self.assertEqual(sum(m2["kinds"].values()), m2["calls"])
+        self.assertEqual((m2["kinds"]["read"], m2["kinds"]["search"], m2["kinds"]["mixed"]), (2, 1, 1))
+        self.assertEqual(m2["contains"], {"read": 3, "search": 2, "edit": 0, "run": 0})
+        self.assertEqual(measure(m2), m2)                       # the hub keeps it as it is
+        self.assertIsNone(act.take())                           # nothing new and not ended
+        clock.t += 3
+        s.feed(J({"type": "result", "subtype": "success", "session_id": "S1"}).encode())
+        s.close()
+        clock.t += 50                                           # the time stops when the process does
+        last = act.take()
+        self.assertEqual(set(last), {"measure"})
+        self.assertEqual({k: last["measure"][k] for k in ("ended", "status", "elapsed_ms", "seq", "calls")},
+                         {"ended": True, "status": "success", "elapsed_ms": 6000, "seq": 3, "calls": 4})
+        self.assertIsNone(act.take())                           # the final snapshot is given once
+        s2 = stream.Stream("codex", act)                        # the next process is a run of its own
+        self.assertNotEqual(act.measure()["run"], m1["run"])
+        self.assertEqual((act.measure()["calls"], s2.activity.measure()["program"]), (0, "codex"))
+
+    def test_the_first_edit_is_the_first_change_to_the_project_that_succeeded(self):
+        s, act, clock = self.run_of()
+        steps = [(1, use("r1", "Read", {"file_path": "/w/a.py"})), (1, got("r1", "x")),
+                 (2, use("g1", "Grep", {"pattern": "mul"})), (2, got("g1", "y")),
+                 (3, use("d1", "Edit", {"file_path": "/w/a.py", "old_string": "a", "new_string": "b"})),
+                 (3, {"type": "system", "subtype": "permission_denied", "tool_name": "Edit", "tool_use_id": "d1"}),
+                 (3, got("d1", "denied", err=True)),
+                 (4, use("h1", "Write", {"file_path": "/w/.hamstercule/report.md", "content": "r"})),
+                 (4, got("h1", "ok")),
+                 (5, use("f1", "Edit", {"file_path": "/w/b.py", "old_string": "a", "new_string": "b"})),
+                 (5, got("f1", "no match", err=True)),
+                 (6, use("o1", "Write", {"file_path": "/tmp/x.py", "content": "x"})), (6, got("o1", "ok"))]
+        for at, e in steps:
+            clock.t = 100 + at
+            s.feed(J(e).encode())
+        m = act.measure()
+        # tried first by the refused edit; none of these changed the project: refused, the harness's, failed, outside
+        self.assertEqual((m["first_edit_attempt_ms"], m["first_edit_ms"], m["before_edit"]), (3000, None, None))
+        clock.t = 107
+        s.feed(J(use("e1", "Edit", {"file_path": "/w/calc.py", "old_string": "a", "new_string": "b"})).encode())
+        clock.t = 108.5
+        s.feed(J(got("e1", "ok")).encode())
+        clock.t = 110
+        s.feed(J(use("e2", "Write", {"file_path": "calc2.py", "content": "x"}), got("e2", "ok")).encode())
+        m = act.measure()
+        self.assertEqual((m["first_edit_attempt_ms"], m["first_edit_ms"]), (3000, 8500))
+        self.assertEqual(m["before_edit"], {"calls": 6, "read": 1, "search": 1, "run": 0})
+        bare = stream.Activity()                                # no root: any relative path is the project's
+        edit = lambda *p: bare.project_edit(stream.Kind(frozenset({"edit"}), "x", p))
+        self.assertEqual((edit("a.py"), edit(".git/config"), edit("/etc/x"), edit("../x"), edit()),
+                         (True, False, False, False, False))
+
+    def test_a_codex_file_change_is_tried_and_done_when_it_is_completed(self):
+        s, act, clock = self.run_of("codex")
+        change = lambda i, st, path: {"id": i, "type": "file_change", "status": st,
+                                      "changes": [{"path": path, "kind": "update"}]}
+        steps = [(1, {"type": "item.completed", "item": {"id": "c1", "type": "command_execution",
+                                                          "command": "cat a.py", "exit_code": 0,
+                                                          "status": "completed"}}),
+                 (1.5, {"type": "item.started", "item": {"id": "c2", "type": "command_execution",
+                                                          "command": "rm b.py", "status": "in_progress"}}),
+                 (1.6, {"type": "item.completed", "item": {"id": "c2", "type": "command_execution",
+                                                          "command": "rm b.py", "exit_code": 1, "status": "failed"}}),
+                 (2, {"type": "item.completed", "item": change("i1", "failed", "/w/a.py")}),
+                 (3, {"type": "item.started", "item": change("i2", "in_progress", "/w/a.py")}),
+                 (4, {"type": "item.completed", "item": change("i2", "completed", "/w/a.py")})]
+        for at, e in steps:
+            clock.t = 100 + at
+            s.feed(J(e).encode())
+        m = act.measure()
+        self.assertEqual((m["calls"], m["failed"]), (4, 2))
+        self.assertEqual((m["first_edit_attempt_ms"], m["first_edit_ms"]), (1500, 4000))     # rm tried, i2 done
+        self.assertEqual(m["before_edit"], {"calls": 3, "read": 1, "search": 0, "run": 0})
+        s2, act2, clock2 = self.run_of("codex")                 # a file_change alone: both at its completion
+        clock2.t = 105
+        s2.feed(J({"type": "item.started", "item": change("i1", "in_progress", "/w/a.py")}).encode())
+        clock2.t = 107
+        s2.feed(J({"type": "item.completed", "item": change("i1", "completed", "/w/a.py")}).encode())
+        m = act2.measure()
+        self.assertEqual((m["first_edit_attempt_ms"], m["first_edit_ms"], m["before_edit"]["calls"]), (7000, 7000, 0))
+
+    def test_replay_times_a_run_from_its_own_timestamps(self):
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        at = lambda e, ts: {**e, "timestamp": ts}
+        events = [at({"type": "system", "subtype": "init", "session_id": "S1"}, "2026-01-01T10:00:00.000Z"),
+                  at(use("r1", "Read", {"file_path": "a.py"}), "2026-01-01T10:00:02.000Z"),
+                  at(got("r1", "x"), "2026-01-01T10:00:03Z"),
+                  at(use("e1", "Edit", {"file_path": "a.py", "old_string": "a", "new_string": "b"}),
+                     "2026-01-01T10:00:05.500Z"),
+                  at(got("e1", "ok"), 1767261607),                  # epoch seconds: 10:00:07
+                  at({"type": "result", "subtype": "success", "session_id": "S1"}, "2026-01-01T10:00:09Z")]
+        (d / "timed.json").write_text(J(*events))
+        (d / "untimed.json").write_text(J(*({k: v for k, v in e.items() if k != "timestamp"} for e in events)))
+        out = io.StringIO()
+        stream.replay("claude", [d / "timed.json", d / "untimed.json"], out=out)
+        timed, untimed = map(json.loads, out.getvalue().splitlines())
+        self.assertEqual({k: timed[k] for k in ("calls", "elapsed_ms", "first_edit_attempt_ms", "first_edit_ms",
+                                                "before_edit", "ended", "status")},
+                         {"calls": 2, "elapsed_ms": 9000, "first_edit_attempt_ms": 5500, "first_edit_ms": 7000,
+                          "before_edit": {"calls": 1, "read": 1, "search": 0, "run": 0}, "ended": True,
+                          "status": "success"})
+        self.assertEqual((untimed["elapsed_ms"], untimed["first_edit_attempt_ms"], untimed["first_edit_ms"]),
+                         (None, None, None))                    # not known: never 0
+        self.assertEqual(untimed["before_edit"], timed["before_edit"])
 
 
 class Running(unittest.TestCase):
@@ -576,6 +725,40 @@ class Team(unittest.TestCase):
         self.assertIn("stopped as stuck too many times", t.events("task_failed")[-1]["problems"][0])
         self.assertEqual(t.board()["items"][self.a]["state"], "failed")     # max_expiries is 0 here
         self.assertTrue(any("handed back: its agent was stopped" in x for x in lines), lines)
+
+
+    def test_the_final_measure_of_a_run_reaches_the_hub_before_the_work_is_handed_in(self):
+        import fake_agent
+        t, alice, tid = self.t, self.alice, self.tid
+        sent, send = [], alice.send
+
+        def spy(kind, body, wait=None):
+            sent.append((kind, json.loads(json.dumps(body, default=str))))
+            return send(kind, body, wait)
+        alice.send = spy
+
+        def run(ws, task, **kw):                                # the program, as drive.run_task reads it
+            s = stream.Stream("claude", kw["activity"], root=ws.root)
+            fake_agent.act(task["prompt_file"][:-3] + ".json")
+            s.feed(J(use("u1", "Edit", {"file_path": str(ws.root / "calc.py"), "old_string": "a",
+                                        "new_string": "b"}), got("u1", "ok"),
+                     {"type": "result", "subtype": "success", "session_id": "S1"}).encode())
+            s.close()
+            return drive.Done(f"{task['id']} ok")
+        lines = []
+        with unittest.mock.patch.object(drive, "run_task", run):
+            alice.serve(parallel=1, out=lines.append, idle=0)
+        self.assertIn(f"{tid} handed in", lines)
+        kinds = [k for k, _ in sent]
+        final = [i for i, (k, b) in enumerate(sent) if k == "beat" and b.get("task") == tid
+                 and ((b.get("activity") or {}).get("measure") or {}).get("ended") is True]
+        self.assertEqual(len(final), 1, sent)
+        m = sent[final[0]][1]["activity"]["measure"]
+        self.assertEqual((m["calls"], m["kinds"]["edit"], m["status"]), (1, 1, "success"))
+        self.assertIsNotNone(m["first_edit_ms"])
+        self.assertLess(final[0], kinds.index("submit"))        # said before the work was handed in
+        kept = [e for e in t.events("agent_activity") if e["task"] == tid and e.get("measure", {}).get("ended")]
+        self.assertEqual([e["measure"]["run"] for e in kept], [m["run"]])
 
     def test_a_plain_release_is_logged_and_does_not_count_once(self):
         self.alice.release(self.tid)
