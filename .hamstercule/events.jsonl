@@ -3089,3 +3089,4 @@
 {"t": 1796169481, "event": "node_stale", "node": "codex-laptop-7104f128", "commit": "e4ef1ce0a82f1c576e896fa7bec6fd1ca084bb55", "offer": "458cd3a9a810a316bc4bc1e97306298eafbdc45f", "why": "running e4ef1ce0a8, hub runs 458cd3a9a8"}
 {"t": 1796169481, "event": "node_stale", "node": "CrippledJevil-fe6bf337", "commit": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064", "offer": "458cd3a9a810a316bc4bc1e97306298eafbdc45f", "why": "running 53bc0b3c6c, hub runs 458cd3a9a8"}
 {"t": 1796169481, "event": "node_stale", "node": "CrippledJevil-59c78958", "commit": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf", "offer": "458cd3a9a810a316bc4bc1e97306298eafbdc45f", "why": "running 1667ea0ab5, hub runs 458cd3a9a8"}
+{"t": 1796169489, "event": "compute_job", "job": "J77219b09ac32", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T146.do"}
