@@ -665,3 +665,4 @@
 {"t": 1796140134, "event": "task_canceled", "task": "T040", "by": "human"}
 {"t": 1796140146, "event": "task_posted", "task": "T042", "by": "claude-laptop-3dcff640", "approved": true}
 {"t": 1796140146, "event": "task_open", "task": "T042.do", "cap": "build"}
+{"t": 1796140166, "event": "agent_activity", "task": "T035.do", "node": "agy-laptop-d7271a4f", "calls": 1, "recent": ["run_command: grep -rn \"_sources\" tests/ hamstercule/"]}
