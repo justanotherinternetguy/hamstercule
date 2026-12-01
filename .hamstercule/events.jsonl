@@ -80,3 +80,5 @@
 {"t": 1796128150, "event": "task_open", "task": "T009.do", "cap": "build"}
 {"t": 1796128151, "event": "leased", "task": "T006.do", "node": "codex-laptop-7104f128"}
 {"t": 1796128164, "event": "progress", "node": "codex-laptop-7104f128", "owner": "justanotherinternetguy@github", "task": "T004.do", "role": "worker", "title": "Executors run several light jobs at once", "text": "Executor already supports concurrent threads and tsp slots; updating broker defaults, hub-last placement, independent host/card exclusion and status.", "milestone": true}
+{"t": 1796128170, "event": "task_canceled", "task": "T003", "by": "human"}
+{"t": 1796128170, "event": "leased", "task": "T008.do", "node": "claude-laptop-3dcff640"}
