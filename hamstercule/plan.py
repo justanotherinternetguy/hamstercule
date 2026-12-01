@@ -26,7 +26,9 @@ FORMAT = """plan.md has exactly these five `##` sections, in this order:
 Under Compute & Verification Strategy, name each automated check the project will have, one per line:
 `- check: tests = python3 -m pytest -q` (a name of letters, digits, - and _, then the command, run from the
 repository's root with no network). The hub tries each once the first milestone has landed, and from then on
-runs it on every change.
+runs it on every change. Then one line with the command that makes a member's machine ready to work on the
+project and run those checks: `- setup: python3 -m pip install --user -q -r requirements.txt` (no sudo; safe to run
+again). Every member's machine runs it when it joins, and again whenever plan.md changes it.
 
 Under Milestones, each milestone is a `### M1: <title>` heading followed by its tasks, one list item each:
 
@@ -47,6 +49,7 @@ HEAD = re.compile(r"^##\s+(.+?)\s*$")
 MILESTONE = re.compile(r"^###\s+(M\d+)\s*[:.-]\s*(.+?)\s*$")
 TASK = re.compile(r"^\s*-\s+\[( |x|X)\]\s+\*\*(M\d+\.\d+)\*\*\s*(.*)$")
 CHECKBOX = re.compile(r"^\s*-\s+\[( |x|X)\]\s+(.*)$")
+SETUP_LINE = re.compile(r"^\s*-?\s*setup\s*:\s*`?(.+?)`?\s*$", re.I)
 CHECK_LINE = re.compile(r"^\s*-?\s*check\s*:\s*`?([A-Za-z0-9_-]{1,40})\s*=\s*(.+?)`?\s*$", re.I)
 COMMIT = re.compile(r"^`?([0-9a-f]{7,40})`?$")
 
@@ -64,7 +67,7 @@ def parse(text, checks=None) -> dict:
             joined[-1] += " " + line.strip()
         else:
             joined.append(line)
-    out = {"sections": [], "milestones": [], "done": [], "checks": {}}
+    out = {"sections": [], "milestones": [], "done": [], "checks": {}, "setup": ""}
     section, fence = "", False
     for line in joined:
         if line.lstrip().startswith("```"):
@@ -81,6 +84,9 @@ def parse(text, checks=None) -> dict:
             c = CHECK_LINE.match(line)
             if c:
                 out["checks"][c.group(1)] = c.group(2).strip().strip("`")
+            s = SETUP_LINE.match(line)
+            if s and not c:
+                out["setup"] = s.group(1).strip().strip("`")
         if section.lower() == "milestones":
             m = MILESTONE.match(line)
             if m:

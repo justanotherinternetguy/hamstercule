@@ -1261,6 +1261,9 @@ def plans(ws, st, now):
         parsed = planmod.parse(text, checks)
         planmod.write_json(ws, parsed)
         p.update(read=main, tries=0)
+        from .hub import register_setup             # the environment the plan names: every member's machine
+        if parsed.get("setup") and register_setup(ws, parsed["setup"]):        # sets itself up with it
+            ws.event("setup_registered", cmd=parsed["setup"])
         if p.get("phase") in (None, "planning"):
             p["phase"] = "active"
             ws.event("plan_ready", commit=main, milestones=len(parsed["milestones"]))

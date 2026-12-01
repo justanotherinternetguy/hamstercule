@@ -55,7 +55,7 @@ EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 
 
 EVERYONE = {"ledger_added", "champion", "halted", "done", "round_closed", "shared", "unclaimed", "plan_ready",
-            "milestone_done", "plan_completed", "plan_failed", "check_registered"}
+            "milestone_done", "plan_completed", "plan_failed", "check_registered", "setup_registered"}
 ABOUT_A_TASK = {"task_approved", "task_asked", "task_answered", "task_canceled", "task_reopened", "task_reviewed",
                 "task_completed", "task_sent_back", "task_rereview", "task_failed", "submitted", "task_nearby",
                 "task_clash", "task_overlap", "task_outside_scope", "task_flagged", "task_superseded",
@@ -160,6 +160,28 @@ def register_check(ws, name, cmd) -> bool:
     return True
 
 
+def register_setup(ws, cmd) -> bool:
+    """Make `cmd` the run's setup command (team.setup_cmd in config.toml, a protected file: its fingerprint too),
+    which every member's machine runs when it joins and when it changes. Not when the protected files differ
+    already."""
+    if ws.tampered() or not cmd or ws.cfg["team"]["setup_cmd"] == cmd:
+        return False
+    path = ws.p("config.toml")
+    text, line = path.read_text(), f"setup_cmd = {json.dumps(cmd)}\n"
+    if re.search(r"^setup_cmd\s*=.*$", text, flags=re.M):
+        text = re.sub(r"^setup_cmd\s*=.*\n?", lambda m: line, text, count=1, flags=re.M)
+    elif "\n[team]\n" in "\n" + text:
+        text = text.replace("[team]\n", "[team]\n" + line, 1)
+    else:
+        text += "\n[team]\n" + line
+    path.write_text(text)
+    frozen = ws.read_json(ws.p("frozen.json"), {})
+    frozen[ws.rel(path)] = fingerprint(path)
+    ws.write_json(ws.p("frozen.json"), frozen)
+    ws.cfg["team"]["setup_cmd"] = cmd
+    return True
+
+
 def folded(name) -> str:
     """A path part as a filesystem that ignores case may take it: macOS also skips some invisible characters and
     Windows trailing dots and spaces. `.GIT`, `.git.` and `.Hamstercule` are then `.git` and the workspace."""
@@ -217,6 +239,7 @@ def log_line(e) -> str | None:
         "plan_completed": "every milestone of plan.md is over, and the final audit is in: the plan is done",
         "plan_failed": f"no plan.md the run can work from after {e.get('tries')} tries: a person should look",
         "check_registered": f"the check `{e.get('check')}` passed on the hub and now runs on every change",
+        "setup_registered": f"members' machines now set themselves up with `{e.get('cmd')}`",
         "task_split": f"the orchestrator split {e.get('task')} into {', '.join(e.get('into') or [])}",
         "unclaimed": f"nobody has taken {e.get('task')} for {e.get('hours')} hours: it waits for an agent with the "
                      f"role {e.get('cap')}",

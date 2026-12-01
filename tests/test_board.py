@@ -590,7 +590,8 @@ class Board(unittest.TestCase):
         early = t.post("tidy the readme")
         t.human(lambda ws, st: st.update(plan={"phase": "planning"}))
         plan = ("# Calc\n\n## Goal & Non-Goals\n\nA calculator.\n\n## Architecture & Key Decisions\n\ncalc.py.\n\n"
-                "## Compute & Verification Strategy\n\n- check: smoke = python3 check.py\n\n## Milestones\n\n"
+                "## Compute & Verification Strategy\n\n- check: smoke = python3 check.py\n- setup: touch SET_UP\n\n"
+                "## Milestones\n\n"
                 "### M1: Basics\n\n- [{a}] **M1.1** Add mul to calc.py · do · `calc.py`\n"
                 "- [{a}] **M1.2** Add div to calc.py · do · `calc.py` · deps M1.1\n\n### M2: More\n\n"
                 "- [{b}] **M2.1** Add pow to calc.py · do · smoke\n\n### M3: Questions\n\n"
@@ -629,7 +630,12 @@ class Board(unittest.TestCase):
         self.assertEqual(board.descriptor(t.ws, two)["deps"], [one])
         self.assertNotIn("M2.1", st["plan"]["posted"])                  # one milestone at a time
         self.assertEqual(planmod.read_json(t.ws)["milestones"][0]["id"], "M1")
+        self.assertEqual(t.hub.ws.cfg["team"]["setup_cmd"], "touch SET_UP")     # the plan's environment: every
         everyone(until=lambda: "M2.1" in t.board()["plan"]["posted"])
+        self.assertTrue(all((n.proj / "SET_UP").exists() for n in t.nodes.values()))   # member's machine runs it,
+        (t.nodes["alice"].proj / "SET_UP").unlink()
+        t.nodes["alice"].ready()
+        self.assertFalse((t.nodes["alice"].proj / "SET_UP").exists())                   # once
         self.assertIn("M3.1", t.board()["plan"]["posted"])              # every milestone past the first at once,
         everyone(until=lambda: phase() == "completed", passes=80)
         self.assertEqual(t.hub.ws.cfg["board"]["checks"]["smoke"], "python3 check.py")    # tried, then registered

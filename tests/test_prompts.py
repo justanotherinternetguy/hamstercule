@@ -92,7 +92,3 @@ class NoPersonInTheLoop(unittest.TestCase):
         self.assertEqual({k: told(v) for k, v in texts.items() if told(v)}, {})
         for skill in ("work", "run"):           # the work goes to the runner first
             self.assertIn("Hand the work to the runner first", texts[f"skills/{skill}/SKILL.md"])
-        out = io.StringIO()
-        with redirect_stdout(out):              # a join that asks nothing runs none of the run's commands
-            self.assertFalse(Node.consent("make setup", "", False))
-        self.assertIn("--run-setup", out.getvalue())

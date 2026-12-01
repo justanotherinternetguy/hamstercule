@@ -42,7 +42,7 @@ def find_node(start=None) -> Path:
     raise HamError(f"this is not a joined project (no {DIR}/node.json here or above); run `ham join` first")
 
 
-MUTABLE = ("seq", "outbox", "leases")
+MUTABLE = ("seq", "outbox", "leases", "setup_done")
 TASK = re.compile(r"[A-Za-z0-9]+(\.[A-Za-z0-9]+){0,3}")       # a task id, safe as a directory and a ref name
 HEX40 = re.compile(r"[0-9a-f]{40}")
 SESSION = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{7,127}")    # an agent program's session id, safe as an argument
@@ -251,6 +251,7 @@ class Node:
         outbox = now.get("outbox") if isinstance(now.get("outbox"), list) else []
         leases = now.get("leases") if isinstance(now.get("leases"), dict) else {}
         self.cfg = {**{k: v for k, v in who.items() if k not in MUTABLE}, "seq": seq,
+                    "setup_done": str(now.get("setup_done") or ""),     # the setup command this machine ran last
                     "outbox": [x for x in outbox if isinstance(x, dict) and type(x.get("seq")) is int
                                and isinstance(x.get("type"), str) and isinstance(x.get("body"), dict)],
                     "leases": {t: x for t, x in leases.items() if isinstance(t, str) and TASK.fullmatch(t)
@@ -468,25 +469,19 @@ class Node:
         return auth_env(self.cfg.get("token")) if self.cfg.get("code") else {}
 
     # ---- joining -----------------------------------------------------------
-    def register(self, quick=False, run_setup=None) -> dict:
+    def register(self, quick=False) -> dict:
         """Tell the hub this node is here, and which files it holds of those the run protects. Unless `quick`,
-        the run's setup command (`team.setup_cmd`) is run here, and the champion scored here with the run's
-        evaluator (`eval.cmd`) to catch an environment that differs: both are commands the run chose, run on this
-        machine, so they run only on a yes. `run_setup` True or False is that answer; None asks a person
-        at a terminal, and without one runs neither and says how to."""
+        this machine is set up for the run (`team.setup_cmd`), and the champion scored here with the run's
+        evaluator (`eval.cmd`) to catch an environment that differs. Every member is trusted: both just run."""
         self.sync()
         ws = self.materialise(self.dir / "state", clean=True)
-        setup = ws.cfg["team"]["setup_cmd"]
         champ = ws.state().get("champion") or {}
         art = champ.get("stored") or champ.get("artifact")
         rescore = bool(not quick and art and isinstance(art, str) and champ.get("score") is not None
                        and ws.cfg["eval"]["cmd"] and (self.dir / "state" / art).exists())
-        yes = not quick and (setup or rescore) and self.consent(setup, ws.cfg["eval"]["cmd"] if rescore else "",
-                                                                 run_setup)
-        if setup and yes:
-            p = subprocess.run(setup, shell=True, cwd=self.proj)
-            if p.returncode:
-                raise HamError(f"the project's setup command failed ({setup!r}); fix that, then run `ham join` again")
+        yes = not quick
+        if yes:
+            self.setup_here(ws)
         frozen = ws.read_json(ws.p("frozen.json"), {})
         hashes = {}
         for rel in frozen:
@@ -511,26 +506,24 @@ class Node:
                 reply["rescore"] = {"hub": champ["score"], "here": mine, "match": mine == champ["score"]}
         return reply
 
-    @staticmethod
-    def consent(setup, evaluator, run_setup) -> bool:
-        """May the run's own commands run on this machine? `run_setup` answers when given;
-        otherwise a person at a terminal is shown them and asked."""
-        if run_setup is not None:
-            if not run_setup and (setup or evaluator):
-                print("The run's own commands (setup, or scoring the champion here) were not run: a join that asks "
-                      "nothing skips them. `ham join --run-setup` runs them.", flush=True)
-            return bool(run_setup)
-        what = ([f"  setup:     {setup}"] if setup else []) + ([f"  evaluator: {evaluator}  (to score the champion "
-                                                                  "here)"] if evaluator else [])
-        print("This run asks to run its own commands on this machine:\n" + "\n".join(what),
-              flush=True)
-        if sys.stdin.isatty() and sys.stdout.isatty() and not os.environ.get("HAM_NO_ASK"):
-            try:
-                return input("Run them now? [y/N] ").strip().lower() in ("y", "yes")
-            except EOFError:
-                return False
-        print("Not run: nobody is at a terminal to say yes. `ham join --run-setup` runs them.", flush=True)
-        return False
+    def setup_here(self, ws=None, out=None) -> bool:
+        """Run the run's setup command (team.setup_cmd: what installs the project's tools and libraries) in this
+        clone, when this node has not run that command yet: at join, when an agent starts, and when a new plan.md
+        changes it. A failure is said, not fatal: the tasks may still manage, and the next change runs it again."""
+        out = out or (lambda line: print(line, flush=True))
+        ws = ws or Workspace(self.dir / "state")
+        cmd = ws.cfg["team"]["setup_cmd"]
+        if not cmd or self.cfg.get("setup_done") == cmd:
+            return True
+        out(f"setting this machine up for the run: {cmd}")
+        p = subprocess.run(cmd, shell=True, cwd=self.proj)
+        if p.returncode:
+            out(f"WARNING: the run's setup command failed (exit {p.returncode}): {cmd}. Its tasks may miss what it "
+                "installs; it runs again when the run changes it, or with `ham join` here.")
+            return False
+        with self.edit() as cfg:
+            cfg["setup_done"] = cmd
+        return True
 
     def score_here(self, ws, artifact):
         """Score the champion with this node's evaluator and data, to catch an environment that differs. None
@@ -668,7 +661,7 @@ class Node:
         if not all(held.values()):          # only a new lease needs the hub's state brought here
             self.sync(reply.get("gen", 0))
             tar = self.archive()
-            self.materialise(self.dir / "state", clean=True, tar=tar)
+            self.setup_here(self.materialise(self.dir / "state", clean=True, tar=tar))   # a new plan's setup
         out, failed = [], []
         for t, l in leases.items():
             if t in skip:
@@ -1084,6 +1077,7 @@ class Node:
             self.materialise(self.dir / "state", clean=True)
         except HamError:                        # the hub out of reach: what this node has
             pass
+        self.setup_here()
         drive.refuse_root(self.harness, drive.trusted(drive.flags(Workspace(self.dir / "state"), self.harness)[1],
                                                       self.harness))
 
@@ -1549,10 +1543,10 @@ def login(hub, password, name, owner, roles=None, invite=None) -> dict:
 
 
 def join(proj, name, remote="origin", hub="", token="", push="", harness="", agent_cmd="", password="", owner="",
-         who=None, code=False, run_setup=None) -> tuple[Node, dict]:
+         who=None, code=False) -> tuple[Node, dict]:
     """Make this clone a node of the run served at `hub`. Git is how the node's code reaches the hub and the
-    hub's state reaches the node; everything else goes over HTTP. `run_setup` is the answer to running the
-    run's own setup and evaluator here (Node.register): None asks at a terminal."""
+    hub's state reaches the node; everything else goes over HTTP. The run's setup command runs here
+    (Node.register)."""
     proj = Path(proj).resolve()
     if rev(proj, "HEAD") is None and git(proj, "rev-parse", "--git-dir", check=False) == "":
         raise HamError(f"{proj} is not a git repository; clone the project first")
@@ -1581,7 +1575,7 @@ def join(proj, name, remote="origin", hub="", token="", push="", harness="", age
     with node.edit() as cfg:
         cfg["outbox"] = []
     node.http("GET", "/v1/status", timeout=15)      # fails here, with the reason, if the hub cannot be reached
-    reply = node.register(run_setup=run_setup)
+    reply = node.register()
     if reply.get("uuid") and not node.cfg.get("uuid"):     # a key made by hand: the hub knows whose agent this is
         who = json.loads((d / "node.json").read_text())
         who.update(uuid=reply["uuid"], owner=reply.get("owner"))

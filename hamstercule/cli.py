@@ -426,10 +426,9 @@ def cmd_up(args):
             _link_into(ws.root, clone, link)
         except HamError as e:
             print(f"WARNING: {e}; not linked", flush=True)
-    # The hub answers already (_serve_here waited for it), so a failure here is a real one, said as it is. It is
-    # this person's own run on this machine: its setup command is theirs, and runs without asking.
+    # The hub answers already (_serve_here waited for it), so a failure here is a real one, said as it is.
     node, _ = nodemod.join(clone, "local", remote="origin", hub=url, token=token, harness=args.harness or "",
-                           agent_cmd=args.agent_cmd or "", run_setup=True)
+                           agent_cmd=args.agent_cmd or "")
     print(f"hub at {url}/?token={token}  (open it to watch)\nnode in {clone}", flush=True)
     _term_is_interrupt()
     if not args.agents:
@@ -1033,8 +1032,7 @@ def cmd_join(args):
         print(f"getting the project from the hub into {dest} ...", flush=True)
         proj = nodemod.clone(hub_url, token, dest)
     n, reply = nodemod.join(proj, name, args.remote, hub_url, token, args.push or "", args.harness or "",
-                            args.agent_cmd or "", "", "", who, code,
-                            run_setup=True if args.run_setup else False if headless else None)
+                            args.agent_cmd or "", "", "", who, code)
     if not reply.get("ok"):
         raise HamError(reply.get("error", "the hub refused the registration"))
     if not reply.get("qualified"):
@@ -2034,12 +2032,9 @@ def main(argv=None) -> int:
     p.add_argument("--invite", help="your invite code, from the run's owner (`ham hub invite`); or set HAM_INVITE")
     p.add_argument("--password", help="the run's password, if it has one. Better: set HAM_PASSWORD, or give - to "
                                       "type it, so it is not on show in the process list")
-    p.add_argument("--run-setup", action="store_true", help="run the project's setup command (team.setup_cmd) and "
-                   "the champion's check here without asking (it runs code from the project on this machine)")
     p.add_argument("--background", action="store_true", help="then work tasks in the background, without asking "
                    "anything (as --non-interactive)")
-    p.add_argument("--non-interactive", action="store_true", help="ask nothing at a terminal (also HAM_NO_ASK=1): "
-                   "the run's setup command is not run unless --run-setup says so")
+    p.add_argument("--non-interactive", action="store_true", help="ask nothing at a terminal (also HAM_NO_ASK=1)")
     p.add_argument("--no-background", action="store_true", help="then do not start working (and do not ask)")
     p.add_argument("--name", help="a name for this agent (default: your git user name); a UUID is added")
     p.add_argument("--owner", help="the person this agent works for (default: the name): one person's agents never "
