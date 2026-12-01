@@ -11,11 +11,14 @@ with anything that looks like a credential taken out), file names, counts. Never
 what a tool printed."""
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import re
+import shlex
+import sys
 import threading
-from collections import deque
+from collections import deque, namedtuple
 from pathlib import Path
 
 # A call that names something worth showing names it under one of these. Anything else it was given (the text of an
@@ -84,24 +87,555 @@ def digest(*parts) -> str:
     return hashlib.sha256(json.dumps(parts, sort_keys=True, default=str).encode()).hexdigest()[:16]
 
 
+# ---- What kind of work a call is -------------------------------------------------------------------------------
+# Every tool call of Claude Code, Antigravity and Codex sorted, by rules written down here and nothing else, into
+# reading, searching, editing, running and the rest, from all it was given (before `brief()` shortens it). A shell
+# command is read as words and never executed: what it cannot tell for sure (an inline script, a substituted
+# command, a loop, a program it does not know) is `unknown`, not a guess. Bump CLASSIFIER when a rule changes.
+CLASSIFIER = 1
+KINDS = ("read", "search", "edit", "run", "other")
+LABELS = KINDS + ("unknown", "mixed")
+CONTAINS = ("read", "search", "edit", "run")
+UNKNOWN = frozenset({"unknown"})
+Kind = namedtuple("Kind", "kinds rule paths")
+
+_OTHER = ("Task", "Agent", "TodoWrite", "ToolSearch", "Skill", "WebFetch", "WebSearch", "BashOutput", "KillShell",
+          "Monitor", "SendMessage", "ExitPlanMode", "ScheduleWakeup")
+TOOLS = {
+    "claude": {"Read": "read", "NotebookRead": "read", "Grep": "search", "Glob": "search", "LS": "search",
+               **dict.fromkeys(EDITS, "edit"), **dict.fromkeys(_OTHER, "other")},
+    "agy": {**dict.fromkeys(("read_file", "view_file", "view_file_outline", "view_code_item"), "read"),
+            **dict.fromkeys(("list_dir", "grep_search", "find_by_name", "codebase_search"), "search"),
+            **dict.fromkeys(("edit_file", "write_file", "write_to_file", "replace_file_content",
+                             "multi_replace_file_content"), "edit"),
+            **dict.fromkeys(("search_web", "read_url_content", "update_steps", "command_status",
+                             "send_command_input"), "other")},
+    "codex": {"file_change": "edit", "web_search": "other"},
+}
+SHELL_TOOLS = {"Bash": ("command",), "run_command": ("CommandLine", "command"), "command_execution": ("command",),
+               "shell": ("command", "cmd")}
+PATH_KEYS = ("file_path", "notebook_path", "TargetFile", "AbsolutePath", "path", "Path")
+SHELL_MAX = 8 << 10
+
+
+def label(kind) -> str:
+    """The one kind of a call, 'mixed' when it is several, 'unknown' when it is none or not known."""
+    kinds = kind.kinds if isinstance(kind, Kind) else kind
+    if not kinds or "unknown" in kinds:
+        return "unknown"
+    return next(iter(kinds)) if len(kinds) == 1 else "mixed"
+
+
+def classify(name, args) -> Kind:
+    """What kind of work the tool call `name` given `args` is. `args` as the program wrote it: a dict, a JSON
+    string, or (a Codex command) a string or a list of words. Never raises."""
+    try:
+        return _classify(str(name), args)
+    except Exception:       # noqa: BLE001 - whatever it was given, a call is counted
+        return Kind(UNKNOWN, "error", ())
+
+
+def _classify(name, args):
+    if isinstance(args, str) and args[:1] in ("{", "["):
+        try:
+            args = json.loads(args)
+        except ValueError:
+            pass
+    if name in SHELL_TOOLS:
+        if isinstance(args, dict):
+            args = next((args[k] for k in SHELL_TOOLS[name] if args.get(k)), None)
+        return shell_kinds(args)
+    a = args if isinstance(args, dict) else {}
+    for program, table in TOOLS.items():
+        k = table.get(name)
+        if k:
+            paths = ()
+            if name == "file_change":
+                paths = tuple(c["path"] for c in a.get("changes") or [] if isinstance(c, dict)
+                              and isinstance(c.get("path"), str))[:4]
+            elif k == "edit":
+                paths = tuple(a[p] for p in PATH_KEYS if isinstance(a.get(p), str) and a[p])[:1]
+            return Kind(frozenset({k}), f"{program}.{name}", paths)
+    if name.startswith("mcp__") or "." in name:          # Claude's mcp__<server>__<tool>, Codex's <server>.<tool>
+        tool = (name.split("__", 2)[-1] if name.startswith("mcp__") else name.rsplit(".", 1)[-1]).lower()
+        if any(w in tool for w in ("grep", "search", "find")):
+            return Kind(frozenset({"search"}), "mcp.search", ())
+        if any(w in tool for w in ("read", "get_file", "fetch_file")):
+            return Kind(frozenset({"read"}), "mcp.read", ())
+        return Kind(UNKNOWN, "mcp.unknown", ())
+    return Kind(UNKNOWN, "tool.unknown", ())
+
+
+# -- shell commands --
+_PUNCT = "();<>|&\n"
+_HIDE = {c: chr(0xE000 + i) for i, c in enumerate(_PUNCT)}     # an operator character inside quotes, kept as text
+_SHOW = str.maketrans({v: k for k, v in _HIDE.items()})
+_OPS = sorted(("&&", "||", ";;", ">>", ">&", "&>>", "&>", "<<<", "<<", "<&", ">|", "|&", "|", ";", "&", "(", ")",
+               "<", ">", "\n"), key=len, reverse=True)
+_SEP, _PIPE = {";", "&&", "||", "&", "\n", ";;", "(", ")"}, {"|", "|&"}
+_HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)([^\s'\"<>|&;()]+)\1")
+_NOWHERE = {"/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty"}
+_ASSIGN = re.compile(r"[A-Za-z_]\w*=")
+
+_STRUCTURAL = {"cd", "pushd", "popd", "export", "set", "unset", "true", "false", ":", "wait", "exit", "return",
+               "shopt", "trap", "umask", "ulimit", "alias", "unalias", "declare", "typeset", "local", "readonly",
+               "[", "[[", "test", "hash"}
+_CONTROL = {"if", "then", "else", "elif", "fi", "for", "while", "until", "do", "done", "case", "esac", "select",
+            "function", "{", "}", "coproc"}
+_SHELLS = {"bash", "sh", "zsh", "dash", "ksh", "fish"}
+_READERS = {"cat", "head", "tail", "nl", "less", "more", "wc", "stat", "file", "bat", "batcat", "tac", "xxd", "od",
+            "hexdump", "md5sum", "sha1sum", "sha256sum", "strings", "sort", "uniq", "cut", "column", "fold", "fmt",
+            "paste", "rev", "comm", "expand"}
+_GREPS = {"grep", "egrep", "fgrep", "rg", "ag", "ack"}
+_AWKS = {"awk", "gawk", "mawk"}
+_FILTERS = _READERS | _GREPS | _AWKS | {"sed", "jq", "tr", "tee"}
+_SEARCHERS = {"ls", "tree", "find", "fd", "fdfind", "locate", "plocate", "exa", "eza", "du"}
+_EDITORS = {"tee", "patch", "apply_patch", "mv", "cp", "rm", "rmdir", "mkdir", "touch", "chmod", "chown", "ln",
+            "truncate", "unlink", "install", "rsync"}
+_RUNNERS = {"pytest", "py.test", "tox", "nox", "make", "gmake", "ninja", "cmake", "ctest", "meson", "npm", "npx",
+            "yarn", "pnpm", "cargo", "go", "rustc", "gcc", "g++", "cc", "clang", "clang++", "javac", "java", "mvn",
+            "gradle", "gradlew", "uv", "uvx", "pip", "pip3", "poetry", "pipenv", "ruff", "mypy", "pyright", "flake8",
+            "pylint", "black", "isort", "eslint", "prettier", "tsc", "jest", "vitest", "docker", "podman", "dotnet",
+            "swift", "pve-run"}
+_INTERPRETERS = re.compile(r"(python|pypy)[\d.]*|node|nodejs|ruby|php|lua|Rscript|ts-node")
+_OTHERS = {"echo", "printf", "sleep", "pwd", "whoami", "which", "type", "hostname", "uname", "date", "id",
+           "basename", "dirname", "realpath", "nproc", "clear", "history", "ps", "kill", "pkill", "jobs", "free",
+           "uptime", "df", "curl", "wget", "gh", "open", "xdg-open", "seq", "yes", "tput", "printenv", "pgrep"}
+_GIT = {**dict.fromkeys(("status", "diff", "show", "log", "blame", "annotate", "shortlog", "reflog", "rev-parse",
+                         "describe", "cat-file", "ls-tree", "rev-list", "merge-base", "show-ref", "for-each-ref",
+                         "name-rev", "whatchanged", "range-diff", "check-ignore", "count-objects"), "read"),
+        **dict.fromkeys(("grep", "ls-files"), "search"),
+        **dict.fromkeys(("apply", "rm", "mv", "restore", "clean"), "edit"),
+        **dict.fromkeys(("add", "commit", "checkout", "branch", "stash", "fetch", "switch", "worktree", "tag",
+                         "config", "remote", "reset", "merge", "rebase", "cherry-pick", "pull", "push", "init",
+                         "clone", "notes", "revert", "gc", "prune", "submodule", "bisect", "format-patch",
+                         "archive", "help", "version", "--version", "am", "bundle"), "other")}
+_HAM = {"read": "read", "notes": "read", "recall": "search", "search": "search"}
+# options that take the next word as their value, so that it is no file
+_VALUED = {
+    "head": {"-n", "-c", "--lines", "--bytes"}, "tail": {"-n", "-c", "--lines", "--bytes", "-s"},
+    "sort": {"-k", "-t", "-o", "-S", "-T", "--key", "--field-separator"}, "cut": {"-d", "-f", "-c", "-b"},
+    "uniq": {"-f", "-s", "-w"}, "column": {"-t", "-s", "-c", "-o"}, "fold": {"-w"}, "fmt": {"-w"},
+    "grep": {"-e", "-f", "-m", "-A", "-B", "-C", "-d", "-D", "--regexp", "--file", "--max-count"},
+    "rg": {"-e", "-f", "-g", "-t", "-T", "-m", "-A", "-B", "-C", "-M", "-j", "-r", "-E", "--glob", "--iglob",
+           "--type", "--type-not", "--max-count", "--max-depth", "--context", "--after-context",
+           "--before-context", "--replace", "--max-filesize", "--sort", "--sortr", "--colors", "--type-add",
+           "--threads", "--regexp", "--file"},
+    "ag": {"-A", "-B", "-C", "-G", "-m", "-g"}, "ack": {"-A", "-B", "-C", "-m"},
+    "awk": {"-F", "-v", "-f"}, "sed": {"-e", "-f", "-l", "--expression", "--file"},
+    "jq": {"-f", "--from-file", "--indent", "--arg", "--argjson", "--slurpfile", "--rawfile"},
+    "cp": {"-t", "-S", "--target-directory"}, "mv": {"-t", "-S", "--target-directory"},
+    "mkdir": {"-m", "--mode"}, "touch": {"-d", "-t", "-r"}, "truncate": {"-s", "--size"}, "ln": {"-t"},
+    "install": {"-m", "-o", "-g", "-t"}, "patch": {"-p", "-i", "-o", "-d", "-F", "-B", "-z"}, "tee": set(),
+    "xargs": {"-I", "-n", "-P", "-d", "-L", "-s", "-E", "-a", "--arg-file", "--delimiter", "--max-args",
+              "--max-procs"},
+}
+for _a, _b in (("egrep", "grep"), ("fgrep", "grep"), ("gawk", "awk"), ("mawk", "awk")):
+    _VALUED[_a] = _VALUED[_b]
+
+
+def _scan(cmd):
+    """The command as shlex should see it: comments, line continuations and here-document bodies taken out, every
+    operator character inside quotes or after a backslash hidden as text. None when it substitutes a command."""
+    out, i, n, q, heredocs, word_start = [], 0, len(cmd), None, [], True
+    while i < n:
+        c = cmd[i]
+        if q == "'":
+            q = None if c == "'" else q
+            out.append(_HIDE.get(c, c))
+            i += 1
+            continue
+        if c == "\\" and i + 1 < n:
+            if cmd[i + 1] != "\n":                          # a newline after a backslash only goes on the line
+                out += [c, _HIDE.get(cmd[i + 1], cmd[i + 1])]
+            i, word_start = i + 2, False
+            continue
+        if c == "`" or (c == "$" and cmd.startswith("$(", i)):
+            return None
+        if q == '"':
+            q = None if c == '"' else q
+            out.append(_HIDE.get(c, c))
+            i += 1
+            continue
+        if c in "'\"":
+            q, word_start = c, False
+        elif c in "<>" and cmd.startswith("(", i + 1):        # process substitution
+            return None
+        elif c == "#" and word_start:                       # a comment, to the end of its line
+            j = cmd.find("\n", i)
+            i = n if j < 0 else j
+            continue
+        elif cmd.startswith("<<", i) and not cmd.startswith("<<<", i):
+            m = _HEREDOC.match(cmd, i)
+            if m:
+                heredocs.append(m.group(2))
+                out.append(f"<< {m.group(2)} ")
+                i, word_start = m.end(), False
+                continue
+        elif c == "\n" and heredocs:                        # the bodies of the here-documents opened on this line
+            i += 1
+            for delim in heredocs:
+                while i < n:
+                    j = cmd.find("\n", i)
+                    line, i = cmd[i:n if j < 0 else j], n if j < 0 else j + 1
+                    if line.strip() == delim:
+                        break
+            heredocs, word_start = [], True
+            out.append("\n")
+            continue
+        out.append(c)
+        i += 1
+        word_start = c in " \t\r\n;&|()<>"
+    return "".join(out)
+
+
+def _tokens(text):
+    """(token, is an operator) pairs."""
+    lex = shlex.shlex(text, posix=True, punctuation_chars=_PUNCT)
+    lex.whitespace, lex.whitespace_split, lex.commenters = " \t\r", True, ""
+    out = []
+    for tok in lex:
+        if tok and all(ch in _PUNCT for ch in tok):
+            while tok:
+                op = next(o for o in _OPS if tok.startswith(o))
+                out.append((op, True))
+                tok = tok[len(op):]
+        else:
+            out.append((tok.translate(_SHOW), False))
+    return out
+
+
+def _commands(toks):
+    """The command as pipelines of stages, each stage (words, [(redirection, its target)])."""
+    pipes, stages, words, redirs, i = [], [], [], [], 0
+    while i < len(toks):
+        tok, op = toks[i]
+        i += 1
+        if not op:
+            words.append(tok)
+            continue
+        if tok in _PIPE or tok in _SEP:
+            stages.append((words, redirs))
+            words, redirs = [], []
+            if tok in _SEP:
+                pipes.append(stages)
+                stages = []
+            continue
+        target = None
+        if i < len(toks) and not toks[i][1]:
+            target, i = toks[i][0], i + 1
+        if words and words[-1].isdigit():                   # 2>err: the number is the stream, not a word
+            words.pop()
+        redirs.append((tok, target))
+    stages.append((words, redirs))
+    pipes.append(stages)
+    return [[s for s in p if s[0] or s[1]] for p in pipes if any(s[0] or s[1] for s in p)]
+
+
+def _operands(base, args):
+    """The words of a command that are no option nor an option's value."""
+    valued, out, i = _VALUED.get(base, ()), [], 0
+    while i < len(args):
+        a = args[i]
+        i += 1
+        if a == "--":
+            return out + args[i:]
+        if a.startswith("-") and len(a) > 1:
+            if a in valued:
+                i += 1
+            continue
+        out.append(a)
+    return out
+
+
+def _part(kinds, rule, paths=()):
+    return (None if kinds is None else frozenset(kinds), rule, tuple(p for p in paths if p not in ("", "-", "{}")))
+
+
+def _unknown(rule):
+    return _part(None, rule)
+
+
+def _strip_options(args, valued=()):
+    """The words after the options a wrapper takes before its command."""
+    i = 0
+    while i < len(args) and args[i].startswith("-") and len(args[i]) > 1:
+        if args[i] == "--":
+            return args[i + 1:]
+        i += 2 if args[i] in valued else 1
+    return args[i:]
+
+
+def _program(words, depth, first=True, stdin=False):
+    """One simple command, its redirections taken out: (kinds or None when unknown, rule, edited paths)."""
+    if depth > 3:
+        return _unknown("shell.too-deep")
+    while words and (_ASSIGN.match(words[0]) or words[0] == "!"):
+        words = words[1:]
+    if not words:
+        return _part((), "shell.structural")
+    name, args = words[0], words[1:]
+    base = name.rsplit("/", 1)[-1]
+    rule = f"shell.{base}"
+    if base in _CONTROL or base.endswith("()"):
+        return _unknown("shell.control-flow")
+    if base in ("source", "."):
+        rc = args and re.search(r"(rc|profile|activate|env)$", args[0])
+        return _part((), "shell.structural") if rc else _part({"run"}, "shell.source")
+    if base in _STRUCTURAL:
+        return _part((), "shell.structural")
+    # wrappers around another command
+    if base in _SHELLS:
+        i = 0
+        while i < len(args) and args[i][:1] in "-+" and len(args[i]) > 1:
+            if args[i][0] == "-" and not args[i].startswith("--") and "c" in args[i][1:]:
+                if i + 1 >= len(args):
+                    return _unknown("shell.inline-script")
+                k = shell_kinds(args[i + 1], depth + 1)
+                return _part(None if "unknown" in k.kinds else k.kinds, k.rule, k.paths)
+            i += 2 if args[i] in ("-o", "+o", "-O", "+O") else 1
+        return _part({"run"}, "shell.script") if i < len(args) else _unknown("shell.inline-script")
+    if base == "env":
+        rest = args
+        while rest and (rest[0].startswith("-") or _ASSIGN.match(rest[0])):
+            rest = rest[2:] if rest[0] in ("-u", "-C", "--unset", "--chdir") else rest[1:]
+        return _program(rest, depth + 1, first, stdin) if rest else _part({"other"}, "shell.env")
+    if base == "timeout":
+        rest = _strip_options(args, {"-s", "-k", "--signal", "--kill-after"})
+        return _program(rest[1:], depth + 1, first, stdin) if len(rest) > 1 else _unknown("shell.timeout")
+    if base in ("nice", "command", "nohup", "exec", "time", "stdbuf"):
+        if base == "command" and any(a in ("-v", "-V") for a in args):
+            return _part({"other"}, "shell.command-v")
+        rest = _strip_options(args, {"-n", "--adjustment"} if base == "nice" else ())
+        return _program(rest, depth + 1, first, stdin) if rest else _part({"other"}, rule)
+    if base == "xargs":                                     # the command it runs gets its files on stdin
+        rest = _strip_options(args, _VALUED["xargs"])
+        return _program(rest or ["echo"], depth + 1, first, True)
+    # programs
+    if base == "git":
+        i = 0
+        while i < len(args) and args[i].startswith("-"):
+            i += 2 if args[i] in ("-C", "-c", "--git-dir", "--work-tree", "--namespace") else 1
+        sub = args[i] if i < len(args) else ""
+        k = _GIT.get(sub)
+        if k is None:
+            return _unknown(f"shell.git-{sub[:20]}" if sub else "shell.git")
+        paths = _operands("git", args[i + 1:]) if sub in ("rm", "mv", "restore") else ()
+        return _part({k}, f"shell.git-{sub}", paths)
+    if base in ("ham", "ham.py"):
+        i = 0
+        while i < len(args) and args[i].startswith("-"):
+            i += 2 if args[i] == "-C" else 1
+        sub = args[i] if i < len(args) else ""
+        if sub == "compute" and "run" in args[i + 1:i + 2]:
+            return _part({"run"}, "shell.ham-compute-run")
+        return _part({_HAM.get(sub, "other")}, f"shell.ham-{sub[:20]}" if sub else "shell.ham")
+    if base in _GREPS:
+        opts = _operands(base, args)
+        patterned = any(a in ("-e", "-f", "--regexp", "--file", "--files") or a.startswith(("--regexp=", "--file="))
+                        for a in args)
+        files = opts if patterned else opts[1:]
+        if not first and not files and not stdin:
+            return _part((), "shell.filter")
+        return _part({"search"}, rule)
+    if base in _SEARCHERS:
+        if base == "find":
+            out = [_part({"search"}, rule)]
+            if "-delete" in args:
+                out.append(_part({"edit"}, "shell.find-delete"))
+            for j, a in enumerate(args):
+                if a in ("-exec", "-execdir", "-ok", "-okdir"):
+                    inner = args[j + 1:]
+                    end = next((x for x, w in enumerate(inner) if w in (";", "+")), len(inner))
+                    out.append(_program(inner[:end], depth + 1, True, True))
+            return _merge(out)
+        return _part({"search"}, rule)
+    if base in _AWKS:
+        script_file = any(a == "-f" or a.startswith("-f") and len(a) > 2 for a in args)
+        opts = [a for a in _operands("awk", args) if not _ASSIGN.match(a)]
+        files = opts if script_file else opts[1:]
+        if files or stdin:
+            return _part({"read"}, rule)
+        return _part((), "shell.filter") if not first else _unknown("shell.inline-script")
+    if base == "sed":
+        inplace = any(a.startswith("--in-place") or (a[:1] == "-" and a[1:2] != "-" and "i" in a[1:])
+                      for a in args)
+        scripted = any(a in ("-e", "-f", "--expression", "--file") or a.startswith(("--expression=", "--file="))
+                       for a in args)
+        opts = _operands("sed", args)
+        files = opts if scripted else opts[1:]
+        if inplace:
+            return _part({"edit"}, "shell.sed-i", files)
+        if files or stdin:
+            return _part({"read"}, rule)
+        return _part((), "shell.filter") if not first else _part({"other"}, rule)
+    if base == "perl":
+        if any(a[:1] == "-" and a[1:2] != "-" and "i" in a[1:].split("e")[0] for a in args if a != "-e"):
+            opts = _operands("perl", [a for j, a in enumerate(args) if not (j and args[j - 1] in ("-e", "-E"))])
+            return _part({"edit"}, "shell.perl-i", opts)
+        if any(a in ("-e", "-E") or (a[:1] == "-" and "e" in a[1:]) for a in args):
+            return _unknown("shell.inline-script")
+        return _part({"run"}, "shell.perl") if _operands("perl", args) else _unknown("shell.inline-script")
+    if base == "jq":
+        opts = _operands("jq", args)
+        if opts[1:] or stdin:
+            return _part({"read"}, rule)
+        return _part((), "shell.filter") if not first else _part({"other"}, rule)
+    if base == "tr":
+        return _part((), "shell.filter") if not first else _part({"other"}, rule)
+    if base in _READERS:
+        if _operands(base, args) or stdin:
+            return _part({"read"}, rule)
+        return _part((), "shell.filter") if not first else _part({"other"}, rule)
+    if base == "tar":                                       # listing an archive reads it; anything else writes
+        mode = args[0] if args and not args[0].startswith("--") else ""
+        listing = "--list" in args or "-t" in args or ("t" in mode and not set(mode) & set("xcrua"))
+        return _part({"read"}, "shell.tar-t") if listing else _part({"edit"}, rule)
+    if base in ("diff", "cmp", "colordiff"):
+        return _part({"read"}, rule)
+    if base in _EDITORS:
+        opts = _operands(base, args)
+        if base == "tee" and not opts:
+            return _part((), "shell.filter")
+        if base in ("chmod", "chown"):
+            opts = opts[1:]
+        elif base in ("cp", "ln", "install", "rsync"):
+            opts = opts[-1:]
+        elif base == "patch":
+            opts = opts[:1]
+        return _part({"edit"}, rule, opts)
+    if _INTERPRETERS.fullmatch(base):
+        if args in (["-V"], ["-v"], ["--version"]):
+            return _part({"other"}, rule)
+        i = 0
+        while i < len(args):
+            a = args[i]
+            if a in ("-c", "-e", "-p", "--eval", "--print", "-"):
+                return _unknown("shell.inline-script")
+            if a in ("-m",):
+                return _part({"run"}, f"{rule}-m")
+            if not a.startswith("-"):
+                return _part({"run"}, rule)
+            i += 2 if a in ("-X", "-W", "--require", "-r") else 1
+        return _unknown("shell.inline-script")
+    if base in _RUNNERS:
+        return _part({"run"}, rule)
+    if base in _OTHERS:
+        return _part({"other"}, rule)
+    if "/" in name:                                         # ./script, tests/run.py
+        return _part({"run"}, "shell.path-exec")
+    return _unknown(f"shell.unrecognised:{base[:24]}" if re.fullmatch(r"[\w.+-]+", base) else "shell.unrecognised")
+
+
+def _merge(parts):
+    """One part for several: the union of their kinds, unknown if any one is. A part that is only `other` (an
+    `echo ---` between two reads, a `ham check` after an edit) counts only when no part does real work."""
+    for p in parts:
+        if p[0] is None:
+            return p
+    parts = [p for p in parts if p[0] - {"other"}] or parts
+    kinds = frozenset().union(*(p[0] for p in parts))
+    rules = list(dict.fromkeys(p[1] for p in parts if p[0]))
+    rule = "+".join(rules[:3]) + ("+…" if len(rules) > 3 else "") if rules else "shell.structural"
+    paths = tuple(dict.fromkeys(x for p in parts if "edit" in p[0] for x in p[2]))[:4]
+    return _part(kinds, rule, paths)
+
+
+def _stage(words, redirs, depth, first):
+    """One stage of a pipeline: its program and where its output goes."""
+    edits, stdin = [], False
+    for op, target in redirs:
+        if op in (">", ">>", ">|", "&>", "&>>") or (op == ">&" and target and not target.isdigit() and target != "-"):
+            if target and target not in _NOWHERE:
+                edits.append(target)
+        elif op in ("<", "<&") and target:
+            stdin = op == "<"
+    prog = _program(words, depth, first, stdin)
+    if prog[0] is None:
+        return prog
+    if edits:
+        own = prog if prog[0] - {"other"} else _part((), prog[1])     # `echo x > f` is an edit and nothing else
+        return _merge([own, _part({"edit"}, "shell.redirect", edits)])
+    return prog
+
+
+def shell_kinds(command, depth=0) -> Kind:
+    """What kind of work a shell command is, read from its words: never run. `command` a string, or a list of
+    words (Codex's ['bash', '-lc', '...'])."""
+    if depth > 3:
+        return Kind(UNKNOWN, "shell.too-deep", ())
+    if isinstance(command, (list, tuple)):
+        words = [str(w) for w in command]
+        if sum(map(len, words)) > SHELL_MAX:
+            return Kind(UNKNOWN, "shell.too-long", ())
+        pipes = [[(words, [])]] if words else []
+    elif isinstance(command, str):
+        if len(command) > SHELL_MAX:
+            return Kind(UNKNOWN, "shell.too-long", ())
+        text = _scan(command)
+        if text is None:
+            return Kind(UNKNOWN, "shell.substitution", ())
+        try:
+            pipes = _commands(_tokens(text))
+        except ValueError:                                  # a quote never closed
+            return Kind(UNKNOWN, "shell.parse-error", ())
+    else:
+        return Kind(UNKNOWN, "shell.no-command", ())
+    if not pipes:
+        return Kind(UNKNOWN, "shell.empty", ())
+    parts, env = [], {}
+    for stages in pipes:
+        for n, (w, r) in enumerate(stages):
+            if w and all(_ASSIGN.match(x) for x in w):      # H=/x/bin/ham; $H read K1: the program it names
+                env.update(x.split("=", 1) for x in w if " " not in x)
+            else:
+                w = [env.get(x.strip("${}"), x) if x.startswith("$") else x for x in w]
+            parts.append(_stage(w, r, depth, n == 0))
+    kinds, rule, paths = _merge(parts)
+    if kinds is None:
+        return Kind(UNKNOWN, rule, ())
+    return Kind(kinds or frozenset({"other"}), rule, paths)
+
+
 class Activity:
     """What one agent did since the node last told the hub: calls started and how many failed, the last few of
     them, the files it changed, API retries and refused calls. The node takes it with every heartbeat, so the hub
     hears at most one summary per task per beat, whatever the agent does in between."""
     KEEP = 6
 
-    def __init__(self, root=None):
-        self.root, self.lock = root, threading.Lock()
+    def __init__(self, root=None, trace=None):
+        """`trace`: a list to append [line, label, rule] to for every call started (replay), or None."""
+        self.root, self.lock, self.trace = root, threading.Lock(), trace
+        # since the agent started, never emptied by reset() or take(): calls, a subagent's among them, and by kind
+        self.total, self.child = 0, 0
+        self.kinds, self.contains = dict.fromkeys(LABELS, 0), dict.fromkeys(CONTAINS, 0)
         self.reset()
 
     def reset(self):
         self.calls, self.failed, self.retries, self.retry_error = 0, 0, 0, ""
         self.recent, self.files, self.denied = deque(maxlen=self.KEEP), {}, []
 
-    def started(self, line):
+    def started(self, line, kind=None, child=False):
+        """A call started: `kind` what classify() made of it (None: not known), `child` one of a subagent's."""
+        kind = kind if isinstance(kind, Kind) else Kind(UNKNOWN, "none", ())
+        name = label(kind)
         with self.lock:
             self.calls += 1
             self.recent.append(line)
+            self.total += 1
+            self.child += bool(child)
+            self.kinds[name] += 1
+            for k in CONTAINS:
+                self.contains[k] += k in kind.kinds
+            if self.trace is not None:
+                self.trace.append([line, name, kind.rule])
+
+    def counts(self) -> dict:
+        """Every call since the agent started, by kind: `kinds` one label a call, `contains` each call once for
+        every kind it holds (a mixed call counts in several)."""
+        with self.lock:
+            return {"calls": self.total, "child": self.child, "kinds": dict(self.kinds),
+                    "contains": dict(self.contains)}
 
     def finished(self, ok):
         if not ok:
@@ -148,6 +682,7 @@ class Stream:
         self.steps = deque(maxlen=max(1, window))
         self.buf, self.session, self.results, self.status, self.loop = b"", None, 0, None, None
         self.pending, self.seen, self.acked, self.skipping = {}, {}, set(), False
+        self.anon = {}                  # Codex items with no id, started and not yet completed, by what they were given
 
     def feed(self, data: bytes):
         self.buf += data
@@ -186,9 +721,10 @@ class Stream:
             del self.seen[next(iter(self.seen))]
         return True
 
-    def opened(self, key, name, args, main=True):
-        """A call started: remember what the loop check and a refusal need of it, not the call itself."""
-        self.pending[key] = (name, digest(args), brief(name, args, self.root), main)
+    def opened(self, key, name, args, main=True, kind=None):
+        """A call started: remember what the loop check and a refusal need of it, and what kind of call it is, not
+        the call itself."""
+        self.pending[key] = (name, digest(args), brief(name, args, self.root), main, kind)
         if len(self.pending) > self.MAX_OPEN:
             del self.pending[next(iter(self.pending))]
 
@@ -217,8 +753,9 @@ class Stream:
                 if isinstance(b, dict) and b.get("type") == "tool_use" and isinstance(b.get("id"), str) \
                         and b["id"] not in self.pending:
                     name, args = str(b.get("name") or "tool"), b.get("input") or {}
-                    self.opened(b["id"], name, args, main)
-                    self.activity.started(self.pending[b["id"]][2])
+                    kind = classify(name, args)
+                    self.opened(b["id"], name, args, main, kind)
+                    self.activity.started(self.pending[b["id"]][2], kind, child=not main)
                     if name in EDITS and isinstance(args, dict):
                         path = args.get("file_path") or args.get("notebook_path")
                         if path and isinstance(path, str):
@@ -229,7 +766,7 @@ class Stream:
             for b in blocks:
                 if isinstance(b, dict) and b.get("type") == "tool_result" and isinstance(b.get("tool_use_id"), str) \
                         and b["tool_use_id"] in self.pending:
-                    name, args, line, own = self.pending.pop(b["tool_use_id"])
+                    name, args, line, own, _ = self.pending.pop(b["tool_use_id"])
                     self.activity.finished(not b.get("is_error"))
                     if own:
                         self.step(name, args, b.get("content"), line)
@@ -259,10 +796,13 @@ class Stream:
             idx = e.get("step_index")
             if idx is None or isinstance(idx, (dict, list)):     # no number to tell it by: what it was given
                 idx = str(info.get("id") or digest(name, args))
-            if self.mark(("started", idx)):
-                self.activity.started(brief(name, args, self.root))
-                self.opened(("agy", idx), name, args)
             state = str(e.get("state")).upper()
+            # counted and classified once, on the first update that says what it was given (or the last, if none
+            # does): a DONE without parameters keeps what its ACTIVE was
+            if (info.get("parameters") or state in self.AGY_ENDED) and self.mark(("started", idx)):
+                kind = classify(name, args)
+                self.activity.started(brief(name, args, self.root), kind)
+                self.opened(("agy", idx), name, args, kind=kind)
             if state in self.AGY_ENDED and self.mark(("done", idx)):
                 self.activity.finished(state == "DONE" and not info.get("error"))
                 was = self.pending.pop(("agy", idx), None)
@@ -293,22 +833,29 @@ class Stream:
             name, args = f"{item.get('server')}.{item.get('tool')}", item.get("arguments") or {}
         elif kind == "web_search":
             name, args = "web_search", {"query": item.get("query")}
-        elif kind == "file_change" and t == "item.completed":
-            if iid is None or self.mark(("done", iid)):
-                for c in item.get("changes") or []:
-                    if isinstance(c, dict) and isinstance(c.get("path"), str):
-                        self.activity.changed(c["path"])
+        elif kind == "file_change":
+            # one call however many files it changes, counted when first heard of
+            paths = [c["path"] for c in item.get("changes") or []
+                     if isinstance(c, dict) and isinstance(c.get("path"), str)]
+            if t in ("item.started", "item.completed") and self.begun(t, iid, ("file_change", paths)):
+                self.activity.started(brief("file_change", {"path": paths[0]} if paths else {}, self.root),
+                                      classify("file_change", item))
+            if t == "item.completed" and (iid is None or self.mark(("done", iid))):
+                for p in paths:
+                    self.activity.changed(p)
+                self.activity.finished(str(item.get("status") or "completed").lower() == "completed")
             return
         else:
             if t in ("turn.completed", "turn.failed"):
                 self.results += 1
                 self.status = "failed" if t == "turn.failed" else "completed"
             return
-        if t == "item.started" and self.mark(("started", iid)):
-            self.activity.started(brief(name, args, self.root))
+        what = ("command_execution", item.get("command")) if kind == "command_execution" else (name, args)
+        if t == "item.started" and self.begun(t, iid, what):
+            self.activity.started(brief(name, args, self.root), classify(*what))
         elif t == "item.completed" and (iid is None or self.mark(("done", iid))):     # once, however often said
-            if self.mark(("started", iid)):         # a call reported only once it was over
-                self.activity.started(brief(name, args, self.root))
+            if self.begun(t, iid, what):        # a call reported only once it was over
+                self.activity.started(brief(name, args, self.root), classify(*what))
             status = str(item.get("status") or "").lower()
             if status in ("declined", "rejected", "denied"):
                 self.activity.refused(brief(name, args, self.root))
@@ -317,6 +864,23 @@ class Stream:
             self.step(name, args, [item.get("aggregated_output"), item.get("exit_code"), item.get("result"),
                                    item.get("error")])
 
+    def begun(self, t, iid, what) -> bool:
+        """Codex: True when this item event is the first heard of its call. An item without an id is told by what
+        it was given: its completion pairs with one started before it, else it is a call of its own."""
+        if iid is not None:
+            return self.mark(("started", iid))
+        key = digest(*what)
+        if t == "item.completed" and self.anon.get(key):
+            self.anon[key] -= 1
+            if not self.anon[key]:
+                del self.anon[key]
+            return False
+        if t == "item.started":
+            self.anon[key] = self.anon.get(key, 0) + 1
+            if len(self.anon) > self.MAX_OPEN:
+                del self.anon[next(iter(self.anon))]
+        return True
+
 
 def user_message(text, uuid=None) -> bytes:
     """A user message as Claude Code reads it on stdin with `--input-format stream-json`."""
@@ -324,3 +888,37 @@ def user_message(text, uuid=None) -> bytes:
     if uuid:
         msg["uuid"] = uuid
     return (json.dumps(msg) + "\n").encode()
+
+
+def replay(program, logs, calls=False, out=sys.stdout):
+    """Each saved log of `program` read again as the node read it: one JSON line of its call counts."""
+    for log in logs:
+        try:
+            data = Path(log).read_bytes()
+        except OSError as e:
+            print(json.dumps({"log": Path(log).name, "error": str(e)}), file=out)
+            continue
+        act = Activity(trace=[] if calls else None)
+        s = Stream(program, act, repeats=0)
+        s.feed(data)
+        s.close()
+        said = {"log": Path(log).name, "program": program, "classifier": CLASSIFIER, **act.counts()}
+        if calls:
+            said["trace"] = act.trace
+        print(json.dumps(said), file=out)
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser(prog="python3 -m hamstercule.stream", description=__doc__.split("\n")[0])
+    sub = p.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("replay", help="count the calls of saved node logs by kind")
+    r.add_argument("program", choices=("claude", "agy", "codex"))
+    r.add_argument("logs", nargs="+", metavar="LOG")
+    r.add_argument("--calls", action="store_true", help="add each call: its line, label and rule")
+    a = p.parse_args(argv)
+    replay(a.program, a.logs, a.calls)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -148,7 +148,8 @@ class Parsing(unittest.TestCase):
                                                      "status": "declined"}},
                  {"type": "turn.completed", "usage": {"input_tokens": 3, "output_tokens": 4}}).encode())
         self.assertEqual((c.session, c.results), ("0199a213-81c0-7800-8aa1-bbab2a035a53", 1))
-        self.assertEqual(c.activity.take(), {"calls": 2, "failed": 1, "recent": ["shell: bash -lc ls", "shell: curl x.org"],
+        self.assertEqual(c.activity.take(), {"calls": 3, "failed": 1, "recent": ["shell: bash -lc ls", "file_change: calc.py",
+                                                                                 "shell: curl x.org"],
                                              "files": ["calc.py"], "denied": ["shell: curl x.org"]})
 
     def test_a_call_repeated_with_the_same_result_three_times_in_five_is_a_loop(self):
@@ -172,6 +173,165 @@ class Parsing(unittest.TestCase):
                     "step_index": i, "state": state, "step_type": "tool", "tool_name": "edit_file",
                     **({"tool_info": info} if info else {})}}).encode() + b"\n")
         self.assertIsNone(s.loop)
+
+
+class Classify(unittest.TestCase):
+    """Each tool call sorted by what it was given, before brief() shortens it."""
+    TOOLS = [  # name, what it was given, label, rule, paths
+        ("Read", {"file_path": "/w/a.py"}, "read", "claude.Read", ()),
+        ("NotebookRead", {"notebook_path": "n.ipynb"}, "read", "claude.NotebookRead", ()),
+        ("Grep", {"pattern": "x"}, "search", "claude.Grep", ()),
+        ("Glob", {"pattern": "*.py"}, "search", "claude.Glob", ()),
+        ("LS", {"path": "/w"}, "search", "claude.LS", ()),
+        ("Edit", {"file_path": "/w/a.py", "old_string": "x"}, "edit", "claude.Edit", ("/w/a.py",)),
+        ("Write", json.dumps({"file_path": "b.py", "content": "y"}), "edit", "claude.Write", ("b.py",)),
+        ("MultiEdit", {"file_path": "c.py", "edits": []}, "edit", "claude.MultiEdit", ("c.py",)),
+        ("NotebookEdit", {"notebook_path": "n.ipynb"}, "edit", "claude.NotebookEdit", ("n.ipynb",)),
+        ("Bash", {"command": "cd x && rg foo src | head"}, "search", "shell.rg", ()),
+        *((n, {}, "other", f"claude.{n}", ()) for n in ("Task", "Agent", "TodoWrite", "ToolSearch", "Skill",
+                                                        "WebFetch", "WebSearch", "BashOutput", "KillShell", "Monitor",
+                                                        "SendMessage", "ExitPlanMode", "ScheduleWakeup")),
+        ("mcp__fff__grep", {}, "search", "mcp.search", ()),
+        ("mcp__fff__find_files", {}, "search", "mcp.search", ()),
+        ("mcp__drive__read_file_content", {}, "read", "mcp.read", ()),
+        ("mcp__drive__trash_file", {}, "unknown", "mcp.unknown", ()),
+        *((n, {"Path": "/w/a"}, "read", f"agy.{n}", ())
+          for n in ("read_file", "view_file", "view_file_outline", "view_code_item")),
+        *((n, {"Query": "x"}, "search", f"agy.{n}", ())
+          for n in ("list_dir", "grep_search", "find_by_name", "codebase_search")),
+        ("edit_file", {"Path": "/w/app.js"}, "edit", "agy.edit_file", ("/w/app.js",)),
+        ("write_to_file", {"TargetFile": "t.md"}, "edit", "agy.write_to_file", ("t.md",)),
+        ("replace_file_content", {"AbsolutePath": "r.py"}, "edit", "agy.replace_file_content", ("r.py",)),
+        ("multi_replace_file_content", {"file_path": "m.py"}, "edit", "agy.multi_replace_file_content", ("m.py",)),
+        ("write_file", {"path": "w.py"}, "edit", "agy.write_file", ("w.py",)),
+        ("run_command", {"CommandLine": "make test"}, "run", "shell.make", ()),
+        *((n, {}, "other", f"agy.{n}", ())
+          for n in ("search_web", "read_url_content", "update_steps", "command_status", "send_command_input")),
+        ("browser_click_element", {}, "unknown", "tool.unknown", ()),
+        ("command_execution", "/bin/zsh -lc 'cat AGENTS.md; cat a.py'", "read", "shell.cat", ()),
+        ("command_execution", ["bash", "-lc", "rg -n x hamstercule"], "search", "shell.rg", ()),
+        ("file_change", {"changes": [{"path": "/w/a.py"}, {"path": "/w/b.py"}]}, "edit", "codex.file_change",
+         ("/w/a.py", "/w/b.py")),
+        ("web_search", {"query": "x"}, "other", "codex.web_search", ()),
+        ("fff.multi_grep", {}, "search", "mcp.search", ()),
+        ("srv.do_thing", {}, "unknown", "mcp.unknown", ()),
+    ]
+    SHELL = [  # command, label, kinds, paths
+        ("rg x . | head", "search", {"search"}, ()),
+        ("cat a; rg x b; pytest", "mixed", {"read", "search", "run"}, ()),
+        ("bash -lc 'sed -n 1,20p f.py'", "read", {"read"}, ()),
+        ('/bin/zsh -lc "cd /w && python3 -m pytest"', "run", {"run"}, ()),
+        ("echo 'a;b' > out.txt", "edit", {"edit"}, ("out.txt",)),
+        ("make test 2>&1 | tail", "run", {"run"}, ()),
+        ("python3 - <<EOF\nimport os; print('it''s')\nEOF", "unknown", {"unknown"}, ()),
+        ("ls $(pwd)", "unknown", {"unknown"}, ()),
+        ("git diff", "read", {"read"}, ()),
+        ("git commit -m x", "other", {"other"}, ()),
+        ("cat > f.py <<'EOF'\nx = 'a; b' > 2\nEOF", "edit", {"edit"}, ("f.py",)),
+        ("sed -i 's/a/b/' x.py y.py", "edit", {"edit"}, ("x.py", "y.py")),
+        ("pytest -q > /dev/null 2>&1", "run", {"run"}, ()),
+        ("python3 -c 'print(1)'", "unknown", {"unknown"}, ()),
+        ("node -e 1", "unknown", {"unknown"}, ()),
+        ("for f in *; do cat $f; done", "unknown", {"unknown"}, ()),
+        ("echo `ls`", "unknown", {"unknown"}, ()),
+        ("echo '$(not run)'", "other", {"other"}, ()),
+        ("frobnicate --all", "unknown", {"unknown"}, ()),
+        ("git -C /w log --oneline | head -5", "read", {"read"}, ()),
+        ("git ls-files | grep stream", "search", {"search"}, ()),
+        ("find . -name '*.py' | xargs grep -n foo", "search", {"search"}, ()),
+        ("ham compute run --heavy -- python3 tests/run.py -j 16", "run", {"run"}, ()),
+        ("/x/bin/ham recall stream && /x/bin/ham read K009", "mixed", {"search", "read"}, ()),
+        ("ham progress T1 'done; really'", "other", {"other"}, ()),
+        ("env FOO=1 timeout 60 nice -n 5 pytest", "run", {"run"}, ()),
+        ("source ~/.zshrc; cd /w; export X=1", "other", {"other"}, ()),
+        ("wc -l < f.py", "read", {"read"}, ()),
+        ("tests/run.py test_stream", "run", {"run"}, ()),
+        ("# look\ncat a.py\nrg -l x src", "mixed", {"read", "search"}, ()),
+        ("x" * (9 << 10), "unknown", {"unknown"}, ()),
+        ("echo 'unclosed", "unknown", {"unknown"}, ()),
+        ("echo ---; cat a.py; ham check T1", "read", {"read"}, ()),           # `other` only when nothing else
+        ("H=/x/bin/ham; timeout 9 $H notes T1", "read", {"read"}, ()),       # a program named by a variable
+        ("tar tzf a.tgz", "read", {"read"}, ()),
+        ("tar xzf a.tgz -C /tmp/x", "edit", {"edit"}, ()),
+        ("find . -name '*.pyc' -exec rm {} \\;", "mixed", {"search", "edit"}, ()),
+    ]
+
+    def test_every_tool_family_of_the_three_programs(self):
+        for name, args, lab, rule, paths in self.TOOLS:
+            with self.subTest(name=name, args=args):
+                k = stream.classify(name, args)
+                self.assertEqual((stream.label(k), k.rule, k.paths), (lab, rule, paths))
+                self.assertTrue(k.kinds <= set(stream.KINDS) or k.kinds == {"unknown"})
+
+    def test_shell_commands_are_read_not_run(self):
+        for cmd, lab, kinds, paths in self.SHELL:
+            with self.subTest(cmd=cmd[:60]):
+                k = stream.classify("Bash", {"command": cmd})
+                self.assertEqual((stream.label(k), set(k.kinds), k.paths), (lab, kinds, paths))
+        for weird in (None, 3, {"command": ["x", None]}, "{not json", [["nested"]]):
+            self.assertEqual(stream.label(stream.classify("Bash", weird)), "unknown")
+        self.assertEqual(stream.label(stream.classify(None, object())), "unknown")
+
+    def assertBalanced(self, act):
+        c = act.counts()
+        self.assertEqual(set(c["kinds"]), set(stream.LABELS))
+        self.assertEqual(sum(c["kinds"].values()), c["calls"])
+        return c
+
+    def test_each_program_counts_every_call_once_by_kind(self):
+        s = stream.Stream("claude", repeats=0)
+        s.feed(CLAUDE.encode())
+        s.feed(J(use("c1", "Read", {"file_path": "a.py"}, parent="t1"), got("c1", "x", parent="t1"),
+                 use("c2", "Bash", {"command": "cat a; rg x b; pytest"})).encode())
+        s.activity.take()                                       # a beat empties the interval, never the totals
+        c = self.assertBalanced(s.activity)
+        self.assertEqual((c["calls"], c["child"]), (5, 1))
+        self.assertEqual(c["kinds"], {"read": 1, "search": 0, "edit": 1, "run": 0, "other": 2, "unknown": 0,
+                                      "mixed": 1})
+        self.assertEqual(c["contains"], {"read": 2, "search": 1, "edit": 1, "run": 1})
+
+        a = stream.Stream("agy", repeats=0)                     # DONE without parameters keeps the ACTIVE's kind
+        a.feed(J(*({"event": "step_update", "step_update": {"step_index": 1, "state": st, "step_type": "tool",
+                                                             "tool_name": "run_command", **info}}
+                   for st, info in (("ACTIVE", {"tool_info": {"name": "run_command",
+                                                              "parameters": {"CommandLine": "rg -n x src"}}}),
+                                    ("DONE", {}))),
+                 {"type": "step_update", "step_index": 2, "state": "DONE", "step_type": "tool",
+                  "tool_info": {"name": "view_file", "parameters": {"AbsolutePath": "/w/a"}}}).encode())
+        c = self.assertBalanced(a.activity)
+        self.assertEqual((c["calls"], c["kinds"]["search"], c["kinds"]["read"]), (2, 1, 1))
+
+        x = stream.Stream("codex", repeats=0)
+        change = {"id": "i2", "type": "file_change", "status": "completed",
+                  "changes": [{"path": "/w/a.py", "kind": "update"}, {"path": "/w/b.py", "kind": "add"}]}
+        bare = {"type": "command_execution", "command": "git diff", "exit_code": 0, "status": "completed"}
+        x.feed(J({"type": "item.started", "item": {**change, "status": "in_progress"}},
+                 {"type": "item.completed", "item": change}, {"type": "item.completed", "item": change},
+                 {"type": "item.started", "item": {**bare, "status": "in_progress"}},
+                 {"type": "item.completed", "item": bare},          # no id: pairs with the start before it
+                 {"type": "item.completed", "item": {**bare, "command": "ls"}},     # no id: a call of its own
+                 {"type": "item.completed", "item": {"id": "i5", "type": "mcp_tool_call", "server": "fff",
+                                                     "tool": "grep", "status": "completed"}}).encode())
+        c = self.assertBalanced(x.activity)
+        self.assertEqual((c["calls"], c["kinds"]["edit"], c["kinds"]["read"], c["kinds"]["search"]), (4, 1, 1, 2))
+        self.assertEqual(x.activity.take()["files"], ["/w/a.py", "/w/b.py"])
+
+    def test_replay_prints_one_line_a_log(self):
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        (d / "T1.do.1.json").write_text(CLAUDE)
+        out = subprocess.run([sys.executable, "-m", "hamstercule.stream", "replay", "claude", str(d / "T1.do.1.json"),
+                              str(d / "missing.json"), "--calls"], cwd=HERE.parent, capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        first, second = map(json.loads, out.stdout.splitlines())
+        self.assertEqual({k: first[k] for k in ("log", "program", "classifier", "calls", "child")},
+                         {"log": "T1.do.1.json", "program": "claude", "classifier": 1, "calls": 3, "child": 0})
+        self.assertEqual(first["kinds"]["edit"], 1)
+        self.assertEqual(first["trace"], [["Bash: curl -H 'Authorization: Bearer …' https://api.example", "other",
+                                           "shell.curl"], ["Edit: /w/calc.py", "edit", "claude.Edit"],
+                                          ["Bash: git push origin main", "other", "shell.git-push"]])
+        self.assertEqual(second["log"], "missing.json")
+        self.assertIn("error", second)
 
 
 class Running(unittest.TestCase):
