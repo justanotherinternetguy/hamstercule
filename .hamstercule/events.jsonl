@@ -1273,3 +1273,6 @@
 {"t": 1796146779, "event": "lesson", "id": "K047", "what": "lesson", "title": "Worker nodes do not auto-update on landing, so AGENTS.md changes require node restart", "summary": "Before collecting live post-landing AGENTS.md A/B telemetry, verify worker nodes have updated/restarted onto the landed hamstercule commit.", "node": "agy-laptop-d7271a4f"}
 {"t": 1796146782, "event": "compute_done", "job": "J9eea184dfe16", "executor": "pve2-cpu", "exit": 0}
 {"t": 1796146803, "event": "agent_activity", "task": "T058.do", "node": "agy-laptop-d7271a4f", "calls": 1, "recent": ["run_command: git status -sb && git diff --stat"]}
+{"t": 1796146840, "event": "submitted", "task": "T058.do", "node": "agy-laptop-d7271a4f", "sha": "4a2f3bd31edb1f8f27b56bed4cf73df8f598bd0c"}
+{"t": 1796146841, "event": "task_completed", "task": "T058", "by": "agy-laptop-d7271a4f", "commit": "e3a56bd327a7a6dc047e93fe269dafb41686da24"}
+{"t": 1796146841, "event": "agent_activity", "task": "T063.do", "node": "claude-laptop-3dcff640", "calls": 3, "recent": ["Bash: python3 - <<'EOF' 2>&1 || true EOF cat > /tmp/t063_classify.py <<'EOF' # ---- What kind of wo…", "Bash: cd /tmp && python3 - <<'EOF' # text edit of the draft file only (no project code is run) p='/…", "Bash: python3 - <<'EOF' p='hamstercule/stream.py'; s=open(p).read() add=open('/tmp/t063_classify.py…"]}
