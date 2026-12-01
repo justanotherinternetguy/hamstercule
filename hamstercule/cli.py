@@ -1251,6 +1251,83 @@ def _until(args, now) -> float:
         raise HamError(f"--until {args.until!r}: a date like 2026-12-05, or 2026-12-05T14:00")
 
 
+_HOUSEKEEPING_FILES = {"triage": "plan.json", "intake": "intake.json", "scout": "finds.json", "steer": "decision.json"}
+
+
+def _clip(text, limit=300) -> str:
+    s = " ".join(str(text).split())
+    return s if len(s) <= limit else s[:limit - 1].rstrip() + "…"
+
+
+def _housekeeping_lines(ws, d, item) -> list:
+    """Short summary of what a hub housekeeping item (triage, scout, intake, steer) made or decided."""
+    kind = d["kind"]
+    out = []
+    if item.get("made"):
+        out.append("made: " + ", ".join(item["made"]))
+    fname = _HOUSEKEEPING_FILES.get(kind)
+    path = ws.p("board", d["id"], fname) if fname else None
+    data = ws.read_json(path) if path and path.exists() else None
+    if not isinstance(data, dict):
+        return out
+    out.append(f"\nhand-in ({ws.rel(path)}):")
+    if kind == "triage":
+        tasks = data.get("tasks") or []
+        if tasks:
+            out.append(f"tasks proposed ({len(tasks)}):")
+            for x in tasks:
+                if isinstance(x, dict):
+                    out.append(f"  - [{x.get('kind', 'do')}] {x.get('title', '')}")
+        closed = data.get("close") or []
+        if closed:
+            out.append(f"closed ({len(closed)}):")
+            for x in closed:
+                if isinstance(x, dict):
+                    why = f": {_clip(x['why'], 120)}" if x.get("why") else ""
+                    out.append(f"  - {x.get('id', '?')}{why}")
+        if str(data.get("notes") or "").strip():
+            out.append("notes: " + _clip(data["notes"], 300))
+    elif kind == "intake":
+        if str(data.get("overview") or "").strip():
+            out.append("overview: " + _clip(data["overview"], 300))
+        lib = data.get("library") or []
+        if lib:
+            out.append(f"library ({len(lib)}):")
+            for x in lib:
+                if isinstance(x, dict):
+                    out.append(f"  - [{x.get('kind', 'note')}] {x.get('title', '')}")
+        tasks = data.get("tasks") or []
+        if tasks:
+            out.append(f"tasks proposed ({len(tasks)}):")
+            for x in tasks:
+                if isinstance(x, dict):
+                    out.append(f"  - [{x.get('kind', 'do')}] {x.get('title', '')}")
+    elif kind == "scout":
+        finds = data.get("finds") or []
+        if finds:
+            out.append(f"finds ({len(finds)}):")
+            for x in finds:
+                if isinstance(x, dict):
+                    out.append(f"  - [{x.get('kind', 'idea')}] {x.get('title', '')}")
+        searched = data.get("searched") or []
+        if searched:
+            out.append(f"searched ({len(searched)}): " + "; ".join(_clip(s, 80) for s in searched[:5])
+                       + (f"; … {len(searched) - 5} more" if len(searched) > 5 else ""))
+        if str(data.get("notes") or "").strip():
+            out.append("notes: " + _clip(data["notes"], 300))
+    elif kind == "steer":
+        out.append(f"decision: {data.get('action') or '?'}")
+        if str(data.get("text") or "").strip():
+            out.append("  " + _clip(data["text"], 400))
+        tasks = data.get("tasks") or []
+        if tasks:
+            out.append(f"split into ({len(tasks)}):")
+            for x in tasks:
+                if isinstance(x, dict):
+                    out.append(f"  - [{x.get('kind', 'do')}] {x.get('title', '')}")
+    return out
+
+
 def cmd_task(args):
     where, x, ws = _board_view(args)
     a = args.action
@@ -1295,26 +1372,42 @@ def cmd_task(args):
         raise HamError(f"usage: ham task {a} TASK")
     st = board.load(ws)
     if a == "show":
-        d, item = board.descriptor(ws, args.task), st["items"].get(args.task)
+        item = st["items"].get(args.task)
+        d = board.descriptor(ws, args.task) if item else None
         if not (d and item):
-            raise HamError(f"no such task: {args.task}")
-        row = next(r for r in board.rows(ws, st) if r["id"] == args.task)
-        print(f"{d['id']} [{row['state']}] {d['title']}\n"
-              f"kind {d['kind']}, check {d['check'] or 'none'}, after {', '.join(d['deps']) or 'nothing'}, "
-              f"posted by {d['posted_by']}" + (f" for {d['owner']}" if d.get("owner") else "")
-              + f", attempt {item['attempt']}"
-              + (f", held by {row['holder']}" if row["holder"] else "") + (f"; {row['flags']}" if row["flags"] else "")
-              + (f"\nscope {', '.join(d['scope'])}" if d.get("scope") else "")
-              + (f"\nchanged outside its scope: {', '.join(row['outside'])}" if row["outside"] else "")
-              + f"\n\n{d['body'] or '(no further text)'}" + board.behaviours_text(d))
-        report = ws.p("board", args.task, "report.md")
-        if report.exists() and item.get("by"):
-            print(f"\n{'answer' if d['kind'] == 'research' else 'report'} by {item['by']}"
-                  + ("" if item["state"] == "completed" else " (not accepted yet)")
-                  + (f", kept in the library as {item['finding']}" if item.get("finding") else "")
-                  + f": {ws.rel(report)}\n")
-            lines = report.read_text().splitlines()
-            print("\n".join("  " + ln for ln in lines[:60]) + (f"\n  … {len(lines) - 60} more lines" if len(lines) > 60 else ""))
+            raise HamError(f"no task {args.task}")
+        row = next((r for r in board.rows(ws, st) if r["id"] == args.task), None)
+        state = row["state"] if row else item["state"]
+        holder = row["holder"] if row else None
+        flags = row["flags"] if row else ""
+        outside = row["outside"] if row else []
+        if d["kind"] in board.HOUSEKEEPING:
+            who = f", held by {holder}" if holder else (f", done by {item['by']}" if item.get("by") else "")
+            print(f"{d['id']} [{state}] {d['title']}\n"
+                  f"kind {d['kind']}" + (f", for {d['target']}" if d.get("target") else "")
+                  + f", attempt {item['attempt']}{who}" + (f"; {flags}" if flags else "")
+                  + (f"\n\n{d['body']}" if d.get("body") else ""))
+            summary = _housekeeping_lines(ws, d, item)
+            if summary:
+                print("\n".join(summary))
+        else:
+            print(f"{d['id']} [{state}] {d['title']}\n"
+                  f"kind {d['kind']}, check {d['check'] or 'none'}, after {', '.join(d['deps']) or 'nothing'}, "
+                  f"posted by {d['posted_by']}" + (f" for {d['owner']}" if d.get("owner") else "")
+                  + f", attempt {item['attempt']}"
+                  + (f", held by {holder}" if holder else "") + (f"; {flags}" if flags else "")
+                  + (f"\nscope {', '.join(d['scope'])}" if d.get("scope") else "")
+                  + (f"\nchanged outside its scope: {', '.join(outside)}" if outside else "")
+                  + f"\n\n{d['body'] or '(no further text)'}" + board.behaviours_text(d))
+            report = ws.p("board", args.task, "report.md")
+            if report.exists() and item.get("by"):
+                print(f"\n{'answer' if d['kind'] == 'research' else 'report'} by {item['by']}"
+                      + ("" if item["state"] == "completed" else " (not accepted yet)")
+                      + (f", kept in the library as {item['finding']}" if item.get("finding") else "")
+                      + f": {ws.rel(report)}\n")
+                lines = report.read_text().splitlines()
+                print("\n".join("  " + ln for ln in lines[:60])
+                      + (f"\n  … {len(lines) - 60} more lines" if len(lines) > 60 else ""))
         for w in item.get("why", []):
             print(f"\nsent back: {w}")
         for r in item.get("reviews", []):
@@ -1346,7 +1439,9 @@ def cmd_task(args):
             board.defer(ws, st, args.task, _until(args, x.clock()), x.clock())
         board.save(ws, st)
     x.handle([])
-    print(f"{args.task}: " + next(r["state"] for r in board.rows(ws, board.load(ws)) if r["id"] == args.task))
+    st2 = board.load(ws)
+    row = next((r for r in board.rows(ws, st2) if r["id"] == args.task), None)
+    print(f"{args.task}: {row['state'] if row else st2['items'][args.task]['state']}")
     return 0
 
 
