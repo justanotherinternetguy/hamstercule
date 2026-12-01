@@ -1,0 +1,27 @@
+{
+ "id": "T084",
+ "title": "Node.prepare keeps the hub-rendered prompt of a board task and localizes only its root and ham paths",
+ "body": "Context. hamstercule/node.py `Node.prepare()` (around lines 711-726) re-renders `.hamstercule/prompts/<tid>.md` locally with `self.prompt(...)`, which calls `board.prompt` or `render.prompt` from the NODE's own code. Yet a fresh worktree already holds the hub's rendered copy. A node on older code therefore overwrote sections the hub added: Loop 1's `## Where to start` seed and its code map were lost on every T045 node. The hub's prompt is correct except for two absolute paths. `render.portable(ws, text, keep=True)` writes `shlex.quote(str(hub ws.root))` and `shlex.quote(str(render.HAM))` where the prompt runs commands, and makes every other path under the root relative. The hub task makes the `want` reply carry `\"hub_paths\": {\"root\": <hub root, unquoted>, \"ham\": <hub's bin/ham, unquoted>}`. An older hub omits it.\n\nMake these true, in hamstercule/node.py only:\n1. A pure function `localize_prompt(text, hub_paths, root, ham) -> str`. It splits `text` with `re.split(r\"(<task-text>.*?</task-text>)\", text, flags=re.S)`. In the segments outside `<task-text>`, it replaces `shlex.quote(hub_paths[\"root\"])` with `shlex.quote(str(root))` and `shlex.quote(hub_paths[\"ham\"])` with `shlex.quote(str(ham))`. When a quoted form differs from the raw one, it also replaces the raw form where it stands as a whole path (not as a prefix of a longer path). The text inside `<task-text>...</task-text>` (untrusted, written by others) is never changed.\n2. `prepare(self, lease, held=False, tar=None, hub_paths=None)`. In `ask()`, change only the line `out.append(self.prepare(l, held[t], tar))` so that it passes `hub_paths=reply.get(\"hub_paths\")`; a parallel task edits other lines of `ask()`. Use the same parameter from any other caller of `prepare` in node.py. For a board task (`\"item\" in rec`) whose worktree has the hub's prompt file and whose `hub_paths` has non-empty `root` and `ham` strings, write `localize_prompt(hub_text, hub_paths, wt, render.HAM)` instead of `self.prompt(...)`. Keep the rest of the fresh-worktree work (`self.notes(tid)`, output directories). Before replacing, check how the hub-rendered prompt names the root: it should be the hub workspace root, which `hub_paths[\"root\"]` names. The local root is the worktree (`ws.root`). Round tasks (`\"item\"` not in rec, which need local `draft_trees`), a missing file and a missing `hub_paths` keep today's `self.prompt(...)`. Remember the `hub_paths` of each lease on the node (for example in `host/hub_paths.json` or in the lease record) so that `reprompt()` can use them.\n3. `reprompt()` (a local validation failure). When the prompt was localized from the hub's copy, append or replace the `## This is a retry` section on the existing file instead of re-rendering it. Look at how `board.prompt` and `render.prompt` render `errors` to produce the same section text.\n\nTests, only in section `# ==== 4. prompt localization ====` of tests/test_node_update.py.\n(a) `localize_prompt` on a hub prompt with `cd '/hub root/x'` and `'/hub root/x/bin/ham'`. The paths contain a space, so they are quoted. The prompt also has a hub-only section `## Future Hub Section` and a `<task-text>` that mentions the hub root. The result has the local quoted paths outside the task text, the hub-only section verbatim, and the task text byte-identical.\n(b) Through a `Node` with a board task whose materialised worktree has the hub's prompt: `prepare(..., hub_paths=...)` keeps the section. Without `hub_paths` it falls back to the local render.\n(c) `reprompt` on a localized prompt keeps the hub-only section and adds the retry section.\nDone when `python3 tests/run.py -j 16` passes, through `ham compute run`.",
+ "kind": "do",
+ "check": "tests",
+ "deps": [
+  "T082"
+ ],
+ "posted_by": "hub",
+ "posted": 1796150717,
+ "scope": [
+  "hamstercule/node.py",
+  "tests/test_node_update.py"
+ ],
+ "difficulty": "medium",
+ "behaviours": [
+  "A node on older code keeps every section of the hub-rendered prompt of a board task, including ones its own templates lack.",
+  "Only the quoted root and ham paths outside <task-text> are rewritten; the task text is unchanged.",
+  "Against an older hub with no hub_paths, prepare falls back to rendering the prompt locally as before."
+ ],
+ "loop": {
+  "n": 2,
+  "track": "node-update",
+  "stage": "build"
+ }
+}

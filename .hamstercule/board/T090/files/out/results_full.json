@@ -1,0 +1,583 @@
+{
+ "host": "pve2-cpu",
+ "head": "f42b17f8b52cd7e7ca42d715920b36fd76922f8a",
+ "commits": 218,
+ "codemap": {
+  "budgets": {
+   "3000": {
+    "len": 2995,
+    "within_budget": true,
+    "build_ms": 346.8,
+    "modules": 35,
+    "modules_with_doc": 0,
+    "max_doc_len": 0,
+    "symbols": 50,
+    "ast_exact": 50,
+    "ast_exact_pct": 100.0,
+    "mismatches": [],
+    "plan_md": false,
+    "class_Hub": true,
+    "class_Node": true,
+    "cli_main": true,
+    "cli_cmd": 1,
+    "cli_syms": [
+     "cmd_init",
+     "main"
+    ],
+    "stop_share_pct": 0.0,
+    "stop_hits": [],
+    "toc_docs": [
+     "INFO.md"
+    ],
+    "info_h2_total": 19,
+    "info_h2_listed_exact": 19,
+    "info_h2_missing": [],
+    "hub_node_methods": []
+   },
+   "4500": {
+    "len": 4499,
+    "within_budget": true,
+    "build_ms": 322.1,
+    "modules": 35,
+    "modules_with_doc": 0,
+    "max_doc_len": 0,
+    "symbols": 159,
+    "ast_exact": 159,
+    "ast_exact_pct": 100.0,
+    "mismatches": [],
+    "plan_md": false,
+    "class_Hub": true,
+    "class_Node": true,
+    "cli_main": true,
+    "cli_cmd": 5,
+    "cli_syms": [
+     "cmd_init",
+     "cmd_compute",
+     "cmd_cluster",
+     "cmd_executor",
+     "cmd_launch",
+     "main"
+    ],
+    "stop_share_pct": 1.89,
+    "stop_hits": [
+     "hamstercule/instructions.py:write",
+     "hamstercule/metrics.py:text",
+     "hamstercule/service.py:start"
+    ],
+    "toc_docs": [
+     "INFO.md"
+    ],
+    "info_h2_total": 19,
+    "info_h2_listed_exact": 19,
+    "info_h2_missing": [],
+    "hub_node_methods": []
+   },
+   "5000": {
+    "len": 4988,
+    "within_budget": true,
+    "build_ms": 326.0,
+    "modules": 35,
+    "modules_with_doc": 34,
+    "max_doc_len": 29,
+    "symbols": 126,
+    "ast_exact": 126,
+    "ast_exact_pct": 100.0,
+    "mismatches": [],
+    "plan_md": false,
+    "class_Hub": true,
+    "class_Node": true,
+    "cli_main": true,
+    "cli_cmd": 3,
+    "cli_syms": [
+     "cmd_init",
+     "cmd_compute",
+     "cmd_cluster",
+     "main"
+    ],
+    "stop_share_pct": 2.38,
+    "stop_hits": [
+     "hamstercule/instructions.py:write",
+     "hamstercule/metrics.py:text",
+     "hamstercule/service.py:start"
+    ],
+    "toc_docs": [
+     "INFO.md"
+    ],
+    "info_h2_total": 19,
+    "info_h2_listed_exact": 19,
+    "info_h2_missing": [],
+    "hub_node_methods": []
+   },
+   "6000": {
+    "len": 5998,
+    "within_budget": true,
+    "build_ms": 372.1,
+    "modules": 35,
+    "modules_with_doc": 34,
+    "max_doc_len": 44,
+    "symbols": 159,
+    "ast_exact": 159,
+    "ast_exact_pct": 100.0,
+    "mismatches": [],
+    "plan_md": false,
+    "class_Hub": true,
+    "class_Node": true,
+    "cli_main": true,
+    "cli_cmd": 5,
+    "cli_syms": [
+     "cmd_init",
+     "cmd_compute",
+     "cmd_cluster",
+     "cmd_executor",
+     "cmd_launch",
+     "main"
+    ],
+    "stop_share_pct": 1.89,
+    "stop_hits": [
+     "hamstercule/instructions.py:write",
+     "hamstercule/metrics.py:text",
+     "hamstercule/service.py:start"
+    ],
+    "toc_docs": [
+     "INFO.md"
+    ],
+    "info_h2_total": 19,
+    "info_h2_listed_exact": 19,
+    "info_h2_missing": [],
+    "hub_node_methods": []
+   },
+   "8000": {
+    "len": 7584,
+    "within_budget": true,
+    "build_ms": 322.1,
+    "modules": 35,
+    "modules_with_doc": 34,
+    "max_doc_len": 69,
+    "symbols": 217,
+    "ast_exact": 217,
+    "ast_exact_pct": 100.0,
+    "mismatches": [],
+    "plan_md": false,
+    "class_Hub": true,
+    "class_Node": true,
+    "cli_main": true,
+    "cli_cmd": 7,
+    "cli_syms": [
+     "cmd_init",
+     "cmd_compute",
+     "cmd_cluster",
+     "cmd_executor",
+     "cmd_launch",
+     "cmd_adopt",
+     "cmd_loop",
+     "main"
+    ],
+    "stop_share_pct": 2.3,
+    "stop_hits": [
+     "hamstercule/seed.py:text",
+     "hamstercule/instructions.py:write",
+     "hamstercule/metrics.py:text",
+     "hamstercule/discord.py:start",
+     "hamstercule/service.py:start"
+    ],
+    "toc_docs": [
+     "INFO.md"
+    ],
+    "info_h2_total": 19,
+    "info_h2_listed_exact": 19,
+    "info_h2_missing": [],
+    "hub_node_methods": [
+     "Hub.login_of"
+    ]
+   }
+  },
+  "latency_6000": {
+   "median_ms": 329.6,
+   "p95_ms": 371.8,
+   "max_ms": 371.8,
+   "all_ms": [
+    326.2,
+    328.0,
+    328.4,
+    328.8,
+    329.5,
+    329.7,
+    329.8,
+    330.9,
+    350.7,
+    371.8
+   ]
+  }
+ },
+ "seed": {
+  "exit": 0,
+  "n": 49,
+  "fused": {
+   "R@5": 0.752,
+   "hit@5": 0.98,
+   "P@5": 0.416,
+   "MRR": 0.813
+  },
+  "named": {
+   "R@5": 0.573,
+   "hit@5": 0.755,
+   "P@5": 0.298,
+   "MRR": 0.643
+  },
+  "max_text_bytes": 1485,
+  "slice_le_T060": {
+   "n": 35,
+   "R@5": 0.658,
+   "hit@5": 0.971,
+   "P@5": 0.406,
+   "MRR": 0.771
+  },
+  "slice_ids_new": [
+   "T002",
+   "T004",
+   "T006",
+   "T007",
+   "T008",
+   "T009",
+   "T010",
+   "T012",
+   "T013",
+   "T015",
+   "T017",
+   "T018",
+   "T019",
+   "T020",
+   "T021",
+   "T022",
+   "T025",
+   "T026",
+   "T027",
+   "T028",
+   "T034",
+   "T035",
+   "T036",
+   "T037",
+   "T038",
+   "T041",
+   "T042",
+   "T044",
+   "T045",
+   "T046",
+   "T048",
+   "T049",
+   "T057",
+   "T058",
+   "T060"
+  ],
+  "slice_ids_T066": [
+   "T002",
+   "T004",
+   "T006",
+   "T007",
+   "T008",
+   "T009",
+   "T010",
+   "T012",
+   "T013",
+   "T015",
+   "T017",
+   "T018",
+   "T019",
+   "T020",
+   "T021",
+   "T022",
+   "T025",
+   "T026",
+   "T027",
+   "T028",
+   "T034",
+   "T035",
+   "T036",
+   "T037",
+   "T038",
+   "T041",
+   "T042",
+   "T044",
+   "T045",
+   "T046",
+   "T048",
+   "T049",
+   "T057",
+   "T060",
+   "T061"
+  ],
+  "slice_same_tasks": false,
+  "T066_on_same_ids": {
+   "n": 35,
+   "R@5": 0.609,
+   "hit@5": 0.914,
+   "P@5": 0.371,
+   "MRR": 0.713
+  },
+  "after_T060": {
+   "n": 14,
+   "R@5": 0.986,
+   "hit@5": 1.0,
+   "MRR": 0.917
+  },
+  "T061": {
+   "R@5": 1.0,
+   "hit@5": 1.0,
+   "P@5": 0.2,
+   "MRR": 1.0
+  },
+  "T049": {
+   "R@5": 1.0,
+   "hit@5": 1.0,
+   "P@5": 0.2,
+   "MRR": 0.2
+  },
+  "T061_top5": [
+   "hamstercule/instructions.py",
+   "hamstercule/board.py",
+   "hamstercule/cli.py",
+   "INFO.md",
+   "hamstercule/hub.py"
+  ],
+  "T049_top5": [
+   "deploy/README.md",
+   "hamstercule/cli.py",
+   "hamstercule/board.py",
+   "hamstercule/tailscale.py",
+   "hamstercule/httpd.py"
+  ],
+  "hit_regressions_vs_T066": [],
+  "hit_gains_vs_T066": [
+   "T049",
+   "T061"
+  ],
+  "r5_changes_vs_T066": [
+   {
+    "id": "T017",
+    "old_R@5": 0.2222222222222222,
+    "new_R@5": 0.4444444444444444,
+    "gold": [
+     "deploy/README.md",
+     "hamstercule/cli.py",
+     "hamstercule/compute.py",
+     "hamstercule/executor.py",
+     "hamstercule/httpd.py",
+     "hamstercule/hub.py",
+     "hamstercule/templates/config.toml",
+     "hamstercule/ws.py",
+     "tests/test_compute_cluster.py"
+    ],
+    "old_top5": [
+     "tests/test_compute_cluster.py",
+     "ONBOARDING.md",
+     "hamstercule/cli.py",
+     "hamstercule/render.py",
+     "hamstercule/hubs.py"
+    ],
+    "new_top5": [
+     "tests/test_compute_cluster.py",
+     "ONBOARDING.md",
+     "hamstercule/compute.py",
+     "hamstercule/cli.py",
+     "hamstercule/httpd.py"
+    ]
+   },
+   {
+    "id": "T020",
+    "old_R@5": 0.5,
+    "new_R@5": 0.625,
+    "gold": [
+     "hamstercule/board.py",
+     "hamstercule/prompts/board_do.md",
+     "hamstercule/prompts/board_frame.md",
+     "hamstercule/prompts/board_intake.md",
+     "hamstercule/prompts/board_research.md",
+     "hamstercule/render.py",
+     "tests/test_handoffs.py",
+     "tests/test_prompts.py"
+    ],
+    "old_top5": [
+     "hamstercule/board.py",
+     "hamstercule/prompts/board_do.md",
+     "hamstercule/render.py",
+     "hamstercule/prompts/board_frame.md",
+     "tests/run.py"
+    ],
+    "new_top5": [
+     "hamstercule/board.py",
+     "hamstercule/prompts/board_do.md",
+     "hamstercule/render.py",
+     "hamstercule/prompts/board_frame.md",
+     "hamstercule/prompts/board_research.md"
+    ]
+   },
+   {
+    "id": "T034",
+    "old_R@5": 0.6,
+    "new_R@5": 0.8,
+    "gold": [
+     "hamstercule/board.py",
+     "hamstercule/hub.py",
+     "hamstercule/templates/config.toml",
+     "hamstercule/ws.py",
+     "tests/test_board_more.py"
+    ],
+    "old_top5": [
+     "hamstercule/templates/config.toml",
+     "hamstercule/board.py",
+     "hamstercule/ws.py",
+     "plan.md",
+     "INFO.md"
+    ],
+    "new_top5": [
+     "hamstercule/templates/config.toml",
+     "plan.md",
+     "hamstercule/ws.py",
+     "hamstercule/board.py",
+     "tests/test_board_more.py"
+    ]
+   },
+   {
+    "id": "T045",
+    "old_R@5": 1.0,
+    "new_R@5": 0.5,
+    "gold": [
+     "hamstercule/board.py",
+     "hamstercule/httpd.py"
+    ],
+    "old_top5": [
+     "hamstercule/hub.py",
+     "hamstercule/templates/config.toml",
+     "hamstercule/board.py",
+     "deploy/README.md",
+     "hamstercule/httpd.py"
+    ],
+    "new_top5": [
+     "hamstercule/templates/config.toml",
+     "hamstercule/hub.py",
+     "tests/test_board_more.py",
+     "hamstercule/board.py",
+     "hamstercule/selfupdate.py"
+    ]
+   },
+   {
+    "id": "T049",
+    "old_R@5": 0.0,
+    "new_R@5": 1.0,
+    "gold": [
+     "hamstercule/httpd.py"
+    ],
+    "old_top5": [
+     "deploy/README.md",
+     "hamstercule/cli.py",
+     "hamstercule/board.py",
+     "hamstercule/hub.py",
+     "hamstercule/tailscale.py"
+    ],
+    "new_top5": [
+     "deploy/README.md",
+     "hamstercule/cli.py",
+     "hamstercule/board.py",
+     "hamstercule/tailscale.py",
+     "hamstercule/httpd.py"
+    ]
+   },
+   {
+    "id": "T061",
+    "old_R@5": 0.0,
+    "new_R@5": 1.0,
+    "gold": [
+     "hamstercule/instructions.py"
+    ],
+    "old_top5": [
+     "hamstercule/board.py",
+     "hamstercule/cli.py",
+     "hamstercule/hub.py",
+     "INFO.md",
+     "hamstercule/ws.py"
+    ],
+    "new_top5": [
+     "hamstercule/instructions.py",
+     "hamstercule/board.py",
+     "hamstercule/cli.py",
+     "INFO.md",
+     "hamstercule/hub.py"
+    ]
+   }
+  ],
+  "misses_hit0": [
+   {
+    "id": "T015",
+    "gold": [
+     "hamstercule/httpd.py",
+     "hamstercule/hubs.py",
+     "tests/test_http.py"
+    ],
+    "top5": [
+     "hamstercule/ws.py",
+     "hamstercule/drive.py",
+     "tests/test_fix_f.py",
+     "hamstercule/gate.py",
+     "deploy/ham-agent@.service"
+    ]
+   }
+  ]
+ },
+ "suite": {
+  "exit": 0,
+  "tail": [
+   ".............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................",
+   "493 tests in 41s on 16 workers; slowest: test_one_command_serves_a_run_and_works_it_with_lo 36s, test_any_agent_program_that_takes_a_prompt_can_wor 34s, test_an_existing_project_is_adopted_and_its_first_ 32s, test_standing_agents_work_the_board_with_nobody_dr 26s, test_from_the_password_to_a_finished_run 13s",
+   "OK"
+  ]
+ },
+ "live": {
+  "T089_events": [
+   [
+    1796151784,
+    "compute_job"
+   ],
+   [
+    1796151805,
+    "agent_activity"
+   ],
+   [
+    1796151816,
+    "compute_job"
+   ],
+   [
+    1796151881,
+    "agent_activity"
+   ],
+   [
+    1796151888,
+    "submitted"
+   ],
+   [
+    1796151938,
+    "checked"
+   ],
+   [
+    1796151938,
+    "task_completed"
+   ],
+   [
+    1796151938,
+    "seed_scored"
+   ]
+  ],
+  "landed_t": 1796151938,
+  "events_last_t": 1796151938,
+  "task_open_after": [
+   {
+    "t": 1796151938,
+    "task": "T090.do",
+    "cap": "research",
+    "arms": null
+   }
+  ],
+  "do_task_open_with_arms": 0,
+  "cells": {},
+  "parity": []
+ }
+}

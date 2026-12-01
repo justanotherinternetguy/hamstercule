@@ -1,0 +1,22 @@
+Leases: 197 granted, 3 ran out (2%), 3 of those because the node went silent, 0 because the agent's work stopped changing.
+Board: 90 posted, 70 completed, 0 waiting for a person. Rework rate 10%: the hub sent back 8 (conflict 3, check 4, other 1). Duplicate work: 0.
+Agents told: of a change landed on their files 10, of another agent changing their files 7, of two waiting changes that conflict 0, changes outside their declared scope 12.
+1 check(s) flagged as wrong by the agent doing the task.
+Proposals: 3 replaced by a later one, 0 not added as duplicates; 0 deferral(s). Scouts: 0 after completed work, 0 on the timer.
+Rounds: 0 attempts, 0 accepted, 0 became champion. Verifiers disagreed on 0 of 0 drafts (n/a).
+Spread: 0 method families in all; 0 attempt(s) repeated an earlier approach (n/a). 0 attempt(s) started away from the champion; 0 of 0 champions came that way (n/a).
+Ledger: 0 entries (none), 0 superseded, 0 verified as a self-check (n/a).
+By difficulty:
+  easy: 15 task(s), 13 completed, 0 hot; attempts per completed task 1.077
+  hard: 12 task(s), 10 completed, 0 hot; attempts per completed task 1.4
+  medium: 25 task(s), 19 completed, 0 hot; attempts per completed task 1.158
+  unlabelled: 21 task(s), 19 completed, 0 hot; attempts per completed task 1.105
+  justanotherinternetguy@github: tasks landed 68, messages 8, tasks handed in 76
+  wintersnowman140@gmail.com: tasks landed 10, tasks handed in 10
+Proposals by owner (accepted: taken, landed and not reverted; the quota scales with the share accepted once enough are settled):
+  justanotherinternetguy@github: 19 proposed, 19 settled, 14 taken, 14 landed, 0 reverted, 14 accepted (74%); quota 9 a day, 12 open at once
+  wintersnowman140@gmail.com: 2 proposed, 2 settled, 2 taken, 2 landed, 0 reverted, 2 accepted (100%); quota 6 a day, 8 open at once
+Not measured here:
+  - catch rate on planted errors: plant a known-wrong change or entry and see whether review rejects it
+  - the same work by one agent on the same budget: the baseline every multi-agent number should be read against
+  - what the rounds add over plain sampling: run the same problem with round.control = "independent" (provers share nothing) and "random" (each sees three earlier accepted results drawn at random), and compare the champions at the same number of agent calls

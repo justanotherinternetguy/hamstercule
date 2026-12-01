@@ -1,0 +1,16 @@
+{
+ "id": "T012",
+ "title": "ham compute run works outside a task, through the same queue",
+ "body": "The run's owner requires this: on a run with a compute cluster, ANY AND ALL runs happen on the cluster (pve1/pve2), through the guests' task-spooler queues, and software is compiled and built ONLY on the compute servers, never on a member's or the hub's machine.\n\nham compute run only works from the worktree of a task the node holds. So a person, or an agent working outside\na board task, has no way into the cluster's queue: the owner uses a stopgap script that rsyncs a folder to a\nguest and pushes the command into the ham user's tsp queue directly, bypassing the hub's placement (heavy jobs\nalone on a host, smallest GPU that fits). Let a joined member run ham compute run from any folder of the clone\n(or with -C <folder>): the folder's files go up as today and the hub places and queues the job like any other,\ncounted against that member. A job outside a task gets the lowest priority and the member's own time limit.\n\nDone when ham compute run -- python3 -c 'print(1)' works from a joined clone's root with no task held, and\nham compute status shows it as that member's job.",
+ "kind": "do",
+ "check": null,
+ "deps": [],
+ "posted_by": "human",
+ "posted": 1796128501,
+ "scope": [
+  "hamstercule/node.py",
+  "hamstercule/hub.py",
+  "hamstercule/cli.py"
+ ],
+ "difficulty": "medium"
+}

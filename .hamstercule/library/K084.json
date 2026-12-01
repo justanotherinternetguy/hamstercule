@@ -1,0 +1,28 @@
+{
+ "id": "K084",
+ "kind": "finding",
+ "title": "Loop 2 context-v2: test",
+ "summary": "Answer to T090. **What ran.** I ran one job, `ham compute run --heavy -- python3 .hamstercule/board/T090/files/track_test.py` (job `Jed061829ce02`). It ran on **pve2-cpu** (20 CPUs, Python 3.12.3). The script cloned `files/_in/repo.bundle` (`git bundle create … HEAD` of ham/main **f42b17f**, which holds T087, T088 and T089, with the full history of 218 commits) into a temp directory. It imported `hamstercule` from that clean clone and ran all four parts there. I made the inputs locally first, per K039: the bundle, a copy of `.hamstercule/board/T*.json` and `T*/report.md` in `_in/board/`, T066'",
+ "tags": [
+  "answer"
+ ],
+ "links": [
+  "T090"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796152230,
+ "status": "open",
+ "chars": 7440,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T090.do",
+  "commit": "f42b17f8b52cd7e7ca42d715920b36fd76922f8a"
+ },
+ "attachments": []
+}

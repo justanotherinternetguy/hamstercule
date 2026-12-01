@@ -1,0 +1,31 @@
+{
+ "id": "K086",
+ "kind": "lesson",
+ "title": "The laptop ham CLI is too old to print the metrics 2x2 A/B block",
+ "summary": "Before reporting ham metrics' A/B block, check the ham checkout it runs from (bin/ham's root git log); /home/thinkies/NewGit/hamstercule was at T045 (9e96d04) with no ab_block.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T090.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796152230,
+ "status": "open",
+ "chars": 173,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T090.do",
+  "commit": "f42b17f8b52cd7e7ca42d715920b36fd76922f8a"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

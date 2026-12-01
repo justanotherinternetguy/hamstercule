@@ -1,0 +1,11 @@
+{"metrics": {
+  "codemap_5000_len": 4988, "codemap_5000_symbols": 126, "codemap_5000_ast_exact_pct": 100.0,
+  "codemap_5000_stop_share_pct": 2.38, "codemap_6000_len": 5998, "codemap_6000_symbols": 159,
+  "codemap_6000_ast_exact_pct": 100.0, "codemap_6000_info_h2_listed": 19, "codemap_6000_info_h2_total": 19,
+  "codemap_4500_symbols": 159, "codemap_3000_symbols": 50, "codemap_8000_symbols": 217,
+  "codemap_6000_median_ms": 329.6, "codemap_6000_p95_ms": 371.8,
+  "seed_n": 49, "seed_R5": 0.752, "seed_hit5": 0.98, "seed_MRR": 0.813, "seed_max_text_bytes": 1485,
+  "seed_slice_le_T060_R5": 0.658, "seed_T066_same_35_ids_R5": 0.667, "seed_T061_R5": 1.0, "seed_T049_R5": 1.0,
+  "seed_hit_regressions_vs_T066": 0, "suite_tests": 493, "suite_exit": 0,
+  "live_do_task_open_after_ab_landed": 0
+}, "passed": true}

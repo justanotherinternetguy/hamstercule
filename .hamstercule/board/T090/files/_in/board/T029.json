@@ -1,0 +1,10 @@
+{
+ "id": "T029",
+ "title": "fix hub code",
+ "body": "fix Hub code: 08b194d653 (/home/thinkies/hamstercule) follows ham/main. Could not take aa56c22ef1, so it keeps running 08b194d653: /home/thinkies/hamstercule has uncommitted changes (amstercule/gitio.py, hamstercule/hub.py) on the title of the dashboard",
+ "kind": "do",
+ "check": null,
+ "deps": [],
+ "posted_by": "human",
+ "posted": 1796138955
+}

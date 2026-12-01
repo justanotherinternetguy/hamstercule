@@ -1,0 +1,25 @@
+{
+ "id": "T025",
+ "title": "A worker agent can start copies of itself to work parts of its task at once",
+ "body": "A worker agent on a board task can start more copies of itself to work parts of that task at the same time, and the task is still handed in once, by the agent that holds it.\n\nToday a worker is one process of its agent program (claude, codex, agy, ...) in the task's worktree. The prompts tell it to \"use subagents\" if its program has them, but only Claude Code has a subagent tool; Codex and agy have no way to split work. Give every program the same way through `ham` itself, for example a `ham` command the worker runs from its task's worktree that starts another agent of the same program (same harness, model and flags as the node uses, run the way drive.py runs the worker) on a part of the task that the worker describes, and returns that agent's answer. Each copy works in the same worktree (or its own, merged back by the worker), and the copies count toward the task's time limit; the node stops them when the task ends. Keep it small: a cap on how many copies one task may run at once (a [board] setting with a low default), no new task state on the hub, no new board tasks.\n\nTell workers about it in board_do.md in one or two lines: split only when the task has parts that do not depend on each other.\n\nScope and implementation notes (from T023/T024):\n- Register the worker-copy subcommand in `hamstercule/cli.py`.\n- Put the new `[board]` cap setting default in `hamstercule/ws.py` (`DEFAULTS[\"board\"]`) and document it commented out under `[board]` in `hamstercule/templates/config.toml` (and `INFO.md` if needed).\n- Put the short, focused tests for worker copies, cap enforcement, and lifecycle cleanup in `tests/test_agents.py` (the existing test file for `drive.py`; `tests/test_drive.py` does not exist).\n- Keep the new lines in `hamstercule/prompts/board_do.md` static so all tasks of the role keep the same shared opening (`tests/test_prompts.py`).\n- Run any tests on the cluster via `ham compute run --heavy`.\n\nDone when: a worker run by codex or agy can start a copy of itself on a part of its task and gets its result back, the copy runs with the node's harness and flags, the cap holds, and the copies stop when the task ends.",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "hub",
+ "posted": 1796138011,
+ "scope": [
+  "hamstercule/cli.py",
+  "hamstercule/drive.py",
+  "hamstercule/node.py",
+  "hamstercule/ws.py",
+  "hamstercule/templates/config.toml",
+  "hamstercule/prompts/board_do.md",
+  "tests/test_agents.py",
+  "INFO.md"
+ ],
+ "difficulty": "medium",
+ "behaviours": [
+  "A worker run by codex or agy starts a copy of itself through ham on a part of its task and gets its result back",
+  "No more copies than the [board] cap run at once for one task, and they stop when the task ends"
+ ]
+}

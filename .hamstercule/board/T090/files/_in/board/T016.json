@@ -1,0 +1,11 @@
+{
+ "id": "T016",
+ "title": "Decide for T013: Jobs run in the project's container, built on the cluster, for reproducible runs",
+ "body": "",
+ "kind": "steer",
+ "check": null,
+ "deps": [],
+ "posted_by": "hub",
+ "posted": 1796128720,
+ "target": "T013"
+}

@@ -1,0 +1,13 @@
+{
+ "id": "T022",
+ "title": "A question or flag from an agent ends its task as handed back, not as a node failure",
+ "body": "When an agent run by a standing node (`ham agent`) asks a question (`ham work ask`) or flags its check (`ham work flag`), the node logs a failure once the agent ends:\n\n    T013.do failed on this node: HamError: .../.ham-node/wt/T013.do is not the worktree this node made for T013.do; `ham work release T013.do`\n\nThis happened twice today on codex-laptop, for T011 and T013. The question itself went through both times: the hub took the task back and an orchestrator answered it. So the error is noise, but it reads like a broken node, and it runs a failed submit and release against a lease that no longer exists.\n\nLikely cause (check it): `ham work ask` runs in a separate `ham` process. `Node.question` (hamstercule/node.py, around line 1379) calls `drop` → `unlink`. In that process `self.working` is empty, so `unlink` deletes the worktree at once, while the agent is still inside it. The `serve` loop's `work()` (node.py, around line 848) then checks `held = self.cfg[\"leases\"].get(...)` against its own in-memory config, which still has the lease. So it goes on to `submit()`, whose `genuine()` check fails at node.py:731. `flag` takes the same path.\n\nMake the node treat a task its agent asked about or flagged as handed back:\n- `serve` notices that the lease is gone (read it again from disk, or however you see fit) and logs one line, `T013.do handed back: its agent asked a question` (or `flagged its check`), with no submit and no release.\n- Don't delete the worktree out from under a running agent. Leave the deletion to the `serve` thread that owns the task (`orphans` / `done_with` exist for this).\n\nDone when the existing standing-agent test setup, given an agent that runs `ham work ask` and then exits, logs the handed-back line and no failure, and the worktree is gone afterwards. Extend an existing test rather than adding a new file. Run nothing on your own machine: `ham compute run --heavy -- python3 tests/run.py <test>`.\n",
+ "kind": "do",
+ "check": "tests",
+ "deps": [
+  "T019"
+ ],
+ "posted_by": "human",
+ "posted": 1796129774,
+ "difficulty": "easy"
+}

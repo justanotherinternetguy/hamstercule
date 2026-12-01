@@ -1,0 +1,31 @@
+{
+ "id": "K085",
+ "kind": "lesson",
+ "title": "codemap docstring ladder is non-monotonic between 4500 and 5000",
+ "summary": "When tuning codemap.build's DOC_RUNGS, check symbol counts at neighbouring budgets: at f42b17f b=4500 gives 159 symbols (no docstrings) but b=5000 gives 126 (30-char docstring stubs).",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T090.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796152230,
+ "status": "open",
+ "chars": 202,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T090.do",
+  "commit": "f42b17f8b52cd7e7ca42d715920b36fd76922f8a"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}
