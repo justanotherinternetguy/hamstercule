@@ -437,3 +437,7 @@
 {"t": 1796138125, "event": "agent_activity", "task": "T020.do", "node": "claude-laptop-3dcff640", "calls": 1, "recent": ["Bash: sed -e '/<task-text>/,/<\\/task-text>/d' compute-out/Jd11072ffe78f/after/do-with-check.md"]}
 {"t": 1796138130, "event": "compute_job", "job": "J48cdd207c9ca", "by": "codex-laptop-7104f128", "gpu": false, "heavy": true, "task": "T025.do"}
 {"t": 1796138141, "event": "compute_done", "job": "J48cdd207c9ca", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796138148, "event": "compute_job", "job": "Jc5ef08c42273", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": true, "task": "T020.do"}
+{"t": 1796138149, "event": "agent_activity", "task": "T025.do", "node": "codex-laptop-7104f128", "calls": 3, "recent": ["shell: /bedrock/cross/bin/zsh -lc \"rg -n 'unittest.main|class .*|task_timeout' tests/test_agents.py…", "shell: /bedrock/cross/bin/zsh -lc '/home/thinkies/NewGit/hamstercule-agents/codex/bin/ham compute r…", "shell: /bedrock/cross/bin/zsh -lc \"rg -n 'do_minutes|task_timeout|\\\\[board\\\\]|ham notes' INFO.md | …"], "files": ["hamstercule/cli.py", "hamstercule/prompts/board_do.md", "hamstercule/templates/config.toml", "hamstercule/ws.py", "tests/test_agents.py"]}
+{"t": 1796138149, "event": "task_overlap", "task": "T025", "other": "T017", "files": ["hamstercule/cli.py"]}
+{"t": 1796138149, "event": "task_overlap", "task": "T025", "other": "T020", "files": ["hamstercule/prompts/board_do.md"]}
