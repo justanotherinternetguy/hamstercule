@@ -1,0 +1,29 @@
+{
+ "id": "T085",
+ "title": "The hub withholds new leases from lagging nodes that can update, prefers up-to-date nodes, and enforces an opt-in code floor set by `ham hub require-code`",
+ "body": "Context. Once the hub task has landed, hamstercule/hub.py knows each node's reported code through `Hub.record_code` and `Hub.node_codes()` (or the record kept in `.hamstercule/local/node_code.json`), with fields `commit`, `failed`, `unmovable`, `draining` and `t`. `Hub.code_offer()` is the commit the hub runs, and `Hub.node_stale(node) -> (bool, why)` says whether a node is behind. Read those functions first. Today `Hub.on_want` (near line 1069) leases a task to a node on old code, which then runs for up to an hour on stale templates and telemetry. A hard 'commit must equal the hub's' gate would lock out developer checkouts with local edits (K015). It would also deadlock the run while every node is old. This task adds the tiered gate T070 recommends (approach B3), following the version-checked routing of Zhang et al. SOSP'21 (https://yonglezh-purdue.github.io/files/sosp21-upgrade.pdf) without a hard equality rule.\n\nMake these true:\n1. hub.py `on_want`: the fast path for a node that can update. When there is an offer, the node's `want` body carries a `code` dict whose `commit` is set, `node_stale(node)` is true, `code.unmovable` is empty, and `code.failed` is not for the offered commit, answer at once with `{\"ok\": True, \"leases\": [], \"reason\": f\"updating to the hub's code {offer[:10]}\", \"status\": turn.status(), \"qualified\": ..., \"code\": {\"commit\": offer}}`. Keep the other reply fields the hub task adds, and grant no new lease. Leases the node already holds stay held (`held` tasks are still returned as today), so draining work is not lost.\n2. The strict floor, off by default. `ham hub require-code <sha|hub|off>` (a new action of `cmd_hub` in cli.py, run on the hub's machine) writes `.hamstercule/local/policy.json` `{\"min_code_commit\": \"<40-hex sha>\" | \"hub\" | null}`, unpublished. A short sha is resolved with `git rev-parse` in the run's clone, and an unknown one is refused. `ham hub require-code` with no argument prints the current floor. In `on_want`, when a floor is set (`hub` means `code_offer()`), a node whose reported commit is None, or is not a descendant of the floor (`selfupdate.follows`), gets `leases: []` and `reason: \"this node runs code older than the run requires (<floor[:10]>): pull <floor[:10]> into its Hamstercule clone and restart ham agent\"`. Held leases are untouched. Show the floor on `/v1/status` under `code` and as one line on the dashboard.\n3. Preference. In `on_want`'s `better` list (near lines 1091-1124, beside the owner, family and hardware preferences, and bounded by `spread_seconds` as they are), add a preference for nodes that are not stale. While a qualified, online (seen within 120 s), idle and eligible member that is not stale exists, a stale node (dirty, failed update, or legacy without a floor) waits for the spread window instead of taking the task first. When no up-to-date node is around, a stale node still gets work: no deadlock.\n\nTests, only in section `# ==== 5. stale-node gating ====` of tests/test_node_update.py, against the in-process hub with a stub `follow.offer`.\n(a) A `want` reporting an older clean commit gets `leases: []` and `code.commit == offer`. The same `want` with `unmovable` set, or with `failed.commit == offer`, gets its lease.\n(b) A legacy `want` (no `code`) gets a lease with no floor. With `require-code hub` it is refused with the floor reason, and after `require-code off` it is leased again.\n(c) With an up-to-date idle node online, a dirty node's `want` within `spread_seconds` is not given the task, and the up-to-date node's `want` is. With only the dirty node online, it gets the task.\n(d) `ham hub require-code <short sha>` writes the full sha. Done when `python3 tests/run.py -j 16` passes, through `ham compute run`.",
+ "kind": "do",
+ "check": "tests",
+ "deps": [
+  "T082"
+ ],
+ "posted_by": "hub",
+ "posted": 1796150717,
+ "scope": [
+  "hamstercule/hub.py",
+  "hamstercule/httpd.py",
+  "hamstercule/cli.py",
+  "tests/test_node_update.py"
+ ],
+ "difficulty": "medium",
+ "behaviours": [
+  "A clean node behind the hub's commit is told to update and gets no new lease until it reports the hub's commit.",
+  "Dirty, failed-update or legacy nodes still get work, but only after up-to-date idle nodes have had the spread window.",
+  "`ham hub require-code hub` refuses new leases to nodes below the floor with a clear reason; `off` lifts it."
+ ],
+ "loop": {
+  "n": 2,
+  "track": "node-update",
+  "stage": "build"
+ }
+}

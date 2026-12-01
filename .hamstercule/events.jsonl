@@ -1551,3 +1551,11 @@
 {"t": 1796150701, "event": "agent_activity", "task": "T072.do", "node": "agy-laptop-d7271a4f", "calls": 1, "recent": ["run_command: cp compute-out/Jae6942fe10a8/.hamstercule/board/T072/files/out/results_seed_final.json…"]}
 {"t": 1796150703, "event": "lease_released", "task": "T080.do", "node": "codex-laptop-7104f128"}
 {"t": 1796150703, "event": "leased", "task": "T080.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796150717, "event": "submitted", "task": "T079.do", "node": "Pommedeterre08314-dc730941", "sha": "5dffe128383d205dca5aaf5708b1f6ad3fc3b5d8"}
+{"t": 1796150717, "event": "task_completed", "task": "T079", "by": "Pommedeterre08314-dc730941"}
+{"t": 1796150717, "event": "task_posted", "task": "T081", "by": "hub", "approved": true}
+{"t": 1796150717, "event": "task_posted", "task": "T082", "by": "hub", "approved": true}
+{"t": 1796150717, "event": "task_posted", "task": "T083", "by": "hub", "approved": true}
+{"t": 1796150717, "event": "task_posted", "task": "T084", "by": "hub", "approved": true}
+{"t": 1796150717, "event": "task_posted", "task": "T085", "by": "hub", "approved": true}
+{"t": 1796150717, "event": "task_open", "task": "T081.do", "cap": "build"}
