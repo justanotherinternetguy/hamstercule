@@ -1,0 +1,11 @@
+Job Jeb6e455179ca on pve2-cpu (ham compute run):
+577 tests in 45s on 16 workers ... OK
+==== nogit (unpacked copy, no .git)
+test_landing_commits_are_stamped ... skipped 'no .git: cannot compare the stamps with git'
+test_landing_commits_without_git ... ok
+Ran 32 tests in 2.287s  OK (skipped=1)
+==== git (clone rebuilt from a bundle of HEAD + change.patch, files/gitcheck.sh)
+test_landing_commits_are_stamped ... ok
+test_landing_commits_without_git ... ok
+Ran 32 tests in 2.547s  OK
+prereg_commit() amend_commit(): 1f07d9d b7640a6

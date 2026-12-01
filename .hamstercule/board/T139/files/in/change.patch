@@ -1,0 +1,102 @@
+diff --git a/hamstercule/metrics.py b/hamstercule/metrics.py
+index f28f8bad..e170dea0 100644
+--- a/hamstercule/metrics.py
++++ b/hamstercule/metrics.py
+@@ -304,28 +304,34 @@ def window_end(ws, ev) -> int | None:
+     return None
+ 
+ 
+-@functools.lru_cache(maxsize=1)
+-def prereg_commit() -> str:
+-    """Short sha of the commit that added `PREREG = {` to hamstercule/metrics.py, computed once per process."""
++# The commits that added PREREG and AMEND, stamped so that a copy without .git (a compute job) still names them.
++# A commit cannot hold its own hash, so each stamp lands after its marker (T139).
++PREREG_COMMIT = "1f07d9d"
++AMEND_COMMIT = "b7640a62"
++
++
++def landed_in(marker: str, fallback: str) -> str:
++    """Short sha of the oldest commit whose diff adds or removes `marker` in hamstercule/metrics.py, as git gives
++    it; `fallback` when git fails or finds nothing (no .git in a compute job's copy)."""
++    here = Path(__file__).resolve()
+     try:
+-        rc, out, _ = gitio.git_rc(Path(__file__).resolve().parent, "log", "--format=%h", "-SPREREG = {", "--",
+-                                  Path(__file__).resolve().name)
++        rc, out, _ = gitio.git_rc(here.parent, "log", "--format=%h", f"-S{marker}", "--", here.name)
+     except OSError:
+-        return "unknown"
++        return fallback
+     lines = [line.strip() for line in out.splitlines() if line.strip()]
+-    return lines[-1] if rc == 0 and lines else "unknown"
++    return lines[-1] if rc == 0 and lines else fallback
++
++
++@functools.lru_cache(maxsize=1)
++def prereg_commit() -> str:
++    """Short sha of the commit that added `PREREG = {`, computed once per process; PREREG_COMMIT without git."""
++    return landed_in("PREREG = {", PREREG_COMMIT)
+ 
+ 
+ @functools.lru_cache(maxsize=1)
+ def amend_commit() -> str:
+-    """Short sha of the commit that added `AMEND = {` to hamstercule/metrics.py, computed once per process."""
+-    try:
+-        rc, out, _ = gitio.git_rc(Path(__file__).resolve().parent, "log", "--format=%h", "-SAMEND = {", "--",
+-                                  Path(__file__).resolve().name)
+-    except OSError:
+-        return "unknown"
+-    lines = [line.strip() for line in out.splitlines() if line.strip()]
+-    return lines[-1] if rc == 0 and lines else "unknown"
++    """Short sha of the commit that added `AMEND = {`, computed once per process; AMEND_COMMIT without git."""
++    return landed_in("AMEND = {", AMEND_COMMIT)
+ 
+ 
+ def mask(a: dict) -> dict:
+diff --git a/tests/test_metrics.py b/tests/test_metrics.py
+index 0852bc78..8341d006 100644
+--- a/tests/test_metrics.py
++++ b/tests/test_metrics.py
+@@ -306,6 +306,43 @@ class Arms(unittest.TestCase):
+         self.assertIsInstance(metrics.amend_commit(), str)
+         self.assertTrue(len(metrics.amend_commit()) > 0)
+ 
++    def test_landing_commits_are_stamped(self):
++        # T139: a copy without .git (a compute job) names the PREREG and AMEND landings from the stamps.
++        for sha in (metrics.PREREG_COMMIT, metrics.AMEND_COMMIT):
++            self.assertRegex(sha, r"^[0-9a-f]{7,12}$")
++        here = Path(metrics.__file__).resolve()
++        if not any((d / ".git").exists() for d in here.parents):
++            self.skipTest("no .git: cannot compare the stamps with git")
++        rc = subprocess.run(["git", "log", "--format=%h", "-SPREREG = {", "--", here.name], cwd=here.parent,
++                            capture_output=True, text=True)
++        if rc.returncode != 0 or not rc.stdout.strip():
++            self.skipTest("git log does not find the PREREG commit here")
++        for f in (metrics.prereg_commit, metrics.amend_commit):
++            f.cache_clear()
++        try:
++            self.assertEqual(metrics.prereg_commit()[:7], metrics.PREREG_COMMIT[:7])
++            self.assertEqual(metrics.amend_commit()[:7], metrics.AMEND_COMMIT[:7])
++        finally:
++            for f in (metrics.prereg_commit, metrics.amend_commit):
++                f.cache_clear()
++
++    def test_landing_commits_without_git(self):
++        a = dict(metrics.agents(self.ws, []), ab={"claude": {}})
++        for fail in (mock.Mock(side_effect=OSError("no git")), mock.Mock(return_value=(128, "", "not a git repo"))):
++            for f in (metrics.prereg_commit, metrics.amend_commit):
++                f.cache_clear()
++            try:
++                with mock.patch.object(metrics.gitio, "git_rc", fail):
++                    self.assertEqual(metrics.prereg_commit(), metrics.PREREG_COMMIT)
++                    self.assertEqual(metrics.amend_commit(), metrics.AMEND_COMMIT)
++                    out = "\n".join(metrics.agent_lines(a))
++                self.assertIn(f"A/B pre-registered: PREREG {metrics.PREREG_DIGEST} (landed in 1f07d9d)", out)
++                self.assertIn(f"A/B amended: AMEND {metrics.AMEND_DIGEST} (landed in {metrics.AMEND_COMMIT})", out)
++                self.assertNotIn("unknown", out.split("Without measures")[0])
++            finally:
++                for f in (metrics.prereg_commit, metrics.amend_commit):
++                    f.cache_clear()
++
+     def test_frozen_fixture_estimator_and_final_blocks_unmasked(self):
+         # T124 computed these through ab_block at 1667ea0 (board/T124/files/out/fixture.json, analysis.txt §6).
+         fx, diffs, k = [], ("easy", "medium", "hard"), 0
