@@ -1,0 +1,32 @@
+$ ham compute run --timeout 2400 -- sh .hamstercule/board/T131/files/job.sh      (job J5383e7bef614, pve1-gpu)
+........
+8 tests in 0s on 4 workers
+OK
+full exit 0
+full2 exit 0
+byte-identical
+bare exit 0
+(git worktree list: not a git repository in the job folder; /tmp census-* left behind: 0)
+tasks 40 skipped 24 agree 40 40
+module_reads {"in_map_task": 120, "in_seeded_task": 122, "map_named_file": 119, "map_named_symbol_in_range": 33, "n": 309, "neither_named_file": 159, "seed_named_file": 87, "seed_named_symbol_in_range": 42, "unknown_map": 6, "unknown_seed": 6}
+module_reads_seeded_tasks {"n": 122, "seed_file": 87, "seed_symbol_in_range": 42}
+tasks_at_base 38
+distinct_read_bytes_per_task {"module": {"max": 122432, "median": 31523.5, "min": 3942, "n": 38, "p25": 20457.25, "p75": 49672.25}, "tests": {"max": 48062, "median": 9166.0, "min": 0, "n": 38, "p25": 1841.5, "p75": 16097.0}}
+module_read_shape {"distinct_files_per_task": {"max": 10, "median": 3.0, "min": 1, "n": 38, "p25": 2.0, "p75": 5.0}, "from_line_1_partial": 16, "n": 295, "range_lines": {"max": 924, "median": 60.0, "min": 1, "n": 295, "p25": 31.0, "p75": 107.0}, "whole_file": 31}
+tests_read_shape {"distinct_files_per_task": {"max": 7, "median": 1.0, "min": 0, "n": 38, "p25": 1.0, "p75": 2.0}, "from_line_1_partial": 20, "n": 95, "range_lines": {"max": 679, "median": 51.0, "min": 8, "n": 95, "p25": 26.0, "p75": 88.5}, "whole_file": 9}
+harness_bytes_per_task {"max": 73599, "median": 9662.5, "min": 0, "n": 38, "p25": 2209.0, "p75": 22166.0}
+first_edit {"file_read_before": 30, "tool": {"Bash": 33, "Edit": 3, "Write": 4}}
+answered {"by_class": {"board": 110.0, "docs": 25.83, "git": 61.0, "ham": 49.0, "instructions": 16.0, "tests": 25.0}, "calls_wholly": 60, "of_calls": 521, "of_units": 1268.0, "units": 286.83}
+bytes median {'board': 371.5, 'docs': 0.0, 'git': 0.0, 'ham': 6.0, 'instructions': 0.0, 'module': 46227.5, 'other-project': 0.0, 'outside': 0.0, 'repo-wide': 0.0, 'tests': 13615.5}
+split all 40        module_reads n 309 seed_file 87 seed_sym 42 map_file 119 map_sym 33 neither 159  distinct module 31523.5 tests 9166.0
+split window 9      module_reads n 63  seed_file 27 seed_sym 13 map_file 15  map_sym 7  neither 23   distinct module 29764.5 tests 9719.0
+split prewindow 31  module_reads n 246 seed_file 60 seed_sym 29 map_file 104 map_sym 26 neither 136  distinct module 31523.5 tests 9166.0
+split seed_on 16    module_reads n 122 seed_file 87 seed_sym 42 map_file 84  map_sym 18 neither 13   distinct module 34638.0 tests 13734.0
+split seed_off 23   module_reads n 181 seed_file 0  seed_sym 0  map_file 35  map_sym 15 neither 146  distinct module 25570.0 tests 3829.0
+split map_on 19     module_reads n 120 seed_file 62 seed_sym 31 map_file 119 map_sym 33 neither 1    distinct module 31643.0 tests 11268.0
+split map_off 20    module_reads n 183 seed_file 25 seed_sym 11 map_file 0   map_sym 0  neither 158  distinct module 31077.0 tests 5335.0
+per task (base, arms, seed_on, map_on): T002..T090 prewindow, map on from T063 (base 49a0e4e, the first with codemap.py);
+  T092 {map,seed} on/on, T095 off/off, T102 seed, T107 off/off, T114 seed, T130 seed, T133 map, T134 seed (no base in state),
+  T135 off/off; T126 and T136 have no arms (T136: no prompt, no base in state: its fields are null).
+bare (no --repo/--state/--prompts/--events): module_reads n 309, every seed/map field unknown (309), tasks_at_base 0,
+  splits all 40, every other split 0.

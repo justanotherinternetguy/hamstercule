@@ -1,0 +1,8 @@
+Job J5383e7bef614 (pve1-gpu) ran job.sh from the worktree at 813016a plus this change. Its inputs, in files/in/, were
+deleted after the job to keep the hand-in small. Rebuild them with:
+- in/repo.bundle: git bundle create in/repo.bundle HEAD (at 813016a)
+- in/events.jsonl: .hamstercule/events.jsonl; in/state.json: .hamstercule/board/state.json (both copied 2026-12-01 18:20)
+- in/prompts/: .hamstercule/prompts/<tid>.do.md for each log below
+- in/streams/: ~/NewGit/hamstercule-agents/claude/.ham-node/logs/<tid>.do.1.json (kind do, first log per task), for:
+  T001 T002 T008 T010 T013 T014 T016 T017 T020 T030 T032 T033 T036 T037 T038 T041 T045 T048 T050 T053 T055 T056 T059 T063 T064 T065 T067 T068 T072 T076 T078 T080 T081 T082 T083 T084 T085 T086 T087 T088 T089 T090 T091 T092 T094 T095 T096 T098 T102 T104 T107 T114 T122 T123 T125 T126 T127 T128 T129 T130 T133 T134 T135 T136 
+  T097, T124 and T046 (21 MB) and T131 (this task, still running) were left out: a job takes at most 20 MB packed.
