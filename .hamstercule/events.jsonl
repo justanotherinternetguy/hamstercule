@@ -106,3 +106,4 @@
 {"t": 1796128285, "event": "compute_done", "job": "J27b7ac8c2ec1", "executor": "pve1-cpu", "exit": 0}
 {"t": 1796128286, "event": "submitted", "task": "T008.do", "node": "claude-laptop-3dcff640", "sha": "0e8f122c5c9ead3ee11fbc4246f4c9e3d29691c8"}
 {"t": 1796128286, "event": "task_completed", "task": "T008", "by": "claude-laptop-3dcff640", "commit": "0165191f583a47a79e0f3a30fd6d02cefcde5d8d"}
+{"t": 1796128296, "event": "agent_activity", "task": "T009.do", "node": "agy-laptop-d7271a4f", "calls": 17, "recent": ["read_file", "read_file", "read_file", "read_file", "read_file", "run_command: cd /home/thinkies/NewGit/hamstercule-agents/agy/.ham-node/wt/T009.do && grep -n \"behav…"]}
