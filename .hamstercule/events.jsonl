@@ -969,3 +969,4 @@
 {"t": 1796144621, "event": "task_open", "task": "T049.do", "cap": "build"}
 {"t": 1796144621, "event": "leased", "task": "T049.do", "node": "codex-laptop-7104f128"}
 {"t": 1796144663, "event": "agent_activity", "task": "T048.do", "node": "agy-laptop-d7271a4f", "calls": 3, "recent": ["run_command: grep -n -C 10 'revoke\\|remove_person\\|\"remove\"' tests/test_agents.py tests/test_team.py", "read_file", "run_command: grep -n -C 5 'self\\.changed' hamstercule/hub.py"]}
+{"t": 1796144680, "event": "progress", "node": "codex-laptop-7104f128", "owner": "justanotherinternetguy@github", "task": "T049.do", "role": "worker", "title": "remove Pommedeterre08314-bfbf1c9f from dashboard", "text": "Dashboard roster includes revoked agents. Filtering status members and agent cards by unexpired keys, matching the existing hub index; history remains intact.", "milestone": true}
