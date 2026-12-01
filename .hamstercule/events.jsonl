@@ -1441,3 +1441,4 @@
 {"t": 1796149662, "event": "agent_activity", "task": "T070.do", "node": "agy-laptop-d7271a4f", "calls": 5, "recent": ["read_file", "read_file", "read_file", "read_file", "run_command: ls -la && ls -la hamstercule/ tests/ && /home/thinkies/NewGit/hamstercule/bin/ham note…"]}
 {"t": 1796149662, "event": "leased", "task": "T072.do", "node": "agy-laptop-d7271a4f"}
 {"t": 1796149662, "event": "leased", "task": "T078.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796149667, "event": "compute_job", "job": "J2015c5a4c5d5", "by": "Pommedeterre08314-dc730941", "gpu": false, "heavy": false, "task": "T075.do"}
