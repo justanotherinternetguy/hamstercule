@@ -1,0 +1,20 @@
+{
+ "id": "T060.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T060/report.md"
+ },
+ "ctx": {
+  "item": "T060",
+  "part": "do",
+  "kind": "do",
+  "title": "Every do task's prompt carries the seed the hub chose at issue, with a switch and an odd/even A/B split, and each landing logs how well the seed predicted the changed files",
+  "difficulty": "medium",
+  "loop": {
+   "n": 1,
+   "track": "task-seed",
+   "stage": "build"
+  }
+ }
+}
