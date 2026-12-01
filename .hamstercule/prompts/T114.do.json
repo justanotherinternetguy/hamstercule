@@ -1,0 +1,15 @@
+{
+ "id": "T114.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T114/report.md"
+ },
+ "ctx": {
+  "item": "T114",
+  "part": "do",
+  "kind": "do",
+  "title": "A task in progress blocks only the files it has changed under a folder in its scope, not the whole folder",
+  "difficulty": "medium"
+ }
+}
