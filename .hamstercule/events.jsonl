@@ -2415,3 +2415,4 @@
 {"t": 1796161273, "event": "task_open", "task": "T103.do", "cap": "build", "arms": {"seed": false, "map": false}}
 {"t": 1796161273, "event": "leased", "task": "T093.do", "node": "agy-laptop-d7271a4f"}
 {"t": 1796161273, "event": "leased", "task": "T103.do", "node": "CrippledJevil-59c78958"}
+{"t": 1796161286, "event": "node_stale", "node": "CrippledJevil-fe6bf337", "commit": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064", "offer": "a434bbcc33e1b3e50c31efa46e1c903230edacde", "why": "running 53bc0b3c6c, hub runs a434bbcc33"}
