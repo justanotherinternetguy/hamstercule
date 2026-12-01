@@ -1312,6 +1312,8 @@ def plans(ws, st, now):
             p["closed"].append(m["id"])
             return
         p["synced"].append(m["id"])
+        ws.event("milestone_done", milestone=m["id"], title=m["title"],
+                 landed=sum(1 for i in mine if i and st["items"][i]["state"] == "completed"), tasks=len(mine))
         if len(p["synced"]) == 1:           # the first milestone set the project up: try the checks it named
             p["pending_checks"] = {k: v for k, v in parsed["checks"].items() if k not in ws.cfg["board"]["checks"]}
         lines = []

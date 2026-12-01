@@ -168,6 +168,17 @@ def finished(p) -> bool:
     return current(p) is None and all(d["done"] for d in p["done"])
 
 
+def progress(p, board_st=None) -> dict:
+    """Where a run stands on its plan, for the status page, the index and Discord: the board's plan phase and, per
+    milestone, how many of its tasks plan.md has ticked."""
+    phase = ((board_st or {}).get("plan") or {}).get("phase")
+    if not p:
+        return {"phase": phase, "milestones": []}
+    return {"phase": phase, "milestones": [{"id": m["id"], "title": m["title"], "tasks": len(m["tasks"]),
+                                            "done": sum(t["done"] for t in m["tasks"])} for m in p["milestones"]],
+            "criteria": len(p["done"]), "criteria_met": sum(d["done"] for d in p["done"])}
+
+
 def write_json(ws, p):
     ws.write_json(ws.p("plan.json"), p)
 

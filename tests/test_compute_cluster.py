@@ -194,6 +194,22 @@ class Cluster(unittest.TestCase):
         said = mcp.tool_compute_job(t.hub, "bob", job)
         self.assertEqual((said["state"], said["exit"]), ("done", 0))
         self.assertIn("def add", said["output"])
+        # the setup: keys for executors that have none (and no role: they take no task), then the doctor
+        path = ws.p("local", "cluster.toml")
+        path.write_text(path.read_text() + '\n[executors.extra]\nhost = "pve2"\ncpus = 4\n')
+        made = compute.give_keys(ws, lambda n: t.hub.issue("cluster", n, roles=[]), out=lambda *a: None)
+        self.assertEqual([n for n, _ in made], ["extra"])
+        agent = compute.inventory(ws)["executors"]["extra"]["agent"]
+        self.assertEqual(t.hub.team()["members"][agent]["roles"], [])
+        self.assertEqual(compute.give_keys(ws, lambda n: self.fail("a key again"), out=lambda *a: None), [])
+        said = compute.doctor(ws, t.hub.compute)
+        self.assertIn(("WARN", "pve1-gpu: online, sandbox wrap"), [(lv, ln.split(",")[0] + "," + ln.split(",")[1])
+                                                                   for lv, ln in said if ln.startswith("pve1-gpu:")])
+        self.assertTrue([1 for lv, ln in said if lv == "FAIL" and ln.startswith("pve2-gpu: not heard from")])
+        from hamstercule import httpd
+        page = httpd.status_html(t.hub)
+        self.assertIn("Compute cluster", page)
+        self.assertIn("RTX 3080", page)
 
 
 if __name__ == "__main__":

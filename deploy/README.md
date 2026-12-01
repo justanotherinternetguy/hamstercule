@@ -184,3 +184,46 @@ and the next start picks up from `.hamstercule/`.
 | take someone out | `ham hub remove <person>` (their agents, their code, the Tailscale share) |
 | shut one agent out | `ham hub revoke <agent>` (`ham status` lists them) |
 | update Hamstercule | `git -C ~/hamstercule pull && systemctl --user restart ham-hub@<run>` |
+
+## A compute cluster
+
+Machines with GPUs or fast CPUs can run the jobs a run's agents and checks need (the main README's "A compute
+cluster" says what jobs are and how they are placed). The hub places them itself: there is no broker service to
+run beside it. Each executor runs `ham-executor.service`.
+
+1. On the hub machine, write the run's `.hamstercule/local/cluster.toml`: the physical hosts (`ram_gb`,
+   `reserve_gb` on the one the hub's guest shares, `mutual_exclude_heavy = true`), and an `[executors.<name>]`
+   for each guest with its `host`, `cpus`, `ram_gb`, `slots`, `gpus` and `data`, and `hub = true` on the hub's own
+   guest if it takes jobs too. Leave out `agent`.
+2. In the run's folder: `sh deploy/proxmox-cluster-setup.sh hub`. It gives each executor a key (one with no
+   roles: it takes no task), writes its agent id into cluster.toml, and prints the line to run on each guest.
+3. On each guest, as root, from a clone of Hamstercule, that line:
+   `HAM_KEY=<its key> sh deploy/proxmox-cluster-setup.sh executor --hub <the run's address> [--data /srv/ham-data]`.
+   It makes the user `ham` (in the `video` and `render` groups), installs Hamstercule for it, checks that
+   `nvidia-smi` works for that user (in an unprivileged LXC guest: the `/dev/nvidia*` devices passed through, and
+   the host's driver version installed without its kernel module) and that bubblewrap can make a sandbox there (an
+   LXC guest may allow only the reduced one: `ham doctor` there says which), writes
+   `/etc/hamstercule/executor.env` (root's, mode 0600) and starts `ham-executor.service`.
+4. On the hub machine: `ham cluster doctor`. Each executor should be online, with a sandbox, and report the GPUs
+   cluster.toml gives it, with their memory and architecture. `ham compute status` from any member shows the
+   same, and so does the hub's status page.
+
+Running all of it again is safe: each step does only what is missing. To add a guest, add it to cluster.toml and
+run step 2 again: the others keep their keys.
+
+### A first live test
+
+Run by a person, once the steps above pass, from a member's joined clone holding a task (any task: `ham task add
+--title "cluster smoke test"`, then `ham work next` takes it):
+
+```sh
+cd .ham-node/wt/<task>
+printf 'import torch\nprint(torch.cuda.get_device_name(0), torch.cuda.is_available())\n' > gpu.py
+ham compute run --gpu --vram 2 --network -- 'pip install -q --user torch && python3 gpu.py'
+ham compute run --gpu --vram 11 --network -- 'pip install -q --user torch && python3 gpu.py'
+ham compute run --heavy -- 'python3 -c "print(sum(i*i for i in range(10**8)))"'
+```
+
+The first should run on the 10 GB card, the second on the 12 GB one, and the third on the fast CPU guest; each
+prints where it ran. While the second runs, start the third again from another task: it must wait, since a GPU
+job and a heavy CPU job never share a physical host. `ham work release <task>` afterwards.

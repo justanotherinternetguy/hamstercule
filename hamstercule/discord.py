@@ -25,7 +25,9 @@ PROGRESS_MAX = 1200
 WATCHED = {"leased": 0x95A5A6, "submitted": 0x3498DB, "task_completed": 0x2ECC71, "task_failed": 0xE74C3C,
            "task_sent_back": 0xE67E22, "task_asked": 0xF1C40F, "task_flagged": 0xF1C40F, "champion": 0x9B59B6, "round_closed": 0x1ABC9C,
            "halted": 0xE74C3C, "done": 0x2ECC71, "shared": 0x5865F2, "ledger_added": 0x16A085,
-           "intaken": 0x2ECC71, "joined": 0x95A5A6}
+           "intaken": 0x2ECC71, "joined": 0x95A5A6, "plan_ready": 0x1ABC9C, "milestone_done": 0x2ECC71,
+           "plan_completed": 0x2ECC71, "plan_failed": 0xE74C3C, "check_registered": 0x16A085,
+           "task_split": 0xE67E22, "unclaimed": 0xF1C40F}
 PROGRESS = 0x5865F2
 
 

@@ -685,6 +685,12 @@ class Board(unittest.TestCase):
         roles = [r for _, r, _ in seen if r]
         self.assertEqual([r for r in dict.fromkeys(roles)], ["architect", "sync", "final"])
         self.assertEqual(st["items"][early]["state"], "completed")
+        from hamstercule import discord, httpd
+        done = t.events("milestone_done")
+        self.assertEqual([(e["milestone"], e["landed"], e["tasks"]) for e in done], [("M1", 2, 2), ("M2", 1, 1)])
+        posts = discord.plan(done, t.hub.team(), None, "proj")
+        self.assertIn("milestone M1 (Basics) is over: 2 of 2 tasks landed", json.dumps(posts))
+        self.assertIn("Plan: completed", httpd.status_html(t.hub))
         # a plan task that hands in a plan.md the run cannot work from, or anything besides it, is refused
         landed = st["items"][st["plan"]["posted"]["M2.1"]]["landed"]
         bad = t.hub.plan_errors(sh(t.ws.root, "rev-parse", f"{landed}~1"), landed)

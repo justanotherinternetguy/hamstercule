@@ -144,6 +144,28 @@ def cmd_compute(args):
                          out=lambda line: print(line, flush=True))
 
 
+def cmd_cluster(args):
+    """On the hub machine: give the executors of cluster.toml their keys, or check the cluster."""
+    from . import compute, hub as hubmod
+    h = hubmod.Hub(find_root(args.C or "."))
+    if args.action == "keys":
+        url = (h.team() or {}).get("url") or "<hub address>"
+        made = compute.give_keys(h.ws, lambda name: h.issue("cluster", name, roles=[]), out=print)
+        if not made:
+            print("every executor in cluster.toml has a key already")
+        for name, key in made:
+            print(f"\non {name}, as root, from a clone of Hamstercule:\n  HAM_KEY={shlex.quote(key)} "
+                  f"sh deploy/proxmox-cluster-setup.sh executor --hub {shlex.quote(url)}")
+        if made:
+            print("\nEach key is shown this once; it lets that machine take this run's compute jobs.")
+        return 0
+    bad = 0
+    for level, line in compute.doctor(h.ws, h.compute):
+        bad += level == "FAIL"
+        print(f"{level:4} {line}")
+    return 1 if bad else 0
+
+
 def cmd_executor(args):
     """`ham executor serve`: run the compute jobs a hub places on this machine, until stopped."""
     from . import executor
@@ -1992,6 +2014,8 @@ def main(argv=None) -> int:
     p.add_argument("--out", help="run: where the files it writes come back (default compute-out/<job> here)")
     p.add_argument("--network", action="store_true", help="run: let it reach the network")
     p.add_argument("--include", action="append", metavar="PATH", help="run: a file to send though git ignores it")
+    p = add("cluster", cmd_cluster, "on the hub machine: keys (a key for each executor of cluster.toml) | doctor")
+    p.add_argument("action", choices=("keys", "doctor"))
     p = add("executor", cmd_executor, "serve a hub's compute jobs on this machine: ham executor serve --hub URL")
     p.add_argument("action", choices=("serve",))
     p.add_argument("--hub", help="the hub's address")

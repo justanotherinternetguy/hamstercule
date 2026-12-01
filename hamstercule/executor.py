@@ -59,7 +59,8 @@ class Executor:
             done, self.finished = self.finished, []
             running = list(self.running)
         try:
-            return self.http("POST", "/v1/compute/beat", {**compute.here(), "running": running, "finished": done})
+            return self.http("POST", "/v1/compute/beat", {**compute.here(), "running": running, "finished": done,
+                                                          "sandbox": "wrap" if self.wrap else drive.probe_sandbox().level})
         except HamError:
             with self.mu:                       # told again next time
                 self.finished = done + self.finished

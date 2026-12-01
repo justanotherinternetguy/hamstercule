@@ -20,7 +20,7 @@ import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import board, engine, library, mcp, render
+from . import board, compute, engine, library, mcp, render
 from . import peers
 from .hub import CODE, Turn
 from .ws import HamError
@@ -99,7 +99,14 @@ def status_json(hub) -> dict:
             "library": [{**e, "from": library.author(e), "trust": library.tier(e)}
                         for e in library.entries(ws) if e["status"] == "open"][-20:],
             "attempts": [{k: e.get(k) for k in ("round", "slot", "direction", "status", "gate_score", "node", "champion")}
-                         for e in ws.record()[-30:]]}
+                         for e in ws.record()[-30:]],
+            "plan": plan_progress(ws),
+            "cluster": hub.compute.panel() if compute.inventory_path(ws) else []}
+
+
+def plan_progress(ws) -> dict:
+    from . import plan as planmod
+    return planmod.progress(planmod.read_json(ws), board.load(ws))
 
 
 def status_html(hub) -> str:
@@ -122,6 +129,14 @@ def status_html(hub) -> str:
         f"<p>Champion: <b>{esc(champ.get('score'))}</b> from {esc(champ.get('source'))}"
         f"{' by ' + esc(champ.get('node')) if champ.get('node') else ''}; baseline {esc(s['baseline'])}. "
         f"Ledger: {s['ledger']} verified entries.</p>",
+        *([f"<h2>Plan: {esc(s['plan']['phase'])}</h2><table>", head(["milestone", "title", "tasks done"]),
+           rows([{**m, "of": f"{m['done']} of {m['tasks']}"} for m in s["plan"]["milestones"]], ["id", "title", "of"]),
+           "</table>", f"<p>Done criteria met: {s['plan'].get('criteria_met', 0)} of {s['plan'].get('criteria', 0)}</p>"]
+          if s["plan"]["phase"] else []),
+        *(["<h2>Compute cluster</h2><table>", head(["executor", "host", "online", "GPUs", "load", "free RAM (GB)",
+                                                   "jobs"]),
+           rows(s["cluster"], ["executor", "host", "online", "gpus", "load", "free_ram_gb", "jobs"]), "</table>"]
+          if s["cluster"] else []),
         "<h2>Board</h2><table>", head(["task", "kind", "state", "title", "held by", "done by", "attempt", "notes"]),
         rows(s["board"], ["id", "kind", "state", "title", "holder", "by", "attempt", "flags"]), "</table>",
         "<h2>Round tasks in this phase</h2><table>", head(["task", "role", "state", "node", "minutes left"]),

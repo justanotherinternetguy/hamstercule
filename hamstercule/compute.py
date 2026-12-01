@@ -74,6 +74,71 @@ def inventory(ws) -> dict:
     return {"hosts": hosts, "executors": exes}
 
 
+def give_keys(ws, issue, out=print) -> list:
+    """`ham cluster keys`: a key for each executor of cluster.toml that has no `agent` yet, its agent id written
+    into the file. `issue(name)` makes one ({"agent", "key"}). Returns [(executor, key)]; an executor that has one
+    already is left as it is, so this can be run again after adding one."""
+    path = inventory_path(ws)
+    if path is None:
+        raise HamError(f"no cluster.toml: write {ws.p('local', 'cluster.toml')} first (README: A compute cluster)")
+    text = path.read_text()
+    raw = tomllib.loads(text)
+    made = []
+    for name, e in (raw.get("executors") or {}).items():
+        if e.get("agent"):
+            continue
+        got = issue(name)
+        head = re.search(r'^\[executors\.(?:"' + re.escape(name) + r'"|' + re.escape(name) + r')\]\s*$', text, re.M)
+        if head is None:
+            raise HamError(f"{path}: cannot find the [executors.{name}] line to write its agent under")
+        text = text[:head.end()] + f'\nagent = {json.dumps(got["agent"])}' + text[head.end():]
+        made.append((name, got["key"]))
+        out(f"{name}: agent {got['agent']}")
+    path.write_text(text)
+    return made
+
+
+def doctor(ws, broker, now=None) -> list:
+    """`ham cluster doctor`: for each executor, (level, line): online, its sandbox, and the GPUs it reports
+    against what cluster.toml says it has."""
+    inv, st = inventory(ws), broker.load()
+    now = now or broker.clock()
+    out = []
+    if not inv["executors"]:
+        return [("FAIL", "no executors: write cluster.toml (README: A compute cluster), then `ham cluster keys`")]
+    for name, e in inv["executors"].items():
+        seen = st["executors"].get(name) or {}
+        if now - seen.get("t", 0) > STALE:
+            out.append(("FAIL", f"{name}: not heard from" + (f" for {(now - seen['t']) // 60} minutes" if seen.get("t")
+                                                            else " yet") + f" (on it: `ham executor serve`, as "
+                                                                          f"agent {e['agent']})"))
+            continue
+        out.append(("OK" if seen.get("sandbox") == "full" else "WARN",
+                    f"{name}: online, sandbox {seen.get('sandbox') or 'unknown'}, load {seen.get('load')}, "
+                    f"{seen.get('free_ram_gb')} GB RAM free"))
+        got = seen.get("gpus") or []
+        if len(got) != len(e["gpus"]):
+            out.append(("FAIL", f"{name}: cluster.toml lists {len(e['gpus'])} GPU(s), it reports {len(got)}"
+                                + ("" if got else " (is the NVIDIA driver loaded, and nvidia-smi on its PATH?)")))
+        for i, (want, have) in enumerate(zip(e["gpus"], got)):
+            bad = []
+            if abs(float(have.get("vram_gb") or 0) - want["vram_gb"]) > 1.5:
+                bad.append(f"{have.get('vram_gb')} GB, not {want['vram_gb']:g}")
+            if want["arch"] and have.get("arch") and have["arch"] != want["arch"]:
+                bad.append(f"arch {have['arch']}, not {want['arch']}")
+            if isinstance(have.get("temp_c"), (int, float)) and have["temp_c"] >= want["temp_limit_c"]:
+                bad.append(f"at {have['temp_c']}C, its limit {want['temp_limit_c']:g}C")
+            out.append(("WARN" if bad else "OK", f"{name} GPU {i} {have.get('name')}: "
+                        + ("; ".join(bad) if bad else f"{have.get('free_vram_gb')} of {have.get('vram_gb')} GB free")))
+    for h, host in inv["hosts"].items():
+        mine = [e for e in inv["executors"].values() if e["host"] == h]
+        total = sum(e["ram_gb"] for e in mine)
+        if host["ram_gb"] and total > host["ram_gb"] - host["reserve_gb"]:
+            out.append(("WARN", f"host {h}: its guests are given {total:g} GB, more than its {host['ram_gb']:g} GB "
+                                f"less {host['reserve_gb']:g} kept: placement keeps within the host's"))
+    return out
+
+
 def request(body, ws) -> dict:
     """What a job asks for, checked: the command, the tar of its files (a blob), its resources and limits."""
     def num(k, default, lo, hi):
@@ -233,7 +298,7 @@ class Broker:
         now = self.clock()
         with self.ws.lock():
             st = self.load()
-            st["executors"][name] = {**{k: seen.get(k) for k in ("load", "free_ram_gb", "gpus", "cpus")
+            st["executors"][name] = {**{k: seen.get(k) for k in ("load", "free_ram_gb", "gpus", "cpus", "sandbox")
                                         if k in seen}, "t": now}
             for f in finished or ():
                 j = st["jobs"].get(str(f.get("id")))
@@ -315,6 +380,19 @@ class Broker:
                                   "jobs": [j["id"] for j in st["jobs"].values() if j.get("executor") == n and j["state"] in LIVE]}
                               for n, e in inv["executors"].items()},
                 "queued": [j["id"] for j in st["jobs"].values() if j["state"] == "queued"]}
+
+    def panel(self) -> list:
+        """One row per executor, for the status page and the index: online, its GPUs (free VRAM, temperature,
+        use), load, free RAM and the jobs it runs."""
+        rows = []
+        for n, e in self.status()["executors"].items():
+            seen = e.get("seen") or {}
+            gpus = seen.get("gpus") or [{"name": g["name"], "vram_gb": g["vram_gb"]} for g in e["gpus"]]
+            rows.append({"executor": n, "host": e["host"], "online": e["online"], "load": seen.get("load"),
+                         "free_ram_gb": seen.get("free_ram_gb"), "jobs": ", ".join(e["jobs"]),
+                         "gpus": "; ".join(f"{g.get('name')}: {g.get('free_vram_gb', '?')}/{g.get('vram_gb')} GB free, "
+                                           f"{g.get('temp_c', '?')}C, {g.get('util', '?')}%" for g in gpus) or "none"})
+        return rows
 
     def wait(self, jid, timeout, stop=None) -> dict:
         """Wait for one job to end (the hub's own checks and evaluations that run on an executor)."""

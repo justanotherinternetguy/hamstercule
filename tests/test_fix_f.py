@@ -396,7 +396,7 @@ class HubServe(Tmp):
 class Template(unittest.TestCase):
     """Every setting the template names exists, with the default the code uses; every example can be switched on
     where it stands."""
-    EXAMPLES = {"eval.target", "models.prover", "board.checks.tests", "drive.codex.args", "scout.topics",
+    EXAMPLES = {"eval.target", "models.prover", "board.checks.tests", "board.checks.train", "drive.codex.args", "scout.topics",
                 "scout.x_accounts", "scout.subreddits", "runner.wrap"}
 
     def setUp(self):

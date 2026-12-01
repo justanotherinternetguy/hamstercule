@@ -54,7 +54,8 @@ WORK_ROLES = "plan,prove,verify,review,build,research"      # what an invitation
 EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 
 
-EVERYONE = {"ledger_added", "champion", "halted", "done", "round_closed", "shared", "unclaimed"}
+EVERYONE = {"ledger_added", "champion", "halted", "done", "round_closed", "shared", "unclaimed", "plan_ready",
+            "milestone_done", "plan_completed", "plan_failed", "check_registered"}
 ABOUT_A_TASK = {"task_approved", "task_asked", "task_answered", "task_canceled", "task_reopened", "task_reviewed",
                 "task_completed", "task_sent_back", "task_rereview", "task_failed", "submitted", "task_nearby",
                 "task_clash", "task_overlap", "task_outside_scope", "task_flagged", "task_superseded",
@@ -209,6 +210,14 @@ def log_line(e) -> str | None:
         "ledger_added": f"ledger {e.get('id')} ({e.get('what')}, {e.get('how')})",
         "round_closed": f"round {e.get('round')} closed, " + ("improved" if e.get("improved") else f"no improvement ({e.get('stall')} in a row)"),
         "halted": f"HALTED: {e.get('reason')}", "done": f"rounds finished: {e.get('reason')}",
+        "plan_ready": f"plan.md is on the integration branch ({e.get('milestones')} milestones): the board starts on "
+                      "the first",
+        "milestone_done": f"milestone {e.get('milestone')} ({e.get('title')}) is over: {e.get('landed')} of "
+                          f"{e.get('tasks')} tasks landed; plan.md is being brought up to date",
+        "plan_completed": "every milestone of plan.md is over, and the final audit is in: the plan is done",
+        "plan_failed": f"no plan.md the run can work from after {e.get('tries')} tries: a person should look",
+        "check_registered": f"the check `{e.get('check')}` passed in the hub's sandbox and now runs on every change",
+        "task_split": f"the orchestrator split {e.get('task')} into {', '.join(e.get('into') or [])}",
         "unclaimed": f"nobody has taken {e.get('task')} for {e.get('hours')} hours: it waits for an agent with the "
                      f"role {e.get('cap')}",
         "step_failed": f"ERROR in {e.get('flow')}: {e.get('error')} (the hub goes on; this needs a person)",
@@ -596,7 +605,7 @@ class Hub:
         name = re.sub(r"[^A-Za-z0-9-]+", "-", str(name or owner)).strip("-")[:24] or "agent"
         ident = uuid.uuid4()
         agent = f"{name}-{ident.hex[:8]}"
-        roles = roles or WORK_ROLES.split(",")
+        roles = WORK_ROLES.split(",") if roles is None else roles     # [] for a machine that takes no task
         with self.ws.lock():
             key = self.invite(agent, roles, owner=owner)
             team = self.team()
