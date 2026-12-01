@@ -27,7 +27,7 @@
     "cpus": 16,
     "gpus": []
    },
-   "load": 2.16
+   "load": 2.88
   },
   "codex-laptop-7104f128": {
    "roles": [
@@ -81,7 +81,7 @@
     "cpus": 16,
     "gpus": []
    },
-   "load": 2.16
+   "load": 2.88
   },
   "Pommedeterre08314-bfbf1c9f": {
    "roles": [
