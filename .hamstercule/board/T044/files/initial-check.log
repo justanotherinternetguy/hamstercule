@@ -1,0 +1,38 @@
+......................F.........F...........
+44 tests in 36s on 8 workers; slowest: test_one_command_serves_a_run_and_works_it_with_lo 36s, test_any_agent_program_that_takes_a_prompt_can_wor 34s, test_an_existing_project_is_adopted_and_its_first_ 24s, test_from_the_password_to_a_finished_run 13s, test_joining_with_an_address_and_a_password_and_wo 11s
+
+==== FAILED test_team.Shared.test_a_round_and_the_board_share_one_table_and_one_way_of_working
+---- its errors
+E
+======================================================================
+ERROR: test_a_round_and_the_board_share_one_table_and_one_way_of_working (test_team.Shared.test_a_round_and_the_board_share_one_table_and_one_way_of_working)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/ham/.cache/hamstercule/executor/ham-job-Jc84c9deaa3c9-6oceqxj5/files/tests/test_team.py", line 320, in test_a_round_and_the_board_share_one_table_and_one_way_of_working
+    other, = bob.next(3)["tasks"]                                  # the first to ask takes one review and leaves
+    ^^^^^^
+ValueError: too many values to unpack (expected 1)
+
+----------------------------------------------------------------------
+Ran 1 test in 0.887s
+
+FAILED (errors=1)
+
+
+==== FAILED test_team.Shared.test_spare_slots_fill_without_taking_the_idle_nodes_share
+---- its errors
+F
+======================================================================
+FAIL: test_spare_slots_fill_without_taking_the_idle_nodes_share (test_team.Shared.test_spare_slots_fill_without_taking_the_idle_nodes_share)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/ham/.cache/hamstercule/executor/ham-job-Jc84c9deaa3c9-6oceqxj5/files/tests/test_team.py", line 782, in test_spare_slots_fill_without_taking_the_idle_nodes_share
+    self.assertEqual(len(want("alice")), 3)
+AssertionError: 4 != 3
+
+----------------------------------------------------------------------
+Ran 1 test in 1.181s
+
+FAILED (failures=1)
+
+FAILED (2)

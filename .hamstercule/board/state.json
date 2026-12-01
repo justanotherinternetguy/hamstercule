@@ -658,11 +658,18 @@
    "auto": true
   },
   "T044": {
-   "state": "open",
+   "state": "completed",
    "attempt": 1,
    "why": [],
    "reviews": [],
-   "approved": "9b1de8870f8212d6"
+   "approved": "9b1de8870f8212d6",
+   "sub": "f2692d4571590aa337602f429a5382862c7aef6c",
+   "base": "0528a5e5f7cfb1cb1a63782f6fb92fd73f35c861",
+   "by": "codex-laptop-7104f128",
+   "cand": "83ab5f64cf16bd6eb123774c56b54dd850803f77",
+   "main_at": "b230074114d5260364b185b7a19453db35691b4f",
+   "landed": "83ab5f64cf16bd6eb123774c56b54dd850803f77",
+   "done": 1796141068
   }
  },
  "blocked": "",
@@ -698,39 +705,6 @@
     "K010",
     "K017",
     "K013"
-   ],
-   "self_check": false
-  },
-  "T044.do": {
-   "state": "leased",
-   "attempt": 1,
-   "try": 1,
-   "for": 1,
-   "item": "T044",
-   "node": "codex-laptop-7104f128",
-   "lease": "6c1e4fef",
-   "until": 1796146247,
-   "expiries": 0,
-   "base": "0528a5e5f7cfb1cb1a63782f6fb92fd73f35c861",
-   "sub": null,
-   "opened": 1796140847,
-   "errors": [],
-   "last_node": null,
-   "role": "worker",
-   "cap": "build",
-   "judges": [],
-   "files": [
-    ".hamstercule/board/T044/report.md",
-    ".hamstercule/board/T044/lessons.json"
-   ],
-   "prefixes": [
-    ".hamstercule/board/T044/files/"
-   ],
-   "code": true,
-   "minutes": 45,
-   "lessons": [
-    "K011",
-    "K010"
    ],
    "self_check": false
   }
