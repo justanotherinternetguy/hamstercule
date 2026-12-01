@@ -2741,3 +2741,4 @@
 {"t": 1796166789, "event": "leased", "task": "T135.do", "node": "claude-laptop-3dcff640"}
 {"t": 1796166797, "event": "compute_job", "job": "Jf7ef525d7fa2", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": true, "task": "T133.do"}
 {"t": 1796166826, "event": "compute_job", "job": "J818cb16c6ad8", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T130.do"}
+{"t": 1796166837, "event": "compute_done", "job": "J818cb16c6ad8", "executor": "pve1-gpu", "exit": 0}
