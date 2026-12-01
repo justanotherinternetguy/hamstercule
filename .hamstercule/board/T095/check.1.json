@@ -1,0 +1,12 @@
+{
+ "name": "tests",
+ "cmd": "python3 tests/run.py -j 16",
+ "commit": "88bd3ebcf4d52eeec69c4fef33724b5ffb9d55ce",
+ "ok": true,
+ "exit": 0,
+ "job": "Jc226aed7b034",
+ "executor": "pve2-cpu",
+ "log": "...............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n511 tests in 47s on 16 workers; slowest: test_one_command_serves_a_run_and_works_it_with_lo 38s, test_any_agent_program_that_takes_a_prompt_can_wor 36s, test_tasks_the_hub_holds_back_are_not_asked_for_ag 35s, test_an_existing_project_is_adopted_and_its_first_ 35s, test_standing_agents_work_the_board_with_nobody_dr 28s\nOK\n",
+ "tail": "...............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n511 tests in 47s on 16 workers; slowest: test_one_command_serves_a_run_and_works_it_with_lo 38s, test_any_agent_program_that_takes_a_prompt_can_wor 36s, test_tasks_the_hub_holds_back_are_not_asked_for_ag 35s, test_an_existing_project_is_adopted_and_its_first_ 35s, test_standing_agents_work_the_board_with_nobody_dr 28s\nOK\n",
+ "seconds": 58.1
+}
