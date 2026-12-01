@@ -2926,3 +2926,7 @@
 {"t": 1796167893, "event": "task_open", "task": "T138.do", "cap": "build", "arms": {"seed": true, "map": false}}
 {"t": 1796167893, "event": "leased", "task": "T138.do", "node": "claude-laptop-3dcff640"}
 {"t": 1796167905, "event": "node_stale", "node": "CrippledJevil-fe6bf337", "commit": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064", "offer": "58b005ddc639bea1d8f48d1e32258036b173b306", "why": "running 53bc0b3c6c, hub runs 58b005ddc6"}
+{"t": 1796167918, "event": "node_stale", "node": "claude-laptop-3dcff640", "commit": "8b88075c1d3cda45df8d302224bfd8d31ea3b015", "offer": "58b005ddc639bea1d8f48d1e32258036b173b306", "why": "running 8b88075c1d, hub runs 58b005ddc6"}
+{"t": 1796167918, "event": "node_stale", "node": "codex-laptop-7104f128", "commit": "53779a28363b79c9d10f4e3a26b9e7f0f3dce9a6", "offer": "58b005ddc639bea1d8f48d1e32258036b173b306", "why": "running 53779a2836, hub runs 58b005ddc6"}
+{"t": 1796167918, "event": "node_stale", "node": "Pommedeterre08314-dc730941", "commit": null, "offer": "58b005ddc639bea1d8f48d1e32258036b173b306", "why": "no code commit reported (pre-update node)"}
+{"t": 1796167918, "event": "node_stale", "node": "CrippledJevil-59c78958", "commit": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf", "offer": "58b005ddc639bea1d8f48d1e32258036b173b306", "why": "running 1667ea0ab5, hub runs 58b005ddc6"}
