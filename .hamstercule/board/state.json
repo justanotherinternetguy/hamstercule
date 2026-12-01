@@ -171,14 +171,26 @@
    "done": 1796128786
   },
   "T013": {
-   "state": "open",
+   "state": "checking",
    "attempt": 2,
    "why": [],
    "reviews": [],
    "approved": "af5810da2058574c",
    "asked_by": "codex-laptop-7104f128",
    "steered": 1,
-   "bounces": 0
+   "bounces": 0,
+   "briefed": [
+    "K010",
+    "K011"
+   ],
+   "sub": "63c970f2efcb41016360b22f66692fd64fd871a4",
+   "base": "e37dc677a564b22a2e4e4460cdf732a8cc1c3e94",
+   "by": "claude-laptop-3dcff640",
+   "outside": [
+    "hamstercule/cli.py",
+    "hamstercule/ws.py",
+    "tests/test_compute_cluster.py"
+   ]
   },
   "T014": {
    "state": "completed",
@@ -286,17 +298,17 @@
  "blocked": "",
  "tasks": {
   "T013.do": {
-   "state": "leased",
+   "state": "done",
    "attempt": 1,
    "try": 1,
    "for": 2,
    "item": "T013",
    "node": "claude-laptop-3dcff640",
    "lease": "563a5ad5",
-   "until": 1796139555,
+   "until": 0,
    "expiries": 0,
    "base": "e37dc677a564b22a2e4e4460cdf732a8cc1c3e94",
-   "sub": null,
+   "sub": "63c970f2efcb41016360b22f66692fd64fd871a4",
    "opened": 1796128755,
    "errors": [],
    "last_node": null,
@@ -316,7 +328,8 @@
     "K010",
     "K011"
    ],
-   "self_check": false
+   "self_check": false,
+   "expired_in_a_row": 0
   },
   "T017.do": {
    "state": "leased",
@@ -418,16 +431,16 @@
    "self_check": false
   },
   "T022.do": {
-   "state": "open",
+   "state": "leased",
    "attempt": 1,
    "try": 1,
    "for": 1,
    "item": "T022",
-   "node": null,
-   "lease": null,
-   "until": 0,
+   "node": "codex-laptop-7104f128",
+   "lease": "87a2dbf7",
+   "until": 1796135404,
    "expiries": 0,
-   "base": null,
+   "base": "30cdff60e107d3206aaa74f6c5103db8911e569f",
    "sub": null,
    "opened": 1796129784,
    "errors": [],
@@ -447,7 +460,8 @@
    "lessons": [
     "K010",
     "K011"
-   ]
+   ],
+   "self_check": false
   }
  },
  "intaken": 1796127687

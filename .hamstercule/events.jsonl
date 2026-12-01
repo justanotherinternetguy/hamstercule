@@ -312,3 +312,6 @@
 {"t": 1796129992, "event": "submitted", "task": "T018.do", "node": "codex-laptop-7104f128", "sha": "789c4667d4953c52be81f0b6dda29964296249b4"}
 {"t": 1796129992, "event": "task_completed", "task": "T018", "by": "codex-laptop-7104f128", "commit": "30cdff60e107d3206aaa74f6c5103db8911e569f"}
 {"t": 1796129992, "event": "leased", "task": "T021.do", "node": "agy-laptop-d7271a4f"}
+{"t": 1796130004, "event": "submitted", "task": "T013.do", "node": "claude-laptop-3dcff640", "sha": "63c970f2efcb41016360b22f66692fd64fd871a4"}
+{"t": 1796130004, "event": "task_outside_scope", "task": "T013", "files": ["hamstercule/cli.py", "hamstercule/ws.py", "tests/test_compute_cluster.py"]}
+{"t": 1796130004, "event": "leased", "task": "T022.do", "node": "codex-laptop-7104f128"}

@@ -1,0 +1,86 @@
+J90b0f4a5acf9: queued, next to start
+J90b0f4a5acf9: placed on pve1-gpu
+host pve1-gpu, Debian GNU/Linux 13 (trixie), python Python 3.13.5
+PASS refused: this project runs its jobs in a container ({'dockerfile': 'Dockerfile'}), and no executor of the cluster has a container runtime yet: install one on a guest with `sh deploy/proxmox-cluster-setup.sh executor --hub <address>` (deploy/README.md)
+executor: runtime /home/ham/.cache/hamstercule/executor/ham-job-J90b0f4a5acf9-s351scwk/home/ps/bin/podman (podman version 6.2.1), tsp /usr/bin/tsp
+J90b0f4a5acf9: running on pve1-gpu
+--- J124f19d8a3dd container={'dockerfile': 'Dockerfile'} -> state=done exit=0 executor=pve1-gpu error=''
+    image={"ref": "localhost/ham-env:7e4f1e6429a26b65ef9e6a44", "id": "sha256:2a7a609fb435ce465a9b3384d234d2fbfdbdbbb8810ab11046036e6aa42002e2", "digest": "sha256:6c63a18f02dfba001a129539bf9a70b9534e79dc487fe660a7db0e977974b90c", "hash": "7e4f1e6429a26b65ef9e6a44c70f7f8427b2ad308ac4c019ccc8d7f5bcc790f7", "runtime": "podman"}
+    | --> bb0ddcebe629
+    | STEP 3/3: LABEL "ham.hash"="7e4f1e6429a26b65ef9e6a44c70f7f8427b2ad308ac4c019ccc8d7f5bcc790f7"
+    | COMMIT ham-env:7e4f1e6429a26b65ef9e6a44
+    | --> 2a7a609fb435
+    | Successfully tagged localhost/ham-env:7e4f1e6429a26b65ef9e6a44
+    | 2a7a609fb435ce465a9b3384d234d2fbfdbdbbb8810ab11046036e6aa42002e2
+    | [ham] runs in ham-env:7e4f1e6429a26b65ef9e6a44, sha256:6c63a18f02dfba001a129539bf9a70b9534e79dc487fe660a7db0e977974b90c
+    | time="2026-12-01T12:58:00Z" level=warning msg="Additional gid=10 is not present in the user namespace, skip setting it"
+    | hello from the image
+    | job=J124f19d8a3dd
+    | uid=0
+    | 1
+PASS first job ran in the image, exit 0
+PASS first job built the image here
+PASS its result carries the image digest
+PASS its output file came back
+PASS inside the container as its root (ham, rootless)
+--- J7f715327d0e3 container={'dockerfile': 'Dockerfile'} -> state=done exit=0 executor=pve1-gpu error=''
+    image={"ref": "localhost/ham-env:7e4f1e6429a26b65ef9e6a44", "id": "sha256:2a7a609fb435ce465a9b3384d234d2fbfdbdbbb8810ab11046036e6aa42002e2", "digest": "sha256:6c63a18f02dfba001a129539bf9a70b9534e79dc487fe660a7db0e977974b90c", "hash": "7e4f1e6429a26b65ef9e6a44c70f7f8427b2ad308ac4c019ccc8d7f5bcc790f7", "runtime": "podman"}
+    | [ham] runs in ham-env:7e4f1e6429a26b65ef9e6a44, sha256:6c63a18f02dfba001a129539bf9a70b9534e79dc487fe660a7db0e977974b90c
+    | time="2026-12-01T12:58:01Z" level=warning msg="Additional gid=10 is not present in the user namespace, skip setting it"
+    | hello from the image
+    | job=J7f715327d0e3
+    | uid=0
+    | 2
+PASS same inputs: no build, same digest
+PASS the job sees its own files (notes.txt with two lines)
+--- J2db41b82abd3 container={'dockerfile': 'Dockerfile'} -> state=done exit=0 executor=pve1-gpu error=''
+    image={"ref": "localhost/ham-env:73b28ef8816054dacc33d653", "id": "sha256:a68db3ee23c893ecfa705a9e53e248cf9b8c63a99ad0f829810d5110fa5ebcaf", "digest": "sha256:e405930bbab328da1fbeb84c96017f41de726141a1c16e546471c7e58a41a0f8", "hash": "73b28ef8816054dacc33d6539ab56cf80c53cb2ad6192a5aca0a7522d09e0bf5", "runtime": "podman"}
+    | --> fe331b3baf19
+    | STEP 3/3: LABEL "ham.hash"="73b28ef8816054dacc33d6539ab56cf80c53cb2ad6192a5aca0a7522d09e0bf5"
+    | COMMIT ham-env:73b28ef8816054dacc33d653
+    | --> a68db3ee23c8
+    | Successfully tagged localhost/ham-env:73b28ef8816054dacc33d653
+    | a68db3ee23c893ecfa705a9e53e248cf9b8c63a99ad0f829810d5110fa5ebcaf
+    | [ham] runs in ham-env:73b28ef8816054dacc33d653, sha256:e405930bbab328da1fbeb84c96017f41de726141a1c16e546471c7e58a41a0f8
+    | time="2026-12-01T12:58:03Z" level=warning msg="Additional gid=10 is not present in the user namespace, skip setting it"
+    | a new greeting
+    | job=J2db41b82abd3
+    | uid=0
+    | 2
+PASS a copied file changed: built anew
+PASS a running job is a container named ham-<job> (['ham-J1db51aea2525'])
+PASS a stopped job leaves no container ([])
+beat images: [
+ {
+  "ref": "localhost/ham-env:73b28ef8816054dacc33d653",
+  "id": "sha256:a68db3ee23c893ecfa705a9e53e248cf9b8c63a99ad0f829810d5110fa5ebcaf",
+  "digest": "sha256:e405930bbab328da1fbeb84c96017f41de726141a1c16e546471c7e58a41a0f8",
+  "hash": "73b28ef8816054dacc33d6539ab56cf80c53cb2ad6192a5aca0a7522d09e0bf5",
+  "runtime": "podman",
+  "size_mb": 5,
+  "built": "2026-12-01T12:58:03"
+ },
+ {
+  "ref": "localhost/ham-env:7e4f1e6429a26b65ef9e6a44",
+  "id": "sha256:2a7a609fb435ce465a9b3384d234d2fbfdbdbbb8810ab11046036e6aa42002e2",
+  "digest": "sha256:6c63a18f02dfba001a129539bf9a70b9534e79dc487fe660a7db0e977974b90c",
+  "hash": "7e4f1e6429a26b65ef9e6a44c70f7f8427b2ad308ac4c019ccc8d7f5bcc790f7",
+  "runtime": "podman",
+  "size_mb": 5,
+  "built": "2026-12-01T12:58:00"
+ }
+]
+PASS the beat lists the two images built here
+pve1-cpu (pve1): not heard from, load ?, ? GB RAM free, no GPU; slots: 0/2 used; jobs: none
+pve1-gpu (pve1): online, load 0.54052734375, 9.8 GB RAM free, NVIDIA GeForce RTX 3080 9.7/10.0 GB free, 34.66C; slots: 0/1 used; jobs: none
+  images (podman version 6.2.1): localhost/ham-env:73b28ef8816054dacc33d653 sha256:e405930bbab3, localhost/ham-env:7e4f1e6429a26b65ef9e6a44 sha256:6c63a18f02df
+pve2-cpu (pve2): not heard from, load ?, ? GB RAM free, no GPU; slots: 0/2 used; jobs: none
+pve2-gpu (pve2): not heard from, load ?, ? GB RAM free, RTX 5070 12 GB; slots: 0/1 used; jobs: none
+queued: none
+
+PASS ham compute status prints them
+J124f19d8a3dd ended: exit 0
+J7f715327d0e3 ended: exit 0
+J2db41b82abd3 ended: exit 0
+J1db51aea2525 ended: exit 137 (stopped by the hub)
+13/13 passed
