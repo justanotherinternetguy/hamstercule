@@ -2548,3 +2548,5 @@
 {"t": 1796163266, "event": "checked", "task": "T119", "name": "tests", "ok": true, "seconds": 51.1}
 {"t": 1796163266, "event": "task_completed", "task": "T119", "by": "CrippledJevil-59c78958", "commit": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf"}
 {"t": 1796163266, "event": "seed_scored", "task": "T119", "files": ["hamstercule/drive.py", "tests/test_agents.py", "hamstercule/cli.py", "INFO.md", "hamstercule/templates/config.toml"], "changed": ["INFO.md", "hamstercule/cli.py", "hamstercule/drive.py", "hamstercule/node.py", "hamstercule/service.py", "hamstercule/templates/config.toml", "tests/test_agents.py", "tests/test_team.py"], "recall5": 0.625, "hit": true, "off": true}
+{"t": 1796163287, "event": "node_stale", "node": "CrippledJevil-fe6bf337", "commit": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064", "offer": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf", "why": "running 53bc0b3c6c, hub runs 1667ea0ab5"}
+{"t": 1796163287, "event": "node_stale", "node": "CrippledJevil-59c78958", "commit": "efd3c0f478807803a20e50eb210b400e0facaf5a", "offer": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf", "why": "running efd3c0f478, hub runs 1667ea0ab5"}
