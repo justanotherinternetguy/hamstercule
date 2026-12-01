@@ -10,11 +10,10 @@
  "scope": [
   "hamstercule/executor.py",
   "hamstercule/compute.py",
-  "hamstercule/hub.py",
   "hamstercule/hubs.py",
   "INFO.md",
   "deploy/README.md",
-  "tests"
+  "tests/test_compute_cluster.py"
  ],
  "difficulty": "hard",
  "behaviours": [
