@@ -1249,3 +1249,5 @@
 {"t": 1796146678, "event": "agent_activity", "task": "T058.do", "node": "agy-laptop-d7271a4f", "calls": 4, "recent": ["run_command: grep -rn \"def freeze\" -A 25 hamstercule/ws.py", "run_command: grep -rn \"def protected_files\" -A 15 hamstercule/ws.py", "edit_file", "run_command: /home/thinkies/NewGit/hamstercule/bin/ham compute run -- python3 tests/run.py -j 8 tes…"]}
 {"t": 1796146678, "event": "agent_activity", "task": "T062.do", "node": "agy-laptop-d7271a4f", "calls": 3, "recent": ["run_command: /home/thinkies/NewGit/hamstercule/bin/ham compute run --heavy --out . --output .hamste…", "read_file", "read_file"]}
 {"t": 1796146679, "event": "submitted", "task": "T065.do", "node": "claude-laptop-3dcff640", "sha": "d4972ae60e1261a4219dbaff5b6a38de4151fa46"}
+{"t": 1796146679, "event": "compute_job", "job": "J683d54105160", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796146679, "event": "compute_job", "job": "Jf1e70e1a5095", "by": "Pommedeterre08314-dc730941", "gpu": false, "heavy": false, "task": "T066.do"}
