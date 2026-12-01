@@ -137,15 +137,18 @@ class Cluster(unittest.TestCase):
         (task,) = alice.next(1)["tasks"]
         wt = Path(task["worktree"])
         (wt / "train.py").write_text("import os\nprint('epoch 1', os.environ['HAM_JOB'][:1])\n"
-                                     "open('model.txt', 'w').write('weights')\n")
+                                     "open('model.txt', 'w').write('weights')\n"
+                                     "os.makedirs('ckpt/sub'); open('ckpt/sub/best.pt', 'w').write('b')\n")
         said, dest = [], tmpdir(self) / "back"
-        rc = alice.compute_run(task["id"], "python3 train.py", {"gpu": True, "vram_gb": 6, "outputs": ["model.txt"],
-                                                                 "out": str(dest)}, out=said.append, poll=0.2)
+        rc = alice.compute_run(task["id"], "python3 train.py", {"gpu": True, "vram_gb": 6, "outputs": [
+            "model.txt", "ckpt", "nothing.txt"], "out": str(dest)}, out=said.append, poll=0.2)
         self.assertEqual(rc, 0, said)
         self.assertIn("epoch 1 J", "\n".join(said))                     # its output, as it ran
         self.assertTrue(any("on pve1-gpu" in s for s in said))
         self.assertTrue((dest / "model.txt").exists(), (said, lines, t.hub.compute.load()["jobs"]))
         self.assertEqual((dest / "model.txt").read_text(), "weights")
+        self.assertEqual((dest / "ckpt" / "sub" / "best.pt").read_text(), "b")     # a folder: the files in it
+        self.assertTrue(any("--output nothing.txt did not come back" in x for x in said), said)
         rc = alice.compute_run(task["id"], "exit 3", {}, out=said.append, poll=0.2)
         self.assertEqual(rc, 3)
         # only for a task it holds; and a job whose lease ends is stopped

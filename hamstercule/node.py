@@ -1314,6 +1314,10 @@ class Node:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(self.get_blob(sha))
             out(f"{jid}: {rel} -> {target}")
+        back = list(job.get("outputs") or {})
+        for want in opts.get("outputs") or []:     # said, not left to be found missing later
+            if not any(r == want or r.startswith(want.rstrip("/") + "/") for r in back):
+                out(f"{jid}: --output {want} did not come back: the job left no such file or folder in its files")
         if job.get("error"):
             out(f"{jid}: {job['state']}: {job['error']}")
         return 124 if job.get("timed_out") else job.get("exit") if isinstance(job.get("exit"), int) else 1

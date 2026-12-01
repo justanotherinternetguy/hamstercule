@@ -26,6 +26,8 @@ from pathlib import Path
 from . import compute, gate
 from .ws import HamError
 
+OUTPUT_FILES = 200        # files one --output folder brings back at most
+
 
 class Executor:
     def __init__(self, hub, key, workdir=None, wrap=None, out=print, data=None):
@@ -148,10 +150,13 @@ class Executor:
             if self.running.get(jid, {}).get("stopped"):
                 result["error"] = "stopped by the hub"
             outs = {}
-            for rel in job.get("want") or []:
+            for rel in job.get("want") or []:      # a file, or a folder: the files in it (a checkpoints/ folder)
                 f = wt / rel
-                if f.is_file() and not f.is_symlink() and f.resolve().is_relative_to(wt.resolve()):
-                    outs[rel] = self.http("POST", "/v1/blob", raw=f.read_bytes(), timeout=600)["sha256"]
+                files = sorted(x for x in f.rglob("*") if x.is_file()) if f.is_dir() and not f.is_symlink() else [f]
+                for g in files[:OUTPUT_FILES]:
+                    if g.is_file() and not g.is_symlink() and g.resolve().is_relative_to(wt.resolve()):
+                        outs[g.relative_to(wt).as_posix()] = self.http("POST", "/v1/blob", raw=g.read_bytes(),
+                                                                       timeout=600)["sha256"]
             result["outputs"] = outs
         except Exception as e:                 # the hub hears why, whatever it was
             result["error"] = f"{type(e).__name__}: {e}"[:500]
