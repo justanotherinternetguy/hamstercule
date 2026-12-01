@@ -1,0 +1,31 @@
+{
+ "id": "K154",
+ "kind": "lesson",
+ "title": "simtask (task-history RRF) loses hunks on fresh tasks despite raising hit@1",
+ "summary": "Do not put the simtask pack order forward; on the fresh set E at 4500 B it covers 40/198 vs today's 44/198 (net -4, -5 without its largest gain).",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T141.do"
+ ],
+ "by": "Pommedeterre08314-dc730941",
+ "owner": "wintersnowman140@gmail.com",
+ "t": 1796167766,
+ "status": "open",
+ "chars": 268,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "Pommedeterre08314-dc730941",
+  "owner": "wintersnowman140@gmail.com",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T141.do",
+  "commit": "d02b6bfcff412a7212f7249eaf2664f7a491bc1f"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

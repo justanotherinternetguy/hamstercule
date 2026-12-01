@@ -1,0 +1,177 @@
+{
+ "budget": 4500,
+ "units_file": ".hamstercule/board/T141/files/in/t125_claude_logs.jsonl",
+ "after": "85058f3",
+ "tasks": [
+  {
+   "id": "T107",
+   "reads": 2,
+   "base": {
+    "answered": 0,
+    "touched": 1
+   },
+   "cand": {
+    "answered": 0,
+    "touched": 1
+   }
+  },
+  {
+   "id": "T102",
+   "reads": 12,
+   "base": {
+    "answered": 0,
+    "touched": 0
+   },
+   "cand": {
+    "answered": 0,
+    "touched": 0
+   }
+  }
+ ],
+ "skipped": [
+  [
+   "T008",
+   "not after"
+  ],
+  [
+   "T002",
+   "not after"
+  ],
+  [
+   "T010",
+   "not after"
+  ],
+  [
+   "T017",
+   "not after"
+  ],
+  [
+   "T013",
+   "not after"
+  ],
+  [
+   "T020",
+   "not after"
+  ],
+  [
+   "T036",
+   "not after"
+  ],
+  [
+   "T037",
+   "not after"
+  ],
+  [
+   "T038",
+   "not after"
+  ],
+  [
+   "T045",
+   "not after"
+  ],
+  [
+   "T046",
+   "not after"
+  ],
+  [
+   "T048",
+   "not after"
+  ],
+  [
+   "T057",
+   "not after"
+  ],
+  [
+   "T059",
+   "not after"
+  ],
+  [
+   "T061",
+   "not after"
+  ],
+  [
+   "T060",
+   "not after"
+  ],
+  [
+   "T065",
+   "not after"
+  ],
+  [
+   "T063",
+   "not after"
+  ],
+  [
+   "T064",
+   "not after"
+  ],
+  [
+   "T074",
+   "not after"
+  ],
+  [
+   "T077",
+   "not after"
+  ],
+  [
+   "T078",
+   "not after"
+  ],
+  [
+   "T076",
+   "not after"
+  ],
+  [
+   "T081",
+   "not after"
+  ],
+  [
+   "T082",
+   "not after"
+  ],
+  [
+   "T087",
+   "not after"
+  ],
+  [
+   "T088",
+   "not after"
+  ],
+  [
+   "T089",
+   "not after"
+  ],
+  [
+   "T083",
+   "not after"
+  ],
+  [
+   "T085",
+   "not after"
+  ],
+  [
+   "T084",
+   "not after"
+  ],
+  [
+   "T095",
+   "not after"
+  ],
+  [
+   "T114",
+   "not after"
+  ],
+  [
+   "T092",
+   "not after"
+  ]
+ ],
+ "not_landed_or_no_gold": [],
+ "total": {
+  "base_answered": 0,
+  "base_touched": 1,
+  "cand_answered": 0,
+  "cand_touched": 1,
+  "reads": 14
+ }
+}

@@ -1,0 +1,22 @@
+{
+ "id": "T037",
+ "title": "R&D loops: ham launch and ham adopt start a loop, ham loop, plan.md-first removed",
+ "body": "Read K016 first (`ham read K016`), section \"4. Entry points and removing the plan.md flow\". The loop itself exists\n(T034, landed): read `hamstercule/loop.py`.\n\nWhat to build:\n- `ham launch` starts R&D loop 1: `adopt.plan_first` becomes `loop_first`, writing the goal into problem.md and\n  setting `st[\"loop\"]={\"n\":1,\"phase\":\"brainstorm\"}`.\n- `ham adopt` keeps intake, and sets `st[\"loop\"]={\"n\":1,\"phase\":\"intake\"}`. During a loop, intake hands in its\n  overview and library entries but no tasks; its completion moves the loop to brainstorm, whose body includes the overview.\n- `ham loop status|start|stop`: status shows loop n, phase, each track's stage and verdict, and the feedback path;\n  `start [--tracks K] [--max-loops N]` begins a loop on any run (these override `[loop]` for that run's state, so no\n  config edit is needed); `stop` posts no new stage and lets live tasks finish. `ham status` and the web status\n  page show one loop line.\n- Delete the plan.md-first flow: `board.plans()`, `plan_body`, `PLAN_ROLES`, the planning gate in `advance()`,\n  `plan_errors` in hub.py, the `plan_*.md` prompts, plan display in `board.text` and web.py, and `plan.py` (keep\n  only what check registration still needs). `Hub.plan_checks` / `register_check` stay and now register a\n  blueprint's proposed `checks[]` after the track's first landing. Delete the tests of the deleted flow.\n  Do not touch the `plan.md` document at the repository root: it is a document, not this flow.\n\nDone when `ham launch --no-start` in a scratch folder opens a run at brainstorm, `ham adopt --no-start` at intake,\n`ham loop status` prints the state, and the hub's tests check passes.\n",
+ "kind": "do",
+ "check": "tests",
+ "deps": [
+  "T034"
+ ],
+ "posted_by": "claude-laptop-3dcff640",
+ "posted": 1796140026,
+ "owner": "justanotherinternetguy@github",
+ "scope": [
+  "hamstercule/adopt.py",
+  "hamstercule/cli.py",
+  "hamstercule/board.py",
+  "hamstercule/plan.py",
+  "hamstercule/web.py",
+  "tests"
+ ],
+ "difficulty": "hard"
+}

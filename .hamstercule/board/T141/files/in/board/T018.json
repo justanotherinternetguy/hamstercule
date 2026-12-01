@@ -1,0 +1,10 @@
+{
+ "id": "T018",
+ "title": "clean up github repo at https://github.com/rodentresearch/hamstercule",
+ "body": "clean up github remote repo, make it so completed task branches get merged and deleted into main within due time",
+ "kind": "do",
+ "check": null,
+ "deps": [],
+ "posted_by": "human",
+ "posted": 1796129541
+}

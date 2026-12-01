@@ -1,0 +1,25 @@
+{
+ "id": "T137",
+ "title": "SRM opened and not-settled counts leave out canceled and superseded items",
+ "body": "Context: in hamstercule/metrics.py `agents()`, the `opened_items` loop counts every `do` item whose first `task_open` carries bool arms. The SRM `opened` and `not settled` counts per cell come from it. Items that the board canceled or replaced never ran, but they still count. In the run, T118 was superseded and is the only item in `not settled` (T124 report, section (c)). Opened 3/5/5/6 should be 3/4/5/6, and not settled 0/1/0/0 should be 0/0/0/0.\n\nThe board removes an item in two ways. One is a `task_canceled` event (hamstercule/board.py:683 and 1033). The other is a supersede or split through `replace()`, which logs `task_superseded` with `task=<old item>` (board.py:388). Read both. The task field may be the bare item (`T118`) or `T118.do`, so compare on `str(task).split('.')[0]`.\n\nWhat to build: in `agents()`, collect the set of items named by any `task_canceled` or `task_superseded` event, and skip them in the `opened_items` loop. `not settled` follows from that automatically. Keep `task_failed` and sent-back items in: they are real attrition. Do not change the units, which come only from runs that started. Do not change `PREREG`, `AMEND` or their digests.\n\nTests in tests/test_metrics.py, with the `Arms.run_` helper and the `ABTrust` style:\n(a) An item with a `task_open` carrying arms and then a `task_superseded` event (`{'event': 'task_superseded', 'task': 'T205', 'by': 'n1', 'replacement': 'T206'}`) and no run drops out of `srm['opened']` and `srm['not_settled']`.\n(b) The same holds for `task_canceled` with `task='T207.do'`.\n(c) A `task_failed` item with arms and no settled run is still counted in `opened` and `not settled`.\nThe existing SRM assertions in `test_srm_flag_zero_cell_at_eight_and_never_started_item` still pass unchanged. Run the suite through `ham compute run -- python3 tests/run.py -j 16`.",
+ "kind": "do",
+ "check": "tests",
+ "deps": [
+  "T136"
+ ],
+ "posted_by": "hub",
+ "posted": 1796166788,
+ "scope": [
+  "hamstercule/metrics.py",
+  "tests/test_metrics.py"
+ ],
+ "difficulty": "easy",
+ "behaviours": [
+  "ham metrics' sample-ratio line no longer counts a superseded or canceled task in 'opened' or 'not settled'."
+ ],
+ "loop": {
+  "n": 4,
+  "track": "ab-final",
+  "stage": "build"
+ }
+}

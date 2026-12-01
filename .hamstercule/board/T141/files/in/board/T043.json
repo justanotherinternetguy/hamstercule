@@ -1,0 +1,16 @@
+{
+ "id": "T043",
+ "title": "A refused mirror push is recognised whatever the length of git's error",
+ "body": "`test_team.ServedCode.test_joining_with_an_address_and_a_password_and_working_through_the_hub_alone` fails on the\ncluster now and then (T021's and T034's checks): it expects `mirror_error` to say \"moved while this hub was pushing\",\nbut gets the raw git error.\n\nCause: `Hub.push` (hamstercule/hub.py, the `except HamError` after the `git push --atomic --force-with-lease`) looks\nfor \"stale info\" in the HamError text, and `gitio.git` keeps only the last 400 characters of git's stderr. With a\nlong remote path (the executor's temp folders) git's hint lines push the \"! [rejected] ... (stale info)\" line out of\nthose 400 characters.\n\nWanted: a refused ham/state lease is recognised from git's whole output, whatever the path lengths, e.g. run that push\nwith `git_rc` and test the full stderr (or use `--porcelain` and read the status of ham/state). Messages shown to\npeople stay short. The existing test is the check: it must pass on the cluster every time.\n",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "claude-laptop-3dcff640",
+ "posted": 1796140528,
+ "owner": "justanotherinternetguy@github",
+ "scope": [
+  "hamstercule/hub.py",
+  "hamstercule/gitio.py"
+ ],
+ "difficulty": "easy"
+}

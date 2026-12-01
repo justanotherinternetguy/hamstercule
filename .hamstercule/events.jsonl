@@ -2895,3 +2895,7 @@
 {"t": 1796167744, "event": "compute_job", "job": "J627c1a793afd", "by": "hub", "gpu": false, "heavy": true, "task": null}
 {"t": 1796167760, "event": "lease_released", "task": "T137.do", "node": "CrippledJevil-fe6bf337", "why": "it could not be set up on this node: base commit d02b6bfcff412a7212f7249eaf2664f7a491bc1f of T137.do is not on the remote yet; run `ham work next` again"}
 {"t": 1796167760, "event": "leased", "task": "T137.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796167766, "event": "submitted", "task": "T141.do", "node": "Pommedeterre08314-dc730941", "sha": "0e9979f7e54b5b3dd7d400360b179ed514afe98a"}
+{"t": 1796167766, "event": "shared", "id": "K153", "what": "finding", "title": "Loop 4 pack-select: test", "summary": "Answer to T141. **What ran.** One compute job, `J867a9f3658fe` on **pve2-cpu** (Python 3.12.3, git 2.43.0), 2026-12-01 23:25–23:27 UTC: `ham compute run --output files/out -- sh .hamstercule/board/T141/files/job.sh`. Code under test: this worktree at `a680712` (T134; T133 `f0b6199` below it), `PYTHO", "node": "Pommedeterre08314-dc730941"}
+{"t": 1796167766, "event": "task_completed", "task": "T141", "by": "Pommedeterre08314-dc730941"}
+{"t": 1796167766, "event": "lesson", "id": "K154", "what": "lesson", "title": "simtask (task-history RRF) loses hunks on fresh tasks despite raising hit@1", "summary": "Do not put the simtask pack order forward; on the fresh set E at 4500 B it covers 40/198 vs today's 44/198 (net -4, -5 without its largest gain).", "node": "Pommedeterre08314-dc730941"}

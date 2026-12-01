@@ -1,0 +1,28 @@
+{
+ "id": "T089",
+ "title": "Each do task gets one of four seed x code-map A/B cells: board.issue sets seed_off/codemap_off and emits arms on task_open; instructions.write drops the map when codemap_off",
+ "body": "Wire an orthogonal 2x2 A/B split across `hamstercule/ws.py`, `hamstercule/board.py`, `hamstercule/instructions.py` and `hamstercule/templates/config.toml`, with tests in `tests/test_seed.py`. Today only the seed has a split (`board.py` `issue()`, about line 1197: `cfg.get(\"seed_ab\")` and an odd task number give `rec[\"seed_off\"] = True`). The code map has no switch, and `task_open` carries no `arms`. `hamstercule/metrics.py` (`arms_of`, about lines 86-100 and 162-180) already reads `arms: {\"seed\": bool, \"map\": bool}` from `task_open` or `leased` events and reports the four cells. It never recomputes arms from the task number. This run's `.hamstercule/config.toml` is frozen (`.hamstercule/frozen.json`) and must not be edited, so the split must switch on by itself on Hamstercule's own R&D loop. `hamstercule/node.py` and `hamstercule/render.py` must not change (another track owns node.py). The design is in `.hamstercule/board/T072/report.md`, section 'Recommendation / 3. Orthogonal 2x2 A/B wiring'.\n\nWhat must be true when done:\n1. `ws.py`: `DEFAULTS[\"board\"]` gains `\"seed_files\": 5, \"seed_symbols\": 3, \"seed_ab\": False, \"codemap\": True, \"codemap_ab\": False`. `Workspace` records which keys `config.toml` set, for example `self.explicit = {section: set(keys)}` filled by `load_config` or next to it, plus `explicit_key(section, key) -> bool`. `load_config`'s return value and its error messages stay as they are.\n2. `board.py`: add `_ab_on(ws, st, key) -> bool`. It is True if `ws.cfg[\"board\"].get(key)` is truthy. It is False if config.toml set the key (an explicit `false` wins; use `getattr(ws, \"explicit_key\", ...)` so test stubs work). Otherwise it is `loop.live(st) and all((ws.root / p).exists() for p in selfupdate.MARKERS)`. In `issue()`, for `d[\"kind\"] == \"do\"`: `num = int(re.sub(r\"\\D\", \"\", item_id) or 0)`. `seed_off` is set when seeds are enabled (`seed_files > 0`), `_ab_on(..., \"seed_ab\")` holds and `num & 1`. Keep choosing and keeping `rec[\"seed\"]` for an off task, so `seed_scored` still scores it. `rec[\"codemap_off\"] = True` is set when `cfg.get(\"codemap\", True)`, `_ab_on(..., \"codemap_ab\")` holds and `(num >> 1) & 1`. The `task_open` event of a do task gets `arms={\"seed\": seed_enabled and not seed_off, \"map\": map_enabled and not codemap_off}`. Other kinds emit `task_open` as before. A seed failure still never stops issuing.\n3. `instructions.py`: `section(ws, wt=None, with_map=True)` skips `codemap.build` when `with_map` is False. Add `_map_enabled(ws, wt, tid=None)`. It is False when `ws.cfg[\"board\"].get(\"codemap\", True)` is false, or when the materialised `board/state.json` (`ws.read_json(ws.p(\"board\", \"state.json\"))`) has `tasks[tid or Path(wt).name][\"codemap_off\"]` set. Guard with `hasattr`/`isinstance`: tests pass stub `WS` objects without `cfg`/`p`/`read_json`, and any error means True. `write(wt, ws, tid=None)` calls `section(ws, wt=wt, with_map=_map_enabled(ws, wt, tid))`. This works without node.py changes because `node.py` (about line 706) materialises the hub's workspace, `board/state.json` included, into `wt/.hamstercule` and then calls `instructions.write(wt, ws)` with the worktree named after the task id.\n4. `templates/config.toml`: document the five keys, commented out, under `[board]`, in the file's existing style.\n\nHow one tells: add a new test class (for example `class ABSplit(unittest.TestCase)`) at the end of `tests/test_seed.py`, just before `if __name__ == \"__main__\":`. Another task adds tests inside `class Seed` at the same time; do not edit that class. Reuse `BoardSeed`'s pattern (`BoardTeam`, `ws.cfg[\"board\"].update(...)`). The tests check: (a) with `seed_ab` and `codemap_ab` on, four do tasks T001-T004 land in all four (seed, map) cells, `task_open` carries the matching `arms`, and `metrics.arms_of` reads them back as on/off. (b) `instructions.write` on a worktree whose `.hamstercule/board/state.json` marks its task `codemap_off` writes the trusted section without `## Code map`, and with the flag absent it writes the map. (c) `_ab_on` is True with a live loop (`st[\"loop\"] = {\"phase\": \"build\"}`) and both marker files present, False without the markers, and False when `explicit_key` says config.toml set the key to false. The existing `test_the_odd_half_has_a_seed_but_is_not_shown_it` and all other tests pass unchanged. `python3 tests/run.py -j 16` passes (run it with `ham compute run`).",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "hub",
+ "posted": 1796151347,
+ "scope": [
+  "hamstercule/ws.py",
+  "hamstercule/board.py",
+  "hamstercule/instructions.py",
+  "hamstercule/templates/config.toml",
+  "tests/test_seed.py"
+ ],
+ "difficulty": "medium",
+ "behaviours": [
+  "On Hamstercule's own live R&D loop, every new do task's task_open event carries arms {seed, map}, and the four combinations follow the task number's two low bits.",
+  "A task in the map-off arm gets an AGENTS.md with the trusted entries but no code map; external projects see no change unless they set seed_ab/codemap_ab.",
+  "ham metrics shows the do runs split into the four seed x map cells."
+ ],
+ "loop": {
+  "n": 2,
+  "track": "context-v2",
+  "stage": "build"
+ }
+}

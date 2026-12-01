@@ -1,0 +1,22 @@
+{
+ "id": "T114",
+ "title": "A task in progress blocks only the files it has changed under a folder in its scope, not the whole folder",
+ "body": "A task in progress blocks only the files it has actually changed under a folder in its scope, not the whole folder.\n\nWhy: on 2026-12-01 T092 declared the scope `tests` (the whole folder). The hub's overlap rule (`board.busy_scopes` and `board.overlaps`, used in hub.py near line 885) then held back every open task that named any file under tests/ (T093, T095, T101, T105, T107, T109 and, behind them, six more) for over an hour, while T092 had changed one test file, tests/test_compute_cluster.py. Three agents sat idle. Someone had to edit .hamstercule/board/T092.json on the hub by hand to free the board.\n\nMake these true:\n1. The node reports, in its beats for a task, the repository paths that task's worktree has changed so far against the commit it started from (tracked changes and new files; nothing under .hamstercule/ and no AGENTS.md/CLAUDE.md/GEMINI.md the node wrote itself), capped at a few hundred paths. The hub keeps the latest list per lease.\n2. In `busy_scopes`, a leased task's scope is: every file entry as declared, and every folder or glob entry replaced by the reported changed paths under it. Until the first report, a folder entry blocks as declared (safe). A task that is checking, waiting for review or integrating blocks the files its submitted commit changes, read from the commit, plus the file entries it declared.\n3. Two tasks that still end up changing the same file are caught where they are today, when the second one lands (`board.conflicts`); nothing about that changes.\n4. `ham task show` and `ham status` show a held task's blocking scope as it is now (declared, or narrowed to N changed files).\n\nTests: in a new file tests/test_scope_busy.py only: a held task with the folder scope `tests` and a reported change of one file under it does not block an open task naming another file under tests/; before any report it does; a submitted task blocks the files its commit changes. Keep it to those.\n\nDone when `python3 tests/run.py -j 16` passes, through `ham compute run`.\n",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "claude-laptop-3dcff640",
+ "posted": 1796157799,
+ "owner": "justanotherinternetguy@github",
+ "scope": [
+  "hamstercule/board.py",
+  "hamstercule/hub.py",
+  "hamstercule/node.py",
+  "tests/test_scope_busy.py"
+ ],
+ "difficulty": "medium",
+ "behaviours": [
+  "A held task with scope tests that changed one test file does not hold back a task naming another test file",
+  "Before its node reports any change, a folder scope still blocks as declared"
+ ]
+}

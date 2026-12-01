@@ -1,0 +1,15 @@
+{
+ "id": "T057",
+ "title": "ham join with a new HAM_KEY uses that key, not the old token in node.json",
+ "body": "When .ham-node/node.json already exists for the same hub, cmd_join (hamstercule/cli.py, the 'known' branch around line 1036) reuses the saved token and silently ignores a key given with HAM_KEY/--key. If that old token was revoked, join fails with 401 'missing or unknown bearer token' and nothing says the new key was ignored; only --new works around it. Done when: a key passed explicitly (HAM_KEY or --key, with --name) takes precedence over node.json, or join at least says it is reusing the saved token and suggests --new; a test covers rejoining with a fresh key over an existing node.json.",
+ "kind": "do",
+ "check": null,
+ "deps": [],
+ "posted_by": "Pommedeterre08314-dc730941",
+ "posted": 1796145774,
+ "owner": "wintersnowman140@gmail.com",
+ "scope": [
+  "hamstercule/cli.py"
+ ],
+ "difficulty": "easy"
+}

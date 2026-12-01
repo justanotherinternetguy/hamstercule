@@ -1,0 +1,9 @@
+## What changed
+
+- `hamstercule/service.py`: added `status(proj)` (with `_systemd_status`, `_launchd_status`, and `_process_status`) to read back the background agent's actual state from `systemctl --user is-active` (and `loginctl show-user <user> -p Linger` on Linux), `launchctl`, or `agent.pid` / `/proc` (or `ps`), returning `"not confirmed"` whenever a fact cannot be read rather than assuming it.
+- `hamstercule/cli.py`: updated `cmd_join` and `_offer_background` so that after a successful join (and after `--background` starts the service), `ham join` still prints the existing `joined <folder> as <name> ...` line and then prints a `JOINED` summary block (9–10 lines, no key/password/invite) holding: agent name/UUID/owner, project folder, agent program, background service status read back via `service.status(proj)` (plus the `sudo loginctl enable-linger <user>` line on Linux systemd without linger), a one-line board summary (open/in-progress tasks and the R&D loop stage if present) and one-line compute cluster summary read from the hub's `/v1/status` (falling back to `/v1/compute/status`), plus how to stop (`ham agent --stop` in the folder) and where to see the logs.
+- `tests/test_join_summary.py`: added `JoinSummary.test_join_prints_summary_block_from_hub_and_service_without_secrets`, joining against an in-process `BoardTeam` hub with an open board task, an active R&D loop, and a 2-executor cluster (1 online), verifying the `joined ...` line, the `JOINED` block (<= 15 lines) with live board/cluster/service facts, no secret leakage (neither password nor node token), and the Linux non-linger and unconfirmed-status renderings.
+
+## How it was checked
+
+- Ran `ham compute run -- "python3 tests/run.py -j 16"` (job `J51f185aebe9c` on `pve2-cpu`): all 546 tests passed (`OK` in 45s).

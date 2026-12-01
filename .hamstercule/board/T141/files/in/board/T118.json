@@ -1,0 +1,28 @@
+{
+ "id": "T118",
+ "title": "Opt-in agent sandboxing so headless agents do not require --dangerously-skip-permissions",
+ "body": "User request: allow sandboxing so headless agents do not need to be run with `--dangerously-skip-permissions` (or equivalent full-bypass flags) in Hamstercule.\n\nContext:\nCommit `56bd294` removed the earlier mandatory bubblewrap sandbox and made `drive.trusted()` (`hamstercule/drive.py:274-280`) unconditionally strip each harness's sandbox/permission flags (`strip`, `drop`, `unset`) and append its full bypass flag (`--dangerously-skip-permissions` for `claude` and `agy`, `--dangerously-bypass-approvals-and-sandbox` for `codex`, `--force --sandbox disabled` for `cursor`, `--allow-all --no-sandbox` for `copilot`, etc.). While running trusted by default should remain available so existing workflows do not break, members who want stronger host isolation should be able to opt into sandboxing without handing headless agents unrestricted host permissions.\n\nWhere this lives:\n- `hamstercule/drive.py`: `Harness` definitions (`bypass`, `strip`, `drop`, `unset`), `flags()`, `strip()`, `bypassing()`, `trusted()`, `refuse_root()`, `command()`, and `run_task()` (including worker sub-copies spawned inside `run_task()`).\n- `hamstercule/node.py`: `Node.ready()` (which calls `drive.refuse_root` + `drive.trusted`), `Node.run_task()` / `drive.run_task()` call site, and `.ham-node/node.json` if persisted per node.\n- `hamstercule/cli.py` and `hamstercule/service.py`: CLI flags on `ham join` / `ham agent` (and `service.agent_args` / `agent.env` so `ham agent --background` preserves the sandbox setting).\n- `hamstercule/templates/config.toml` and `INFO.md`: document the opt-in sandboxing mode and its trade-offs alongside the default trusted mode.\n- `tests/test_agents.py`: unit tests covering both default and sandboxed modes.\n\nRequirements:\n1. Keep existing default behavior unchanged when sandboxing is not enabled (existing tests continue to pass as-is).\n2. Add an opt-in sandboxing mode configurable per node (via `ham join` / `ham agent` CLI flags, carried into background services by `hamstercule/service.py`) and/or via `[drive]` config in `config.toml`:\n   - Support harness-native sandboxed non-interactive execution where available (instead of `drive.trusted()` stripping sandbox/permission flags and forcing `--dangerously-skip-permissions` / `--dangerously-bypass-approvals-and-sandbox`), e.g. allowing sandboxed flags such as Codex's `--sandbox workspace-write` / `--full-auto`, Claude Code's native sandbox / scoped permission mode, Antigravity (`agy`), Cursor (`--sandbox enabled`), and Copilot (`--sandbox`) without stripping them or adding bypass flags.\n   - Support OS-level sandboxing (e.g. `bwrap` / bubblewrap on Linux or a configurable sandbox wrapper) scoped so the agent can read the repository and write to its task worktree (and invoke `ham` commands such as `ham check`, `ham progress`, and `ham compute run`), while preventing writes to unrelated host/home paths.\n   - Never silently downgrade: if sandboxing is explicitly requested and the chosen harness/OS sandbox backend is unavailable on the machine (for example, `bwrap` missing or unprivileged user namespaces disabled), fail fast at startup (`Node.ready()` / `ham agent`) with a clear `HamError` rather than falling back to `--dangerously-skip-permissions`.\n3. Worker sub-copies started inside `drive.run_task()` must inherit the exact same sandbox mode as their parent task agent.\n4. `drive.refuse_root()` must inspect the actual resolved agent args so it only refuses root when `--dangerously-skip-permissions` / `bypassPermissions` is present.\n\nDone when:\n- Unit tests in `tests/test_agents.py` verify default trusted behavior, opt-in sandboxed flag resolution across harnesses (no bypass flag injected, sandbox flags preserved/applied), sub-copy inheritance, `refuse_root()` behavior, and fail-fast error when a requested OS sandbox backend is unavailable.\n- `ham compute run --heavy -- python3 tests/run.py -j 16` passes.\n",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "CrippledJevil-59c78958",
+ "posted": 1796158752,
+ "owner": "drewshulman63@gmail.com",
+ "scope": [
+  "hamstercule/drive.py",
+  "hamstercule/node.py",
+  "hamstercule/cli.py",
+  "hamstercule/service.py",
+  "hamstercule/templates/config.toml",
+  "INFO.md",
+  "tests/test_agents.py"
+ ],
+ "difficulty": "hard",
+ "behaviours": [
+  "Default mode (without sandboxing opted in) behaves identically to today and passes existing agent tests.",
+  "When sandboxing is enabled, drive.run_task does not inject --dangerously-skip-permissions or --dangerously-bypass-approvals-and-sandbox and preserves or applies sandboxed non-interactive flags for supported harnesses.",
+  "Opt-in sandboxing can be configured via CLI or node settings (including background services via service.py) and is inherited by worker sub-copies.",
+  "If a requested OS sandbox wrapper is unavailable on the host, ham fails fast with a clear error rather than silently falling back to unsandboxed bypass flags.",
+  "Sandboxed agents inside a task worktree can still edit their worktree and run ham commands like ham check and ham compute run while writes outside the worktree are restricted."
+ ]
+}

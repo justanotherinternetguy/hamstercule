@@ -1,0 +1,28 @@
+{
+ "id": "T060",
+ "title": "Every do task's prompt carries the seed the hub chose at issue, with a switch and an odd/even A/B split, and each landing logs how well the seed predicted the changed files",
+ "body": "`hamstercule/seed.py` exists. Its interface: `seed.choose(ws, st, title, body, n_files=5, n_syms=3) -> dict` (`{}` when off or on any error), which returns `{\"head\", \"files\": [{\"path\", \"why\", \"syms\"}], \"notes\": [...], \"ranked\", \"named\"}`, and `seed.text(seed, cap=1500) -> str` (\"\" for `{}`). Wire it into the hub the same way the matched lessons are wired (`library.pick` -> `rec[\"lessons\"]` -> `render.lessons_text` -> `library.tally`). Background: `.hamstercule/board/T053/report.md`, section \"Where it goes in the code\".\n\n1. Config. Read three keys from the existing `[board]` table with defaults: `ws.cfg[\"board\"].get(\"seed_files\", 5)`, `.get(\"seed_symbols\", 3)` and `.get(\"seed_ab\", False)`. `load_config` accepts extra keys in a known section. Do not edit ws.py, which belongs to other tracks. `seed_files = 0` turns the seed off.\n2. `board.issue` (hamstercule/board.py, next to `rec[\"lessons\"] = library.pick(...)`): for `d[\"kind\"] == \"do\"` only, set `rec[\"seed\"] = seed.choose(ws, st, d[\"title\"], d[\"body\"], files, symbols)`. When `seed_ab` is true and the item's number is odd (T057 -> 57), also set `rec[\"seed_off\"] = True`. Still compute the seed in that case, so that it can be scored, but do not show it.\n3. `render.closing(ws, rules_, lessons=None, mine=None, thread=\"\", seed=None)` (hamstercule/render.py): put `seed.text(seed)` after the Must block and before the lessons. In `board.prompt` (the `render.closing` call near `worker = part == \"do\" ...`), pass `rec.get(\"seed\") if worker and not rec.get(\"seed_off\") else None`. Do the same in the MCP prompt function that also calls `render.closing` (about 100 lines further down). Nodes rebuild the prompt from the task record (`node.prompt` -> `board.prompt`) and have no ham/main. So the prompt must only render `rec[\"seed\"]` and must never call `seed.choose`.\n4. Scoring. Where a do attempt is handed in (`item[\"briefed\"] = list(rec.get(\"lessons\") or [])`), also keep `item[\"seeded\"] = {\"files\": [paths of rec[\"seed\"][\"files\"]], \"off\": bool(rec.get(\"seed_off\"))}` when there was a seed. Where a task lands (the `res[\"state\"] == \"completed\"` branch that calls `nearby` and `learned(..., True)`), pop `item[\"seeded\"]`. Take the files that `res[\"landed\"]` changed against its first parent, outside `.hamstercule/` and `compute-out/`, and not added by it (`git diff --name-status`, status other than A). Then call `ws.event(\"seed_scored\", task=item_id, files=..., changed=changed[:20], recall5=<share of changed in files, or None if none changed>, hit=<any of them in files>, off=...)`. A failure here must not stop the landing.\n5. Leave `prompts/board_frame.md` and `board_do.md` as they are. The section explains itself, and T053 advises against a rule that tells agents to follow it.\n\nAdd tests to `tests/test_seed.py`, built like `BoardHandoffs` in `tests/test_handoffs.py` (with `BoardTeam` from tests/test_board.py). Post a task whose body names `calc.py`, cycle the hub and read the node's prompt file. It has `## Where to start` with `calc.py`, after `## Must / Must not` and before the lessons. With `seed_files = 0` there is no section. With `seed_ab = true` an odd-numbered task's prompt has no section but its record has a seed. After the fake agent's change lands, `events.jsonl` has a `seed_scored` event for the task with `hit` true. The existing prompt tests in tests/test_handoffs.py and tests/test_prompts.py must still pass.",
+ "kind": "do",
+ "check": "tests",
+ "deps": [
+  "T059"
+ ],
+ "posted_by": "hub",
+ "posted": 1796145893,
+ "scope": [
+  "hamstercule/board.py",
+  "hamstercule/render.py",
+  "tests/test_seed.py"
+ ],
+ "difficulty": "medium",
+ "behaviours": [
+  "A do task's prompt has a '## Where to start' section after the Must block, naming files with line pointers, unless [board] seed_files = 0, or seed_ab = true and the task number is odd.",
+  "When a do task lands, events.jsonl gets a seed_scored event with files, changed, recall5, hit and off.",
+  "Research and housekeeping tasks get no seed, and a seed error never stops a task from being issued."
+ ],
+ "loop": {
+  "n": 1,
+  "track": "task-seed",
+  "stage": "build"
+ }
+}

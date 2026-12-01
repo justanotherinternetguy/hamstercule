@@ -1,0 +1,88 @@
+{
+ "budget": 4500,
+ "units_file": ".hamstercule/board/T141/files/in/t099_units.jsonl",
+ "after": null,
+ "tasks": [
+  {
+   "id": "T057",
+   "reads": 4,
+   "base": {
+    "answered": 0,
+    "touched": 0
+   },
+   "cand": {
+    "answered": 0,
+    "touched": 0
+   }
+  },
+  {
+   "id": "T061",
+   "reads": 5,
+   "base": {
+    "answered": 0,
+    "touched": 1
+   },
+   "cand": {
+    "answered": 0,
+    "touched": 1
+   }
+  },
+  {
+   "id": "T060",
+   "reads": 8,
+   "base": {
+    "answered": 0,
+    "touched": 3
+   },
+   "cand": {
+    "answered": 0,
+    "touched": 3
+   }
+  },
+  {
+   "id": "T074",
+   "reads": 11,
+   "base": {
+    "answered": 2,
+    "touched": 6
+   },
+   "cand": {
+    "answered": 2,
+    "touched": 5
+   }
+  },
+  {
+   "id": "T077",
+   "reads": 5,
+   "base": {
+    "answered": 0,
+    "touched": 3
+   },
+   "cand": {
+    "answered": 0,
+    "touched": 3
+   }
+  },
+  {
+   "id": "T084",
+   "reads": 4,
+   "base": {
+    "answered": 0,
+    "touched": 1
+   },
+   "cand": {
+    "answered": 0,
+    "touched": 1
+   }
+  }
+ ],
+ "skipped": [],
+ "not_landed_or_no_gold": [],
+ "total": {
+  "base_answered": 2,
+  "base_touched": 14,
+  "cand_answered": 2,
+  "cand_touched": 13,
+  "reads": 37
+ }
+}

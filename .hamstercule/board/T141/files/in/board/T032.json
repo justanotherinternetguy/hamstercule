@@ -1,0 +1,10 @@
+{
+ "id": "T032",
+ "title": "Document the resolution of T029's hub self-update warning",
+ "body": "Complete the remaining report-only work for the human request T029 (fix the dashboard warning that the hub could not take aa56c22ef1 because its live checkout had edits). Read T029's complete thread and existing report, T028's completed report, and the relevant current code. Reuse those findings rather than repeating live recovery. Produce the normal research report in this task's assigned workspace outputs, explaining the dirty-checkout safeguard, T028's landed -f fix in both cached workspace removals, how later commits can be retried, and how healthy startup clears the recorded failure. Cite the earlier orchestrator's dated live observations (clean checkout, HEAD matching ham/main at 3c95073, phase ok with no failed key, active service) explicitly as that orchestrator's observations, not your own fresh measurements. State what you directly checked and any limits; no new privileged inspection is required. Explain that T029's report-only submission was rejected because it remained kind do, and that this research task is its replacement using the existing report completion path. Conclusion on the supplied evidence: the incident recovered and the safeguard behaved as designed; no additional application fix is justified. Change no repository code, checks, or live files, and do not reset or restart anything. Submit a substantive research report through the normal task workflow; do not add unrelated files outside the workspace to satisfy the old merge gate. If accessible evidence contradicts the reported recovery, describe the discrepancy and remaining corrective work honestly rather than claiming current health. This task is complete when the report preserves the incident resolution, supporting sources and verification limits.",
+ "kind": "research",
+ "check": null,
+ "deps": [],
+ "posted_by": "hub",
+ "posted": 1796139287
+}

@@ -1,0 +1,25 @@
+{
+ "id": "T139",
+ "title": "ham metrics names the PREREG and AMEND commits even where .git is missing",
+ "body": "Context: hamstercule/metrics.py `prereg_commit()` asks git for the commit that added `PREREG = {` and prints `A/B pre-registered: PREREG fa555fc75447 (landed in <sha>)`. Compute jobs unpack a copy without `.git`, so there the line reads `landed in unknown` (T124 job log). An earlier build in this track added `AMEND`, with `amend_commit()` and an `A/B amended: AMEND <digest> (landed in <sha>)` line, which fails the same way.\n\nWhat to build:\n- `PREREG_COMMIT = '1f07d9d'`. That is the commit that added PREREG (`git log --format=%h -S'PREREG = {' -- hamstercule/metrics.py` gives 1f07d9d, T109).\n- `AMEND_COMMIT = '<sha>'`: the short sha that `git log --format=%h -S'AMEND = {' -- hamstercule/metrics.py | tail -1` gives in your worktree, which is based on ham/main. That is the landing of this track's first build. Find it by reading git; do not guess it. A commit cannot contain its own hash, which is why this stamp is a separate, later build.\n- Generalize the lookup into one helper, `landed_in(marker: str, fallback: str) -> str`. It returns git's answer when git gives one, else the fallback. Keep `prereg_commit()` and `amend_commit()`, both cached, as thin wrappers, so that existing callers and tests keep working.\nDo not change `PREREG`, `AMEND` or their digests.\n\nTests in tests/test_metrics.py:\n(a) `PREREG_COMMIT` and `AMEND_COMMIT` each match `^[0-9a-f]{7,12}$`.\n(b) When the test runs in a git checkout where `git log -S'PREREG = {'` finds the commit, `prereg_commit()` starts with the same 7 characters as `PREREG_COMMIT`, and the same holds for `amend_commit()` and `AMEND_COMMIT`. Skip with `self.skipTest` when no `.git` is found.\n(c) With git made to fail (mock `gitio.git_rc` to raise OSError, or to return rc 128, and call `cache_clear()` on both cached functions before and after), `prereg_commit()` returns `PREREG_COMMIT`, `amend_commit()` returns `AMEND_COMMIT`, and `metrics.agent_lines` on an A/B dict prints `landed in 1f07d9d`.\nRun the suite through `ham compute run -- python3 tests/run.py -j 16`.",
+ "kind": "do",
+ "check": "tests",
+ "deps": [
+  "T138"
+ ],
+ "posted_by": "hub",
+ "posted": 1796166788,
+ "scope": [
+  "hamstercule/metrics.py",
+  "tests/test_metrics.py"
+ ],
+ "difficulty": "easy",
+ "behaviours": [
+  "In a copy without .git, ham metrics prints 'A/B pre-registered: PREREG fa555fc75447 (landed in 1f07d9d)' and the AMEND line names its landing commit, never 'unknown'."
+ ],
+ "loop": {
+  "n": 4,
+  "track": "ab-final",
+  "stage": "build"
+ }
+}

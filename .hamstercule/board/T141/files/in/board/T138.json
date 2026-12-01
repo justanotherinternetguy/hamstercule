@@ -1,0 +1,25 @@
+{
+ "id": "T138",
+ "title": "ham metrics prints n/a, never n/as, where a time is missing",
+ "body": "Context: hamstercule/metrics.py formats times with `sec = lambda ms: 'n/a' if ms is None else f'{ms / 1000:.0f}'` and then appends `s` at the call site. So a program with no first edits prints `n/as`. T124 found `n/as` on 4 lines of a real `ham metrics` output (.hamstercule/board/T124/files/out/metrics.txt, lines 24, 26, 28, 134).\n\nWhat to build:\n- In `agent_lines.line()`, the per-program line (`first edit median {sec(...)}s p90 {sec(...)}s ... elapsed median ...s p90 ...s`), use the existing `sec_s` helper, which gives `n/a` with no unit and `12s` otherwise. Move `sec_s` above `line` if it has to be.\n- In `baseline_lines`, the before/after line (`first edit median {sign(d['first_edit_ms'], sec)}s ({sec(af[...])}s vs {sec(be[...])}s)`), use a local `sec_s` and a signed variant that gives `n/a` with no unit, and `+12s` or `-3s` otherwise.\n- Grep the rest of metrics.py for `)}s` and fix any other place that appends a unit after a value that can be `n/a`.\nThe latest-runs table (`task | program | first edit s | ...`) already names its unit in the header and needs no change. Do not change `PREREG`, `AMEND` or their digests.\n\nTests in tests/test_metrics.py:\n(a) For a program whose runs have `first_edit_ms=None` (with `Arms.run_(..., fe=None)`), `metrics.agent_lines(a)` contains `first edit median n/a p90 n/a` and no `n/as`.\n(b) The before/after line in `baseline_lines`, with a baseline or live side that has no first edits (reuse the `Baseline` class helpers such as `replayed(..., fe=None)`), contains no `n/as`.\n(c) A normal case still prints a time with `s`, for example `first edit median 60s`.\nExisting assertions still pass unchanged. Run the suite through `ham compute run -- python3 tests/run.py -j 16`.",
+ "kind": "do",
+ "check": "tests",
+ "deps": [
+  "T137"
+ ],
+ "posted_by": "hub",
+ "posted": 1796166788,
+ "scope": [
+  "hamstercule/metrics.py",
+  "tests/test_metrics.py"
+ ],
+ "difficulty": "easy",
+ "behaviours": [
+  "ham metrics prints 'first edit median n/a' for a program with no first edits, and 'n/as' appears nowhere in its output."
+ ],
+ "loop": {
+  "n": 4,
+  "track": "ab-final",
+  "stage": "build"
+ }
+}

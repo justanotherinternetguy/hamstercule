@@ -1,0 +1,25 @@
+{
+ "id": "T092",
+ "title": "One executor serves the compute jobs of every run hosted at its hub address",
+ "body": "Today an executor (`ham executor serve`, hamstercule/executor.py) talks to exactly one hub: the guests read one HAM_HUB and HAM_KEY from /etc/hamstercule/executor.env. With several runs on one machine (`ham hub new`, hamstercule/hubs.py: each run its own hub on its own port and its own path `/<run>` under `tailscale serve` on :9443), only the run whose hub HAM_HUB names gets the compute cluster. INFO.md (\"A compute cluster\") says the opposite: \"with the inventory in ~/.config/hamstercule/ every run served at that address has the cluster with nothing more to do\". That is false as soon as a second run exists.\n\nWanted: one executor process serves the jobs of every run hosted at its hub address (the runs `ham hub runs` lists on that machine), with its one key. The key belongs to the cluster inventory, not to a run, so every run on the machine already accepts it.\n\nRequirements:\n- The machine-level rules hold across runs, not per run: an executor's `slots`, a host's `ram_gb`, `mutual_exclude_heavy` (never a GPU job and a heavy CPU job on one physical host at once), GPU VRAM and temperature limits. Two hubs each placing jobs as if they owned the machine must not break them. Keep one authority for placement per machine, and say in INFO.md which design you chose.\n- Priority across runs stays the documented order (checks and evaluations, verification, training, the rest; oldest first within one).\n- A run that appears or disappears while the executor runs is picked up or dropped without a restart.\n- A run whose hub is down does not stall the others (today a down hub is logged once as \"hub out of reach\" and retried every 5 s; keep that per run).\n- An existing single-run deployment keeps working unchanged: an executor.env naming one hub at the address root behaves as today.\n- Update INFO.md (\"A compute cluster\") and deploy/README.md (\"Several runs\") to say what is true afterwards.\n\nDone when the test suite covers: two hubs on one machine with one executor, jobs from both run; a heavy CPU job of run A and a GPU job of run B are never on the same mutual_exclude_heavy host at once; a down hub does not block the other run's jobs.\n",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "human",
+ "posted": 1796153476,
+ "scope": [
+  "hamstercule/executor.py",
+  "hamstercule/compute.py",
+  "hamstercule/hubs.py",
+  "INFO.md",
+  "deploy/README.md",
+  "tests/test_compute_cluster.py"
+ ],
+ "difficulty": "hard",
+ "behaviours": [
+  "Two runs on one machine, one executor: jobs posted to either run are executed",
+  "A heavy CPU job of run A and a GPU job of run B never run at once on one mutual_exclude_heavy host",
+  "With one hub down, the other run still gets its jobs run",
+  "An executor.env naming a single root hub behaves exactly as today"
+ ]
+}

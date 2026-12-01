@@ -1,0 +1,55 @@
+{
+ "n": 70,
+ "fused": {
+  "R@5": 0.776,
+  "hit@5": 0.986,
+  "P@5": 0.449,
+  "MRR": 0.852
+ },
+ "named": {
+  "R@5": 0.621,
+  "hit@5": 0.814,
+  "P@5": 0.346,
+  "MRR": 0.721
+ },
+ "max_text_bytes": 1485,
+ "pack": {
+  "budget": 4500,
+  "all": {
+   "n": 70,
+   "hunks": 1183,
+   "hunks_covered": 174,
+   "pooled_hunk_coverage": 0.147,
+   "mean_pack_bytes": 4472.4,
+   "max_pack_bytes": 4500,
+   "func_hit_at_1": 34,
+   "func_hit_at_1_rate": 0.486,
+   "func_hit_at_3": 49,
+   "func_hit_at_3_rate": 0.7
+  },
+  "held_out": {
+   "n": 31,
+   "hunks": 597,
+   "hunks_covered": 123,
+   "pooled_hunk_coverage": 0.206,
+   "mean_pack_bytes": 4471.4,
+   "max_pack_bytes": 4500,
+   "func_hit_at_1": 17,
+   "func_hit_at_1_rate": 0.548,
+   "func_hit_at_3": 25,
+   "func_hit_at_3_rate": 0.806
+  },
+  "post_t089": {
+   "n": 18,
+   "hunks": 342,
+   "hunks_covered": 58,
+   "pooled_hunk_coverage": 0.17,
+   "mean_pack_bytes": 4475.0,
+   "max_pack_bytes": 4500,
+   "func_hit_at_1": 9,
+   "func_hit_at_1_rate": 0.5,
+   "func_hit_at_3": 13,
+   "func_hit_at_3_rate": 0.722
+  }
+ }
+}
