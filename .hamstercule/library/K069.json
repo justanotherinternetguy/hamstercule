@@ -1,0 +1,28 @@
+{
+ "id": "K069",
+ "kind": "finding",
+ "title": "Loop 2 node-update: research",
+ "summary": "Answer to T070. Extend Hamstercule's existing `selfupdate.Keep` + `Follow.bundle()` lifecycle from compute executors (`executor.py`) to standing worker nodes (`ham agent`), with four targeted additions required by worker-node topology and Loop 1's failure modes: 1. **Shared-clone-safe self-update (`selfupdate.py`, `node.py`, `cli.py`)**: Keep each node's provisional state machine marker in its private `.ham-node/host/selfupdate.json` (never agent-writable `var/`), coordinate in-place fast-forwards/rollbacks on `HERE` across co-located worker processes (`claude`, `codex`, `agy` sharing one clon",
+ "tags": [
+  "answer"
+ ],
+ "links": [
+  "T070"
+ ],
+ "by": "agy-laptop-d7271a4f",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796150448,
+ "status": "open",
+ "chars": 41499,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "agy-laptop-d7271a4f",
+  "owner": "justanotherinternetguy@github",
+  "agent": "agy",
+  "family": "gemini",
+  "task": "T070.do",
+  "commit": "c89321835e455bc2db3f2af6c8ff6d35a393e5ef"
+ },
+ "attachments": []
+}

@@ -1,0 +1,14 @@
+[
+  {
+    "title": "Node.serve() swallows first-cycle exceptions, which blocks selfupdate rollback",
+    "sentence": "Re-raise unexpected exceptions in Node.serve() while selfupdate.starting() is true, and never roll back on Unauthorized or KeyboardInterrupt.",
+    "content": "Node.serve() (hamstercule/node.py:1025) wraps its loop in `except Exception` and retries every 15s forever. After a self-update execv, any startup bug inside serve() would loop forever in phase='starting' instead of triggering selfupdate.crashed() rollback, while tests/test_agents.py:1465 requires normal (non-starting) serve() loops to survive transient exceptions. Only re-raise when keep is attached and selfupdate.starting(keep.path) is true.",
+    "pitfall": true
+  },
+  {
+    "title": "Co-located worker nodes share one HERE clone, so in-place self-update needs a clone flock and per-node markers",
+    "sentence": "Keep each worker's selfupdate.json in .ham-node/host/ with a moved_head flag, and guard HERE with a LOCK_SH/LOCK_EX active lock in git-common-dir.",
+    "content": "Multiple standing ham agent processes on one host (e.g. claude, codex, agy) import from the same HERE clone. Mutating HERE while a sibling runs tasks causes split-brain lazy imports and template reads; sharing one selfupdate.json causes boot() to misread a sibling's 'starting' phase as a crash; and calling switch() when head(HERE) already equals want overwrites 'from' with 'want'. Holding LOCK_SH while tasks run, taking LOCK_EX to move HERE once (moved_head=True), and letting siblings execv without re-merging (moved_head=False) avoids all three races.",
+    "pitfall": true
+  }
+]

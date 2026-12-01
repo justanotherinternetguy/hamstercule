@@ -1,0 +1,31 @@
+{
+ "id": "K071",
+ "kind": "lesson",
+ "title": "Co-located worker nodes share one HERE clone, so in-place self-update needs a clone flock and per-node markers",
+ "summary": "Keep each worker's selfupdate.json in .ham-node/host/ with a moved_head flag, and guard HERE with a LOCK_SH/LOCK_EX active lock in git-common-dir.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T070.do"
+ ],
+ "by": "agy-laptop-d7271a4f",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796150448,
+ "status": "open",
+ "chars": 557,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "agy-laptop-d7271a4f",
+  "owner": "justanotherinternetguy@github",
+  "agent": "agy",
+  "family": "gemini",
+  "task": "T070.do",
+  "commit": "c89321835e455bc2db3f2af6c8ff6d35a393e5ef"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

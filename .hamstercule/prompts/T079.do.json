@@ -1,0 +1,19 @@
+{
+ "id": "T079.do",
+ "role": "architect",
+ "attempt": 1,
+ "outputs": {
+  "blueprint": ".hamstercule/board/T079/blueprint.json"
+ },
+ "ctx": {
+  "item": "T079",
+  "part": "do",
+  "kind": "blueprint",
+  "title": "Loop 2 node-update: blueprint",
+  "loop": {
+   "n": 2,
+   "track": "node-update",
+   "stage": "blueprint"
+  }
+ }
+}

@@ -1,0 +1,31 @@
+{
+ "id": "K070",
+ "kind": "lesson",
+ "title": "Node.serve() swallows first-cycle exceptions, which blocks selfupdate rollback",
+ "summary": "Re-raise unexpected exceptions in Node.serve() while selfupdate.starting() is true, and never roll back on Unauthorized or KeyboardInterrupt.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T070.do"
+ ],
+ "by": "agy-laptop-d7271a4f",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796150448,
+ "status": "open",
+ "chars": 447,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "agy-laptop-d7271a4f",
+  "owner": "justanotherinternetguy@github",
+  "agent": "agy",
+  "family": "gemini",
+  "task": "T070.do",
+  "commit": "c89321835e455bc2db3f2af6c8ff6d35a393e5ef"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}
