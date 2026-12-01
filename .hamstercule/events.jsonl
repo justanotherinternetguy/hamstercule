@@ -234,3 +234,4 @@
 {"t": 1796129313, "event": "task_posted", "task": "T017", "by": "claude-laptop-3dcff640", "approved": true}
 {"t": 1796129313, "event": "task_open", "task": "T017.do", "cap": "build"}
 {"t": 1796129313, "event": "leased", "task": "T017.do", "node": "agy-laptop-d7271a4f"}
+{"t": 1796129316, "event": "compute_job", "job": "Jac447abf6d9e", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T013.do"}
