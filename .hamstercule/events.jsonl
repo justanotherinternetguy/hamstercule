@@ -1709,3 +1709,4 @@
 {"t": 1796151938, "event": "task_posted", "task": "T090", "by": "hub", "approved": true}
 {"t": 1796151938, "event": "task_open", "task": "T090.do", "cap": "research"}
 {"t": 1796151938, "event": "leased", "task": "T090.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796151956, "event": "node_stale", "node": "claude-laptop-3dcff640", "commit": null, "offer": "f42b17f8b52cd7e7ca42d715920b36fd76922f8a", "why": "no code commit reported (pre-update node)"}
