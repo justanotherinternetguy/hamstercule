@@ -1442,3 +1442,4 @@
 {"t": 1796149662, "event": "leased", "task": "T072.do", "node": "agy-laptop-d7271a4f"}
 {"t": 1796149662, "event": "leased", "task": "T078.do", "node": "claude-laptop-3dcff640"}
 {"t": 1796149667, "event": "compute_job", "job": "J2015c5a4c5d5", "by": "Pommedeterre08314-dc730941", "gpu": false, "heavy": false, "task": "T075.do"}
+{"t": 1796149677, "event": "compute_done", "job": "J2015c5a4c5d5", "executor": "pve2-cpu", "exit": 0}
