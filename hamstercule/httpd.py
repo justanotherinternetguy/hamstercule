@@ -175,7 +175,8 @@ def make_handler(hub):
             super().end_headers()
 
         def reply(self, code, body, ctype="application/json"):
-            data = body.encode() if isinstance(body, str) else json.dumps(body).encode()
+            data = body if isinstance(body, bytes) else body.encode() if isinstance(body, str) else \
+                json.dumps(body).encode()
             self.send_response(code)
             if code >= 400:                 # a refused request may have left body unread: never parse it as the
                 self.close_connection = True    # next request on this connection
@@ -452,6 +453,17 @@ def make_handler(hub):
                         return self.reply(200, {"published": hub.published_gen})
                 if api == "/v1/status":
                     return self.reply(200, status_json(hub))
+                if api == "/v1/compute/status":
+                    return self.reply(200, hub.compute.status())
+                m = re.fullmatch(r"/v1/compute/jobs/(J[0-9a-f]{12})(/log)?", api)
+                if m:
+                    job = hub.compute.get(m.group(1))
+                    if job is None:
+                        return self.reply(404, {"error": "no such job"})
+                    if m.group(2):
+                        return self.reply(200, hub.compute.log(job["id"], number(parse_qs(url.query), "since", 0)),
+                                          "application/octet-stream")
+                    return self.reply(200, job)
                 if api == "/v1/events":          # the stream: returns the moment something concerns the caller
                     q = parse_qs(url.query)
                     since, wait = number(q, "since", -1), number(q, "wait", 25.0, float, 0, 55)
@@ -610,6 +622,11 @@ def make_handler(hub):
                         self.send_header("Content-Length", "0")
                         return self.end_headers()
                     return self.reply(status, body)
+                if api.startswith("/v1/compute/"):
+                    try:
+                        return self.reply(*hub.on_compute(node, api, raw))
+                    except HamError as e:
+                        return self.reply(400, {"error": str(e)})
                 if api != "/v1/envelope":
                     return self.reply(404, {"error": "not found"})
                 env = json.loads(raw)

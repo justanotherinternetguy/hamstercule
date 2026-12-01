@@ -497,8 +497,13 @@ class Node:
                 hashes[rel] = fingerprint(f)["sha"]
         h = getattr(self, "harness", None) or drive.harness(self.cfg.get("harness"), self.cfg.get("agent_cmd"))
         agent = os.environ.get("HAM_AGENT") or h.name           # what works here, and whose model it runs on:
+        from . import compute
+        mine = compute.here()                   # what this machine has: GPU tasks go first to a node with one
         reply = self.send("register", {"hashes": hashes, "agent": agent,        # a check by another family of
-                                       "family": os.environ.get("HAM_FAMILY") or h.family})     # model sees more
+                                       "family": os.environ.get("HAM_FAMILY") or h.family,     # model sees more
+                                       "hardware": {"cpus": mine["cpus"],
+                                                    "gpus": [{k: g.get(k) for k in ("name", "vram_gb", "arch")}
+                                                             for g in mine["gpus"]]}})
         if reply and reply.get("acked"):
             with self.edit() as cfg:        # a fresh clone of a known node: carry on after its last number
                 cfg["seq"] = max(cfg["seq"], reply["acked"])
@@ -1085,7 +1090,8 @@ class Node:
             if said is None:
                 said = " ".join(self.progress_file(t).decode(errors="replace").split())[:300]
             files, digest = self.scan(t, lease)
-            body = {"task": t, "lease": lease["lease"], "note": said, "files": files}
+            body = {"task": t, "lease": lease["lease"], "note": said, "files": files,
+                    **({"load": os.getloadavg()[0]} if hasattr(os, "getloadavg") else {})}
             if digest:
                 body["progress"] = digest
             act = (getattr(self, "activity", None) or {}).get(t)
@@ -1221,6 +1227,81 @@ class Node:
             elif idle is not None and time.time() - quiet_since >= idle:
                 break
         return n
+
+    def put_blob(self, data: bytes) -> str:
+        req = urllib.request.Request(self.cfg["hub"].rstrip("/") + "/v1/blob", method="POST", data=data,
+                                     headers={"Authorization": f"Bearer {self.cfg.get('token', '')}",
+                                              "Content-Type": "application/octet-stream"})
+        try:
+            with urllib.request.urlopen(req, timeout=600) as r:
+                return json.loads(r.read())["sha256"]
+        except urllib.error.HTTPError as e:
+            with e:
+                raise HamError(f"the hub did not take the upload: {e.read().decode(errors='replace')[:300]}")
+        except (urllib.error.URLError, OSError) as e:
+            raise HamError(f"cannot reach the hub at {self.cfg['hub']}: {getattr(e, 'reason', e)}")
+
+    def get_blob(self, sha) -> bytes:
+        req = urllib.request.Request(self.cfg["hub"].rstrip("/") + f"/v1/blob/{quote(str(sha), safe='')}",
+                                     headers={"Authorization": f"Bearer {self.cfg.get('token', '')}"})
+        try:
+            with urllib.request.urlopen(req, timeout=600) as r:
+                return r.read()
+        except (urllib.error.URLError, OSError) as e:
+            raise HamError(f"could not fetch {sha[:12]} from the hub: {getattr(e, 'reason', e)}")
+
+    def compute_run(self, tid, cmd, opts, out=print, poll=2.0) -> int:
+        """Run one command on the hub's cluster for a task this node holds (`ham compute run`): the task's
+        worktree (its tracked and untracked files, not those git ignores, nor the workspace) goes up as a tar, the
+        job's output streams back here as it runs, and the files it named come back into `opts["out"]`. Returns
+        the job's exit code (124 when it ran out of time, 1 when it never ran)."""
+        from . import compute
+        lease = self.cfg["leases"].get(tid)
+        if not lease:
+            raise HamError(f"this node holds no lease on {tid}: a job runs for a task it holds")
+        wt = self.dir / "wt" / tid
+        files = [f for f in git(wt, "ls-files", "-co", "--exclude-standard", "-z").split("\0")
+                 if f and not f.startswith(WS + "/")] + list(opts.get("include") or [])
+        tar = compute.tar_files(wt, files)
+        cap = 20 << 20
+        if len(tar) > cap:
+            raise HamError(f"the task's files come to {len(tar) >> 20} MB packed, more than a job takes: keep large "
+                           "data out of the worktree (git-ignored, or linked: round.link) and let the job read it on "
+                           "the executor")
+        body = {"task": tid, "lease": lease["lease"], "tar": self.put_blob(tar), "cmd": cmd,
+                **{k: opts[k] for k in ("gpu", "vram_gb", "heavy", "arch", "timeout", "outputs", "network", "ram_gb")
+                   if opts.get(k) not in (None, False, [])}}
+        jid = self.http("POST", "/v1/compute/jobs", body)["job"]
+        out(f"{jid}: queued")
+        seen, state = 0, None
+        while True:
+            job = self.http("GET", f"/v1/compute/jobs/{jid}")
+            if job["state"] != state:
+                state = job["state"]
+                if state in ("placed", "running"):
+                    out(f"{jid}: {state} on {job.get('executor')}")
+            req = urllib.request.Request(self.cfg["hub"].rstrip("/") + f"/v1/compute/jobs/{jid}/log?since={seen}",
+                                         headers={"Authorization": f"Bearer {self.cfg.get('token', '')}"})
+            with contextlib.suppress(urllib.error.URLError, OSError):
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    data = r.read()
+                if data:
+                    seen += len(data)
+                    out(data.decode(errors="replace").rstrip("\n"))
+            if state not in compute.LIVE:
+                break
+            time.sleep(poll)
+        dest = Path(opts.get("out") or wt / "compute-out" / jid)
+        for rel, sha in (job.get("outputs") or {}).items():
+            target = (dest / rel).resolve()
+            if not target.is_relative_to(dest.resolve()):
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(self.get_blob(sha))
+            out(f"{jid}: {rel} -> {target}")
+        if job.get("error"):
+            out(f"{jid}: {job['state']}: {job['error']}")
+        return 124 if job.get("timed_out") else job.get("exit") if isinstance(job.get("exit"), int) else 1
 
     def share(self, kind, title, text="", summary="", tags=(), links=(), files=(), supersedes=(), task=None) -> dict:
         """Add an idea, a paper, an open problem or a finding to the run's library. Files go along as attachments.

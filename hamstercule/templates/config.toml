@@ -13,6 +13,9 @@ cmd = "{{eval_cmd}}"
 score_regex = ""             # optional: regex with one group; the last match in stdout is the score
 score_json = ""              # optional: stdout's last JSON line is an object and this key holds the score
 timeout = 900                # seconds
+# compute = "gpu"              # score candidates on the hub's compute cluster (cluster.toml): "gpu" or "cpu-heavy";
+# vram_gb = 6                  # the project's tracked files and the candidate go to an executor. Held-out and final
+#                              # evaluators, which read local/, always run on the hub
 min_delta = 0.0              # a new champion must beat the old one by more than this (set it to the noise floor)
 confirm = 1                  # evaluations of a candidate that would replace the champion; above 1 its score is
                              # their mean. Raise it when the score is noisy: one lucky run then promotes nothing.
@@ -177,6 +180,7 @@ verifier_minutes = 20
 #                              # unset, the [models] effort applies. A hard task also gets twice the time and a review
 # [board.checks]
 # tests = "python3 -m pytest -q"
+# train = { cmd = "python3 train.py --smoke", compute = "gpu", vram_gb = 6, timeout = 600 }   # on the cluster
 
 [scout]
 # A scout task, posted by the hub every `every_hours` and after every `after_tasks` completed tasks (0 turns either

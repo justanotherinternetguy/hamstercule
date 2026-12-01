@@ -104,6 +104,63 @@ def cmd_init(args):
           f"      5. ham up   (this machine works it), or ham hub init / password / serve (with other people)")
 
 
+def cmd_compute(args):
+    """The hub's compute cluster, from a joined clone: run a command there for a task this node holds, see what the
+    cluster is doing, or cancel a job of yours."""
+    from . import node as nodemod
+    n = nodemod.Node(nodemod.find_node(args.C))
+    if args.action == "status":
+        st = n.http("GET", "/v1/compute/status")
+        if not st["executors"]:
+            print("this hub has no compute executors (no cluster.toml on the hub machine)")
+        for name, e in st["executors"].items():
+            seen = e.get("seen") or {}
+            gpus = "; ".join(f"{g.get('name')} {g.get('free_vram_gb', '?')}/{g.get('vram_gb')} GB free, "
+                             f"{g.get('temp_c', '?')}C" for g in seen.get("gpus") or []) or \
+                "; ".join(f"{g['name']} {g['vram_gb']:g} GB" for g in e["gpus"]) or "no GPU"
+            print(f"{name} ({e['host']}): {'online' if e['online'] else 'not heard from'}, load {seen.get('load', '?')}, "
+                  f"{seen.get('free_ram_gb', '?')} GB RAM free, {gpus}; jobs: {', '.join(e['jobs']) or 'none'}")
+        print(f"queued: {', '.join(st['queued']) or 'none'}")
+        return 0
+    if args.action == "cancel":
+        if not args.words:
+            raise HamError("usage: ham compute cancel JOB")
+        print("canceled" if n.http("POST", f"/v1/compute/jobs/{args.words[0]}/cancel", {}).get("ok") else
+              "not canceled: it had ended already")
+        return 0
+    if not args.words:
+        raise HamError("usage: ham compute run [--gpu] [--vram N] [--heavy] [--timeout S] [--output PATH] [--out DIR] "
+                       "-- COMMAND ...")
+    tid = args.task
+    if not tid:                                  # run from inside a task's worktree: that task
+        try:
+            tid = Path.cwd().resolve().relative_to((n.dir / "wt").resolve()).parts[0]
+        except (ValueError, IndexError):
+            raise HamError("--task TASK: the task this job is for (or run it inside the task's worktree)")
+    opts = {"gpu": args.gpu, "vram_gb": args.vram, "heavy": args.heavy, "arch": args.arch, "timeout": args.timeout,
+            "ram_gb": args.ram, "outputs": args.output or [], "network": args.network, "out": args.out,
+            "include": args.include or []}
+    return n.compute_run(tid, " ".join(args.words) if len(args.words) > 1 else args.words[0], opts,
+                         out=lambda line: print(line, flush=True))
+
+
+def cmd_executor(args):
+    """`ham executor serve`: run the compute jobs a hub places on this machine, until stopped."""
+    from . import executor
+    key = _secret(args.key, "HAM_KEY", "the key `ham hub key` printed")
+    if not key or not args.hub:
+        raise HamError("usage: HAM_KEY=<key> ham executor serve --hub <address> (the key from `ham hub key`, whose "
+                       "agent id the hub's cluster.toml names)")
+    _term_is_interrupt()
+    ex = executor.Executor(args.hub, key, args.workdir, data=args.data, out=lambda line: print(line, flush=True))
+    print(f"serving {args.hub}'s compute jobs here", flush=True)
+    try:
+        ex.serve()
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
 def cmd_launch(args):
     """Start a run from a goal, plan.md first: an empty folder becomes a repository with a first commit; a
     project with no plan.md gets an architect task that writes one before any code; one with plan.md starts on its
@@ -191,8 +248,10 @@ def cmd_doctor(args):
         say("FAIL", "protected files differ from the frozen baseline: " + "; ".join(ws.tampered()[:6]))
     else:
         say("OK", f"{len(ws.protected_files())} protected file(s) match the frozen baseline")
-    for name, cmd in cfg["board"]["checks"].items():
-        say("OK", f"board check `{name}`: {cmd}")
+    for name in cfg["board"]["checks"]:
+        spec = board.check_spec(ws, name)
+        say("OK", f"board check `{name}`: {spec['cmd']}" + (f" (on the cluster: {spec['compute']})" if spec["compute"]
+                                                             else ""))
     from . import drive
     probe = drive.probe_sandbox()
     if probe.level == "full":
@@ -1918,6 +1977,27 @@ def main(argv=None) -> int:
                    "use it when it is installed)")
     harness_flags(p)
     sandbox_flags(p)
+    p = add("compute", cmd_compute, "the hub's compute cluster: run -- COMMAND (for a task you hold) | status | "
+                                    "cancel JOB")
+    p.add_argument("action", choices=("run", "status", "cancel"))
+    p.add_argument("words", nargs="*", help="run: the command, after --; cancel: the job")
+    p.add_argument("--task", help="run: the task it is for (default: the worktree it is run in)")
+    p.add_argument("--gpu", action="store_true", help="run: on a GPU")
+    p.add_argument("--vram", type=float, help="run: GB of GPU memory it needs")
+    p.add_argument("--heavy", action="store_true", help="run: a long or large job (the large GPU, the fast CPU)")
+    p.add_argument("--arch", help="run: the CUDA architecture it needs, e.g. sm_120")
+    p.add_argument("--ram", type=float, help="run: GB of RAM it needs (default 4)")
+    p.add_argument("--timeout", type=int, help="run: seconds before it is stopped (default 3600)")
+    p.add_argument("--output", action="append", metavar="PATH", help="run: a file it writes, to bring back")
+    p.add_argument("--out", help="run: where the files it writes come back (default compute-out/<job> here)")
+    p.add_argument("--network", action="store_true", help="run: let it reach the network")
+    p.add_argument("--include", action="append", metavar="PATH", help="run: a file to send though git ignores it")
+    p = add("executor", cmd_executor, "serve a hub's compute jobs on this machine: ham executor serve --hub URL")
+    p.add_argument("action", choices=("serve",))
+    p.add_argument("--hub", help="the hub's address")
+    p.add_argument("--key", help="this machine's key (better: HAM_KEY, or - to type it)")
+    p.add_argument("--workdir", help="where jobs run (default ~/.cache/hamstercule/executor)")
+    p.add_argument("--data", help="where the run's linked data is on this machine (default: as cluster.toml says)")
     p = add("init", cmd_init, "create .hamstercule/ in a repository")
     p.add_argument("--name")
     p.add_argument("--mode", choices=("max", "min", "satisfy", "none"), default="max",

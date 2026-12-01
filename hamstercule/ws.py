@@ -27,7 +27,7 @@ MAX_CACHED = 512            # files kept in each cache; the oldest is dropped pa
 
 DEFAULTS = {
     "problem": {"name": "", "mode": "max"},
-    "eval": {"cmd": "", "score_regex": "", "score_json": "", "timeout": 900, "min_delta": 0.0,
+    "eval": {"cmd": "", "score_regex": "", "score_json": "", "timeout": 900, "min_delta": 0.0, "compute": "", "vram_gb": 0,
              "protected": [], "copy_champion": True, "confirm": 1, "final_cmd": "", "heldout_cmd": "",
              "heldout_margin": 0.0, "surprise": 3.0},
     "round": {"provers": 3, "solo_verifiers": 1,

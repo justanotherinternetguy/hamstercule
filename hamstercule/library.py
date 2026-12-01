@@ -391,7 +391,10 @@ def charge(ws, sha, owner, n, quota, now):
 
 
 def referenced(ws) -> set:
-    return {a.get("sha256") for e in entries(ws) for a in e.get("attachments") or [] if isinstance(a, dict)}
+    """Blobs something still uses: library entries' attachments, and compute jobs' files and outputs."""
+    from .compute import Broker
+    return ({a.get("sha256") for e in entries(ws) for a in e.get("attachments") or [] if isinstance(a, dict)}
+            | Broker(ws).referenced())
 
 
 def collect(ws, now, grace=BLOB_GRACE) -> int:

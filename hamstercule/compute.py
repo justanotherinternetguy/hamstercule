@@ -1,0 +1,402 @@
+"""The compute broker: jobs that need hardware the machine running a task does not have (a GPU, a fast CPU) go to
+executors, machines that run them in a sandbox and send the result back.
+
+The hub is the only scheduler of tasks; this only places jobs, on the executors its inventory names. The inventory
+is `cluster.toml`, kept on the hub machine (`.hamstercule/local/cluster.toml`, else
+`~/.config/hamstercule/cluster.toml`): the physical hosts, and on them the executors, each with its hardware and
+the agent id of the key it logs in with (`ham hub key`). Executors pull: every BEAT seconds each sends what it sees
+(free VRAM, GPU use and temperature, load, free RAM, its running jobs) and is answered with the jobs to start and
+the ones to stop. A job's input is a tar of the files it runs on, stored as a blob; its outputs come back as blobs.
+
+Placement (`place`): a GPU job needs a GPU with the VRAM it asks for free, the CUDA architecture it names, below
+its temperature limit, and a free slot. A small one (at most SMALL_VRAM GB, not heavy) goes to the smallest GPU
+that fits, which keeps the large card free for the jobs only it can take; a heavy or large one to the largest.
+A heavy CPU job goes to the fastest CPU, never to the hub's own guest. Across one physical host the jobs never
+reserve more RAM than the host has (less what it keeps), and with `mutual_exclude_heavy` a GPU job and a heavy CPU
+job are never on one host at once. The queue goes by priority: checks and evaluations, then verification, then
+training, then anything speculative; within one, the oldest first.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import secrets
+import time
+import tomllib
+from pathlib import Path
+
+from .ws import HamError
+
+BEAT = 15                       # seconds between an executor's beats
+STALE = 3 * BEAT + 5            # an executor not heard from for this long gets no new job
+SMALL_VRAM = 8
+PRIORITY = ("check", "eval", "verify", "train", "speculative")
+LIVE = ("queued", "placed", "running")
+LOG_MAX = 20 << 20              # bytes of one job's log kept; the rest is dropped, and said
+KEEP_JOBS = 500                 # finished jobs kept in compute.json
+JOB_ID = re.compile(r"J[0-9a-f]{12}")
+
+
+def inventory_path(ws) -> Path | None:
+    for p in (ws.p("local", "cluster.toml"), Path.home() / ".config" / "hamstercule" / "cluster.toml"):
+        if p.is_file():
+            return p
+    return None
+
+
+def inventory(ws) -> dict:
+    """cluster.toml as {"hosts": {name: {...}}, "executors": {name: {...}}}, with the defaults filled in; empty
+    when there is none. A mistake in it is said, with where."""
+    path = inventory_path(ws)
+    if path is None:
+        return {"hosts": {}, "executors": {}}
+    try:
+        raw = tomllib.loads(path.read_text())
+    except (OSError, tomllib.TOMLDecodeError) as e:
+        raise HamError(f"{path}: {e}")
+    hosts = {n: {"ram_gb": float(h.get("ram_gb", 0) or 0), "reserve_gb": float(h.get("reserve_gb", 0) or 0),
+                 "mutual_exclude_heavy": bool(h.get("mutual_exclude_heavy", False))}
+             for n, h in (raw.get("hosts") or {}).items()}
+    exes = {}
+    for n, e in (raw.get("executors") or {}).items():
+        if not e.get("agent"):
+            raise HamError(f"{path}: executor {n} needs `agent`, the agent id of its key (`ham hub key`)")
+        host = e.get("host") or n
+        hosts.setdefault(host, {"ram_gb": 0.0, "reserve_gb": 0.0, "mutual_exclude_heavy": False})
+        exes[n] = {"host": host, "agent": str(e["agent"]), "cpus": int(e.get("cpus", 1)),
+                   "ram_gb": float(e.get("ram_gb", 0) or 0), "cpu_speed": float(e.get("cpu_speed", 1.0)),
+                   "slots": int(e.get("slots", 1)), "hub": bool(e.get("hub", False)),
+                   "data": str(e.get("data", "")),
+                   "gpus": [{"name": str(g.get("name", "gpu")), "vram_gb": float(g.get("vram_gb", 0)),
+                             "arch": str(g.get("arch", "")), "temp_limit_c": float(g.get("temp_limit_c", 85))}
+                            for g in e.get("gpus") or []]}
+    return {"hosts": hosts, "executors": exes}
+
+
+def request(body, ws) -> dict:
+    """What a job asks for, checked: the command, the tar of its files (a blob), its resources and limits."""
+    def num(k, default, lo, hi):
+        try:
+            v = float(body.get(k, default) if body.get(k) is not None else default)
+        except (TypeError, ValueError):
+            raise HamError(f"{k}: a number")
+        if not lo <= v <= hi:
+            raise HamError(f"{k}: between {lo} and {hi}")
+        return v
+    cmd = body.get("cmd")
+    if not isinstance(cmd, str) or not cmd.strip() or len(cmd) > 4000:
+        raise HamError("cmd: the command to run, as one line of shell (at most 4000 characters)")
+    tar = str(body.get("tar") or "")
+    if not re.fullmatch(r"[0-9a-f]{64}", tar):
+        raise HamError("tar: the sha256 of the uploaded tar of the job's files")
+    outs = body.get("outputs") or []
+    if not isinstance(outs, list) or len(outs) > 20 or not all(
+            isinstance(o, str) and o and not o.startswith("/") and ".." not in Path(o).parts for o in outs):
+        raise HamError("outputs: up to 20 paths relative to the job's files, to bring back")
+    gpu = bool(body.get("gpu"))
+    return {"cmd": cmd, "tar": tar, "want": outs, "gpu": gpu, "heavy": bool(body.get("heavy")),
+            "vram_gb": num("vram_gb", 1 if gpu else 0, 0, 1024) if gpu else 0.0,
+            "ram_gb": num("ram_gb", 4, 0.1, 4096), "arch": str(body.get("arch") or "")[:20],
+            "timeout": int(num("timeout", 3600, 10, 7 * 86400)), "network": bool(body.get("network")),
+            "links": [str(x) for x in ws.cfg["round"]["link"]]}
+
+
+def fits(job, inv) -> str:
+    """Why no executor of the inventory could ever take this job, or ""."""
+    exes = inv["executors"].values()
+    if not exes:
+        return "this hub has no compute executors (no cluster.toml)"
+    if job["gpu"]:
+        ok = [g for e in exes for g in e["gpus"] if g["vram_gb"] >= job["vram_gb"]
+              and (not job["arch"] or g["arch"] == job["arch"])]
+        if not ok:
+            return (f"no GPU of the cluster has {job['vram_gb']:g} GB" + (f" and arch {job['arch']}" if job["arch"]
+                                                                            else ""))
+    elif job["heavy"] and not [e for e in exes if not e["hub"]]:
+        return "a heavy CPU job never runs on the hub's own machine, and the cluster has no other"
+    return ""
+
+
+def place(jobs, inv, live, now) -> list:
+    """Which queued jobs start where: [(job id, executor name, gpu index or None)], by the rules in the module's
+    text. `jobs` are all jobs (the live ones hold their place), `live` each executor's last beat."""
+    exes, hosts = inv["executors"], inv["hosts"]
+    held = {n: [j for j in jobs.values() if j.get("executor") == n and j["state"] in ("placed", "running")]
+            for n in exes}
+    ram = {h: 0.0 for h in hosts}
+    kinds = {h: set() for h in hosts}
+    vram = {}                                          # (executor, gpu index) -> GB reserved by its jobs
+    for n, js in held.items():
+        for j in js:
+            ram[exes[n]["host"]] += j["ram_gb"]
+            kinds[exes[n]["host"]].add("gpu" if j["gpu"] else "heavy" if j["heavy"] else "light")
+            if j["gpu"] and j.get("gpu_index") is not None:
+                vram[(n, j["gpu_index"])] = vram.get((n, j["gpu_index"]), 0) + j["vram_gb"]
+    out = []
+    queue = sorted((j for j in jobs.values() if j["state"] == "queued"),
+                   key=lambda j: (PRIORITY.index(j.get("priority", "train")) if j.get("priority") in PRIORITY else 9,
+                                  j["t"]))
+    for job in queue:
+        best = None
+        for n, ex in exes.items():
+            beat = live.get(n) or {}
+            if now - beat.get("t", 0) > STALE or len(held[n]) >= ex["slots"]:
+                continue
+            host = hosts[ex["host"]]
+            if host["ram_gb"] and ram[ex["host"]] + job["ram_gb"] > host["ram_gb"] - host["reserve_gb"]:
+                continue
+            if ex["ram_gb"] and sum(j["ram_gb"] for j in held[n]) + job["ram_gb"] > ex["ram_gb"]:
+                continue                                # the guest's own memory, as well as its host's
+            if host["mutual_exclude_heavy"] and (job["gpu"] and "heavy" in kinds[ex["host"]]
+                                                 or job["heavy"] and not job["gpu"] and "gpu" in kinds[ex["host"]]):
+                continue
+            if job["gpu"]:
+                seen = {g.get("index"): g for g in beat.get("gpus") or [] if isinstance(g, dict)}
+                for i, g in enumerate(ex["gpus"]):
+                    now_free = seen.get(i, {}).get("free_vram_gb")
+                    free = min(g["vram_gb"] - vram.get((n, i), 0),
+                               now_free if isinstance(now_free, (int, float)) else g["vram_gb"])
+                    temp = seen.get(i, {}).get("temp_c")
+                    if free < job["vram_gb"] or job["arch"] and g["arch"] != job["arch"] \
+                            or isinstance(temp, (int, float)) and temp >= g["temp_limit_c"]:
+                        continue
+                    small = job["vram_gb"] <= SMALL_VRAM and not job["heavy"]
+                    key = (g["vram_gb"] if small else -g["vram_gb"], len(held[n]))
+                    if best is None or key < best[0]:
+                        best = (key, n, i)
+            else:
+                if job["heavy"] and ex["hub"]:
+                    continue
+                load = beat.get("load")
+                busy = (load / max(1, ex["cpus"])) if isinstance(load, (int, float)) else len(held[n]) / ex["slots"]
+                key = ((-ex["cpu_speed"] * ex["cpus"], busy) if job["heavy"] else (ex["hub"] is False, busy))
+                if best is None or key < best[0]:
+                    best = (key, n, None)
+        if best is None:
+            continue
+        _, n, i = best
+        out.append((job["id"], n, i))
+        held[n].append({**job, "executor": n})
+        ram[exes[n]["host"]] += job["ram_gb"]
+        kinds[exes[n]["host"]].add("gpu" if job["gpu"] else "heavy" if job["heavy"] else "light")
+        if i is not None:
+            vram[(n, i)] = vram.get((n, i), 0) + job["vram_gb"]
+    return out
+
+
+class Broker:
+    """The jobs and the executors' last beats, in `local/compute.json` (never published), changed under the
+    workspace lock. Logs are in `local/compute/<job>.log`."""
+
+    def __init__(self, ws, clock=None):
+        self.ws = ws
+        self.clock = clock or (lambda: int(time.time()))
+
+    def load(self) -> dict:
+        got = self.ws.read_json(self.ws.p("local", "compute.json"), {})
+        got = got if isinstance(got, dict) else {}
+        got.setdefault("jobs", {})
+        got.setdefault("executors", {})
+        return got
+
+    def save(self, st):
+        done = [j for j in st["jobs"].values() if j["state"] not in LIVE]
+        for j in sorted(done, key=lambda j: j.get("ended") or j["t"])[:max(0, len(done) - KEEP_JOBS)]:
+            st["jobs"].pop(j["id"], None)
+            self.ws.p("local", "compute", f"{j['id']}.log").unlink(missing_ok=True)
+        self.ws.p("local").mkdir(parents=True, exist_ok=True)
+        self.ws.write_json(self.ws.p("local", "compute.json"), st)
+
+    def executor_of(self, agent) -> str | None:
+        """The executor a key belongs to, by the agent id the inventory gives it."""
+        return next((n for n, e in inventory(self.ws)["executors"].items() if e["agent"] == agent), None)
+
+    def submit(self, by, body, priority="train", task=None, lease=None) -> dict:
+        job = request(body, self.ws)
+        why = fits(job, inventory(self.ws))
+        if why:
+            raise HamError(why)
+        job.update(id="J" + secrets.token_hex(6), by=by, task=task, lease=lease, state="queued",
+                   priority=priority if priority in PRIORITY else "train", t=self.clock(), executor=None,
+                   gpu_index=None, exit=None, outputs={}, error="")
+        with self.ws.lock():
+            st = self.load()
+            st["jobs"][job["id"]] = job
+            self.save(st)
+        self.ws.event("compute_job", job=job["id"], by=by, gpu=job["gpu"], heavy=job["heavy"], task=task)
+        return job
+
+    def beat(self, name, seen, finished=(), leases=None) -> dict:
+        """One executor's beat: what it sees, the jobs it finished. Answers {"start": [jobs], "stop": [ids]}.
+        `leases` ({task: lease} of the leases held now): a member's job whose lease ended is stopped."""
+        now = self.clock()
+        with self.ws.lock():
+            st = self.load()
+            st["executors"][name] = {**{k: seen.get(k) for k in ("load", "free_ram_gb", "gpus", "cpus")
+                                        if k in seen}, "t": now}
+            for f in finished or ():
+                j = st["jobs"].get(str(f.get("id")))
+                if j and j.get("executor") == name and j["state"] in LIVE:
+                    self.finish(j, f, now)
+            stop = []
+            for j in st["jobs"].values():
+                if j["state"] in LIVE and j.get("lease") and leases is not None \
+                        and leases.get(j.get("task")) != j["lease"]:
+                    j.update(state="canceled", ended=now, error="the task's lease ended")
+                if j.get("executor") == name and (j["state"] == "canceled" and not j.get("stopped")):
+                    stop.append(j["id"])
+                    j["stopped"] = True
+            start = []
+            for jid, n, i in place(st["jobs"], inventory(self.ws), st["executors"], now):
+                st["jobs"][jid].update(state="placed", executor=n, gpu_index=i, placed=now)
+                if n == name:
+                    start.append(st["jobs"][jid])
+            ran = {str(x) for x in seen.get("running") or []}
+            for j in st["jobs"].values():       # placed on it, and it has not got it: said again
+                if j.get("executor") == name and j["state"] == "placed" and j["id"] not in ran \
+                        and j not in start and now - j.get("placed", now) > BEAT:
+                    start.append(j)
+                if j.get("executor") == name and j["state"] == "placed" and j["id"] in ran:
+                    j["state"] = "running"
+            self.save(st)
+        return {"start": start, "stop": stop, "every": BEAT}
+
+    def finish(self, j, f, now):
+        outs = f.get("outputs") if isinstance(f.get("outputs"), dict) else {}
+        j.update(state="done" if f.get("exit") == 0 else "failed", exit=f.get("exit"), ended=now,
+                 outputs={str(k): str(v) for k, v in outs.items() if re.fullmatch(r"[0-9a-f]{64}", str(v))},
+                 error=str(f.get("error") or "")[:500], timed_out=bool(f.get("timed_out")))
+        self.ws.event("compute_done", job=j["id"], executor=j.get("executor"), exit=j["exit"])
+
+    def append_log(self, name, jid, data: bytes) -> bool:
+        st = self.load()
+        j = st["jobs"].get(jid)
+        if not j or j.get("executor") != name:
+            return False
+        path = self.ws.p("local", "compute", f"{jid}.log")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        size = path.stat().st_size if path.exists() else 0
+        if size < LOG_MAX:
+            with open(path, "ab") as f:
+                f.write(data[:LOG_MAX - size])
+                if size + len(data) > LOG_MAX:
+                    f.write(b"\n[the log goes on: only its first part is kept]\n")
+        return True
+
+    def log(self, jid, since=0) -> bytes:
+        path = self.ws.p("local", "compute", f"{jid}.log")
+        try:
+            with open(path, "rb") as f:
+                f.seek(max(0, since))
+                return f.read(1 << 20)
+        except OSError:
+            return b""
+
+    def get(self, jid) -> dict | None:
+        return self.load()["jobs"].get(jid)
+
+    def cancel(self, jid, by, why="canceled") -> bool:
+        with self.ws.lock():
+            st = self.load()
+            j = st["jobs"].get(jid)
+            if not j or j["state"] not in LIVE:
+                return False
+            if by not in ("hub", j["by"]):
+                raise HamError(f"{jid} is not your job")
+            j.update(state="canceled", ended=self.clock(), error=why)
+            self.save(st)
+        return True
+
+    def status(self) -> dict:
+        st, inv, now = self.load(), inventory(self.ws), self.clock()
+        return {"executors": {n: {**{k: e[k] for k in ("host", "cpus", "gpus", "hub")},
+                                  "seen": st["executors"].get(n, {}), "online": now - st["executors"].get(n, {}).get("t", 0) <= STALE,
+                                  "jobs": [j["id"] for j in st["jobs"].values() if j.get("executor") == n and j["state"] in LIVE]}
+                              for n, e in inv["executors"].items()},
+                "queued": [j["id"] for j in st["jobs"].values() if j["state"] == "queued"]}
+
+    def wait(self, jid, timeout, stop=None) -> dict:
+        """Wait for one job to end (the hub's own checks and evaluations that run on an executor)."""
+        end = time.time() + timeout
+        while time.time() < end and not (stop and stop.is_set()):
+            j = self.get(jid)
+            if j is None or j["state"] not in LIVE:
+                return j or {"state": "failed", "error": "the job is gone"}
+            time.sleep(1)
+        self.cancel(jid, "hub", "it ran past its time")
+        return {**(self.get(jid) or {}), "state": "failed", "error": "it ran past its time"}
+
+    def referenced(self) -> set:
+        """Blobs the jobs still use: their inputs and outputs, kept while the jobs are."""
+        st = self.load()
+        return {j["tar"] for j in st["jobs"].values()} | {s for j in st["jobs"].values() for s in j["outputs"].values()}
+
+
+def dumps(x) -> str:
+    return json.dumps(x, indent=1)
+
+
+def tar_files(root, paths) -> bytes:
+    """A gzipped tar of these files under `root` (regular files only: no link is followed or kept)."""
+    import io
+    import tarfile
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tf:
+        for rel in paths:
+            p = Path(root) / rel
+            if p.is_symlink() or not p.is_file():
+                continue
+            info = tf.gettarinfo(str(p), arcname=str(rel))
+            info.uid = info.gid = 0
+            info.uname = info.gname = ""
+            with open(p, "rb") as f:
+                tf.addfile(info, f)
+    return buf.getvalue()
+
+
+def untar(data: bytes, dest):
+    """Unpack a job's tar into `dest`, with Python's `data` filter: nothing outside `dest`, no links out of it,
+    no device files, no set-id bits."""
+    import io
+    import tarfile
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:*") as tf:
+        tf.extractall(dest, filter="data")
+
+
+def gpus_here() -> list:
+    """This machine's NVIDIA GPUs as nvidia-smi reports them; [] without one."""
+    import shutil
+    import subprocess
+    if not shutil.which("nvidia-smi"):
+        return []
+    try:
+        p = subprocess.run(["nvidia-smi", "--query-gpu=index,name,memory.total,memory.free,utilization.gpu,"
+                            "temperature.gpu,compute_cap", "--format=csv,noheader,nounits"],
+                           capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    out = []
+    for line in p.stdout.splitlines():
+        f = [x.strip() for x in line.split(",")]
+        if len(f) < 7:
+            continue
+        num = lambda x: float(x) if re.fullmatch(r"[0-9.]+", x) else None
+        out.append({"index": int(f[0]) if f[0].isdigit() else len(out), "name": f[1],
+                    "vram_gb": round((num(f[2]) or 0) / 1024, 1), "free_vram_gb": round((num(f[3]) or 0) / 1024, 1),
+                    "util": num(f[4]), "temp_c": num(f[5]), "arch": "sm_" + f[6].replace(".", "") if f[6] else ""})
+    return out
+
+
+def here() -> dict:
+    """What this machine has and how busy it is: CPUs, load, free RAM and its GPUs."""
+    free = None
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                if line.startswith("MemAvailable:"):
+                    free = round(int(line.split()[1]) / 1024 / 1024, 1)
+    except OSError:
+        pass
+    return {"cpus": os.cpu_count() or 1, "load": os.getloadavg()[0] if hasattr(os, "getloadavg") else None,
+            "free_ram_gb": free, "gpus": gpus_here()}

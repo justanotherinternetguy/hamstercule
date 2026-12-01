@@ -588,7 +588,8 @@ def _planner(ws, st, t, v):
     if st.get("combine_due"):
         how += (" The harness adds one slot of its own this round, beyond yours: it combines the best results of two "
                 "different method families.")
-    checks = ", ".join(f"`{k}` ({c})" for k, c in ws.cfg["board"]["checks"].items()) or "(none are defined)"
+    from .board import check_cmd
+    checks = ", ".join(f"`{k}` ({check_cmd(ws, k)})" for k in ws.cfg["board"]["checks"]) or "(none are defined)"
     return {"digest": t.ctx["digest"], "next_direction": free_direction(ws.directions()), "starts": how,
             "checks": checks}
 

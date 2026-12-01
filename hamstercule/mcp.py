@@ -112,6 +112,14 @@ TOOLS = [
      need(S(path=STR, task=STR), "path")),
     ("read_diff", "The change a review task you hold is about, as a patch against the integration branch.",
      need(S(task=STR), "task")),
+    ("compute_run", "Run one shell command on the run's compute cluster (a GPU, a fast CPU) for a task you hold, on "
+                    "the code that task is about: for a review, the change under review; otherwise the commit the "
+                    "task started from. Returns the job id at once; `compute_job` follows it.",
+     need(S(task=STR, cmd=STR, gpu=BOOL, vram_gb={"type": "number", "minimum": 0}, heavy=BOOL,
+            timeout={"type": "integer", "minimum": 10}, outputs={"type": "array", "items": STR}), "task", "cmd")),
+    ("compute_job", "Where a compute job stands, and its output from character `since` on (its outputs are blobs, "
+                    "by sha256).",
+     need(S(job=STR, since={"type": "integer", "minimum": 0}), "job")),
 ]
 MUTATING = {"task_submit", "task_post", "message_send", "library_share", "skill_propose"}
 
@@ -538,6 +546,35 @@ def tool_read_file(hub, member, path, task=None):
     text, more = _head(hub.root, "cat-file", "blob", f"{ref}:{path}")
     return render.fenced("file", text + (f"\n… (the file goes on; only its first {CHARS} characters are shown)"
                                          if more else ""), path=path)
+
+
+def tool_compute_run(hub, member, task, cmd, gpu=False, vram_gb=None, heavy=False, timeout=None, outputs=None):
+    st, rec = _held(hub, member, task)
+    item = st["items"].get(rec.get("item")) if "items" in st else None
+    ref = item.get("cand") if item and rec.get("role") == "board_reviewer" and item.get("cand") else rec.get("base")
+    if not ref:
+        raise ToolError(f"{task} has no commit to run on yet")
+    tar = subprocess.run(["git", "archive", "--format=tar.gz", ref], cwd=hub.root, capture_output=True).stdout
+    role = rec.get("role")
+    try:
+        job = hub.compute.submit(member, {"cmd": cmd, "tar": library.put_blob(hub.ws, tar), "gpu": gpu,
+                                          "vram_gb": vram_gb, "heavy": heavy, "timeout": timeout,
+                                          "outputs": outputs or []},
+                                 "verify" if role in ("board_reviewer", "verifier") else "train", task, rec["lease"])
+    except HamError as e:
+        raise ToolError(str(e))
+    return {"job": job["id"], "state": job["state"]}
+
+
+def tool_compute_job(hub, member, job, since=0):
+    j = hub.compute.get(str(job))
+    if j is None or j["by"] != member:
+        raise ToolError(f"no job {job} of yours")
+    raw = hub.compute.log(j["id"], int(since or 0))
+    text = raw.decode(errors="replace")
+    return {"job": j["id"], "state": j["state"], "executor": j.get("executor"), "exit": j.get("exit"),
+            "error": j.get("error"), "outputs": j.get("outputs"), "output": text,
+            "next": int(since or 0) + len(raw)}
 
 
 def tool_read_diff(hub, member, task):

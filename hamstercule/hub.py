@@ -127,6 +127,15 @@ HEX40 = re.compile(r"[0-9a-f]{40}")
 IGNORED = re.compile("[\u200c-\u200f\u202a-\u202e\u206a-\u206f\ufeff]")
 
 
+def hardware(x) -> dict:
+    """What a node says its machine has, kept to plain numbers and short names."""
+    x = x if isinstance(x, dict) else {}
+    num = lambda v: float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v < 1e6 else None
+    gpus = [{"name": str(g.get("name") or "")[:60], "vram_gb": num(g.get("vram_gb")),
+             "arch": str(g.get("arch") or "")[:20]} for g in (x.get("gpus") or [])[:16] if isinstance(g, dict)]
+    return {"cpus": int(num(x.get("cpus")) or 0), "gpus": gpus}
+
+
 def register_check(ws, name, cmd) -> bool:
     """Add one check to [board.checks] in config.toml, and to its frozen fingerprint: config.toml is a protected
     file, and this is the hub's own change to it. Not when the protected files differ already (that stays for a
@@ -268,6 +277,7 @@ class Hub:
     def __init__(self, root):
         self.ws = Workspace(root)
         self.ws.hosted = True           # its evaluator scores members' code: never without a [runner] wrap
+        self.ws.offload = self.offload_eval     # [eval] compute: scored on the cluster
         self.root = self.ws.root
         self.version = 0
         self.changed = threading.Condition()
@@ -951,7 +961,8 @@ class Hub:
         got = body.get("hashes") or {}
         wrong = sorted(p for p, sha in want.items() if got.get(p) != sha)
         member = turn.team["members"][node]
-        member.update(qualified=not wrong, agent=body.get("agent"), family=body.get("family"))
+        member.update(qualified=not wrong, agent=body.get("agent"), family=body.get("family"),
+                      hardware=hardware(body.get("hardware")))
         return {"ok": True, "qualified": not wrong, "mismatched": wrong[:20], "roles": member["roles"],
                 "uuid": member.get("uuid"), "owner": member.get("owner"), "verified": member.get("verified", False)}
 
@@ -980,6 +991,13 @@ class Hub:
                 better = [lambda n: self.owner(turn.team, n) != mine] if group in twins else []
                 if family(node) in wrote:
                     better.append(lambda n: family(n) and family(n) not in wrote)
+                # A task that needs a GPU goes first to a node that has one, a heavy CPU task to one with more cores:
+                # for a moment, then to anyone, whose agent runs the heavy part on the cluster (`ham compute run`).
+                hw = lambda n: (members.get(n) or {}).get("hardware") or {}
+                if rec.get("compute") == "gpu" and not hw(node).get("gpus"):
+                    better.append(lambda n: bool(hw(n).get("gpus")))
+                if rec.get("compute") == "cpu-heavy":
+                    better.append(lambda n, c=hw(node).get("cpus") or 0: (hw(n).get("cpus") or 0) > c)
                 # A score that jumped far past every earlier gain waits for another family for as long as one is
                 # around, not only for a moment: without its acceptance the candidate is not promoted.
                 wait = better if now - rec.get("opened", now) < self.cfg("spread_seconds") else \
@@ -1225,6 +1243,8 @@ class Hub:
         rec = turn.tasks.get(body.get("task"))
         if not rec or rec["state"] != "leased" or rec["node"] != node or rec["lease"] != body.get("lease"):
             return {"ok": False, "error": "no such lease any more"}
+        if isinstance(body.get("load"), (int, float)) and not isinstance(body["load"], bool):
+            turn.team["members"][node]["load"] = round(float(body["load"]), 2)
         live = self.live()
         old = live.get(body["task"]) if (live.get(body["task"]) or {}).get("lease") == rec["lease"] else {}
         until = min(rec["until"], now + self.cfg("beat_minutes") * 60)
@@ -1836,6 +1856,67 @@ class Hub:
             return board.work(self, now) or self.plan_checks() or scored
         finally:
             self.busy.release()
+
+    # ---- compute -----------------------------------------------------------
+    @property
+    def compute(self):
+        if getattr(self, "_compute", None) is None:
+            from . import compute
+            self._compute = compute.Broker(self.ws, clock=lambda: self.clock())
+        return self._compute
+
+    def on_compute(self, node, api, raw) -> tuple:
+        """The compute API (compute.py): executors beat and send their jobs' logs; a member holding a lease puts a
+        job to the cluster for that task, and cancels it. Answers (HTTP status, body)."""
+        import re as _re
+        from . import compute
+        tasks = board.load(self.ws)["tasks"]
+        leases = {t: r.get("lease") for t, r in tasks.items() if r.get("state") == "leased"}
+        m = _re.fullmatch(r"/v1/compute/jobs/(J[0-9a-f]{12})/(log|cancel)", api)
+        if api == "/v1/compute/beat" or m and m.group(2) == "log":
+            name = self.compute.executor_of(node)
+            if name is None:
+                return 403, {"error": f"{node} is not an executor in this hub's cluster.toml"}
+            if m:
+                return (200, {"ok": True}) if self.compute.append_log(name, m.group(1), raw) else                     (404, {"error": "not a job of this executor"})
+            body = json.loads(raw or b"{}")
+            reply = self.compute.beat(name, body if isinstance(body, dict) else {},
+                                      body.get("finished") if isinstance(body, dict) else (), leases)
+            data = compute.inventory(self.ws)["executors"][name].get("data")
+            reply["start"] = [{**j, "data": data} for j in reply["start"]]
+            return 200, reply
+        if m:
+            return 200, {"ok": self.compute.cancel(m.group(1), node, f"canceled by {node}")}
+        if api != "/v1/compute/jobs":
+            return 404, {"error": "not found"}
+        body = json.loads(raw or b"{}")
+        if not isinstance(body, dict):
+            return 400, {"error": "a job is a JSON object"}
+        tid, lease = str(body.get("task") or ""), str(body.get("lease") or "")
+        rec = tasks.get(tid) or {}
+        if rec.get("state") != "leased" or rec.get("node") != node or rec.get("lease") != lease:
+            return 403, {"error": f"{node} holds no lease {lease or '?'} on {tid or '?'}: a job runs for a task it "
+                                  "holds"}
+        if not library.blob_path(self.ws, str(body.get("tar"))).is_file():
+            return 400, {"error": "tar: upload the job's files first (POST /v1/blob)"}
+        role = rec.get("role")
+        priority = ("verify" if role in ("board_reviewer", "verifier") else
+                    "train" if role in ("worker", "prover") else "speculative")
+        job = self.compute.submit(node, body, priority, tid, lease)
+        return 200, {"ok": True, "job": job["id"]}
+
+    def offload_eval(self, cmd, artifact) -> dict | None:
+        """Score a candidate on the cluster when [eval] compute asks for it and there are executors: the
+        project's tracked files and the artifact go as the job's files. None: score it here, as always."""
+        from . import compute
+        e = self.ws.cfg["eval"]
+        spec = {"compute": e.get("compute") or "", "vram_gb": float(e.get("vram_gb") or 0), "timeout": int(e["timeout"])}
+        if not board.offloaded(self, spec):
+            return None
+        files = [f for f in git(self.root, "ls-files", "-z").split("\0") if f and not f.startswith(WS + "/")]
+        t0 = time.time()
+        got = board.run_remote(self, spec, compute.tar_files(self.root, [*files, artifact]), cmd, "eval")
+        return {**got, "seconds": round(time.time() - t0, 1)}
 
     def plan_checks(self) -> bool:
         """Try the checks a plan.md names, once its first milestone has landed (board.plans), each in the hub's

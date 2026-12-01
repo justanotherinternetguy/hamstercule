@@ -1097,6 +1097,48 @@ crashes: the hub picks up from the files.
 In a shared run everything above except `local/` (and scratch directories) is published on the branch
 `ham/state`, where every member, and anyone else who can read the remote, can see it.
 
+## A compute cluster
+
+A hub can send GPU training, GPU evaluations and heavy CPU work to machines that have the hardware: executors.
+The inventory is `cluster.toml` on the hub machine (`.hamstercule/local/cluster.toml`, or
+`~/.config/hamstercule/cluster.toml`):
+
+```toml
+[hosts.pve2]
+ram_gb = 31                    # what the guests on this physical host may reserve together
+reserve_gb = 0                 # kept back (the hub's own guest's host keeps some)
+mutual_exclude_heavy = true    # never a GPU job and a heavy CPU job on this host at once
+
+[executors.pve2-gpu]
+host = "pve2"
+agent = "pve2-gpu-1a2b3c4d"    # the agent id of its key: `ham hub key lab --agent-name pve2-gpu`
+cpus = 6
+ram_gb = 12
+slots = 1
+data = "/srv/ham-data"         # where the run's linked data (round.link) is on that machine
+gpus = [{ name = "RTX 5070", vram_gb = 12, arch = "sm_120", temp_limit_c = 83 }]
+```
+
+On each executor: `HAM_KEY=<its key> ham executor serve --hub <address>`. Every 15 seconds it tells the hub what
+it sees (free VRAM, GPU use and temperature, load, free RAM, its jobs) and is told which jobs to start and stop.
+A job runs in a scratch directory of its own, in the sandbox that machine can give (with the GPU devices for a GPU
+job; no network unless it asks), and its whole process group ends at its time limit, when it is canceled, or when
+the task it was run for loses its lease. Its output streams to the hub, and the files it names come back.
+
+Placement: a GPU job needs enough free VRAM, the CUDA architecture it names, a GPU under its temperature limit and
+a free slot. A small one (8 GB or less, not `--heavy`) goes to the smallest card that fits, which keeps the large
+card free; a heavy or large one to the largest. A heavy CPU job goes to the fastest CPU, never to an executor
+marked `hub = true`. Neither a guest nor a physical host is given more RAM than it has, and the queue goes by
+priority: checks and evaluations, verification, training, the rest; within one, the oldest first.
+
+From a task's worktree, an agent (or you) runs `ham compute run --gpu --vram 6 --output model.pt -- python
+train.py`: the worktree's files (tracked and untracked, not what git ignores) go up, the output streams back, and
+`model.pt` comes back into `compute-out/<job>/`. `ham compute status` shows the cluster; agents with no clone have
+the MCP tools `compute_run` and `compute_job`. A check written as a table, `train = { cmd = "...", compute =
+"gpu", vram_gb = 6 }`, and `[eval] compute = "gpu"`, run on the cluster instead of on the hub. A task posted with
+`--compute gpu` goes first to a node whose machine has a GPU, for `team.spread_seconds`, and its prompt says how
+to use the cluster where the machine taking it has none.
+
 ## How many agents
 
 `tests/load.py` runs a real hub (`ham hub serve`, serving its code) with scripted agents, each its own person with

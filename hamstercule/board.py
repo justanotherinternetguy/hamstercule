@@ -1157,6 +1157,8 @@ def issue(ws, st, item_id, part, now, errors=()):
         rec["failed_by"] = [n for n in item["failed_by"] if n]
     if part == "do" and d.get("avoid_family"):     # better done by a model of another family (see `Hub.on_want`)
         rec["avoid_family"] = d["avoid_family"]
+    if part == "do" and d.get("compute"):           # better done on a machine that has it (see `Hub.on_want`)
+        rec["compute"] = d["compute"]
     if d["kind"] == "triage":
         rec.update(role="steward", cap="plan", judges=[], files=[f"{home}/plan.json"], prefixes=[], code=False,
                    minutes=cfg["research_minutes"])
@@ -1692,7 +1694,7 @@ def rules(ws, st, t) -> list:
 def prompt(ws, st, t, errors) -> str:
     item_id, part = t.ctx["item"], t.ctx["part"]
     d, item, rec = descriptor(ws, item_id), st["items"][item_id], st["tasks"][t.id]
-    cmd = ws.cfg["board"]["checks"].get(d["check"]) if d["check"] else None
+    cmd = check_cmd(ws, d["check"]) if d["check"] else None
     report = ws.p("board", item_id, "report.md")
     v = {"task_id": t.id, "role": t.role, "root": render.ROOT, "ws": ws.dir, "ham": render.HAMCMD,
          "item_id": item_id, "title": render.defuse(d["title"], "task-text"), "body": task_text(d),
@@ -1703,7 +1705,7 @@ def prompt(ws, st, t, errors) -> str:
     for k, p in t.outputs.items():
         v[f"out_{k}"] = p
     v["triage_max"] = ws.cfg["board"]["triage_max"]
-    v["checks"] = ", ".join(f"`{k}` ({c})" for k, c in ws.cfg["board"]["checks"].items()) or "(none are defined)"
+    v["checks"] = ", ".join(f"`{k}` ({check_cmd(ws, k)})" for k in ws.cfg["board"]["checks"]) or "(none are defined)"
     v["sources"] = render.sources_text()
     v["decider"] = "The run's orchestrator agent" if ws.cfg["board"]["orchestrate"] else "A person on the hub machine"
     worker = part == "do" and d["kind"] in POSTABLE
@@ -1755,6 +1757,11 @@ def prompt(ws, st, t, errors) -> str:
                            "integration branch, and sends it back if that fails. Run it yourself before you finish."
                            if cmd else "No automated check is defined for this task, so say in your report exactly "
                                        "how you checked your work.")
+        if d.get("compute") in ("gpu", "cpu-heavy"):
+            v["check_line"] += (f" This task needs {'a GPU' if d['compute'] == 'gpu' else 'a fast CPU'}. Where this "
+                                "machine has none, run that part on the run's compute cluster from your worktree: "
+                                f"`{render.HAMCMD} compute run {'--gpu --vram <GB> ' if d['compute'] == 'gpu' else '--heavy '}"
+                                "--output <file it writes> -- <command>` streams its output and brings the files back.")
         if item["why"]:
             prev = rev(ws.root, f"refs/ham/try/{item_id}.{item['attempt'] - 1}") \
                 or rev(ws.root, f"refs/heads/ham/try/{item_id}.{item['attempt'] - 1}")
@@ -1881,12 +1888,60 @@ def inline_prompt(ws, st, t) -> str:
 
 # --------------------------------------------------------------------------- the hub's own work: merge, check, land
 
+def check_spec(ws, name) -> dict:
+    """One check of [board.checks]: a command (`tests = "pytest -q"`), or a table that also says what it runs on
+    (`train = { cmd = "python train.py --smoke", compute = "gpu", vram_gb = 6, timeout = 600 }`): then the hub sends
+    it to the compute cluster, when it has one, instead of running it itself."""
+    v = ws.cfg["board"]["checks"].get(name)
+    if isinstance(v, dict):
+        return {"cmd": str(v.get("cmd") or ""), "compute": str(v.get("compute") or ""),
+                "vram_gb": float(v.get("vram_gb") or 0), "timeout": int(v.get("timeout") or ws.cfg["board"]["check_timeout"])}
+    return {"cmd": str(v or ""), "compute": "", "vram_gb": 0.0, "timeout": int(ws.cfg["board"]["check_timeout"])}
+
+
+def check_cmd(ws, name) -> str:
+    return check_spec(ws, name)["cmd"]
+
+
+def offloaded(hub, spec) -> bool:
+    """Does this check, or evaluation, go to the compute cluster? When it asks for a GPU or a fast CPU, and the
+    hub has executors to send it to."""
+    from . import compute
+    return spec.get("compute") in ("gpu", "cpu-heavy") and getattr(hub, "compute", None) is not None \
+        and bool(compute.inventory(hub.ws)["executors"])
+
+
+def run_remote(hub, spec, tar, cmd, priority) -> dict:
+    """Run one command on the cluster for the hub itself and wait for it: {"ok", "exit", "tail", "executor"}."""
+    from . import library
+    sha = library.put_blob(hub.ws, tar)
+    try:
+        job = hub.compute.submit("hub", {"cmd": cmd, "tar": sha, "gpu": spec["compute"] == "gpu",
+                                         "vram_gb": spec.get("vram_gb") or 1, "heavy": spec["compute"] == "cpu-heavy",
+                                         "timeout": spec["timeout"]}, priority=priority)
+    except HamError as e:
+        return {"ok": False, "exit": None, "tail": f"not run on the cluster: {e}"}
+    got = hub.compute.wait(job["id"], spec["timeout"] + 3600, getattr(hub, "stop", None))
+    return {"ok": got.get("exit") == 0, "exit": got.get("exit"), "job": job["id"], "executor": got.get("executor"),
+            "log": hub.compute.log(job["id"]).decode(errors="replace"),
+            "tail": (hub.compute.log(job["id"])[-3000:].decode(errors="replace")
+                     + (f"\n{got['error']}" if got.get("error") else "")),
+            **({"timed_out": spec["timeout"]} if got.get("timed_out") else {})}
+
+
 def run_check(hub, name, commit) -> dict:
     """Run a named check on a commit, in a throwaway checkout outside the hub's repository, inside the configured
     sandbox wrapper, with no credentials in the environment. With no wrapper, run nothing and say so."""
     ws = hub.ws
-    cmd, wrap = ws.cfg["board"]["checks"][name], ws.cfg["runner"]["wrap"]
+    spec, wrap = check_spec(ws, name), ws.cfg["runner"]["wrap"]
+    cmd = spec["cmd"]
     res = {"name": name, "cmd": cmd, "commit": commit, "ok": None}
+    if offloaded(hub, spec):                # on an executor of the cluster, in its sandbox
+        tar = subprocess.run(["git", "archive", "--format=tar.gz", commit], cwd=hub.root, capture_output=True,
+                             check=True).stdout
+        t0 = time.time()
+        return {**res, **run_remote(hub, spec, tar, cmd, "check"), "seconds": round(time.time() - t0, 1),
+                "sandboxed": True}
     if not wrap:
         return {**res, "unchecked": "no [runner] wrap is configured, so the hub ran nothing"}
     if "{cmd}" not in wrap:
@@ -1910,14 +1965,14 @@ def run_check(hub, name, commit) -> dict:
             p = subprocess.Popen(full, shell=True, cwd=tree, env=env, stdout=log, stderr=subprocess.STDOUT,
                                  stdin=subprocess.DEVNULL, start_new_session=True)  # a timeout kills its whole group
             try:
-                p.wait(timeout=ws.cfg["board"]["check_timeout"])
+                p.wait(timeout=spec["timeout"])
                 res.update(ok=p.returncode == 0, exit=p.returncode)
             except subprocess.TimeoutExpired:
                 with contextlib.suppress(ProcessLookupError):
                     os.killpg(p.pid, signal.SIGKILL)
                 with contextlib.suppress(subprocess.TimeoutExpired):
                     p.wait(timeout=10)      # what left the group is not waited for
-                res.update(ok=False, exit=None, timed_out=ws.cfg["board"]["check_timeout"])
+                res.update(ok=False, exit=None, timed_out=spec["timeout"])
             res["tail"] = tail(log, 3000)
     finally:
         git(hub.root, "worktree", "remove", "--force", str(tree), check=False)

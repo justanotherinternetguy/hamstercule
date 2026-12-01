@@ -172,6 +172,21 @@ def run_eval(ws, artifact, cmd=None) -> dict:
     res = {"cmd": cmd, "artifact": shown, "ok": False, "score": None}
     if "{artifact}" in template and not path.exists():
         return {**res, "error": "artifact path does not exist"}
+    away = getattr(ws, "offload", None)
+    if away and (template == cfg["cmd"] or template not in (cfg["heldout_cmd"], cfg["final_cmd"])):
+        got = away(cmd, shown)          # [eval] compute: on the hub's cluster (held-out data stays here)
+        if got is not None:
+            res.update(seconds=got.get("seconds"), returncode=got.get("exit"), stdout_tail=got["tail"][-1500:],
+                       stderr_tail="", executor=got.get("executor"), sandboxed=True)
+            if got.get("exit") != 0:
+                return {**res, "error": f"evaluator exited {got.get('exit')} on {got.get('executor') or 'the cluster'} "
+                                        f"(candidate invalid or evaluator failed)"}
+            if mode == "satisfy":
+                return {**res, "ok": True, "score": 1.0}
+            score = parse_score(got["log"], cfg)
+            if score is None or math.isnan(score) or math.isinf(score):
+                return {**res, "error": "could not parse a finite score from the evaluator's output"}
+            return {**res, "ok": True, "score": score}
     wrap, tmp = ws.cfg["runner"]["wrap"], None
     env, full = {**os.environ, "HAM_ARTIFACT": shown}, cmd
     if wrap:

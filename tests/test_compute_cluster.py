@@ -1,0 +1,200 @@
+"""The compute cluster: where the broker places jobs on a mocked inventory of four guests on two physical hosts,
+and a job run end to end, from a task's worktree through the hub to an executor and back."""
+import json
+import os
+import shutil
+import sys
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE))
+
+from hamstercule import compute, executor  # noqa: E402
+from hamstercule.ws import HamError  # noqa: E402
+from test_board import BoardTeam, sh  # noqa: E402
+
+CLUSTER = """
+[hosts.pve1]
+ram_gb = 31
+reserve_gb = 4
+mutual_exclude_heavy = true
+
+[hosts.pve2]
+ram_gb = 31
+mutual_exclude_heavy = true
+
+[executors.pve1-cpu]
+host = "pve1"
+agent = "{cpu1}"
+cpus = 12
+cpu_speed = 1.0
+ram_gb = 16
+slots = 2
+hub = true
+
+[executors.pve1-gpu]
+host = "pve1"
+agent = "{gpu1}"
+cpus = 6
+ram_gb = 12
+gpus = [{{ name = "RTX 3080", vram_gb = 10, arch = "sm_86", temp_limit_c = 83 }}]
+
+[executors.pve2-cpu]
+host = "pve2"
+agent = "{cpu2}"
+cpus = 20
+cpu_speed = 1.8
+ram_gb = 20
+slots = 2
+
+[executors.pve2-gpu]
+host = "pve2"
+agent = "{gpu2}"
+cpus = 6
+ram_gb = 12
+gpus = [{{ name = "RTX 5070", vram_gb = 12, arch = "sm_120", temp_limit_c = 83 }}]
+"""
+NAMES = {"cpu1": "pve1-cpu", "gpu1": "pve1-gpu", "cpu2": "pve2-cpu", "gpu2": "pve2-gpu"}
+
+
+def tmpdir(test) -> Path:
+    d = Path(tempfile.mkdtemp())
+    test.addCleanup(shutil.rmtree, d, True)
+    return d
+
+
+class Placement(unittest.TestCase):
+    def inv(self):
+        ws = type("WS", (), {})()
+        d = tmpdir(self)
+        ws.p = lambda *a: d.joinpath(*a)
+        ws.p("local").mkdir()
+        ws.p("local", "cluster.toml").write_text(CLUSTER.format(**{k: k for k in NAMES}))
+        return compute.inventory(ws)
+
+    def job(self, n, **kw):
+        return {"id": f"J{n:012x}", "state": "queued", "t": n, "gpu": False, "heavy": False, "vram_gb": 0.0,
+                "ram_gb": 4.0, "arch": "", "priority": "train", **kw}
+
+    def test_each_job_goes_where_the_rules_say(self):
+        inv, now = self.inv(), 1000
+        live = {n: {"t": now} for n in NAMES.values()}
+        where = lambda jobs, live=live: {j: (n, i) for j, n, i in compute.place(
+            {x["id"]: x for x in jobs}, inv, live, now)}
+        small, big, large, new = (self.job(1, gpu=True, vram_gb=6), self.job(2, gpu=True, vram_gb=6, heavy=True),
+                                  self.job(3, gpu=True, vram_gb=11), self.job(4, gpu=True, vram_gb=4, arch="sm_120"))
+        got = where([small])
+        self.assertEqual(got[small["id"]], ("pve1-gpu", 0))             # small: the 10 GB card, keeping the 12 free
+        for j in (big, large, new):                                     # heavy, over 10 GB, sm_120: the 12 GB card
+            self.assertEqual(where([j])[j["id"]][0], "pve2-gpu", j)
+        heavy = self.job(5, heavy=True)
+        self.assertEqual(where([heavy])[heavy["id"]][0], "pve2-cpu")   # the fast CPU, never the hub's guest
+        # a GPU job and a heavy CPU job are never on one physical host together
+        running = {**self.job(6, gpu=True, vram_gb=6, heavy=True), "state": "running", "executor": "pve2-gpu",
+                   "gpu_index": 0}
+        self.assertEqual(where([running, heavy])[heavy["id"]][0], "pve1-gpu")   # pve2 has a GPU job; pve1-cpu is
+        self.assertEqual(where([running, {**heavy, "ram_gb": 13}]), {})          # the hub's; past pve1-gpu's RAM
+        # the guests on one host reserve no more RAM than it has, less what it keeps
+        hog = {**self.job(7, ram_gb=24), "state": "running", "executor": "pve1-cpu"}
+        self.assertEqual(where([hog, small])[small["id"]][0], "pve2-gpu")
+        # a hot card, or one not heard from, gets nothing
+        hot = {**live, "pve1-gpu": {"t": now, "gpus": [{"index": 0, "temp_c": 90}]}}
+        self.assertEqual(where([small], hot)[small["id"]][0], "pve2-gpu")
+        gone = {**live, "pve1-gpu": {"t": now - 600}}
+        self.assertEqual(where([small], gone)[small["id"]][0], "pve2-gpu")
+        # a check before training, whatever came first; a card's free memory is shared out, not given twice
+        train, check = self.job(8, gpu=True, vram_gb=6), self.job(9, gpu=True, vram_gb=6, priority="check")
+        got = where([train, check, self.job(10, gpu=True, vram_gb=6)])
+        self.assertEqual(got[check["id"]][0], "pve1-gpu")
+        self.assertEqual(got[train["id"]][0], "pve2-gpu")
+        self.assertEqual(len(got), 2)                                   # one slot each: the third waits
+        self.assertIn("no GPU of the cluster has 16 GB", compute.fits({**self.job(11, gpu=True, vram_gb=16)}, inv))
+
+
+class Cluster(unittest.TestCase):
+    def cluster(self, names=("alice",)):
+        """A hub with the four guests in its cluster.toml, and pve1-gpu's executor serving it."""
+        t = BoardTeam(tmpdir(self), names=names)
+        self.addCleanup(t.close)
+        keys = {k: t.hub.issue("lab", name=n) for k, n in NAMES.items()}
+        t.hub.ws.p("local", "cluster.toml").write_text(CLUSTER.format(**{k: v["agent"] for k, v in keys.items()}))
+        stop = threading.Event()
+        self.addCleanup(stop.set)
+        lines = []
+        ex = executor.Executor(t.url, keys["gpu1"]["key"], tmpdir(self), wrap="sh -c {cmd}", out=lines.append)
+        threading.Thread(target=ex.serve, kwargs={"stop": stop, "every": 0.2}, daemon=True).start()
+        return t, lines
+
+    def test_a_job_runs_on_an_executor_for_a_task_its_node_holds_and_its_files_come_back(self):
+        t, lines = self.cluster()
+        tid = t.post("train it")
+        t.hub.cycle(now=t.clock)
+        alice = t.nodes["alice"]
+        (task,) = alice.next(1)["tasks"]
+        wt = Path(task["worktree"])
+        (wt / "train.py").write_text("import os\nprint('epoch 1', os.environ['HAM_JOB'][:1])\n"
+                                     "open('model.txt', 'w').write('weights')\n")
+        said, dest = [], tmpdir(self) / "back"
+        rc = alice.compute_run(task["id"], "python3 train.py", {"gpu": True, "vram_gb": 6, "outputs": ["model.txt"],
+                                                                 "out": str(dest)}, out=said.append, poll=0.2)
+        self.assertEqual(rc, 0, said)
+        self.assertIn("epoch 1 J", "\n".join(said))                     # its output, as it ran
+        self.assertTrue(any("on pve1-gpu" in s for s in said))
+        self.assertTrue((dest / "model.txt").exists(), (said, lines, t.hub.compute.load()["jobs"]))
+        self.assertEqual((dest / "model.txt").read_text(), "weights")
+        rc = alice.compute_run(task["id"], "exit 3", {}, out=said.append, poll=0.2)
+        self.assertEqual(rc, 3)
+        # only for a task it holds; and a job whose lease ends is stopped
+        with self.assertRaisesRegex(HamError, "no lease"):
+            alice.compute_run("T999.do", "true", {}, out=said.append)
+        broker = t.hub.compute
+        job = broker.submit("alice", {"cmd": "sleep 60", "tar": "0" * 64}, task=task["id"], lease="old")
+        reply = broker.beat("pve2-cpu", {"running": []}, (), {task["id"]: "new"})
+        self.assertEqual(broker.get(job["id"])["state"], "canceled")
+        self.assertEqual(reply["start"], [])
+        self.assertEqual(t.board()["items"][tid]["state"], "open")
+        status = alice.http("GET", "/v1/compute/status")
+        self.assertTrue(status["executors"]["pve1-gpu"]["online"])
+        self.assertFalse(status["executors"]["pve2-gpu"]["online"])
+        self.assertEqual(json.loads(json.dumps(status))["queued"], [])
+        os.environ.pop("HAM_JOB", None)
+
+    def test_checks_evaluations_gpu_tasks_and_mcp_agents_use_the_cluster(self):
+        from hamstercule import board, gate, mcp
+        t, _ = self.cluster(names=("alice", "bob"))
+        ws, main = t.hub.ws, sh(t.ws.root, "rev-parse", "ham/main")
+        ws.cfg["board"]["checks"]["gpu"] = {"cmd": "python3 check.py", "compute": "gpu", "vram_gb": 4, "timeout": 120}
+        res = board.run_check(t.hub, "gpu", main)
+        self.assertEqual((res["ok"], res["executor"]), (True, "pve1-gpu"), res)
+        ws.cfg["board"]["checks"]["bad"] = {"cmd": "echo broken; exit 1", "compute": "gpu", "timeout": 60}
+        res = board.run_check(t.hub, "bad", main)
+        self.assertFalse(res["ok"])
+        self.assertIn("broken", res["tail"])
+        ws.cfg["eval"]["compute"] = "gpu"                            # the evaluator too, on the cluster
+        got = t.hub.offload_eval("python3 -c \"print('score', 7)\"", "calc.py")
+        self.assertEqual((got["exit"], gate.parse_score(got["log"], ws.cfg["eval"])), (0, 7.0))
+        # a task that needs a GPU goes first to the node that has one
+        team = t.hub.team()
+        team["members"]["bob"]["hardware"] = {"cpus": 8, "gpus": [{"name": "RTX 5070", "vram_gb": 12, "arch": ""}]}
+        t.hub.save_team(team)
+        g = t.post("train the model", compute="gpu")
+        t.hub.cycle(now=t.clock)
+        t.nodes["bob"].next(0)                                       # bob is around
+        self.assertEqual(t.nodes["alice"].next(1)["tasks"], [])
+        (task,) = t.nodes["bob"].next(1)["tasks"]
+        self.assertEqual(task["id"], f"{g}.do")
+        self.assertIn("compute run --gpu", Path(task["prompt_file"]).read_text())
+        # an agent with no clone, over MCP: a job on the commit its task started from
+        job = mcp.tool_compute_run(t.hub, "bob", task["id"], "cat calc.py | head -1", gpu=True)["job"]
+        t.hub.compute.wait(job, 60)
+        said = mcp.tool_compute_job(t.hub, "bob", job)
+        self.assertEqual((said["state"], said["exit"]), ("done", 0))
+        self.assertIn("def add", said["output"])
+
+
+if __name__ == "__main__":
+    unittest.main()
