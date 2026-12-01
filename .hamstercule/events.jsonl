@@ -1227,3 +1227,4 @@
 {"t": 1796146558, "event": "agent_activity", "task": "T062.do", "node": "agy-laptop-d7271a4f", "calls": 1, "recent": ["run_command: grep -n \"^## \" INFO.md"]}
 {"t": 1796146560, "event": "compute_done", "job": "J50163eb6feed", "executor": "pve1-gpu", "exit": 1}
 {"t": 1796146582, "event": "agent_activity", "task": "T065.do", "node": "claude-laptop-3dcff640", "calls": 4, "recent": ["Bash: cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T065.do; python3 - <<'EOF' fr…", "Bash: cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T065.do; python3 - <<'EOF' fr…", "Bash: cd /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T065.do; grep -n \"def project…", "Write: tests/test_metrics.py"], "files": ["tests/test_metrics.py"]}
+{"t": 1796146589, "event": "compute_job", "job": "Jded2489ae4dd", "by": "claude-laptop-3dcff640", "gpu": false, "heavy": false, "task": "T065.do"}
