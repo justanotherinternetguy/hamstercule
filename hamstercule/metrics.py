@@ -6,11 +6,15 @@ collaboration between agents of different owners, so a run has to measure itself
 """
 from __future__ import annotations
 
+import bisect
 import json
+import math
+import statistics
 from collections import Counter
 
 from . import board
 from .engine import family, superseded
+from .hub import MEASURE_KINDS, measure
 
 NOT_MEASURED = [
     "catch rate on planted errors: plant a known-wrong change or entry and see whether review rejects it",
@@ -23,6 +27,107 @@ NOT_MEASURED = [
 
 def rate(part, whole):
     return round(part / whole, 3) if whole else None
+
+
+def sent_back_why(e) -> str:
+    """Why the hub sent a task back, in four words: conflict, check, already_present or other."""
+    why = " ".join(map(str, e.get("why") or []))
+    return "conflict" if "conflicts in" in why else "check" if "the check" in why else \
+        "already_present" if "already there" in why else "other"
+
+
+def spread(xs) -> dict:
+    """Median and p90 (nearest rank) of the values there are, and how many: a missing value is skipped, never 0."""
+    xs = sorted(xs)
+    return {"median": statistics.median(xs) if xs else None,
+            "p90": xs[math.ceil(0.9 * len(xs)) - 1] if xs else None, "n": len(xs)}
+
+
+def task_kind(ws, tid) -> str:
+    """do, research, review, triage, prove, ...: a board task's kind from its descriptor, any other from its id."""
+    item, _, part = str(tid).partition(".")
+    part = part.split(".")[0]
+    if part == "do":
+        return (board.descriptor(ws, item) or {}).get("kind") or "do"
+    return part or "other"
+
+
+def agents(ws, ev) -> dict:
+    """What each agent process run did, as its node measured it (stream.Activity's `measure`): the snapshot of each
+    run with the highest seq, from `agent_measure` events (the final one, which wins a tie) and the `measure` inside
+    `agent_activity`; what became of the work it was part of; and totals per program. `agent_activity` from nodes
+    too old to measure is only counted, since it cannot be put down to a program."""
+    best, last, legacy = {}, {}, {}
+    for i, e in enumerate(ev):
+        if e["event"] == "agent_measure":
+            m, final = measure(e), 1
+        elif e["event"] == "agent_activity" and "measure" in e:
+            m, final = measure(e["measure"]), 0
+        else:
+            if e["event"] == "agent_activity":
+                c = e.get("calls")
+                legacy[str(e.get("task"))] = legacy.get(str(e.get("task")), 0) + \
+                    (c if isinstance(c, int) and not isinstance(c, bool) and c > 0 else 0)
+            continue
+        if not m:
+            continue
+        last[m["run"]] = i
+        if m["run"] not in best or (m["seq"], final) >= best[m["run"]][0]:
+            best[m["run"]] = ((m["seq"], final), {"task": e.get("task"), "node": e.get("node"), **m})
+    # where each task's work went, in the order of the log (`t` is whole seconds, so it ties)
+    handed, verdicts = {}, {}
+    for i, e in enumerate(ev):
+        if e["event"] in ("submitted", "lease_released", "lease_expired"):
+            handed.setdefault((e.get("task"), e.get("node")), []).append(i)
+        elif e["event"] in ("task_completed", "task_sent_back"):
+            verdicts.setdefault(e.get("task"), []).append(i)
+    after = lambda idx, i: idx[bisect.bisect_right(idx, i)] if idx and idx[-1] > i else None
+    runs = []
+    for run, (_, r) in sorted(best.items(), key=lambda kv: last[kv[0]]):
+        r = {k: r[k] for k in ("task", "node", "program", "run", "ended", "elapsed_ms", "calls", "child", "failed",
+                               "kinds", "contains", "first_edit_attempt_ms", "first_edit_ms", "before_edit")}
+        r["kind"], r["seq"] = task_kind(ws, r["task"]), best[run][1]["seq"]
+        r["outcome"] = "not_handed_in"
+        j = after(handed.get((r["task"], r["node"])), last[run])
+        if j is not None and ev[j]["event"] == "submitted":
+            item = str(r["task"]).split(".")[0]        # a board task's verdict names the item, not the lease
+            k = after(sorted(set(verdicts.get(item, [])) | set(verdicts.get(r["task"], []))), j)
+            if k is None:
+                r["outcome"] = "pending"
+            elif ev[k]["event"] == "task_completed":
+                r["outcome"] = "landed"
+            else:
+                r["outcome"], r["reason"] = "sent_back", sent_back_why(ev[k])
+        runs.append(r)
+
+    def totals(group):
+        out = {}
+        for prog in sorted({r["program"] for r in group}):
+            mine = [r for r in group if r["program"] == prog]
+            done = [r for r in mine if r["ended"]]
+            landed = sum(r["outcome"] == "landed" for r in mine)
+            back = [r for r in mine if r["outcome"] == "sent_back"]
+            before = [r["before_edit"] for r in done if r["before_edit"]]
+            kinds = {k: sum(r["kinds"][k] for r in mine) for k in MEASURE_KINDS}
+            calls = sum(r["calls"] for r in mine)
+            out[prog] = {"runs": len(mine), "ended": len(done),
+                         "with_edit": sum(r["first_edit_ms"] is not None for r in mine),
+                         "no_edit": sum(r["first_edit_ms"] is None for r in done),
+                         "landed": landed, "sent_back": len(back), "settled": landed + len(back),
+                         "rework_rate": rate(len(back), landed + len(back)),
+                         "sent_back_why": dict(Counter(r["reason"] for r in back)),
+                         "pending": sum(r["outcome"] == "pending" for r in mine),
+                         "not_handed_in": sum(r["outcome"] == "not_handed_in" for r in mine),
+                         **{k: spread(r[k] for r in done if r[k] is not None)
+                            for k in ("elapsed_ms", "first_edit_ms", "calls")},
+                         "before_edit": {**{k: spread(b[k] for b in before)["median"]
+                                            for k in ("calls", "read", "search")}, "n": len(before)},
+                         "kinds": kinds, "calls_total": calls, "unknown_share": rate(kinds["unknown"], calls)}
+        return out
+
+    return {"runs": runs, "by_program": totals([r for r in runs if r["kind"] == "do"]),
+            "by_program_other_kinds": totals([r for r in runs if r["kind"] != "do"]),
+            "legacy": {"tasks": len(legacy), "calls": sum(legacy.values())}}
 
 
 def compute(ws) -> dict:
@@ -38,9 +143,7 @@ def compute(ws) -> dict:
 
     # ---- board
     back = [e for e in ev if e["event"] == "task_sent_back"]
-    why = Counter("conflict" if "conflicts in" in " ".join(e.get("why", [])) else
-                  "check" if "the check" in " ".join(e.get("why", [])) else
-                  "already_present" if "already there" in " ".join(e.get("why", [])) else "other" for e in back)
+    why = Counter(sent_back_why(e) for e in back)
     st = board.load(ws)
     # A change everything of which was on ham/main already lands as itself: completed, with ham/main as it was.
     duplicate = sum(1 for x in st["items"].values() if x["state"] == "completed" and x.get("landed")
@@ -149,6 +252,7 @@ def compute(ws) -> dict:
         elif e["event"] == "submitted" and e.get("node"):       # everything they did, of whatever kind
             who.setdefault(owner(e["node"]), Counter())["tasks_handed_in"] += 1
     out["owners"] = {o: dict(c) for o, c in sorted(who.items())}
+    out["agents"] = agents(ws, ev)
     out["not_measured"] = NOT_MEASURED
     return out
 
@@ -197,6 +301,44 @@ def text(m) -> str:
         lines.append(f"  {o}: {c['made']} proposed, {c['settled']} settled, {c['claimed']} taken, {c['landed']} landed, "
                      f"{c['reverted']} reverted, {c['accepted']} accepted ({pct(c['rate'])}); quota "
                      f"{c['quota']['per_day']} a day, {c['quota']['open_at_once']} open at once")
+    lines += agent_lines(m.get("agents"))
     lines.append("Not measured here:")
     lines += [f"  - {x}" for x in m["not_measured"]]
     return "\n".join(lines)
+
+
+def agent_lines(a) -> list:
+    """The 'Agents' block of `text`: a line per program, the latest runs, and what older nodes said."""
+    if not a:
+        return []
+    num = lambda x: "n/a" if x is None else f"{x:.0f}" if float(x).is_integer() else f"{x:.1f}"
+    sec = lambda ms: "n/a" if ms is None else f"{ms / 1000:.0f}"
+    pct = lambda x: "n/a" if x is None else f"{100 * x:.0f}%"
+
+    def line(prog, p):
+        fe, be = p["first_edit_ms"], p["before_edit"]
+        return (f"  {prog}: {p['runs']} runs ({p['ended']} ended), first edit median {sec(fe['median'])}s "
+                f"p90 {sec(fe['p90'])}s (n={fe['n']}), elapsed median {sec(p['elapsed_ms']['median'])}s "
+                f"p90 {sec(p['elapsed_ms']['p90'])}s, calls median {num(p['calls']['median'])}; "
+                f"before first edit median {num(be['read'])} reads, {num(be['search'])} searches "
+                f"(n={be['n']}); unknown {pct(p['unknown_share'])}; sent back {p['sent_back']} of {p['settled']} "
+                f"settled ({pct(p['rework_rate'])})")
+
+    lines = ["Agents (per run, measured on the node):"]
+    if not a["runs"]:
+        lines.append("  no measured runs yet")
+    lines += [line(prog, p) for prog, p in a["by_program"].items()]
+    if a["by_program_other_kinds"]:
+        lines.append("  Other kinds of task (research, review, ...):")
+        lines += ["  " + line(prog, p) for prog, p in a["by_program_other_kinds"].items()]
+    if a["runs"]:
+        lines.append("  task | program | first edit s | elapsed s | calls | R/S/E/X/O/U/M | outcome")
+    for r in a["runs"][-20:][::-1]:
+        split = "/".join(str(r["kinds"][k]) for k in MEASURE_KINDS)
+        lines.append(f"  {r['task']} | {r['program']} | {sec(r['first_edit_ms'])} | {sec(r['elapsed_ms'])}"
+                     f"{'' if r['ended'] else '+'} | {r['calls']} | {split} | {r['outcome']}"
+                     f"{' (' + r['reason'] + ')' if r.get('reason') else ''}")
+    lg = a["legacy"]
+    lines.append(f"  Without measures (older nodes, not put down to a program): {lg['tasks']} task(s), "
+                 f"{lg['calls']} call(s).")
+    return lines

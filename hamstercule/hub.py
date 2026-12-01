@@ -66,9 +66,39 @@ ABOUT_A_TASK = {"task_approved", "task_asked", "task_answered", "task_canceled",
                 "agent_activity"}
 
 
+RUN_ID = re.compile(r"[0-9a-f]{8,32}")
+PROGRAMS = ("claude", "codex", "agy")
+MEASURE_KINDS = ("read", "search", "edit", "run", "other", "unknown", "mixed")     # an exclusive split of calls
+MEASURE_CONTAINS = ("read", "search", "edit", "run")                             # overlapping, never summed
+
+
+def measure(m) -> dict | None:
+    """The cumulative measurement of one agent process run (stream.Activity's `measure`), as the event log keeps it:
+    each field of a known type and size, counts as plain ints within 0..10**9. Without a run id or a program it
+    cannot be attributed, and is dropped."""
+    if not isinstance(m, dict) or not isinstance(m.get("run"), str) or not RUN_ID.fullmatch(m["run"]) \
+            or not isinstance(m.get("program"), str) or not m["program"]:
+        return None
+    num = lambda x: isinstance(x, int) and not isinstance(x, bool)
+    count = lambda d, k: max(0, min(d[k], 10 ** 9)) if isinstance(d, dict) and num(d.get(k)) else 0
+    maybe = lambda k: count(m, k) if num(m.get(k)) else None
+    split = lambda k, keys: {x: count(m.get(k), x) for x in keys}
+    before = m.get("before_edit")
+    return {"v": m["v"] if num(m.get("v")) else 0, "run": m["run"], "seq": count(m, "seq"),
+            "program": m["program"] if m["program"] in PROGRAMS else "other",
+            "elapsed_ms": count(m, "elapsed_ms"), "ended": m.get("ended") is True,
+            "status": str(m["status"])[:20] if isinstance(m.get("status"), str) else "",
+            "calls": count(m, "calls"), "child": count(m, "child"), "failed": count(m, "failed"),
+            "kinds": split("kinds", MEASURE_KINDS), "contains": split("contains", MEASURE_CONTAINS),
+            "first_edit_attempt_ms": maybe("first_edit_attempt_ms"), "first_edit_ms": maybe("first_edit_ms"),
+            "before_edit": {x: count(before, x) for x in ("calls", "read", "search", "run")}
+            if isinstance(before, dict) else None}
+
+
 def activity(act) -> dict | None:
     """A node's summary of what its agent did since its last beat (stream.Activity), as the event log keeps it:
-    only these fields, each of a known type and size. Whatever a node sends, the log stays small."""
+    only these fields, each of a known type and size. Whatever a node sends, the log stays small. A `measure` (the
+    run's cumulative counts so far) is kept when it validates; on its own it is still something to say."""
     if not isinstance(act, dict):
         return None
     lines = lambda k, n, size: [str(x)[:size] for x in act.get(k) or [] if isinstance(x, str)][:n] \
@@ -79,6 +109,8 @@ def activity(act) -> dict | None:
            "files": lines("files", 20, 200), "retries": count("retries"),
            "retry_error": str(act.get("retry_error") or "")[:40], "denied": lines("denied", 5, 200)}
     out = {k: v for k, v in out.items() if v}
+    if m := measure(act.get("measure")):
+        out["measure"] = m
     return out or None
 
 
@@ -1323,7 +1355,9 @@ class Hub:
         changed so far and a digest of that work (`progress`), whose last change `expire` goes by. A beat without
         a digest, from a node older than that, leaves the lease to the clock alone. Unpublished, so a beat costs
         no commit, unless it finds two agents changing one file or carries a summary of what the agent did since
-        the last one (`activity`), which goes on the event log, at most `drive.activity_events` times a lease."""
+        the last one (`activity`), which goes on the event log, at most `drive.activity_events` times a lease. The
+        final measure of an agent run (`activity.measure` with `ended`) goes on it as `agent_measure` whatever the
+        cap, once for each run id of the lease."""
         rec = turn.tasks.get(body.get("task"))
         if not rec or rec["state"] != "leased" or rec["node"] != node or rec["lease"] != body.get("lease"):
             return {"ok": False, "error": "no such lease any more"}
@@ -1338,7 +1372,8 @@ class Hub:
         live[body["task"]] = {"lease": rec["lease"], "until": until, "t": now, "node": node,
                               "note": str(body.get("note") or old.get("note") or "")[:500],
                               "files": board.norm_scope([f for f in files if isinstance(f, str)][:200], cap=200),
-                              "told": old.get("told", {}), "activity": old.get("activity", 0)}
+                              "told": old.get("told", {}), "activity": old.get("activity", 0),
+                              "measured": old.get("measured", [])}
         if digest:
             same = digest == old.get("progress") and old.get("changed_at")
             live[body["task"]].update(progress=digest, changed_at=old["changed_at"] if same else now)
@@ -1346,6 +1381,10 @@ class Hub:
         if act and live[body["task"]]["activity"] < self.ws.cfg["drive"]["activity_events"]:
             live[body["task"]]["activity"] += 1
             self.ws.event("agent_activity", task=body["task"], node=node, **act)
+        m = (act or {}).get("measure")
+        if m and m["ended"] and m["run"] not in live[body["task"]]["measured"]:    # a run's final count, once, uncapped
+            live[body["task"]]["measured"] = (live[body["task"]]["measured"] + [m["run"]])[-10:]
+            self.ws.event("agent_measure", task=body["task"], node=node, **m)
         if rec.get("role") == "worker" and rec.get("item"):
             self.overlap(turn, body["task"], rec, live, now)
         self.ws.write_json(self.ws.p("local", "live.json"), live)
