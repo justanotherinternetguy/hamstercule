@@ -1,0 +1,39 @@
+J1f6dfc132719: queued, next to start
+J1f6dfc132719: placed on pve2-cpu
+{"log": "T060.do.1.json", "paths": [], "cmd": "Bash: cd '/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T060.do'; python3 - <<'EOF' from p\u2026"}
+{"log": "T060.do.1.json", "paths": ["hamstercule/board.py"], "cmd": "Bash: cd '/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T060.do'; python3 - <<'EOF' from p\u2026"}
+{"log": "T060.do.1.json", "paths": ["tests/test_seed.py"], "cmd": "Bash: cd '/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T060.do'; python3 - <<'EOF' from p\u2026"}
+{"log": "T061.do.1.json", "paths": ["hamstercule/codemap.py"], "cmd": "Bash: cd '/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T061.do' && python3 - <<'EOF' p='h\u2026"}
+{"log": "T061.do.1.json", "paths": ["hamstercule/instructions.py"], "cmd": "Bash: cd '/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T061.do' && python3 - <<'EOF' p='h\u2026"}
+{"log": "T066.do.1.json", "paths": ["$F/out/", "$F/out/job.log", "compute-out/Jb77ddad9fafe", "compute-out"], "cmd": "Bash: cd \"/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T066.do\"; F=.hamstercule/board/T06\u2026"}
+{"log": "T071.do.1.json", "paths": ["proto_inline.py"], "cmd": "Bash: cd \"/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T071.do/.hamstercule/board/T071/fi\u2026"}
+{"log": "T071.do.1.json", "paths": ["$F/files/", "$F/lessons.json", "compute-out/J151c697ade5b"], "cmd": "Bash: cd \"/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T071.do\"; F=.hamstercule/board/T07\u2026"}
+{"log": "T074.do.1.json", "paths": ["hamstercule/stream.py"], "cmd": "Bash: cd \"/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T074.do\" && python3 - <<'EOF' p=\"h\u2026"}
+{"log": "T074.do.1.json", "paths": ["tests/test_stream.py"], "cmd": "Bash: cd \"/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T074.do\" && python3 - <<'EOF' p=\"t\u2026"}
+{"log": "T077.do.1.json", "paths": ["hamstercule/metrics.py"], "cmd": "Bash: cd \"/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T077.do\" && python3 - <<'EOF' p=\"h\u2026"}
+{"log": "T077.do.1.json", "paths": ["hamstercule/metrics.py"], "cmd": "Bash: cd \"/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T077.do\" && python3 - <<'EOF' p=\"h\u2026"}
+{"log": "T077.do.1.json", "paths": ["hamstercule/metrics.py"], "cmd": "Bash: cd \"/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T077.do\" && python3 - <<'EOF' p=\"h\u2026"}
+{"moves": {"search->search": 21, "mixed->mixed": 44, "read->read": 21, "unknown->mixed": 21, "edit->edit": 1, "unknown->unknown": 14, "other->other": 2, "run->run": 3}, "v1_inline_script_now": {"shell.python-inline-edit+shell.grep": 5, "shell.python-inline-edit+shell.sed+shell.tail+\u2026": 1, "shell.python-inline-edit+shell.git-diff": 1, "shell.grep+shell.python-inline-run": 1, "shell.cp+shell.rm+shell.rmdir+\u2026": 1, "shell.sed+shell.grep+shell.python-inline-read": 1, "shell.ls+shell.find+shell.python-inline-read": 1, "shell.ls+shell.python-inline-read+shell.grep": 1, "shell.grep+shell.python-inline-read": 2, "shell.grep+shell.ls+shell.cat+\u2026": 1, "shell.ls+shell.grep+shell.python-inline-read+\u2026": 1, "shell.ls+shell.cp+shell.redirect+\u2026": 1, "shell.python-inline-edit+shell.ham-compute-run": 1, "shell.python-inline-edit+shell.sed": 2, "shell.unrecognised": 2}, "unknown_to_edit": {"T060.do.1.json": 3, "T061.do.1.json": 2, "T066.do.1.json": 1, "T071.do.1.json": 2, "T074.do.1.json": 2, "T077.do.1.json": 3}}
+{"v1_known_label_changed": []}
+{"classifier": "v1", "log": "T038.do.1.json", "root": "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T038.do", "calls": 0, "unknown": 0, "first_edit_ms": null}
+{"classifier": "v1", "log": "T046.do.1.json", "root": "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T046.do", "calls": 0, "unknown": 0, "first_edit_ms": null}
+{"classifier": "v1", "log": "T047.do.1.json", "root": "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T047.do", "calls": 0, "unknown": 0, "first_edit_ms": null}
+{"classifier": "v1", "log": "T057.do.1.json", "root": "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T057.do", "calls": 14, "unknown": 0, "first_edit_ms": 40940}
+{"classifier": "v1", "log": "T060.do.1.json", "root": "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T060.do", "calls": 12, "unknown": 3, "first_edit_ms": 73552}
+{"classifier": "v1", "log": "T061.do.1.json", "root": "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T061.do", "calls": 13, "unknown": 2, "first_edit_ms": 128966}
+{"classifier": "v1", "log": "T066.do.1.json", "root": "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T066.do", "calls": 18, "unknown": 4, "first_edit_ms": 125258}
+{"classifier": "v1", "log": "T071.do.1.json", "root": "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T071.do", "calls": 45, "unknown": 22, "first_edit_ms": null}
+{"classifier": "v1", "log": "T073.do.1.json", "root": "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T073.do", "calls": 15, "unknown": 2, "first_edit_ms": null}
+{"classifier": "v1", "log": "T074.do.1.json", "root": "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T074.do", "calls": 13, "unknown": 2, "first_edit_ms": 82083}
+{"classifier": "v1", "log": "T077.do.1.json", "root": "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T077.do", "calls": 12, "unknown": 5, "first_edit_ms": null}
+{"classifier": "v2", "log": "T038.do.1.json", "root": "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T038.do", "calls": 0, "unknown": 0, "first_edit_ms": null}
+{"classifier": "v2", "log": "T046.do.1.json", "root": "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T046.do", "calls": 0, "unknown": 0, "first_edit_ms": null}
+{"classifier": "v2", "log": "T047.do.1.json", "root": "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T047.do", "calls": 0, "unknown": 0, "first_edit_ms": null}
+{"classifier": "v2", "log": "T057.do.1.json", "root": "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T057.do", "calls": 14, "unknown": 0, "first_edit_ms": 40940}
+{"classifier": "v2", "log": "T060.do.1.json", "root": "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T060.do", "calls": 12, "unknown": 0, "first_edit_ms": 42650}
+{"classifier": "v2", "log": "T061.do.1.json", "root": "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T061.do", "calls": 13, "unknown": 0, "first_edit_ms": 128966}
+{"classifier": "v2", "log": "T066.do.1.json", "root": "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T066.do", "calls": 18, "unknown": 2, "first_edit_ms": 68656}
+{"classifier": "v2", "log": "T071.do.1.json", "root": "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T071.do", "calls": 45, "unknown": 13, "first_edit_ms": 251639}
+{"classifier": "v2", "log": "T073.do.1.json", "root": "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T073.do", "calls": 15, "unknown": 2, "first_edit_ms": null}
+{"classifier": "v2", "log": "T074.do.1.json", "root": "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T074.do", "calls": 13, "unknown": 0, "first_edit_ms": 32659}
+{"classifier": "v2", "log": "T077.do.1.json", "root": "/Users/andrew/Rodent Research/hamstercule/.ham-node/wt/T077.do", "calls": 12, "unknown": 2, "first_edit_ms": 54499}

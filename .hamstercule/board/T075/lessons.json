@@ -1,0 +1,10 @@
+[
+  {"title": "Record v1 labels from HEAD's own stream.py, not T071's copy",
+   "sentence": "To compare classifier versions, save `git show HEAD:hamstercule/stream.py` into the task's files/ folder and import it beside the worktree's stream.py.",
+   "content": "T071's files/stream_v1.py predates T074's root inference, so its replay() takes no root and its first_edit_ms differs from the current v1 for reasons unrelated to the rules. HEAD's copy is the version actually pinned, and it runs on the cluster from files/ (K039).",
+   "pitfall": true},
+  {"title": "Kind.paths is read only by Activity.project_edit",
+   "sentence": "A change that only rewrites Kind.paths (for example joining relative paths onto a shell `cd DIR`) cannot change a call's label; check first_edit_ms on saved logs instead.",
+   "content": "In T075, joining edit paths onto a literal shell `cd` stopped `cd .hamstercule/board/T071/files && python3 - <<EOF open('x','w')` from counting as a project edit. The cost is that absolute paths then need an Activity root, which the node and replay both supply.",
+   "pitfall": false}
+]

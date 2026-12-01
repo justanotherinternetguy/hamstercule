@@ -1494,3 +1494,5 @@
 {"t": 1796150267, "event": "agent_activity", "task": "T070.do", "node": "agy-laptop-d7271a4f", "calls": 3, "recent": ["read_file", "read_file", "read_file"]}
 {"t": 1796150268, "event": "agent_activity", "task": "T072.do", "node": "agy-laptop-d7271a4f", "calls": 3, "recent": ["write_file", "run_command: mkdir -p .hamstercule/board/T072/files/_in/board .hamstercule/board/T072/files/_in/ws_…", "run_command: /home/thinkies/NewGit/hamstercule/bin/ham compute run --heavy \\ --output .hamstercule/…"]}
 {"t": 1796150274, "event": "compute_job", "job": "J0ce1f589e237", "by": "agy-laptop-d7271a4f", "gpu": false, "heavy": true, "task": "T072.do"}
+{"t": 1796150282, "event": "submitted", "task": "T075.do", "node": "Pommedeterre08314-dc730941", "sha": "df11fa42d37b4e8716c76789b2c0046d82f1a1a4"}
+{"t": 1796150283, "event": "compute_job", "job": "Jce660e3b5028", "by": "hub", "gpu": false, "heavy": true, "task": null}
