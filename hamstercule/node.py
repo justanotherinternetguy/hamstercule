@@ -13,6 +13,7 @@ import json
 import os
 import posixpath
 import re
+import shlex
 import shutil
 import signal
 import stat
@@ -137,6 +138,55 @@ def write_plain(path, text):
     finally:
         with contextlib.suppress(OSError):
             os.unlink(tmp)
+
+
+TASK_TEXT = re.compile(r"(<task-text>.*?</task-text>)", re.S)
+RETRY = "\n\n## This is a retry\n\n"
+WHOLE = r"(?<![\w./~-]){}(?![\w/~-]|\.[\w/])"       # a path standing whole, not the start of a longer one
+
+
+def localize_prompt(text, hub_paths, root, ham) -> str:
+    """The hub's rendered prompt of a task, with the hub's two absolute paths (its root and its ham command, which
+    render.portable writes quoted for the shell) turned into this node's: `root` (the task's worktree) and `ham`.
+    A raw path, when its quoted form differs, is replaced only where it stands as a whole path, never as the start
+    of a longer one. What stands inside <task-text> was written by others and is left exactly as it is."""
+    pairs = []
+    for hub, here in ((hub_paths["root"], str(root)), (hub_paths["ham"], str(ham))):
+        q = shlex.quote(hub)
+        # a quoted form delimits itself; one the shell needs no quotes for is a raw path, and is matched as one
+        pairs.append((re.escape(q) if q != hub else WHOLE.format(re.escape(hub)), shlex.quote(here)))
+        if q != hub:
+            pairs.append((WHOLE.format(re.escape(hub)), here))
+    pairs.sort(key=lambda x: -len(x[0]))         # the longer first: a root may be the start of the ham path
+    find = re.compile("|".join(f"({p})" for p, _ in pairs))
+    sub = lambda m: pairs[m.lastindex - 1][1]
+    return "".join(part if i % 2 else find.sub(sub, part) for i, part in enumerate(TASK_TEXT.split(text)))
+
+
+def with_notes(text, thread) -> str:
+    """A board prompt with its notes block (messages.render, which board.prompt puts right after the task's text)
+    made `thread`, the notes as they stand now: the hub's copy was rendered when the task was issued, and notes
+    left since (a takeover note, an answer) are part of what the next holder reads."""
+    m = TASK_TEXT.search(text)
+    if m is None or not text.startswith("\n\n", m.end()):
+        return text
+    at = end = m.end() + 2
+    head, close = "## Notes on this task\n", f"</{messages.FENCE}>\n\n"
+    if text.startswith(head, at):
+        end = text.find(close, at)
+        if end < 0:
+            return text
+        end += len(close)
+    return text[:at] + (thread.rstrip() + "\n\n" if thread else "") + text[end:]
+
+
+def retried(text, errors) -> str:
+    """A prompt with its `## This is a retry` section (the one board.prompt writes) put in place of any it had."""
+    at = text.rfind(RETRY)
+    if at >= 0 and at > text.rfind("</task-text>"):
+        text = text[:at]
+    return (text + RETRY + "A previous attempt left output that could not be accepted:\n\n"
+            + "\n".join(f"- {e}" for e in list(errors)[:12]) + "\n\nFix these; earlier files may still be there.\n")
 
 
 def exclude_locally(root, entry):
@@ -740,7 +790,7 @@ class Node:
             if t in skip:
                 continue
             try:
-                out.append(self.prepare(l, held[t], tar))
+                out.append(self.prepare(l, held[t], tar, hub_paths=reply.get("hub_paths")))
             except Unauthorized:
                 raise
             except Exception as e:          # one lease that cannot be set up here must not keep the others back
@@ -749,9 +799,12 @@ class Node:
                 "unqualified": reply.get("qualified") is False, **({"failed": failed} if failed else {}),
                 "code": self.named(reply)}
 
-    def prepare(self, lease, held=False, tar=None) -> dict:
+    def prepare(self, lease, held=False, tar=None, hub_paths=None) -> dict:
         """The worktree and prompt of a lease. A lease this node already holds is left exactly as it is: an agent
-        may be at work in it."""
+        may be at work in it. A board task keeps the prompt the hub rendered, which a fresh worktree holds, with
+        only the hub's root and ham paths (`hub_paths`, from the hub's reply) made this node's: a node on older
+        code would drop sections the hub's templates have and its own lack. A round task, whose prompt names the
+        drafts' checkouts made here, and a reply from a hub that names no paths, get the prompt rendered here."""
         tid = lease["task"]
         wt = self.dir / "wt" / tid
         if rev(self.proj, lease["base"] or "none") is None:
@@ -783,7 +836,11 @@ class Node:
             if task.ctx.get("slot"):
                 ws.abs(task.ctx["slot"]["work"]).mkdir(parents=True, exist_ok=True)
                 (ws.abs(task.ctx["slot"]["dir"]) / "evidence").mkdir(parents=True, exist_ok=True)
-            ws.write_text(path, self.prompt(ws, st, task, rec, rec.get("errors", [])))
+            hub = self.hub_prompt(path, rec, hub_paths)
+            ws.write_text(path, with_notes(localize_prompt(hub, hub_paths, ws.root, render.HAM),
+                                           messages.render(ws, task.ctx["item"])) if hub is not None
+                          else self.prompt(ws, st, task, rec, rec.get("errors", [])))
+            self.localized(tid, {"lease": lease["lease"], **hub_paths} if hub is not None else None, change=True)
         hint = ws.cfg["models"].get(task.role) or ws.cfg["models"].get("default") or {}
         # How hard a board task is says how much thinking it gets: an easy one should not spend a hard one's usage.
         effort = (ws.cfg["board"].get("effort") or {}).get(task.ctx.get("difficulty") or "") or hint.get("effort")
@@ -792,6 +849,39 @@ class Node:
                 **{k: v for k, v in hint.items() if k.endswith("_model")},
                 "until": lease["until"], "lease": lease["lease"],
                 **({"compute": task.ctx["compute"]} if task.ctx.get("compute") else {})}
+
+    @staticmethod
+    def hub_prompt(path, rec, hub_paths) -> str | None:
+        """The hub's rendered prompt of a board task in a fresh worktree, when it can be made this node's: the hub
+        named its root and ham paths, and the prompt names that root, quoted, outside the task's text."""
+        if "item" not in rec or not isinstance(hub_paths, dict) or not all(
+                isinstance(hub_paths.get(k), str) and hub_paths[k] for k in ("root", "ham")):
+            return None
+        text = read_plain(path)
+        if text is None or not any(shlex.quote(hub_paths["root"]) in part
+                                   for part in TASK_TEXT.split(text)[::2]):     # rendered at another root
+            return None
+        return text
+
+    def localized(self, tid, rec=None, change=False) -> dict | None:
+        """The lease and hub paths under which the prompt of `tid` was made from the hub's copy, kept in
+        host/hub_paths.json. With `change`, record `rec`, or forget it with None (the prompt was rendered here).
+        Kept in host/, which no agent writes: an agent must not make the node take its prompt file for the hub's."""
+        path = self.host / "hub_paths.json"
+        with self.locked():
+            try:
+                cur = json.loads(read_plain(path) or "{}")
+            except ValueError:
+                cur = {}
+            cur = {t: l for t, l in (cur if isinstance(cur, dict) else {}).items()
+                   if isinstance(l, dict) and (t in self.leases() or t == tid)}     # none outlives its lease
+            if change and (rec is not None or tid in cur):
+                if rec is None:
+                    cur.pop(tid)
+                else:
+                    cur[tid] = rec
+                write_plain(path, json.dumps(cur))
+            return cur.get(tid)
 
     @staticmethod
     def prompt(ws, st, task, rec, errors) -> str:
@@ -873,7 +963,11 @@ class Node:
         nothing it left there is written through."""
         d = ws.p("prompts")
         if not (ws.dir.is_symlink() or d.is_symlink()) and d.is_dir():
-            write_plain(d / f"{task.id}.md", self.prompt(ws, st, task, rec, [str(p) for p in problems]))
+            path, errors = d / f"{task.id}.md", [str(p) for p in problems]
+            lease = (self.cfg["leases"].get(task.id) or {}).get("lease")
+            # a prompt made from the hub's copy keeps it, and is given the retry section board.prompt writes
+            text = read_plain(path) if lease and (self.localized(task.id) or {}).get("lease") == lease else None
+            write_plain(path, retried(text, errors) if text is not None else self.prompt(ws, st, task, rec, errors))
 
     def release(self, tid, why=None, stuck=False, refused=False):
         """Hand a task back. `why` goes on the event log and the task's thread; `stuck` says its agent was stopped

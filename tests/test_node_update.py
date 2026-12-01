@@ -545,6 +545,82 @@ class NodeFollowsTheHub(unittest.TestCase):
 # ==== 4. prompt localization ====
 
 
+class PromptLocalization(unittest.TestCase):
+    """A node keeps the prompt the hub rendered for a board task, sections its own code lacks included, and makes
+    only the hub's root and ham paths its own; the task's text is never touched."""
+
+    HUB = {"root": "/hub root/x", "ham": "/hub root/x/bin/ham"}
+    EXTRA = "\n## Future Hub Section\n\nOnly the hub's templates have this.\n"
+
+    def test_a_only_the_quoted_paths_outside_the_task_text_change(self):
+        from hamstercule import node as nodemod
+        task = "<task-text>\nRun cd '/hub root/x' then '/hub root/x/bin/ham' check.\n</task-text>"
+        hub = ("# A Hamstercule task\n\n`ham` = `'/hub root/x/bin/ham'`.\n\nRoot: `'/hub root/x'` (run there).\n"
+               "cd '/hub root/x' && '/hub root/x/bin/ham' check T1.do\n"
+               "raw /hub root/x stands alone, /hub root/x/other and /hub root/xy are other paths\n"
+               + self.EXTRA + "\n## The task\n\n" + task + "\n\nEnd.\n")
+        out = nodemod.localize_prompt(hub, self.HUB, Path("/node wt/T1.do"), Path("/node code/bin/ham"))
+        self.assertEqual(out, hub.replace("'/hub root/x/bin/ham'", "'/node code/bin/ham'", 2)
+                         .replace("'/hub root/x'", "'/node wt/T1.do'", 2)
+                         .replace("raw /hub root/x stands", "raw /node wt/T1.do stands"))
+        self.assertIn(self.EXTRA, out)
+        self.assertEqual(out.count(task), 1)                            # byte for byte
+        self.assertIn("/hub root/x/other and /hub root/xy", out)
+
+    def take(self):
+        """alice takes a board task; the worktree she makes holds the hub's prompt with a section of the hub's own."""
+        from hamstercule import node as nodemod
+        from test_board import BoardTeam
+        self.t = BoardTeam(tmpdir(self), names=("alice",))
+        self.addCleanup(self.t.close)
+        real = nodemod.Node.materialise
+
+        def materialise(node, dest, clean=False, tar=None):
+            ws = real(node, dest, clean, tar)
+            if Path(dest).parent.name == "wt":
+                for f in ws.p("prompts").glob("*.md"):
+                    f.write_text(f.read_text() + self.EXTRA)
+            return ws
+        self.t.post("add mul", body="Add mul in calc.py.", check="tests")
+        self.t.hub.cycle(now=self.t.clock)
+        alice = self.t.nodes["alice"]
+        with patch.object(nodemod.Node, "materialise", materialise):
+            (task,) = alice.next(1)["tasks"]
+        return alice, task, materialise
+
+    def test_b_prepare_keeps_the_hubs_prompt_and_falls_back_without_hub_paths(self):
+        import shlex
+        from hamstercule import node as nodemod
+        alice, task, materialise = self.take()
+        wt, path = Path(task["worktree"]), Path(task["prompt_file"])
+        text = path.read_text()
+        self.assertIn(self.EXTRA, text)
+        self.assertIn(f"Root: `{shlex.quote(str(wt))}`", text)
+        self.assertNotIn(str(self.t.ws.root), text)
+        lease = alice.leases()[task["id"]]
+        self.assertEqual(alice.localized(task["id"])["lease"], lease["lease"])
+        with patch.object(nodemod.Node, "materialise", materialise):     # an older hub names no paths
+            alice.prepare(lease)
+        text = path.read_text()
+        self.assertNotIn("Future Hub Section", text)
+        self.assertIn(f"Root: `{shlex.quote(str(wt))}`", text)
+        self.assertIsNone(alice.localized(task["id"]))
+
+    def test_c_a_retry_on_a_localized_prompt_keeps_it_and_adds_the_retry_section(self):
+        alice, task, _ = self.take()
+        path = Path(task["prompt_file"])
+        res = alice.submit(task["id"])                                  # nothing written: refused here
+        self.assertFalse(res["ok"])
+        for _ in range(2):
+            text = path.read_text()
+            self.assertIn(self.EXTRA, text)
+            self.assertEqual(text.count("## This is a retry"), 1)
+            self.assertIn("## This is a retry\n\nA previous attempt left output that could not be accepted:\n\n- ",
+                          text)
+            self.assertTrue(text.endswith("\n\nFix these; earlier files may still be there.\n"))
+            alice.submit(task["id"])                                    # a second refusal replaces the section
+
+
 # (section end)
 
 
