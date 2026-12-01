@@ -2814,3 +2814,4 @@
 {"t": 1796167239, "event": "agent_measure", "task": "T134.do", "node": "claude-laptop-3dcff640", "v": 2, "run": "373476a81d1f", "seq": 5, "program": "claude", "elapsed_ms": 289696, "ended": true, "status": "success", "calls": 20, "child": 0, "failed": 1, "kinds": {"read": 2, "search": 1, "edit": 3, "run": 2, "other": 1, "unknown": 2, "mixed": 9}, "contains": {"read": 10, "search": 8, "edit": 8, "run": 3}, "first_edit_attempt_ms": 35144, "first_edit_ms": 35645, "before_edit": {"calls": 5, "read": 5, "search": 4, "run": 0}}
 {"t": 1796167239, "event": "submitted", "task": "T134.do", "node": "claude-laptop-3dcff640", "sha": "075a90cd5f78148140ba34144aefd81339e7ef2d"}
 {"t": 1796167239, "event": "compute_job", "job": "Jabfabaef1712", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796167247, "event": "compute_done", "job": "J2506b38dfefb", "executor": "pve2-cpu", "exit": 0}
