@@ -1,0 +1,4 @@
+[{"title": "Agents call ham through a shell variable, so match $H after an assignment-only segment",
+  "sentence": "When classing shell segments by program, remember assignment-only segments (H=/path/bin/ham) and substitute $H/${H} before taking the program's basename.",
+  "content": "In 5 saved Claude logs (T102-T126), 15 of the pre-edit `ham` units were `$H notes|read|recall`, which a basename match counts as `other`. hamstercule/census.py does this substitution.",
+  "pitfall": true}]

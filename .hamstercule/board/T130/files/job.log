@@ -1,0 +1,144 @@
+J6d7bf43844d3: queued, next to start
+J6d7bf43844d3: placed on pve2-cpu
++ python3 --version
+Python 3.12.3
++ python3 tests/run.py -j 8 test_census test_stream
+........................
+J6d7bf43844d3: running on pve2-cpu
+..............
+38 tests in 6s on 8 workers; slowest: test_a_session_kept_up_by_what_it_left_running_is_ 6s, test_a_run_that_repeats_itself_is_stopped 4s, test_a_run_stopped_as_stuck_is_handed_back_with_it 3s, test_the_final_measure_of_a_run_reaches_the_hub_be 3s, test_an_urgent_note_is_given_into_the_running_sess 1s
+OK
++ B=.hamstercule/board/T130/files
++ python3 -m hamstercule.census .hamstercule/board/T130/files/in/T041.do.1.json .hamstercule/board/T130/files/in/T102.do.1.json .hamstercule/board/T130/files/in/T104.do.1.json .hamstercule/board/T130/files/in/T107.do.1.json .hamstercule/board/T130/files/in/T114.do.1.json .hamstercule/board/T130/files/in/T122.do.1.json .hamstercule/board/T130/files/in/T123.do.1.json .hamstercule/board/T130/files/in/T124.do.1.json .hamstercule/board/T130/files/in/T125.do.1.json .hamstercule/board/T130/files/in/T126.do.1.json .hamstercule/board/T130/files/in/T127.do.1.json .hamstercule/board/T130/files/in/T128.do.1.json .hamstercule/board/T130/files/in/T129.do.1.json
++ echo exit 0
+exit 0
++ python3 -m hamstercule.census .hamstercule/board/T130/files/in/T041.do.1.json .hamstercule/board/T130/files/in/T102.do.1.json .hamstercule/board/T130/files/in/T104.do.1.json .hamstercule/board/T130/files/in/T107.do.1.json .hamstercule/board/T130/files/in/T114.do.1.json .hamstercule/board/T130/files/in/T122.do.1.json .hamstercule/board/T130/files/in/T123.do.1.json .hamstercule/board/T130/files/in/T124.do.1.json .hamstercule/board/T130/files/in/T125.do.1.json .hamstercule/board/T130/files/in/T126.do.1.json .hamstercule/board/T130/files/in/T127.do.1.json .hamstercule/board/T130/files/in/T128.do.1.json .hamstercule/board/T130/files/in/T129.do.1.json
++ echo exit 0
+exit 0
++ cmp .hamstercule/board/T130/files/out1.jsonl .hamstercule/board/T130/files/out2.jsonl
++ echo IDENTICAL
+IDENTICAL
++ tail -1 .hamstercule/board/T130/files/out1.jsonl
++ python3 -m json.tool
++ head -120
+{
+    "replay_agreement": {
+        "differ": [],
+        "n": 5,
+        "same": 5
+    },
+    "skipped": [
+        {
+            "task": "T041",
+            "why": "no project edit"
+        },
+        {
+            "task": "T104",
+            "why": "no project edit"
+        },
+        {
+            "task": "T122",
+            "why": "no project edit"
+        },
+        {
+            "task": "T123",
+            "why": "no project edit"
+        },
+        {
+            "task": "T125",
+            "why": "no project edit"
+        },
+        {
+            "task": "T127",
+            "why": "no project edit"
+        },
+        {
+            "task": "T128",
+            "why": "no project edit"
+        },
+        {
+            "task": "T129",
+            "why": "no project edit"
+        }
+    ],
+    "summary": {
+        "answered": {
+            "by_class": {
+                "board": 49.0,
+                "git": 7.0,
+                "ham": 18.0,
+                "instructions": 2.0,
+                "tests": 2.0
+            },
+            "calls_wholly": 23,
+            "of_calls": 90,
+            "of_units": 204.0,
+            "units": 78.0
+        },
+        "calls_single_target": {
+            "(mixed targets)": 24,
+            "board": 13,
+            "git": 1,
+            "ham": 4,
+            "module": 38,
+            "other-project": 2,
+            "outside": 4,
+            "tests": 4
+        },
+        "first_edit": {
+            "tool": {
+                "Bash": 4,
+                "Edit": 1
+            }
+        },
+        "per_task": [
+            {
+                "calls_wholly": 0,
+                "contains_r_s": 18,
+                "ham": 1.0,
+                "instructions": 1.0,
+                "module": 23.5,
+                "pre_calls": 12,
+                "task": "T102",
+                "tests": 8.5,
+                "units": 34.0
+            },
+            {
+                "calls_wholly": 0,
+                "contains_r_s": 3,
+                "module": 3.0,
+                "pre_calls": 2,
+                "task": "T107",
+                "units": 3.0
+            },
+            {
+                "board": 1.0,
+                "calls_wholly": 0,
+                "contains_r_s": 28,
+                "instructions": 1.0,
+                "module": 31.0,
+                "pre_calls": 20,
+                "task": "T114",
+                "tests": 5.0,
+                "units": 38.0
+            },
+            {
+                "board": 26.0,
+                "calls_wholly": 7,
+                "contains_r_s": 37,
+                "git": 1.0,
+                "ham": 1.0,
+                "module": 33.0,
+                "other-project": 4.0,
+                "pre_calls": 30,
+                "task": "T124",
+                "units": 65.0
+            },
+            {
+                "board": 22.0,
+                "calls_wholly": 16,
+                "contains_r_s": 31,
+                "git": 6.0,
+                "ham": 16.0,
+                "module": 4.0,
+J6d7bf43844d3: .hamstercule/board/T130/files/out1.jsonl -> /home/thinkies/NewGit/hamstercule-agents/claude/.ham-node/wt/T130.do/compute-out/J6d7bf43844d3/.hamstercule/board/T130/files/out1.jsonl
