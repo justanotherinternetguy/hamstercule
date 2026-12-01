@@ -113,7 +113,7 @@ def _end(p):
 PRIVATE = frozenset({"password.json", "tokens.json", "people.json", "mcp_keys.json", "discord.json", "JOIN.md",
                      "login_failures.json", "seen.json", "inbox.json", "mcp_inbox.json", "mcp_heard.json",
                      "live.json", "serving.lock", "git", "remote.git", "node", "outbox", "index", "index.board",
-                     "index.state", "index.upstream"})
+                     "index.state", "index.upstream", "blobs.json"})
 
 
 def hide(tree, root, data=False) -> str:

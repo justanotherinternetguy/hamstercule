@@ -1916,6 +1916,10 @@ class Hub:
             self.ws.event("mirror_failed", error=f"following the project's branch: {e}"[:300])
         self.notice_checkout()
         self.handle([], now, push)
+        if time.monotonic() - getattr(self, "_collected", -1e9) > 3600:     # uploads nothing uses, hourly
+            self._collected = time.monotonic()
+            with self.ws.lock():
+                library.collect(self.ws, self.clock() if now is None else now)
         turn = Turn(self)
         waiting = [{"id": t, "role": r["role"], "state": r["state"], "node": r.get("node")}
                    for t, r in sorted(turn.tasks.items()) if r["state"] in ("open", "leased")]

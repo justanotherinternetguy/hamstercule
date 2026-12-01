@@ -87,7 +87,8 @@ class BoardHandoffs(unittest.TestCase):
         mine = texts[f"{a}.do"]
         block = mine[mine.index("## Must / Must not"):mine.index("## Output files")]
         self.assertIn('"Never push to a remote; the human does that." (problem statement, Rules)', block)
-        self.assertIn(f'"It must handle negative numbers." (the text of task {a}, as posted by human)', block)
+        self.assertNotIn("negative numbers", block)                 # the poster's words stay in the task text
+        self.assertIn("It must handle negative numbers.", mine[mine.index("<task-text>"):mine.index("</task-text>")])
         self.assertIn(f"Pass the check `tests` on the change merged onto the integration branch. (task {a}'s check; "
                       "checked)", block)
         self.assertIn("Change the protected files (check.py)", block.split("Must not:")[1])

@@ -49,7 +49,8 @@ SECURITY_HEADERS = (("X-Content-Type-Options", "nosniff"), ("X-Frame-Options", "
                                                 "frame-ancestors 'none'; base-uri 'none'; form-action 'none'"))
 
 MAX_BODY = 1_000_000
-MAX_PUSH = 2 * 1024 ** 3        # one push of commits to the hub's repository
+MAX_PUSH = 2 * 1024 ** 3        # one push of commits to the hub's repository, with team.max_push_mb at 0
+BUSY, BUSY_LOCK = {}, threading.Lock()      # {id(hub): {member: requests being answered}}
 LOOPBACK = ("127.0.0.1", "::1", "localhost")
 
 
@@ -212,6 +213,8 @@ def make_handler(hub):
             if member and login and (hub.login_of(member) or "").lower() not in ("", login.lower()):  # a key carried to another
                 member, why = None, (f"this agent's key belongs to {hub.login_of(member)}, and the caller is "  # person
                                      f"{login}: each person logs their own agents in")
+            if member is not None and not self.hold(member):
+                return None
             if member is None:                  # the body, if any, is left unread: never parse it as a request
                 data = json.dumps({"error": why}).encode()
                 self.close_connection = True
@@ -223,6 +226,37 @@ def make_handler(hub):
                 self.end_headers()
                 self.wfile.write(data)
             return member
+
+        def hold(self, member) -> bool:
+            """Count this request against its agent's `team.max_requests` open at once, until it is answered
+            (handle_one_request lets go). Over it: 429, so that one agent cannot take every thread of the hub."""
+            limit = hub.cfg("max_requests")
+            with BUSY_LOCK:
+                busy = BUSY.setdefault(id(hub), {})
+                if limit and busy.get(member, 0) >= limit:
+                    refused = True
+                else:
+                    busy[member] = busy.get(member, 0) + 1
+                    self._held = member
+                    refused = False
+            if refused:
+                self.close_connection = True
+                self.reply(429, {"error": f"{member} has {limit} requests open at the hub already "
+                                          "(team.max_requests): wait for one to finish"})
+            return not refused
+
+        def handle_one_request(self):
+            self._held = None
+            try:
+                super().handle_one_request()
+            finally:
+                if self._held is not None:
+                    with BUSY_LOCK:
+                        busy = BUSY.get(id(hub), {})
+                        busy[self._held] -= 1
+                        if busy[self._held] <= 0:
+                            del busy[self._held]
+                    self._held = None
 
         def api(self):
             """The API path, whatever prefix a reverse proxy mounted the hub under; None for the status page."""
@@ -346,7 +380,8 @@ def make_handler(hub):
             root = hub.ws.p("local", "git")
             if not (root / CODE / "HEAD").exists():
                 return self.reply(404, {"error": "this hub does not serve its code: clone it from the project's remote"})
-            body, n = self.body_file(MAX_PUSH) if self.command == "POST" else (None, 0)
+            body, n = self.body_file(hub.cfg("max_push_mb") * 1024 * 1024 or MAX_PUSH) if self.command == "POST" \
+                else (None, 0)
             p, done = None, False
             env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "GIT_PROJECT_ROOT": str(root),
                    "GIT_HTTP_EXPORT_ALL": "1", "PATH_INFO": path, "QUERY_STRING": urlparse(self.path).query,
@@ -548,9 +583,20 @@ def make_handler(hub):
                     except HamError as e:
                         return self.reply(401, {"error": str(e)})
                 if api == "/v1/blob":                   # as large as a submitted file: streamed to disk, not memory
+                    owner, quota = hub.owner(hub.team(), node), hub.cfg("blob_quota_mb") * 1024 * 1024
+                    if quota and library.used(hub.ws, owner) >= quota:       # full: not a byte read
+                        self.close_connection = True
+                        return self.reply(413, {"error": f"{owner}'s attachments already take what team."
+                                                         "blob_quota_mb allows on the hub"})
                     f, n = self.body_file(hub.cfg("max_file_mb") * 1024 * 1024, "an attachment")
                     with f:
-                        return self.reply(200, {"sha256": library.put_blob(hub.ws, f), "bytes": n})
+                        sha = library.put_blob(hub.ws, f)
+                    try:
+                        with hub.ws.lock():
+                            library.charge(hub.ws, sha, owner, n, quota, hub.clock())
+                    except HamError as e:
+                        return self.reply(413, {"error": str(e)})
+                    return self.reply(200, {"sha256": sha, "bytes": n})
                 raw = self.body(MAX_BODY)
                 raw = raw or b"{}"
                 if api.startswith("/mcp"):

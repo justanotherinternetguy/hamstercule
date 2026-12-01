@@ -281,9 +281,9 @@ class Mcp(unittest.TestCase):
         t.hub.publish(push=False)
         said, err = self.call("read_file", path=".hamstercule/big.md")
         self.assertFalse(err)
-        self.assertTrue(said.startswith("é" * 100))
+        self.assertTrue(said.startswith('<file path=".hamstercule/big.md">\n' + "é" * 100))
         self.assertIn("only its first", said)
-        self.assertLessEqual(len(said), mcp.CHARS + 100)
+        self.assertLessEqual(len(said), mcp.CHARS + 150)
 
     def test_the_server_says_the_plugins_version(self):
         plugin = json.loads((HERE.parent / ".claude-plugin" / "plugin.json").read_text())

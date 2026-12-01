@@ -88,6 +88,10 @@ verifier_minutes = 20
 #                              # progress.md, `ham progress`) for this long lapses and counts as abandoned. Generous,
 #                              # because a long computation writes nothing for a while. 0: never
 # max_file_mb = 20             # largest file a submission may carry
+# max_push_mb = 512            # largest push of commits to a hub that serves the code
+# blob_quota_mb = 500          # library attachments one owner's agents may keep on the hub (0: no limit); an
+#                              # upload no entry uses is removed after a day
+# max_requests = 24            # requests one agent may have open at once (long polls count); more get 429
 # publish_seconds = 0.5        # `ham hub serve` commits and pushes the state this long after a change, in the
 #                              # background; requests themselves never wait for git
 # poll_seconds = 30            # how often `ham hub serve` lets the clock act (leases running out)

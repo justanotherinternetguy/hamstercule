@@ -339,6 +339,68 @@ def put_blob(ws, data) -> str:
     return sha
 
 
+BLOB_GRACE = 86400     # seconds an upload may wait to be attached to an entry before it is removed
+
+
+def uploads(ws) -> dict:
+    """{sha256: {"bytes": n, "owners": {owner: when}}}: who uploaded each attachment, on the hub machine alone."""
+    got = ws.read_json(ws.p("local", "blobs.json"), {})
+    return got if isinstance(got, dict) else {}
+
+
+def used(ws, owner, table=None) -> int:
+    """Bytes of attachments `owner`'s agents uploaded that the hub still keeps (one stored by two owners counts
+    for each)."""
+    table = uploads(ws) if table is None else table
+    return sum(int(r.get("bytes") or 0) for r in table.values() if owner in (r.get("owners") or {}))
+
+
+def charge(ws, sha, owner, n, quota, now):
+    """Count one upload against its owner's `quota` (bytes; 0: none). Over it, the upload is not kept, unless
+    another owner's upload or an entry has the same content, and the hub says no. The caller holds the lock."""
+    table = uploads(ws)
+    rec = table.get(sha) or {"bytes": n, "owners": {}}
+    if owner not in rec["owners"]:
+        if quota and used(ws, owner, table) + n > quota:
+            if not rec["owners"] and sha not in referenced(ws):
+                with contextlib.suppress(FileNotFoundError):
+                    blob_path(ws, sha).unlink()
+            raise HamError(f"{owner}'s attachments would take more than team.blob_quota_mb "
+                           f"({quota // (1024 * 1024)} MB) on the hub; attachments no entry uses are removed after a "
+                           "day")
+        rec["owners"][owner] = now
+    rec["bytes"] = n
+    table[sha] = rec
+    ws.write_json(ws.p("local", "blobs.json"), table)
+
+
+def referenced(ws) -> set:
+    return {a.get("sha256") for e in entries(ws) for a in e.get("attachments") or [] if isinstance(a, dict)}
+
+
+def collect(ws, now, grace=BLOB_GRACE) -> int:
+    """Remove attachments no library entry uses that were uploaded more than `grace` seconds ago: an upload
+    never shared would otherwise stay for good. Returns how many went. The caller holds the lock."""
+    d = ws.p("library", "blobs")
+    if not d.is_dir():
+        return 0
+    keep, table, gone = referenced(ws), uploads(ws), 0
+    for f in d.iterdir():
+        if f.name.startswith(".") or f.name in keep:
+            continue
+        rec = table.get(f.name) or {}
+        when = max((rec.get("owners") or {}).values(), default=None)
+        with contextlib.suppress(OSError):
+            if (when if when is not None else f.stat().st_mtime) < now - grace:
+                f.unlink()
+                table.pop(f.name, None)
+                gone += 1
+    for sha in [s for s in table if s not in keep and not blob_path(ws, s).exists()]:
+        table.pop(sha)
+    ws.write_json(ws.p("local", "blobs.json"), table)
+    return gone
+
+
 def alike(a, b) -> bool:
     """Do two titles say nearly the same thing? The one test for a likely duplicate, on the board and here."""
     import difflib

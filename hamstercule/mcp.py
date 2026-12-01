@@ -20,7 +20,7 @@ import tempfile
 import threading
 from pathlib import Path
 
-from . import board, library, messages
+from . import board, library, messages, render
 from .gitio import IDENT, STATE, git, git_rc, rev
 from .ws import WS, HamError
 
@@ -533,7 +533,8 @@ def tool_read_file(hub, member, path, task=None):
     if git_rc(hub.root, "cat-file", "-t", f"{ref}:{path}")[1] != "blob":
         raise ToolError(f"no such file: {path}")
     text, more = _head(hub.root, "cat-file", "blob", f"{ref}:{path}")
-    return text + (f"\n… (the file goes on; only its first {CHARS} characters are shown)" if more else "")
+    return render.fenced("file", text + (f"\n… (the file goes on; only its first {CHARS} characters are shown)"
+                                         if more else ""), path=path)
 
 
 def tool_read_diff(hub, member, task):
@@ -542,7 +543,8 @@ def tool_read_diff(hub, member, task):
     if not item or not item.get("cand") or rec["role"] != "board_reviewer":
         raise ToolError(f"{task} is not a review of a change")
     text, more = _head(hub.root, "show", "--stat", "--patch", "--format=%s%n%n%b", item["cand"])
-    return text.strip() + ("\n… (truncated; read the files with read_file and `task`)" if more else "")
+    return render.fenced("change", text.strip() + ("\n… (truncated; read the files with read_file and `task`)"
+                                                   if more else ""), task=task)
 
 
 def _head(root, *args) -> tuple[str, bool]:
