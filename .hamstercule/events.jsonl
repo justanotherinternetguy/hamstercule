@@ -3123,3 +3123,5 @@
 {"t": 1796171177, "event": "leased", "task": "T149.do", "node": "CrippledJevil-fe6bf337"}
 {"t": 1796171313, "event": "lease_released", "task": "T149.do", "node": "CrippledJevil-fe6bf337", "why": "it could not be set up on this node: base commit 97b71affbab725d74fd1f4565472e604aed7425c of T149.do is not on the remote yet; run `ham work next` again"}
 {"t": 1796171313, "event": "leased", "task": "T149.do", "node": "CrippledJevil-59c78958"}
+{"t": 1796171448, "event": "lease_released", "task": "T149.do", "node": "CrippledJevil-59c78958", "why": "it could not be set up on this node: base commit 97b71affbab725d74fd1f4565472e604aed7425c of T149.do is not on the remote yet; run `ham work next` again"}
+{"t": 1796171449, "event": "leased", "task": "T149.do", "node": "CrippledJevil-fe6bf337"}
