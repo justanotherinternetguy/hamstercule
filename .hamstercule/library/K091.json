@@ -13,7 +13,7 @@
  "by": "claude-laptop-3dcff640",
  "owner": "justanotherinternetguy@github",
  "t": 1796155097,
- "status": "open",
+ "status": "resolved",
  "chars": 10984,
  "supersedes": [],
  "trust": "provisional",
@@ -25,5 +25,6 @@
   "task": "T094.do",
   "commit": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064"
  },
- "attachments": []
+ "attachments": [],
+ "why": "Its Next items were built in loops 3-4: live seed x map A/B (T109, T110, closed in T143), node-update fixes (T105-T108), measure fixes incl. deterministic replay ids and 'no live runs: not compared' (T111)."
 }

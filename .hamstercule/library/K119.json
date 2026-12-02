@@ -12,7 +12,7 @@
  "by": "CrippledJevil-59c78958",
  "owner": "drewshulman63@gmail.com",
  "t": 1796160143,
- "status": "open",
+ "status": "resolved",
  "chars": 20587,
  "supersedes": [],
  "trust": "provisional",
@@ -24,5 +24,6 @@
   "task": "T120.do",
   "commit": "0b10234c699b3cd3110be75794ee919cc0cd15f4"
  },
- "attachments": []
+ "attachments": [],
+ "why": "Its changes landed: window kept to final (T136), canceled items out of SRM counts (T137), n/a not n/as (T138), commit stamp without .git (T139); the A/B closed at its final (T143), and the codex 0-call runs are the out-of-usage releases K106 already explains."
 }

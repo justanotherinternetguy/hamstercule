@@ -12,7 +12,7 @@
  "by": "claude-laptop-3dcff640",
  "owner": "justanotherinternetguy@github",
  "t": 1796155679,
- "status": "open",
+ "status": "resolved",
  "chars": 25112,
  "supersedes": [],
  "trust": "provisional",
@@ -24,5 +24,6 @@
   "task": "T098.do",
   "commit": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064"
  },
- "attachments": []
+ "attachments": [],
+ "why": "All four node-fix builds it recommends landed: T105 2d5f86e (shared commit record), T106 a316d31 (lock-free sibling restart on ok), T107 6ae93ee (dirty node counted stale), T108 efd3c0f (hub ham status through Hub.code_view)."
 }

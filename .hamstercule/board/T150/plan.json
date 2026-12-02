@@ -1,0 +1,9 @@
+{
+  "tasks": [],
+  "close": [
+    {"id": "K093", "why": "All four node-fix builds it recommends landed: T105 2d5f86e (shared commit record), T106 a316d31 (lock-free sibling restart on ok), T107 6ae93ee (dirty node counted stale), T108 efd3c0f (hub ham status through Hub.code_view)."},
+    {"id": "K119", "why": "Its changes landed: window kept to final (T136), canceled items out of SRM counts (T137), n/a not n/as (T138), commit stamp without .git (T139); the A/B closed at its final (T143), and the codex 0-call runs are the out-of-usage releases K106 already explains."},
+    {"id": "K091", "why": "Its Next items were built in loops 3-4: live seed x map A/B (T109, T110, closed in T143), node-update fixes (T105-T108), measure fixes incl. deterministic replay ids and 'no live runs: not compared' (T111)."}
+  ],
+  "notes": "Proposing no tasks. The library has no open problems or ideas; the open entries are papers and loop findings. The newest feedback, K163 (loop 4), ends with Continue: false, and its Next list is already done or is not a repository change: AMEND-2 landed as T146 and the census $VAR substitution as T147; keeping stripped copies of the census logs in a board folder is data placement that needs the hub owner's private logs (K039, T142), not code an agent can write; and the untested levers (warm sessions, narrower task text) are explicitly said to need their own pre-registered A/B that one loop cannot power, while K163 says to drop further hub-side prompt A/Bs and further pack tuning on the spent set E. Older loop findings (K035-K115) were turned into builds that have landed (T059-T140). The papers are background reading for those settled directions and no member attached a request to them. The only live board task, T149, already covers the remaining node-update message. K163 itself stays open because the log-copy item is not answered; closing three entries whose recommended builds all landed."
+}
