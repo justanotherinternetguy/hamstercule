@@ -1,0 +1,164 @@
+diff --git a/hamstercule/compute.py b/hamstercule/compute.py
+index 4712205..a54caaa 100644
+--- a/hamstercule/compute.py
++++ b/hamstercule/compute.py
+@@ -15,7 +15,9 @@ its temperature limit, and a free slot. A small one (at most SMALL_VRAM GB, not
+ that fits, which keeps the large card free for the jobs only it can take; a heavy or large one to the largest.
+ A heavy CPU job goes to the fastest CPU, never to the hub's own guest. Light CPU jobs prefer non-hub CPU
+ guests, then GPU guests, and use the hub guest last. Across one physical host the jobs never reserve more RAM than the host has
+-(less what it keeps), and a heavy CPU job shares its host with no other job: the guests share its cores.
++(less what it keeps), and a heavy CPU job shares its host with no other job: the guests share its cores. A heavy
++CPU job that only light jobs hold up has the host it would take kept for it (`reserve`): the jobs after it in the
++queue go elsewhere until it starts, so a stream of light jobs cannot starve it. One host is kept at a time.
+ GPU jobs reserve one card each, regardless of executor slots. The queue goes by priority: checks and evaluations,
+ then verification, training, and anything speculative; within one, the oldest first.
+ 
+@@ -296,12 +298,15 @@ def place(jobs, inv, live, now) -> list:
+     queue = sorted((j for j in jobs.values() if j["state"] == "queued"),
+                    key=lambda j: (PRIORITY.index(j.get("priority", "train")) if j.get("priority") in PRIORITY else 9,
+                                   j["t"]))
++    reserved = None                                    # a host kept for a heavy CPU job that only light jobs hold up
+     for job in queue:
+         best = None
+         for n, ex in exes.items():
+             beat = live.get(n) or {}
+             if now - beat.get("t", 0) > STALE or len(held[n]) >= ex["slots"] or beat.get("draining"):
+                 continue                                # draining: it moves to the hub's code once its jobs end
++            if ex["host"] == reserved:                  # everything after that job in the queue keeps off it
++                continue
+             host = hosts[ex["host"]]
+             if host["ram_gb"] and ram[ex["host"]] + job["ram_gb"] > host["ram_gb"] - host["reserve_gb"]:
+                 continue
+@@ -337,6 +342,8 @@ def place(jobs, inv, live, now) -> list:
+                 if best is None or key < best[0]:
+                     best = (key, n, None)
+         if best is None:
++            if job["heavy"] and not job["gpu"] and reserved is None:
++                reserved = reserve(job, exes, hosts, kinds, live, now)
+             continue
+         _, n, i = best
+         out.append((job["id"], n, i))
+@@ -348,6 +355,25 @@ def place(jobs, inv, live, now) -> list:
+     return out
+ 
+ 
++def reserve(job, exes, hosts, kinds, live, now) -> str | None:
++    """The host a heavy CPU job that could not start waits for, when only light jobs hold it: the one it would go
++    to (not the hub's guest, the fastest CPU) of those it fits once they end. While light jobs keep arriving a heavy
++    job would otherwise never find its host empty. None when no such host: a heavy or GPU job holds them all."""
++    fit = []
++    for n, ex in exes.items():
++        beat = live.get(n) or {}
++        if ex["hub"] or kinds[ex["host"]] != {"light"}:
++            continue
++        if now - beat.get("t", 0) > STALE or beat.get("draining") or job.get("container") and not beat.get("runtime"):
++            continue
++        host = hosts[ex["host"]]
++        if host["ram_gb"] and job["ram_gb"] > host["ram_gb"] - host["reserve_gb"] \
++                or ex["ram_gb"] and job["ram_gb"] > ex["ram_gb"]:
++            continue
++        fit.append(((bool(ex["gpus"]), -ex["cpu_speed"] * ex["cpus"]), ex["host"]))
++    return min(fit)[1] if fit else None
++
++
+ def code_of(seen) -> str:
+     """The commit of Hamstercule an executor said it runs, for the status page (selfupdate.py)."""
+     code = seen.get("code") if isinstance(seen.get("code"), dict) else {}
+diff --git a/hamstercule/hub.py b/hamstercule/hub.py
+index 3858c11..88a90d4 100644
+--- a/hamstercule/hub.py
++++ b/hamstercule/hub.py
+@@ -921,9 +921,15 @@ class Hub:
+         went nowhere, which is what the limit is for. A node that sends no digest is never judged on it.
+         A task whose lease ran out, in any of these ways, is not handed out again at once: 10 seconds after the
+         first time in a row, doubling each time up to 5 minutes, so a task that kills or stalls every agent does
+-        not cycle through the nodes as fast as they can take it."""
++        not cycle through the nodes as fast as they can take it.
++        A lease whose own compute job is queued or running is not ended by its ceiling or judged stalled while it
++        waits: the ceiling moves with the wait, by at most one more lease (`ttl`). Agents waited out a busy cluster's
++        queue, handed in with nothing measured, and their jobs were canceled before they ran."""
+         live, touched, stale = self.live(), False, []
+         stall = self.cfg("stall_minutes") * 60
++        from .compute import LIVE as JOB_LIVE
++        waiting = {(j.get("task"), j.get("lease")) for j in self.compute.load()["jobs"].values()
++                   if j.get("state") in JOB_LIVE and j.get("lease")}
+         for tid, rec in list(turn.tasks.items()):
+             if rec["state"] == "open" and "item" not in rec \
+                     and now - rec.get("opened", now) > self.cfg("unclaimed_halt_hours") * 3600:
+@@ -935,7 +941,15 @@ class Hub:
+             if rec["state"] != "leased":
+                 continue
+             beat = live.get(tid) if (live.get(tid) or {}).get("lease") == rec["lease"] else None
+-            deadline = beat["until"] if beat else rec["until"]
++            if (tid, rec["lease"]) in waiting:  # its own job on the cluster: time in the queue is not the agent's
++                ceiling = rec.setdefault("ceiling", rec["until"]) + self.ttl(rec)       # at most one lease more
++                if rec["until"] < min(ceiling, now + 2 * self.cfg("beat_minutes") * 60):
++                    rec["until"] = min(ceiling, now + 4 * self.cfg("beat_minutes") * 60)
++                if beat and beat.get("progress"):
++                    beat["changed_at"] = now    # waiting on its job is not being stuck
++                    touched = True
++            # a beat's own deadline was cut at the ceiling then; the ceiling may have moved since
++            deadline = min(beat["t"] + self.cfg("beat_minutes") * 60, rec["until"]) if beat else rec["until"]
+             stalled = bool(stall and beat and beat.get("progress")) and now - beat.get("changed_at", now) > stall
+             if deadline >= now and not stalled:
+                 continue
+diff --git a/tests/test_compute_cluster.py b/tests/test_compute_cluster.py
+index 36ba1e4..77f7078 100644
+--- a/tests/test_compute_cluster.py
++++ b/tests/test_compute_cluster.py
+@@ -169,6 +169,19 @@ class Placement(unittest.TestCase):
+         self.assertEqual(where([held, heavy])[0][1], "pve1-gpu")
+         held = {**heavy, "state": "running", "executor": "pve2-cpu"}
+         self.assertTrue(all(inv["executors"][n]["host"] != "pve2" for _, n, _ in where([held, *lights])))
++        # a heavy job that light jobs hold up has its host kept: later light jobs go elsewhere, earlier ones do not
++        busy = [{**self.job(n, ram_gb=1), "state": "running", "executor": e}
++                for n, e in ((40, "pve2-cpu"), (41, "pve1-gpu"))]
++        heavy, later, check = self.job(42, heavy=True), self.job(43, ram_gb=1), self.job(44, ram_gb=1, priority="check")
++        got = {j: n for j, n, _ in where([*busy, heavy, later, check])}
++        self.assertNotIn(heavy["id"], got)
++        self.assertEqual(inv["executors"][got[check["id"]]]["host"], "pve2")     # before it in the queue: anywhere
++        self.assertEqual(inv["executors"][got[later["id"]]]["host"], "pve1")     # after it: off pve2, kept for it
++        second = self.job(45, heavy=True)                                        # one host is kept at a time
++        got = {j: n for j, n, _ in where([*busy, heavy, second, later])}
++        self.assertEqual(inv["executors"][got[later["id"]]]["host"], "pve1")
++        busy[0]["state"] = "done"                                                # its host empties: it starts there
++        self.assertEqual({j: n for j, n, _ in where([*busy, heavy, later])}[heavy["id"]], "pve2-cpu")
+         gpu_jobs = [self.job(n, gpu=True, vram_gb=0) for n in range(30, 34)]
+         self.assertEqual(len(where(gpu_jobs)), 2)  # even zero VRAM jobs reserve their card
+         inv["executors"]["pve1-gpu"]["gpus"] *= 2
+diff --git a/tests/test_progress.py b/tests/test_progress.py
+index a6aa1de..0a27197 100644
+--- a/tests/test_progress.py
++++ b/tests/test_progress.py
+@@ -103,6 +103,31 @@ class Progress(unittest.TestCase):
+         self.assertEqual((rec["state"], rec["expiries"]), ("open", 1))
+         self.assertNotIn("stalled", t.events("lease_expired")[-1])
+ 
++    def test_a_lease_waiting_on_its_own_cluster_job_neither_stalls_nor_hits_its_ceiling(self):
++        t = self.team()
++        a, task = self.hard_task(t)
++        self.t0, tid, alice = t.clock, task["id"], t.nodes["alice"]
++        lease = alice.cfg["leases"][tid]["lease"]
++        broker = t.hub.compute
++        st = broker.load()
++        st["jobs"]["J000000000001"] = {"id": "J000000000001", "state": "queued", "task": tid, "lease": lease,
++                                       "t": t.clock, "heavy": True, "gpu": False, "vram_gb": 0.0, "ram_gb": 4.0,
++                                       "arch": "", "priority": "train", "executor": None}
++        broker.save(st)
++        self.beat_until(t, alice, tid, 300, 10)          # no change for hours, past the 180 minute ceiling: it waits
++        rec = t.board()["tasks"][tid]
++        self.assertEqual(rec["state"], "leased")
++        self.assertEqual(t.events("lease_expired"), [])
++        self.assertLessEqual(rec["until"], self.t0 + 360 * MIN)      # at most one more lease
++        st = broker.load()
++        st["jobs"]["J000000000001"]["state"] = "done"    # its job ended: the clocks run again from there
++        broker.save(st)
++        self.beat_until(t, alice, tid, 330, 310)         # the ceiling it was moved to (it moves in steps) holds
++        self.assertEqual(t.board()["tasks"][tid]["state"], "leased")
++        t.clock = self.t0 + 361 * MIN
++        t.hub.cycle(now=t.clock)
++        self.assertEqual(t.board()["tasks"][tid]["state"], "open")   # the moved ceiling holds, and no further
++
+     def test_a_task_whose_lease_ran_out_is_handed_out_again_after_a_wait_that_doubles(self):
+         t = self.team()
+         a = t.post("add mul", check="tests")
