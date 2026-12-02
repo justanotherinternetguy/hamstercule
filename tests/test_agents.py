@@ -1309,6 +1309,50 @@ class SeveralProjects(unittest.TestCase):
         stop.set()
         self.assertTrue(any(kind == "released" for kind, _ in log))
 
+    def test_nodes_sharing_one_slot_never_ask_for_a_task_they_have_no_slot_for(self):
+        from hamstercule import node as nodemod
+        pool, stop, guard = nodemod.Pool(1), threading.Event(), threading.Lock()
+        released, worked, asked = [], [], []
+        nodes = []
+        for name in ("a", "b"):
+            n = self.node(name, [])
+            n.open = [f"{name}.T{i}.do" for i in range(1, 4)]       # three tasks open on each project's hub
+
+            def ask(k, skip=(), n=n):
+                time.sleep(0.02)                    # a round trip to the hub: time for the sibling to move
+                with guard:
+                    asked.append(k)
+                    give = n.open[:max(0, k - len(n.cfg["leases"]))]     # the hub counts the leases held
+                    del n.open[:len(give)]
+                for tid in give:
+                    n.cfg["leases"][tid] = {}
+                return {"tasks": [{"id": tid, "role": "worker", "worktree": "/w"} for tid in give]}
+
+            def release(tid, why=None, n=n):
+                with guard:
+                    released.append((tid, why))
+                    n.cfg["leases"].pop(tid, None)
+                    n.open.append(tid)
+            n.ask, n.release = ask, release
+            nodes.append(n)
+
+        def agent(t):
+            time.sleep(0.03)
+            with guard:
+                worked.append(t["id"])
+            return drive.Done("ok")
+        for n in nodes:
+            threading.Thread(target=n.serve, kwargs={"parallel": 1, "agent": agent, "out": lambda *x: None,
+                                                    "stop": stop, "pool": pool}, daemon=True).start()
+        for _ in range(400):                        # a node with its task at work looks again 2 s later
+            if len(worked) == 6:
+                break
+            time.sleep(0.05)
+        stop.set()
+        self.assertEqual(sorted(worked), [f"{p}.T{i}.do" for p in "ab" for i in range(1, 4)])   # both projects'
+        self.assertEqual(released, [])              # and none leased only to be handed back for no free slot
+        self.assertTrue(asked and all(k <= 1 for k in asked))
+
 
 class SeveralRuns(unittest.TestCase):
     """Several projects on one hub machine."""

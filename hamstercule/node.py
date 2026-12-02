@@ -61,6 +61,7 @@ class Pool:
 
     def __init__(self, slots):
         self.slots, self.used, self.paused, self.lock = slots, 0, 0.0, threading.Lock()
+        self.running = 0                # slots whose task runs; the rest of `used` are reserved by a node asking
         self.active, self.want_code, self.draining = None, None, False
         self.waiting = None             # the commit a sibling process's task holds this one off, once said
         self.moving = threading.Lock()  # one node of the process moves the code at a time
@@ -69,19 +70,35 @@ class Pool:
         with self.lock:
             return self.slots - self.used
 
-    def take(self) -> bool:
+    def reserve(self, n) -> int:
+        """Take up to `n` free slots at once, and say how many were taken (none while draining). A node takes its
+        slots before it asks the hub for tasks, so two nodes of one process never count the same free slot. A
+        reserved slot holds nothing else: `start` it when a task comes for it, `unreserve` it when none did."""
         with self.lock:
-            if self.used >= self.slots or self.draining:
-                return False
-            self.used += 1
-            if self.used == 1 and self.active is not None:
+            k = 0 if self.draining else max(0, min(n, self.slots - self.used))
+            self.used += k
+            return k
+
+    def unreserve(self, n):
+        """Give back `n` reserved slots no task came for."""
+        if n > 0:
+            with self.lock:
+                self.used -= n
+
+    def start(self):
+        """A task runs in a reserved slot: `active` is held while any does (only then, so a node that merely asks
+        the hub never waits on, or holds off, a process moving the code clone)."""
+        with self.lock:
+            self.running += 1
+            if self.running == 1 and self.active is not None:
                 self.active.acquire()
-            return True
 
     def give(self):
+        """The task in a started slot ended."""
         with self.lock:
             self.used -= 1
-            if self.used == 0 and self.active is not None:
+            self.running -= 1
+            if self.running == 0 and self.active is not None:
                 self.active.release()
 
     def pause(self, until):
@@ -1163,29 +1180,39 @@ class Node:
                     if time.time() < pause:             # out of usage: take nothing until the account resets
                         stop.wait(min(60, pause - time.time()))
                         continue
-                    # the hub counts what it hands out against the leases held: the ones at work, and the room left
-                    got = self.ask(len(busy) + min(parallel - len(busy), pool.room()), skip=busy)
-                    reached()
-                    heard(got.get("code"))
-                    for f in got.get("failed", []):     # handed back, not held (and beaten for) with nobody at it
-                        out(f"{f['id']} could not be set up here: {f['error']}")
-                        try:
-                            self.release(f["id"], why=f"it could not be set up on this node: {f['error']}"[:400])
-                        except Unauthorized:
-                            raise
-                        except HamError:
-                            pass
-                    fresh = [t for t in got["tasks"] if t["id"] not in busy]
-                    for t in list(fresh):
-                        if not pool.take():                 # another project took the last slot meanwhile: hand
-                            self.release(t["id"], why="this node has no free slot for it")      # it on
-                            fresh.remove(t)
-                            continue
-                        th = threading.Thread(target=work, args=(t,), daemon=True)
-                        with guard:
-                            running[t["id"]] = th
-                        out(f"{t['id']} ({t['role']}) started in {t['worktree']}")
-                        th.start()
+                    # the slots first, then the hub: a sibling node of this process cannot take them meanwhile
+                    slots = pool.reserve(parallel - len(busy))
+                    if not slots:                       # another project took the room since it was counted
+                        stop.wait(0.3)
+                        continue
+                    try:
+                        # the hub counts what it hands out against the leases held: the ones at work, and the slots
+                        got = self.ask(len(busy) + slots, skip=busy)
+                        reached()
+                        heard(got.get("code"))
+                        for f in got.get("failed", []):     # handed back, not held (and beaten for) with nobody at it
+                            out(f"{f['id']} could not be set up here: {f['error']}")
+                            try:
+                                self.release(f["id"], why=f"it could not be set up on this node: {f['error']}"[:400])
+                            except Unauthorized:
+                                raise
+                            except HamError:
+                                pass
+                        fresh = [t for t in got["tasks"] if t["id"] not in busy]
+                        for t in list(fresh):
+                            if not slots:                   # more than it asked for (a lease the hub still counted
+                                self.release(t["id"], why="this node has no free slot for it")  # as held): hand
+                                fresh.remove(t)                                                 # it on
+                                continue
+                            pool.start()                    # its thread gives the slot back when it ends
+                            slots -= 1
+                            th = threading.Thread(target=work, args=(t,), daemon=True)
+                            with guard:
+                                running[t["id"]] = th
+                            out(f"{t['id']} ({t['role']}) started in {t['worktree']}")
+                            th.start()
+                    finally:
+                        pool.unreserve(slots)               # the slots no task came for
                     if fresh or busy:
                         quiet_since = time.time()
                     elif idle is not None and time.time() - quiet_since >= idle:
