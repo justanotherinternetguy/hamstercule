@@ -113,6 +113,7 @@ def cmd_compute(args):
     from . import node as nodemod
     n = nodemod.Node(nodemod.find_node(args.C))
     if args.action == "status":
+        from .compute import low_disk
         st = n.http("GET", "/v1/compute/status")
         if not st["executors"]:
             print("this hub has no compute executors (no cluster.toml on the hub machine)")
@@ -123,6 +124,8 @@ def cmd_compute(args):
                 "; ".join(f"{g['name']} {g['vram_gb']:g} GB" for g in e["gpus"]) or "no GPU"
             print(f"{name} ({e['host']}): {'online' if e['online'] else 'not heard from'}, load {seen.get('load', '?')}, "
                   f"{seen.get('free_ram_gb', '?')} GB RAM free, {gpus}; "
+                  + (f"{seen['disk'].get('free_gb')} GB disk free; " if isinstance(seen.get("disk"), dict) else "")
+                  + (f"LOW DISK, no new job ({low}); " if (low := low_disk(seen, e)) else "") +
                   f"slots: {e.get('slots_used', '?')}/{e.get('slots', '?')} used; jobs: {', '.join(e['jobs']) or 'none'}")
             if "images" in seen:                # an executor with a container runtime: the images it keeps
                 from .compute import images_text

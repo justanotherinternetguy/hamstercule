@@ -1718,6 +1718,8 @@ class Node:
                 state = job["state"]
                 if state in ("placed", "running"):
                     out(f"{jid}: {state} on {job.get('executor')}")
+                elif state == "queued" and job.get("requeued"):     # it found no disk space: it waits, not fails
+                    out(f"{jid}: {job.get('error')}; it waits for another executor or for space, sent once is enough")
             req = urllib.request.Request(self.cfg["hub"].rstrip("/") + f"/v1/compute/jobs/{jid}/log?since={seen}",
                                          headers={"Authorization": f"Bearer {self.cfg.get('token', '')}"})
             with contextlib.suppress(urllib.error.URLError, OSError):

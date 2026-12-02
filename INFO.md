@@ -1185,6 +1185,8 @@ ram_gb = 12
 slots = 1                      # jobs it runs at once
 data = "/srv/ham-data"         # where the run's linked data (round.link) is on that machine
 note = "Python with torch: /opt/ham-py/bin/python"     # told to every agent, with the hardware
+min_free_gb = 5                # no new job while its work disk has less free (default 5)
+full_pct = 95                  # ... or is this full, in percent (default 95)
 gpus = [{ name = "RTX 5070", vram_gb = 12, arch = "sm_120", temp_limit_c = 83 }]
 ```
 
@@ -1222,7 +1224,11 @@ that machine's own queue, running `slots` jobs at once, so it also waits behind 
 `sudo -u ham tsp -l` lists what runs and what waits there.
 
 Every 5 seconds, and the moment a job of its own ends, an executor tells the hub what it sees (free VRAM, GPU use and temperature, load, free RAM, its
-jobs) and is told which jobs to start and stop. A job runs in a scratch directory of its own, as the executor's
+jobs, the free space of the disk its jobs unpack on) and is told which jobs to start and stop. An executor with
+less than `min_free_gb` free there, or `full_pct` full, or where a job found no space in the last minute, gets no
+new job: the jobs go to another executor or wait in the queue. A job that fails for want of disk space (ENOSPC)
+before it starts goes back to the queue (up to 20 times) rather than failing, so its agent need not send it again.
+`ham cluster doctor` warns of such an executor, and `ham compute status` says "LOW DISK". A job runs in a scratch directory of its own, as the executor's
 user, and its whole process tree ends at its time limit (counted from when it starts), when it is canceled, or
 when the task it was run for loses its lease. Its output streams to the hub, and the files it names come back.
 

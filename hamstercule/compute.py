@@ -34,6 +34,11 @@ with as many jobs at once as cluster.toml gives the executor `slots` (cores/4, a
 So the hub decides which machine a job goes to and when, and the machine never runs more at once than it should, whatever else was put in
 its queue by hand.
 
+An executor whose work folder's filesystem has less than MIN_FREE_GB free (its `min_free_gb` in cluster.toml), or
+is its `full_pct` (FULL_PCT%) full, or that has just failed to write there (ENOSPC), gets no new job until its beat says it has
+space again (`low_disk`); its jobs wait in the queue or go elsewhere. A job that finds no space on its executor
+before it starts goes back to the queue (`Broker.finish`), up to REQUEUE_MAX times, rather than failing.
+
 A project that declares its environment runs every job in it (`container`): a Dockerfile at the root of the job's
 files, or the one `[compute] dockerfile` names, or a ready image, `[compute] image`. Such a job goes only to an
 executor whose beat says it has a container runtime (executor.py builds the image there, in the job's own queue
@@ -65,6 +70,9 @@ LIVE = ("queued", "placed", "running")
 LOG_MAX = 20 << 20              # bytes of one job's log kept; the rest is dropped, and said
 KEEP_JOBS = 500                 # finished jobs kept in compute.json
 JOB_ID = re.compile(r"J[0-9a-f]{12}")
+MIN_FREE_GB = 5                 # an executor whose work disk has less free (or is FULL_PCT full) gets no new job
+FULL_PCT = 95
+REQUEUE_MAX = 20                # times a job that found no disk space before it started goes back to the queue
 
 
 HOME_INVENTORY = Path.home() / ".config" / "hamstercule" / "cluster.toml"      # for every run on this machine
@@ -105,6 +113,8 @@ def read_inventory(path) -> dict:
                    "ram_gb": float(e.get("ram_gb", 0) or 0), "cpu_speed": float(e.get("cpu_speed", 1.0)),
                    "slots": max(1, int(e.get("slots", max(1, int(e.get("cpus", 1)) // 4)))), "hub": bool(e.get("hub", False)),
                    "data": str(e.get("data", "")), "note": str(e.get("note", ""))[:300],
+                   "min_free_gb": float(e.get("min_free_gb", MIN_FREE_GB)),
+                   "full_pct": float(e.get("full_pct", FULL_PCT)),
                    "gpus": [{"name": str(g.get("name", "gpu")), "vram_gb": float(g.get("vram_gb", 0)),
                              "arch": str(g.get("arch", "")), "temp_limit_c": float(g.get("temp_limit_c", 85))}
                             for g in e.get("gpus") or []]}
@@ -184,7 +194,12 @@ def doctor(ws, broker, now=None) -> list:
                                                                           "ham-executor`; its key is the one `ham "
                                                                           "cluster keys` printed for it)"))
             continue
-        out.append(("OK", f"{name}: online, load {seen.get('load')}, {seen.get('free_ram_gb')} GB RAM free"))
+        disk = seen.get("disk") if isinstance(seen.get("disk"), dict) else {}
+        out.append(("OK", f"{name}: online, load {seen.get('load')}, {seen.get('free_ram_gb')} GB RAM free"
+                          + (f", {disk.get('free_gb')} GB disk free" if disk.get("free_gb") is not None else "")))
+        low = low_disk(seen, e)
+        if low:
+            out.append(("WARN", f"{name}: low disk: {low}; no job is placed on it until it has space again"))
         got = seen.get("gpus") or []
         if len(got) != len(e["gpus"]):
             out.append(("FAIL", f"{name}: cluster.toml lists {len(e['gpus'])} GPU(s), it reports {len(got)}"
@@ -263,6 +278,39 @@ def container(ws, names) -> dict:
     return {"dockerfile": "Dockerfile"} if "Dockerfile" in names else {}
 
 
+def low_disk(beat, ex=None) -> str:
+    """Why an executor's beat says its work disk is too full for a new job, or "": less than its `min_free_gb`
+    free, its `full_pct` (FULL_PCT) full, or a job that found no space there just now (`nospace`). A beat without a disk report
+    (an executor on older code) is taken as having space."""
+    d = (beat or {}).get("disk")
+    if not isinstance(d, dict):
+        return ""
+    where = f" at {d['path']}" if d.get("path") else ""
+    if d.get("nospace"):
+        return f"a job found no space left on the device{where} just now"
+    free, pct = d.get("free_gb"), d.get("used_pct")
+    least, most = (ex or {}).get("min_free_gb", MIN_FREE_GB), (ex or {}).get("full_pct", FULL_PCT)
+    if isinstance(free, (int, float)) and free < least:
+        return f"{free:g} GB free{where}, under {least:g} GB" + (f" ({pct:g}% full)" if isinstance(pct, (int, float))
+                                                                   else "")
+    if isinstance(pct, (int, float)) and pct >= most:
+        return f"{pct:g}% full{where}" + (f", {free:g} GB free" if isinstance(free, (int, float)) else "")
+    return ""
+
+
+def disk_here(path) -> dict | None:
+    """The filesystem `path` is on, as a beat reports it: free GB (what a non-root user may still write), total
+    GB and how full it is in percent, as `df` counts it. None when it cannot be read."""
+    import shutil
+    try:
+        u = shutil.disk_usage(path)
+    except OSError:
+        return None
+    seen = u.used + u.free
+    return {"path": str(path), "free_gb": round(u.free / 2 ** 30, 1), "total_gb": round(u.total / 2 ** 30, 1),
+            "used_pct": round(100 * u.used / seen, 1) if seen else None}
+
+
 def fits(job, inv) -> str:
     """Why no executor of the inventory could ever take this job, or ""."""
     exes = inv["executors"].values()
@@ -305,6 +353,8 @@ def place(jobs, inv, live, now) -> list:
             beat = live.get(n) or {}
             if now - beat.get("t", 0) > STALE or len(held[n]) >= ex["slots"] or beat.get("draining"):
                 continue                                # draining: it moves to the hub's code once its jobs end
+            if low_disk(beat, ex):                      # a job there would fail before it starts
+                continue
             if ex["host"] == reserved:                  # everything after that job in the queue keeps off it
                 continue
             host = hosts[ex["host"]]
@@ -366,6 +416,8 @@ def reserve(job, exes, hosts, kinds, live, now) -> str | None:
             continue
         if now - beat.get("t", 0) > STALE or beat.get("draining") or job.get("container") and not beat.get("runtime"):
             continue
+        if low_disk(beat, ex):
+            continue
         host = hosts[ex["host"]]
         if host["ram_gb"] and job["ram_gb"] > host["ram_gb"] - host["reserve_gb"] \
                 or ex["ram_gb"] and job["ram_gb"] > ex["ram_gb"]:
@@ -386,7 +438,8 @@ def code_of(seen) -> str:
     return out
 
 _LOCKS, _GUARD = {}, threading.Lock()       # the record's lock within this process, beside its flock across them
-SLIM = ("id", "state", "executor", "gpu_index", "ram_gb", "gpu", "heavy", "vram_gb", "arch", "priority", "t")
+SLIM = ("id", "state", "executor", "gpu_index", "ram_gb", "gpu", "heavy", "vram_gb", "arch", "priority", "t",
+        "requeued")
 
 
 def slim(j) -> dict:
@@ -445,7 +498,8 @@ class Machine:
             out, mine = [], (rec["runs"].get(me) or {}).get("jobs") or {}
             for jid, j in mine.items():         # placed for this run at another's turn: taken as it was placed
                 own = st["jobs"].get(jid)
-                if own and own["state"] == "queued" and j.get("executor") in inv["executors"]:
+                if own and own["state"] == "queued" and j.get("executor") in inv["executors"] \
+                        and j.get("requeued") == own.get("requeued"):  # not one sent back to the queue since
                     out.append((jid, j["executor"], j.get("gpu_index")))
             pool = {jid: slim(j) for jid, j in st["jobs"].items() if j["state"] in LIVE}
             for jid, n, i in out:
@@ -533,7 +587,7 @@ class Broker:
         with self.ws.lock():
             st = self.load()
             st["executors"][name] = {**{k: seen.get(k) for k in ("load", "free_ram_gb", "gpus", "cpus", "code", "draining",
-                                                                  "runtime", "images")
+                                                                  "runtime", "images", "disk")
                                         if k in seen}, "t": now}
             for f in finished or ():
                 j = st["jobs"].get(str(f.get("id")))
@@ -574,6 +628,16 @@ class Broker:
         return Machine(path).place(me, st, inventory(self.ws), name, ran, now)
 
     def finish(self, j, f, now):
+        if nospace(f) and j.get("requeued", 0) < REQUEUE_MAX:
+            # It found no space on the executor before it started: nothing ran, so it waits for another turn,
+            # placed where there is space (the executor's beat says it has none just now), not failed.
+            why, was = str(f.get("error") or "no space left on the device")[:300], j.get("executor")
+            j.update(state="queued", executor=None, gpu_index=None, requeued=j.get("requeued", 0) + 1,
+                     error=f"back in the queue: on {was} it could not start: {why}")
+            j.pop("placed", None)
+            j.pop("told", None)
+            self.ws.event("compute_requeued", job=j["id"], executor=was, times=j["requeued"])
+            return
         outs = f.get("outputs") if isinstance(f.get("outputs"), dict) else {}
         j.update(state="done" if f.get("exit") == 0 else "failed", exit=f.get("exit"), ended=now,
                  outputs={str(k): str(v) for k, v in outs.items() if re.fullmatch(r"[0-9a-f]{64}", str(v))},
@@ -631,7 +695,8 @@ class Broker:
 
     def status(self) -> dict:
         st, inv, now = self.load(), inventory(self.ws), self.clock()
-        return {"executors": {n: {**{k: e[k] for k in ("host", "cpus", "gpus", "hub", "slots")},
+        return {"executors": {n: {**{k: e[k] for k in ("host", "cpus", "gpus", "hub", "slots", "min_free_gb",
+                                                         "full_pct")},
                                   "slots_used": sum(j.get("executor") == n and j["state"] in ("placed", "running")
                                                     for j in st["jobs"].values()),
                                   "seen": st["executors"].get(n, {}), "online": now - st["executors"].get(n, {}).get("t", 0) <= STALE,
@@ -668,6 +733,15 @@ class Broker:
         """Blobs the jobs still use: their inputs and outputs, kept while the jobs are."""
         st = self.load()
         return {j["tar"] for j in st["jobs"].values()} | {s for j in st["jobs"].values() for s in j["outputs"].values()}
+
+
+def nospace(f) -> bool:
+    """Whether an executor's result says the job found no disk space before it started: `nospace`, which
+    executor.py sets, or (an executor on older code) an ENOSPC error with no exit code and no time-out."""
+    if f.get("nospace"):
+        return True
+    return f.get("exit") is None and not f.get("timed_out") \
+        and str(f.get("error") or "").startswith(("OSError: [Errno 28]", "OSError: [Errno 122]"))
 
 
 def images_text(images) -> str:

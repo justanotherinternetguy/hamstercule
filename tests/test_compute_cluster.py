@@ -357,6 +357,57 @@ class Cluster(unittest.TestCase):
         self.assertIn("Compute cluster", page)
         self.assertIn("RTX 3080", page)
 
+    def test_a_full_disk_gets_no_job_and_a_job_that_found_none_waits_in_the_queue(self):
+        t = BoardTeam(tmpdir(self), names=("alice",))
+        self.addCleanup(t.close)
+        ws = t.hub.ws
+        ws.p("local", "cluster.toml").write_text(CLUSTER.format(**{k: k for k in NAMES}))
+        broker = compute.Broker(ws)
+        where = "/home/ham/.cache/hamstercule/executor"
+        full = {"disk": {"path": where, "free_gb": 1.0, "total_gb": 40.0, "used_pct": 97.5}}
+        roomy = {"disk": {"path": where, "free_gb": 30.0, "total_gb": 40.0, "used_pct": 25.0}}
+        started = lambda name, seen, **kw: [j["id"] for j in broker.beat(name, seen, **kw)["start"]]
+        submit = lambda: broker.submit("alice", {"cmd": "true", "tar": "0" * 64, "ram_gb": 1})["id"]
+        a = submit()
+        self.assertEqual(started("pve2-cpu", full), [])           # the light job's first choice, but 1 GB free
+        self.assertEqual(started("pve1-gpu", roomy), [a])         # so it goes to the other
+        b = submit()                                              # only the full one has a slot: b waits
+        self.assertEqual(started("pve2-cpu", full), [])
+        self.assertEqual(broker.get(b)["state"], "queued")
+        said = compute.doctor(ws, broker)
+        self.assertIn(("WARN", "pve2-cpu: low disk: 1 GB free at " + where), [(lv, ln.split(", under")[0])
+                                                                               for lv, ln in said])
+        self.assertFalse([1 for lv, ln in said if lv == "WARN" and ln.startswith("pve1-gpu: low disk")])
+        self.assertEqual(started("pve2-cpu", roomy), [b])         # it has space again: b starts there
+        # b finds no space before it starts: back in the queue, and not given to that executor again meanwhile
+        nospace = {"id": b, "exit": None, "nospace": True,
+                   "error": f"OSError: [Errno 28] No space left on device: '{where}/ham-job-x'"}
+        self.assertEqual(started("pve2-cpu", {"disk": {**roomy["disk"], "nospace": True}}, finished=[nospace]), [])
+        got = broker.get(b)
+        self.assertEqual((got["state"], got["executor"], got["requeued"]), ("queued", None, 1))
+        self.assertIn("No space left", got["error"])
+        self.assertEqual(started("pve2-cpu", roomy), [b])
+        broker.beat("pve2-cpu", roomy, finished=[{"id": b, "exit": 0}])
+        self.assertEqual((broker.get(b)["state"], broker.get(b)["error"]), ("done", ""))
+        # an executor on older code says only the error: the same
+        broker.beat("pve1-gpu", roomy, finished=[{"id": a, "exit": None, "error": nospace["error"]}])
+        got = broker.get(a)                                       # back in the queue, and placed again at once
+        self.assertEqual((got["state"], got["requeued"]), ("placed", 1))
+        broker.beat(got["executor"], roomy, finished=[{"id": a, "exit": None, "error": "OSError: [Errno 5] I/O"}])
+        self.assertEqual(broker.get(a)["state"], "failed")        # any other error fails as before
+        # on the executor: a job that cannot unpack its files says so, and the next beats say the disk is full
+        import errno
+        ex = executor.Executor("http://127.0.0.1:9", "k", tmpdir(self), wrap="sh -c {cmd}", out=lambda *x: None)
+        self.assertFalse((ex.disk() or {}).get("nospace"))
+        ex.running["J000000000001"] = {"proc": None, "stopped": False, "hub": ex.hub}
+        ex.http = lambda *a, **kw: b""
+        with patch("hamstercule.compute.untar", side_effect=OSError(errno.ENOSPC, "No space left on device")):
+            ex.run({"id": "J000000000001", "tar": "0" * 64, "cmd": "true", "timeout": 10})
+        (res,) = ex.finished[ex.hub]
+        self.assertTrue(res["nospace"] and compute.nospace(res), res)
+        self.assertTrue(ex.disk()["nospace"])
+        self.assertIn("just now", compute.low_disk({"disk": ex.disk()}))
+
 
 ONE_HOST = """
 [hosts.box]

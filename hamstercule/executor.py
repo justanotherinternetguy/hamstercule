@@ -6,7 +6,9 @@ linked data from this machine's data directory, and the command run there as it 
 installed the command goes through this user's queue there, so the machine runs as many jobs at once as the hub
 gives it slots and no more, and `tsp -l` on the machine lists them; a job's time limit counts from when it starts,
 not from when it joins the queue. Its whole process group is ended at its time limit or when the hub says stop.
-Its output streams to the hub as it comes; the files it declared come back as blobs. The executor logs in with a
+Its output streams to the hub as it comes; the files it declared come back as blobs. Each beat says how much space
+the filesystem of its work folder has (`disk`), and for NOSPACE_HOLD seconds after a job found none there, that it
+has none: the hub places nothing here meanwhile, and such a job, which never started, goes back to its queue. The executor logs in with a
 key of its own (`ham cluster keys`), whose sha256 the hub's cluster.toml keeps.
 
 A job the hub gives a `container` runs in the project's image (compute.py: `container`). The image is built here,
@@ -28,6 +30,7 @@ runs.
 from __future__ import annotations
 
 import contextlib
+import errno
 import hashlib
 import json
 import os
@@ -52,6 +55,18 @@ RUNTIMES = ("podman", "docker")     # the container runtime, the first found: ro
 IMAGE_REPO = "ham-env"              # the images built here: ham-env:<the start of their inputs' hash>
 IMAGES_EVERY = 60                   # seconds between two listings of the images, unless a job ended
 DISCOVER = 30                       # seconds between two askings of the address's root which runs it serves
+NOSPACE_HOLD = 60                   # seconds a beat says the disk is full after a job found no space here
+
+
+def no_space(e) -> bool:
+    """Whether an exception is, or was raised from, a write that found the disk (or the user's quota) full."""
+    seen = set()
+    while e is not None and id(e) not in seen:
+        seen.add(id(e))
+        if isinstance(e, OSError) and e.errno in (errno.ENOSPC, errno.EDQUOT):
+            return True
+        e = e.__cause__ or e.__context__
+    return False
 
 
 def copied(dockerfile: str) -> list:
@@ -153,6 +168,7 @@ class Executor:
         self.keep = selfupdate.Keep(self.dir, out=out)     # the code the hub runs, which this one follows
         self.draining, self.tried = False, 0.0  # on other code than the hub: no new job, then move to its code
         self.well = False
+        self.nospace_t = 0.0            # when a job last found no space in self.dir
         # The container runtime: given, else the first of RUNTIMES installed (none under a test's wrap).
         found = runtime if runtime is not None else "" if wrap else next(filter(None, map(shutil.which, RUNTIMES)), "")
         self.runtime = found or None
@@ -215,12 +231,21 @@ class Executor:
         try:
             return self.http("POST", "/v1/compute/beat", {**compute.here(), "running": running, "finished": done,
                                                            "code": self.keep.report(), "draining": self.draining,
+                                                           "disk": self.disk(),
                                                            **({"runtime": self.version, "images": self.images()}
                                                               if self.runtime else {})}, hub=hub)
         except HamError:
             with self.mu:                       # told again next time
                 self.finished[hub] = done + self.finished.get(hub, [])
             raise
+
+    def disk(self) -> dict | None:
+        """The space where jobs unpack and run (compute.disk_here), and `nospace` while a job's failure to find
+        any there is recent: the free space may be back before the files filling it are gone."""
+        got = compute.disk_here(self.dir)
+        if time.time() - self.nospace_t < NOSPACE_HOLD:
+            got = {**(got or {"path": str(self.dir)}), "nospace": True}
+        return got
 
     def serve(self, stop=None, every=None) -> int:
         """Serve the runs at the address until `stop`: a `link` for each, started as a run appears there and
@@ -445,9 +470,10 @@ class Executor:
         jid, result = job["id"], {"id": job["id"], "exit": None}
         with self.mu:
             hub = (self.running.get(jid) or {}).get("hub") or self.hub     # the run it came from
-        tmp = Path(tempfile.mkdtemp(prefix=f"ham-job-{jid}-", dir=self.dir))
-        wt = tmp / "files"
+        tmp, started = None, False
         try:
+            tmp = Path(tempfile.mkdtemp(prefix=f"ham-job-{jid}-", dir=self.dir))
+            wt = tmp / "files"
             wt.mkdir()
             (tmp / "home").mkdir()
             compute.untar(self.http("GET", f"/v1/blob/{job['tar']}", timeout=600, hub=hub), wt)
@@ -468,6 +494,7 @@ class Executor:
                 cmd = self.line(job, wt, tmp, data)
                 p = subprocess.Popen(cmd, shell=isinstance(cmd, str), cwd=wt, env=env, stdout=log,
                                      stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
+                started = True
                 with self.mu:
                     self.running[jid]["proc"] = p
                     stopped = self.running[jid]["stopped"]
@@ -512,8 +539,12 @@ class Executor:
             result["outputs"] = outs
         except Exception as e:                 # the hub hears why, whatever it was
             result["error"] = f"{type(e).__name__}: {e}"[:500]
+            if not started and no_space(e):    # nothing ran: the hub puts it back in the queue, and places
+                result["nospace"] = True        # nothing here until the disk has space
+                self.nospace_t = time.time()
         finally:
-            shutil.rmtree(tmp, ignore_errors=True)
+            if tmp is not None:
+                shutil.rmtree(tmp, ignore_errors=True)
             with self.mu:
                 self.running.pop(jid, None)
                 self.finished.setdefault(hub, []).append(result)
