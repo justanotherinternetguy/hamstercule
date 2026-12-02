@@ -202,6 +202,22 @@ class CodeMap(unittest.TestCase):
         self.assertEqual(codemap._sanitize_line("alpha, beta gamma delta", 12), "alpha…")      # no space past 6
         self.assertEqual(codemap._sanitize_line("ab cdefghijklmnop", 10), "ab cdefgh…")    # hard cut
 
+    def test_symbol_count_never_falls_as_the_budget_rises_from_4500(self):
+        doc = "Module {i} keeps the long-winded account of what this part of the system does and why it exists"
+        files = {"pkg/__init__.py": '"""The package."""\n', "tests/test_pkg.py": "import unittest\n"}
+        for i in range(40):
+            body = "".join(f"\n\ndef handle_request_kind_{i}_{j}(x):\n    return x\n" for j in range(8))
+            files[f"pkg/mod{i}.py"] = f'"""{doc.format(i=i)}"""\n' + body + filler(80)
+        wt = make(self.root / "mono", files)
+        counts = []
+        for budget in range(4500, 12001, 500):
+            out = codemap.build(wt, budget)
+            self.assertLessEqual(len(out), budget)
+            counts.append(len(re.findall(r"[\w.]+:\d+", "\n".join(x for x in out.splitlines() if x.startswith("  ")))))
+        self.assertEqual(counts, sorted(counts), counts)
+        self.assertGreaterEqual(counts[1], 80)
+        self.assertIn(" — Module 0 ", codemap.build(wt, 12000))        # docstrings come back once there is room
+
     def test_container_class_beats_colliding_bare_attribute_methods(self):
         files = package()
         files["pkg/hub.py"] = ('"""The hub."""\n\n\nclass Hub:\n    def cfg(self):\n        return 1\n\n'

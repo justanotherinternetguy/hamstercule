@@ -32,6 +32,7 @@ DOC_RUNGS = (70, 45, 30, 0)  # docstring lengths tried in turn, 0 = no docstring
 MIN_SYM_SHARE = 0.33        # a rung is taken once symbols fill this share of the budget...
 MIN_SYM_FLOOR = 80          # ...and, from MIN_SYM_FLOOR_BUDGET up, this many symbols (or all of them) fit
 MIN_SYM_FLOOR_BUDGET = 4_500
+MONO_STEP = 500             # from MIN_SYM_FLOOR_BUDGET up, no fewer symbols than the map at this much less budget
 MAX_DOCS = 1                # long reference docs whose headings are listed
 BIG_DOC = 20_000            # bytes: a root Markdown doc this large gets its H2 headings listed
 SLOTS = 8                   # most symbols one module shows
@@ -523,7 +524,7 @@ def build(wt, budget: int = DEFAULT_BUDGET) -> str:
         out += _toc_lines(docs if ndocs is None else docs[:ndocs])
         return "\n".join(out)
 
-    def most(kw):
+    def most(kw, budget=budget):
         """(symbols, text, chars the symbols take) with the most symbols that fit, or None if none fits."""
         base = render(0, **kw)
         if len(base) > budget:
@@ -538,17 +539,32 @@ def build(wt, budget: int = DEFAULT_BUDGET) -> str:
         text = render(lo, **kw)
         return lo, text, len(text) - len(base)
 
-    # Docstrings go down the ladder until symbols get their share of the budget (and, at a budget that can hold
-    # them, at least MIN_SYM_FLOOR of them); dropping docstrings altogether is the last rung.
-    floor = min(len(schedule), MIN_SYM_FLOOR)
-    for dl in DOC_RUNGS:
-        got = most(dict(doc_limit=dl))
-        if got is None:
-            continue
-        n, text, sym_chars = got
-        if n >= len(schedule) or dl == 0 or (sym_chars >= MIN_SYM_SHARE * budget
-                                             and (budget < MIN_SYM_FLOOR_BUDGET or n >= floor)):
-            return text
+    def ladder(budget):
+        """(text, symbols shown) at `budget`, or None if not even bare symbols fit.
+
+        Docstrings go down the ladder until symbols get their share of the budget (and, at a budget that can hold
+        them, at least MIN_SYM_FLOOR of them); dropping docstrings altogether is the last rung. From
+        MIN_SYM_FLOOR_BUDGET up, a rung must also show as many symbols as the map at MONO_STEP less budget, so a
+        larger budget never shows fewer symbols than one MONO_STEP smaller (the bare rung always can, since it
+        shows at least as many as any rung did there)."""
+        floor = min(len(schedule), MIN_SYM_FLOOR)
+        if budget - MONO_STEP >= MIN_SYM_FLOOR_BUDGET:
+            prev = ladder(budget - MONO_STEP)
+            if prev is not None:
+                floor = max(floor, prev[1])
+        for dl in DOC_RUNGS:
+            got = most(dict(doc_limit=dl), budget)
+            if got is None:
+                continue
+            n, text, sym_chars = got
+            if n >= len(schedule) or dl == 0 or (sym_chars >= MIN_SYM_SHARE * budget
+                                                 and (budget < MIN_SYM_FLOOR_BUDGET or n >= floor)):
+                return text, n
+        return None
+
+    got = ladder(budget)
+    if got is not None:
+        return got[0]
     for kw in (dict(doc_limit=0, ndocs=0), dict(doc_limit=0, ndocs=0, with_tests=False)):
         got = most(kw)
         if got is not None:
