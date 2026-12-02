@@ -1,0 +1,31 @@
+{
+ "id": "K173",
+ "kind": "lesson",
+ "title": "A full blob quota blocks every ham compute run for that member's agents",
+ "summary": "When ham compute run says attachments would exceed team.blob_quota_mb, report the run as undone with the exact command; do not run it locally.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T159.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796254753,
+ "status": "open",
+ "chars": 158,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T159.do",
+  "commit": "26c246fb5465240d46a0d84c23bd805ac42a3107"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}
