@@ -1,0 +1,14 @@
+{
+ "id": "T156",
+ "title": "Nodes sharing one pool of agent slots take a slot before asking the hub for a task, so none is handed back for no free slot",
+ "body": "One `ham agent --all` process runs a node per project and shares one pool of agent slots between them (`--parallel`). In Node's work loop (hamstercule/node.py, around lines 1159-1183) a node checks `pool.room()`, asks the hub for that many tasks (`self.ask(...)`), and only then takes a slot for each task it got (`pool.take()`). Between the ask and the take, another project's node takes the free slot, and the task is handed straight back: `self.release(t[\"id\"], why=\"this node has no free slot for it\")`.\n\nEvidence (pve1-cpu, the xMas runs, one `ham agent --all` process with 12 slots over 3 projects, 2026-12-02 12:00-21:00 UTC): 230 tasks leased and released at once for \"no free slot\" (156 in xmas-swc-next alone), against 214 hand-ins; 9 more in the 30 minutes after 20:30. One round task, R001.verify.P1 of xmas-swc-next, was leased and handed back about 20 times in 3 hours and never ran. Every such lease and release goes through the hub's lock and its event log, and a task released this way waits before it is handed out again.\n\nWanted: a node never asks the hub for a task it has no slot for. For example, take the slots first (a `pool.reserve(n)` that returns how many it got), ask for at most that many, and give back the ones no task came for, under the pool's lock, so two nodes of one process can never count the same free slot. Keep the existing behaviours (draining, usage pauses, `skip=busy`, the order of the loop). Add a test with two nodes sharing a pool of one slot and tasks open on both hubs: no task is ever released with \"no free slot\", and both projects' tasks still get worked. Done when that test and the suite pass.\n",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "human",
+ "posted": 1796245211,
+ "scope": [
+  "hamstercule/node.py"
+ ],
+ "difficulty": "medium"
+}

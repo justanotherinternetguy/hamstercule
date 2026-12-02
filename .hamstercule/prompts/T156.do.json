@@ -1,0 +1,15 @@
+{
+ "id": "T156.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T156/report.md"
+ },
+ "ctx": {
+  "item": "T156",
+  "part": "do",
+  "kind": "do",
+  "title": "Nodes sharing one pool of agent slots take a slot before asking the hub for a task, so none is handed back for no free slot",
+  "difficulty": "medium"
+ }
+}
