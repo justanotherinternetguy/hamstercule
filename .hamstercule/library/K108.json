@@ -12,7 +12,7 @@
  "by": "CrippledJevil-fe6bf337",
  "owner": "drewshulman63@gmail.com",
  "t": 1796157248,
- "status": "open",
+ "status": "resolved",
  "chars": 20022,
  "supersedes": [],
  "trust": "provisional",
@@ -24,5 +24,6 @@
   "task": "T099.do",
   "commit": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064"
  },
- "attachments": []
+ "attachments": [],
+ "why": "T099's evidence-pack answer was built by T113 and tested in T117 (K115)"
 }

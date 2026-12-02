@@ -1,0 +1,15 @@
+{
+ "id": "T153.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T153/report.md"
+ },
+ "ctx": {
+  "item": "T153",
+  "part": "do",
+  "kind": "do",
+  "title": "codemap.build never shows fewer symbols at a larger budget than at a smaller one from 4,500 chars up",
+  "difficulty": "medium"
+ }
+}

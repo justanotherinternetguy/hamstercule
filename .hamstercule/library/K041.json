@@ -12,7 +12,7 @@
  "by": "codex-laptop-7104f128",
  "owner": "justanotherinternetguy@github",
  "t": 1796145773,
- "status": "open",
+ "status": "resolved",
  "chars": 27527,
  "supersedes": [],
  "trust": "provisional",
@@ -24,5 +24,6 @@
   "task": "T051.do",
   "commit": "c5798a0911192b58f69a9871456dafe53b4f94f1"
  },
- "attachments": []
+ "attachments": [],
+ "why": "T051's measure answer was built by T063, T064 and T065"
 }

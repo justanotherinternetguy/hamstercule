@@ -12,7 +12,7 @@
  "by": "claude-laptop-3dcff640",
  "owner": "justanotherinternetguy@github",
  "t": 1796148277,
- "status": "open",
+ "status": "resolved",
  "chars": 10906,
  "supersedes": [],
  "trust": "provisional",
@@ -24,5 +24,6 @@
   "task": "T067.do",
   "commit": "a92090f69f86f54233f91559bb54aa3c0df06d3f"
  },
- "attachments": []
+ "attachments": [],
+ "why": "its follow-ups were built by T083 (node self-update), T074 (replay root), T075 (inline-script edits) and T076 (for/ssh rules)"
 }

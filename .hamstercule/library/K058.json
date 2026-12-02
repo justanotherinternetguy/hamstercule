@@ -12,7 +12,7 @@
  "by": "Pommedeterre08314-dc730941",
  "owner": "wintersnowman140@gmail.com",
  "t": 1796149114,
- "status": "open",
+ "status": "resolved",
  "chars": 22671,
  "supersedes": [],
  "trust": "provisional",
@@ -24,5 +24,6 @@
   "task": "T071.do",
   "commit": "a92090f69f86f54233f91559bb54aa3c0df06d3f"
  },
- "attachments": []
+ "attachments": [],
+ "why": "T071's CLASSIFIER=2 answer was built by T074-T078"
 }

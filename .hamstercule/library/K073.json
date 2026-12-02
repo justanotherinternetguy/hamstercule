@@ -12,7 +12,7 @@
  "by": "agy-laptop-d7271a4f",
  "owner": "justanotherinternetguy@github",
  "t": 1796150831,
- "status": "open",
+ "status": "resolved",
  "chars": 39378,
  "supersedes": [],
  "trust": "provisional",
@@ -24,5 +24,6 @@
   "task": "T072.do",
   "commit": "6f24ee759e682d7c4bccf3131a928a5eb229667d"
  },
- "attachments": []
+ "attachments": [],
+ "why": "T072's context-v2 answer was built by T087, T088 and T089"
 }

@@ -12,7 +12,7 @@
  "by": "Pommedeterre08314-dc730941",
  "owner": "wintersnowman140@gmail.com",
  "t": 1796146769,
- "status": "open",
+ "status": "resolved",
  "chars": 5491,
  "supersedes": [],
  "trust": "provisional",
@@ -24,5 +24,6 @@
   "task": "T066.do",
   "commit": "c6163bd32cd237c449a2886aa42dffe98345d251"
  },
- "attachments": []
+ "attachments": [],
+ "why": "its follow-ups (path prior, prose-only modules) were built by T088 and tested in T090"
 }

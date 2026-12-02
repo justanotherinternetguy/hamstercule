@@ -12,7 +12,7 @@
  "by": "claude-laptop-3dcff640",
  "owner": "justanotherinternetguy@github",
  "t": 1796154823,
- "status": "open",
+ "status": "resolved",
  "chars": 10866,
  "supersedes": [],
  "trust": "provisional",
@@ -24,5 +24,6 @@
   "task": "T091.do",
   "commit": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064"
  },
- "attachments": []
+ "attachments": [],
+ "why": "all four of its changes were built: T106 (sibling restart), T105 (shared failed commit), T107 (dirty node), T108 (ham status)"
 }

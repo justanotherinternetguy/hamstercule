@@ -13,7 +13,7 @@
  "by": "claude-laptop-3dcff640",
  "owner": "justanotherinternetguy@github",
  "t": 1796148348,
- "status": "open",
+ "status": "resolved",
  "chars": 9939,
  "supersedes": [],
  "trust": "provisional",
@@ -25,5 +25,6 @@
   "task": "T068.do",
   "commit": "a92090f69f86f54233f91559bb54aa3c0df06d3f"
  },
- "attachments": []
+ "attachments": [],
+ "why": "loop 1 feedback; loops 2-4 acted on it and K163 is the latest feedback"
 }

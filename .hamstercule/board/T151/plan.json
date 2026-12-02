@@ -1,0 +1,49 @@
+{
+  "tasks": [
+    {
+      "title": "CLASSIFIER=3: ( ... ) subshell groups and $( ... ) substitutions take their inner commands' kinds, and inline Python resolves a reassigned name to its last straight-line value",
+      "body": "Source: K078 (T080's test of measure-v2), 'What to change' items 2, 3 and 4. None of the three has been built: at HEAD, hamstercule/stream.py shell_kinds still returns unknown 'shell.control-flow' for any '(' or ')' token (line ~839), returns unknown 'shell.substitution' whenever _scan finds $( ... ) (line ~831), and _python_effects resolves a name only when it is bound exactly once (bound[t.id] == 1). K078 is provisional: first confirm on HEAD that the five commands below are unknown.\n\nWanted, as one classifier version (K061: bump CLASSIFIER to 3 and add its RULES_DIGEST to PINNED in tests/test_stream.py, keeping 1 and 2 as history):\n1. A ( ... ) subshell group is classified as ordinary stages, as for/while/if bodies already are, and a cd inside the group does not move relative paths after it. The five Claude commands K078 lists (T001 #3, T001 #22 `uv python find 3.11 || (uv python install ...)`, T013.do.1 #50 `git log ... && (git show --stat ... | head; git show ...)`, T013.do.2 #11, T020.do.1.2 #57 `(git cat-file -e ... || git fetch ...); git show ...`) get back the label v1 gave them, and go into the v1-subset table of test_what_v1_could_tell_v2_tells_the_same. Functions and case stay unknown.\n2. A $( ... ) command substitution has its inner command classified and merged into the outer stage's kinds, as ssh's remote command already is (K078 A093: `for f in ...; do echo \"$f: $(grep -rnw ...)\"; done` is search, not unknown). A substitution whose inner command is itself unknown stays unknown.\n3. In inline Python, a module-level name assigned several times in straight-line code resolves at each use to the last assignment before it (T041's `p=...; write; p=...; write` gives both paths); a name assigned inside a loop, branch or function stays unresolved.\n\nNo kind that v2 gives today may be replaced by a different known kind except in these three cases, and no call v2 labels may become unknown. ham metrics keeps classifier versions apart, so the closed seed x code-map A/B (PREREG fa555fc75447, AMEND 74bdf4b7a253) must print the same blocks on the existing events as before.",
+      "kind": "do",
+      "check": "tests",
+      "after": [],
+      "source": "K078",
+      "scope": ["hamstercule/stream.py", "tests/test_stream.py"],
+      "difficulty": "hard",
+      "behaviours": [
+        "stream.classify('Bash', {'command': '(git cat-file -e x || git fetch o); git show x'}) is read, not unknown shell.control-flow",
+        "stream.classify('Bash', {'command': 'for f in a b; do echo \"$f: $(grep -rnw foo $f)\"; done'}) is search, not unknown shell.substitution",
+        "stream.CLASSIFIER is 3 and tests/test_stream.py pins its RULES_DIGEST beside v1 and v2"
+      ]
+    },
+    {
+      "title": "codemap.build never shows fewer symbols at a larger budget than at a smaller one from 4,500 chars up",
+      "body": "Source: K084 (T090's test of context-v2), 'What to change' item 2, which no task has taken: T087 built the docstring ladder before T090 tested it, and hamstercule/codemap.py has not changed since. K084 found the ladder not monotone: at b=4500 the map shows 159 symbols and no docstrings, but at b=5000 only 126, because the 30-char rung of DOC_RUNGS (70, 45, 30, 0) passes the MIN_SYM_SHARE / MIN_SYM_FLOOR test and its docstrings are mostly stubs. K084 is provisional: first build the map of this repository at HEAD at budgets 4500, 5000, 5500 and 6000 and record the symbol counts, to confirm the drop is still there.\n\nWanted: for this repository at HEAD, the number of exact symbols codemap.build shows does not fall as the budget rises from 4,500 to 12,000 chars (in steps of 500), and T087's guarantees still hold (at least 80 AST-exact symbols at 5,000, INFO.md the only doc listed, class Hub/Node and cli.py's main/cmd_* present, every render within its budget). K084 names three ways (a rung must keep at least the next rung's symbol count minus a small margin; scale MIN_SYM_FLOOR with the budget; drop the 30-char rung); the choice is the agent's. The code map is still written into every task's AGENTS.md, which is why this matters although the map's A/B ended 'not shown' (K163).",
+      "kind": "do",
+      "check": "tests",
+      "after": [],
+      "source": "K084",
+      "scope": ["hamstercule/codemap.py", "tests/test_codemap.py"],
+      "difficulty": "medium",
+      "behaviours": [
+        "Built on this repository, the code map at 5,000 chars lists at least as many symbols as the one at 4,500 chars"
+      ]
+    }
+  ],
+  "close": [
+    {"id": "K035", "why": "T052's code-map answer was built by T061 and tuned by T087"},
+    {"id": "K038", "why": "T053's seed answer was built by T059 and T060"},
+    {"id": "K041", "why": "T051's measure answer was built by T063, T064 and T065"},
+    {"id": "K042", "why": "its follow-ups (path prior, prose-only modules) were built by T088 and tested in T090"},
+    {"id": "K044", "why": "its follow-ups were built by T087 (ladder, INFO.md only, class Hub/Node) and T083 (node self-update)"},
+    {"id": "K050", "why": "its follow-ups were built by T083 (node self-update), T074 (replay root), T075 (inline-script edits) and T076 (for/ssh rules)"},
+    {"id": "K053", "why": "loop 1 feedback; loops 2-4 acted on it and K163 is the latest feedback"},
+    {"id": "K058", "why": "T071's CLASSIFIER=2 answer was built by T074-T078"},
+    {"id": "K069", "why": "T070's node-update answer was built by T081-T085"},
+    {"id": "K073", "why": "T072's context-v2 answer was built by T087, T088 and T089"},
+    {"id": "K088", "why": "all four of its changes were built: T106 (sibling restart), T105 (shared failed commit), T107 (dirty node), T108 (ham status)"},
+    {"id": "K104", "why": "T097's live-ab answer was built by T109, T110 and T111 and the A/B closed in T143 (K160)"},
+    {"id": "K108", "why": "T099's evidence-pack answer was built by T113 and tested in T117 (K115)"},
+    {"id": "K115", "why": "its advice for loop 4 was taken up by pack-select (T126, T133, T134), which failed on fresh tasks in T141 (K153)"}
+  ],
+  "notes": "There are no open problems or open ideas in the library; the input is the open findings. Most of them are research answers or test reports whose changes have since landed, and I close those above. Two items remain unbuilt, and each becomes one task. The first is K078's three classifier changes. They are one task, not three, because each change bumps CLASSIFIER and RULES_DIGEST in the same two files (K061). The second is K084's non-monotone code-map ladder. I left these out: (1) K078 items 1 and 6 and K163's AMEND-2 and census $VAR items, which are already built (T111, T146, T147). (2) K163's suggestion to keep stripped copies of the census logs in a board folder. Those logs sit only on the hub owner's disk, so whether to share them is the owner's decision, and the work is data upkeep, not a change to the code. (3) K115's two-pass pack ladder and any more seed, pack or map tuning, which K163's Drop list and its Continue: false exclude. (4) Any new live A/B (warm sessions, narrower task text), which K163 says one loop is too short to finish. K163 itself stays open because its log-storage item is still unresolved. K084 and K078 stay open until their tasks land. The papers are background reading with no follow-up asked for, so I propose nothing from them."
+}

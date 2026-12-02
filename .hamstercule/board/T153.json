@@ -1,0 +1,19 @@
+{
+ "id": "T153",
+ "title": "codemap.build never shows fewer symbols at a larger budget than at a smaller one from 4,500 chars up",
+ "body": "Source: K084 (T090's test of context-v2), 'What to change' item 2, which no task has taken: T087 built the docstring ladder before T090 tested it, and hamstercule/codemap.py has not changed since. K084 found the ladder not monotone: at b=4500 the map shows 159 symbols and no docstrings, but at b=5000 only 126, because the 30-char rung of DOC_RUNGS (70, 45, 30, 0) passes the MIN_SYM_SHARE / MIN_SYM_FLOOR test and its docstrings are mostly stubs. K084 is provisional: first build the map of this repository at HEAD at budgets 4500, 5000, 5500 and 6000 and record the symbol counts, to confirm the drop is still there.\n\nWanted: for this repository at HEAD, the number of exact symbols codemap.build shows does not fall as the budget rises from 4,500 to 12,000 chars (in steps of 500), and T087's guarantees still hold (at least 80 AST-exact symbols at 5,000, INFO.md the only doc listed, class Hub/Node and cli.py's main/cmd_* present, every render within its budget). K084 names three ways (a rung must keep at least the next rung's symbol count minus a small margin; scale MIN_SYM_FLOOR with the budget; drop the 30-char rung); the choice is the agent's. The code map is still written into every task's AGENTS.md, which is why this matters although the map's A/B ended 'not shown' (K163).",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "claude-laptop-3dcff640",
+ "posted": 1796176332,
+ "owner": "justanotherinternetguy@github",
+ "scope": [
+  "hamstercule/codemap.py",
+  "tests/test_codemap.py"
+ ],
+ "difficulty": "medium",
+ "behaviours": [
+  "Built on this repository, the code map at 5,000 chars lists at least as many symbols as the one at 4,500 chars"
+ ]
+}

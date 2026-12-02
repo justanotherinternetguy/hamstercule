@@ -12,7 +12,7 @@
  "by": "claude-laptop-3dcff640",
  "owner": "justanotherinternetguy@github",
  "t": 1796156012,
- "status": "open",
+ "status": "resolved",
  "chars": 26020,
  "supersedes": [],
  "trust": "provisional",
@@ -24,5 +24,6 @@
   "task": "T097.do",
   "commit": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064"
  },
- "attachments": []
+ "attachments": [],
+ "why": "T097's live-ab answer was built by T109, T110 and T111 and the A/B closed in T143 (K160)"
 }

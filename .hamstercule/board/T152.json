@@ -1,0 +1,21 @@
+{
+ "id": "T152",
+ "title": "CLASSIFIER=3: ( ... ) subshell groups and $( ... ) substitutions take their inner commands' kinds, and inline Python resolves a reassigned name to its last straight-line value",
+ "body": "Source: K078 (T080's test of measure-v2), 'What to change' items 2, 3 and 4. None of the three has been built: at HEAD, hamstercule/stream.py shell_kinds still returns unknown 'shell.control-flow' for any '(' or ')' token (line ~839), returns unknown 'shell.substitution' whenever _scan finds $( ... ) (line ~831), and _python_effects resolves a name only when it is bound exactly once (bound[t.id] == 1). K078 is provisional: first confirm on HEAD that the five commands below are unknown.\n\nWanted, as one classifier version (K061: bump CLASSIFIER to 3 and add its RULES_DIGEST to PINNED in tests/test_stream.py, keeping 1 and 2 as history):\n1. A ( ... ) subshell group is classified as ordinary stages, as for/while/if bodies already are, and a cd inside the group does not move relative paths after it. The five Claude commands K078 lists (T001 #3, T001 #22 `uv python find 3.11 || (uv python install ...)`, T013.do.1 #50 `git log ... && (git show --stat ... | head; git show ...)`, T013.do.2 #11, T020.do.1.2 #57 `(git cat-file -e ... || git fetch ...); git show ...`) get back the label v1 gave them, and go into the v1-subset table of test_what_v1_could_tell_v2_tells_the_same. Functions and case stay unknown.\n2. A $( ... ) command substitution has its inner command classified and merged into the outer stage's kinds, as ssh's remote command already is (K078 A093: `for f in ...; do echo \"$f: $(grep -rnw ...)\"; done` is search, not unknown). A substitution whose inner command is itself unknown stays unknown.\n3. In inline Python, a module-level name assigned several times in straight-line code resolves at each use to the last assignment before it (T041's `p=...; write; p=...; write` gives both paths); a name assigned inside a loop, branch or function stays unresolved.\n\nNo kind that v2 gives today may be replaced by a different known kind except in these three cases, and no call v2 labels may become unknown. ham metrics keeps classifier versions apart, so the closed seed x code-map A/B (PREREG fa555fc75447, AMEND 74bdf4b7a253) must print the same blocks on the existing events as before.",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "claude-laptop-3dcff640",
+ "posted": 1796176332,
+ "owner": "justanotherinternetguy@github",
+ "scope": [
+  "hamstercule/stream.py",
+  "tests/test_stream.py"
+ ],
+ "difficulty": "hard",
+ "behaviours": [
+  "stream.classify('Bash', {'command': '(git cat-file -e x || git fetch o); git show x'}) is read, not unknown shell.control-flow",
+  "stream.classify('Bash', {'command': 'for f in a b; do echo \"$f: $(grep -rnw foo $f)\"; done'}) is search, not unknown shell.substitution",
+  "stream.CLASSIFIER is 3 and tests/test_stream.py pins its RULES_DIGEST beside v1 and v2"
+ ]
+}
