@@ -1,0 +1,8 @@
+{
+  "tasks": [],
+  "close": [
+    {"id": "K163", "why": "Its Next items that change the repository have landed: AMEND-2 as T146 (97b71aff) and census $VAR paths as T147 (458cd3a9); the rest are log storage on the hub owner's disk (not a repository change) or new A/Bs its own verdict (Continue: false) rules out."},
+    {"id": "K005", "why": "The 3 failures it names were fixed by T002 (completed) and the tests check is on; it no longer describes the suite."}
+  ],
+  "notes": "No tasks proposed. The library has no open problems or ideas: every problem and idea is adopted or resolved, and the ledger has no entries. The one open finding, K163 (loop 4 feedback), lists four follow-ups: AMEND-2 (landed as T146), census $VAR paths (landed as T147), stripped copies of the 36 census logs in a board folder (the logs exist only on the hub owner's disk, and copying them is not a repository change an agent can make), and untested prompt levers (warm sessions, narrower task text), which K163 itself says need a new pre-registered A/B with more volume than one loop gives; it concludes Continue: false, and loop 4 is done. The 42 open papers are reference material that loops 1-4 already read and used in research tasks (T051-T053, T097-T099, T124-T126); none asks for a change. The notes K001, K007 and K008 describe the project and are not work items. The lessons are not mine to close. Every task on the board apart from this one is completed or canceled."
+}

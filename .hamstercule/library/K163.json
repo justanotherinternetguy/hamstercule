@@ -13,7 +13,7 @@
  "by": "Pommedeterre08314-dc730941",
  "owner": "wintersnowman140@gmail.com",
  "t": 1796169015,
- "status": "open",
+ "status": "resolved",
  "chars": 11192,
  "supersedes": [],
  "trust": "provisional",
@@ -25,5 +25,6 @@
   "task": "T144.do",
   "commit": "e4ef1ce0a82f1c576e896fa7bec6fd1ca084bb55"
  },
- "attachments": []
+ "attachments": [],
+ "why": "Its Next items that change the repository have landed: AMEND-2 as T146 (97b71aff) and census $VAR paths as T147 (458cd3a9); the rest are log storage on the hub owner's disk (not a repository change) or new A/Bs its own verdict (Continue: false) rules out."
 }
