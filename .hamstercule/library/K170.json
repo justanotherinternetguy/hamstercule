@@ -1,0 +1,30 @@
+{
+ "id": "K170",
+ "kind": "lesson",
+ "title": "Nodes sharing one pool of agent slots take a slot before asking the hub for a task, so none is handed back for no free …",
+ "summary": "The check `tests` failed (exit 1) on the change merged onto the integration branch.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T156.do"
+ ],
+ "by": "hub",
+ "owner": "hub",
+ "t": 1796245369,
+ "status": "open",
+ "chars": 130,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "hub",
+  "owner": "hub",
+  "hub": true,
+  "task": "T156.do",
+  "commit": "dcf218b4d34e6070a794b9e25adf90a3246ed27f"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}
