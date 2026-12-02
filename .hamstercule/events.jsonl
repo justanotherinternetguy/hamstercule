@@ -3298,3 +3298,8 @@
 {"t": 1796245638, "event": "task_completed", "task": "T155", "by": "claude-laptop-3dcff640", "commit": "4453b5d3b306e6ce2bdd54563fb4de9b73fbc207"}
 {"t": 1796245638, "event": "seed_scored", "task": "T155", "files": ["hamstercule/compute.py", "hamstercule/hub.py", "tests/test_compute_cluster.py", "tests/test_progress.py", "INFO.md"], "changed": ["hamstercule/compute.py", "hamstercule/hub.py", "tests/test_compute_cluster.py", "tests/test_progress.py"], "recall5": 1.0, "hit": true, "off": false}
 {"t": 1796245638, "event": "compute_job", "job": "J1787b2a5c12a", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796246264, "event": "compute_done", "job": "J1787b2a5c12a", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796246264, "event": "checked", "task": "T156", "name": "tests", "ok": true, "seconds": 626.1}
+{"t": 1796246264, "event": "task_completed", "task": "T156", "by": "claude-laptop-3dcff640", "commit": "216d11d70a1f42b7ba6a9d749092b42541b8693a"}
+{"t": 1796246264, "event": "seed_scored", "task": "T156", "files": ["hamstercule/node.py", "hamstercule/selfupdate.py", "hamstercule/engine.py", "hamstercule/cli.py", "hamstercule/hub.py"], "changed": ["hamstercule/node.py", "tests/test_agents.py"], "recall5": 0.5, "hit": true, "off": false}
+{"t": 1796246264, "event": "lesson", "id": "K171", "what": "lesson", "title": "Pool.active is a blocking cross-process flock: take it only when a task starts", "summary": "In node.Pool, never acquire `active` on a path a pass with no task takes (a slot reserved before asking the hub); acquire it when a task starts.", "node": "claude-laptop-3dcff640"}
