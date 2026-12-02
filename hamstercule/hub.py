@@ -921,9 +921,15 @@ class Hub:
         went nowhere, which is what the limit is for. A node that sends no digest is never judged on it.
         A task whose lease ran out, in any of these ways, is not handed out again at once: 10 seconds after the
         first time in a row, doubling each time up to 5 minutes, so a task that kills or stalls every agent does
-        not cycle through the nodes as fast as they can take it."""
+        not cycle through the nodes as fast as they can take it.
+        A lease whose own compute job is queued or running is not ended by its ceiling or judged stalled while it
+        waits: the ceiling moves with the wait, by at most one more lease (`ttl`). Agents waited out a busy cluster's
+        queue, handed in with nothing measured, and their jobs were canceled before they ran."""
         live, touched, stale = self.live(), False, []
         stall = self.cfg("stall_minutes") * 60
+        from .compute import LIVE as JOB_LIVE
+        waiting = {(j.get("task"), j.get("lease")) for j in self.compute.load()["jobs"].values()
+                   if j.get("state") in JOB_LIVE and j.get("lease")}
         for tid, rec in list(turn.tasks.items()):
             if rec["state"] == "open" and "item" not in rec \
                     and now - rec.get("opened", now) > self.cfg("unclaimed_halt_hours") * 3600:
@@ -935,7 +941,15 @@ class Hub:
             if rec["state"] != "leased":
                 continue
             beat = live.get(tid) if (live.get(tid) or {}).get("lease") == rec["lease"] else None
-            deadline = beat["until"] if beat else rec["until"]
+            if (tid, rec["lease"]) in waiting:  # its own job on the cluster: time in the queue is not the agent's
+                ceiling = rec.setdefault("ceiling", rec["until"]) + self.ttl(rec)       # at most one lease more
+                if rec["until"] < min(ceiling, now + 2 * self.cfg("beat_minutes") * 60):
+                    rec["until"] = min(ceiling, now + 4 * self.cfg("beat_minutes") * 60)
+                if beat and beat.get("progress"):
+                    beat["changed_at"] = now    # waiting on its job is not being stuck
+                    touched = True
+            # a beat's own deadline was cut at the ceiling then; the ceiling may have moved since
+            deadline = min(beat["t"] + self.cfg("beat_minutes") * 60, rec["until"]) if beat else rec["until"]
             stalled = bool(stall and beat and beat.get("progress")) and now - beat.get("changed_at", now) > stall
             if deadline >= now and not stalled:
                 continue
@@ -1162,6 +1176,7 @@ class Hub:
                 rec.update(state="leased", node=node, lease=secrets.token_hex(4), until=now + self.ttl(rec),
                            base=self.base(turn, rec),
                            self_check=self.owner(turn.team, node) in self.judged(st, turn.team, rec))
+                rec.pop("ceiling", None)        # an earlier lease's first ceiling never caps this one (expire)
                 self.ws.event("leased", task=tid, node=node)
                 held.append(tid)
                 owned += 1

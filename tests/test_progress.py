@@ -103,6 +103,31 @@ class Progress(unittest.TestCase):
         self.assertEqual((rec["state"], rec["expiries"]), ("open", 1))
         self.assertNotIn("stalled", t.events("lease_expired")[-1])
 
+    def test_a_lease_waiting_on_its_own_cluster_job_neither_stalls_nor_hits_its_ceiling(self):
+        t = self.team()
+        a, task = self.hard_task(t)
+        self.t0, tid, alice = t.clock, task["id"], t.nodes["alice"]
+        lease = alice.cfg["leases"][tid]["lease"]
+        broker = t.hub.compute
+        st = broker.load()
+        st["jobs"]["J000000000001"] = {"id": "J000000000001", "state": "queued", "task": tid, "lease": lease,
+                                       "t": t.clock, "heavy": True, "gpu": False, "vram_gb": 0.0, "ram_gb": 4.0,
+                                       "arch": "", "priority": "train", "executor": None}
+        broker.save(st)
+        self.beat_until(t, alice, tid, 300, 10)          # no change for hours, past the 180 minute ceiling: it waits
+        rec = t.board()["tasks"][tid]
+        self.assertEqual(rec["state"], "leased")
+        self.assertEqual(t.events("lease_expired"), [])
+        self.assertLessEqual(rec["until"], self.t0 + 360 * MIN)      # at most one more lease
+        st = broker.load()
+        st["jobs"]["J000000000001"]["state"] = "done"    # its job ended: the clocks run again from there
+        broker.save(st)
+        self.beat_until(t, alice, tid, 330, 310)         # the ceiling it was moved to (it moves in steps) holds
+        self.assertEqual(t.board()["tasks"][tid]["state"], "leased")
+        t.clock = self.t0 + 361 * MIN
+        t.hub.cycle(now=t.clock)
+        self.assertEqual(t.board()["tasks"][tid]["state"], "open")   # the moved ceiling holds, and no further
+
     def test_a_task_whose_lease_ran_out_is_handed_out_again_after_a_wait_that_doubles(self):
         t = self.team()
         a = t.post("add mul", check="tests")

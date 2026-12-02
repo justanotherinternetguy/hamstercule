@@ -169,6 +169,19 @@ class Placement(unittest.TestCase):
         self.assertEqual(where([held, heavy])[0][1], "pve1-gpu")
         held = {**heavy, "state": "running", "executor": "pve2-cpu"}
         self.assertTrue(all(inv["executors"][n]["host"] != "pve2" for _, n, _ in where([held, *lights])))
+        # a heavy job that light jobs hold up has its host kept: later light jobs go elsewhere, earlier ones do not
+        busy = [{**self.job(n, ram_gb=1), "state": "running", "executor": e}
+                for n, e in ((40, "pve2-cpu"), (41, "pve1-gpu"))]
+        heavy, later, check = self.job(42, heavy=True), self.job(43, ram_gb=1), self.job(44, ram_gb=1, priority="check")
+        got = {j: n for j, n, _ in where([*busy, heavy, later, check])}
+        self.assertNotIn(heavy["id"], got)
+        self.assertEqual(inv["executors"][got[check["id"]]]["host"], "pve2")     # before it in the queue: anywhere
+        self.assertEqual(inv["executors"][got[later["id"]]]["host"], "pve1")     # after it: off pve2, kept for it
+        second = self.job(45, heavy=True)                                        # one host is kept at a time
+        got = {j: n for j, n, _ in where([*busy, heavy, second, later])}
+        self.assertEqual(inv["executors"][got[later["id"]]]["host"], "pve1")
+        busy[0]["state"] = "done"                                                # its host empties: it starts there
+        self.assertEqual({j: n for j, n, _ in where([*busy, heavy, later])}[heavy["id"]], "pve2-cpu")
         gpu_jobs = [self.job(n, gpu=True, vram_gb=0) for n in range(30, 34)]
         self.assertEqual(len(where(gpu_jobs)), 2)  # even zero VRAM jobs reserve their card
         inv["executors"]["pve1-gpu"]["gpus"] *= 2

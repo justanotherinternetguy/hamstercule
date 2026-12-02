@@ -15,7 +15,9 @@ its temperature limit, and a free slot. A small one (at most SMALL_VRAM GB, not 
 that fits, which keeps the large card free for the jobs only it can take; a heavy or large one to the largest.
 A heavy CPU job goes to the fastest CPU, never to the hub's own guest. Light CPU jobs prefer non-hub CPU
 guests, then GPU guests, and use the hub guest last. Across one physical host the jobs never reserve more RAM than the host has
-(less what it keeps), and a heavy CPU job shares its host with no other job: the guests share its cores.
+(less what it keeps), and a heavy CPU job shares its host with no other job: the guests share its cores. A heavy
+CPU job that only light jobs hold up has the host it would take kept for it (`reserve`): the jobs after it in the
+queue go elsewhere until it starts, so a stream of light jobs cannot starve it. One host is kept at a time.
 GPU jobs reserve one card each, regardless of executor slots. The queue goes by priority: checks and evaluations,
 then verification, training, and anything speculative; within one, the oldest first.
 
@@ -296,12 +298,15 @@ def place(jobs, inv, live, now) -> list:
     queue = sorted((j for j in jobs.values() if j["state"] == "queued"),
                    key=lambda j: (PRIORITY.index(j.get("priority", "train")) if j.get("priority") in PRIORITY else 9,
                                   j["t"]))
+    reserved = None                                    # a host kept for a heavy CPU job that only light jobs hold up
     for job in queue:
         best = None
         for n, ex in exes.items():
             beat = live.get(n) or {}
             if now - beat.get("t", 0) > STALE or len(held[n]) >= ex["slots"] or beat.get("draining"):
                 continue                                # draining: it moves to the hub's code once its jobs end
+            if ex["host"] == reserved:                  # everything after that job in the queue keeps off it
+                continue
             host = hosts[ex["host"]]
             if host["ram_gb"] and ram[ex["host"]] + job["ram_gb"] > host["ram_gb"] - host["reserve_gb"]:
                 continue
@@ -337,6 +342,8 @@ def place(jobs, inv, live, now) -> list:
                 if best is None or key < best[0]:
                     best = (key, n, None)
         if best is None:
+            if job["heavy"] and not job["gpu"] and reserved is None:
+                reserved = reserve(job, exes, hosts, kinds, live, now)
             continue
         _, n, i = best
         out.append((job["id"], n, i))
@@ -346,6 +353,25 @@ def place(jobs, inv, live, now) -> list:
         if i is not None:
             vram[(n, i)] = vram.get((n, i), 0) + job["vram_gb"]
     return out
+
+
+def reserve(job, exes, hosts, kinds, live, now) -> str | None:
+    """The host a heavy CPU job that could not start waits for, when only light jobs hold it: the one it would go
+    to (not the hub's guest, the fastest CPU) of those it fits once they end. While light jobs keep arriving a heavy
+    job would otherwise never find its host empty. None when no such host: a heavy or GPU job holds them all."""
+    fit = []
+    for n, ex in exes.items():
+        beat = live.get(n) or {}
+        if ex["hub"] or kinds[ex["host"]] != {"light"}:
+            continue
+        if now - beat.get("t", 0) > STALE or beat.get("draining") or job.get("container") and not beat.get("runtime"):
+            continue
+        host = hosts[ex["host"]]
+        if host["ram_gb"] and job["ram_gb"] > host["ram_gb"] - host["reserve_gb"] \
+                or ex["ram_gb"] and job["ram_gb"] > ex["ram_gb"]:
+            continue
+        fit.append(((bool(ex["gpus"]), -ex["cpu_speed"] * ex["cpus"]), ex["host"]))
+    return min(fit)[1] if fit else None
 
 
 def code_of(seen) -> str:
