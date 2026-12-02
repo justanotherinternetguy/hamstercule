@@ -12,7 +12,7 @@
  "by": "CrippledJevil-59c78958",
  "owner": "drewshulman63@gmail.com",
  "t": 1796164077,
- "status": "open",
+ "status": "adopted",
  "chars": 10649,
  "supersedes": [],
  "trust": "provisional",
@@ -24,5 +24,11 @@
   "task": "T121.do",
   "commit": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf"
  },
- "attachments": []
+ "attachments": [],
+ "adopted_by": [
+  {
+   "task": "T149"
+  }
+ ],
+ "task": "T149"
 }

@@ -12,7 +12,7 @@
  "by": "claude-laptop-3dcff640",
  "owner": "justanotherinternetguy@github",
  "t": 1796166452,
- "status": "open",
+ "status": "resolved",
  "chars": 21656,
  "supersedes": [],
  "trust": "provisional",
@@ -24,5 +24,6 @@
   "task": "T125.do",
   "commit": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf"
  },
- "attachments": []
+ "attachments": [],
+ "why": "T125's census answer was built as T130, T131 and T132 and tested in T142 (K157); K163 records the track closed."
 }

@@ -1,0 +1,20 @@
+{
+ "id": "T149",
+ "title": "A node waiting on a sibling that is updating says so, not that the sibling is finishing a task",
+ "body": "Source: K124 (T121 test of the node-fixes track, 'Optional minor polish'). In hamstercule/node.py (the move path around line 1273), when selfupdate.try_exclusive_active(self.keep.d) is refused the node always prints 'waiting for another ham process in <dir> to finish its task before updating to <sha>'. K124 observed that when two sibling processes wake at the same moment while HEAD is still on the old commit, the loser is refused because the other sibling is itself in Node.move()/keep.take (git fetch + trial + merge), not running a task, so the message is wrong; it then waits about 3 s before seeing HEAD at the new commit and joining lock-free. K124 is provisional: first check in selfupdate.py (try_exclusive_active, the shared commit record, Keep.take) that this race exists as described at HEAD. Wanted: when the exclusive lock is refused because a sibling is moving the clone to the hub's commit, the node prints a message that says a sibling is updating (and, if it can be done without a lock, rejoins as soon as HEAD reaches the offered commit rather than after the fixed wait); when a sibling is running a task, the current message stays. No change to who may move the clone or when. Done when the suite passes and a test in tests/test_node_update.py drives the 'sibling updating' case and sees the new message, while the existing 'sibling running a task' case still sees the old one.",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "Pommedeterre08314-dc730941",
+ "posted": 1796170905,
+ "owner": "wintersnowman140@gmail.com",
+ "scope": [
+  "hamstercule/node.py",
+  "hamstercule/selfupdate.py",
+  "tests/test_node_update.py"
+ ],
+ "difficulty": "easy",
+ "behaviours": [
+  "A node refused the exclusive lock while its sibling runs keep.take prints 'waiting for a sibling process ... to finish updating to <sha>' instead of '... to finish its task'."
+ ]
+}

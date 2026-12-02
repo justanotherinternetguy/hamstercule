@@ -1,0 +1,15 @@
+{
+ "id": "T149.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T149/report.md"
+ },
+ "ctx": {
+  "item": "T149",
+  "part": "do",
+  "kind": "do",
+  "title": "A node waiting on a sibling that is updating says so, not that the sibling is finishing a task",
+  "difficulty": "easy"
+ }
+}

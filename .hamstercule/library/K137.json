@@ -12,7 +12,7 @@
  "by": "claude-laptop-3dcff640",
  "owner": "justanotherinternetguy@github",
  "t": 1796166495,
- "status": "open",
+ "status": "resolved",
  "chars": 24753,
  "supersedes": [],
  "trust": "provisional",
@@ -24,5 +24,6 @@
   "task": "T124.do",
   "commit": "1667ea0ab548f2ca232db09af5ff2ab04be0fecf"
  },
- "attachments": []
+ "attachments": [],
+ "why": "T124's ab-final answer was built as T135-T140 and the A/B closed at its final in T143 (K160, K163)."
 }

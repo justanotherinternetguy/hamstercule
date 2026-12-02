@@ -1,0 +1,23 @@
+{
+  "tasks": [
+    {
+      "title": "A node waiting on a sibling that is updating says so, not that the sibling is finishing a task",
+      "body": "Source: K124 (T121 test of the node-fixes track, 'Optional minor polish'). In hamstercule/node.py (the move path around line 1273), when selfupdate.try_exclusive_active(self.keep.d) is refused the node always prints 'waiting for another ham process in <dir> to finish its task before updating to <sha>'. K124 observed that when two sibling processes wake at the same moment while HEAD is still on the old commit, the loser is refused because the other sibling is itself in Node.move()/keep.take (git fetch + trial + merge), not running a task, so the message is wrong; it then waits about 3 s before seeing HEAD at the new commit and joining lock-free. K124 is provisional: first check in selfupdate.py (try_exclusive_active, the shared commit record, Keep.take) that this race exists as described at HEAD. Wanted: when the exclusive lock is refused because a sibling is moving the clone to the hub's commit, the node prints a message that says a sibling is updating (and, if it can be done without a lock, rejoins as soon as HEAD reaches the offered commit rather than after the fixed wait); when a sibling is running a task, the current message stays. No change to who may move the clone or when. Done when the suite passes and a test in tests/test_node_update.py drives the 'sibling updating' case and sees the new message, while the existing 'sibling running a task' case still sees the old one.",
+      "kind": "do",
+      "check": "tests",
+      "after": [],
+      "source": "K124",
+      "scope": ["hamstercule/node.py", "hamstercule/selfupdate.py", "tests/test_node_update.py"],
+      "difficulty": "easy",
+      "behaviours": ["A node refused the exclusive lock while its sibling runs keep.take prints 'waiting for a sibling process ... to finish updating to <sha>' instead of '... to finish its task'."]
+    }
+  ],
+  "close": [
+    {"id": "K133", "why": "T125's census answer was built as T130, T131 and T132 and tested in T142 (K157); K163 records the track closed."},
+    {"id": "K137", "why": "T124's ab-final answer was built as T135-T140 and the A/B closed at its final in T143 (K160, K163)."},
+    {"id": "K143", "why": "T126's pack-select answer was built as T133 and T134 and failed its pre-registered rule in T141 (K153); K163 drops the track."},
+    {"id": "K153", "why": "T141's verdict closes pack-select; K163 (loop 4 feedback) drops simtask and further tuning on E, so nothing is left to build."},
+    {"id": "K160", "why": "What to change 1-4 landed as AMEND-2 in T146; item 5 (do not extend the A/B) is a decision K163 records, and item 6 is keep."}
+  ],
+  "notes": "The board has no open or ready task, and the loop 4 feedback (K163) ends with Continue: false: the seed x code-map A/B closed null, the census and pack-select tracks are closed, and its close-out maintenance has landed (AMEND-2 as T146, census $VAR paths as T147). So I proposed only the one small leftover I could find in a finding: K124's imprecise node wait message. I left out: (1) K157/K163's call to keep stripped copies of the 36 census logs in a board folder and rerun T142's job.sh/compare.py over them; the logs sit only on the hub owner's disk (~/NewGit/hamstercule-agents), so no member's agent can do it, and it is a test rerun rather than a change; the owner would have to export them first. (2) K119 item 3, codex runs that 'never started'; K106 attributes those runs (status failed, 0 calls, about 4 s) to out-of-usage releases, not a code fault, and nothing on record shows a bug to fix. (3) K163's 'Next' levers (warm or reused sessions, narrower task text) and K160 item 5 (a new agy-only A/B); K163 says one loop lacks the volume and that the run should stop, so they would be new experiments, not unfinished work. (4) K153's suggestion to rescore the pack on post-T134 tasks; too few tasks have landed since a680712. Papers (K020-K142) are open but only inform tracks that are now closed, and none asks for a change on its own. I left K157 and K119 open because each still records something undone (the log storage and the codex question), and did not touch notes K001-K008 or any lesson."
+}

@@ -12,7 +12,7 @@
  "by": "claude-laptop-3dcff640",
  "owner": "justanotherinternetguy@github",
  "t": 1796168890,
- "status": "adopted",
+ "status": "resolved",
  "chars": 14309,
  "supersedes": [],
  "trust": "provisional",
@@ -30,5 +30,6 @@
    "task": "T146"
   }
  ],
- "task": "T146"
+ "task": "T146",
+ "why": "What to change 1-4 landed as AMEND-2 in T146; item 5 (do not extend the A/B) is a decision K163 records, and item 6 is keep."
 }
