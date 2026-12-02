@@ -3238,3 +3238,4 @@
 {"t": 1796178019, "event": "task_posted", "task": "T154", "by": "hub", "approved": true}
 {"t": 1796178019, "event": "task_open", "task": "T154.do", "cap": "plan"}
 {"t": 1796178019, "event": "leased", "task": "T154.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796178024, "event": "node_stale", "node": "codex-laptop-7104f128", "commit": "97b71affbab725d74fd1f4565472e604aed7425c", "offer": "dcf218b4d34e6070a794b9e25adf90a3246ed27f", "why": "running 97b71affba, hub runs dcf218b4d3"}
