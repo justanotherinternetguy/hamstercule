@@ -1244,7 +1244,8 @@ class Node:
         shared commit record says `ok`) leaves nothing to move: this process restarts onto it at once, without
         waiting for the sibling's tasks (`selfupdate.join`). While that start is still under way (`trying`, for up
         to `selfupdate.SIBLING_GRACE` seconds) it waits rather than run a commit that may yet fail; with no record,
-        or one that old, it moves as when the clone is behind."""
+        or one that old, it moves as when the clone is behind. Refused the exclusive lock, it says whether a sibling
+        is moving the clone (`selfupdate.sibling_moving`: it looks again in half a second) or runs a task."""
         if not pool.moving.acquire(blocking=False):    # another node of this process is at it
             return 2
         try:
@@ -1271,6 +1272,11 @@ class Node:
             if pool.active is not None:
                 pool.active.release()
             fd = selfupdate.try_exclusive_active(self.keep.d)
+            if fd is None and selfupdate.sibling_moving(self.keep.d):   # not a task: a sibling's Keep.take
+                if pool.waiting != ("updating", want):
+                    pool.waiting = ("updating", want)
+                    out(f"waiting for a sibling process in {self.keep.d} to finish updating to {want[:10]}")
+                return 0.5                  # it moves HEAD within seconds: look again soon, then join it
             if fd is None:
                 if pool.waiting != want:
                     pool.waiting = want
@@ -1280,7 +1286,8 @@ class Node:
             pool.waiting = None
             self.tried = time.time()
             try:
-                why = self.keep.take(want, self.get_code)      # returns only when it did not restart
+                with selfupdate.moving(self.keep.d):           # siblings refused the lock see it is a move
+                    why = self.keep.take(want, self.get_code)  # returns only when it did not restart
             finally:
                 selfupdate.release_exclusive(fd)
             if why and self.keep.wants(want):

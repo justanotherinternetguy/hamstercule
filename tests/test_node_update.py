@@ -551,6 +551,8 @@ class NodeFollowsTheHub(unittest.TestCase):
         said = [x for x in lines if "waiting for another ham process" in x]
         self.assertEqual(len(said), 1, lines)                           # said once
         self.assertIn(self.c2[:10], said[0])
+        self.assertIn("to finish its task before updating to", said[0])
+        self.assertFalse([x for x in lines if "finish updating" in x], lines)
         self.assertEqual(self.head(), self.c1)
         self.assertNotIn("/v1/code", self.hub.gets)
         self.assertIsNone(selfupdate.read(n.host / selfupdate.MARK).get("failed"))
@@ -685,6 +687,31 @@ class NodeFollowsTheHub(unittest.TestCase):
         self.assertNotIn("/v1/code", self.hub.gets)
         self.assertIsNone(selfupdate.read(n.host / selfupdate.MARK).get("failed"))
         self.assertTrue(n.keep.wants(self.c2))
+
+    @unittest.skipIf(selfupdate.fcntl is None, "no flock on this platform")
+    def test_a_sibling_moving_the_clone_is_said_to_be_updating_not_finishing_a_task(self):
+        # the sibling is inside Node.move's keep.take: it holds the exclusive active lock and `moving`, HEAD is c1
+        fd = selfupdate.try_exclusive_active(self.code)
+        self.assertIsNotNone(fd)
+        self.addCleanup(selfupdate.release_exclusive, fd)
+        mover = selfupdate.moving(self.code)
+        mover.__enter__()
+        self.addCleanup(mover.__exit__, None, None, None)
+        n = self.node()
+        n.ask = lambda k, skip=(): {"tasks": [], "code": self.c2}
+        n.idle = lambda s: None
+        lines, again = self.tries_to_move(n, 3)
+        again.assert_not_called()
+        said = [x for x in lines if "finish updating" in x]
+        self.assertEqual(len(said), 1, lines)                           # said once
+        self.assertIn(f"waiting for a sibling process in {self.code} to finish updating to {self.c2[:10]}", said[0])
+        self.assertFalse([x for x in lines if "finish its task" in x], lines)
+        self.assertEqual(self.head(), self.c1)
+        self.assertNotIn("/v1/code", self.hub.gets)
+        self.assertIsNone(selfupdate.read(n.host / selfupdate.MARK).get("failed"))
+        self.assertTrue(n.keep.wants(self.c2))
+        mover.__exit__(None, None, None)                                # the probe sees the move end
+        self.assertFalse(selfupdate.sibling_moving(self.code))
 
     @unittest.skipIf(selfupdate.fcntl is None, "no flock on this platform")
     def test_a_sibling_start_older_than_the_grace_falls_back_to_the_exclusive_lock(self):

@@ -55,6 +55,7 @@ MAIN = "refs/heads/ham/main"
 MARKERS = ("hamstercule/hub.py", "bin/ham")         # a project with these is Hamstercule
 LOCK = "ham-selfupdate.lock"                        # in the clone's git common dir: one git command on it at once
 ACTIVE = "ham-selfupdate-active.lock"               # shared while a process runs tasks on the clone's code
+MOVING = "ham-selfupdate-moving.lock"               # held while a process moves the clone (`moving`)
 COMMITS = "ham-selfupdate-commits.json"             # shared per-clone commit states (trying, ok, failed)
 SIBLING_GRACE = 300                                 # seconds a sibling's `trying` start is waited for
 
@@ -222,6 +223,34 @@ def try_exclusive_active(d=HERE):
 
 def release_exclusive(fd):
     if fd is not None:
+        _close(fd)
+
+
+@contextmanager
+def moving(d=HERE):
+    """Held (LOCK_EX) by a process that has the exclusive active lock of the clone `d` while it fetches, tries and
+    merges the hub's commit (`Keep.take`), so that a sibling refused that lock can tell (`sibling_moving`) it is
+    being moved rather than held by a task. Like every lock here it is let go on exec, so a restart frees it."""
+    fd = _lockfd(d, MOVING)
+    if fd is None:
+        yield
+        return
+    try:
+        _flock(fd, fcntl.LOCK_EX)           # blocks only for a sibling's probe, which lets go at once
+        yield
+    finally:
+        _close(fd)
+
+
+def sibling_moving(d=HERE) -> bool:
+    """Is another process moving the clone `d` (holding `moving`) now? Probes without waiting; False when there
+    is nothing to lock."""
+    fd = _lockfd(d, MOVING)
+    if fd is None:
+        return False
+    try:
+        return not _flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    finally:
         _close(fd)
 
 
