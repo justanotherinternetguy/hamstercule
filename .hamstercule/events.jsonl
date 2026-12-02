@@ -3117,3 +3117,5 @@
 {"t": 1796170905, "event": "triaged", "task": "T148", "node": "Pommedeterre08314-dc730941", "made": ["T149"]}
 {"t": 1796170905, "event": "task_open", "task": "T149.do", "cap": "build", "arms": {"seed": true, "map": true}}
 {"t": 1796170905, "event": "leased", "task": "T149.do", "node": "CrippledJevil-fe6bf337"}
+{"t": 1796171041, "event": "lease_released", "task": "T149.do", "node": "CrippledJevil-fe6bf337", "why": "it could not be set up on this node: base commit 97b71affbab725d74fd1f4565472e604aed7425c of T149.do is not on the remote yet; run `ham work next` again"}
+{"t": 1796171041, "event": "leased", "task": "T149.do", "node": "CrippledJevil-59c78958"}
