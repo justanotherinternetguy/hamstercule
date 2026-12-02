@@ -1,0 +1,4 @@
+[{"title":"Pool.active is a blocking cross-process flock: take it only when a task starts",
+  "sentence":"In node.Pool, never acquire `active` on a path a pass with no task takes (a slot reserved before asking the hub); acquire it when a task starts.",
+  "content":"selfupdate.Active.acquire blocks on LOCK_SH while a sibling process holds the clone's exclusive active lock (Node.move/Keep.take). T156 attempt 1 acquired it inside Pool.reserve, before every ask, and test_node_update's sibling-moving test hung in serve forever.",
+  "pitfall":true}]
