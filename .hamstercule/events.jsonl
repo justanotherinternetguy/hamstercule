@@ -3227,3 +3227,7 @@
 {"t": 1796177654, "event": "agent_measure", "task": "T149.do", "node": "claude-laptop-3dcff640", "v": 3, "run": "fd9f95a5858b", "seq": 2, "program": "claude", "elapsed_ms": 91948, "ended": true, "status": "success", "calls": 14, "child": 0, "failed": 0, "kinds": {"read": 4, "search": 1, "edit": 1, "run": 0, "other": 0, "unknown": 0, "mixed": 8}, "contains": {"read": 9, "search": 6, "edit": 5, "run": 2}, "first_edit_attempt_ms": 41746, "first_edit_ms": 42246, "before_edit": {"calls": 6, "read": 6, "search": 3, "run": 0}}
 {"t": 1796177654, "event": "submitted", "task": "T149.do", "node": "claude-laptop-3dcff640", "sha": "5a40d275c3ee7a8483fc44e5f3feeaefc112f252"}
 {"t": 1796177655, "event": "compute_job", "job": "J69828e7f9c57", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796177704, "event": "compute_done", "job": "J69828e7f9c57", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796177705, "event": "checked", "task": "T149", "name": "tests", "ok": true, "seconds": 50.1}
+{"t": 1796177705, "event": "task_completed", "task": "T149", "by": "claude-laptop-3dcff640", "commit": "dcf218b4d34e6070a794b9e25adf90a3246ed27f"}
+{"t": 1796177705, "event": "seed_scored", "task": "T149", "files": ["hamstercule/node.py", "hamstercule/selfupdate.py", "tests/test_node_update.py", "hamstercule/drive.py", "hamstercule/discord.py"], "changed": ["hamstercule/node.py", "hamstercule/selfupdate.py", "tests/test_node_update.py"], "recall5": 1.0, "hit": true, "off": false}
