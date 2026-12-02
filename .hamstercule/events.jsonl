@@ -3210,3 +3210,9 @@
 {"t": 1796177168, "event": "submitted", "task": "T152.do", "node": "claude-laptop-3dcff640", "sha": "90e262a0b2f585eef403d56cf7fb6f1469ad15fa"}
 {"t": 1796177168, "event": "task_outside_scope", "task": "T152", "files": ["hamstercule/metrics.py"]}
 {"t": 1796177168, "event": "compute_job", "job": "J8f2c106dc3f3", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796177214, "event": "compute_done", "job": "J8f2c106dc3f3", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796177214, "event": "checked", "task": "T152", "name": "tests", "ok": true, "seconds": 46.2}
+{"t": 1796177214, "event": "task_completed", "task": "T152", "by": "claude-laptop-3dcff640", "commit": "db63ec699018174f1151b6534ca53e58186a1efa"}
+{"t": 1796177214, "event": "seed_scored", "task": "T152", "files": ["hamstercule/stream.py", "tests/test_stream.py", "tests/test_metrics.py", "hamstercule/metrics.py", "INFO.md"], "changed": ["hamstercule/metrics.py", "hamstercule/stream.py", "tests/test_stream.py"], "recall5": 1.0, "hit": true, "off": false}
+{"t": 1796177214, "event": "lesson", "id": "K167", "what": "lesson", "title": "A CLASSIFIER bump changes ham metrics A/B blocks unless prereg is pinned", "summary": "When you bump stream.CLASSIFIER, check that metrics.py marks pre-registered blocks with PREREG_CLASSIFIER (2), not stream.CLASSIFIER.", "node": "claude-laptop-3dcff640"}
+{"t": 1796177214, "event": "lesson", "id": "K168", "what": "lesson", "title": "The hub's team attachment quota can refuse every compute job", "summary": "Ship the smallest inputs you can to ham compute run, and run the job that matters most first.", "node": "claude-laptop-3dcff640"}

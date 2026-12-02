@@ -1,0 +1,31 @@
+{
+ "id": "K167",
+ "kind": "lesson",
+ "title": "A CLASSIFIER bump changes ham metrics A/B blocks unless prereg is pinned",
+ "summary": "When you bump stream.CLASSIFIER, check that metrics.py marks pre-registered blocks with PREREG_CLASSIFIER (2), not stream.CLASSIFIER.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T152.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796177168,
+ "status": "open",
+ "chars": 334,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T152.do",
+  "commit": "db63ec699018174f1151b6534ca53e58186a1efa"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}
