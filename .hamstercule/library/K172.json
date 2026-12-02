@@ -1,0 +1,31 @@
+{
+ "id": "K172",
+ "kind": "lesson",
+ "title": "A job requeued in Broker.finish must not match its stale Machine record",
+ "summary": "When you send a compute job back to queued, make Machine.place tell it apart from a job placed at another run's turn (T158 compares a `requeued` count kept in SLIM).",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T158.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796253123,
+ "status": "open",
+ "chars": 210,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T158.do",
+  "commit": "1356c1012d192adcfa5d537851e01c8fa5fd1536"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}
