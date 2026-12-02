@@ -1,0 +1,38 @@
+Jc33046d91bb9: queued, next to start
+Jc33046d91bb9: placed on pve2-cpu
+Jc33046d91bb9: running on pve2-cpu
+commit 97b71af
+old b= 4500 len= 4482 syms=146 docs= 0 mds=['INFO.md'] hub/node/main=True cmd_=True 0.40s
+old b= 5000 len= 4996 syms=183 docs= 0 mds=['INFO.md'] hub/node/main=True cmd_=True 0.39s
+old b= 5500 len= 5485 syms=146 docs=35 mds=['INFO.md'] hub/node/main=True cmd_=True 0.39s  <-- DROP
+old b= 6000 len= 5986 syms=143 docs=35 mds=['INFO.md'] hub/node/main=True cmd_=True 0.38s  <-- DROP
+old b= 6500 len= 6495 syms=180 docs=35 mds=['INFO.md'] hub/node/main=True cmd_=True 0.38s
+old b= 7000 len= 6988 syms=214 docs=35 mds=['INFO.md'] hub/node/main=True cmd_=True 0.38s
+old b= 7500 len= 7497 syms=196 docs=35 mds=['INFO.md'] hub/node/main=True cmd_=True 0.42s  <-- DROP
+old b= 8000 len= 7997 syms=230 docs=35 mds=['INFO.md'] hub/node/main=True cmd_=True 0.37s
+old b= 8500 len= 8047 syms=233 docs=35 mds=['INFO.md'] hub/node/main=True cmd_=True 0.37s
+old b= 9000 len= 8047 syms=233 docs=35 mds=['INFO.md'] hub/node/main=True cmd_=True 0.37s
+old b= 9500 len= 8047 syms=233 docs=35 mds=['INFO.md'] hub/node/main=True cmd_=True 0.38s
+old b=10000 len= 8047 syms=233 docs=35 mds=['INFO.md'] hub/node/main=True cmd_=True 0.37s
+old b=10500 len= 8047 syms=233 docs=35 mds=['INFO.md'] hub/node/main=True cmd_=True 0.38s
+old b=11000 len= 8047 syms=233 docs=35 mds=['INFO.md'] hub/node/main=True cmd_=True 0.44s
+old b=11500 len= 8047 syms=233 docs=35 mds=['INFO.md'] hub/node/main=True cmd_=True 0.38s
+old b=12000 len= 8047 syms=233 docs=35 mds=['INFO.md'] hub/node/main=True cmd_=True 0.38s
+old NOT monotone
+new b= 4500 len= 4482 syms=146 docs= 0 mds=['INFO.md'] hub/node/main=True cmd_=True 0.38s
+new b= 5000 len= 4996 syms=183 docs= 0 mds=['INFO.md'] hub/node/main=True cmd_=True 0.41s
+new b= 5500 len= 5483 syms=216 docs= 0 mds=['INFO.md'] hub/node/main=True cmd_=True 0.39s
+new b= 6000 len= 5729 syms=233 docs= 0 mds=['INFO.md'] hub/node/main=True cmd_=True 0.40s
+new b= 6500 len= 5729 syms=233 docs= 0 mds=['INFO.md'] hub/node/main=True cmd_=True 0.47s
+new b= 7000 len= 6732 syms=233 docs=35 mds=['INFO.md'] hub/node/main=True cmd_=True 0.42s
+new b= 7500 len= 7275 syms=233 docs=35 mds=['INFO.md'] hub/node/main=True cmd_=True 0.42s
+new b= 8000 len= 7275 syms=233 docs=35 mds=['INFO.md'] hub/node/main=True cmd_=True 0.43s
+new b= 8500 len= 8047 syms=233 docs=35 mds=['INFO.md'] hub/node/main=True cmd_=True 0.46s
+new b= 9000 len= 8047 syms=233 docs=35 mds=['INFO.md'] hub/node/main=True cmd_=True 0.43s
+new b= 9500 len= 8047 syms=233 docs=35 mds=['INFO.md'] hub/node/main=True cmd_=True 0.44s
+new b=10000 len= 8047 syms=233 docs=35 mds=['INFO.md'] hub/node/main=True cmd_=True 0.52s
+new b=10500 len= 8047 syms=233 docs=35 mds=['INFO.md'] hub/node/main=True cmd_=True 0.44s
+new b=11000 len= 8047 syms=233 docs=35 mds=['INFO.md'] hub/node/main=True cmd_=True 0.44s
+new b=11500 len= 8047 syms=233 docs=35 mds=['INFO.md'] hub/node/main=True cmd_=True 0.44s
+new b=12000 len= 8047 syms=233 docs=35 mds=['INFO.md'] hub/node/main=True cmd_=True 0.49s
+new monotone

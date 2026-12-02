@@ -1,0 +1,22 @@
++ python3 -m unittest tests.test_codemap tests.test_prompts
++ tail -20
+............
+----------------------------------------------------------------------
+Ran 12 tests in 3.438s
+
+OK
++ cp hamstercule/codemap.py /tmp/cm_new.py
++ cp .hamstercule/board/T153/files/in/codemap_old.py hamstercule/codemap.py
++ echo '=== old codemap.py against the new test ==='
+=== old codemap.py against the new test ===
++ python3 -m unittest tests.test_codemap.CodeMap.test_symbol_count_never_falls_as_the_budget_rises_from_4500
++ tail -8
++ [87, 90, 94, 105, 107, 112, 129, 146, 160, 160, 160, 160, 160, 160, 160, 160]
+?      ++++++++
+ : [87, 105, 90, 107, 94, 112, 129, 146, 160, 160, 160, 160, 160, 160, 160, 160]
+
+----------------------------------------------------------------------
+Ran 1 test in 0.368s
+
+FAILED (failures=1)
++ cp /tmp/cm_new.py hamstercule/codemap.py
