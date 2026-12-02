@@ -3235,3 +3235,6 @@
 {"t": 1796177713, "event": "node_stale", "node": "Pommedeterre08314-dc730941", "commit": null, "offer": "dcf218b4d34e6070a794b9e25adf90a3246ed27f", "why": "no code commit reported (pre-update node)"}
 {"t": 1796177713, "event": "node_stale", "node": "CrippledJevil-fe6bf337", "commit": "53bc0b3c6c0dc2a54835ef9fc6ab16312dffb064", "offer": "dcf218b4d34e6070a794b9e25adf90a3246ed27f", "why": "running 53bc0b3c6c, hub runs dcf218b4d3"}
 {"t": 1796177713, "event": "node_stale", "node": "CrippledJevil-59c78958", "commit": "db63ec699018174f1151b6534ca53e58186a1efa", "offer": "dcf218b4d34e6070a794b9e25adf90a3246ed27f", "why": "running db63ec6990, hub runs dcf218b4d3"}
+{"t": 1796178019, "event": "task_posted", "task": "T154", "by": "hub", "approved": true}
+{"t": 1796178019, "event": "task_open", "task": "T154.do", "cap": "plan"}
+{"t": 1796178019, "event": "leased", "task": "T154.do", "node": "claude-laptop-3dcff640"}
