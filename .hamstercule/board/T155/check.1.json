@@ -1,0 +1,12 @@
+{
+ "name": "tests",
+ "cmd": "python3 tests/run.py -j 16",
+ "commit": "c10422d22771832b705a81604a66a90aaebdaf0c",
+ "ok": false,
+ "exit": 1,
+ "job": "Je4ee3580e282",
+ "executor": "pve1-gpu",
+ "log": "FTraceback (most recent call last):\n  File \"/home/ham/.cache/hamstercule/executor/ham-job-Je4ee3580e282-x62ojcl4/files/tests/run.py\", line 81, in <module>\n    sys.exit(main())\n             ~~~~^^\n  File \"/home/ham/.cache/hamstercule/executor/ham-job-Je4ee3580e282-x62ojcl4/files/tests/run.py\", line 68, in main\n    print(\".\" if rc == 0 else \"F\", end=\"\", flush=True)\n    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nOSError: [Errno 28] No space left on device\n",
+ "tail": "FTraceback (most recent call last):\n  File \"/home/ham/.cache/hamstercule/executor/ham-job-Je4ee3580e282-x62ojcl4/files/tests/run.py\", line 81, in <module>\n    sys.exit(main())\n             ~~~~^^\n  File \"/home/ham/.cache/hamstercule/executor/ham-job-Je4ee3580e282-x62ojcl4/files/tests/run.py\", line 68, in main\n    print(\".\" if rc == 0 else \"F\", end=\"\", flush=True)\n    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nOSError: [Errno 28] No space left on device\n",
+ "seconds": 2.0
+}
