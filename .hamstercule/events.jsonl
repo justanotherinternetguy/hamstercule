@@ -3148,3 +3148,7 @@
 {"t": 1796176218, "event": "task_posted", "task": "T151", "by": "hub", "approved": true}
 {"t": 1796176218, "event": "task_open", "task": "T151.do", "cap": "plan"}
 {"t": 1796176218, "event": "leased", "task": "T151.do", "node": "codex-laptop-7104f128"}
+{"t": 1796176225, "event": "agent_activity", "task": "T151.do", "node": "codex-laptop-7104f128", "measure": {"v": 2, "run": "e0bf059359d0", "seq": 1, "program": "codex", "elapsed_ms": 4006, "ended": true, "status": "failed", "calls": 0, "child": 0, "failed": 0, "kinds": {"read": 0, "search": 0, "edit": 0, "run": 0, "other": 0, "unknown": 0, "mixed": 0}, "contains": {"read": 0, "search": 0, "edit": 0, "run": 0}, "first_edit_attempt_ms": null, "first_edit_ms": null, "before_edit": null}}
+{"t": 1796176225, "event": "agent_measure", "task": "T151.do", "node": "codex-laptop-7104f128", "v": 2, "run": "e0bf059359d0", "seq": 1, "program": "codex", "elapsed_ms": 4006, "ended": true, "status": "failed", "calls": 0, "child": 0, "failed": 0, "kinds": {"read": 0, "search": 0, "edit": 0, "run": 0, "other": 0, "unknown": 0, "mixed": 0}, "contains": {"read": 0, "search": 0, "edit": 0, "run": 0}, "first_edit_attempt_ms": null, "first_edit_ms": null, "before_edit": null}
+{"t": 1796176225, "event": "lease_released", "task": "T151.do", "node": "codex-laptop-7104f128", "why": "this node's codex account is out of usage"}
+{"t": 1796176225, "event": "leased", "task": "T151.do", "node": "claude-laptop-3dcff640"}
