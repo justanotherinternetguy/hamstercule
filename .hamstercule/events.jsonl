@@ -3321,3 +3321,5 @@
 {"t": 1796251733, "event": "leased", "task": "T158.do", "node": "claude-laptop-3dcff640"}
 {"t": 1796252662, "event": "lease_expired", "task": "T157.do", "node": "claude-laptop-3dcff640", "lapsed": true}
 {"t": 1796252662, "event": "lease_expired", "task": "T158.do", "node": "claude-laptop-3dcff640", "lapsed": true}
+{"t": 1796252776, "event": "leased", "task": "T157.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796252776, "event": "leased", "task": "T158.do", "node": "claude-laptop-3dcff640"}
