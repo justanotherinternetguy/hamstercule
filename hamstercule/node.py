@@ -49,6 +49,7 @@ HEX40 = re.compile(r"[0-9a-f]{40}")
 SESSION = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{7,127}")    # an agent program's session id, safe as an argument
 LITTER = ("__pycache__/**", "*.pyc", ".pytest_cache/**", ".DS_Store",       # never part of a change
           ".crush/**")                  # an agent program's own records, kept in the worktree
+OUT = "compute-out"     # where `ham compute run` brings a job's outputs back in a worktree: never part of a change
 
 
 class Pool:
@@ -953,7 +954,8 @@ class Node:
         idx.unlink(missing_ok=True)
         git(wt, "read-tree", lease["base"], env=env)
         if rec.get("code"):         # the change, without what running it left behind
-            git(wt, "add", "-A", "--", ".", f":(exclude){WS}", *[f":(exclude,glob)**/{x}" for x in LITTER],
+            git(wt, "add", "-A", "--", ".", f":(exclude){WS}", f":(exclude){OUT}",
+                *[f":(exclude,glob)**/{x}" for x in LITTER],
                 *[f":(exclude){x}" for x in ws.cfg["round"]["link"]], env=env)
         keep = [p for p in rec.get("files", []) if (wt / p).exists()] \
             + [p.rstrip("/") for p in rec.get("prefixes", []) if (wt / p).exists()]
@@ -1731,7 +1733,7 @@ class Node:
             if state not in compute.LIVE:
                 break
             time.sleep(poll)
-        dest = Path(opts.get("out") or wt / "compute-out" / jid)
+        dest = Path(opts.get("out") or wt / OUT / jid)
         for rel, sha in (job.get("outputs") or {}).items():
             target = (dest / rel).resolve()
             if not target.is_relative_to(dest.resolve()):

@@ -240,7 +240,8 @@ class Board(unittest.TestCase):
         c = t.post("add mul")
         sc = {"worker": {q: {"files": {"count.py": "print(42)\n", "out/log.txt": "42\n"}},
                          c: {"append": {"calc.py": MUL}, "write": {"__pycache__/calc.cpython-314.pyc": "junk",
-                                                                    "pkg/__pycache__/x.pyc": "junk", "pkg/a.py": "A = 1\n"}}}}
+                                                                    "pkg/__pycache__/x.pyc": "junk", "pkg/a.py": "A = 1\n",
+                                                                    "compute-out/J1/out.txt": "a job's output\n"}}}}
         (t.ws.root / ".gitignore").unlink()                     # a project that ignores nothing
         t.go(sc)
         self.assertEqual(t.ws.p("board", q, "files", "count.py").read_text(), "print(42)\n")    # the hub has it,
@@ -248,6 +249,7 @@ class Board(unittest.TestCase):
         files = sh(t.ws.root, "ls-tree", "-r", "--name-only", "ham/main").split()
         self.assertIn("pkg/a.py", files)
         self.assertEqual([f for f in files if "pycache" in f or f.endswith(".pyc")], [])
+        self.assertEqual([f for f in files if f.startswith("compute-out/")], [])    # outputs ham compute run brought back
 
     def test_an_agent_proposes_and_only_a_person_on_the_hub_approves(self):
         t = self.team(board={"proposals_per_day": 0})           # a run where every proposal waits for a person
