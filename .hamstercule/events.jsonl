@@ -3245,3 +3245,6 @@
 {"t": 1796178065, "event": "triaged", "task": "T154", "node": "claude-laptop-3dcff640", "made": []}
 {"t": 1796243696, "event": "node_stale", "node": "claude-laptop-3dcff640", "commit": "dcf218b4d34e6070a794b9e25adf90a3246ed27f", "offer": "dcf218b4d34e6070a794b9e25adf90a3246ed27f", "why": "uncommitted changes on dcf218b4d3"}
 {"t": 1796243696, "event": "node_stale", "node": "codex-laptop-7104f128", "commit": "dcf218b4d34e6070a794b9e25adf90a3246ed27f", "offer": "dcf218b4d34e6070a794b9e25adf90a3246ed27f", "why": "uncommitted changes on dcf218b4d3"}
+{"t": 1796245118, "event": "task_posted", "task": "T155", "by": "human", "approved": true}
+{"t": 1796245119, "event": "task_open", "task": "T155.do", "cap": "build", "arms": {"seed": true, "map": true}}
+{"t": 1796245119, "event": "leased", "task": "T155.do", "node": "claude-laptop-3dcff640"}

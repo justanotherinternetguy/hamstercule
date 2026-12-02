@@ -1,0 +1,15 @@
+{
+ "id": "T155.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T155/report.md"
+ },
+ "ctx": {
+  "item": "T155",
+  "part": "do",
+  "kind": "do",
+  "title": "Heavy compute jobs are not starved by light ones, and a lease does not run out while its own job waits in the queue",
+  "difficulty": "medium"
+ }
+}
