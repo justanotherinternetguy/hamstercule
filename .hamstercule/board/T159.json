@@ -1,0 +1,10 @@
+{
+ "id": "T159",
+ "title": "compute-out/ job outputs in a task worktree are never committed with the change",
+ "body": "Job outputs that `ham compute run` brings back into a task worktree (`compute-out/<job>/…`, the default `--out`) are committed with the agent's change, so the hub's scope check sends the task back.\n\nEvidence (xMas runs on pve1-cpu, task_sent_back events in ~/ham-hub/xmas-dav2d/.hamstercule/events.jsonl):\n- dav2d T068 (attempt 4): \"the check `tests` failed on your change merged onto the integration branch (exit 1): outside the challenge scope: compute-out/Jf6d1d182a4e0/files/run.log\"\n- dav2d T075: \"... outside the challenge scope: compute-out/J923501bf954f/out2.txt compute-out/Jb48a7f1642cc/out.txt\"\nEach costs a full check build plus an agent attempt; agents then learn to move logs by hand.\n\nCode:\n- node.py:1734 `dest = Path(opts.get(\"out\") or wt / \"compute-out\" / jid)`: outputs land inside the worktree.\n- node.py:956 (`Node.stage`): `git add -A -- . :(exclude).hamstercule` plus LITTER (node.py:50) and round.link excludes; `compute-out/` is not excluded, and it is not in .git/info/exclude (`exclude_locally` is only called for WS and DIR).\n- Other modules already treat it as never part of a change: seed.py:37 SKIP, codemap.py:41 SKIP_DIRS, board.py:2207.\n\nWanted: `compute-out/` is never part of a submitted change (exclude it in `stage`, or `exclude_locally(wt, \"compute-out\")` when the node makes a worktree), while a task that really wants an output kept still can (it copies it under `.hamstercule/board/<task>/files/`, as the prompts already say).\n\nTest: a node test where the task worktree has a code change plus `compute-out/J1/out.txt`; the staged tree contains the code change and no `compute-out/` path.\n",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "human",
+ "posted": 1796254695
+}

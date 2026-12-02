@@ -1,0 +1,14 @@
+{
+ "id": "T159.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T159/report.md"
+ },
+ "ctx": {
+  "item": "T159",
+  "part": "do",
+  "kind": "do",
+  "title": "compute-out/ job outputs in a task worktree are never committed with the change"
+ }
+}
