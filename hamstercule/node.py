@@ -266,6 +266,9 @@ class Node:
     well = False                    # a first cycle of `serve` reached the hub: new code that got this far stays
     tried = 0.0                     # when it last tried to move to the hub's code
     pinged = 0.0                    # when it last told the hub it drains with nothing at work
+    CLONE_EVERY = 10                # seconds between looks at whether a sibling moved the code clone (clone_moved)
+    clone_at = 0.0                  # when it last looked
+    clone_seen = None               # what it saw: the commit the clone moved to, or None
     hub_code = None                 # the commit the hub named in the last task list `idle` read
     box = None                      # the sandbox its headless agents run in (see ready); None: none
 
@@ -1241,19 +1244,30 @@ class Node:
         and once none runs move to it and restart (`Keep.take`). Returns how long to wait before the next pass
         while draining, or 0 to go on working: nothing to move to, or the move failed (the next report says why)."""
         want = pool.want_code
-        if not self.keep.wants(want):
+        wanted = self.keep.wants(want)
+        if not wanted:                      # no hub offer to follow (a hub of another run offers none): the clone
+            moved = self.clone_moved()      # itself may have moved on under this process
+            if moved and moved != want and self.keep.wants(moved):
+                pool.want_code, want, wanted = moved, moved, True
+        if not wanted:
             if pool.draining:
                 out(f"not moving to the hub's code {str(want)[:10]}: back to work")
             pool.draining = self.draining = False
             return 0
         if not pool.draining:
-            out(f"the hub runs {want[:10]}: taking no new task, and restarting onto it once the tasks at work end")
+            if want == self.clone_seen:
+                out(f"{self.keep.d} moved to {want[:10]}, which a sibling process runs: taking no new task, and "
+                    "restarting onto it once the tasks at work end")
+            else:
+                out(f"the hub runs {want[:10]}: taking no new task, and restarting onto it once the tasks at work "
+                    "end")
         pool.draining = self.draining = True
         if not busy and time.time() - self.pinged >= self.beat_every:      # nothing at work, so no beat: say it
             self.pinged = time.time()
             got = self.send("ping", {"code": self.code_report(), "draining": True})
             commit = self.named(got)
-            if commit:
+            # a hub naming a commit this process does not take leaves a move to the clone's own commit as it is
+            if commit and (want != self.clone_seen or self.keep.wants(commit)):
                 pool.want_code = want = commit
         if pool.room() != pool.slots:
             return 2
@@ -1262,6 +1276,21 @@ class Node:
             return wait
         pool.draining = self.draining = False
         return 0
+
+    def clone_moved(self) -> str | None:
+        """The commit the code clone (`keep.d`, HERE) was moved forward to under this process by a sibling process
+        whose start of it went well (the clone's shared commit record says `ok`), or None. Whichever hubs this
+        process serves, and whether or not any offers code, it then drains and restarts onto it (`move` joins it):
+        a hub of another run never names Hamstercule's commits. Looked at once every CLONE_EVERY seconds."""
+        if time.time() - self.clone_at < self.CLONE_EVERY:
+            return self.clone_seen
+        self.clone_at, got = time.time(), None
+        mine, cur = self.keep.commit, selfupdate.head(self.keep.d)
+        if (mine and cur and cur != mine and (selfupdate.commit_state(self.keep.d, cur) or {}).get("state") == "ok"
+                and selfupdate.follows(self.keep.d, mine, cur)):
+            got = cur
+        self.clone_seen = got
+        return got
 
     def move(self, pool, want, out) -> float:
         """No task runs in this process: move the code clone to `want` and restart, once no sibling process on the

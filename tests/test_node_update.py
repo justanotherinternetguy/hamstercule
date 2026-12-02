@@ -714,6 +714,68 @@ class NodeFollowsTheHub(unittest.TestCase):
         self.assertFalse(selfupdate.sibling_moving(self.code))
 
     @unittest.skipIf(selfupdate.fcntl is None, "no flock on this platform")
+    def test_with_no_hub_offer_a_clone_moved_to_an_ok_commit_drains_the_node_then_restarts_it(self):
+        import threading
+        import time
+        self.hub.offer = None                       # a hub of another run: its replies never name a commit
+        n, pool, asked, after = self.node(), self.pool(), [], []
+        n.CLONE_EVERY = 0
+        self.assertEqual(n.keep.commit, self.c1)
+
+        def ask(k, skip=()):
+            asked.append(k)
+            return {"tasks": [{"id": "T001.do", "role": "worker", "worktree": "/w", "lease": "L1"}] if
+                    len(asked) == 1 else [], "code": None}
+
+        def agent(t):                       # a sibling moves the clone to c2 and starts it well meanwhile
+            sib = selfupdate.Keep(self.d / "sibling", self.code, out=QUIET)
+            try:
+                sib.take(self.c2, lambda: (self.d / "hub.bundle").read_bytes())
+            except SystemExit:
+                pass
+            selfupdate.boot(sib.path, self.code, out=QUIET)
+            selfupdate.healthy(sib.path, self.code)
+            deadline = time.time() + 20
+            while not pool.draining and time.time() < deadline:
+                time.sleep(0.05)
+            after.append(len(asked))
+            time.sleep(0.5)                 # the node goes round while draining, taking nothing
+            return "T001.do ok"
+        n.ask, n.idle, n.beat_every = ask, (lambda s: time.sleep(0.05)), 0
+        n.beat = lambda *a, **k: {"T001.do": {"ok": True}}
+        lines = []
+        with patch.object(selfupdate, "exec_again", side_effect=SystemExit("exec")) as again:
+            with self.assertRaises(SystemExit):
+                n.serve(parallel=2, agent=agent, out=lines.append, stop=threading.Event(), pool=pool)
+        self.assertEqual(again.call_count, 2)                           # the sibling's start, then this node's
+        self.assertTrue(pool.draining)
+        self.assertEqual(len(asked), after[0])                          # no task asked for once it drained
+        self.assertTrue(any("taking no new task" in x and self.c2[:10] in x for x in lines), lines)
+        m = selfupdate.read(n.host / selfupdate.MARK)
+        self.assertEqual((m["phase"], m["from"], m["to"], m["moved_head"]), ("switching", self.c1, self.c2, False))
+        self.assertNotIn("/v1/code", self.hub.gets)
+        self.assertEqual(self.head(), self.c2)
+
+    def test_with_no_hub_offer_a_node_whose_clone_did_not_move_keeps_working(self):
+        import threading
+        self.hub.offer = None
+        n, asked, stop = self.node(), [], threading.Event()
+        n.CLONE_EVERY = 0
+
+        def ask(k, skip=()):
+            asked.append(k)
+            if len(asked) >= 3:
+                stop.set()
+            return {"tasks": [], "code": None}
+        n.ask, n.idle = ask, (lambda s: None)
+        with patch.object(selfupdate, "exec_again", side_effect=AssertionError("must not restart")):
+            n.serve(parallel=1, out=QUIET, stop=stop, pool=self.pool(1))
+        self.assertEqual(len(asked), 3)
+        self.assertFalse(n.draining)
+        self.assertEqual(self.head(), self.c1)
+        self.assertEqual(selfupdate.read(n.host / selfupdate.MARK), {})
+
+    @unittest.skipIf(selfupdate.fcntl is None, "no flock on this platform")
     def test_a_sibling_start_older_than_the_grace_falls_back_to_the_exclusive_lock(self):
         n = self.moved_by_sibling("trying", ago=selfupdate.SIBLING_GRACE + 1)
         lines, again = self.tries_to_move(n, 2)
