@@ -1,0 +1,10 @@
+[
+ {"title": "A CLASSIFIER bump changes ham metrics A/B blocks unless prereg is pinned",
+  "sentence": "When you bump stream.CLASSIFIER, check that metrics.py marks pre-registered blocks with PREREG_CLASSIFIER (2), not stream.CLASSIFIER.",
+  "content": "At 97b71aff metrics.agents set prereg = (v == stream.CLASSIFIER), so CLASSIFIER 3 turned every v2 block of the closed seed x code-map A/B into '(not pre-registered)' and broke Arms.test_versions_are_kept_apart. T152 added PREREG_CLASSIFIER = 2; ham metrics on a workspace copy then printed the same text and --json A/B blocks as HEAD.",
+  "pitfall": true},
+ {"title": "The hub's team attachment quota can refuse every compute job",
+  "sentence": "Ship the smallest inputs you can to ham compute run, and run the job that matters most first.",
+  "content": "In T152, after a 3 MB upload, the hub refused every later upload, even a bare `echo ok`, with 'team.blob_quota_mb (500 MB)'. Attachments are removed only a day after no entry uses them. jq-extracting tool_use calls from Claude logs (1.7 MB for 82 logs) is much smaller than shipping the logs (73 MB).",
+  "pitfall": true}
+]

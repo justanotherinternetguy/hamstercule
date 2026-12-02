@@ -1,0 +1,8 @@
+[
+ "cat .hamstercule/board/T002.json; ls tests; python3 --version; (timeout 900 python3 tests/run.py -j 16 > /tmp/t001_tests.log 2>&1; echo EXIT $? >> /tmp/t001_tests.log) &",
+ "uv python find 3.11 2>/dev/null || (uv python install 3.11 >/dev/null 2>&1 && uv python find 3.11)",
+ "git log --oneline -1 && (git show --stat fa5d961e3fb9 2>&1 | head -20; git show fa5d961e3fb9 -- tests/test_compute_cluster.py 2>&1 | head -80)",
+ "mkdir -p /tmp/t013 && (/w/bin/ham compute run --heavy -- python3 tests/run.py -j 16 > /tmp/t013/suite.log 2>&1 &) ; (/w/bin/ham compute run --gpu --vram 1 -- sh .hamstercule/board/T013/files/e2e/run.sh > /tmp/t013/e2e.log 2>&1 &); sleep 5; cat /tmp/t013/*.log",
+ "(git cat-file -e b1d05ca847ba 2>/dev/null || git fetch -q origin 2>&1 | tail -2); git show b1d05ca847ba --stat 2>&1 | head -20; git show b1d05ca847ba -- hamstercule/board.py tests/test_prompts.py 2>&1 | head -80",
+ "python3 - <<'EOF'\np='hamstercule/selfupdate.py'\ns=open(p).read()\nopen(p,'w').write(s)\np='tests/test_compute_cluster.py'\ns=open(p).read()\nopen(p,'w').write(s)\nEOF"
+]

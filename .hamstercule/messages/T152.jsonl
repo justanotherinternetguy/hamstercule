@@ -1,1 +1,2 @@
 {"id": "T152#1", "thread": "T152", "from": "hub", "kind": "source", "text": "from library entry K078: read it with `ham read K078`", "t": 1796176332}
+{"id": "T152#2", "thread": "T152", "from": "hub", "kind": "outside-scope", "text": "The change touches 1 file(s) outside the scope the task declared (hamstercule/stream.py, tests/test_stream.py): hamstercule/metrics.py.", "t": 1796177168}
