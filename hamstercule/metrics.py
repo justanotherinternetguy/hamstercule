@@ -205,13 +205,13 @@ def agents(ws, ev) -> dict:
             excl = Counter({k: excl.get(k, 0) for k in EXCLUDE_REASONS})
             ab.setdefault(prog, {})[f"v{v}"] = {
                 **ab_block(us, opened=opened_counts, not_settled=not_settled_counts,
-                           prereg=(v == stream.CLASSIFIER), window_ended=wend is not None),
-                "sensitivity": sensitivity(us, prereg=(v == stream.CLASSIFIER), window_ended=wend is not None),
+                           prereg=(v == PREREG_CLASSIFIER), window_ended=wend is not None),
+                "sensitivity": sensitivity(us, prereg=(v == PREREG_CLASSIFIER), window_ended=wend is not None),
                 "units": [r["item"] for r in us],
                 "excluded": dict(excl),
                 "frozen_at": None if at is None else {"event": at, "name": ev[at]["event"],
                                                       "task": str(ev[at].get("task")), "n": len(us)},
-                "prereg": v == stream.CLASSIFIER,
+                "prereg": v == PREREG_CLASSIFIER,
             }
             all_u.extend(us)
             all_excl.update(excl)
@@ -219,10 +219,10 @@ def agents(ws, ev) -> dict:
             "label": "exploratory",
             **ab_block(all_u, strata_of=lambda r: f"{r['program']}/{r['difficulty']}",
                        opened=opened_counts, not_settled=not_settled_counts,
-                       prereg=(v == stream.CLASSIFIER)),
+                       prereg=(v == PREREG_CLASSIFIER)),
             "units": [r["item"] for r in all_u],
             "excluded": dict(all_excl),
-            "prereg": v == stream.CLASSIFIER,
+            "prereg": v == PREREG_CLASSIFIER,
         }
     ab = {prog: ab[prog] for prog in sorted(ab)}
     ab_no_units = [prog for prog, vs in ab.items() if not any(b["units"] for b in vs.values())]
@@ -264,6 +264,9 @@ PREREG = {
                    "interval are model-based"),
 }
 PREREG_DIGEST = hashlib.sha256(json.dumps(PREREG, sort_keys=True).encode()).hexdigest()[:12]
+# The CLASSIFIER that PREREG's "classifier v != CLASSIFIER" meant when it was registered (AMEND and AMEND-2: "CLASSIFIER
+# 2" unchanged). A later classifier is not pre-registered: its blocks are exploratory, and v2's stay as they were.
+PREREG_CLASSIFIER = 2
 # The one declared amendment of PREREG (T124 report, (a) and Recommendation 1). Its digest is pinned: never edit it.
 AMEND = {
     "amends": "fa555fc75447",

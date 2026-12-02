@@ -103,7 +103,11 @@ def digest(*parts) -> str:
 #    ast, never run, and the files it writes by literal paths make it an edit (1: every inline script was unknown).
 #    `ssh HOST CMD` is CMD's kinds with no paths; the bodies and conditions of for, while, until and if are read as
 #    commands (1: unknown); `cd`/`pushd` move the relative paths after them; `sort -o F` and `uniq IN OUT` edit.
-CLASSIFIER = 2
+# 3: a `( ... )` subshell group is read as its commands, its `cd` kept inside it (2: unknown, 1: its commands); a
+#    `$( ... )` substitution adds its command's kinds and files to the stage it is in (1, 2: unknown); and in
+#    inline Python a name assigned only by module-level `NAME = ...` statements is, at each use, the value of the
+#    last one before it (2: a name bound more than once was no known path).
+CLASSIFIER = 3
 KINDS = ("read", "search", "edit", "run", "other")
 LABELS = KINDS + ("unknown", "mixed")
 CONTAINS = ("read", "search", "edit", "run")
@@ -188,6 +192,7 @@ _SEP, _PIPE = {";", "&&", "||", "&", "\n", ";;", "(", ")"}, {"|", "|&"}
 _HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)([^\s'\"<>|&;()]+)\1")
 _NOWHERE = {"/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty"}
 _ASSIGN = re.compile(r"[A-Za-z_]\w*=")
+_SUB = re.compile("\ue0fe(\\d+)\ue0ff")      # the n-th `$( ... )` of a command, its text taken out by _scan
 
 _STRUCTURAL = {"cd", "pushd", "popd", "export", "set", "unset", "true", "false", ":", "wait", "exit", "return",
                "shopt", "trap", "umask", "ulimit", "alias", "unalias", "declare", "typeset", "local", "readonly",
@@ -251,12 +256,40 @@ for _a, _b in (("egrep", "grep"), ("fgrep", "grep"), ("gawk", "awk"), ("mawk", "
     _VALUED[_a] = _VALUED[_b]
 
 
+def _close(cmd, i):
+    """Where the `)` is that closes a `$(` whose command starts at `i`: None when it never closes."""
+    depth, q = 0, None
+    while i < len(cmd):
+        c = cmd[i]
+        if q == "'":
+            q = None if c == "'" else q
+        elif c == "\\":
+            i += 1
+        elif cmd.startswith("$(", i):
+            i = _close(cmd, i + 2)
+            if i is None:
+                return None
+        elif q == '"':
+            q = None if c == '"' else q
+        elif c in "'\"":
+            q = c
+        elif c == "(":
+            depth += 1
+        elif c == ")":
+            if not depth:
+                return i
+            depth -= 1
+        i += 1
+    return None
+
+
 def _scan(cmd):
-    """(text, bodies): the command as shlex should see it, comments, line continuations and here-document bodies
-    taken out and every operator character inside quotes or after a backslash hidden as text; and the bodies, one
-    for each `<<` operator in the order they open (None where no body was read). None when it substitutes a
-    command."""
-    out, i, n, q, heredocs, word_start, bodies = [], 0, len(cmd), None, [], True, []
+    """(text, bodies, subs): the command as shlex should see it, comments, line continuations and here-document
+    bodies taken out and every operator character inside quotes or after a backslash hidden as text; the bodies,
+    one for each `<<` operator in the order they open (None where no body was read); and the commands of its
+    `$( ... )` substitutions, each left in the text as a mark _SUB finds. None when it substitutes a command in
+    another way (backquotes, `<( ... )`), or does arithmetic `$(( ... ))`."""
+    out, i, n, q, heredocs, word_start, bodies, subs = [], 0, len(cmd), None, [], True, [], []
     while i < n:
         c = cmd[i]
         if q == "'":
@@ -269,8 +302,16 @@ def _scan(cmd):
                 out += [c, _HIDE.get(cmd[i + 1], cmd[i + 1])]
             i, word_start = i + 2, False
             continue
-        if c == "`" or (c == "$" and cmd.startswith("$(", i)):
+        if c == "`" or cmd.startswith("$((", i):
             return None
+        if cmd.startswith("$(", i):                         # its command is read on its own
+            j = _close(cmd, i + 2)
+            if j is None:
+                return None
+            out.append(f"\ue0fe{len(subs)}\ue0ff")
+            subs.append(cmd[i + 2:j])
+            i, word_start = j + 1, False
+            continue
         if q == '"':
             q = None if c == '"' else q
             out.append(_HIDE.get(c, c))
@@ -313,7 +354,7 @@ def _scan(cmd):
         out.append(c)
         i += 1
         word_start = c in " \t\r\n;&|()<>"
-    return "".join(out), bodies
+    return "".join(out), bodies, subs
 
 
 def _tokens(text):
@@ -334,21 +375,34 @@ def _tokens(text):
 
 def _commands(toks, bodies=()):
     """The command as pipelines of stages, each stage (words, [(redirection, its target)]). The target of a `<<`
-    is its body, the next of `bodies` (None when it has none), and of a `<<<` its word as a line."""
+    is its body, the next of `bodies` (None when it has none), and of a `<<<` its word as a line. A subshell
+    group's `(` and `)` stand between the pipelines as those strings. None when a parenthesis is no group's (a
+    function's `f()`, a case's `a)`, one never opened or closed) or there is a case's `;;`."""
     pipes, stages, words, redirs, i, bodies = [], [], [], [], 0, iter(bodies)
+    groups, start = 0, True                 # start: no word yet but the keywords for, if, then, do ...
     while i < len(toks):
         tok, op = toks[i]
         i += 1
         if not op:
             words.append(tok)
+            start = start and tok in _FLOW
+            continue
+        if tok in ("(", ")", ";;"):
+            if tok == ";;" or (tok == "(" and not (start and not redirs)) or (tok == ")" and not groups):
+                return None
+            stages.append((words, redirs))
+            pipes += [stages, tok]
+            stages, words, redirs, start = [], [], [], tok == "("
+            groups += 1 if tok == "(" else -1
             continue
         if tok in _PIPE or tok in _SEP:
             stages.append((words, redirs))
-            words, redirs = [], []
+            words, redirs, start = [], [], True
             if tok in _SEP:
                 pipes.append(stages)
                 stages = []
             continue
+        start = False
         target = None
         if i < len(toks) and not toks[i][1]:
             target, i = toks[i][0], i + 1
@@ -359,9 +413,12 @@ def _commands(toks, bodies=()):
         elif tok == "<<<" and target is not None:
             target += "\n"
         redirs.append((tok, target))
+    if groups:
+        return None
     stages.append((words, redirs))
     pipes.append(stages)
-    return [[s for s in p if s[0] or s[1]] for p in pipes if any(s[0] or s[1] for s in p)]
+    return [p if isinstance(p, str) else [s for s in p if s[0] or s[1]] for p in pipes
+            if isinstance(p, str) or any(s[0] or s[1] for s in p)]
 
 
 def _operands(base, args):
@@ -613,9 +670,11 @@ _PY_OPAQUE_PREFIX = ("subprocess.", "os.exec", "os.spawn", "os.posix_spawn")
 
 def _python_effects(src):
     """What a Python program given inline does to files, read from its syntax tree and never run: (kinds or None
-    when unknown, rule, the literal paths it writes). A name is a constant path only when it is bound once, by a
-    module-level assignment of a string, Path(...), os.path.join(...) or a / b of constants; anything else it
-    writes to is a write of no known path. A module-level os.chdir(constant) moves the relative paths after it."""
+    when unknown, rule, the literal paths it writes). A name is a constant path only when it is bound by
+    module-level `NAME = ...` statements alone, of a string, Path(...), os.path.join(...) or a / b of constants:
+    bound once, it is that value everywhere; bound by several, it is at each use the value of the last before it,
+    and in a function's body (which runs later) not known. Anything else it writes to is a write of no known path.
+    A module-level os.chdir(constant) moves the relative paths after it."""
     try:
         tree = ast.parse(src)
     except (SyntaxError, ValueError, RecursionError):      # truncated, or not Python
@@ -648,43 +707,59 @@ def _python_effects(src):
             return None
         return ".".join([alias.get(f.id, f.id), *reversed(parts)])
 
-    def const(node):
-        """(the path, whether it is a Path) when `node` is a constant path, else None."""
+    # the names bound more than once, each binding a module-level `NAME = ...`: their value changes as it runs
+    assigned = Counter(t.id for s in tree.body if isinstance(s, ast.Assign) for t in s.targets
+                       if isinstance(t, ast.Name))
+    multi = {x for x, c in assigned.items() if c > 1 and bound[x] == c}
+
+    def const(node, late=False):
+        """(the path, whether it is a Path) when `node` is a constant path, else None. `late`: in a function's
+        body, where a name bound several times has no one value."""
         if isinstance(node, ast.Constant) and isinstance(node.value, str):
             return node.value, False
         if isinstance(node, ast.Name):
-            return env.get(node.id)
+            return None if late and node.id in multi else env.get(node.id)
         if isinstance(node, ast.Call) and not node.keywords:
             f = name_of(node.func)
             if f in _PY_PATHS or (f == "os.path.join" and node.args):
-                parts = [const(a) for a in node.args]
+                parts = [const(a, late) for a in node.args]
                 if all(parts):
                     return (posixpath.join(*(p for p, _ in parts)) if parts else "."), f != "os.path.join"
         if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
-            a, b = const(node.left), const(node.right)
+            a, b = const(node.left, late), const(node.right, late)
             if a and b and (a[1] or b[1]):
                 return posixpath.join(a[0], b[0]), True
         return None
 
-    def pathish(node):
-        v = const(node)
+    def pathish(node, late=False):
+        v = const(node, late)
         if v:
             return v[1]
         if isinstance(node, ast.Call):
             f = node.func
             return name_of(f) in _PY_PATHS or (isinstance(f, ast.Attribute) and f.attr in _PY_PATHISH
-                                               and pathish(f.value))
+                                               and pathish(f.value, late))
         if isinstance(node, ast.Attribute):
-            return node.attr in _PY_PATHISH and pathish(node.value)
+            return node.attr in _PY_PATHISH and pathish(node.value, late)
         if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
-            return pathish(node.left) or pathish(node.right)
+            return pathish(node.left, late) or pathish(node.right, late)
         return False
+
+    def rebind(stmt):                                       # NAME = ... of a name in `multi`: its value from here
+        if isinstance(stmt, ast.Assign):
+            v = const(stmt.value)
+            for t in stmt.targets:
+                if isinstance(t, ast.Name) and t.id in multi:
+                    env[t.id] = v
 
     for stmt in tree.body:                                  # straight-line module-level constants, in order
         if isinstance(stmt, ast.Assign) and all(isinstance(t, ast.Name) and bound[t.id] == 1 for t in stmt.targets):
             v = const(stmt.value)
             if v:
                 env.update(dict.fromkeys((t.id for t in stmt.targets), v))
+        rebind(stmt)
+    for x in multi:                                         # known again only from their first assignment on
+        env.pop(x, None)
 
     is_chdir = lambda n: isinstance(n, ast.Call) and name_of(n.func) == "os.chdir"
     moved = any(map(is_chdir, ast.walk(tree)))
@@ -693,7 +768,7 @@ def _python_effects(src):
 
     def wrote(node, deferred):
         seen["write"] = True
-        v = const(node) if node is not None else None
+        v = const(node, deferred) if node is not None else None
         p = v[0] if v else ""
         if p and not posixpath.isabs(p):
             if cwd is None or (deferred and moved):         # a function's body runs after a chdir, or before
@@ -709,7 +784,7 @@ def _python_effects(src):
             attr, recv = (func.attr, func.value) if isinstance(func, ast.Attribute) else (None, None)
             arg = lambda k, *names: node.args[k] if len(node.args) > k else next(
                 (kw.value for kw in node.keywords if kw.arg in names), None)
-            if f in _PY_OPEN or (attr == "open" and pathish(recv)):
+            if f in _PY_OPEN or (attr == "open" and pathish(recv, deferred)):
                 if f in _PY_OPEN:
                     target, mode = arg(0, "file", "filename"), arg(1, "mode")
                 else:                                       # Path(p).open(mode)
@@ -724,7 +799,7 @@ def _python_effects(src):
                 wrote(arg(1, "dst") if _PY_FS[f] else arg(0, "path", "name"), deferred)
             elif f in _PY_OPAQUE or (f or "").startswith(_PY_OPAQUE_PREFIX):
                 seen["opaque"] = True
-            elif attr in _PY_PATH_WRITE or (attr in _PY_PATH_MOVE and pathish(recv)):
+            elif attr in _PY_PATH_WRITE or (attr in _PY_PATH_MOVE and pathish(recv, deferred)):
                 wrote(recv, deferred)
             elif attr in _PY_PATH_READ:
                 seen["read"] = True
@@ -738,6 +813,7 @@ def _python_effects(src):
             if not top and any(map(is_chdir, ast.walk(stmt))):     # a chdir in a branch, a loop or a function
                 cwd = None
             visit(stmt, False)
+            rebind(stmt)
             if top:
                 v = const(stmt.value.args[0]) if stmt.value.args else None
                 known = v and (posixpath.isabs(v[0]) or cwd is not None)
@@ -822,32 +898,43 @@ def shell_kinds(command, depth=0) -> Kind:
         words = [str(w) for w in command]
         if sum(map(len, words)) > SHELL_MAX:
             return Kind(UNKNOWN, "shell.too-long", ())
-        pipes = [[(words, [])]] if words else []
+        pipes, subs = ([[(words, [])]] if words else []), []
     elif isinstance(command, str):
         if len(command) > SHELL_MAX + 4 * HEREDOC_MAX:     # not worth scanning to find out
             return Kind(UNKNOWN, "shell.too-long", ())
         scanned = _scan(command)
         if scanned is None:
             return Kind(UNKNOWN, "shell.substitution", ())
-        text, bodies = scanned
+        text, bodies, subs = scanned
         if len(text) > SHELL_MAX or any(b is not None and len(b) > HEREDOC_MAX for b in bodies):
             return Kind(UNKNOWN, "shell.too-long", ())
         try:
             toks = _tokens(text)
         except ValueError:                                  # a quote never closed
             return Kind(UNKNOWN, "shell.parse-error", ())
-        if any(op and t in ("(", ")", ";;") for t, op in toks):    # a subshell group, a function, a case
-            return Kind(UNKNOWN, "shell.control-flow", ())
         pipes = _commands(toks, bodies)
+        if pipes is None:                                   # a function, a case, a parenthesis out of place
+            return Kind(UNKNOWN, "shell.control-flow", ())
     else:
         return Kind(UNKNOWN, "shell.no-command", ())
     if not pipes:
         return Kind(UNKNOWN, "shell.empty", ())
     # cwd: where relative paths are, "" where it started and None not known; dirs: pushd's stack; names: the
-    # variables of loops and `read`, never a known path; opened: the for, while and if the stage is in
-    parts, env, cwd, dirs, names, opened = [], {}, "", [], set(), []
+    # variables of loops and `read`, never a known path; opened: the for, while and if the stage is in; groups:
+    # for each ( ... ) the stage is in, where it was when the group began, as its `cd` stays inside it
+    parts, env, cwd, dirs, names, opened, groups = [], {}, "", [], set(), [], []
     for stages in pipes:
+        if stages == "(":
+            groups.append((cwd, list(dirs), len(opened)))
+            continue
+        if stages == ")":
+            cwd, dirs, at = groups.pop()
+            if at != len(opened):                           # a loop or an if across the group's edge
+                return Kind(UNKNOWN, "shell.control-flow", ())
+            continue
         for n, (w, r) in enumerate(stages):
+            # the $( ... ) the stage runs, its own: a `for` list's too, and not those a $X it names ran before
+            marks = dict.fromkeys(_SUB.findall(" ".join(w + [t for _, t in r if t])))
             w = _keywords(w, opened, names)
             if w is None:
                 return Kind(UNKNOWN, "shell.control-flow", ())
@@ -861,6 +948,11 @@ def shell_kinds(command, depth=0) -> Kind:
             for x in names:
                 env.pop(x, None)
             part = _stage(w, r, depth, n == 0)
+            if subs and marks and part[0] is not None:          # $( ... ): its command's kinds and files, here
+                inner = [shell_kinds(subs[int(k)], depth + 1) for k in marks if int(k) < len(subs)]
+                part = _merge([part, *(_unknown("shell.substitution") if "unknown" in k.kinds else k for k in inner)])
+                if part[0] is not None:                         # a word it makes is no known path
+                    part = _part(part[0], part[1], [p for p in part[2] if "\ue0fe" not in p])
             if names and part[0]:                               # $f of `for f in ...`: no path known
                 loop = re.compile(r"\$\{?(%s)(?!\w)" % "|".join(map(re.escape, sorted(names))))
                 part = _part(part[0], part[1], [p for p in part[2] if not loop.search(p)])
@@ -877,7 +969,8 @@ def shell_kinds(command, depth=0) -> Kind:
                     to = (_strip_options(w[1:]) or ["~"])[0]    # cd -, cd ~x, cd $X, pushd +1: not known
                     if w[0] == "pushd":
                         dirs.append(cwd)
-                    fixed = to[:1] not in "-+~" and "$" not in to and (cwd is not None or to[:1] == "/")
+                    fixed = (to[:1] not in "-+~" and "$" not in to and "\ue0fe" not in to
+                             and (cwd is not None or to[:1] == "/"))
                     cwd = posixpath.join(cwd or "", to) if fixed else None
     if opened:                                                  # a loop or an if never closed
         return Kind(UNKNOWN, "shell.control-flow", ())
@@ -895,7 +988,7 @@ def _rules_digest() -> str:
     if "_python_effects" in globals():
         tables += [HEREDOC_MAX, _PY_OPEN, _PY_PATHS, _PY_FS, _PY_PATH_WRITE, _PY_PATH_MOVE, _PY_PATH_READ,
                    _PY_PATHISH, _PY_OPAQUE, _PY_OPAQUE_PREFIX]
-    names = ["_classify", "_scan", "_commands", "_program", "_stage", "_merge", "_keywords", "shell_kinds"]
+    names = ["_classify", "_close", "_scan", "_commands", "_program", "_stage", "_merge", "_keywords", "shell_kinds"]
     if "_python_effects" in globals():
         names.append("_python_effects")
     sources = []

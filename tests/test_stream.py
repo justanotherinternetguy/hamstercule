@@ -227,7 +227,7 @@ class Classify(unittest.TestCase):
         ("echo 'a;b' > out.txt", "edit", {"edit"}, ("out.txt",)),
         ("make test 2>&1 | tail", "run", {"run"}, ()),
         ("python3 - <<EOF\nimport os; print('it''s')\nEOF", "run", {"run"}, ()),       # v1: unknown
-        ("ls $(pwd)", "unknown", {"unknown"}, ()),
+        ("ls $(pwd)", "search", {"search"}, ()),                                     # v2: unknown
         ("git diff", "read", {"read"}, ()),
         ("git commit -m x", "other", {"other"}, ()),
         ("cat > f.py <<'EOF'\nx = 'a; b' > 2\nEOF", "edit", {"edit"}, ("f.py",)),
@@ -303,6 +303,19 @@ class Classify(unittest.TestCase):
         ("if [ -f a ]; then cat a; fi", "unknown"), ("cd /tmp && sed -i s/a/b/ f", "edit"),
         ("cd sub && sed -i s/a/b/ f", "edit"), ("sort -o out.txt in.txt", "read"), ("uniq a b", "read"),
         ("sort a", "read"), ("uniq -c a", "read"),
+        # Claude's subshell groups that v2 made unknown (T080: T001 #3, #22, T013.do.1 #50, T013.do.2 #11,
+        # T020.do.1.2 #57), with the labels T080's replay of a92090f gave them (a path and a file list shortened)
+        ("cat .hamstercule/board/T002.json; ls tests; python3 --version; (timeout 900 python3 tests/run.py -j 16 "
+         "> /tmp/t001_tests.log 2>&1; echo EXIT $? >> /tmp/t001_tests.log) &", "mixed"),
+        ("uv python find 3.11 2>/dev/null || (uv python install 3.11 >/dev/null 2>&1 && uv python find 3.11)", "run"),
+        ("git log --oneline -1 && (git show --stat fa5d961e3fb9 2>&1 | head -20; git show fa5d961e3fb9 -- "
+         "tests/test_compute_cluster.py 2>&1 | head -80)", "read"),
+        ("mkdir -p /tmp/t013 && (/w/bin/ham compute run --heavy -- python3 tests/run.py -j 16 > /tmp/t013/suite.log "
+         "2>&1 &) ; (/w/bin/ham compute run --gpu --vram 1 -- sh .hamstercule/board/T013/files/e2e/run.sh > "
+         "/tmp/t013/e2e.log 2>&1 &); sleep 5; cat /tmp/t013/*.log", "mixed"),
+        ("(git cat-file -e b1d05ca847ba 2>/dev/null || git fetch -q origin 2>&1 | tail -2); git show b1d05ca847ba "
+         "--stat 2>&1 | head -20; git show b1d05ca847ba -- hamstercule/board.py tests/test_prompts.py 2>&1 | head -80",
+         "read"),
     ]
     # The only labels v2 changes from v1's known ones, each a writer v1 took for a reader. The `cd` cases above keep
     # their label: v2 changes only their paths (/tmp/f, sub/f), which decide whether the edit is the project's.
@@ -337,7 +350,27 @@ class Classify(unittest.TestCase):
             ("case $x in a) cat a;; esac", "unknown", "shell.control-flow", ()),
             ("select x in a b; do cat $x; done", "unknown", "shell.control-flow", ()),
             ("f() { cat a; }; f", "unknown", "shell.control-flow", ()),
-            ("(cd /tmp && rm x)", "unknown", "shell.control-flow", ()),
+            ("f () { cat a; }", "unknown", "shell.control-flow", ()),
+            ("case $x in (a) cat a;; esac", "unknown", "shell.control-flow", ()),
+            ("(cat a", "unknown", "shell.control-flow", ()),                    # never closed
+            ("cat a)", "unknown", "shell.control-flow", ()),
+            ("(cd /tmp && rm x)", "edit", "shell.rm", ("/tmp/x",)),             # v2: unknown
+            ("(cd sub && rm x); rm y", "edit", "shell.rm", ("sub/x", "y")),     # the group's cd stays in it
+            ("cd a && (cd b; rm x) && rm y", "edit", "shell.rm", ("a/b/x", "a/y")),
+            ("(git cat-file -e x || git fetch o); git show x", "read", "shell.git-cat-file+shell.git-show", ()),
+            ("(cat a; cat b) > out", "mixed", "shell.cat+shell.redirect", ("out",)),
+            ("for f in a b; do (cd $f && make); done; rm g", "mixed", "shell.make+shell.rm", ("g",)),
+            ("for f in a b; do echo \"$f: $(grep -rnw foo $f)\"; done", "search", "shell.grep", ()),     # v2: unknown
+            ("for f in $(ls d); do cat d/$f; done", "mixed", "shell.ls+shell.cat", ()),
+            ("echo $(frobnicate)", "unknown", "shell.substitution", ()),
+            ("X=$(git rev-parse HEAD); echo $X > f", "mixed", "shell.git-rev-parse+shell.redirect", ("f",)),
+            ("cd $(git rev-parse --show-toplevel) && rm f", "mixed", "shell.git-rev-parse+shell.rm", ()),
+            ("echo x > \"$(pwd)/f\"", "edit", "shell.redirect", ()),           # a path it makes is not known
+            ("echo $(cd /tmp && rm x) && rm y", "edit", "shell.rm", ("/tmp/x", "y")),
+            ("echo \"$(echo \"$(rm a)\")\"", "edit", "shell.rm", ("a",)),
+            ("echo '$(rm a)'", "other", "shell.echo", ()),
+            ("echo $((1 + 2)); echo `ls`; cat <(ls)", "unknown", "shell.substitution", ()),
+            ("echo $(ls", "unknown", "shell.substitution", ()),                # never closed
             ("for f in a; do cat $f", "unknown", "shell.control-flow", ()),     # never closed
             ("done; cat a", "unknown", "shell.control-flow", ()),
             ("echo done fi", "other", "shell.echo", ()),                        # a keyword only as the command
@@ -377,7 +410,17 @@ class Classify(unittest.TestCase):
         cases = [  # source, label, paths
             ("from pathlib import Path\nPath('a/b.py').write_text(s)", "edit", ("a/b.py",)),
             ("open('f', mode='a')", "edit", ("f",)),
-            ("p='a.py'\np='b.py'\nopen(p,'w').write('')", "edit", ()),          # bound twice: not one value
+            ("p='a.py'\np='b.py'\nopen(p,'w').write('')", "edit", ("b.py",)),   # v2: bound twice, ()
+            # T041: each use takes the last assignment before it
+            ("p='a.py'\ns=open(p).read()\nopen(p,'w').write(s)\np='b.py'\nopen(p,'w').write(s)", "edit",
+             ("a.py", "b.py")),
+            ("open(p,'w')\np='a.py'\np='b.py'", "edit", ()),                    # used before any
+            ("p='a.py'\np=x\nopen(p,'w')", "edit", ()),                         # its last value is not known
+            ("p='a.py'\np='b.py'\ndef f():\n    open(p,'w')\nf()", "edit", ()),    # a function runs later
+            ("q='a.py'\ndef f():\n    open(q,'w')\nf()", "edit", ("a.py",)),     # bound once: everywhere
+            ("p='a.py'\nfor x in y:\n    p='b.py'\nopen(p,'w')", "edit", ()),   # bound in a loop
+            ("p='a.py'\np+='x'\nopen(p,'w')", "edit", ()),
+            ("from pathlib import Path\np=Path('a')\np.rename(Path('b'))\np='c'\np.replace('d')", "edit", ("a",)),
             ("for f in fs: open(f,'w')", "edit", ()),
             ("if x:\n    p='a.py'\nopen(p,'w')", "edit", ()),                    # bound in a branch
             ("import shutil, os\nd = os.path.join('a', 'b')\nshutil.copy('x', d)", "edit", ("a/b",)),
@@ -392,7 +435,7 @@ class Classify(unittest.TestCase):
             with self.subTest(src=src):
                 k = py(src)
                 self.assertEqual((stream.label(k), k.paths), (lab, paths))
-        for unresolved in ("for f in fs: open(f,'w')", "p='a.py'\np='b.py'\nopen(p,'w')"):
+        for unresolved in ("for f in fs: open(f,'w')", "p='a.py'\np='b.py'\ndef f():\n    open(p,'w')\nf()"):
             self.assertFalse(under("/r", py(unresolved)))                   # so never a first edit
         self.assertEqual(stream.label(sh("""python3 -c "print(open('x').read())" """)), "read")
         self.assertEqual(stream.label(sh('python3 -c "print(1)"')), "run")
@@ -463,7 +506,7 @@ class Classify(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stderr)
         first, second = map(json.loads, out.stdout.splitlines())
         self.assertEqual({k: first[k] for k in ("log", "program", "classifier", "calls", "child")},
-                         {"log": "T1.do.1.json", "program": "claude", "classifier": 2, "calls": 3, "child": 0})
+                         {"log": "T1.do.1.json", "program": "claude", "classifier": 3, "calls": 3, "child": 0})
         self.assertEqual(first["kinds"]["edit"], 1)
         self.assertEqual(first["trace"], [["Bash: curl -H 'Authorization: Bearer …' https://api.example", "other",
                                            "shell.curl"], ["Edit: /w/calc.py", "edit", "claude.Edit"],
@@ -666,9 +709,11 @@ class Measure(unittest.TestCase):
 
     def test_the_classifiers_rules_are_pinned(self):
         PINNED = {1: "09e030b15ddeb55b",                       # v1, kept as history
-                  2: "1ae79961fc0320d9"}                       # v2, final: inline Python read with ast, ssh, for/
-        # while/until/if read through, cd and pushd tracked, sort -o and uniq IN OUT as edits. This is the final v2
-        # rule set: any further rule change is v3.
+                  2: "1ae79961fc0320d9",                       # v2, final: inline Python read with ast, ssh, for/
+                  3: "2f8592fd6d8fa4aa"}                       # v3: ( ... ) groups, $( ... ), reassigned names
+        # v2: while/until/if read through, cd and pushd tracked, sort -o and uniq IN OUT as edits; kept as history.
+        # v3 (T152): ( ... ) groups read as their commands, $( ... ) merged into its stage, and in inline Python a
+        # name assigned several times at module level is its last value before each use. Any further change is v4.
         self.assertEqual(stream.RULES_DIGEST, PINNED[stream.CLASSIFIER],
                          "a classifier rule changed: bump stream.CLASSIFIER and add a pin for it here")
 
