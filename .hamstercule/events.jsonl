@@ -3309,3 +3309,5 @@
 {"t": 1796247144, "event": "task_open", "task": "T157.do", "cap": "build", "arms": {"seed": true, "map": true}}
 {"t": 1796247144, "event": "task_open", "task": "T158.do", "cap": "build", "arms": {"seed": true, "map": true}}
 {"t": 1796251695, "event": "node_stale", "node": "codex-laptop-7104f128", "commit": "dcf218b4d34e6070a794b9e25adf90a3246ed27f", "offer": "216d11d70a1f42b7ba6a9d749092b42541b8693a", "why": "running dcf218b4d3, hub runs 216d11d70a"}
+{"t": 1796251697, "event": "leased", "task": "T157.do", "node": "codex-laptop-7104f128"}
+{"t": 1796251697, "event": "leased", "task": "T158.do", "node": "codex-laptop-7104f128"}
