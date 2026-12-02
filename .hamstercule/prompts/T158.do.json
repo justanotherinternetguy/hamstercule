@@ -1,0 +1,14 @@
+{
+ "id": "T158.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T158/report.md"
+ },
+ "ctx": {
+  "item": "T158",
+  "part": "do",
+  "kind": "do",
+  "title": "Compute broker places no job on an executor whose disk is full; ENOSPC before start re-queues"
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "id": "T157.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T157/report.md"
+ },
+ "ctx": {
+  "item": "T157",
+  "part": "do",
+  "kind": "do",
+  "title": "Agent nodes serving only other runs move onto newly landed Hamstercule code (drain, then restart)"
+ }
+}

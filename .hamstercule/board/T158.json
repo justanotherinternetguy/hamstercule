@@ -1,0 +1,10 @@
+{
+ "id": "T158",
+ "title": "Compute broker places no job on an executor whose disk is full; ENOSPC before start re-queues",
+ "body": "The compute broker keeps placing jobs on an executor whose disk is full; each fails at once and agents resubmit, burning jobs for half an hour.\n\nEvidence (pve1-gpu, 2026-12-02 20:36–21:01 UTC):\n- 33 jobs failed on executor pve1-gpu with `OSError: [Errno 28] No space left on device: '/home/ham/.cache/hamstercule/execu…'`, exit None, never started: 21 in xmas-monty (e.g. J61475c43c1d7, J8fe309a10032, J76c995e13cf5, Ja805b597308f, J0a8192bde62d, J393fbc244d90…J8961ff0d81b8 for T065.do, J325850aaea42, Jbb2591e4e2e7, Ja1b75e395d37) and 12 in xmas-swc-next. See `.hamstercule/local/compute.json` of each run (state failed, executor pve1-gpu, error \"No space left\").\n- The same task's agent resubmitted again and again (T065.do: 7 jobs in 2 minutes, all placed on pve1-gpu and failing the same way); T028.do's agent even added `df -h` to its command to find out.\n- At 21:25 the disk prune found pve1-gpu at 32%, so the space came back on its own (job folders ending), but nothing stopped placement meanwhile. `ham cluster doctor` showed pve1-gpu OK the whole time.\n- I find no free-space check in executor.py or compute.py (no `disk_usage`/`statvfs`).\n\nWanted: an executor reports free space of its work/cache filesystem in its beat; the broker does not place a job on an executor below a threshold (e.g. under 5 GB or 95% full), and places it elsewhere or keeps it queued; a job that fails with ENOSPC before it starts goes back to the queue rather than failing; `ham cluster doctor` shows the low-disk executor as a warning.\n\nTest that shows it fixed: with two executors where one reports 1 GB free, a submitted job is placed on the other; with only the full one, the job stays queued (not failed) until it reports space again; doctor prints a low-disk warning for it.\n",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "human",
+ "posted": 1796247143
+}
