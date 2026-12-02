@@ -1,0 +1,29 @@
+{
+ "id": "K166",
+ "kind": "lesson",
+ "title": "compute jobs have no .git: ship a git bundle to run codemap on the real repo",
+ "summary": "To run codemap.build on this repository in a compute job, ship `git bundle create files/in/repo.bundle HEAD` (about 3MB) and clone it in the job.",
+ "tags": [],
+ "links": [
+  "T153.do"
+ ],
+ "by": "Pommedeterre08314-dc730941",
+ "owner": "wintersnowman140@gmail.com",
+ "t": 1796176574,
+ "status": "open",
+ "chars": 97,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "Pommedeterre08314-dc730941",
+  "owner": "wintersnowman140@gmail.com",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T153.do",
+  "commit": "53be28bb4b41ef1a5a8715cb214f9a647c92413b"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}
