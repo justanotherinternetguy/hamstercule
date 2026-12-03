@@ -3661,3 +3661,4 @@
 {"t": 1796322939, "event": "task_posted", "task": "T174", "by": "human", "approved": true}
 {"t": 1796322940, "event": "task_open", "task": "T174.do", "cap": "build", "arms": {"seed": true, "map": true}}
 {"t": 1796330296, "event": "message", "id": "T174#1", "node": "human", "owner": "human", "thread": "T174", "text": "More evidence 2026-12-03 20:45 UTC (xmas-dav2d run): T500 was answered 'NOT MEASURED (compute queue never reached the job)' and accepted as completed. Its heavy job Jda44ccb776ac was then canceled with error \"the task's lease ended\" (see .hamstercule/local/compute.json in ~/ham-hub/xmas-dav2d). The same work had to be posted again as T514."}
+{"t": 1796335678, "event": "leased", "task": "T174.do", "node": "codex-laptop-7104f128"}
