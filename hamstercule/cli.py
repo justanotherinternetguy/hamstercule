@@ -144,8 +144,8 @@ def cmd_compute(args):
               "not canceled: it had ended already")
         return 0
     if not args.words:
-        raise HamError("usage: ham compute run [--gpu] [--vram N] [--heavy] [--timeout S] [--output PATH] [--out DIR] "
-                       "-- COMMAND ...")
+        raise HamError("usage: ham compute run [--gpu] [--vram N] [--heavy] [--host EXECUTOR|fastest] [--timeout S] "
+                       "[--output PATH] [--out DIR] -- COMMAND ...")
     tid = args.task
     folder = Path(args.C or ".").resolve()
     if not tid:                                  # run from inside a task's worktree: that task
@@ -153,7 +153,8 @@ def cmd_compute(args):
             tid = folder.relative_to((n.dir / "wt").resolve()).parts[0]
         except (ValueError, IndexError):
             pass
-    opts = {"gpu": args.gpu, "vram_gb": args.vram, "heavy": args.heavy, "arch": args.arch, "timeout": args.timeout,
+    opts = {"gpu": args.gpu, "vram_gb": args.vram, "heavy": args.heavy, "host": args.host, "arch": args.arch,
+            "timeout": args.timeout,
             "ram_gb": args.ram, "outputs": args.output or [], "network": args.network, "out": args.out,
             "include": args.include or [], "folder": folder}
     # One word is a line of shell, as typed. Several are a command and its arguments, kept apart as they were
@@ -2517,6 +2518,10 @@ def main(argv=None) -> int:
     p.add_argument("--gpu", action="store_true", help="run: on a GPU")
     p.add_argument("--vram", type=float, help="run: GB of GPU memory it needs")
     p.add_argument("--heavy", action="store_true", help="run: a long or large job (the large GPU, the fast CPU)")
+    p.add_argument("--host", metavar="EXECUTOR", help="run: only on this executor (a name `ham compute status` lists, "
+                                                      "or fastest: the fastest CPU); it waits while that one is "
+                                                      "busy, for timing that must be on one machine every time. "
+                                                      "Refused if there is no such executor or it is offline")
     p.add_argument("--arch", help="run: the CUDA architecture it needs, e.g. sm_120")
     p.add_argument("--ram", type=float, help="run: GB of RAM it needs (default 4)")
     p.add_argument("--timeout", type=int, help="run: seconds before it is stopped (default 3600)")

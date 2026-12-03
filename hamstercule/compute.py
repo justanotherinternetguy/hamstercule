@@ -18,8 +18,13 @@ guests, then GPU guests, and use the hub guest last. Across one physical host th
 (less what it keeps), and a heavy CPU job shares its host with no other job: the guests share its cores. A heavy
 CPU job that only light jobs hold up has the host it would take kept for it (`reserve`): the jobs after it in the
 queue go elsewhere until it starts, so a stream of light jobs cannot starve it. One host is kept at a time.
-GPU jobs reserve one card each, regardless of executor slots. The queue goes by priority: checks and evaluations,
-then verification, training, and anything speculative; within one, the oldest first.
+GPU jobs reserve one card each, regardless of executor slots. A job that names an executor (`host`, `ham compute
+run --host pve2-cpu`; `fastest`: the one a heavy CPU job goes to first) goes there and nowhere else: it waits in
+the queue while that executor is busy, and a heavy one has it kept for it as above. One whose executor is not in
+the inventory is refused when it is sent, as is one whose executor has not been heard from for HOST_WAIT seconds;
+one still queued when its executor has been silent that long fails, rather than waiting for ever. The queue goes
+by priority: checks and evaluations, then verification, training, and anything speculative; within one, the oldest
+first.
 
 Several runs on one machine (hubs.py) share its inventory, and one executor serves them all (executor.py). Their
 hubs place on one record, `placement.json` beside the inventory (`Machine`): under its lock, the hub an executor
@@ -74,6 +79,7 @@ MIN_FREE_GB = 5                 # an executor whose work disk has less free (or 
 FULL_PCT = 95
 REQUEUE_MAX = 20                # times a job that found no disk space before it started goes back to the queue
 LOST_BEATS = 3                  # beats in a row of an executor that no longer names a job it ran: lost
+HOST_WAIT = 300                 # seconds a job that names its executor waits for it to be heard from, then fails
 
 
 HOME_INVENTORY = Path.home() / ".config" / "hamstercule" / "cluster.toml"      # for every run on this machine
@@ -246,7 +252,10 @@ def request(body, ws) -> dict:
             isinstance(o, str) and o and not o.startswith("/") and ".." not in Path(o).parts for o in outs):
         raise HamError("outputs: up to 20 paths relative to the job's files, to bring back")
     gpu = bool(body.get("gpu"))
-    return {"cmd": cmd, "tar": tar, "want": outs, "gpu": gpu, "heavy": bool(body.get("heavy")),
+    host = str(body.get("host") or "").strip()
+    if len(host) > 100:
+        raise HamError("host: the name of one executor (`ham compute status`), or fastest")
+    return {"cmd": cmd, "tar": tar, "want": outs, "gpu": gpu, "heavy": bool(body.get("heavy")), "host": host,
             "vram_gb": num("vram_gb", 1 if gpu else 0, 0, 1024) if gpu else 0.0,
             "ram_gb": num("ram_gb", 4, 0.1, 4096), "arch": str(body.get("arch") or "")[:20],
             "timeout": int(num("timeout", 3600, 10, 7 * 86400)), "network": bool(body.get("network")),
@@ -325,7 +334,26 @@ def fits(job, inv) -> str:
                                                                             else ""))
     elif job["heavy"] and not [e for e in exes if not e["hub"]]:
         return "a heavy CPU job never runs on the hub's own machine, and the cluster has no other"
+    name = job.get("host")
+    if name:
+        ex = inv["executors"].get(name)
+        if ex is None:
+            return f"no executor named {name!r}: the cluster has {', '.join(sorted(inv['executors']))} (or fastest)"
+        if job["gpu"] and not [g for g in ex["gpus"] if g["vram_gb"] >= job["vram_gb"]
+                               and (not job["arch"] or g["arch"] == job["arch"])]:
+            return f"{name} has no GPU with {job['vram_gb']:g} GB" + (f" and arch {job['arch']}" if job["arch"] else "")
+        if job["heavy"] and not job["gpu"] and ex["hub"]:
+            return f"{name} is the hub's own guest, where a heavy CPU job never runs"
+        if ex["ram_gb"] and job["ram_gb"] > ex["ram_gb"]:
+            return f"{name} has {ex['ram_gb']:g} GB of RAM, less than the {job['ram_gb']:g} GB the job asks for"
     return ""
+
+
+def fastest(inv) -> str | None:
+    """The executor `--host fastest` names: the one a heavy CPU job goes to first when all are free (not the
+    hub's guest; a CPU guest before a GPU one; the most cpu_speed x cpus)."""
+    fit = [((bool(e["gpus"]), -e["cpu_speed"] * e["cpus"]), n) for n, e in inv["executors"].items() if not e["hub"]]
+    return min(fit)[1] if fit else None
 
 
 def place(jobs, inv, live, now) -> list:
@@ -351,6 +379,8 @@ def place(jobs, inv, live, now) -> list:
     for job in queue:
         best = None
         for n, ex in exes.items():
+            if job.get("host") and n != job["host"]:
+                continue                                # it named its executor: there or nowhere
             beat = live.get(n) or {}
             if now - beat.get("t", 0) > STALE or len(held[n]) >= ex["slots"] or beat.get("draining"):
                 continue                                # draining: it moves to the hub's code once its jobs end
@@ -413,6 +443,8 @@ def reserve(job, exes, hosts, kinds, live, now) -> str | None:
     fit = []
     for n, ex in exes.items():
         beat = live.get(n) or {}
+        if job.get("host") and n != job["host"]:
+            continue
         if ex["hub"] or kinds[ex["host"]] != {"light"}:
             continue
         if now - beat.get("t", 0) > STALE or beat.get("draining") or job.get("container") and not beat.get("runtime"):
@@ -440,7 +472,7 @@ def code_of(seen) -> str:
 
 _LOCKS, _GUARD = {}, threading.Lock()       # the record's lock within this process, beside its flock across them
 SLIM = ("id", "state", "executor", "gpu_index", "ram_gb", "gpu", "heavy", "vram_gb", "arch", "priority", "t",
-        "requeued")
+        "requeued", "host")
 
 
 def slim(j) -> dict:
@@ -562,10 +594,23 @@ class Broker:
         return next((n for n, e in inventory(self.ws)["executors"].items() if e["agent"] == agent), None)
 
     def submit(self, by, body, priority="train", task=None, lease=None) -> dict:
-        job = request(body, self.ws)
-        why = fits(job, inventory(self.ws))
+        job, inv = request(body, self.ws), inventory(self.ws)
+        if job["host"] == "fastest" and "fastest" not in inv["executors"]:
+            if job["gpu"]:
+                raise HamError("host fastest: the fastest CPU, for a CPU job; a GPU job names its executor")
+            job["host"] = fastest(inv) or ""
+            if not job["host"]:
+                raise HamError("host fastest: the cluster has no executor but the hub's own guest")
+        why = fits(job, inv)
         if why:
             raise HamError(why)
+        if job["host"]:                                 # it would wait for an executor that is not there
+            seen = (self.load()["executors"].get(job["host"]) or {}).get("t") or 0
+            if self.clock() - seen > HOST_WAIT:
+                raise HamError(f"{job['host']} has not been heard from "
+                               + (f"for {(self.clock() - seen) // 60} minutes" if seen else "yet")
+                               + ": a job that names it would wait for it; send it once it is back (`ham compute "
+                                 "status`), or without --host")
         job["container"] = container(self.ws, tar_names(self.ws, job["tar"]))
         if job["container"] and not any(e.get("runtime") for e in self.load()["executors"].values()):
             raise HamError(f"this project runs its jobs in a container ({job['container']}), and no executor of the "
@@ -578,8 +623,25 @@ class Broker:
             st = self.load()
             st["jobs"][job["id"]] = job
             self.save(st)
-        self.ws.event("compute_job", job=job["id"], by=by, gpu=job["gpu"], heavy=job["heavy"], task=task)
+        self.ws.event("compute_job", job=job["id"], by=by, gpu=job["gpu"], heavy=job["heavy"], task=task,
+                      **({"host": job["host"]} if job["host"] else {}))
         return job
+
+    def orphans(self, st, now) -> list:
+        """Fails each queued job whose named executor (`host`) has not been heard from for HOST_WAIT seconds
+        since the job was sent or the executor last beat, whichever is later. Returns them."""
+        out = []
+        for j in st["jobs"].values():
+            if j["state"] != "queued" or not j.get("host"):
+                continue
+            seen = (st["executors"].get(j["host"]) or {}).get("t") or 0
+            if now - max(seen, j["t"]) > HOST_WAIT:
+                j.update(state="failed", ended=now, error=f"{j['host']}, the executor it named, has not been heard "
+                                                          f"from for {HOST_WAIT // 60} minutes: send it again once it "
+                                                          "is back (`ham compute status`), or without --host")
+                self.ws.event("compute_host_gone", job=j["id"], host=j["host"])
+                out.append(j)
+        return out
 
     def beat(self, name, seen, finished=(), leases=None) -> dict:
         """One executor's beat: what it sees, the jobs it finished. Answers {"start": [jobs], "stop": [ids]}.
@@ -595,6 +657,7 @@ class Broker:
                 j = st["jobs"].get(str(f.get("id")))
                 if j and j.get("executor") == name and j["state"] in LIVE:
                     self.finish(j, f, now)
+            self.orphans(st, now)
             stop = []
             for j in st["jobs"].values():
                 if j["state"] in LIVE and j.get("lease") and leases is not None \
@@ -696,6 +759,13 @@ class Broker:
         """One job; while it waits, with `ahead`: how many queued jobs are placed before it."""
         jobs = self.load()["jobs"]
         j = jobs.get(jid)
+        if j and j["state"] == "queued" and j.get("host"):     # its executor gone: no beat of it would end it
+            with self.ws.lock():
+                st = self.load()
+                if self.orphans(st, self.clock()):
+                    self.save(st)
+                jobs = st["jobs"]
+                j = jobs.get(jid)
         if j and j["state"] == "queued":
             rank = lambda x: (PRIORITY.index(x["priority"]) if x.get("priority") in PRIORITY else 9, x["t"])
             queue = sorted((x for x in jobs.values() if x["state"] == "queued"), key=rank)     # as `place` takes them

@@ -1707,7 +1707,8 @@ class Node:
                            "data out of the worktree (git-ignored, or linked: round.link) and let the job read it on "
                            "the executor")
         body = {**({"task": tid, "lease": lease["lease"]} if tid else {}), "tar": self.put_blob(tar), "cmd": cmd,
-                **{k: opts[k] for k in ("gpu", "vram_gb", "heavy", "arch", "timeout", "outputs", "network", "ram_gb")
+                **{k: opts[k] for k in ("gpu", "vram_gb", "heavy", "host", "arch", "timeout", "outputs", "network",
+                                        "ram_gb")
                    if opts.get(k) not in (None, False, [])}}
         jid = self.http("POST", "/v1/compute/jobs", body)["job"]
         seen, state, ahead = 0, None, None
@@ -1715,7 +1716,8 @@ class Node:
             job = self.http("GET", f"/v1/compute/jobs/{jid}")
             if job["state"] == "queued" and job.get("ahead") != ahead:     # it waits its turn: said, so that the
                 ahead = job.get("ahead")                                    # agent waits too and sends no second one
-                out(f"{jid}: queued, {ahead} job(s) ahead of it" if ahead else f"{jid}: queued, next to start")
+                out((f"{jid}: queued, {ahead} job(s) ahead of it" if ahead else f"{jid}: queued, next to start")
+                    + (f"; it waits for {job['host']}" if job.get("host") else ""))
             if job["state"] != state:
                 state = job["state"]
                 if state in ("placed", "running"):

@@ -189,6 +189,28 @@ class Placement(unittest.TestCase):
                          {("pve1-gpu", 0), ("pve1-gpu", 1), ("pve2-gpu", 0)})
 
 
+    def test_a_job_that_names_its_executor_goes_there_or_nowhere(self):
+        inv, now = self.inv(), 1000
+        live = {n: {"t": now} for n in NAMES.values()}
+        where = lambda jobs: {j: n for j, n, _ in compute.place({x["id"]: x for x in jobs}, inv, live, now)}
+        held = {**self.job(1, heavy=True), "state": "running", "executor": "pve2-cpu"}
+        pinned, plain = self.job(2, heavy=True, host="pve2-cpu"), self.job(3, heavy=True)
+        self.assertEqual(where([held, pinned]), {})                     # the fast CPU is busy: it waits
+        self.assertEqual(where([held, pinned, plain]), {plain["id"]: "pve1-gpu"})   # without --host: as before
+        held["state"] = "done"                                          # it frees up: there, never on pve1-gpu
+        self.assertEqual(where([held, pinned, plain]), {pinned["id"]: "pve2-cpu", plain["id"]: "pve1-gpu"})
+        light = self.job(4, host="pve1-gpu")                            # a light job's first choice is pve2-cpu
+        self.assertEqual(where([light]), {light["id"]: "pve1-gpu"})
+        self.assertEqual(where([{**self.job(5), "state": "running", "executor": "pve1-gpu"}, light]), {})
+        busy, later = {**self.job(6, ram_gb=1), "state": "running", "executor": "pve2-gpu"}, self.job(7, ram_gb=1)
+        got = where([busy, pinned, later])                              # only light jobs hold it up: its host kept
+        self.assertNotIn(pinned["id"], got)
+        self.assertEqual(inv["executors"][got[later["id"]]]["host"], "pve1")
+        self.assertIn("no executor named 'pve9'", compute.fits(self.job(8, host="pve9"), inv))
+        self.assertIn("hub's own guest", compute.fits(self.job(9, heavy=True, host="pve1-cpu"), inv))
+        self.assertIn("has no GPU", compute.fits(self.job(10, gpu=True, vram_gb=4, host="pve2-cpu"), inv))
+        self.assertEqual(compute.fastest(inv), "pve2-cpu")
+
 class Cluster(unittest.TestCase):
     def cluster(self, names=("alice",), concurrent=False):
         """A hub with the four guests in its cluster.toml, and pve1-gpu's executor serving it."""
@@ -508,6 +530,36 @@ def one_host(d, slots=2) -> Path:
 class SharedPlacement(unittest.TestCase):
     """The hubs of two runs on one machine place on one record (compute.Machine): its rules and the priority order
     hold across runs, and a run not heard from holds nobody up."""
+
+    def test_a_job_that_names_an_executor_is_refused_or_fails_when_it_is_not_there(self):
+        t = BoardTeam(tmpdir(self), names=("alice",))
+        self.addCleanup(t.close)
+        ws = t.hub.ws
+        ws.p("local", "cluster.toml").write_text(CLUSTER.format(**{k: k for k in NAMES}))
+        clock = [10_000]
+        broker = compute.Broker(ws, clock=lambda: clock[0])
+        started = lambda name, **kw: [j["id"] for j in broker.beat(name, {}, **kw)["start"]]
+        submit = lambda **kw: broker.submit("alice", {"cmd": "true", "tar": "0" * 64, "ram_gb": 1, **kw})["id"]
+        with self.assertRaisesRegex(HamError, "no executor named 'pve9-cpu'"):
+            submit(heavy=True, host="pve9-cpu")
+        with self.assertRaisesRegex(HamError, "pve2-cpu has not been heard from yet"):
+            submit(heavy=True, host="pve2-cpu")
+        for name in NAMES.values():
+            started(name)
+        first = submit(heavy=True)
+        self.assertEqual(started("pve2-cpu"), [first])
+        pinned, plain = submit(heavy=True, host="fastest"), submit(heavy=True)
+        self.assertEqual(broker.get(pinned)["host"], "pve2-cpu")
+        self.assertEqual(started("pve1-gpu"), [plain])
+        self.assertEqual((broker.get(pinned)["state"], broker.get(pinned)["executor"]), ("queued", None))
+        self.assertEqual(started("pve2-cpu", finished=[{"id": first, "exit": 0}]), [pinned])
+        late = submit(heavy=True, host="pve2-cpu")                     # pve2-cpu busy, then silent for too long
+        clock[0] += compute.HOST_WAIT + 1
+        started("pve1-gpu")
+        self.assertEqual(broker.get(late)["state"], "failed")
+        self.assertIn("pve2-cpu, the executor it named, has not been heard from", broker.get(late)["error"])
+        with self.assertRaisesRegex(HamError, "pve2-cpu has not been heard from for 5 minutes"):
+            submit(heavy=True, host="pve2-cpu")
 
     def test_rules_and_priority_hold_across_runs(self):
         path = one_host(tmpdir(self), slots=1)

@@ -111,8 +111,10 @@ TOOLS = [
                   "`.hamstercule/board/T007/report.md`), or, with `task`, a file of the commit that task started from.",
      need(S(path=STR, task=STR), "path")),
     ("compute_run", "Run one shell command on the run's compute cluster (a GPU, a fast CPU) for a task you hold, on "
-                    "the commit that task started from. Returns the job id at once; `compute_job` follows it.",
-     need(S(task=STR, cmd=STR, gpu=BOOL, vram_gb={"type": "number", "minimum": 0}, heavy=BOOL,
+                    "the commit that task started from. Returns the job id at once; `compute_job` follows it. "
+                    "`host`: only on that executor (or `fastest`, the fastest CPU), waiting while it is busy: for "
+                    "timing that must be on one machine every time.",
+     need(S(task=STR, cmd=STR, gpu=BOOL, vram_gb={"type": "number", "minimum": 0}, heavy=BOOL, host=STR,
             timeout={"type": "integer", "minimum": 10}, outputs={"type": "array", "items": STR}), "task", "cmd")),
     ("compute_job", "Where a compute job stands, and its output from character `since` on (its outputs are blobs, "
                     "by sha256).",
@@ -545,7 +547,8 @@ def tool_read_file(hub, member, path, task=None):
                                          if more else ""), path=path)
 
 
-def tool_compute_run(hub, member, task, cmd, gpu=False, vram_gb=None, heavy=False, timeout=None, outputs=None):
+def tool_compute_run(hub, member, task, cmd, gpu=False, vram_gb=None, heavy=False, timeout=None, outputs=None,
+                     host=None):
     st, rec = _held(hub, member, task)
     ref = rec.get("base")
     if not ref:
@@ -554,7 +557,7 @@ def tool_compute_run(hub, member, task, cmd, gpu=False, vram_gb=None, heavy=Fals
     role = rec.get("role")
     try:
         job = hub.compute.submit(member, {"cmd": cmd, "tar": library.put_blob(hub.ws, tar), "gpu": gpu,
-                                          "vram_gb": vram_gb, "heavy": heavy, "timeout": timeout,
+                                          "vram_gb": vram_gb, "heavy": heavy, "host": host, "timeout": timeout,
                                           "outputs": outputs or []},
                                  "verify" if role == "verifier" else "train", task, rec["lease"])
     except HamError as e:

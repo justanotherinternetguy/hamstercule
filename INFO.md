@@ -1252,6 +1252,15 @@ From a task's worktree, an agent (or you) runs `ham compute run --gpu --vram 6 -
 train.py`: the worktree's files (tracked and untracked, not what git ignores) go up, the command says how many
 jobs are ahead of it while it waits, the output streams back, and `model.pt` comes back into `compute-out/<job>/`.
 `ham compute status` shows the cluster; agents with no clone have the MCP tools `compute_run` and `compute_job`.
+
+Timing and benchmarks need the same machine every time. `--heavy` alone only ranks the machines: when the fastest
+CPU is busy, a heavy job goes to the next free one. `ham compute run --heavy --host pve2-cpu -- ...` (any executor
+`ham compute status` lists, or `--host fastest`: the one a heavy CPU job goes to first) runs it there and nowhere
+else. It waits in the queue while that executor is busy, and a heavy job that only light jobs hold up has its host
+kept for it, as without `--host`. A name not in the inventory, a heavy CPU job on the hub's own guest, a GPU the
+executor does not have, or an executor not heard from for 5 minutes is refused when the job is sent; a job still
+waiting when its executor has been silent for 5 minutes fails with that said. The MCP tool `compute_run` takes
+`host` too. So a timing script need not exit on the wrong host and be sent again.
 Every agent on a run with a cluster is told to run and test its code there, not on its own machine: tests, builds,
 benchmarks, scripts and training go through `ham compute run`; only runs of a few seconds (a quick test, a lint)
 stay local, and a whole test suite never does.
