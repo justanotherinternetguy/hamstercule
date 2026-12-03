@@ -1,0 +1,14 @@
+{
+ "id": "T166.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T166/report.md"
+ },
+ "ctx": {
+  "item": "T166",
+  "part": "do",
+  "kind": "do",
+  "title": "A compute job can require one executor (ham compute run --host pve2-cpu) and waits for it, so timing jobs stop landing on the wrong CPU"
+ }
+}
