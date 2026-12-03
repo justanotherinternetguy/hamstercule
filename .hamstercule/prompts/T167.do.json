@@ -1,0 +1,14 @@
+{
+ "id": "T167.do",
+ "role": "orchestrator",
+ "attempt": 1,
+ "outputs": {
+  "decision": ".hamstercule/board/T167/decision.json"
+ },
+ "ctx": {
+  "item": "T167",
+  "part": "do",
+  "kind": "steer",
+  "title": "Decide for T163: agy harness cannot run commands in the sandbox (read-only ~/.gemini); its blocked answers get accepted as completed"
+ }
+}

@@ -1,0 +1,11 @@
+{
+ "id": "T167",
+ "title": "Decide for T163: agy harness cannot run commands in the sandbox (read-only ~/.gemini); its blocked answers get accepted as completed",
+ "body": "",
+ "kind": "steer",
+ "check": null,
+ "deps": [],
+ "posted_by": "hub",
+ "posted": 1796300651,
+ "target": "T163"
+}
