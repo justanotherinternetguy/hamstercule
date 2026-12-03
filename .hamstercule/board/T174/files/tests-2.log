@@ -1,0 +1,2 @@
+$ ham compute run --heavy -- sh -c "python3 -m pyflakes hamstercule/node.py hamstercule/cli.py hamstercule/hub.py hamstercule/compute.py tests/test_progress.py; python3 tests/run.py -j 16 --timeout 300"   (tried twice, 2026-12-03)
+ham: the hub did not take the upload: {"error": "justanotherinternetguy@github's attachments would take more than team.blob_quota_mb (500 MB) on the hub; attachments no entry uses are removed after a day"}
