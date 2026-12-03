@@ -54,7 +54,7 @@
     "cpus": 16,
     "gpus": []
    },
-   "load": 0.35
+   "load": 0.6
   },
   "agy-laptop-d7271a4f": {
    "roles": [
