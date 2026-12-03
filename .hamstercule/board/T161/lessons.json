@@ -1,0 +1,8 @@
+[{"title":"ham compute run can be refused for the owner's hub attachment quota, not the cluster",
+  "sentence":"When `ham compute run` says attachments would exceed team.blob_quota_mb, report the run as not done rather than retrying; `ham compute status` still shows idle machines.",
+  "content":"In T161 the upload of the worktree was refused twice with team.blob_quota_mb (500 MB) for the owner, while every CPU executor was online and idle. The quota is per owner on the hub and clears only as unused attachments age out after a day; pve-run was not installed on the laptop node.",
+  "pitfall":true},
+ {"title":"A do task can be completed as no change with a ## No change report section",
+  "sentence":"To finish a do task whose right outcome is no change, change nothing outside the workspace and give the report a `## No change` section; board.merge then returns why=unchanged and record() completes it with outcome 'no change'.",
+  "content":"Without that heading, an empty submission is still sent back as 'changes nothing outside the workspace' and counts toward board.max_rework. The report goes into the library like a research answer (tags answer, no-change).",
+  "pitfall":false}]
