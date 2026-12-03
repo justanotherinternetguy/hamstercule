@@ -290,6 +290,30 @@ def within(paths, files) -> list:
     return [f for f in files if any(covers(p, f) for p in paths or [])]
 
 
+def required(ws) -> str:
+    """`board.required_check`: the check every change to tracked files passes, whatever its task names."""
+    return str(ws.cfg["board"].get("required_check") or "")
+
+
+def unrequired(ws) -> str | None:
+    """Why nothing can land: `board.required_check` names a check [board.checks] does not define. Changes are then
+    held, not landed unchecked, until config.toml is fixed."""
+    name = required(ws)
+    if name and name not in ws.cfg["board"]["checks"]:
+        return (f"board.required_check names `{name}`, which [board.checks] does not define "
+                f"({', '.join(ws.cfg['board']['checks']) or 'none are'}); fix config.toml")
+    return None
+
+
+def checks_for(ws, root, d, base, cand) -> list:
+    """The checks a change merged as `cand` on top of `base` must pass: its task's own, then `board.required_check`
+    when the change touches any tracked file outside the workspace."""
+    names = [d["check"]] if d.get("check") else []
+    if required(ws) and required(ws) not in names and changed(root, base, cand):
+        names.append(required(ws))
+    return names
+
+
 def alone(item) -> bool:
     """A change that is checked on its own, never in a batch: one to code every input passes through (board.hot),
     which runs `board.hot_check` as well, or to the files that decide how a check runs (board.guarded)."""
@@ -416,6 +440,8 @@ def post(ws, st, title, body="", kind="do", check=None, deps=(), by="human", app
     if check and (kind != "do" or check not in checks):
         raise HamError(f"unknown check {check!r}: a task names a check defined under [board.checks] in config.toml "
                        f"({', '.join(checks) or 'none are defined'}), and only a `do` task has one")
+    if kind == "do" and not check and by == "hub" and ws.cfg["board"].get("required_check") in checks:
+        check = ws.cfg["board"]["required_check"]       # the hub's own work names the check every change must pass
     missing = [d for d in deps if d not in st["items"]]
     if missing:
         raise HamError(f"no such task(s) to wait for: {', '.join(missing)}")
@@ -1754,6 +1780,9 @@ def rules(ws, st, t) -> list:
         if d.get("check"):
             out.append(render.rule(f"Pass the check `{d['check']}` on the change merged onto the integration branch",
                                    f"task {item_id}'s check", quoted=False, checked=True))
+        if d.get("kind") == "do" and required(ws) and required(ws) != d.get("check"):
+            out.append(render.rule(f"Pass the check `{required(ws)}` on the change merged onto the integration branch",
+                                   "board.required_check, which every change must pass", quoted=False, checked=True))
         if d.get("scope"):
             out.append(render.rule(f"Keep the change to {', '.join(d['scope'][:12])}", f"task {item_id}'s declared "
                                    "scope; files outside it are flagged", quoted=False))
@@ -2118,6 +2147,8 @@ def judge(hub, item_id, item) -> dict:
     index.parent.mkdir(parents=True, exist_ok=True)
     if git(root, "symbolic-ref", "-q", "HEAD", check=False) == MAIN:
         return {"blocked": "the hub's own checkout is on ham/main; check out another branch there"}
+    if unrequired(ws):
+        return {"blocked": unrequired(ws)}
     cand, check = item.get("cand"), item.get("check")
     if item["state"] == "integrating" and cand and not git_rc(root, "merge-base", "--is-ancestor", cand, main)[0]:
         return {"state": "completed", "cand": cand, "main_at": main, "landed": cand}   # landed, never recorded
@@ -2127,19 +2158,24 @@ def judge(hub, item_id, item) -> dict:
         tryref = f"refs/heads/ham/try/{item_id}.{item['attempt']}"
         if problems:
             return unmerged(hub, item_id, item, code, problems, why, main)
-        check = hub.check_runner(hub, d["check"], cand) if d["check"] else None
-        if check and check.get("ok") is False:
-            git(root, "update-ref", tryref, cand)
-            return {"state": "open", "check": check, "why": failed_check(d, check)}
-        extra = ws.cfg["board"].get("hot_check") or ""     # a hot change answers to more than its author named
-        if item.get("hot") and extra in ws.cfg["board"]["checks"] and extra != d["check"]:
-            more = hub.check_runner(hub, extra, cand)
+        # Its own check, then the one every change must pass (board.required_check), then, for a hot change, the
+        # hot check: a hot change answers to more than its author named. The first to fail sends it back.
+        names = checks_for(ws, root, d, main, cand)
+        extra = ws.cfg["board"].get("hot_check") or ""
+        if item.get("hot") and extra in ws.cfg["board"]["checks"] and extra not in names:
+            names.append(extra)
+        check = None
+        for name in names:
+            more = hub.check_runner(hub, name, cand)
             if more.get("ok") is False:
                 git(root, "update-ref", tryref, cand)
                 return {"state": "open", "check": more, "why": failed_check(d, more)}
-            # Both ran: the record keeps what the hot check came to beside the task's own.
-            check = {**check, "hot_check": {k: more.get(k) for k in ("name", "ok", "exit", "seconds")}} \
-                if check else more
+            # The record keeps what each further check came to beside the first.
+            role = "hot_check" if name == extra and name != required(ws) else "required_check"
+            check = {**check, role: {k: more.get(k) for k in ("name", "ok", "exit", "seconds")}} if check else more
+            if more.get("interrupted"):
+                check = {**check, "interrupted": True}      # judged again later, every check with it
+                break
         git(root, "update-ref", tryref, cand)
     if item["state"] == "checking":     # it merged, and passed its check if it has one: it lands
         return {"state": "integrating", "cand": cand, "main_at": main, "check": check}
@@ -2285,10 +2321,12 @@ def batch(hub, jobs) -> dict | None:
     ws, root = hub.ws, hub.root
     if git(root, "symbolic-ref", "-q", "HEAD", check=False) == MAIN:
         return None                     # the ordinary path says why nothing can land
+    if unrequired(ws):
+        return None                     # so does it of a required check that is not defined
     main = rev(root, MAIN)
     index = ws.p("local", "index.board")
     index.parent.mkdir(parents=True, exist_ok=True)
-    out = {}
+    out, need = {}, {}          # need: each merged change's checks, its own and board.required_check
 
     def chain(group, base):         # each change merged onto the one before; what does not merge goes back
         tip, merged = base, []
@@ -2302,6 +2340,7 @@ def batch(hub, jobs) -> dict | None:
             if problems:
                 out[item_id] = unmerged(hub, item_id, item, code, problems, why, main)
                 continue
+            need[item_id] = checks_for(ws, root, d, tip, cand)
             tip = cand
             merged.append((item_id, item, d, cand))
         return tip, merged
@@ -2318,14 +2357,15 @@ def batch(hub, jobs) -> dict | None:
         tip, merged = chained or chain(group, base)
         if not merged:
             return base, []
-        names = {d["check"] for _, _, d, _ in merged} | set(also)
+        names = {n for i, *_ in merged for n in need[i]} | set(also)
         results = run(tip, names, known)
         if all(r.get("ok") for r in results.values()):
             return tip, [(i, d, c, results) for i, _, d, c in merged]
         if len(merged) == 1:
             item_id, item, d, cand = merged[0]
             # Its own check first; else the first check of the changes below it that it breaks.
-            check = next(r for r in [results[d["check"]]] + [results[n] for n in sorted(names)] if not r.get("ok"))
+            check = next(r for r in [results[n] for n in need[item_id]] + [results[n] for n in sorted(names)]
+                         if not r.get("ok"))
             if check.get("ok") is None:
                 return base, []         # nothing ran: judged on its own
             git(root, "update-ref", f"refs/heads/ham/try/{item_id}.{item['attempt']}", cand)
@@ -2337,13 +2377,13 @@ def batch(hub, jobs) -> dict | None:
         # When the first half passed whole, the second on top of it is the very tree that just failed, with the
         # very checks: what ran on it is reused.
         tip_b, good_b = settle(group[half:], tip_a, results if len(good_a) == half else None,
-                               set(also) | {d["check"] for _, d, _, _ in good_a})
+                               set(also) | {n for i, *_ in good_a for n in need[i]})
         return tip_b, good_a + good_b
 
     tip, merged = chain(jobs, main)
     if len(merged) < 2:
         return out or None             # one left: the ordinary path judges it
-    first = run(tip, {d["check"] for _, _, d, _ in merged})
+    first = run(tip, {n for i, *_ in merged for n in need[i]})
     if any(r.get("ok") is None for r in first.values()):
         return None                     # nothing ran: one at a time
     tip, good = settle([(i, item) for i, item, _, _ in merged], main, first, chained=(tip, merged))
@@ -2352,7 +2392,10 @@ def batch(hub, jobs) -> dict | None:
             return {}                   # ham/main moved, or one of them was canceled: the next pass tries again
         together = [i for i, *_ in good]
         for item_id, d, cand, results in good:
-            check = {**results[d["check"]], "together_with": [i for i in together if i != item_id]}
+            own = need[item_id][:1]
+            check = {**(results[own[0]] if own else {}), "together_with": [i for i in together if i != item_id]}
+            for n in need[item_id][1:]:     # the record keeps what each further check came to beside the first
+                check["required_check"] = {k: results[n].get(k) for k in ("name", "ok", "exit", "seconds")}
             out[item_id] = {"state": "completed", "cand": cand, "main_at": main, "check": check, "landed": cand,
                             "batch": together}
     return out
@@ -2382,7 +2425,7 @@ def work(hub, now) -> bool:
         # An accepted change waiting to land goes first: a batch landed ahead of it would send it round again.
         first = next((w for w in waiting if w[1]["state"] == "integrating"), None)
         queue = [] if first else [(i, x) for i, x in waiting if x["state"] == "checking" and not alone(x)
-                                  and (descriptor(ws, i) or {}).get("check")][:size]
+                                  and ((descriptor(ws, i) or {}).get("check") or required(ws))][:size]
         results = batch(hub, queue) if size > 1 and len(queue) > 1 else None
         if results is None:                             # one at a time
             item_id, snap = first or waiting[0]

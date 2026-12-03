@@ -168,6 +168,9 @@ verifier_minutes = 20
 #                              # handling (folders, files or globs). A change touching it is checked on its own,
 #                              # never in a batch, and runs hot_check as well as its own check
 # hot_check = ""               # a check from [board.checks] every hot change runs too, e.g. the full test suite
+# required_check = ""          # a check from [board.checks] every change to tracked files must pass, whatever check
+#                              # its task names (or none): it runs as well as the task's own. The hub's own `do`
+#                              # tasks (loops, the orchestrator's splits) name it. Named but not defined, nothing lands
 # guarded = ["**/conftest.py", "**/pytest.ini", "**/tox.ini", "**/noxfile.py", "**/setup.cfg", "**/jest.config.*",
 #            "**/vitest.config.*", "**/vitest.workspace.*", "**/.mocharc*", ".github/workflows/**"]
 #                              # files that decide how a check runs (globs; ** spans folders). A change touching

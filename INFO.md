@@ -487,6 +487,12 @@ What the hub enforces for the board:
   shared error handling. A change that touches them is never batched. It runs `board.hot_check` (say, the full
   suite) as well as its own check. A change that touches files outside its declared scope is flagged on the
   task, not refused.
+- **A run can require one check of every change.** `board.required_check` names a check from `[board.checks]`
+  that every change to tracked files runs, whatever check its task names, `none` included. It runs as well as the
+  task's own check, not instead of it, and a change that fails it goes back and does not land. A change with no
+  file outside `.hamstercule/` needs no check. The `do` tasks the hub posts itself (R&D loops, the orchestrator's
+  splits, champion and upstream merges) name it as their check. If it names a check that is not defined, the
+  board is blocked and nothing lands until config.toml is fixed.
 - **A change to how checks run is checked alone.** `board.guarded` lists the files that decide how a check runs:
   by default `conftest.py` at any depth, `pytest.ini`, `tox.ini`, `noxfile.py`, `setup.cfg`, the jest, vitest
   and mocha configs, and `.github/workflows/`. A change there can make a check pass without the code being right.

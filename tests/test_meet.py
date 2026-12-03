@@ -199,6 +199,35 @@ class Hot(Steps):
         self.assertEqual(len([e for e in errs if "difficulty" in e]), 1)
 
 
+class Required(Steps):
+    """board.required_check: one check every change to tracked files passes, whatever check its task names."""
+    submitted = Hot.submitted
+
+    def setUp(self):
+        super().setUp(required_check="tests")
+
+    def test_a_check_none_change_out_of_scope_is_sent_back_and_does_not_land(self):
+        ws = self.ws
+        base, (bad, good) = self.changes(("doc/ab.md", "x\n"), ("calc.py", CALC + MUL))
+        stray, fine = self.submitted("measure", bad, base), self.submitted("mul", good, base)
+        self.assertIsNone(board.descriptor(ws, stray)["check"])
+        hub = Hub(ws, ok=lambda files: "doc" not in files)     # the scope test: nothing under doc/
+        board.work(hub, 100)
+        st = board.load(ws)
+        self.assertEqual(st["items"][stray]["state"], "open")
+        self.assertIn("the check `tests` failed", " ".join(st["items"][stray]["why"]))
+        self.assertEqual(st["items"][fine]["state"], "completed")
+        self.assertEqual(st["items"][fine]["check"]["name"], "tests")
+        self.assertNotIn("doc/ab.md", sh(ws.root, "ls-tree", "-r", "--name-only", board.MAIN))
+        # The hub's own `do` tasks name it; a person's post keeps what it said.
+        with ws.lock():
+            st = board.load(ws)
+            mine = board.post(ws, st, "by hub", "x", "do", None, (), "hub", True, 0)
+            theirs = board.post(ws, st, "by a person", "x", "do", None, (), "human", True, 0)
+            board.save(ws, st)
+        self.assertEqual([board.descriptor(ws, i)["check"] for i in (mine, theirs)], ["tests", None])
+
+
 class Running(unittest.TestCase):
     """Two nodes of different owners, over HTTP, each with an agent at work."""
 
