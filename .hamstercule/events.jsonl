@@ -3472,3 +3472,4 @@
 {"t": 1796264733, "event": "checked", "task": "T162", "name": "tests", "ok": true, "seconds": 487.0}
 {"t": 1796264733, "event": "task_completed", "task": "T162", "by": "claude-laptop-3dcff640", "commit": "a05080ec3914960ebc70430aa828e33f6d44666f"}
 {"t": 1796264733, "event": "seed_scored", "task": "T162", "files": ["hamstercule/board.py", "hamstercule/seed.py", "hamstercule/node.py", "hamstercule/hub.py", "tests/test_board.py"], "changed": ["INFO.md", "hamstercule/board.py", "hamstercule/templates/config.toml", "hamstercule/ws.py", "tests/test_meet.py"], "recall5": 0.2, "hit": true, "off": false}
+{"t": 1796265176, "event": "lease_expired", "task": "T163.do", "node": "claude-laptop-3dcff640", "lapsed": true}
