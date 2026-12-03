@@ -1,0 +1,10 @@
+{
+ "id": "T165",
+ "title": "A code move does not idle a node's free slots for hours behind one long task (drain bounded; claude node idle 02:01-03:47)",
+ "body": "**Moving onto new Hamstercule code drains the whole node pool, so 10 of 11 slots sit idle for hours behind one long task.**\n\nEvidence, `journalctl --user -u xmas-agents@claude` on pve1-cpu (node claude-pve1-01d83eb7, `--parallel 11`):\n- 02:01:58 \"/home/thinkies/hamstercule moved to 0c449997ab, which a sibling process runs: taking no new task, and\n  restarting onto it once the tasks at work end\" (T161 landed at 02:00).\n- After that the node took no new task. The others finished by 02:37, leaving only T118.do, a measuring task\n  whose heavy jobs queued and re-ran (J94d34ab123b5, J8e25893c4a08, Ja5dc27709a0c, J5bd0bebaba39; the last ended at\n  03:41). At 03:47 it was still writing its report, so 10 slots stayed idle for more than 1 h 10 min while the\n  dav2d board had open tasks.\n- Code: `node.py` ~1245-1275 (drain: `pool.draining`, take no task until `pool.room() == pool.slots`).\n\nWanted: a code move should not idle a pool for longer than a few minutes. For example, after a bounded drain (say 10\nmin) the new code starts in a fresh process for the free slots, while the old process keeps only its running\ntasks and exits when they end. Or the node hands its long-running tasks over across the restart, the same way\nleases survive a restart today. Either way, slot accounting stays shared so the pool never exceeds `--parallel`.\n\nTest: a node test with 3 slots, where one task runs \"forever\" and new code lands. Within the bound, the node\ntakes new tasks on the 2 free slots running the new code, the long task still ends and hands in under the old\nprocess, and at no time are more than 3 agents running.\n",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "human",
+ "posted": 1796269747
+}

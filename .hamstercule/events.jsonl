@@ -3473,3 +3473,7 @@
 {"t": 1796264733, "event": "task_completed", "task": "T162", "by": "claude-laptop-3dcff640", "commit": "a05080ec3914960ebc70430aa828e33f6d44666f"}
 {"t": 1796264733, "event": "seed_scored", "task": "T162", "files": ["hamstercule/board.py", "hamstercule/seed.py", "hamstercule/node.py", "hamstercule/hub.py", "tests/test_board.py"], "changed": ["INFO.md", "hamstercule/board.py", "hamstercule/templates/config.toml", "hamstercule/ws.py", "tests/test_meet.py"], "recall5": 0.2, "hit": true, "off": false}
 {"t": 1796265176, "event": "lease_expired", "task": "T163.do", "node": "claude-laptop-3dcff640", "lapsed": true}
+{"t": 1796269747, "event": "task_posted", "task": "T164", "by": "human", "approved": true}
+{"t": 1796269747, "event": "task_open", "task": "T164.do", "cap": "build", "arms": {"seed": true, "map": true}}
+{"t": 1796269747, "event": "task_posted", "task": "T165", "by": "human", "approved": true}
+{"t": 1796269747, "event": "task_open", "task": "T165.do", "cap": "build", "arms": {"seed": true, "map": true}}

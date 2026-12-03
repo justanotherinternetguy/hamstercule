@@ -1,0 +1,14 @@
+{
+ "id": "T164.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T164/report.md"
+ },
+ "ctx": {
+  "item": "T164",
+  "part": "do",
+  "kind": "do",
+  "title": "A node whose agent quits at once on every task is paused as a node; its give-backs stop failing tasks (dav2d: 22 tasks failed in 30 min)"
+ }
+}

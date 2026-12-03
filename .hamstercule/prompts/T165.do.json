@@ -1,0 +1,14 @@
+{
+ "id": "T165.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T165/report.md"
+ },
+ "ctx": {
+  "item": "T165",
+  "part": "do",
+  "kind": "do",
+  "title": "A code move does not idle a node's free slots for hours behind one long task (drain bounded; claude node idle 02:01-03:47)"
+ }
+}
