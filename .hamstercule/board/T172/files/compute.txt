@@ -1,0 +1,7 @@
+Command (retried after implementation):
+/home/thinkies/NewGit/hamstercule/bin/ham compute run -- python3 tests/run.py test_progress
+
+Exit status: 2, before execution
+ham: the hub did not take the upload: {"error": "justanotherinternetguy@github's attachments would take more than team.blob_quota_mb (500 MB) on the hub; attachments no entry uses are removed after a day"}
+
+The initial retry before edits received the same rejection. No runtime tests ran.
