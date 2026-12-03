@@ -3569,3 +3569,8 @@
 {"t": 1796301102, "event": "task_steered", "task": "T164", "by": "T170"}
 {"t": 1796301102, "event": "task_open", "task": "T170.do", "cap": "plan"}
 {"t": 1796301102, "event": "leased", "task": "T170.do", "node": "codex-laptop-7104f128"}
+{"t": 1796301111, "event": "compute_done", "job": "J1ff369f465e4", "executor": "pve1-gpu", "exit": 0}
+{"t": 1796301112, "event": "checked", "task": "T163", "name": "tests", "ok": true, "seconds": 58.2}
+{"t": 1796301112, "event": "task_completed", "task": "T163", "by": "claude-laptop-3dcff640", "commit": "aad105405b1ff211f480096531f6dd68877217f9"}
+{"t": 1796301112, "event": "task_nearby", "task": "T165", "landed": "T163", "commit": "aad105405b1ff211f480096531f6dd68877217f9", "files": ["hamstercule/node.py"]}
+{"t": 1796301112, "event": "seed_scored", "task": "T163", "files": ["hamstercule/drive.py", "hamstercule/cli.py", "INFO.md", "hamstercule/templates/config.toml", "tests/test_stream.py"], "changed": ["INFO.md", "hamstercule/board.py", "hamstercule/drive.py", "hamstercule/hub.py", "hamstercule/node.py", "tests/test_agents.py", "tests/test_stream.py"], "recall5": 0.429, "hit": true, "off": false}
