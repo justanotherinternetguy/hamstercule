@@ -3653,3 +3653,6 @@
 {"t": 1796301888, "event": "submitted", "task": "T172.do", "node": "codex-laptop-7104f128", "sha": "f261cd4f20c0386b0e5a7dc1b4d305283d3d9c5b"}
 {"t": 1796301888, "event": "compute_job", "job": "Jdbfd0857a529", "by": "hub", "gpu": false, "heavy": true, "task": null}
 {"t": 1796302209, "event": "compute_done", "job": "Jdbfd0857a529", "executor": "pve1-gpu", "exit": 0}
+{"t": 1796302210, "event": "checked", "task": "T172", "name": "tests", "ok": true, "seconds": 321.6}
+{"t": 1796302210, "event": "task_completed", "task": "T172", "by": "codex-laptop-7104f128", "commit": "08481003ab10cff7a6f0f468f4b524480bcd7f8e"}
+{"t": 1796302210, "event": "seed_scored", "task": "T172", "files": ["hamstercule/hub.py", "hamstercule/node.py", "hamstercule/board.py", "tests/run.py", "hamstercule/cli.py"], "changed": ["hamstercule/board.py", "hamstercule/hub.py", "hamstercule/node.py", "tests/test_progress.py"], "recall5": 0.75, "hit": true, "off": false}
