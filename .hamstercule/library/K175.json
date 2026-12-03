@@ -1,0 +1,30 @@
+{
+ "id": "K175",
+ "kind": "lesson",
+ "title": "A do task can be finished as 'no change' with a report, not looped through send-backs (board.py merge 'changes nothing'…",
+ "summary": "The check `tests` failed (exit 1) on the change merged onto the integration branch.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T161.do"
+ ],
+ "by": "hub",
+ "owner": "hub",
+ "t": 1796262597,
+ "status": "open",
+ "chars": 130,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "hub",
+  "owner": "hub",
+  "hub": true,
+  "task": "T161.do",
+  "commit": "9f9b2a3967996877d83aa60c26b9f17d576d7b44"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}
