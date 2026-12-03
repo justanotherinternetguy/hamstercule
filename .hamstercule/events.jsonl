@@ -3643,3 +3643,4 @@
 {"t": 1796301692, "event": "task_open", "task": "T172.do", "cap": "build", "arms": {"seed": true, "map": true}}
 {"t": 1796301692, "event": "leased", "task": "T172.do", "node": "codex-laptop-7104f128"}
 {"t": 1796301699, "event": "node_stale", "node": "codex-laptop-7104f128", "commit": "aad105405b1ff211f480096531f6dd68877217f9", "offer": "b65573bfc6b92b32550944b2100368befff315eb", "why": "running aad105405b, hub runs b65573bfc6"}
+{"t": 1796301716, "event": "node_stale", "node": "claude-laptop-3dcff640", "commit": "aad105405b1ff211f480096531f6dd68877217f9", "offer": "b65573bfc6b92b32550944b2100368befff315eb", "why": "running aad105405b, hub runs b65573bfc6"}
