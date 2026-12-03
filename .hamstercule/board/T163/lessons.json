@@ -1,0 +1,4 @@
+[{"title": "Executables in a harness's state dir are mounted read-only in the sandbox",
+  "sentence": "When an agent program must rewrite a helper it runs from its own state directory, list that directory in Harness.scratch (drive.py) rather than making the state writable.",
+  "content": "sandbox() ro-binds every script/executable scripts_in() finds under Harness.state, so a program that rewrites e.g. ~/.gemini/antigravity-cli/bin/agentapi before each command fails with 'read-only file system' on every command (T163). Harness.scratch mounts a private per-agent copy instead, so the host copy is never changed.",
+  "pitfall": true}]
