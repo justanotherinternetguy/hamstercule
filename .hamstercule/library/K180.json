@@ -1,0 +1,30 @@
+{
+ "id": "K180",
+ "kind": "lesson",
+ "title": "A research answer is not accepted while the task's own compute job is still queued (interim answers drop the job): fail…",
+ "summary": "The check `tests` failed (exit None) on the change merged onto the integration branch.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T174.do"
+ ],
+ "by": "hub",
+ "owner": "hub",
+ "t": 1796336140,
+ "status": "open",
+ "chars": 133,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "hub",
+  "owner": "hub",
+  "hub": true,
+  "task": "T174.do",
+  "commit": "08481003ab10cff7a6f0f468f4b524480bcd7f8e"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

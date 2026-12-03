@@ -1,0 +1,12 @@
+{
+ "name": "tests",
+ "cmd": "python3 tests/run.py -j 16",
+ "commit": "95821402ab8c36123e2b79e7e5a56931ca33f9e7",
+ "ok": false,
+ "exit": null,
+ "job": "Jd787606859d4",
+ "executor": "pve1-gpu",
+ "log": "",
+ "tail": "\nit ran past its time",
+ "seconds": 1212.1
+}

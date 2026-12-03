@@ -3676,3 +3676,8 @@
 {"t": 1796336139, "event": "agent_measure", "task": "T174.do", "node": "claude-laptop-3dcff640", "v": 3, "run": "bb10cf80dba1", "seq": 6, "program": "claude", "elapsed_ms": 411915, "ended": true, "status": "success", "calls": 62, "child": 0, "failed": 1, "kinds": {"read": 19, "search": 17, "edit": 8, "run": 0, "other": 0, "unknown": 0, "mixed": 18}, "contains": {"read": 34, "search": 28, "edit": 18, "run": 4}, "first_edit_attempt_ms": 172265, "first_edit_ms": 172265, "before_edit": {"calls": 24, "read": 15, "search": 14, "run": 0}}
 {"t": 1796336140, "event": "submitted", "task": "T174.do", "node": "claude-laptop-3dcff640", "sha": "605e86bf1c347c3932fc99f12f82e31a942f2341"}
 {"t": 1796336140, "event": "compute_job", "job": "Jd787606859d4", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796337352, "event": "checked", "task": "T174", "name": "tests", "ok": false, "seconds": 1212.1}
+{"t": 1796337352, "event": "task_sent_back", "task": "T174", "why": ["the check `tests` failed on your change merged onto the integration branch (exit None): it ran past its time"]}
+{"t": 1796337352, "event": "lesson", "id": "K180", "what": "lesson", "title": "A research answer is not accepted while the task's own compute job is still queued (interim answers drop the job): fail…", "summary": "The check `tests` failed (exit None) on the change merged onto the integration branch.", "node": "hub"}
+{"t": 1796337352, "event": "task_open", "task": "T174.do", "cap": "build", "arms": {"seed": true, "map": true}}
+{"t": 1796337352, "event": "leased", "task": "T174.do", "node": "claude-laptop-3dcff640"}
