@@ -1242,8 +1242,9 @@ class Node:
 
         def work(t):
             try:
-                res, denied = {}, []
-                for attempt in (1, 2):
+                res, denied, attempt, waits = {}, [], 0, 0
+                while attempt < 2:
+                    attempt += 1
                     ran = (agent or self.headless)(t)
                     act = getattr(self, "activity", {}).get(t["id"])
                     measure = act.measure() if act is not None else {}
@@ -1321,6 +1322,19 @@ class Node:
                         return
                     denied = list(getattr(ran, "denied", None) or [])
                     res = self.submit(t["id"])      # a refusal's problems go to the end of the prompt file
+                    if not res.get("ok") and res.get("jobs") and waits < self.JOB_WAITS:
+                        ending = lambda: stop.is_set() or fatal.is_set() or getattr(self, "closing", False)  # noqa: E731
+                        if not self.wait_jobs(t["id"], [str(j) for j in res["jobs"]], out, ending):
+                            why = "this node is stopping" if ending() else \
+                                "its own compute job could not be followed: the hub was out of reach"
+                            out(f"{t['id']} not handed in: it waited for its own compute job, and "
+                                + (why if t["id"] in self.cfg["leases"] else "its lease ended"))
+                            if t["id"] in self.cfg["leases"]:
+                                self.release(t["id"], why=why)
+                            return
+                        waits += 1                  # its own job had not run: waited for, and the agent answers
+                        attempt -= 1                # from it, which is not a second try
+                        continue
                     if res.get("ok") or not res.get("problems") or attempt == 2 or denied or pause_empty:
                         break                       # (run again, it would be refused the same calls)
                 if res.get("ok"):
@@ -1655,6 +1669,51 @@ class Node:
         except OSError:
             return None
         return f"wrote that it could not run commands (\"{said}\")" if said else None
+
+    JOB_WAITS = 3                   # times in one task a node waits for the task's own jobs and runs its agent again
+    JOB_POLL = 30                   # seconds between looks at a job it waits for
+
+    def wait_jobs(self, tid, jids, out, done=lambda: False) -> bool:
+        """The hub refused a hand-in because jobs the task sent under its lease have not run yet (T174): handed in,
+        the lease would end and the jobs be canceled. Wait for them while the lease stands (the task's thread is
+        alive, so its beats go on, and the hub moves the lease's ceiling while its job waits), each job's output
+        in compute-out/<job>.log and its files in compute-out/<job>/. True: they ended, run the agent again to
+        answer from them. False: the lease ended, the node is stopping (`done()`), or the hub is out of reach."""
+        wt, lease = self.dir / "wt" / tid, (self.cfg["leases"].get(tid) or {}).get("lease")
+
+        def gone():
+            if done():
+                return True
+            with self.mu, self.locked():
+                self.load()
+            return (self.cfg["leases"].get(tid) or {}).get("lease") != lease
+
+        out(f"{tid} not handed in: its own job(s) {', '.join(jids)} have not run yet; waiting for them")
+        for jid in jids:
+            (wt / OUT).mkdir(parents=True, exist_ok=True)
+            for _ in range(20):         # a hub out of reach for a while: looked at again, not given up at once
+                try:
+                    with open(wt / OUT / f"{jid}.log", "w", encoding="utf-8") as f:
+                        rc = self.follow_job(jid, wt, {}, lambda line: (f.write(line + "\n"), f.flush()),
+                                             self.JOB_POLL, gone)
+                    break
+                except Unauthorized:
+                    raise
+                except Refused as e:    # the hub has no such job any more: nothing left to wait for, no retry
+                    out(f"{tid}: its job {jid} is not on the hub any more ({e})")
+                    rc = 1
+                    break
+                except HamError as e:
+                    out(f"{tid}: could not look at its job {jid} ({e}); trying again")
+                    if gone():
+                        return False
+                    time.sleep(self.RETRY)
+            else:
+                return False
+            if rc is None:
+                return False
+            out(f"{tid}: its job {jid} ended (exit {rc}); its agent runs again to answer from it")
+        return True
 
     def refused(self, t, denied, out) -> bool:
         """The agent ended without handing anything in, and its program reported calls it was refused for lack of
@@ -2048,6 +2107,12 @@ class Node:
                                         "ram_gb")
                    if opts.get(k) not in (None, False, [])}}
         jid = self.http("POST", "/v1/compute/jobs", body)["job"]
+        return self.follow_job(jid, wt, opts, out, poll)
+
+    def follow_job(self, jid, wt, opts, out=print, poll=2.0, until=None) -> int | None:
+        """Follow one job to its end: its output as it runs, then the files it named, into `opts["out"]` (default
+        compute-out/<job> in `wt`). Returns its exit code as compute_run does; None if `until()` said to stop first."""
+        from . import compute
         seen, state, ahead = 0, None, None
         while True:
             job = self.http("GET", f"/v1/compute/jobs/{jid}")
@@ -2071,6 +2136,8 @@ class Node:
                     out(data.decode(errors="replace").rstrip("\n"))
             if state not in compute.LIVE:
                 break
+            if until is not None and until():
+                return None
             time.sleep(poll)
         dest = Path(opts.get("out") or wt / OUT / jid)
         for rel, sha in (job.get("outputs") or {}).items():

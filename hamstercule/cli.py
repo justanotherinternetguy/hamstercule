@@ -143,6 +143,15 @@ def cmd_compute(args):
         print("canceled" if n.http("POST", f"/v1/compute/jobs/{args.words[0]}/cancel", {}).get("ok") else
               "not canceled: it had ended already")
         return 0
+    if args.action == "wait":         # a job sent earlier (its `ham compute run` ended first): followed again
+        if not args.words:
+            raise HamError("usage: ham compute wait JOB [--out DIR]")
+        jid, folder = args.words[0], Path(args.C or ".").resolve()
+        try:
+            wt = n.dir / "wt" / folder.relative_to((n.dir / "wt").resolve()).parts[0]
+        except (ValueError, IndexError):
+            wt = folder
+        return n.follow_job(jid, wt, {"out": args.out}, out=lambda line: print(line, flush=True), poll=5.0)
     if not args.words:
         raise HamError("usage: ham compute run [--gpu] [--vram N] [--heavy] [--host EXECUTOR|fastest] [--timeout S] "
                        "[--output PATH] [--out DIR] -- COMMAND ...")
@@ -575,10 +584,29 @@ def cmd_check(args):
     if t is None:
         print(f"{args.task} is not a current task here; nothing to check")
         return 1
-    errs = t.problems(ws, st)
+    errs = t.problems(ws, st) + _jobs_waiting(args)
     print("OK" if not errs else "NOT OK\n" + "\n".join(f"- {e}" for e in errs))
     _late_notes(args)
     return 1 if errs else 0
+
+
+def _jobs_waiting(args) -> list:
+    """The task's own compute jobs that are still queued or running: the hub refuses its hand-in until they end
+    (T174), so an agent that checks before it stops is told while it can still wait for them."""
+    from . import node as nodemod
+    try:
+        n = nodemod.Node(nodemod.find_node(args.C))
+        lease = (n.cfg["leases"].get(args.task) or {}).get("lease")
+        if not lease:
+            return []
+        st = n.http("GET", "/v1/compute/status", timeout=10)     # a slow hub costs the check seconds, not minutes
+        ids = dict.fromkeys([*st["queued"], *(j for e in st["executors"].values() for j in e["jobs"])])
+        jobs = [n.http("GET", f"/v1/compute/jobs/{j}", timeout=10) for j in ids]
+    except Exception:
+        return []
+    return [f"your compute job {j['id']} has not run yet ({j['state']}): the hub refuses the hand-in until it ends. "
+            f"`ham compute wait {j['id']}`, then answer from what it measured"
+            for j in jobs if j.get("task") == args.task and j.get("lease") == lease]
 
 
 def cmd_approach(args):
@@ -2524,9 +2552,9 @@ def main(argv=None) -> int:
     p.add_argument("--tracks", type=int, help="start: tracks per loop, for this run (default: [loop] tracks)")
     p.add_argument("--max-loops", type=int, help="start: loops at most, for this run (default: [loop] max_loops)")
     p = add("compute", cmd_compute, "the hub's compute cluster: run -- COMMAND (from any joined folder) | status | "
-                                    "cancel JOB")
-    p.add_argument("action", choices=("run", "status", "cancel"))
-    p.add_argument("words", nargs="*", help="run: the command, after --; cancel: the job")
+                                    "wait JOB | cancel JOB")
+    p.add_argument("action", choices=("run", "status", "wait", "cancel"))
+    p.add_argument("words", nargs="*", help="run: the command, after --; wait, cancel: the job")
     p.add_argument("--task", help="run: the task it is for (default: current task worktree, otherwise no task)")
     p.add_argument("--gpu", action="store_true", help="run: on a GPU")
     p.add_argument("--vram", type=float, help="run: GB of GPU memory it needs")
@@ -2539,7 +2567,7 @@ def main(argv=None) -> int:
     p.add_argument("--ram", type=float, help="run: GB of RAM it needs (default 4)")
     p.add_argument("--timeout", type=int, help="run: seconds before it is stopped (default 3600)")
     p.add_argument("--output", action="append", metavar="PATH", help="run: a file it writes, to bring back")
-    p.add_argument("--out", help="run: where the files it writes come back (default compute-out/<job> here)")
+    p.add_argument("--out", help="run, wait: where the files it writes come back (default compute-out/<job> here)")
     p.add_argument("--network", action="store_true", help="run: let it reach the network")
     p.add_argument("--include", action="append", metavar="PATH", help="run: a file to send though git ignores it")
     p = add("cluster", cmd_cluster, "on the hub machine: keys (a key for each executor of cluster.toml) | doctor")

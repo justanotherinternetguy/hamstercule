@@ -784,6 +784,14 @@ class Broker:
             self.save(st)
         return True
 
+    def pending(self, task, lease) -> list:
+        """The jobs sent under one task's lease that are still queued or running, oldest first."""
+        if not (task and lease):
+            return []
+        return sorted((j for j in self.load()["jobs"].values()
+                       if j["state"] in LIVE and j.get("task") == task and j.get("lease") == lease),
+                      key=lambda j: j["t"])
+
     def status(self) -> dict:
         st, inv, now = self.load(), inventory(self.ws), self.clock()
         return {"executors": {n: {**{k: e[k] for k in ("host", "cpus", "gpus", "hub", "slots", "min_free_gb",

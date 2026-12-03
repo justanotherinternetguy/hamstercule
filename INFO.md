@@ -1262,6 +1262,16 @@ From a task's worktree, an agent (or you) runs `ham compute run --gpu --vram 6 -
 train.py`: the worktree's files (tracked and untracked, not what git ignores) go up, the command says how many
 jobs are ahead of it while it waits, the output streams back, and `model.pt` comes back into `compute-out/<job>/`.
 `ham compute status` shows the cluster; agents with no clone have the MCP tools `compute_run` and `compute_job`.
+`ham compute wait JOB` follows a job sent earlier whose `ham compute run` ended first (its program's command
+timed out, say) and brings its output and files back the same way.
+
+A task is not handed in while a job sent under its lease is still queued or running: handed in, the lease would end
+and the job be canceled unrun (agents wrote "not measured yet, queued" answers that were accepted, and their jobs
+never ran). The hub refuses the hand-in, naming each job, and the lease stands; `ham check` says the same before
+the agent stops. The node then waits for the jobs (its beats keep the lease, whose ceiling moves while its job
+waits), puts each one's output in `compute-out/<job>.log` and its files in `compute-out/<job>/`, and runs the
+agent again to answer from them, up to 3 times in one task; that run is not counted as a retry. A job the answer
+does not need is canceled with `ham compute cancel JOB`, and the hand-in goes through.
 
 Timing and benchmarks need the same machine every time. `--heavy` alone only ranks the machines: when the fastest
 CPU is busy, a heavy job goes to the next free one. `ham compute run --heavy --host pve2-cpu -- ...` (any executor

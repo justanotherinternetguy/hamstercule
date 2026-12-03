@@ -1293,6 +1293,17 @@ class Hub:
         mine = (turn.team["members"].get(node) or {}).get("uuid")
         if said and mine and said.group(1) != mine:
             return {"ok": False, "error": f"the commit names agent {said.group(1)}, and this key is agent {mine}"}
+        waiting = self.compute.pending(tid, rec.get("lease"))
+        if waiting:     # handed in now, the lease would end and its job be canceled unrun (T174): the lease stands
+            names = ", ".join(f"{j['id']} ({j['state']})" for j in waiting)
+            self.ws.event("submit_waits", task=tid, node=node, jobs=[j["id"] for j in waiting])
+            return {"ok": False, "error": f"its own compute job has not run yet: {names}",
+                    "jobs": [j["id"] for j in waiting], "problems": [
+                        f"your compute job {j['id']} has not run yet ({j['state']}): an answer handed in now would "
+                        "end the lease and cancel it unrun. Wait for it (`ham compute wait " + j["id"] + "` brings "
+                        f"its output and files back into compute-out/{j['id']}/), then answer from what it measured; "
+                        f"cancel it (`ham compute cancel {j['id']}`) only if the answer does not need it"
+                        for j in waiting]}
         with self._pre_guard:           # inspected before the lock, if nothing it depends on has moved since
             pre = self.prechecked.pop(self.inspection_key(task, rec, sha), None)
         errors = self.ingest(task, rec, sha, pre)
