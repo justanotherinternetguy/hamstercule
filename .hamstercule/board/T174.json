@@ -1,0 +1,10 @@
+{
+ "id": "T174",
+ "title": "A research answer is not accepted while the task's own compute job is still queued (interim answers drop the job)",
+ "body": "**Research tasks that say \"numbers required\" are accepted as completed with an interim answer while their own compute job is still queued; the job is then dropped and never runs.**\n\nEvidence (run xmas-dav2d, 2026-12-03, `.hamstercule/events.jsonl`):\n- T470: job Jf8f30aef5863 (heavy) submitted t=1796314470; answer K395 \"INTERIM - no measured numbers yet ... queued\" at t=1796316007; task completed; no compute_done for the job ever.\n- T468: job Ja5af6020f14d (host pve1-cpu) at t=1796314865; answer K392 \"not measured yet ... queued\" at t=1796315309; completed; no compute_done.\n- T494: job J1802cd6da5b4 at t=1796320030; answer K407 \"counters NOT yet measured (compute queue)\" at t=1796320703; completed; no compute_done.\nAll three titles end in \"(numbers required)\" and their bodies say an answer without numbers will be refused. The cluster queue held 8-9 jobs at the time (one physical host).\n\nExpected: while a task's own compute job is queued or running, the node does not hand the answer in (it keeps waiting, as T155 lets the lease live), or the hub sends it back with \"your job JXXXX has not run yet\". Suspect: the node's hand-in path and the research-answer acceptance in board.py do not look at the task's pending compute jobs (compare how T163 rejects blocked agy answers).\n\nTest: a research task submits a job that stays queued; the agent writes report.md and ends. The hand-in is refused (or deferred) with a reason naming the job; after the job finishes, the hand-in succeeds. The job is not canceled by the refused hand-in.\n",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "human",
+ "posted": 1796322939
+}

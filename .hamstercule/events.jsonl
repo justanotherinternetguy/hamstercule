@@ -3658,3 +3658,5 @@
 {"t": 1796302210, "event": "seed_scored", "task": "T172", "files": ["hamstercule/hub.py", "hamstercule/node.py", "hamstercule/board.py", "tests/run.py", "hamstercule/cli.py"], "changed": ["hamstercule/board.py", "hamstercule/hub.py", "hamstercule/node.py", "tests/test_progress.py"], "recall5": 0.75, "hit": true, "off": false}
 {"t": 1796302255, "event": "node_stale", "node": "codex-laptop-7104f128", "commit": "b65573bfc6b92b32550944b2100368befff315eb", "offer": "08481003ab10cff7a6f0f468f4b524480bcd7f8e", "why": "running b65573bfc6, hub runs 08481003ab"}
 {"t": 1796302255, "event": "node_stale", "node": "claude-laptop-3dcff640", "commit": "b65573bfc6b92b32550944b2100368befff315eb", "offer": "08481003ab10cff7a6f0f468f4b524480bcd7f8e", "why": "running b65573bfc6, hub runs 08481003ab"}
+{"t": 1796322939, "event": "task_posted", "task": "T174", "by": "human", "approved": true}
+{"t": 1796322940, "event": "task_open", "task": "T174.do", "cap": "build", "arms": {"seed": true, "map": true}}

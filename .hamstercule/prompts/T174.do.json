@@ -1,0 +1,14 @@
+{
+ "id": "T174.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T174/report.md"
+ },
+ "ctx": {
+  "item": "T174",
+  "part": "do",
+  "kind": "do",
+  "title": "A research answer is not accepted while the task's own compute job is still queued (interim answers drop the job)"
+ }
+}
