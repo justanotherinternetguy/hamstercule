@@ -3468,3 +3468,7 @@
 {"t": 1796264246, "event": "submitted", "task": "T162.do", "node": "claude-laptop-3dcff640", "sha": "1ab23f8be5a61934a9d65addc0d75abff9161f3f"}
 {"t": 1796264246, "event": "compute_job", "job": "Jf15af1c8b02c", "by": "hub", "gpu": false, "heavy": true, "task": null}
 {"t": 1796264250, "event": "leased", "task": "T163.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796264732, "event": "compute_done", "job": "Jf15af1c8b02c", "executor": "pve2-cpu", "exit": 0}
+{"t": 1796264733, "event": "checked", "task": "T162", "name": "tests", "ok": true, "seconds": 487.0}
+{"t": 1796264733, "event": "task_completed", "task": "T162", "by": "claude-laptop-3dcff640", "commit": "a05080ec3914960ebc70430aa828e33f6d44666f"}
+{"t": 1796264733, "event": "seed_scored", "task": "T162", "files": ["hamstercule/board.py", "hamstercule/seed.py", "hamstercule/node.py", "hamstercule/hub.py", "tests/test_board.py"], "changed": ["INFO.md", "hamstercule/board.py", "hamstercule/templates/config.toml", "hamstercule/ws.py", "tests/test_meet.py"], "recall5": 0.2, "hit": true, "off": false}
