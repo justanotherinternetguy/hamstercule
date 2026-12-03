@@ -1,0 +1,14 @@
+{
+ "id": "T170.do",
+ "role": "orchestrator",
+ "attempt": 1,
+ "outputs": {
+  "decision": ".hamstercule/board/T170/decision.json"
+ },
+ "ctx": {
+  "item": "T170",
+  "part": "do",
+  "kind": "steer",
+  "title": "Decide for T164: A node whose agent quits at once on every task is paused as a node; its give-backs stop failing tasks (dav2d: 22 tasks failed in 30 min)"
+ }
+}
