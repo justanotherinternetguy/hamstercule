@@ -1,0 +1,14 @@
+{
+ "id": "T161.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T161/report.md"
+ },
+ "ctx": {
+  "item": "T161",
+  "part": "do",
+  "kind": "do",
+  "title": "A do task can be finished as 'no change' with a report, not looped through send-backs (board.py merge 'changes nothing')"
+ }
+}

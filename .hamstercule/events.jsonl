@@ -3397,3 +3397,6 @@
 {"t": 1796259690, "event": "lesson", "id": "K174", "what": "lesson", "title": "A one-shot stop flag on the hub loses kills when the executor's beat reply is lost", "summary": "Have the hub decide stops from what the executor says it runs (`own`) at every beat, not from a flag set when the reply is built.", "node": "claude-laptop-3dcff640"}
 {"t": 1796259740, "event": "node_stale", "node": "claude-laptop-3dcff640", "commit": "26c246fb5465240d46a0d84c23bd805ac42a3107", "offer": "9f9b2a3967996877d83aa60c26b9f17d576d7b44", "why": "running 26c246fb54, hub runs 9f9b2a3967"}
 {"t": 1796259773, "event": "node_stale", "node": "codex-laptop-7104f128", "commit": "26c246fb5465240d46a0d84c23bd805ac42a3107", "offer": "9f9b2a3967996877d83aa60c26b9f17d576d7b44", "why": "running 26c246fb54, hub runs 9f9b2a3967"}
+{"t": 1796262377, "event": "task_posted", "task": "T161", "by": "human", "approved": true}
+{"t": 1796262378, "event": "task_open", "task": "T161.do", "cap": "build", "arms": {"seed": true, "map": true}}
+{"t": 1796262378, "event": "leased", "task": "T161.do", "node": "claude-laptop-3dcff640"}
