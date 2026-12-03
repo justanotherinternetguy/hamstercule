@@ -1,0 +1,30 @@
+{
+ "id": "K178",
+ "kind": "lesson",
+ "title": "A code move does not idle a node's free slots for hours behind one long task (drain bounded; claude node idle 02:01-03:…",
+ "summary": "The check `tests` failed (exit 1) on the change merged onto the integration branch.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T165.do"
+ ],
+ "by": "hub",
+ "owner": "hub",
+ "t": 1796301273,
+ "status": "open",
+ "chars": 130,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "hub",
+  "owner": "hub",
+  "hub": true,
+  "task": "T165.do",
+  "commit": "aad105405b1ff211f480096531f6dd68877217f9"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}
