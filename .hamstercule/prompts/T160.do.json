@@ -1,0 +1,14 @@
+{
+ "id": "T160.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T160/report.md"
+ },
+ "ctx": {
+  "item": "T160",
+  "part": "do",
+  "kind": "do",
+  "title": "Executors kill jobs the hub has canceled or forgotten (orphaned swc job thrashed pve1-gpu for 33 min)"
+ }
+}

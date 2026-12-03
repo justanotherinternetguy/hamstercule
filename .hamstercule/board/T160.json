@@ -1,0 +1,10 @@
+{
+ "id": "T160",
+ "title": "Executors kill jobs the hub has canceled or forgotten (orphaned swc job thrashed pve1-gpu for 33 min)",
+ "body": "**A compute job the hub no longer tracks keeps running on its executor.** Seen 2026-12-03 00:50 UTC on the xMas cluster: swc-next job `Jda1b826c3274` (task T060/T069 `ab.sh`, a `cargo bench --no-run` build with 5 parallel rustc) ran 33 minutes on pve1-gpu after the xmas-swc-next hub stopped listing it (`ham compute status` there: \"queued: none\", no running job). The task's agent had been stopped by a `systemctl restart` of its node at 00:34. The build used the guest's 10 GB RAM and 2 GB swap, the guest thrashed (load 13), and its executor stopped reporting (\"not heard from\"), so no run could place jobs there. It was found and killed by hand (process group of the `tsp` job).\n\nWanted:\n- When the hub cancels a job, or the lease or task it belongs to ends (node stopped, task handed back, lease expired), the executor running it is told and kills the job's whole process group (the `tsp` job and every child), within a minute or so.\n- An executor also kills a running job the hub no longer knows about when it next reports (it reports its running job ids; the hub answers which ones are dead).\n- A test for each: a job whose lease ends is killed on the executor; an unknown running job is killed at the next report.\n\nAlso worth checking in the same change: a job on a guest with little RAM should not start more parallel compile processes than the RAM fits (e.g. set `CARGO_BUILD_JOBS` from the executor's free RAM, about 2 GB per rustc), so one build cannot push the guest into swap.\n",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "human",
+ "posted": 1796259225
+}

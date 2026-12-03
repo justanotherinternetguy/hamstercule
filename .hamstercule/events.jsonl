@@ -3372,3 +3372,6 @@
 {"t": 1796254940, "event": "lesson", "id": "K173", "what": "lesson", "title": "A full blob quota blocks every ham compute run for that member's agents", "summary": "When ham compute run says attachments would exceed team.blob_quota_mb, report the run as undone with the exact command; do not run it locally.", "node": "claude-laptop-3dcff640"}
 {"t": 1796254972, "event": "node_stale", "node": "claude-laptop-3dcff640", "commit": "1356c1012d192adcfa5d537851e01c8fa5fd1536", "offer": "26c246fb5465240d46a0d84c23bd805ac42a3107", "why": "running 1356c1012d, hub runs 26c246fb54"}
 {"t": 1796255004, "event": "node_stale", "node": "codex-laptop-7104f128", "commit": "1356c1012d192adcfa5d537851e01c8fa5fd1536", "offer": "26c246fb5465240d46a0d84c23bd805ac42a3107", "why": "running 1356c1012d, hub runs 26c246fb54"}
+{"t": 1796259225, "event": "task_posted", "task": "T160", "by": "human", "approved": true}
+{"t": 1796259226, "event": "task_open", "task": "T160.do", "cap": "build", "arms": {"seed": true, "map": true}}
+{"t": 1796259226, "event": "leased", "task": "T160.do", "node": "codex-laptop-7104f128"}
