@@ -1,0 +1,11 @@
+{
+ "id": "T169",
+ "title": "Decide for T164: A node whose agent quits at once on every task is paused as a node; its give-backs stop failing tasks (dav2d: 22 tasks failed in 30 min)",
+ "body": "",
+ "kind": "steer",
+ "check": null,
+ "deps": [],
+ "posted_by": "hub",
+ "posted": 1796300892,
+ "target": "T164"
+}
