@@ -177,9 +177,11 @@ class SandboxedAgents(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             n = _bare_node(root)
-            with unittest.mock.patch.object(drive, "probe_sandbox", return_value=drive.Probe("full")):
+            with unittest.mock.patch.object(drive, "probe_sandbox", return_value=drive.Probe("full")), \
+                    unittest.mock.patch.object(drive, "probe_commands", return_value=(True, "")) as asked:
                 box = n.ready()
             self.assertIsNotNone(box)
+            self.assertIs(asked.call_args.args[3], box)         # its program was asked to run a command in it
             self.assertEqual(box["write"], [n.var])
             self.assertIn(root, box["read"])
             seen, made = self.launch(root, box)
@@ -222,6 +224,64 @@ class SandboxedAgents(unittest.TestCase):
                     _bare_node(root).ready()
             with self.assertRaisesRegex(HamError, "--no-sandbox"):
                 self.launch(root, {"read": [], "write": [], "host": root / "host"}, missing)
+
+    def test_a_node_whose_program_cannot_run_a_command_in_the_sandbox_takes_no_task(self):
+        # T163: Antigravity could not write its helper under ~/.gemini in the sandbox and ran no command at all.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fake = root / "agent.py"
+            fake.write_text(
+                "import subprocess, sys\n"
+                "prompt = sys.argv[sys.argv.index('-p') + 1]\n"
+                "if 'broken' in sys.argv[0]:\n"
+                "    print('Command failed to run: failed to build host shell injection: failed to write agentapi "
+                "script: open /home/u/.gemini/antigravity-cli/bin/agentapi: read-only file system')\n"
+                "    sys.exit(0)\n"
+                "subprocess.run(prompt.split('\\n\\n')[1].strip(), shell=True, check=True)\n")
+            broken = root / "broken.py"
+            broken.write_text(fake.read_text())
+            h = drive.harness("agy")
+            args = drive.trusted([], h)
+            self.assertEqual(drive.probe_commands(h, [sys.executable, str(fake)], args, where=root), (True, ""))
+            ok, why = drive.probe_commands(h, [sys.executable, str(broken)], args, where=root)
+            self.assertFalse(ok)
+            self.assertIn("it ran no command", why)
+            self.assertIn("agentapi: read-only file system", why)
+            self.assertEqual([p.name for p in root.iterdir() if p.name.startswith("ham-probe-")], [])
+            # `ham agent` (Node.ready) refuses at start, saying why; a passed check is not asked again.
+            with unittest.mock.patch.object(drive, "probe_sandbox", return_value=drive.Probe("full")):
+                n = _bare_node(root)
+                with unittest.mock.patch.object(drive, "probe_commands", return_value=(False, why)):
+                    with self.assertRaisesRegex(HamError, "codex cannot run a shell command in this node's sandbox"
+                                                          ".*read-only file system.*--no-sandbox"):
+                        n.ready()
+                with unittest.mock.patch.object(drive, "probe_commands", return_value=(True, "")) as asked:
+                    n.ready()
+                    n.ready()
+                self.assertEqual(asked.call_count, 1)
+                with unittest.mock.patch.object(drive, "probe_commands", side_effect=AssertionError("asked")):
+                    self.assertIsNone(_bare_node(root).ready(False))       # no sandbox: nothing to check
+
+    def test_antigravity_writes_its_command_helper_in_a_private_copy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home, keep, wt = Path(tmp) / "home", Path(tmp) / "keep", Path(tmp) / "wt"
+            helper = home / ".gemini" / "antigravity-cli" / "bin" / "agentapi"
+            helper.parent.mkdir(parents=True)
+            helper.write_text("#!/bin/sh\n")
+            helper.chmod(0o755)
+            other = home / ".gemini" / "hook.sh"
+            other.write_text("#!/bin/sh\n")
+            for d in (keep, wt):
+                d.mkdir()
+            with unittest.mock.patch.dict(os.environ, {"HOME": str(home)}), \
+                    unittest.mock.patch.object(drive, "probe_sandbox", return_value=drive.Probe("full")):
+                cmd = drive.sandbox(wt, h=drive.harness("agy"), scratch=keep / "s")
+            mine = keep / "s" / "0.bin"
+            i = cmd.index(str(helper.parent))
+            self.assertEqual(cmd[i - 2:i], ["--bind", str(mine)])
+            self.assertEqual((mine / "agentapi").read_text(), "#!/bin/sh\n")     # a copy, writable
+            self.assertNotIn(str(helper), cmd)
+            self.assertIn(str(other), cmd)                      # its other scripts stay read-only
 
     def test_worker_copies_run_in_the_workers_sandbox(self):
         from types import SimpleNamespace

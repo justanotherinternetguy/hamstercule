@@ -1001,6 +1001,64 @@ class Team(unittest.TestCase):
         self.assertTrue(any("handed back: its agent was stopped" in x for x in lines), lines)
 
 
+    def test_a_run_whose_every_call_failed_is_handed_back_to_another_node_not_handed_in(self):
+        # T163: Antigravity in the sandbox failed every command before running it, and its work was taken as done.
+        from hamstercule import hub as hubmod
+        t, alice, tid = self.t, self.alice, self.tid
+        act = alice.activity[tid] = stream.Activity(Path(self.task["worktree"]))
+        for n in range(3):
+            act.started(f"run_command: pytest {n}")
+            act.finished(False)
+        lines = []
+        alice.serve(parallel=1, agent=lambda task: drive.Done(f"{tid} ok"), out=lines.append, idle=0)
+        self.assertEqual([e for e in t.events("submitted") if e["task"] == tid], [])
+        gone = t.events("lease_released")[-1]
+        self.assertEqual((gone["task"], gone.get("blocked")), (tid, True))
+        self.assertIn("all 3 of its tool calls failed", gone["why"])
+        self.assertTrue(any("handed back: its agent could not run anything" in x for x in lines), lines)
+        rec = t.board()["tasks"][tid]
+        self.assertEqual(rec["state"], "open")
+        self.assertGreaterEqual(rec["node_not_before"]["alice"], rec["opened"] + hubmod.BLOCKED_WAIT)
+        self.assertEqual(alice.next(1)["tasks"], [])                # not straight back to the node that ran nothing
+        self.assertEqual(t.nodes["bob"].next(1)["tasks"][0]["id"], tid)     # another node takes it at once
+
+    def test_a_research_answer_that_says_no_command_could_run_is_handed_back_not_completed(self):
+        import fake_agent
+        from hamstercule import board
+        t = self.t
+        q = t.post("how big is calc.py?", kind="research")
+        t.hub.cycle(now=t.clock)
+        bob = t.nodes["bob"]
+        task = bob.next(1)["tasks"][0]
+        fake_agent.act(task["prompt_file"][:-3] + ".json")
+        report = Path(board.find(nodemod.Workspace(task["worktree"]), task["id"])[0].outputs["report"])
+        report.write_text(f"# {task['id']}\n\nBlocked: no command could run (every run_command failed with "
+                          f"`read-only file system`).\n\n{fake_agent.FILLER}\n")
+        res = bob.submit(task["id"])                    # what the hub checks too: not an answer
+        self.assertFalse(res.get("ok"))
+        self.assertIn("says its agent could not run commands", " ".join(res["problems"]))
+        lines = []
+        bob.serve(parallel=1, agent=lambda x: drive.Done(f"{x['id']} ok"), out=lines.append, idle=0)
+        gone = [e for e in t.events("lease_released") if e["task"] == task["id"]][-1]
+        self.assertTrue(gone.get("blocked"))
+        self.assertIn("wrote that it could not run commands (\"Blocked:\")", gone["why"])
+        t.hub.cycle(now=t.clock)
+        self.assertNotEqual(t.board()["items"][q]["state"], "completed")
+        self.assertEqual(t.board()["tasks"][task["id"]]["state"], "open")
+        self.assertEqual(bob.next(1)["tasks"], [])          # not straight back to the node that ran nothing
+        offered = [x["id"] for x in t.nodes["alice"].next(2)["tasks"]]      # alice still holds setUp's task
+        self.assertEqual(sorted(offered), sorted([self.tid, task["id"]]))
+        # What counts as saying so: the answer's agent, not an answer about agents that cannot run commands.
+        for text, said in [("# T1\n\n## Short answer\n\n**Blocked:** the sandbox is read-only", "Blocked:"),
+                           ("# T1\n\nShort.\n\nI could not run any shell command here, so this is from reading.",
+                            "I could not run any shell command"),
+                           ("# T1\n\nThe agy harness cannot run commands in the sandbox: no command could run "
+                            "there", "no command could run"),
+                           ("# T1\n\nThe agy harness cannot run commands in the sandbox, because it writes its "
+                            "helper under ~/.gemini.\n\n- Blocked tasks are handed back.\n" + "x " * 500
+                            + "\nno command could run", None)]:
+            self.assertEqual(board.cannot_run(text), said, text)
+
     def test_the_final_measure_of_a_run_reaches_the_hub_before_the_work_is_handed_in(self):
         import fake_agent
         t, alice, tid = self.t, self.alice, self.tid

@@ -229,6 +229,7 @@ def folded(name) -> str:
     Windows trailing dots and spaces. `.GIT`, `.git.` and `.Hamstercule` are then `.git` and the workspace."""
     return IGNORED.sub("", name).lower().rstrip(". ")
 LOGIN_TRIES, LOGIN_WINDOW = 20, 600     # wrong logins one caller may make in ten minutes
+BLOCKED_WAIT = 1800                     # seconds a node whose agent could run no command waits to take that task again
 GIVE_BACKS = 3                          # unexplained give-backs of a task in a row by one node: then each counts
 CODE_SHA = re.compile(r"[0-9a-f]{40}")      # a node's reported commit (`code.commit` on register/want/beat/ping)
 CODE_FLUSH = 60                         # seconds: local/node_code.json is rewritten for a record's time no oftener
@@ -1203,7 +1204,9 @@ class Hub:
         or it failed on the node. A node that does that `GIVE_BACKS` times in a row with one task is in a loop
         (take it, start an agent that quits at once, give it back, take it again): from then on each such give-back
         counts as a stalled lease too, but the wait holds back only that node. Other nodes may take the task at
-        once. A node that is stopping or out of usage says so, and is not counted."""
+        once. A node that is stopping or out of usage says so, and is not counted. One whose agent could run no
+        command (`blocked`) counts too, and that node waits BLOCKED_WAIT before it may take the task again: it goes
+        to another node, never back to a written answer that nothing was checked against."""
         tid = body.get("task")
         rec = turn.tasks.get(tid)
         if not (rec and rec["state"] == "leased" and rec["node"] == node and rec["lease"] == body.get("lease")):
@@ -1212,33 +1215,34 @@ class Hub:
         rec.update(state="open", last_node=node, node=None, opened=now, lease=None)
         beat = self.unbeat(tid, lease)
         why = " ".join(str(body.get("why") or "").split())[:400]
-        stuck, refused = body.get("stuck") is True, body.get("refused") is True
+        stuck, refused, blocked = body.get("stuck") is True, body.get("refused") is True, body.get("blocked") is True
         bare = 0
-        if not why and not stuck and not refused:
+        if not why and not stuck and not refused and not blocked:
             given = rec.setdefault("given_back", {})
             bare = given[node] = given.get(node, 0) + 1
         looping = bare >= GIVE_BACKS
-        if stuck or refused or looping:
+        if stuck or refused or looping or blocked:
             row = rec.get("expired_in_a_row", 0) + 1
             until = now + min(10 * 2 ** (row - 1), 300)
             rec.update(expiries=rec.get("expiries", 0) + 1, expired_in_a_row=row,
-                       not_before=until, not_before_node=node if looping else None)
-            if looping:
-                rec.setdefault("node_not_before", {})[node] = until
+                       not_before=until, not_before_node=node if looping or blocked else None)
+            if looping or blocked:          # other nodes may take it at once; a blocked node's agent, not soon
+                rec.setdefault("node_not_before", {})[node] = max(until, now + BLOCKED_WAIT) if blocked else until
         self.ws.event("lease_released", task=tid, node=node, **({"why": why} if why else {}),
                       **({"stuck": True} if stuck else {}), **({"refused": True} if refused else {}),
-                      **({"given_back": bare} if looping else {}))
+                      **({"blocked": True} if blocked else {}), **({"given_back": bare} if looping else {}))
         if stuck:                           # the next holder starts where this one went round in circles
             self.takeover(turn, tid, rec, beat, now, f"its agent was stopped for repeating itself: {why}")
         elif why and "item" in rec:
             messages.append(self.ws, rec["item"], node, "released", why, now)
-        if (stuck or refused or looping) and rec["expiries"] > self.cfg("max_expiries"):
+        if (stuck or refused or looping or blocked) and rec["expiries"] > self.cfg("max_expiries"):
             rec["state"] = "failed"         # as `expire` does: the board's step marks the item
             if "item" not in rec:
                 turn.rounds["failed"].append(tid)
             self.ws.event("task_failed", task=tid, problems=[
                 "its agents were stopped as stuck too many times" if stuck else
                 "its agents were refused calls they needed too many times" if refused else
+                "its agents could run no command too many times" if blocked else
                 "its agents gave it back without handing anything in too many times"])
         return {"ok": True}
 

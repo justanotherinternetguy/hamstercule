@@ -992,14 +992,15 @@ class Node:
             text = read_plain(path) if lease and (self.localized(task.id) or {}).get("lease") == lease else None
             write_plain(path, retried(text, errors) if text is not None else self.prompt(ws, st, task, rec, errors))
 
-    def release(self, tid, why=None, stuck=False, refused=False):
+    def release(self, tid, why=None, stuck=False, refused=False, blocked=False):
         """Hand a task back. `why` goes on the event log and the task's thread; `stuck` says its agent was stopped
-        for repeating itself, `refused` that its agent was refused calls it needed: the hub counts either as it
-        counts a stalled lease."""
+        for repeating itself, `refused` that its agent was refused calls it needed, `blocked` that it could run no
+        command: the hub counts each as it counts a stalled lease, and a blocked one goes to another node."""
         lease = self.cfg["leases"].get(tid)
         if lease:
             self.send("release", {"task": tid, "lease": lease["lease"], **({"why": why} if why else {}),
-                                  **({"stuck": True} if stuck else {}), **({"refused": True} if refused else {})})
+                                  **({"stuck": True} if stuck else {}), **({"refused": True} if refused else {}),
+                                  **({"blocked": True} if blocked else {})})
         self.drop(tid)
 
     def drop(self, tid, why=None):
@@ -1107,6 +1108,12 @@ class Node:
                         stop.set()
                         self.release(t["id"],
                                      why=f"this node is stopping: {self.harness.name} is not logged in ({login})")
+                        return
+                    blocked = self.blocked(t)
+                    if blocked:         # nothing it wrote was checked, and run again here it would be the same
+                        out(f"{t['id']} handed back: its agent {blocked}")
+                        self.release(t["id"], why=f"its agent ({self.harness.name}) {blocked}; it goes to "
+                                                  "another node", blocked=True)
                         return
                     denied = list(getattr(ran, "denied", None) or [])
                     res = self.submit(t["id"])      # a refusal's problems go to the end of the prompt file
@@ -1365,6 +1372,28 @@ class Node:
         for th in list(getattr(self, "working", {}).values()):
             th.join(timeout=max(0.1, deadline - time.time()))
 
+    BLOCKED_CALLS = 3       # failed calls, and none that worked, before a run counts as one that could run nothing
+
+    def blocked(self, t) -> str | None:
+        """Why the agent that just ended could not do its task, when it could run nothing: every one of its calls
+        failed (at least BLOCKED_CALLS, as its program's stream said them: `activity`), or its written answer says
+        it could not run commands (board.cannot_run). None otherwise."""
+        act = getattr(self, "activity", {}).get(t["id"])
+        if act is not None and act.total >= self.BLOCKED_CALLS and act.failed_total >= act.total:
+            return f"could not run anything: all {act.total} of its tool calls failed"
+        wt = Path(t.get("worktree") or self.dir / "wt" / t["id"])
+        try:
+            task, _, _ = board.find(Workspace(wt), t["id"])
+        except (HamError, OSError, ValueError, KeyError):
+            return None
+        if task is None or (task.ctx or {}).get("kind") != "research" or "report" not in task.outputs:
+            return None
+        try:
+            said = board.cannot_run(Path(task.outputs["report"]).read_text(errors="replace"))
+        except OSError:
+            return None
+        return f"wrote that it could not run commands (\"{said}\")" if said else None
+
     def refused(self, t, denied, out) -> bool:
         """The agent ended without handing anything in, and its program reported calls it was refused for lack of
         permission. Run again here, the task would hit the same wall, so a board task's worker asks on its thread
@@ -1497,7 +1526,52 @@ class Node:
                     if (self.proj / x).is_symlink() and (self.proj / x).exists()]
             read = [Path(os.path.expanduser(str(r))).resolve() for r in read or ()]
             self.box = {"read": [self.proj, HERE, *read, *data], "write": [self.var], "host": self.host}
+            self.check_commands()
         return self.box
+
+    PROBE_DAYS = 1      # a passed check holds this long, for one program and one sandbox's code (self-updates restart)
+
+    def check_commands(self):
+        """Refuse to take tasks, now, when this node's agent program cannot run a shell command in its sandbox
+        (drive.probe_commands): every task it took would end with nothing checked, and a written answer that says
+        so. A passed check is kept in host/ for PROBE_DAYS, for the same program and the same sandbox code, so that
+        a restart onto new code does not ask the program again. A command of the member's own is not asked (what it
+        makes of a prompt is its own), nor is any program with HAM_PROBE=0."""
+        h = self.harness
+        if h.custom or os.environ.get("HAM_PROBE", "").strip().lower() in ("0", "false", "no", "off"):
+            return
+        base, args = drive.flags(Workspace(self.dir / "state"), h)
+        args = drive.trusted(args, h)
+        exe = shutil.which(base[0]) or base[0]
+
+        def made(path):                     # which file it is: a new install, or new sandbox code, asks again
+            with contextlib.suppress(OSError):
+                st = os.stat(path)
+                return [st.st_mtime, st.st_size]
+        key = hashlib.sha256(json.dumps([h.name, os.path.realpath(exe), made(exe), base, args,
+                                         made(drive.__file__)]).encode()).hexdigest()[:20]
+        path = self.host / "probe.json"
+        try:
+            kept = json.loads(read_plain(path) or "{}")
+        except ValueError:
+            kept = {}
+        kept = kept if isinstance(kept, dict) else {}
+        now = time.time()
+        if isinstance(kept.get(key), (int, float)) and now - kept[key] < self.PROBE_DAYS * 86400:
+            return
+        print(f"checking that {h.name} can run a shell command in this node's sandbox (one short prompt)", flush=True)
+        ok, why = drive.probe_commands(h, base, args, self.box, self.host)
+        if ok is None:
+            print(f"could not check that {h.name} runs commands in the sandbox: {why}; going on", flush=True)
+            return
+        if not ok:
+            raise HamError(f"{h.name} cannot run a shell command in this node's sandbox, so its agents could do no "
+                           f"task here: asked to run one, {why}. This node takes no tasks until it can. Make the "
+                           f"directories {h.name} writes in writable to it (see `Harness.state` and `scratch` in "
+                           "hamstercule/drive.py), or run its agents with no sandbox on purpose (`--no-sandbox`)")
+        kept = {k: v for k, v in kept.items() if isinstance(v, (int, float)) and now - v < self.PROBE_DAYS * 86400}
+        with contextlib.suppress(OSError):
+            write_plain(path, json.dumps({**kept, key: now}))
 
     def progress(self, tid, text, milestone=False) -> dict:
         """Tell the team where a task stands: the hub records it and posts it to the run's Discord channel."""

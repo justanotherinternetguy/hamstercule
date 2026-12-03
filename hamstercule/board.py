@@ -1304,6 +1304,33 @@ def apply_scout(ws, st, item_id, item, rec, t, now):
     ws.event("scouted", task=item_id, node=rec["node"], made=made)
 
 
+# An agent that could run no command at all (its program's shell broken in the sandbox, as Antigravity's was in
+# T163) answers anyway, and says so: "Blocked: no command could run". Its answer was never checked against
+# anything, so it is not one. Said in the answer's opening, or by the agent of itself anywhere: an answer that is
+# about such a failure (a program that "cannot run commands") is not caught by that alone.
+BLOCKED_FIRST = re.compile(r"^[\s>*_-]*(status:\s*)?[*_]*blocked[*_]*\s*[:.\u2014-]", re.I)
+BLOCKED_OPENING = re.compile(
+    r"\bno (shell |terminal )?commands? (could|would|can|did) (be )?(run|execute)|"
+    r"\bfailed to build host shell injection", re.I)
+BLOCKED_ANYWHERE = re.compile(
+    r"\bI (could not|couldn't|cannot|can't|can not|was unable to|am unable to|was not able to|am not able to) "
+    r"(run|execute) (any|a single|even one|even a single|one) (shell |terminal |sandbox )?(commands?|tool calls?)\b",
+    re.I)
+
+
+def cannot_run(text) -> str | None:
+    """What a written answer says that shows its agent could not run commands, or None: its first line after the
+    title opening with "Blocked:", a command that could not run in its first 800 characters, or the agent saying it
+    of itself anywhere."""
+    lines = str(text or "").strip().splitlines()
+    while lines and (not lines[0].strip() or lines[0].lstrip().startswith("#")):
+        lines.pop(0)                    # the title, and any heading before the first words
+    body = "\n".join(lines)
+    m = BLOCKED_FIRST.search(lines[0] if lines else "") or BLOCKED_OPENING.search(body[:800]) \
+        or BLOCKED_ANYWHERE.search(body)
+    return " ".join(m.group(0).split()).strip(" >*_-")[:80] if m else None
+
+
 def check_report(ws, st, t) -> list:
     path = t.outputs["report"]
     try:
@@ -1312,6 +1339,11 @@ def check_report(ws, st, t) -> list:
         return [f"missing file: {ws.rel(path)}"]
     need = 200 if t.ctx["kind"] == "research" else 80
     errs = [] if len(text) >= need else [f"{ws.rel(path)} is too short to be useful ({len(text)} characters)"]
+    said = cannot_run(text) if t.ctx["kind"] == "research" else None
+    if said:
+        errs.append(f"{ws.rel(path)} says its agent could not run commands (\"{said}\"): an answer nothing was "
+                    "checked against is not one. Run what the answer needs; if no command can run here, hand the "
+                    "task back (`ham work release`) so that a node whose agent can run them takes it")
     if t.ctx["kind"] == "do":
         errs += sections(path, REPORT_SECTIONS)
     elif t.ctx.get("loop", {}).get("stage") == "research":

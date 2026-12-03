@@ -64,6 +64,10 @@ class Harness:
     # session there loads): read-only but for the folder of the one it runs in, whose memory stays read-only.
     projects: str = ""
     copies: tuple = ()
+    # Directories under the home directory where it writes a helper program of its own and then runs it, before every
+    # command (Antigravity's ~/.gemini/antigravity-cli/bin/agentapi): in the sandbox each agent has a private copy,
+    # writable, so its commands run, and nothing an agent leaves there reaches a session outside the sandbox.
+    scratch: tuple = ()
     passes: tuple = ()              # host variables it needs inside the sandbox besides the shared ones (ENV_*)
     # Streaming (`[drive] stream`): `stream` names the format of the JSON lines it writes as it works (see
     # stream.py), `streamed` is its command line for that when `run` is not it already, and `resume` the one that
@@ -123,6 +127,9 @@ HARNESSES = {h.name: h for h in (
                      "antigravity-cli/skills", "antigravity-cli/keybindings.json", "settings.json", "extensions",
                      "commands", "trustedFolders.json",
                      "antigravity"),    # the Antigravity editor's own: its MCP servers, rules and memories
+            # It writes bin/agentapi before each command it runs: read-only (an executable in its state, see
+            # `scripts_in`), not one command could run (T163).
+            scratch=("~/.gemini/antigravity-cli/bin",),
             efforts=CLAUDE_EFFORTS),
     Harness("gemini", "gemini", "gemini",
             run=("-p", "{prompt}", "--output-format", "json", "{args}"), model=("--model", "{}"),
@@ -498,13 +505,15 @@ def scripts_in(state, skip=(), depth=4, budget=5000, most=300) -> list:
     return out[:most]
 
 
-def sandbox(cwd, read=(), write=(), pins=(), config=None, h: Harness | None = None, cache=None, gpu=False) -> list:
+def sandbox(cwd, read=(), write=(), pins=(), config=None, h: Harness | None = None, cache=None, gpu=False,
+            scratch=None) -> list:
     """The command prefix that runs an agent inside bubblewrap (see `confine`: the system read-only, /tmp, /run and
     the home directories empty, no other process in sight), the network as it is. Readable besides: `read`.
     Writable: `cwd` (the task's worktree) and `write`. `pins` stay read-only inside what is writable. The agent
     program's own directories are writable, because it keeps its login and its transcripts there, except for
     the parts a later session would load or run (and any script in them), which are made empty first where they
-    are missing; a file it rewrites as it runs is a private copy at `config`.
+    are missing; a file it rewrites as it runs is a private copy at `config`, and a directory where it writes the
+    helpers it runs (`Harness.scratch`) a private copy in the directory `scratch`.
     What this does not keep in: whatever the agent can read (the clone, the node's token, its own login) can
     leave over the network, and it can still write transcripts and new files into its program's directory."""
     probe = need_sandbox()
@@ -531,6 +540,7 @@ def sandbox(cwd, read=(), write=(), pins=(), config=None, h: Harness | None = No
         for path in expand(spec):
             out += ro(path)
     states = [state for spec in h.state for state in expand(spec)]
+    own = [p for spec in (h.scratch if scratch else ()) for p in expand(spec)]
     for state in states:
         out += rw(state)
         for name in h.guarded:
@@ -539,7 +549,8 @@ def sandbox(cwd, read=(), write=(), pins=(), config=None, h: Harness | None = No
             out += ro(state / name)
         if state.is_dir():                      # a script there is something a hook of a later session may run
             for f in scripts_in(state, h.guarded):
-                out += ro(f)
+                if not any(f == p or p in f.parents for p in own):      # a private copy covers those
+                    out += ro(f)
         if h.projects and state.is_dir():
             out += own_project(state / h.projects, cwd)
     if config and h.copies:
@@ -553,11 +564,30 @@ def sandbox(cwd, read=(), write=(), pins=(), config=None, h: Harness | None = No
         with os.fdopen(os.open(config, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), "wb") as f:
             f.write(data)
         out += ["--bind", str(config), str(top)]
+    for i, path in enumerate(own):
+        mine = Path(scratch) / f"{i}.{path.name}"
+        private_copy(path, mine)
+        out += ["--bind", str(mine), str(path)]
     for path in [cwd, *write]:
         out += rw(path)
     for path in pins:
         out += ro(path)
     return [*out, "--chdir", str(cwd)]
+
+
+def private_copy(src, dest):
+    """A fresh copy of the directory `src` at `dest`, links copied as links; an empty directory when there is none
+    (or `src` is a link: what it leads to is not copied)."""
+    dest = Path(dest)
+    if dest.is_symlink() or dest.exists() and not dest.is_dir():
+        dest.unlink()
+    elif dest.exists():
+        shutil.rmtree(dest)
+    src = Path(src)
+    if src.is_dir() and not src.is_symlink():
+        shutil.copytree(src, dest, symlinks=True)
+    else:
+        dest.mkdir(parents=True)
 
 
 def task_cache(keep, tid) -> Path:
@@ -775,7 +805,7 @@ def refuse_root(h: Harness, args):
                        "run `ham` as an ordinary user (on a server, make one: `useradd -m ham`)")
 
 
-def boxed(ws, h: Harness, base, box, copy=None, cache=None, task=None, write=()) -> list:
+def boxed(ws, h: Harness, base, box, copy=None, cache=None, task=None, write=(), scratch=None) -> list:
     """The bubblewrap command that one agent runs inside (see `sandbox`): its worktree and the node's `box`, the
     programs it starts (its own, `ham`, and the tools and MCP servers it may call) readable, and what tells git
     where the worktree's repository and hooks are pinned read-only, since the node runs git there afterwards,
@@ -783,7 +813,77 @@ def boxed(ws, h: Harness, base, box, copy=None, cache=None, task=None, write=())
     seen = [p for exe in (base[0], "rsrc", "yt-dlp", "deno", "ham", *mcp_commands(h)) for p in installed(exe)]
     pins = [g for g in [ws.root / ".git", *ws.p("trees").glob("*/.git")] if g.exists()]
     return sandbox(ws.root, [*box.get("read", []), *seen], [*box.get("write", []), *write], pins, copy, h, cache,
-                   gpu=(task or {}).get("compute") == "gpu")
+                   gpu=(task or {}).get("compute") == "gpu", scratch=scratch)
+
+
+PROBE = ("This is a check that you can run shell commands here, not a task: nothing else is wanted. Run this one "
+         "shell command with your tool for running commands, exactly as it is written, then stop:\n\n{cmd}\n")
+PROBE_TIMEOUT = 300         # seconds: a program that has not run one command by then could do no task
+
+
+def probe_commands(h: Harness, base, args, box=None, where=None, timeout=PROBE_TIMEOUT) -> tuple:
+    """Can this agent program run a shell command where its agents run: in the sandbox `box` (as Node.ready makes
+    it), or with none? It is asked, as a task's agent is (`command`, `args` with the bypass in them), to run one
+    command that writes a word only it is told into a file of a directory made for it under `where`. (True, "")
+    when the file says that word; (False, why) when it does not, with the end of what the program said; (None,
+    why) when it cannot be told (its account is out of usage). Antigravity in a sandbox it could not write its
+    helper in ran no command at all, and wrote answers that said so (T163)."""
+    word = uuid.uuid4().hex
+    d = Path(tempfile.mkdtemp(prefix="ham-probe-", dir=where))
+    target = d / "probe.txt"
+    cmd = command(h, base, args, PROBE.format(cmd=f"printf %s {word} > {shlex.quote(str(target))}"))
+    copy = scratch = None
+    timed, out, err, rc = False, b"", b"", None
+    try:
+        if box is not None:
+            keep = box.get("host") or (box["write"][0] if box.get("write") else None)
+            if keep and h.copies:
+                copy = Path(keep) / f"{h.name}.probe.{word}.json"
+            if keep and h.scratch:
+                scratch = Path(keep) / f"{h.name}.probe.{word}.scratch"
+            seen = [p for exe in (base[0], *mcp_commands(h)) for p in installed(exe)]
+            cmd = [*sandbox(d, [*box.get("read", []), *seen], list(box.get("write", [])), (), copy, h,
+                            task_cache(keep, "probe") if keep else None, scratch=scratch), *cmd]
+        env = agent_env(h, d, box is not None)
+        env.pop("HAM_COPY_SOCKET", None)
+        try:
+            p = subprocess.Popen(cmd, cwd=d, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                 stdin=subprocess.DEVNULL, env=env, start_new_session=True)
+        except OSError as e:
+            return False, f"could not start it: {e}"
+        try:
+            out, err = p.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            timed = True
+            with contextlib.suppress(OSError):
+                os.killpg(p.pid, signal.SIGKILL)
+            out, err = p.communicate()
+        finally:
+            with contextlib.suppress(OSError):          # whatever it left running
+                os.killpg(p.pid, signal.SIGKILL)
+        rc = p.returncode
+        try:
+            got = target.read_text().strip()
+        except OSError:
+            got = ""
+    finally:
+        if copy:
+            copy.unlink(missing_ok=True)
+        if scratch:
+            shutil.rmtree(scratch, ignore_errors=True)
+        shutil.rmtree(d, ignore_errors=True)
+    if got == word:
+        return True, ""
+    o, e = out.decode(errors="replace"), err.decode(errors="replace")
+    if usage_limit(o, e, rc):
+        return None, "its account is out of usage, so it could not be asked"
+    login = login_needed(o, e, rc)
+    if login:
+        return False, f"it is not logged in ({login})"
+    said = " ".join((e.strip() or o.strip()).split())
+    said = ("…" + said[-600:]) if len(said) > 600 else said
+    how = f"it did not finish in {timeout} s" if timed else "it ran no command" if rc == 0 else f"it ended with exit {rc}"
+    return False, how + (f"; it said: {said}" if said else ", and said nothing")
 
 
 STEER_MAX = 5           # notes given to one running agent; any more reach it the ordinary way, after a tool call
@@ -812,11 +912,13 @@ def run_task(ws, task, logs=None, stop=None, h: Harness | None = None, activity=
     base, args = flags(ws, h)
     args = trusted(args, h)
     refuse_root(h, args)
-    copy = cache = None
+    copy = cache = scratch = None
     if box is not None:
         keep = box.get("host") or (box["write"][0] if box.get("write") else None)
         if keep and h.copies:
             copy = Path(keep) / f"{h.name}.{task['id']}.{task['attempt']}.json"
+        if keep and h.scratch:
+            scratch = Path(keep) / f"{h.name}.{task['id']}.{task['attempt']}.scratch"
         cache = task_cache(keep, task["id"]) if keep else None
     model, effort = task_model(h, task)
     resumed = bool(streaming and resume and h.resume)
@@ -844,7 +946,7 @@ def run_task(ws, task, logs=None, stop=None, h: Harness | None = None, activity=
             pool = WorkerCopies(ws, task, h, logs, t0 + limit, box)
             env["HAM_COPY_SOCKET"] = pool.path
         if box is not None:
-            cmd = [*boxed(ws, h, base, box, copy, cache, task, [pool.directory.name] if pool else []),
+            cmd = [*boxed(ws, h, base, box, copy, cache, task, [pool.directory.name] if pool else [], scratch),
                    *cmd]
         # The agent's report goes to files, not pipes: a process it leaves running (`server &`) would hold a pipe
         # open long after the agent is done, and a long report would sit in memory as it came. A streaming one is
@@ -943,6 +1045,8 @@ def run_task(ws, task, logs=None, stop=None, h: Harness | None = None, activity=
             feed.close()
         if copy:
             copy.unlink(missing_ok=True)
+        if scratch:
+            shutil.rmtree(scratch, ignore_errors=True)
         with contextlib.suppress(OSError):
             if errs.stat().st_size == 0:
                 errs.unlink()

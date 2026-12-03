@@ -840,7 +840,9 @@ nobody, and the sandbox is the limit. Inside it:
 - it can write only its task's worktree, the node's `.ham-node/var/` (where its `ham check`, `ham progress`,
   `ham compute run` and `ham copy` keep the node's outbox) and its own program's login and transcripts
   (`~/.claude`, `~/.codex`, ...), less what a later session would load or run there (settings, hooks, skills,
-  `CLAUDE.md`), which stay read-only; `~/.claude.json` and the like are a private copy;
+  `CLAUDE.md`), which stay read-only; `~/.claude.json` and the like are a private copy, and so is a directory
+  where a program writes a helper it then runs (Antigravity's `~/.gemini/antigravity-cli/bin`, rewritten before
+  every command);
 - it reads the system, the clone, Hamstercule's own code, the run's linked data, its program and the toolchains
   under the home directory it runs (`~/.local/bin`, nvm, uv, cargo, ...); every other home directory, the rest
   of this one, `/tmp` and `/run` are empty, and it sees no other process of the machine's;
@@ -854,6 +856,14 @@ The sandbox needs Linux with bubblewrap (`apt install bubblewrap`, `dnf install 
 bubblewrap`) and user namespaces (on Ubuntu 24.04 and later, an AppArmor profile for `/usr/bin/bwrap` with
 `userns,` in it). Where none can be made (macOS, Windows, a container that forbids it), `ham agent` refuses to
 start and says why; it never runs the agents outside one on its own. `ham doctor` says what this machine can do.
+
+Before it takes a task, `ham agent` (and `ham up`) asks its agent program, once, to run one shell command in the
+sandbox, and refuses to start, saying what the program said, when it cannot: its agents would do no task there.
+A passed check is kept for a day for the same program and sandbox code (`.ham-node/host/probe.json`);
+`HAM_PROBE=0` skips it, and a command of the member's own (`--agent-cmd`) is not asked. An agent that still could
+run nothing (three calls or more, every one failed), or whose written answer says it could not run commands
+("Blocked: no command could run"), is handed back, not handed in: the hub gives the task to another node, and
+that node waits 30 minutes before it may take it again. The hub refuses such an answer as well.
 
 - `--bind PATH` (on `ham agent`, `ham up`, `ham join`) lets the agents read one more path under the home directory
   (data, a toolchain).
