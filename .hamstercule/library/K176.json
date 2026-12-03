@@ -1,0 +1,31 @@
+{
+ "id": "K176",
+ "kind": "lesson",
+ "title": "board_project's base commit tracks .hamstercule, so an 'empty' submission is not empty to merge()",
+ "summary": "When a board test drives board.work on an empty or near-empty submission, build base as strip_workspace(HEAD) moved to ham/main, not HEAD itself.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T161.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796263222,
+ "status": "open",
+ "chars": 259,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T161.do",
+  "commit": "0c449997ab4a82950ca7bb6d806fd58f85868841"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}
