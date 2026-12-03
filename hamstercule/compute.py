@@ -73,6 +73,7 @@ JOB_ID = re.compile(r"J[0-9a-f]{12}")
 MIN_FREE_GB = 5                 # an executor whose work disk has less free (or is FULL_PCT full) gets no new job
 FULL_PCT = 95
 REQUEUE_MAX = 20                # times a job that found no disk space before it started goes back to the queue
+LOST_BEATS = 3                  # beats in a row of an executor that no longer names a job it ran: lost
 
 
 HOME_INVENTORY = Path.home() / ".config" / "hamstercule" / "cluster.toml"      # for every run on this machine
@@ -582,7 +583,8 @@ class Broker:
 
     def beat(self, name, seen, finished=(), leases=None) -> dict:
         """One executor's beat: what it sees, the jobs it finished. Answers {"start": [jobs], "stop": [ids]}.
-        `leases` ({task: lease} of the leases held now): a member's job whose lease ended is stopped."""
+        `leases` ({task: lease} of the leases held now): a member's job whose lease ended is stopped. A job the
+        executor says it runs (`own`) that this hub does not have live on it is stopped too."""
         now = self.clock()
         with self.ws.lock():
             st = self.load()
@@ -601,8 +603,27 @@ class Broker:
                 if j.get("executor") == name and (j["state"] == "canceled" and not j.get("stopped")):
                     stop.append(j["id"])
                     j["stopped"] = True
-            start = []
             ran = {str(x) for x in seen.get("running") or []}
+            # What it runs for this run (`own`; an executor on older code says only what it runs of every run, so
+            # those this hub knows): each one not live on it here, canceled, ended, unknown or forgotten, is stopped,
+            # and said again at every beat while it still runs, so a reply that never reached it costs one beat.
+            own = seen.get("own") if isinstance(seen.get("own"), list) else None
+            mine = {str(x) for x in own} if own is not None else {x for x in ran if x in st["jobs"]}
+            for jid in sorted(mine - set(stop)):
+                j = st["jobs"].get(jid)
+                if not (j and j["state"] in LIVE and j.get("executor") == name):
+                    stop.append(jid)
+                    if j:
+                        j["stopped"] = True
+            if own is not None:     # running here, and not named by LOST_BEATS beats in a row (it restarted): lost.
+                for j in st["jobs"].values():   # More than one: a late beat, sent before the job started, is not it.
+                    if j.get("executor") != name or j["state"] != "running":
+                        continue
+                    j["unnamed"] = 0 if j["id"] in mine else j.get("unnamed", 0) + 1
+                    if j["unnamed"] >= LOST_BEATS:
+                        j.update(state="failed", ended=now, error=f"{name} no longer runs it (the executor restarted?)")
+                        self.ws.event("compute_lost", job=j["id"], executor=name)
+            start = []
             for jid, n, i in self.placements(st, name, ran, now):
                 st["jobs"][jid].update(state="placed", executor=n, gpu_index=i, placed=now, told=n == name)
                 if n == name:

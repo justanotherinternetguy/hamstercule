@@ -1230,7 +1230,12 @@ new job: the jobs go to another executor or wait in the queue. A job that fails 
 before it starts goes back to the queue (up to 20 times) rather than failing, so its agent need not send it again.
 `ham cluster doctor` warns of such an executor, and `ham compute status` says "LOW DISK". A job runs in a scratch directory of its own, as the executor's
 user, and its whole process tree ends at its time limit (counted from when it starts), when it is canceled, or
-when the task it was run for loses its lease. Its output streams to the hub, and the files it names come back.
+when the task it was run for loses its lease (its node stopped, it was handed back, the lease ran out), within a
+beat or two. Each beat names the jobs the executor runs for that run, and the hub says stop for every one it does not
+have live there (canceled, ended, or unknown to it, say after its records were lost), again at every beat until it is
+gone; a job the hub has running there that the executor no longer names, three beats in a row, fails. Unless the
+job sets it, `CARGO_BUILD_JOBS` is set as the job starts to the free RAM over 2 GB (one at least, the CPUs at most),
+so one Rust build cannot push the machine into swap. Its output streams to the hub, and the files it names come back.
 
 From a task's worktree, an agent (or you) runs `ham compute run --gpu --vram 6 --output model.pt -- python
 train.py`: the worktree's files (tracked and untracked, not what git ignores) go up, the command says how many

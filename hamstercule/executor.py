@@ -6,6 +6,8 @@ linked data from this machine's data directory, and the command run there as it 
 installed the command goes through this user's queue there, so the machine runs as many jobs at once as the hub
 gives it slots and no more, and `tsp -l` on the machine lists them; a job's time limit counts from when it starts,
 not from when it joins the queue. Its whole process group is ended at its time limit or when the hub says stop.
+Each beat to a run's hub names the jobs it runs for that run (`own`); the hub says stop for each one it does not
+have live there (canceled, its task's lease ended, or unknown to it), again at every beat while it still runs.
 Its output streams to the hub as it comes; the files it declared come back as blobs. Each beat says how much space
 the filesystem of its work folder has (`disk`), and for NOSPACE_HOLD seconds after a job found none there, that it
 has none: the hub places nothing here meanwhile, and such a job, which never started, goes back to its queue. The executor logs in with a
@@ -56,6 +58,13 @@ IMAGE_REPO = "ham-env"              # the images built here: ham-env:<the start 
 IMAGES_EVERY = 60                   # seconds between two listings of the images, unless a job ended
 DISCOVER = 30                       # seconds between two askings of the address's root which runs it serves
 NOSPACE_HOLD = 60                   # seconds a beat says the disk is full after a job found no space here
+RUSTC_GB = 2                        # RAM one rustc of a build takes, about: see CARGO_JOBS
+# Run as a job leaves the queue: unless the job's environment sets it, cargo runs no more compilers at once than
+# the RAM free then holds at RUSTC_GB each (one at least, the CPUs at most), so one build cannot push the machine
+# into swap. Exported, and passed into a job's container (`in_container`).
+CARGO_JOBS = ('[ -n "${CARGO_BUILD_JOBS:-}" ] || CARGO_BUILD_JOBS=$(awk -v c="$(nproc 2>/dev/null || echo 1)" '
+              f"'/^MemAvailable:/ {{n = int($2 / {RUSTC_GB * 1048576}); if (n < 1) n = 1; if (n > c) n = c; print n; exit}}'"
+              ' /proc/meminfo 2>/dev/null)\n[ -z "$CARGO_BUILD_JOBS" ] || export CARGO_BUILD_JOBS')
 
 
 def no_space(e) -> bool:
@@ -228,8 +237,10 @@ class Executor:
         with self.mu:
             done = self.finished.pop(hub, [])
             running = list(self.running)        # of every run: each hub places on what this machine runs
+            own = [jid for jid, r in self.running.items() if r.get("hub") == hub]  # its own: it says which are dead
         try:
-            return self.http("POST", "/v1/compute/beat", {**compute.here(), "running": running, "finished": done,
+            return self.http("POST", "/v1/compute/beat", {**compute.here(), "running": running, "own": own,
+                                                           "finished": done,
                                                            "code": self.keep.report(), "draining": self.draining,
                                                            "disk": self.disk(),
                                                            **({"runtime": self.version, "images": self.images()}
@@ -438,6 +449,7 @@ class Executor:
             make = f"flock {q(str(lock))} sh -c {q(make)}"
         run = [rt, "run", "--rm", "--name", f"ham-{jid}", "--pull", "never", "--network", "host",
                "-v", f"{wt}:{wt}", "-w", str(wt), "-e", f"HAM_JOB={jid}", "-e", "TMPDIR=/tmp"]
+        run += ["-e", "CARGO_BUILD_JOBS"]               # as CARGO_JOBS set it outside (unset: not passed)
         if data and data.is_dir():                     # where the links to the run's data lead, as they name it
             run += ["-v", f"{os.path.abspath(data)}:{os.path.abspath(data)}"]
         if self.docker:                                 # files it writes stay ham's
@@ -458,12 +470,12 @@ class Executor:
         """The command line a job runs: its command in its files' folder (or in its image: `in_container`),
         through the machine's task-spooler queue where there is one (`-f`: we wait for it; `-n`: its output comes
         to us, not to a file of tsp's). The first thing it does is leave `started`, which is when its time starts
-        to count, the image's build included."""
+        to count, the image's build included; the next sets CARGO_BUILD_JOBS from the RAM free then (CARGO_JOBS)."""
         if self.wrap:
             return gate.fill(self.wrap, dir=shlex.quote(str(wt)), tmp=shlex.quote(str(tmp)),
                              cmd=shlex.quote(job["cmd"]))
         cmd = self.in_container(job, wt, tmp, data) if job.get("container") else job["cmd"]
-        sh = ["sh", "-c", f": > {shlex.quote(str(tmp / 'started'))}\n{cmd}"]
+        sh = ["sh", "-c", f": > {shlex.quote(str(tmp / 'started'))}\n{CARGO_JOBS}\n{cmd}"]
         return [self.tsp, "-n", "-f", "-L", job["id"], *sh] if self.tsp else sh
 
     def run(self, job):

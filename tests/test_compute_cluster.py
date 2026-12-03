@@ -301,6 +301,71 @@ class Cluster(unittest.TestCase):
         self.assertEqual(json.loads(json.dumps(status))["queued"], [])
         os.environ.pop("HAM_JOB", None)
 
+    def test_a_job_whose_lease_ends_or_that_the_hub_forgot_is_killed_on_its_executor(self):
+        t, lines = self.cluster()
+        t.post("build it")
+        t.hub.cycle(now=t.clock)
+        alice, broker = t.nodes["alice"], t.hub.compute
+        (task,) = alice.next(1)["tasks"]
+        pids = tmpdir(self)
+        # the job's shell and a child it started (a compiler, say) leave their pids, then wait
+        cmd = f"sleep 120 & echo $! > {pids}/$HAM_JOB.kid; echo $$ > {pids}/$HAM_JOB.sh; wait"
+        blob = alice.put_blob(compute.tar_files(pids, []))
+
+        def alive(pid):
+            try:
+                return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] not in ("Z", "X")
+            except (OSError, IndexError):
+                return False
+
+        def started(jid):
+            files = [pids / f"{jid}.{k}" for k in ("sh", "kid")]
+            end = time.monotonic() + 30
+            while time.monotonic() < end and not all(f.exists() and f.read_text().strip() for f in files):
+                time.sleep(.05)
+            got = [int(f.read_text()) for f in files]
+            self.assertTrue(all(map(alive, got)), (got, lines))
+            return got
+
+        def killed(procs, within=15):
+            end = time.monotonic() + within
+            while time.monotonic() < end and any(map(alive, procs)):
+                time.sleep(.05)
+            return not any(map(alive, procs))
+
+        # the task's lease ends (handed back): the job and what it started are killed on the executor
+        a = broker.submit("alice", {"cmd": cmd, "tar": blob}, task=task["id"],
+                          lease=alice.cfg["leases"][task["id"]]["lease"])["id"]
+        procs = started(a)
+        alice.release(task["id"], why="this node is stopping")
+        t.hub.cycle(now=t.clock)
+        self.assertTrue(killed(procs), (procs, lines, broker.get(a)))
+        self.assertEqual(broker.get(a)["state"], "canceled")
+        # a stop is said again at every beat while the executor still names the job
+        self.assertIn(a, broker.beat("pve1-gpu", {"running": [a], "own": [a]})["stop"])
+        # a running job the hub does not know (its record lost): killed at the executor's next beat
+        b = broker.submit("alice", {"cmd": cmd, "tar": blob})["id"]
+        procs = started(b)
+        with t.hub.ws.lock():
+            st = broker.load()
+            del st["jobs"][b]
+            broker.save(st)
+        self.assertTrue(killed(procs), (procs, lines))
+        self.assertIsNone(broker.get(b))
+        # and a job the hub has running there that the executor no longer names failed, lost
+        c = "J0000000000c0"
+        with t.hub.ws.lock():
+            st = broker.load()
+            st["jobs"][c] = {**st["jobs"][a], "id": c, "state": "running", "executor": "pve2-cpu", "task": None,
+                             "lease": None, "stopped": False}
+            broker.save(st)
+        for _ in range(compute.LOST_BEATS - 1):
+            broker.beat("pve2-cpu", {"running": [], "own": []})
+        self.assertEqual(broker.get(c)["state"], "running")         # a late beat is not enough
+        broker.beat("pve2-cpu", {"running": [], "own": []})
+        self.assertEqual(broker.get(c)["state"], "failed")
+        self.assertIn("no longer runs it", broker.get(c)["error"])
+
     def test_checks_evaluations_gpu_tasks_and_mcp_agents_use_the_cluster(self):
         from hamstercule import board, gate, mcp
         t, _ = self.cluster(names=("alice", "bob"))
