@@ -3652,3 +3652,4 @@
 {"t": 1796301888, "event": "agent_measure", "task": "T172.do", "node": "codex-laptop-7104f128", "v": 3, "run": "150068b88159", "seq": 4, "program": "codex", "elapsed_ms": 188624, "ended": true, "status": "completed", "calls": 17, "child": 0, "failed": 2, "kinds": {"read": 1, "search": 0, "edit": 5, "run": 1, "other": 0, "unknown": 0, "mixed": 10}, "contains": {"read": 11, "search": 10, "edit": 5, "run": 2}, "first_edit_attempt_ms": 76051, "first_edit_ms": 76051, "before_edit": {"calls": 8, "read": 7, "search": 7, "run": 1}}
 {"t": 1796301888, "event": "submitted", "task": "T172.do", "node": "codex-laptop-7104f128", "sha": "f261cd4f20c0386b0e5a7dc1b4d305283d3d9c5b"}
 {"t": 1796301888, "event": "compute_job", "job": "Jdbfd0857a529", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796302209, "event": "compute_done", "job": "Jdbfd0857a529", "executor": "pve1-gpu", "exit": 0}
