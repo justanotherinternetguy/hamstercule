@@ -231,6 +231,7 @@ def folded(name) -> str:
 LOGIN_TRIES, LOGIN_WINDOW = 20, 600     # wrong logins one caller may make in ten minutes
 BLOCKED_WAIT = 1800                     # seconds a node whose agent could run no command waits to take that task again
 GIVE_BACKS = 3                          # unexplained give-backs of a task in a row by one node: then each counts
+QUICK_RELEASES = 5                      # distinct tasks returned in under ten seconds: pause the node
 CODE_SHA = re.compile(r"[0-9a-f]{40}")      # a node's reported commit (`code.commit` on register/want/beat/ping)
 CODE_FLUSH = 60                         # seconds: local/node_code.json is rewritten for a record's time no oftener
 CODE_ONLINE = 600                       # a node heard from this recently is online (httpd.ONLINE_MINUTES)
@@ -854,6 +855,8 @@ class Hub:
         """May this node be given this task now? A member without a clone has no evaluator to qualify with: it
         asks `inline`, and is offered only text-only tasks."""
         m = team["members"].get(node) or {}
+        if m.get("release_until", 0) > now:
+            return False
         cap = rec.get("cap")
         if rec.get("not_before", 0) > now and rec.get("not_before_node") in (None, node):
             return False                        # its last lease ran out a moment ago (see `expire`), or this node
@@ -1110,6 +1113,8 @@ class Hub:
         around, members = None, turn.team["members"]
         family = lambda n: (members.get(n) or {}).get("family")
         gate = self.code_gate(node, body, now)          # old code: it keeps what it holds, and takes nothing new
+        if members[node].get("release_until", 0) > now:
+            gate = f"this node is paused after quick bare releases until {members[node]['release_until']}"
         stale = lambda n: self.node_stale(n, around, now)[0]
         lagging = not gate and stale(node)
         for _, tid in sorted((r.get("opened", 0), t) for t, r in turn.tasks.items() if r["state"] == "open"):
@@ -1176,6 +1181,7 @@ class Hub:
                 if group:
                     twins.add(group)
                 rec.update(state="leased", node=node, lease=secrets.token_hex(4), until=now + self.ttl(rec),
+                           leased_at=now,
                            base=self.base(turn, rec),
                            self_check=self.owner(turn.team, node) in self.judged(st, turn.team, rec))
                 rec.pop("ceiling", None)        # an earlier lease's first ceiling never caps this one (expire)
@@ -1200,7 +1206,8 @@ class Hub:
         task's thread. With `stuck` (its agent was stopped for repeating itself) or `refused` (its agent was refused
         calls it needed), the release counts as a stalled lease does: toward `max_expiries`, and with the same wait
         before the task is handed out again.
-        A give-back with no `why` is one the node did not explain: its agent ended without handing anything in,
+        Quick bare give-backs never spend a task's failure budget. Five distinct tasks pause the node instead.
+        A slower give-back with no `why` is one the node did not explain: its agent ended without handing anything in,
         or it failed on the node. A node that does that `GIVE_BACKS` times in a row with one task is in a loop
         (take it, start an agent that quits at once, give it back, take it again): from then on each such give-back
         counts as a stalled lease too, but the wait holds back only that node. Other nodes may take the task at
@@ -1217,11 +1224,30 @@ class Hub:
         why = " ".join(str(body.get("why") or "").split())[:400]
         stuck, refused, blocked = body.get("stuck") is True, body.get("refused") is True, body.get("blocked") is True
         bare = 0
+        member = turn.team["members"][node]
+        quick = not (why or stuck or refused or blocked) and 0 <= now - rec.get("leased_at", -10) < 10
+        if quick:
+            tasks = member.setdefault("quick_releases", [])
+            if tid not in tasks:
+                tasks.append(tid)
+            if len(tasks) >= QUICK_RELEASES:
+                level = min(member.get("release_backoffs", 0) + 1, 6)
+                wait = min(60 * 2 ** (level - 1), 1800)
+                member.update(release_until=now + wait, release_backoffs=level, quick_releases=[])
+                note = f"Node {node} returned {QUICK_RELEASES} distinct tasks in under ten seconds each without an explanation; paused for {wait} seconds. Check its agent's last output."
+                self.ws.event("node_backoff", node=node, until=now + wait, why=note)
+                for thread in (messages.to_owner(self.owner(turn.team, node)), "to-maintainers"):
+                    messages.append(self.ws, thread, "hub", "node-backoff", note, now)
+        else:
+            member["quick_releases"] = []
         if not why and not stuck and not refused and not blocked:
             given = rec.setdefault("given_back", {})
             bare = given[node] = given.get(node, 0) + 1
         looping = bare >= GIVE_BACKS
-        if stuck or refused or looping or blocked:
+        if quick and looping:
+            rec.setdefault("node_not_before", {})[node] = now + 60
+        counted = stuck or refused or blocked or looping and not quick
+        if counted:
             row = rec.get("expired_in_a_row", 0) + 1
             until = now + min(10 * 2 ** (row - 1), 300)
             rec.update(expiries=rec.get("expiries", 0) + 1, expired_in_a_row=row,
@@ -1235,7 +1261,7 @@ class Hub:
             self.takeover(turn, tid, rec, beat, now, f"its agent was stopped for repeating itself: {why}")
         elif why and "item" in rec:
             messages.append(self.ws, rec["item"], node, "released", why, now)
-        if (stuck or refused or looping or blocked) and rec["expiries"] > self.cfg("max_expiries"):
+        if counted and rec["expiries"] > self.cfg("max_expiries"):
             rec["state"] = "failed"         # as `expire` does: the board's step marks the item
             if "item" not in rec:
                 turn.rounds["failed"].append(tid)
@@ -1274,6 +1300,7 @@ class Hub:
             return {"ok": False, "error": "the submission was refused", "problems": errors[:20]}
         git(self.root, "update-ref", f"refs/ham/kept/{task_branch(self.ws, rec, tid, attempt)}", sha)
         self.unbeat(tid, rec.get("lease"))
+        turn.team["members"][node].update(quick_releases=[], release_backoffs=0)
         rec.update(state="submitted", node=node, sub=sha, until=0, expired_in_a_row=0, given_back={},
                    node_not_before={}, not_before_node=None)
         if task.role == "prover":       # published so that a verifier on another machine can start from it

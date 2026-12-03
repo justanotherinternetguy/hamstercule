@@ -1057,7 +1057,8 @@ def steering(ws, st, now):
             st["tasks"].pop(f"{i}.do", None)
             x.update(state="canceled", why=["the orchestrator asked instead of deciding"])
             ws.event("task_canceled", task=i, by="hub")
-        elif x["state"] in LIVE:
+        elif x["state"] in LIVE or x["state"] == "failed":
+            # A failed decision needs attention itself, not another decision for the same target.
             pending.add((descriptor(ws, i) or {}).get("target"))
     for item_id in sorted(st["items"]):
         item = st["items"][item_id]

@@ -1245,6 +1245,25 @@ class Node:
                 res, denied = {}, []
                 for attempt in (1, 2):
                     ran = (agent or self.headless)(t)
+                    act = getattr(self, "activity", {}).get(t["id"])
+                    measure = act.measure() if act is not None else {}
+                    empty = measure.get("ended") and measure.get("elapsed_ms", 10000) < 10000 and measure.get("calls") == 0
+                    with guard:
+                        self.empty_runs = getattr(self, "empty_runs", 0) + 1 if empty else 0
+                        pause_empty = self.empty_runs >= 3
+                        if pause_empty:
+                            self.paused = max(self.paused, time.time() + 60)
+                    if pause_empty:
+                        pool.pause(self.paused)
+                        tail = str(ran)
+                        log = getattr(ran, "log", None)
+                        if log:
+                            with contextlib.suppress(OSError):
+                                with open(log, "rb") as f:
+                                    f.seek(0, os.SEEK_END)
+                                    f.seek(max(0, f.tell() - 2000))
+                                    tail = f.read().decode("utf-8", errors="replace")
+                        out(f"{t['id']}: paused 60 seconds after consecutive runs under ten seconds with zero calls; last output: {tail}")
                     handback = {}
                     if hasattr(self, "dir"):
                         with self.mu, self.locked():
@@ -1302,7 +1321,7 @@ class Node:
                         return
                     denied = list(getattr(ran, "denied", None) or [])
                     res = self.submit(t["id"])      # a refusal's problems go to the end of the prompt file
-                    if res.get("ok") or not res.get("problems") or attempt == 2 or denied:
+                    if res.get("ok") or not res.get("problems") or attempt == 2 or denied or pause_empty:
                         break                       # (run again, it would be refused the same calls)
                 if res.get("ok"):
                     out(f"{t['id']} handed in")

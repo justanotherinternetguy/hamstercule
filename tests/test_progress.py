@@ -164,6 +164,7 @@ class Progress(unittest.TestCase):
             self.assertEqual(alice.next(1)["tasks"][0]["id"], tid)
             self.assertEqual(bob.next(1)["tasks"], [])          # alice holds it: never bob's as well
             self.assertEqual(t.board()["tasks"][tid]["node"], "alice")
+            t.clock += 30                                      # slow failures retain the task's expiry budget
             alice.release(tid)
             gone = t.events("lease_released")[-1]
             self.assertEqual((gone["node"], "why" in gone, gone.get("given_back")), ("alice", False, 3 if n == 3 else None))
@@ -182,9 +183,40 @@ class Progress(unittest.TestCase):
         for wait in (10, 20, 40):                               # alice goes on looping: each one counts, until it fails
             t.clock += wait
             self.assertEqual(alice.next(1)["tasks"][0]["id"], tid)
+            t.clock += 30
             alice.release(tid)
         self.assertEqual(t.board()["items"][a]["state"], "failed")      # expiries 4 > max_expiries 3
         self.assertIn("gave it back without handing anything in", t.events("task_failed")[-1]["problems"][0])
+
+    def test_quick_bare_releases_across_five_tasks_pause_only_the_unhealthy_node(self):
+        t = self.team()
+        alice, bob = t.nodes["alice"], t.nodes["bob"]
+        items = []
+        for i in range(5):
+            item = t.post(f"explain add {i}", kind="research")
+            items.append(item)
+            t.hub.cycle(now=t.clock)
+            task = alice.next(1)["tasks"][0]
+            self.assertEqual(task["id"], f"{item}.do")
+            t.clock += 3
+            alice.release(task["id"])
+            rec = t.board()["tasks"][task["id"]]
+            self.assertEqual(rec["state"], "open")
+            self.assertEqual(rec.get("expiries", 0), 0)
+            self.assertEqual(rec.get("expired_in_a_row", 0), 0)
+            if i == 4:
+                self.assertEqual(alice.next(1)["tasks"], [])
+            healthy = bob.next(1)["tasks"][0]
+            self.assertEqual(healthy["id"], task["id"])
+            fake_agent.act(healthy["prompt_file"][:-3] + ".json")
+            self.assertTrue(bob.submit(healthy["id"])["ok"])
+            t.hub.cycle(now=t.clock)
+        self.assertEqual(alice.next(1)["tasks"], [])
+        self.assertEqual(len(t.events("node_backoff")), 1)
+        self.assertTrue(messages.read(t.ws, "to-maintainers"))
+        st = t.board()
+        self.assertTrue(all(st["items"][i]["state"] == "completed" for i in items))
+        self.assertEqual(t.events("task_failed"), [])
 
     def serve_once(self, t, node, agent):
         """Run the node's standing loop with `agent` in place of an agent program, until it is done with the task."""
