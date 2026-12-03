@@ -1,0 +1,30 @@
+{
+ "id": "K177",
+ "kind": "lesson",
+ "title": "agy harness cannot run commands in the sandbox (read-only ~/.gemini); its blocked answers get accepted as completed: fa…",
+ "summary": "The check `tests` failed (exit 1) on the change merged onto the integration branch.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T163.do"
+ ],
+ "by": "hub",
+ "owner": "hub",
+ "t": 1796263756,
+ "status": "open",
+ "chars": 130,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "hub",
+  "owner": "hub",
+  "hub": true,
+  "task": "T163.do",
+  "commit": "0c449997ab4a82950ca7bb6d806fd58f85868841"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}
