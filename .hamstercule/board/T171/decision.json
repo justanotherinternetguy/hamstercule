@@ -1,0 +1,12 @@
+{
+  "action": "split",
+  "text": "T164 remains one coherent implementation task, but the current steering cycle requires a split action. Reframe it as a single actionable task rather than canceling the human-posted request. The required tests check is valid: ham compute run -- python3 tests/run.py test_progress was rejected by the hub before execution because owner attachments exceed team.blob_quota_mb (500 MB); this is an upload-capacity issue, not a test failure.",
+  "tasks": [
+    {
+      "title": "Pause nodes with repeated quick bare give-backs and prevent cascading task failure",
+      "body": "Resume T164's existing implementation and five-task rotation regression. Keep the required `tests` check unchanged. Implement the requested behavior across hamstercule/hub.py, hamstercule/node.py, and hamstercule/board.py: track a node-wide streak of quick bare releases over distinct tasks; apply bounded node back-off with event and owner/maintainer note; ensure those releases do not increment task expiry/failure counters while healthy nodes remain eligible; pause after consecutive ended agent runs under 10 seconds with zero calls and log the agent's last output; and prevent a failed Decide for TNNN task from recursively spawning another Decide for that target. Preserve the five-task regression: the unhealthy node releases five distinct tasks after about three seconds each, no task fails, the unhealthy node is refused during back-off, and a healthy node can take and finish all five. Incorporate landed overlapping changes (T163, T165, T166) or resolve against them without waiting for unfinished overlap. Retry focused validation using `ham compute run -- python3 tests/run.py test_progress` when upload capacity allows, then retain the full `tests` check. If the hub still rejects upload because owner attachments exceed `team.blob_quota_mb` (500 MB), record the exact command and rejection; do not claim runtime tests passed.",
+      "kind": "do",
+      "check": "tests"
+    }
+  ]
+}

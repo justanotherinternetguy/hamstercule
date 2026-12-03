@@ -1,0 +1,14 @@
+{
+ "id": "T172.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T172/report.md"
+ },
+ "ctx": {
+  "item": "T172",
+  "part": "do",
+  "kind": "do",
+  "title": "Pause nodes with repeated quick bare give-backs and prevent cascading task failure"
+ }
+}
