@@ -1,0 +1,10 @@
+{
+ "id": "T163",
+ "title": "agy harness cannot run commands in the sandbox (read-only ~/.gemini); its blocked answers get accepted as completed",
+ "body": "**The Antigravity (`agy`) harness cannot run a single shell command inside the bubblewrap sandbox, and its tasks get \"completed\" as blocked.** Seen 2026-12-03 ~01:50 UTC on xmas-dav2d, a member node (agent CrippledJevil-41d59855, harness agy, on the member's own machine): every `run_command` call failed before running anything with\n\n    Command failed to run: failed to build host shell injection: failed to write agentapi script: open /home/<user>/.gemini/antigravity-cli/bin/agentapi: read-only file system.\n\nThe sandbox mounts the home folder read-only except the task's worktree, and Antigravity writes its helper script under `~/.gemini/antigravity-cli/bin/` before each command. Two research tasks (T108, T119) were answered \"Blocked: no command could run\" and the hub accepted them as completed, so the board lost them until a person noticed.\n\nWanted:\n1. The sandbox gives the `agy` harness a writable `~/.gemini/antigravity-cli` (or whatever state folder it needs; check what other harnesses need too: `~/.codex`, `~/.claude` work today), so its commands run.\n2. `ham agent` checks once at start that the harness can run a trivial command in the sandbox (e.g. `true`) and refuses to take tasks, with a clear message, if it cannot.\n3. A research answer whose agent says it could not run commands (or a task whose agent's tool calls all failed) is handed back, not completed: the hub or the node detects it and re-issues the task to another node.\nTests for 2 and 3.\n",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "human",
+ "posted": 1796263177
+}

@@ -1,0 +1,14 @@
+{
+ "id": "T163.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T163/report.md"
+ },
+ "ctx": {
+  "item": "T163",
+  "part": "do",
+  "kind": "do",
+  "title": "agy harness cannot run commands in the sandbox (read-only ~/.gemini); its blocked answers get accepted as completed"
+ }
+}
