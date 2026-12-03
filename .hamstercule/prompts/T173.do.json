@@ -1,0 +1,14 @@
+{
+ "id": "T173.do",
+ "role": "orchestrator",
+ "attempt": 1,
+ "outputs": {
+  "decision": ".hamstercule/board/T173/decision.json"
+ },
+ "ctx": {
+  "item": "T173",
+  "part": "do",
+  "kind": "steer",
+  "title": "Decide for T172: Pause nodes with repeated quick bare give-backs and prevent cascading task failure"
+ }
+}

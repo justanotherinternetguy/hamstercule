@@ -1,0 +1,11 @@
+{
+ "id": "T173",
+ "title": "Decide for T172: Pause nodes with repeated quick bare give-backs and prevent cascading task failure",
+ "body": "",
+ "kind": "steer",
+ "check": null,
+ "deps": [],
+ "posted_by": "hub",
+ "posted": 1796301675,
+ "target": "T172"
+}

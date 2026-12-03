@@ -3625,3 +3625,9 @@
 {"t": 1796301618, "event": "submitted", "task": "T165.do", "node": "claude-laptop-3dcff640", "sha": "f3db9c0d20d2df183179ee8ad63947c630b808d2"}
 {"t": 1796301619, "event": "compute_job", "job": "J6a1713218f07", "by": "hub", "gpu": false, "heavy": true, "task": null}
 {"t": 1796301633, "event": "progress", "node": "codex-laptop-7104f128", "owner": "justanotherinternetguy@github", "task": "T172.do", "role": "worker", "title": "Pause nodes with repeated quick bare give-backs and prevent cascading task failure", "text": "Implemented node-wide quick-release back-off, zero-call run pause with last-output logging, failed-decision recursion guard, and five-task rotation regression on top of landed T163/T166. T165 remains in rework; retaining its integration path without importing unfinished code. Retrying focused cluster validation next.", "milestone": true}
+{"t": 1796301675, "event": "task_flagged", "task": "T172", "node": "codex-laptop-7104f128", "check": "tests"}
+{"t": 1796301675, "event": "task_posted", "task": "T173", "by": "hub", "approved": true}
+{"t": 1796301675, "event": "task_steered", "task": "T172", "by": "T173"}
+{"t": 1796301675, "event": "task_open", "task": "T173.do", "cap": "plan"}
+{"t": 1796301676, "event": "leased", "task": "T173.do", "node": "claude-laptop-3dcff640"}
+{"t": 1796301676, "event": "compute_done", "job": "J6a1713218f07", "executor": "pve2-cpu", "exit": 0}
