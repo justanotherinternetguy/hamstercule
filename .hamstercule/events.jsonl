@@ -3568,3 +3568,4 @@
 {"t": 1796301102, "event": "task_posted", "task": "T170", "by": "hub", "approved": true}
 {"t": 1796301102, "event": "task_steered", "task": "T164", "by": "T170"}
 {"t": 1796301102, "event": "task_open", "task": "T170.do", "cap": "plan"}
+{"t": 1796301102, "event": "leased", "task": "T170.do", "node": "codex-laptop-7104f128"}
