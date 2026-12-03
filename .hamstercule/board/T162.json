@@ -1,0 +1,10 @@
+{
+ "id": "T162",
+ "title": "A run can require one check on every change; check-none tasks landed an out-of-scope file and broke every later check",
+ "body": "**A task with check `none` can land anything on ham/main, so a run needs a check that every change must pass.** Seen 2026-12-03 01:57 UTC on xmas-dav2d: task T040 (kind do, check none, posted by the hub's own loop as an A/B measurement) landed `doc/itx16_avx2_ab_10bit.md`. That path is outside the run's allowed scope. Its `tests` check (which starts with a scope test against the base commit) never ran, and from then on every other change's `tests` check failed with \"outside the challenge scope\", because the scope test reads ham/main's whole diff. Earlier the same night, T112 landed temporary debug code with a passing check: the check can only catch what it tests.\n\nWanted:\n- A `[board] required_check = \"<name>\"` (or `default_check`) setting: a check the hub runs on every change that touches tracked files, whatever check the task names (it runs as well as, not instead of, the task's own check). A change with no file outside `.hamstercule/` needs no check.\n- The hub's own loop and the orchestrator post \"do\" tasks with that check when it is set.\n- A test: with `required_check` set, a check-`none` task that adds an out-of-scope file is sent back and does not land.\n",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "human",
+ "posted": 1796263125
+}

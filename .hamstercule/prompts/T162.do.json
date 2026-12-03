@@ -1,0 +1,14 @@
+{
+ "id": "T162.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T162/report.md"
+ },
+ "ctx": {
+  "item": "T162",
+  "part": "do",
+  "kind": "do",
+  "title": "A run can require one check on every change; check-none tasks landed an out-of-scope file and broke every later check"
+ }
+}
