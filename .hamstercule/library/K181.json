@@ -1,0 +1,31 @@
+{
+ "id": "K181",
+ "kind": "lesson",
+ "title": "A check's seconds include its queue time",
+ "summary": "Read the 'N tests in Xs' line of check.N.json's tail, not its seconds field, to judge whether a suite ran long.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T174.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796337984,
+ "status": "open",
+ "chars": 259,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T174.do",
+  "commit": "cb8063b0e35f1216c2fa1a4cc3ce42256a8f4c36"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}
