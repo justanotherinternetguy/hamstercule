@@ -17,7 +17,7 @@ sys.path.insert(0, str(HERE))
 import fake_agent  # noqa: E402
 from hamstercule import board, engine, library, messages, metrics  # noqa: E402
 from hamstercule import hub as hubmod  # noqa: E402
-from hamstercule.gitio import IDENT, git  # noqa: E402
+from hamstercule.gitio import IDENT, git, strip_workspace  # noqa: E402
 from hamstercule.ws import HamError, Workspace  # noqa: E402
 from test_team import Team, sh  # noqa: E402
 
@@ -1109,6 +1109,43 @@ class Repairs(unittest.TestCase):
             board.record(Hub(ws), ws, st, c, item, dict(item), {"state": "open", "merge": "conflict",
                                                                  "why": ["conflicts in calc.py"]}, n)
         self.assertEqual(item.get("bounces"), 1)    # the first conflict is the branch's doing, the second is not
+
+    def test_a_change_done_as_no_change_completes_with_its_report_and_an_empty_one_without_is_sent_back(self):
+        ws = self.ws
+        head, _ = self.changes()
+        # ham/main holds code only, as a real hub's does: this project's first commit tracks its workspace too,
+        # and against that an empty submission would be a change that deletes the workspace.
+        base = strip_workspace(ws.root, head, head, "code only", self.tmp / "idx")
+        sh(ws.root, "update-ref", board.MAIN, base)
+        empty = git(ws.root, "commit-tree", f"{base}^{{tree}}", "-p", base, "-m", "nothing", env=IDENT)
+        with ws.lock():
+            st = board.load(ws)
+            a, b = (board.post(ws, st, t, "if there is no gain, change nothing and say so", "do", "tests", (),
+                               "human", True, 0) for t in ("speed up add", "speed up mul"))
+            for item_id in (a, b):
+                st["items"][item_id].update(state="checking", attempt=1, sub=empty, base=base, by="alice")
+            board.save(ws, st)
+        for item_id in (a, b):
+            ws.p("board", item_id).mkdir(parents=True, exist_ok=True)
+        ws.p("board", a, "report.md").write_text(
+            "# report\n\n## What changed\n\nNothing.\n\n## How it was checked\n\nTimed add.\n\n"
+            "## No change\n\nadd takes 41 ns before and after every rewrite tried: no gain.\n")
+        ws.p("board", b, "report.md").write_text("# report\n\n## What changed\n\nNothing.\n")
+        hub = Hub(ws)
+        board.work(hub, 100)
+        st = board.load(ws)
+        item = st["items"][a]
+        self.assertEqual((item["state"], item.get("outcome"), item.get("bounces", 0)), ("completed", "no change", 0))
+        self.assertEqual(hub.runs, [])                                  # no check ran
+        self.assertIn("41 ns", library.path(ws, item["finding"], "md").read_text())
+        self.assertIn(f"{a} [completed: no change]", board.text(ws, st))
+        done = [e for e in ws.read_jsonl(ws.p("events.jsonl"))
+                if e["event"] == "task_completed" and e.get("task") in (a, b)]
+        self.assertEqual([(e["task"], e.get("outcome")) for e in done], [(a, "no change")])
+        self.assertNotIn("steer", [(board.descriptor(ws, i) or {}).get("kind") for i in st["items"]])
+        other = st["items"][b]                                          # no report saying so: sent back as before
+        self.assertEqual((other["state"], other["bounces"]), ("open", 1))
+        self.assertIn("the submission changes nothing outside the workspace", other["why"][0])
 
     def test_notes_are_numbered_without_reading_the_thread_again(self):
         ws = self.ws

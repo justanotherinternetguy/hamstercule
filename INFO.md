@@ -501,6 +501,11 @@ What the hub enforces for the board:
   the conflicting files named and the earlier attempt kept at `ham/try/<task>.<n>`. One conflict does not count
   as a failed attempt; a second in a row does, toward `board.max_rework`, and so does a change that turns out to
   change nothing. A change that is already on `ham/main` completes the task.
+- **No change can be the answer.** When a `do` task's right outcome is to change nothing ("if there is no gain,
+  change nothing and say so"), the agent changes no file outside the workspace and gives its report a
+  `## No change` section saying why. The hub completes the task with the outcome `no change` (`[completed: no
+  change]` in `ham task list`, `task_completed` with `outcome` in the events), runs no check, counts no send-back
+  and keeps the report in the library like a research answer. An empty change without that section is sent back.
 - **A change that failed can be taken again at once.** The next agent's instructions say whose attempt it was
   and why it was sent back. `board.max_rework` sends the task to a person after that many failures in a row.
 - **An agent can say a check is wrong.** `ham work flag <task> "<reason>"` (MCP: `task_flag`) hands the task back

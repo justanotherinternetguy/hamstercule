@@ -31,7 +31,7 @@ import time
 from pathlib import Path
 
 from . import gate, library, messages, render, seed
-from .engine import Task, next_id, sections
+from .engine import HEADING, Task, next_id, sections
 from .gitio import IDENT, git, git_rc, rev, strip_workspace
 from .ws import WS, HamError, globbed, norm_pattern
 
@@ -1296,6 +1296,17 @@ def check_report(ws, st, t) -> list:
 
 
 REPORT_SECTIONS = ("What changed", "How it was checked")      # what a reader of a change reads first
+NO_CHANGE = "No change"     # the report's heading that says the right outcome of a `do` task is to change nothing
+
+
+def says_no_change(ws, item_id) -> bool:
+    """Does the report handed in for `item_id` say that the right outcome is no change, under a heading
+    `## No change`? A task whose text says "if there is no gain, change nothing and say so" is done that way."""
+    try:
+        text = ws.p("board", item_id, "report.md").read_text()
+    except OSError:
+        return False
+    return any(h.strip().lower().startswith(NO_CHANGE.lower()) for h in HEADING.findall(text))
 
 
 def task(ws, st, tid):
@@ -1586,6 +1597,7 @@ def advance(ws, st, item_id, now, retries):
                                   "off": bool(rec.get("seed_off"))}
             else:
                 item.pop("seeded", None)
+            item.pop("outcome", None)                               # what an earlier attempt came to
             item.update(sub=rec["sub"], base=rec["base"], by=rec["node"], why=[],
                         state="checking")
             if d["kind"] == "do":
@@ -1696,9 +1708,10 @@ def bounce(ws, st, item_id, item, now):
         ws.event("task_asked", task=item_id, node="hub")
 
 
-def keep_answer(ws, item_id, item, d, now):
+def keep_answer(ws, item_id, item, d, now, lead="Answer to", tags=("answer",)):
     """A handed-in answer goes into the library as a finding, where every agent's index, the planner's digest and
-    `ham recall` find it: a board nobody reads back is not memory. It stays provisional, like anything shared."""
+    `ham recall` find it: a board nobody reads back is not memory. It stays provisional, like anything shared.
+    The report of a change done as no change is kept the same way."""
     path = ws.p("board", item_id, "report.md")
     if not path.exists() or item.get("finding"):
         return
@@ -1707,9 +1720,9 @@ def keep_answer(ws, item_id, item, d, now):
     by, team = item.get("by") or "hub", ws.team() or {}
     try:
         entry = library.share(ws, "finding", d["title"], text=text[:library.MAX_BODY],
-                              summary=f"Answer to {item_id}. {said}"[:600],
+                              summary=f"{lead} {item_id}. {said}"[:600],
                               links=[item_id], by=by, owner=messages.owner(team, by),
-                              now=now, tags=["answer"], origin=library.origin(ws, team, by, f"{item_id}.do"))
+                              now=now, tags=list(tags), origin=library.origin(ws, team, by, f"{item_id}.do"))
         item["finding"] = entry["id"]
     except HamError:
         pass                # the answer is still on the board
@@ -2027,11 +2040,15 @@ def linked(root, tree, link) -> bool:
 
 def merge(hub, item_id, item, d, main, index):
     """The item's change on top of `main`, as one commit. Returns (commit, code, problems, why): `why` names what
-    kind of problem it is (nothing, conflict, there, scan), for what a send-back counts as."""
+    kind of problem it is (nothing, conflict, there, scan), for what a send-back counts as, or `unchanged` for a
+    submission that changes nothing and whose report says that is the outcome (`## No change`): it is done."""
     root = hub.root
     code = strip_workspace(root, item["sub"], item["base"], f"{item_id}: {d['title']}", index)
     if code == item["base"]:
-        return None, code, ["the submission changes nothing outside the workspace"], "nothing"
+        if says_no_change(hub.ws, item_id):
+            return None, code, ["the submission changes nothing, as its report says"], "unchanged"
+        return None, code, ["the submission changes nothing outside the workspace (if no change is the right "
+                            f"outcome, say why in a report section \"## {NO_CHANGE}\")"], "nothing"
     rc, out, err = git_rc(root, "merge-tree", "--write-tree", "--name-only", "--merge-base", item["base"], main, code)
     lines = out.splitlines()
     if rc == 1:
@@ -2057,6 +2074,8 @@ def unmerged(hub, item_id, item, code, problems, why, main) -> dict:
     land: it is done. Otherwise it goes back, and what the author made stays reachable for the next attempt."""
     if why == "there":
         return {"state": "completed", "main_at": main, "landed": main, "already": True}
+    if why == "unchanged":          # done as no change: nothing to land, nothing to check, nothing sent back
+        return {"state": "completed", "main_at": main, "unchanged": True}
     if code != item["base"]:
         git(hub.root, "update-ref", f"refs/heads/ham/try/{item_id}.{item['attempt']}", code)
     return {"state": "open", "why": problems, "merge": why}
@@ -2179,13 +2198,23 @@ def record(hub, ws, st, item_id, item, snap, res, now) -> bool:
         item.pop("conflicts", None)
     if res["state"] == "completed":
         item["done"] = now
-        if res.get("already"):
+        if res.get("unchanged"):
+            item["outcome"] = "no change"
+            messages.append(ws, item_id, "hub", "no-change", "done with no change, as its report says: the report "
+                            "is kept in the library", now)
+        elif res.get("already"):
             messages.append(ws, item_id, "hub", "landed", "everything it changes is on ham/main already, from "
                             "another change: there is nothing left to land", now)
         for ref in git(hub.root, "for-each-ref", "--format=%(refname)", f"refs/heads/ham/try/{item_id}.*").split():
             git(hub.root, "update-ref", "-d", ref, check=False)     # the attempts are in ham/main now
-        ws.event("task_completed", task=item_id, by=item.get("by"), commit=res["landed"])
-        if not res.get("already"):
+        ws.event("task_completed", task=item_id, by=item.get("by"), commit=res.get("landed"),
+                 **({"outcome": "no change"} if res.get("unchanged") else {}))
+        if res.get("unchanged"):        # kept like a written answer; the lessons it was given count as help
+            d = descriptor(ws, item_id) or {"title": item_id}
+            item.pop("seeded", None)
+            keep_answer(ws, item_id, item, d, now, "No change for", ("answer", "no-change"))
+            learned(ws, item_id, item, d, now, True)
+        elif not res.get("already"):
             nearby(hub, ws, st, item_id, res["landed"], now)
             seed_scored(hub, ws, item_id, item.pop("seeded", None), res["landed"])
             learned(ws, item_id, item, descriptor(ws, item_id) or {"title": item_id}, now, True)
@@ -2470,6 +2499,7 @@ def rows(ws, st) -> list:
         clash = sorted({o for k in st.get("clashes", {}) if item_id in k.split("|") for o in k.split("|")} - {item_id})
         out.append({"id": item_id, "kind": d.get("kind"), "title": d.get("title"), "state": state,
                     "attempt": item["attempt"], "by": item.get("by"), "holder": holder, "posted_by": d.get("posted_by"),
+                    "outcome": item.get("outcome") if item["state"] == "completed" else None,
                     "ended": (item.get("done") or d.get("posted")) if item["state"] in SETTLED else None,
                     "owner": d.get("owner"), "behaviours": d.get("behaviours", []),
                     "check": (item.get("check") or {}).get("ok") if item.get("check") else None,
@@ -2512,6 +2542,7 @@ def text(ws, st) -> str:
         # A task somebody holds is being worked on, whatever it waited as before.
         state = {"open": "working", "rework": "working again"}.get(r["state"], r["state"]) \
             if r["holder"] else r["state"]
+        state += f": {r['outcome']}" if r.get("outcome") else ""        # completed: no change
         lines.append(f"  {r['id']} [{state}] {r['title']}"
                      + (f" (held by {r['holder']})" if r["holder"] else "")
                      + (f" (done by {r['by']})" if r["state"] == "completed" and r["by"] else "")

@@ -8,5 +8,6 @@ Ship the change in this worktree: done when it runs, is wired in, and does what 
 - No unrequested setup; add missing packages to the dependency file (install on the cluster, or for your user if none).
 - Do not tidy untouched code or commit.
 - {{check_line}}
+- If the right outcome is no change (the task says so, or nothing helps), change no file outside the workspace and give the report a `## No change` section saying why, with the numbers: the hub completes it with no change. An empty change without that section is sent back.
 
 Write the report under "Output files" with the Must sections (`## Worth knowing` if needed); put logs in `files/` beside it. Nothing else in the workspace is handed in.

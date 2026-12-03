@@ -1919,7 +1919,8 @@ def describe(e) -> str:
         return f"{task}: {who} turned shared material into {', '.join(e.get('made', [])) or 'no tasks'}"
     if k == "ledger_added":
         return f"ledger {e.get('id')} ({e.get('what')}, {e.get('how')}): {e.get('statement', '')[:300]}"
-    said = {"task_completed": "completed", "task_reviewed": f"reviewed by {who}: {e.get('verdict')}",
+    said = {"task_completed": "completed" + (f" with {e['outcome']}" if e.get("outcome") else ""),
+            "task_reviewed": f"reviewed by {who}: {e.get('verdict')}",
             "task_asked": f"is waiting for a person: {who} asked a question (`ham task show {task}`)",
             "task_flagged": f"is waiting for a person: {who} says its check is wrong (`ham task show {task}`)",
             "task_superseded": f"was replaced by {e.get('replacement')}",

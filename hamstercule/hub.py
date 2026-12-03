@@ -260,7 +260,8 @@ def log_line(e) -> str | None:
         "task_sent_back": f"{task} sent back: " + "; ".join(map(str, e.get("why", [])))[:300],
         "task_posted": f"{task} posted by {who}" + ("" if e.get("approved") else ", waiting for `ham task approve`"),
         "task_reviewed": f"{task} reviewed by {who}: {e.get('verdict')}",
-        "task_completed": f"{task} completed" + (f", landed as {str(e.get('commit'))[:8]}" if e.get("commit") else ""),
+        "task_completed": f"{task} completed" + (f", landed as {str(e.get('commit'))[:8]}" if e.get("commit") else
+                                                 f" with {e['outcome']}" if e.get("outcome") else ""),
         "task_asked": f"{task} waits for a person: {who} asked a question (`ham task show {task}`)",
         "task_flagged": f"{task} waits for a person: {who} says its check `{e.get('check')}` is wrong "
                         f"(`ham task show {task}`)",
