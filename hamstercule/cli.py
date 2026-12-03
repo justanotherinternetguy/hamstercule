@@ -2132,8 +2132,15 @@ def cmd_agent(args):
         counts[n.cfg["name"]] = n.serve(parallel=args.parallel, out=say(n), stop=stop, pool=pool,
                                         idle=args.idle * 60 if args.idle else None)
     _term_is_interrupt()
-    _serve_nodes(nodes, run, stop, mark, out=emit)
+    try:
+        _serve_nodes(nodes, run, stop, mark, out=emit, pool=pool)
+    except BaseException:
+        if pool.handed:                 # the processes on the new code end with this one (when it is the first)
+            pool.handoff.finish(stopping=True, out=emit)
+        raise
     emit(f"stopped after {sum(counts.values())} task(s)")
+    if pool.handed:                     # its tasks handed in, new work goes to the process on the new code
+        return pool.handoff.finish(stopping=stop.is_set(), out=emit)
     return 0
 
 
@@ -2149,6 +2156,11 @@ def _agent_nodes(args, roots, mark, off, emit):
         here = selfupdate.HERE.resolve()
         proj = next((n.proj for n in nodes if n.proj.resolve() == here), nodes[0].proj)
         keep = selfupdate.Keep(mark.parent, selfupdate.HERE, out=emit, proj=proj)
+    if keep is not None:                # a code move does not idle the free slots behind one long task
+        pool.handoff = nodemod.Handoff(mark.parent / "handoff")
+        if not os.environ.get(nodemod.Handoff.TOP):
+            pool.handoff.clear_dead()
+        pool.successor = pool.handoff.spawn
     for n in nodes:
         n.keep = keep
         h = n.use(args.harness, args.agent_cmd)
@@ -2162,14 +2174,15 @@ def _agent_nodes(args, roots, mark, off, emit):
     return nodes, pool
 
 
-def _serve_nodes(nodes, run, stop, mark=None, out=print):
+def _serve_nodes(nodes, run, stop, mark=None, out=print, pool=None):
     """Run `run(node)` for every node in a thread of its own until all have ended. Ctrl-C (or SIGTERM) stops them
     all. With `mark` (the node's selfupdate marker): an exception from a node's loop reaches here and, while new
     code is starting, puts the old code back (selfupdate.crashed); a stop, or a hub that rejects the node's key,
-    never does."""
+    never does. Once the process handed its work over (`pool.handed`), the marker is the new process's."""
     import threading
     from . import node as nodemod, selfupdate
     errors = []
+    mine = lambda: mark if pool is None or not pool.handed else None
 
     def go(n):
         try:
@@ -2198,13 +2211,13 @@ def _serve_nodes(nodes, run, stop, mark=None, out=print):
                 th.join(1)
     except KeyboardInterrupt:
         down()
-        if mark is not None:
+        if mine() is not None:
             selfupdate.interrupted(mark)
         return
     err = errors[0] if errors else None
     if err is not None:
         down()
-    if mark is not None:
+    if mine() is not None:
         if err is None or isinstance(err, (KeyboardInterrupt, nodemod.Unauthorized)):
             selfupdate.interrupted(mark)            # ended without failing: the next start counts as the first
         else:

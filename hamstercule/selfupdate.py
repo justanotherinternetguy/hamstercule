@@ -372,10 +372,36 @@ def exec_again():
     os.execv(sys.executable, argv())
 
 
-def switch(path, new, d=HERE, running=None) -> str:
+def spawn(env=None):
+    """Start this process's own command line again as a new process (`exec_again`, but this one goes on), with
+    `env` added to its environment. Its output goes where this process's does. Returns the subprocess.Popen."""
+    for f in (sys.stdout, sys.stderr):
+        try:
+            f.flush()
+        except (OSError, ValueError):
+            pass
+    return subprocess.Popen(argv(), env={**os.environ, **(env or {})}, stdin=subprocess.DEVNULL)
+
+
+def subreaper() -> bool:
+    """Make this process the one that orphaned processes it started, and theirs, are handed to (Linux's
+    PR_SET_CHILD_SUBREAPER): a process started by `spawn` that ends leaves the one it started to this one. True
+    when it is."""
+    if not sys.platform.startswith("linux"):
+        return False
+    try:
+        import ctypes
+        return ctypes.CDLL(None, use_errno=True).prctl(36, 1, 0, 0, 0) == 0    # PR_SET_CHILD_SUBREAPER
+    except (OSError, AttributeError):
+        return False
+
+
+def switch(path, new, d=HERE, running=None, restart=None) -> str:
     """Move `d` forward to `new` and run this process's command again on it. Returns only when it could not,
     with why; then nothing moved. When `d` is at `new` already (a sibling process or the hub moved it), nothing is
-    merged and the marker says `moved_head` false, with `from` the commit this process runs (`running`)."""
+    merged and the marker says `moved_head` false, with `from` the commit this process runs (`running`).
+    With `restart` (a callable giving why it could not, or ''), that starts the new code instead of an exec of this
+    process, which goes on: '' once it did; when it could not, `d` goes back as after a failed start."""
     why = ""
     with clone_lock(d):
         st = commit_state(d, new) or {}
@@ -398,21 +424,31 @@ def switch(path, new, d=HERE, running=None) -> str:
                 mark = {"from": cur, "moved_head": True}
         if not why:
             m = read(path)
+            before = dict(m)
             m.update({"phase": "switching", "to": new, "at": int(time.time()), **mark})
             write(path, m)
     if why:
         fail(path, new, why)
         return why
+    if restart is not None:
+        why = restart()
+        if why and mark["moved_head"]:
+            back(path, f"no process could be started on it: {why}", d, out=lambda *_: None, restart=False)
+        elif why:
+            write(path, before)
+        return why
     exec_again()
     return "exec returned"                  # never: execv replaces the process or raises
 
 
-def join(path, new, d=HERE, running=None) -> str:
+def join(path, new, d=HERE, running=None, restart=None) -> str:
     """Run this process's command again on `new`, which a sibling process already moved `d` to and found healthy
     (its shared commit record says `ok`): nothing is merged and `d` does not change, so no exclusive active lock is
     needed. The marker says `moved_head` false, with `from` the commit this process runs (`running`). Returns only
     when it could not (`d` is not at `new`, or `new` is not `ok` there), with why; no failure is remembered, so the
-    next pass tries again or finds the commit failed."""
+    next pass tries again or finds the commit failed. `restart`: as for `switch` (the marker is put back when it
+    could not)."""
+    before = None
     with clone_lock(d):
         cur = head(d)
         if cur != new:
@@ -421,9 +457,15 @@ def join(path, new, d=HERE, running=None) -> str:
         if st.get("state") != "ok":
             return f"{new[:10]} is {st.get('state') or 'not verified'} in {d}, not ok"
         m = read(path)
+        before = dict(m)
         m.update({"phase": "switching", "to": new, "from": running or cur, "moved_head": False,
                   "at": int(time.time())})
         write(path, m)
+    if restart is not None:
+        why = restart()
+        if why:
+            write(path, before)
+        return why
     exec_again()
     return "exec returned"                  # never: execv replaces the process or raises
 
@@ -687,9 +729,9 @@ class Keep:
         self.said = why
         return not why
 
-    def take(self, want, fetch) -> str:
+    def take(self, want, fetch, restart=None) -> str:
         """Fetch `want` (fetch() gives the hub's bundle), try it and restart onto it. Returns only when it did
-        not, with why."""
+        not, with why. `restart`: as for `switch`."""
         if self.proj is not None and self.d.resolve() == Path(self.proj).resolve():
             return f"{self.d} is the joined project clone itself"
         fd, name = tempfile.mkstemp(suffix=".bundle", prefix="ham-code-")
@@ -720,4 +762,4 @@ class Keep:
             self.out(f"not moving to {want[:10]}: {why}")
             return why
         self.out(f"moving to {want[:10]}, the hub's code, and restarting")
-        return switch(self.path, want, self.d, running=self.commit)
+        return switch(self.path, want, self.d, running=self.commit, restart=restart)

@@ -66,17 +66,34 @@ class Pool:
         self.active, self.want_code, self.draining = None, None, False
         self.waiting = None             # the commit a sibling process's task holds this one off, once said
         self.moving = threading.Lock()  # one node of the process moves the code at a time
+        self.drain_since = 0.0          # when it began to drain
+        self.held = set()               # (project, task) of every task at work in this process
+        self.handoff = None             # Handoff: the tasks earlier processes of this `ham agent` still run
+        self.successor = None           # starts this command again on new code (`ham agent` only): see Handoff
+        self.handed = None              # the commit a process started for the free slots runs: none taken here
+
+    def elsewhere(self) -> int:
+        """Slots the tasks of earlier processes of this `ham agent` take (Handoff): not this one's to fill."""
+        return self.handoff.count() if self.handoff is not None else 0
+
+    def theirs(self, proj) -> set:
+        """The tasks of the project `proj` that an earlier process of this `ham agent` runs."""
+        return self.handoff.theirs(proj) if self.handoff is not None else set()
 
     def room(self) -> int:
+        other = self.elsewhere()
         with self.lock:
-            return self.slots - self.used
+            return self.slots - self.used - other
 
     def reserve(self, n) -> int:
         """Take up to `n` free slots at once, and say how many were taken (none while draining). A node takes its
         slots before it asks the hub for tasks, so two nodes of one process never count the same free slot. A
-        reserved slot holds nothing else: `start` it when a task comes for it, `unreserve` it when none did."""
+        reserved slot holds nothing else: `start` it when a task comes for it, `unreserve` it when none did.
+        Slots that earlier processes' tasks take are not free (they only end, never start, so none is counted
+        twice)."""
+        other = self.elsewhere()
         with self.lock:
-            k = 0 if self.draining else max(0, min(n, self.slots - self.used))
+            k = 0 if self.draining else max(0, min(n, self.slots - self.used - other))
             self.used += k
             return k
 
@@ -106,6 +123,167 @@ class Pool:
         """Take no task until `until`: the account the agents run on is out of usage."""
         with self.lock:
             self.paused = max(self.paused, until)
+
+
+class Handoff:
+    """A code move that does not idle the pool behind one long task. A `ham agent` that has drained for
+    Node.HANDOFF_AFTER seconds with tasks still at work and slots free starts its own command again on the new code
+    (`Pool.successor`, `selfupdate.spawn`), for the free slots. The old process takes no new task, keeps only its
+    running ones, hands them in, and then ends: or, when it is the first of them (the service's own process), waits
+    for the processes started after it, and ends with them (it is their `subreaper`, so a later one that ends
+    leaves the one it started to it).
+
+    Every process that handed over keeps a record, `<host>/handoff/<pid>.json` (host/ is the node's own; no agent
+    writes there): its tasks at work, by project, and the process it started. A process counts the tasks in the
+    records of live processes other than itself as slots taken (Pool.elsewhere) and leaves those tasks alone
+    (Pool.theirs): it never prepares, runs, beats or drops them. A record only shrinks after it is written, and it
+    is written before the new process starts, so no slot is ever counted free twice: the processes together never
+    run more than --parallel tasks."""
+
+    TOP = "HAM_HANDOFF_TOP"         # pid:start:reaper of the first process (reaper 1: it is a subreaper), given to
+                                    # every process started after it
+
+    def __init__(self, d, me=None):
+        self.d = Path(d)
+        self.me = str(me or os.getpid())
+
+    @staticmethod
+    def alive(pid, start) -> bool:
+        """Is the process `pid` that started at `start` (drive.proc_start) still running (and not a zombie)?"""
+        if not isinstance(pid, int) or pid <= 1:
+            return False
+        try:
+            st = Path(f"/proc/{pid}/stat").read_text()
+        except OSError:
+            st = None
+        if st is not None:
+            fields = st.rsplit(")", 1)[1].split()
+            return fields[0] != "Z" and (start is None or str(start) == fields[19])
+        try:
+            os.kill(pid, 0)
+            return True
+        except ProcessLookupError:
+            return False
+        except OSError:
+            return True
+
+    def records(self) -> dict:
+        """{name: record} of every record here, live or not."""
+        out = {}
+        with contextlib.suppress(OSError):
+            for f in self.d.glob("*.json"):
+                try:
+                    rec = json.loads(read_plain(f) or "")
+                except ValueError:
+                    continue
+                if isinstance(rec, dict):
+                    out[f.stem] = rec
+        return out
+
+    def others(self) -> list:
+        """The records of live processes other than this one."""
+        return [r for k, r in self.records().items() if k != self.me and self.alive(r.get("pid"), r.get("start"))]
+
+    def theirs(self, proj) -> set:
+        got = set()
+        for r in self.others():
+            tasks = r.get("tasks") if isinstance(r.get("tasks"), dict) else {}
+            ids = tasks.get(str(Path(proj).resolve()))
+            got |= {t for t in ids if isinstance(t, str)} if isinstance(ids, list) else set()
+        return got
+
+    def count(self) -> int:
+        n = 0
+        for r in self.others():
+            tasks = r.get("tasks") if isinstance(r.get("tasks"), dict) else {}
+            n += sum(len(v) for v in tasks.values() if isinstance(v, list))
+        return n
+
+    def write(self, held, child=None, commit=None):
+        """Record the tasks at work here (`held`: {(project, task)}) and the process started for the free slots."""
+        old = self.records().get(self.me) or {}
+        tasks = {}
+        for proj, tid in held:
+            tasks.setdefault(str(proj), []).append(tid)
+        rec = {"pid": os.getpid(), "start": drive.proc_start(os.getpid()), "tasks": tasks,
+               "child": child if child is not None else old.get("child"), "commit": commit or old.get("commit")}
+        self.d.mkdir(mode=0o700, parents=True, exist_ok=True)
+        write_plain(self.d / f"{self.me}.json", json.dumps(rec))
+
+    def forget(self):
+        clear(self.d / f"{self.me}.json")
+
+    def spawn(self, want=None) -> dict:
+        """Start this process's command again (`selfupdate.spawn`), as Pool.successor: the first process to do so
+        becomes the subreaper of those after it, and they are told which it is. Gives the new one's pid and start."""
+        top = os.environ.get(self.TOP) or f"{os.getpid()}:{drive.proc_start(os.getpid())}:{int(selfupdate.subreaper())}"
+        self.child = selfupdate.spawn({self.TOP: top})      # kept: never reaped behind finish's back
+        return {"pid": self.child.pid, "start": drive.proc_start(self.child.pid)}
+
+    def clear_dead(self):
+        """At a fresh start: the records of processes gone (a service that was stopped) go."""
+        for k, r in self.records().items():
+            if not self.alive(r.get("pid"), r.get("start")):
+                clear(self.d / f"{k}.json")
+
+    def chain(self) -> list:
+        """The processes started after this one, one by one ([(pid, start)]), the last the one that serves now."""
+        recs, out, seen = {str(r.get("pid")): r for r in self.records().values()}, [], set()
+        child = (self.records().get(self.me) or {}).get("child")
+        while isinstance(child, dict) and isinstance(child.get("pid"), int) and child["pid"] not in seen:
+            seen.add(child["pid"])
+            out.append((child["pid"], child.get("start")))
+            rec = recs.get(str(child["pid"]))
+            child = rec.get("child") if isinstance(rec, dict) and rec.get("start") == child.get("start") else None
+        return out
+
+    def finish(self, stopping=False, out=print, every=1.0, grace=60) -> int:
+        """This process handed over, and its own tasks have ended (or it is `stopping`). One started by an earlier
+        process that is a subreaper just ends: the process it started goes on, under that one. The first waits for
+        those started after it, ending them when it is stopped, and gives the exit code of the last."""
+        self.write(set())
+        pid, start, reaper = (os.environ.get(self.TOP, "").split(":") + ["", "", ""])[:3]
+        first = not pid or pid == str(os.getpid())
+        if not first and reaper == "1" and pid.isdigit() and \
+                self.alive(int(pid), int(start) if start.isdigit() else None):
+            out("its tasks have ended: the process on the new code carries on")
+            return 0
+        codes, deadline, chain = {}, None, []
+
+        def reap():
+            while True:
+                try:
+                    pid, status = os.waitpid(-1, os.WNOHANG)
+                except ChildProcessError:
+                    return
+                if not pid:
+                    return
+                codes[pid] = os.waitstatus_to_exitcode(status) if hasattr(os, "waitstatus_to_exitcode") else status
+
+        def end(live):
+            for pid, _ in live:
+                with contextlib.suppress(OSError):
+                    os.kill(pid, signal.SIGTERM)
+            return time.time() + grace
+        if not stopping:
+            out("its tasks have ended: waiting for the processes on the new code")
+        while True:
+            try:
+                reap()
+                chain = self.chain()
+                live = [(p, s) for p, s in chain if self.alive(p, s)]
+                if not live or (deadline is not None and time.time() > deadline):
+                    break
+                if stopping and deadline is None:
+                    deadline = end(live)
+                time.sleep(every)
+            except KeyboardInterrupt:       # stopped (SIGTERM, Ctrl-C): so are they
+                stopping = True
+        reap()                              # the last one may have ended between the reap and the look above
+        for k in (self.records() if first else [self.me]):
+            clear(self.d / f"{k}.json")
+        code = codes.get(chain[-1][0], 0) if chain else 0
+        return 128 - code if code < 0 else code
 
 
 class Refused(HamError):
@@ -264,6 +442,8 @@ class Node:
     RETRY = 15                      # seconds a standing agent waits after a pass that went wrong
     keep = None                     # selfupdate.Keep: this process follows the hub's code (`ham agent` only)
     draining = False                # taking no task until it has moved to the hub's code
+    handed = None                   # the commit a process started for the free slots runs (Handoff)
+    HANDOFF_AFTER = 600             # seconds it drains with tasks at work before that process is started
     well = False                    # a first cycle of `serve` reached the hub: new code that got this far stays
     tried = 0.0                     # when it last tried to move to the hub's code
     pinged = 0.0                    # when it last told the hub it drains with nothing at work
@@ -572,7 +752,10 @@ class Node:
         """What the hub is told of the code this process runs: its commit, and when it follows the hub's code, a
         commit it could not take and why it cannot move (`Keep.report`)."""
         if self.keep is not None:
-            return self.keep.report()
+            rep = self.keep.report()
+            if self.handed:             # new work is the new process's: the node runs what that one does
+                rep["commit"] = self.handed
+            return rep
         if "commit" not in _HEAD:               # it does not change while the process runs
             _HEAD["commit"] = selfupdate.head(selfupdate.HERE)
         return {"commit": _HEAD["commit"]}
@@ -799,9 +982,10 @@ class Node:
         with self.edit() as cfg:
             before, cfg["leases"] = cfg["leases"], leases
         held = {t: (before.get(t) or {}).get("lease") == l["lease"] for t, l in leases.items()}
-        for t in before:
-            if not held.get(t):             # gone, or leased again from scratch: what was done under the old
-                self.unlink(t)              # lease is at an older base, and any agent at work on it is ended
+        working = getattr(self, "working", {})
+        for t in before:                    # gone, or leased again from scratch: what was done under the old
+            if not held.get(t) and (t not in skip or t in working):     # lease is at an older base, and any
+                self.unlink(t)              # agent at work on it is ended (by the process that runs it)
         tar = None
         if not all(held.values()):          # only a new lease needs the hub's state brought here
             self.sync(reply.get("gen", 0))
@@ -1048,6 +1232,7 @@ class Node:
         self.working = running
         stop = stop or threading.Event()
         pool = pool or Pool(parallel)
+        pkey = str(getattr(self, "proj", ""))      # this node's tasks in the pool's record of what is at work
 
         def unauthorized(err):
             if not fatal.is_set():
@@ -1136,6 +1321,8 @@ class Node:
                 except Exception:
                     pass
             finally:
+                with pool.lock:
+                    pool.held.discard((pkey, t["id"]))
                 pool.give()
                 getattr(self, "activity", {}).pop(t["id"], None)
                 self.stops.pop(t["id"], None)       # a later lease of the task starts with an event of its own
@@ -1168,8 +1355,12 @@ class Node:
                             raise
                         except Exception:                       # out of reach now: the work below says so, and
                             pass                                # the key is asked for again next time round
+                    theirs = pool.theirs(pkey)         # what earlier processes run (Handoff)
                     if busy and time.time() - beat_at >= self.beat_every:
-                        replies = self.beat()
+                        # only its own: what an earlier process runs it beats itself, and a process that handed
+                        # over beats nothing of the new one's
+                        others = set(self.leases()) - busy if pool.handed else theirs
+                        replies = self.beat(skip=others) if others else self.beat()
                         for tid, reply in replies.items():
                             if "no such lease" in str(reply.get("error", "")):      # failed, expired or re-issued
                                 self.drop(tid)
@@ -1180,6 +1371,8 @@ class Node:
                             heard(self.named(r))
                         if replies:
                             reached()
+                    if pool.handed and not busy:        # handed over, and its own tasks have ended
+                        break
                     if self.keep is not None:
                         wait = self.drain(pool, busy, out)
                         if wait:                        # taking no task until it has moved to the hub's code
@@ -1199,7 +1392,8 @@ class Node:
                         continue
                     try:
                         # the hub counts what it hands out against the leases held: the ones at work, and the slots
-                        got = self.ask(len(busy) + slots, skip=busy)
+                        # (and those an earlier process runs, which are its, not this one's, to run and hand in)
+                        got = self.ask(len(busy) + len(theirs) + slots, skip=busy | theirs)
                         reached()
                         heard(got.get("code"))
                         for f in got.get("failed", []):     # handed back, not held (and beaten for) with nobody at it
@@ -1210,13 +1404,15 @@ class Node:
                                 raise
                             except HamError:
                                 pass
-                        fresh = [t for t in got["tasks"] if t["id"] not in busy]
+                        fresh = [t for t in got["tasks"] if t["id"] not in busy and t["id"] not in theirs]
                         for t in list(fresh):
                             if not slots:                   # more than it asked for (a lease the hub still counted
                                 self.release(t["id"], why="this node has no free slot for it")  # as held): hand
                                 fresh.remove(t)                                                 # it on
                                 continue
                             pool.start()                    # its thread gives the slot back when it ends
+                            with pool.lock:
+                                pool.held.add((pkey, t["id"]))
                             slots -= 1
                             th = threading.Thread(target=work, args=(t,), daemon=True)
                             with guard:
@@ -1251,7 +1447,18 @@ class Node:
     def drain(self, pool, busy, out) -> float:
         """While the hub runs a commit this process should move to, take no task (every node of the process alike),
         and once none runs move to it and restart (`Keep.take`). Returns how long to wait before the next pass
-        while draining, or 0 to go on working: nothing to move to, or the move failed (the next report says why)."""
+        while draining, or 0 to go on working: nothing to move to, or the move failed (the next report says why).
+
+        Drained for HANDOFF_AFTER seconds with its own tasks still at work and a slot free, it starts its command
+        again on the new code for the free slots (Handoff), and from then on only keeps the record of what it runs."""
+        if pool.handed:                     # the new process takes the work: this one ends with its own tasks
+            self.handed, self.draining = pool.handed, False
+            with pool.lock:
+                held = set(pool.held)
+            if held != getattr(pool, "recorded", None):
+                pool.handoff.write(held)
+                pool.recorded = held
+            return 2
         want = pool.want_code
         wanted = self.keep.wants(want)
         if not wanted:                      # no hub offer to follow (a hub of another run offers none): the clone
@@ -1264,6 +1471,7 @@ class Node:
             pool.draining = self.draining = False
             return 0
         if not pool.draining:
+            pool.drain_since = time.time()
             if want == self.clone_seen:
                 out(f"{self.keep.d} moved to {want[:10]}, which a sibling process runs: taking no new task, and "
                     "restarting onto it once the tasks at work end")
@@ -1278,7 +1486,10 @@ class Node:
             # a hub naming a commit this process does not take leaves a move to the clone's own commit as it is
             if commit and (want != self.clone_seen or self.keep.wants(commit)):
                 pool.want_code = want = commit
-        if pool.room() != pool.slots:
+        if pool.used:                       # tasks at work here (or a slot reserved by a node asking)
+            if (pool.successor is not None and pool.handoff is not None and pool.running and pool.room() > 0
+                    and time.time() - pool.drain_since >= self.HANDOFF_AFTER):
+                return self.move(pool, want, out, handoff=True)
             return 2
         wait = self.move(pool, want, out)
         if self.keep.wants(want):
@@ -1301,9 +1512,11 @@ class Node:
         self.clone_seen = got
         return got
 
-    def move(self, pool, want, out) -> float:
+    def move(self, pool, want, out, handoff=False) -> float:
         """No task runs in this process: move the code clone to `want` and restart, once no sibling process on the
         same clone runs a task either. Returns only when it did not, with how long to wait before trying again.
+        With `handoff`, tasks do run here: the new code starts in a process of its own instead (`hand_off`), and
+        this one, which no longer holds the clone's active lock, goes on with them; it returns then too.
 
         A sibling process that moved the clone to `want` already and whose start of it went well (the clone's
         shared commit record says `ok`) leaves nothing to move: this process restarts onto it at once, without
@@ -1314,16 +1527,20 @@ class Node:
         if not pool.moving.acquire(blocking=False):    # another node of this process is at it
             return 2
         try:
-            if pool.room() != pool.slots or time.time() - self.tried < 60:    # a failed try: again a minute later
+            if (pool.used and not handoff) or time.time() - self.tried < 60:    # a failed try: again a minute later
                 return 2
+            restart = (lambda: self.hand_off(pool, want, out)) if handoff else None
             if selfupdate.head(self.keep.d) == want:
                 st = selfupdate.commit_state(self.keep.d, want) or {}
                 state, at = st.get("state"), st.get("at")
                 if state == "ok":
-                    if pool.active is not None:
+                    if pool.active is not None and not handoff:
                         pool.active.release()
                     said, pool.waiting = pool.waiting, None
-                    why = selfupdate.join(self.keep.path, want, self.keep.d, running=self.keep.commit)
+                    why = selfupdate.join(self.keep.path, want, self.keep.d, running=self.keep.commit,
+                                          restart=restart)
+                    if handoff and not why:
+                        return 2
                     if why and self.keep.wants(want):    # moved on or not ok meanwhile: the next pass looks again
                         pool.waiting = ("join", want, why)
                         if said != pool.waiting:
@@ -1337,6 +1554,8 @@ class Node:
             if pool.active is not None:
                 pool.active.release()
             fd = selfupdate.try_exclusive_active(self.keep.d)
+            if fd is None and handoff and pool.active is not None:      # its tasks hold the clone again
+                pool.active.acquire()
             if fd is None and selfupdate.sibling_moving(self.keep.d):   # not a task: a sibling's Keep.take
                 if pool.waiting != ("updating", want):
                     pool.waiting = ("updating", want)
@@ -1352,14 +1571,38 @@ class Node:
             self.tried = time.time()
             try:
                 with selfupdate.moving(self.keep.d):           # siblings refused the lock see it is a move
-                    why = self.keep.take(want, self.get_code)  # returns only when it did not restart
-            finally:
+                    why = self.keep.take(want, self.get_code, restart=restart)  # returns only when it did not
+            finally:                                                            # restart (or handed over)
                 selfupdate.release_exclusive(fd)
+                if handoff and not pool.handed and pool.active is not None:     # still its tasks' code
+                    pool.active.acquire()
+            if handoff and not why:
+                return 2
             if why and self.keep.wants(want):
                 out(f"could not move to the hub's code {want[:10]} yet: {why}")
             return 2
         finally:
             pool.moving.release()
+
+    def hand_off(self, pool, want, out) -> str:
+        """Start the new code `want` (on the clone now) in a process of its own for the free slots (Handoff), and
+        keep only the tasks at work here. '' once it did, else why it could not."""
+        with pool.lock:
+            held = set(pool.held)
+        pool.handoff.write(held, commit=want)      # before the new process counts its slots
+        try:
+            child = pool.successor(want)
+        except Exception as e:                      # noqa: BLE001  said, and the node drains on as before
+            pool.handoff.forget()
+            return f"{type(e).__name__}: {e}"
+        pool.handoff.write(held, child=child, commit=want)
+        pool.handed, self.handed, self.draining = want, want, False
+        if pool.active is not None:                 # its tasks no longer hold the clone: the next move is not theirs
+            pool.active.release()
+        out(f"drained {time.time() - pool.drain_since:.0f} s with {len(held)} task(s) still at work: {want[:10]} "
+            f"now runs in a new process (pid {child.get('pid')}) for the free slots; this one takes no new task, "
+            "and ends once its own are handed in")
+        return ""
 
     def shutdown(self, wait=30):
         """End every agent at work for this node and hand its task back, at once. A node that stops otherwise
@@ -1580,12 +1823,13 @@ class Node:
             return {"ok": False, "error": f"this node holds no lease on {tid}"}
         return self.send("progress", {"task": tid, "lease": lease["lease"], "text": text, "milestone": milestone})
 
-    def beat(self, tid=None, note=None, wait=20) -> dict:
+    def beat(self, tid=None, note=None, wait=20, skip=()) -> dict:
         """Tell the hub this node is still at work on what it holds. The note is one line on where the work
-        stands: given here, or the first lines of `.hamstercule/progress.md` in the task's worktree."""
+        stands: given here, or the first lines of `.hamstercule/progress.md` in the task's worktree. `skip`: tasks
+        another process of this node runs, and beats."""
         out = {}
         for t, lease in self.leases().items():
-            if tid and t != tid:
+            if tid and t != tid or t in skip:
                 continue
             said = note
             if said is None:

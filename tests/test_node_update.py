@@ -607,6 +607,105 @@ class NodeFollowsTheHub(unittest.TestCase):
         self.assertEqual((self.head(), selfupdate.read(mark)["phase"]), (self.c2, "switching"))
         self.assertNotIn("failed", selfupdate.read(mark))
 
+    @unittest.skipIf(selfupdate.fcntl is None, "no flock on this platform")
+    def test_a_long_task_does_not_idle_the_free_slots_new_code_takes_them_in_a_process_of_its_own(self):
+        import threading
+        import time
+        nm = self.nodemod
+        n, pool, lines = self.node(), self.pool(3), []
+        n.HANDOFF_AFTER = 0.5
+        pool.handoff = nm.Handoff(self.d / "handoff", me="old")
+        guard, now, most, handed, asks, queue = threading.Lock(), [0], [0], {}, {"old": [], "new": []}, \
+            [f"T00{i}.do" for i in range(2, 6)]
+        release, drained, started = threading.Event(), [], []
+
+        def lease(node, tid):
+            with node.edit() as cfg:
+                cfg["leases"][tid] = {"base": "0" * 40, "attempt": 1, "lease": f"L-{tid}"}
+            return {"id": tid, "role": "worker", "worktree": "/w", "lease": f"L-{tid}"}
+
+        def submit(node, who):
+            def go(tid):
+                with node.edit() as cfg:
+                    cfg["leases"].pop(tid, None)
+                handed[tid] = (who, node.keep.commit)
+                return {"ok": True}
+            return go
+
+        def agent(t):                       # at most 3 at once, across both processes
+            with guard:
+                now[0] += 1
+                most[0] = max(most[0], now[0])
+            if t["id"] == "T001.do":
+                release.wait(60)            # "forever": until the new process has done four tasks
+            else:
+                time.sleep(0.2)
+            with guard:
+                now[0] -= 1
+            return f"{t['id']} ok"
+
+        def old_ask(k, skip=()):
+            asks["old"].append(k)
+            return {"tasks": [lease(n, "T001.do")] if len(asks["old"]) == 1 else [], "code": None}
+
+        def successor(want):                # the new process: the same command, on the clone now at `want`
+            started.append(time.time())
+            self.assertEqual(self.head(), want)
+            mark = n.host / selfupdate.MARK
+            selfupdate.boot(mark, self.code, out=QUIET)
+            again, pool2 = self.node(), self.pool(3)
+            pool2.handoff = nm.Handoff(self.d / "handoff", me="new")
+            self.assertEqual(again.keep.commit, self.c2)
+
+            def ask(k, skip=()):
+                asks["new"].append((k, set(skip)))
+                with guard:
+                    room = k - len(again.leases())      # the hub counts every lease the node holds
+                    got = [queue.pop(0) for _ in range(max(0, min(room, len(queue))))]
+                if len([t for t in handed if t != "T001.do"]) >= 4:
+                    release.set()
+                return {"tasks": [lease(again, t) for t in got], "code": self.c2}
+            again.ask, again.idle, again.submit = ask, (lambda s: time.sleep(0.05)), submit(again, "new")
+            again.beat = lambda *a, **k: {}
+            self.stop2 = threading.Event()
+            self.th2 = threading.Thread(target=again.serve, kwargs={"parallel": 3, "agent": agent, "out": QUIET,
+                                                                    "stop": self.stop2, "pool": pool2}, daemon=True)
+            self.th2.start()
+            return {"pid": os.getpid(), "start": None}
+        pool.successor = successor
+        n.ask, n.idle, n.submit, n.beat_every = old_ask, (lambda s: time.sleep(0.05)), submit(n, "old"), 0
+        n.beat = lambda *a, **k: (drained.append(time.time()) if not drained else None,
+                                  {"T001.do": {"ok": True, "code": {"commit": self.c2}}})[1]
+        with patch.object(selfupdate, "exec_again", side_effect=AssertionError("must not restart")):
+            n.serve(parallel=3, agent=agent, out=lines.append, stop=threading.Event(), pool=pool)   # returns once
+            self.stop2.set()                                                # T001.do is handed in
+            self.th2.join(20)
+        self.assertEqual(len(started), 1)
+        self.assertLess(started[0] - drained[0], n.HANDOFF_AFTER + 5)      # the drain is bounded
+        self.assertEqual(asks["old"], [3])                                  # the old process took nothing new
+        k, skip = asks["new"][0]
+        self.assertEqual((k, skip), (3, {"T001.do"}))                      # 1 held by the old + 2 free slots
+        self.assertEqual(handed["T001.do"], ("old", self.c1))              # the long task, under the old process
+        self.assertEqual({t: v for t, v in handed.items() if t != "T001.do"},
+                         {f"T00{i}.do": ("new", self.c2) for i in range(2, 6)})
+        self.assertEqual(most[0], 3)                                       # 2 free slots used, never more than 3
+        self.assertEqual((pool.handed, n.handed, n.code_report()["commit"]), (self.c2, self.c2, self.c2))
+        m = selfupdate.read(n.host / selfupdate.MARK)
+        self.assertEqual((m["phase"], m["running"]), ("ok", self.c2))      # the new process's first cycle kept it
+        self.assertTrue(any("for the free slots" in x for x in lines), lines)
+
+    def test_the_first_process_that_handed_over_waits_for_the_last_and_ends_with_its_code(self):
+        import subprocess
+        h = self.nodemod.Handoff(self.d / "handoff")
+        p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(0.3); raise SystemExit(3)"])
+        h.write({(str(self.proj), "T001.do")}, child={"pid": p.pid, "start": None})
+        self.assertEqual(self.nodemod.Handoff(self.d / "handoff", me="other").count(), 1)
+        with patch.dict(os.environ, {self.nodemod.Handoff.TOP: ""}):
+            self.assertEqual(h.finish(out=QUIET, every=0.05), 3)
+        self.assertEqual(h.records(), {})
+        with patch.dict(os.environ, {self.nodemod.Handoff.TOP: f"{os.getppid()}::1"}):     # a later one: ends
+            self.assertEqual(h.finish(out=QUIET, every=0.05), 0)
+
     def moved_by_sibling(self, state, ago=0):
         """A sibling process (a marker of its own) moved the clone to c2 and restarted: its start of c2 is `state`
         (`trying` until its first cycle reached the hub, then `ok`), recorded `ago` seconds ago. It is at work again
