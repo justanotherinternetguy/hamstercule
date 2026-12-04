@@ -3757,3 +3757,5 @@
 {"t": 1796389193, "event": "task_posted", "task": "T177", "by": "human", "approved": true}
 {"t": 1796389194, "event": "task_open", "task": "T176.do", "cap": "build", "arms": {"seed": true, "map": true}}
 {"t": 1796389194, "event": "task_open", "task": "T177.do", "cap": "build", "arms": {"seed": true, "map": true}}
+{"t": 1796393202, "event": "leased", "task": "T176.do", "node": "codex-laptop-7104f128"}
+{"t": 1796393202, "event": "leased", "task": "T177.do", "node": "codex-laptop-7104f128"}
