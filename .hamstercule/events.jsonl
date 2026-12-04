@@ -3751,3 +3751,4 @@
 {"t": 1796359665, "event": "checked", "task": "T175", "name": "tests", "ok": true, "seconds": 562.5}
 {"t": 1796359665, "event": "task_completed", "task": "T175", "by": "claude-laptop-3dcff640", "commit": "ad98d53a89a5eb414aa0a7830582acc1c6d1cd06"}
 {"t": 1796359665, "event": "seed_scored", "task": "T175", "files": ["hamstercule/compute.py", "tests/test_compute_cluster.py", "INFO.md", "hamstercule/node.py", "hamstercule/cli.py"], "changed": ["INFO.md", "hamstercule/compute.py", "hamstercule/hub.py", "hamstercule/templates/config.toml", "hamstercule/ws.py", "tests/test_compute_cluster.py"], "recall5": 0.5, "hit": true, "off": false}
+{"t": 1796359711, "event": "node_stale", "node": "claude-laptop-3dcff640", "commit": "cb8063b0e35f1216c2fa1a4cc3ce42256a8f4c36", "offer": "ad98d53a89a5eb414aa0a7830582acc1c6d1cd06", "why": "running cb8063b0e3, hub runs ad98d53a89"}
