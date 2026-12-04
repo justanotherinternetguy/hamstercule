@@ -1,0 +1,14 @@
+{
+ "id": "T177.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T177/report.md"
+ },
+ "ctx": {
+  "item": "T177",
+  "part": "do",
+  "kind": "do",
+  "title": "A running heavy job is canceled when its task's lease hits the ceiling (swc-next T329: 56 min of pve1-gpu thrown away)"
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "id": "T177",
+ "title": "A running heavy job is canceled when its task's lease hits the ceiling (swc-next T329: 56 min of pve1-gpu thrown away)",
+ "body": "A heavy job that is already running is canceled when its task's lease reaches the ceiling, so the run loses its whole run time.\n\nEvidence: xmas-swc-next, 2026-12-04, task T329.do, all times UTC.\n- Agent claude-pve1-9c91756d was alive throughout: agent_activity every ~10 min, each a `timeout 595 ham compute wait`.\n- 12:01: it sent heavy job Jab4634ef2abb, which ran on pve1-gpu.\n- 12:57: lease_expired came with lapsed=False, at the session's 7197 s. The node logged \"T329.do stopped before it finished\". The job, about 56 min into its run on the only heavy host, was canceled with \"the task's lease ended\". The next holder (claude-pve1b-de3874c0, 12:57) must start the bisect again.\n\nSuspected code: hamstercule/hub.py around lines 945-950. While a task's own job is LIVE, the ceiling moves by at most one more `ttl`. That bound is right for a queued job, which T155 says should not hold a lease forever. For a job that is *running*, ending the lease throws away finished compute and blocks the host again for the retry.\n\nWanted, either of:\n(a) while the lease's own job is in state running (not only queued), the ceiling follows the job's own timeout (job t_started + timeout + a margin), not one ttl; or\n(b) when such a lease ends, the running job is not canceled but handed to the task, and the next holder can `ham compute wait` / read its outputs. The takeover note names the job id.\n\nTest: a hub test with a lease at its ceiling whose job started running 50 min earlier with timeout 5400 s. Today lease_expired fires and the job is canceled. After the fix, the lease stands until the job ends (a), or the job keeps running and the next holder's takeover note names it (b).\n",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "human",
+ "posted": 1796389193
+}

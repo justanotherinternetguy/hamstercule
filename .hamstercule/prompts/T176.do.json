@@ -1,0 +1,14 @@
+{
+ "id": "T176.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T176/report.md"
+ },
+ "ctx": {
+  "item": "T176",
+  "part": "do",
+  "kind": "do",
+  "title": "An agent that ends without its report while its own compute job is queued or running loses the job: the node releases the lease, the hub cancels the job (swc-next T343: 2 heavy jobs canceled)"
+ }
+}
