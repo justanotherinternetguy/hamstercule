@@ -1,0 +1,14 @@
+{
+ "id": "T175.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T175/report.md"
+ },
+ "ctx": {
+  "item": "T175",
+  "part": "do",
+  "kind": "do",
+  "title": "Pinned jobs can wait out an executor outage (per-run host wait), and jobs running on a silent executor are failed instead of held"
+ }
+}

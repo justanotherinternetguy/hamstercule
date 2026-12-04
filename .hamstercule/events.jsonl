@@ -3696,3 +3696,6 @@
 {"t": 1796338321, "event": "lesson", "id": "K181", "what": "lesson", "title": "A check's seconds include its queue time", "summary": "Read the 'N tests in Xs' line of check.N.json's tail, not its seconds field, to judge whether a suite ran long.", "node": "claude-laptop-3dcff640"}
 {"t": 1796338344, "event": "node_stale", "node": "claude-laptop-3dcff640", "commit": "08481003ab10cff7a6f0f468f4b524480bcd7f8e", "offer": "cb8063b0e35f1216c2fa1a4cc3ce42256a8f4c36", "why": "running 08481003ab, hub runs cb8063b0e3"}
 {"t": 1796338344, "event": "node_stale", "node": "codex-laptop-7104f128", "commit": "08481003ab10cff7a6f0f468f4b524480bcd7f8e", "offer": "cb8063b0e35f1216c2fa1a4cc3ce42256a8f4c36", "why": "running 08481003ab, hub runs cb8063b0e3"}
+{"t": 1796352414, "event": "task_posted", "task": "T175", "by": "human", "approved": true}
+{"t": 1796352415, "event": "task_open", "task": "T175.do", "cap": "build", "arms": {"seed": true, "map": true}}
+{"t": 1796352416, "event": "leased", "task": "T175.do", "node": "codex-laptop-7104f128"}
