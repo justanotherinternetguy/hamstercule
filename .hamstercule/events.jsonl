@@ -3799,3 +3799,7 @@
 {"t": 1796400973, "event": "task_completed", "task": "T177", "by": "claude-laptop-3dcff640", "commit": "68628ad9f18a657c42a2d7acd00071dc891a874d"}
 {"t": 1796400973, "event": "seed_scored", "task": "T177", "files": ["hamstercule/hub.py", "INFO.md", "hamstercule/node.py", "hamstercule/compute.py", "tests/test_compute_cluster.py"], "changed": ["hamstercule/compute.py", "hamstercule/hub.py", "tests/test_progress.py"], "recall5": 0.667, "hit": true, "off": false}
 {"t": 1796400973, "event": "compute_job", "job": "Ja1147f0e9492", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796401305, "event": "compute_done", "job": "Ja1147f0e9492", "executor": "pve1-gpu", "exit": 0}
+{"t": 1796401306, "event": "checked", "task": "T176", "name": "tests", "ok": true, "seconds": 332.8}
+{"t": 1796401306, "event": "task_completed", "task": "T176", "by": "claude-laptop-3dcff640", "commit": "7c7816254e68de629081c214f97e3efbd9041076"}
+{"t": 1796401306, "event": "seed_scored", "task": "T176", "files": ["hamstercule/node.py", "hamstercule/compute.py", "INFO.md", "hamstercule/hub.py", "hamstercule/templates/config.toml"], "changed": ["INFO.md", "hamstercule/node.py", "tests/test_progress.py"], "recall5": 0.667, "hit": true, "off": false}
