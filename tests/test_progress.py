@@ -129,6 +129,30 @@ class Progress(unittest.TestCase):
         t.hub.cycle(now=t.clock)
         self.assertEqual(t.board()["tasks"][tid]["state"], "open")   # the moved ceiling holds, and no further
 
+    def test_a_running_job_holds_its_lease_past_the_ceiling_until_its_own_timeout(self):
+        t = self.team()
+        a, task = self.hard_task(t)
+        self.t0, tid, alice = t.clock, task["id"], t.nodes["alice"]
+        lease, broker, jid = alice.cfg["leases"][tid]["lease"], t.hub.compute, "J000000000002"
+        st = broker.load()
+        st["jobs"][jid] = {"id": jid, "state": "queued", "task": tid, "lease": lease, "t": t.clock, "heavy": True,
+                           "gpu": False, "vram_gb": 0.0, "ram_gb": 4.0, "arch": "", "priority": "train",
+                           "executor": None, "timeout": 5400}
+        broker.save(st)
+        self.beat_until(t, alice, tid, 300, 10)          # queued: the ceiling moves by one lease, to 360
+        st = broker.load()
+        st["jobs"][jid].update(state="running", executor="pve1-gpu", placed=self.t0 + 310 * MIN,
+                               started=self.t0 + 310 * MIN)      # 50 minutes in at the old ceiling
+        broker.save(st)
+        self.beat_until(t, alice, tid, 420, 310)         # past 360: its job's 90 minutes and two beats, to 430
+        rec = t.board()["tasks"][tid]
+        self.assertEqual((rec["state"], rec["until"]), ("leased", self.t0 + 430 * MIN))
+        self.assertEqual(t.events("lease_expired"), [])
+        self.assertEqual(broker.load()["jobs"][jid]["state"], "running")     # not canceled
+        t.clock = self.t0 + 431 * MIN                    # a job past its own timeout holds the lease no longer
+        t.hub.cycle(now=t.clock)
+        self.assertEqual(t.board()["tasks"][tid]["state"], "open")
+
     def test_an_answer_is_not_handed_in_while_its_own_cluster_job_waits_and_the_job_is_not_dropped(self):
         t = self.team()
         q = t.post("measure add (numbers required)", kind="research")

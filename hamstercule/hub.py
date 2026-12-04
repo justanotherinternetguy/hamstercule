@@ -929,12 +929,22 @@ class Hub:
         not cycle through the nodes as fast as they can take it.
         A lease whose own compute job is queued or running is not ended by its ceiling or judged stalled while it
         waits: the ceiling moves with the wait, by at most one more lease (`ttl`). Agents waited out a busy cluster's
-        queue, handed in with nothing measured, and their jobs were canceled before they ran."""
+        queue, handed in with nothing measured, and their jobs were canceled before they ran. A job already running
+        moves the ceiling further, to its own end: its start, its timeout and two beats for the agent to read it.
+        Ending the lease then threw away the run time spent (T177: 56 minutes of the only heavy host) and held the
+        host again for the retry."""
         live, touched, stale = self.live(), False, []
         stall = self.cfg("stall_minutes") * 60
         from .compute import LIVE as JOB_LIVE
-        waiting = {(j.get("task"), j.get("lease")) for j in self.compute.load()["jobs"].values()
-                   if j.get("state") in JOB_LIVE and j.get("lease")}
+        waiting = {}        # {(task, lease): the latest end of its running jobs, 0 if none runs yet}
+        for j in self.compute.load()["jobs"].values():
+            if j.get("state") in JOB_LIVE and j.get("lease"):
+                end = 0
+                if j["state"] == "running":     # `started` is new; an older record has only when it was placed
+                    end = int(j.get("started") or j.get("placed") or now) + int(j.get("timeout") or 3600) \
+                        + 2 * self.cfg("beat_minutes") * 60
+                key = (j.get("task"), j.get("lease"))
+                waiting[key] = max(waiting.get(key, 0), end)
         for tid, rec in list(turn.tasks.items()):
             if rec["state"] == "open" and "item" not in rec \
                     and now - rec.get("opened", now) > self.cfg("unclaimed_halt_hours") * 3600:
@@ -947,7 +957,8 @@ class Hub:
                 continue
             beat = live.get(tid) if (live.get(tid) or {}).get("lease") == rec["lease"] else None
             if (tid, rec["lease"]) in waiting:  # its own job on the cluster: time in the queue is not the agent's
-                ceiling = rec.setdefault("ceiling", rec["until"]) + self.ttl(rec)       # at most one lease more
+                ceiling = max(rec.setdefault("ceiling", rec["until"]) + self.ttl(rec),  # at most one lease more,
+                              waiting[(tid, rec["lease"])])                           # or to its running job's end
                 if rec["until"] < min(ceiling, now + 2 * self.cfg("beat_minutes") * 60):
                     rec["until"] = min(ceiling, now + 4 * self.cfg("beat_minutes") * 60)
                 if beat and beat.get("progress"):

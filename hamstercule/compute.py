@@ -740,7 +740,7 @@ class Broker:
                     start.append(j)
                     j["told"] = True
                 if j.get("executor") == name and j["state"] == "placed" and j["id"] in ran:
-                    j["state"] = "running"
+                    j.update(state="running", started=now)      # the hub's lease ceiling follows it from here
             self.save(st)
         slots = (inventory(self.ws)["executors"].get(name) or {}).get("slots", 1)
         return {"start": start, "stop": stop, "every": BEAT, "slots": slots}
