@@ -197,6 +197,57 @@ class Progress(unittest.TestCase):
         self.assertTrue(alice.submit(tid)["ok"])          # its job has run: the answer goes in
         self.assertEqual([e["jobs"] for e in t.events("submit_waits")], [[jid]])
 
+    def test_an_agent_that_ends_without_its_report_while_its_job_waits_is_run_again_once_the_job_ran(self):
+        # T176: the agent ended to wait for its job, the node found no report.md and released the lease, and the
+        # hub canceled the job unrun.
+        t = self.team()
+        q = t.post("measure add (numbers required)", kind="research")
+        t.hub.cycle(now=t.clock)
+        alice = t.nodes["alice"]
+        task = alice.next(1)["tasks"][0]
+        tid, jid, broker = task["id"], "J0000000000b1", t.hub.compute
+        report = Path(task["worktree"]) / ".hamstercule" / "board" / q / "report.md"
+        alice.JOB_POLL = 0.05
+        runs, seen = [], {}
+
+        def run_it():                                    # the cluster gets to it while the node waits
+            t.hub.ws.p("local", "compute").mkdir(parents=True, exist_ok=True)
+            t.hub.ws.p("local", "compute", f"{jid}.log").write_text("add: 12 ns\n")
+            with t.hub.ws.lock():
+                st = broker.load()
+                st["jobs"][jid].update(state="done", exit=0, ended=t.clock)
+                broker.save(st)
+
+        def agent(x):
+            runs.append(x["id"])
+            if len(runs) == 1:                           # sends its job, and ends to wait for it: no report
+                with t.hub.ws.lock():
+                    st = broker.load()
+                    st["jobs"][jid] = {"id": jid, "state": "queued", "task": tid, "lease": alice.cfg["leases"][tid]["lease"],
+                                       "t": t.clock, "by": "alice", "heavy": True, "gpu": False, "vram_gb": 0.0,
+                                       "ram_gb": 4.0, "arch": "", "priority": "train", "executor": None,
+                                       "exit": None, "outputs": {}, "error": ""}
+                    broker.save(st)
+                timer = threading.Timer(2, run_it)      # after the node has found it queued
+                timer.start()
+                self.addCleanup(timer.cancel)
+                return drive.Done(f"{tid} ok")
+            seen["prompt"] = Path(x["prompt_file"]).read_text()
+            seen["log"] = (Path(x["worktree"]) / "compute-out" / f"{jid}.log").read_text()
+            report.parent.mkdir(parents=True, exist_ok=True)
+            report.write_text(f"# Measure add\n\nMeasured on the cluster: {seen['log']}\n\n" + "words " * 40)
+            return drive.Done(f"{tid} ok")
+
+        lines = []
+        alice.serve(parallel=1, agent=agent, out=lines.append, idle=0)
+        self.assertEqual(runs, [tid, tid], lines)        # run again once its job had run, not released before
+        self.assertIn("add: 12 ns", seen["log"])
+        self.assertIn(f"compute-out/{jid}.log", seen["prompt"])
+        self.assertEqual(broker.get(jid)["state"], "done")               # never canceled
+        self.assertEqual(t.events("lease_released"), [])
+        self.assertEqual([e["task"] for e in t.events("submitted")], [tid])
+        self.assertTrue(any(f"{tid} handed in" == line for line in lines), lines)
+
     def test_a_task_whose_lease_ran_out_is_handed_out_again_after_a_wait_that_doubles(self):
         t = self.team()
         a = t.post("add mul", check="tests")

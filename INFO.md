@@ -1270,8 +1270,10 @@ and the job be canceled unrun (agents wrote "not measured yet, queued" answers t
 never ran). The hub refuses the hand-in, naming each job, and the lease stands; `ham check` says the same before
 the agent stops. The node then waits for the jobs (its beats keep the lease, whose ceiling moves while its job
 waits), puts each one's output in `compute-out/<job>.log` and its files in `compute-out/<job>/`, and runs the
-agent again to answer from them, up to 3 times in one task; that run is not counted as a retry. A job the answer
-does not need is canceled with `ham compute cancel JOB`, and the hand-in goes through.
+agent again to answer from them, up to 3 times in one task; that run is not counted as a retry. An agent that ends
+with no valid output yet (no report, say) while such a job waits is treated the same way: the node does not hand
+the task back, which would cancel the job, but waits for it and runs the agent again, its prompt naming the job's
+output. A job the answer does not need is canceled with `ham compute cancel JOB`, and the hand-in goes through.
 
 Timing and benchmarks need the same machine every time. `--heavy` alone only ranks the machines: when the fastest
 CPU is busy, a heavy job goes to the next free one. `ham compute run --heavy --host pve2-cpu -- ...` (any executor

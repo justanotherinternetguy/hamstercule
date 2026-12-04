@@ -1322,6 +1322,14 @@ class Node:
                         return
                     denied = list(getattr(ran, "denied", None) or [])
                     res = self.submit(t["id"])      # a refusal's problems go to the end of the prompt file
+                    if not res.get("ok") and not res.get("jobs") and res.get("problems") and waits < self.JOB_WAITS:
+                        # refused here, before the hub saw it (no report yet), while the task's own job is queued or
+                        # running: released now, that job would be canceled unrun (T176). The agent ended to wait
+                        # for it, so the node waits as for a refusal of the hub's (T174), and runs it again
+                        own = self.own_jobs(t["id"])
+                        if own:
+                            res["jobs"] = [j["id"] for j in own]
+                            self.told_jobs(t["id"], res["problems"], own)
                     if not res.get("ok") and res.get("jobs") and waits < self.JOB_WAITS:
                         ending = lambda: stop.is_set() or fatal.is_set() or getattr(self, "closing", False)  # noqa: E731
                         if not self.wait_jobs(t["id"], [str(j) for j in res["jobs"]], out, ending):
@@ -1673,9 +1681,49 @@ class Node:
     JOB_WAITS = 3                   # times in one task a node waits for the task's own jobs and runs its agent again
     JOB_POLL = 30                   # seconds between looks at a job it waits for
 
+    def own_jobs(self, tid) -> list:
+        """The compute jobs sent under the lease this node holds on `tid` that are still queued or running on the
+        hub, oldest first. Empty when there are none, or the hub cannot say (out of reach, or no cluster)."""
+        from . import compute
+        lease = (self.cfg["leases"].get(tid) or {}).get("lease")
+        if not lease:
+            return []
+        try:
+            st = self.http("GET", "/v1/compute/status", timeout=10)
+            ids = dict.fromkeys([*(st.get("queued") or []),
+                                 *(j for e in (st.get("executors") or {}).values() for j in e.get("jobs") or [])])
+        except Unauthorized:
+            raise
+        except Exception:               # best effort: a hub that cannot say leaves the release as it was
+            return []
+        jobs = []
+        for jid in ids:
+            try:
+                j = self.http("GET", f"/v1/compute/jobs/{jid}", timeout=10)
+            except Unauthorized:
+                raise
+            except Exception:           # ended and gone since the list was made, or the hub went quiet
+                continue
+            if isinstance(j, dict) and j.get("task") == tid and j.get("lease") == lease and j.get("state") in compute.LIVE:
+                jobs.append(j)
+        return sorted(jobs, key=lambda j: j.get("t") or 0)
+
+    def told_jobs(self, tid, problems, jobs):
+        """Say at the end of the prompt file, beside what the output still lacks, that the agent ended while its
+        own jobs had not run, and where the node puts what they did: its next run answers from them."""
+        with contextlib.suppress(HamError, OSError, ValueError, KeyError):
+            ws = Workspace(self.dir / "wt" / tid)
+            task, st, rec = board.find(ws, tid)
+            if task is not None and rec is not None:
+                self.reprompt(ws, st, task, rec, [      # first: the retry section shows only the first 12
+                    f"you ended while your compute job {j['id']} was {j['state']}: the node waited for it and ran "
+                    f"you again. Its output is in {OUT}/{j['id']}.log and its files in {OUT}/{j['id']}/; write the "
+                    "missing outputs from them, and do not send the job again" for j in jobs] + list(problems))
+
     def wait_jobs(self, tid, jids, out, done=lambda: False) -> bool:
-        """The hub refused a hand-in because jobs the task sent under its lease have not run yet (T174): handed in,
-        the lease would end and the jobs be canceled. Wait for them while the lease stands (the task's thread is
+        """The hub refused a hand-in because jobs the task sent under its lease have not run yet (T174), or the
+        agent ended with its output not valid yet while they wait (T176): handed in or released, the lease would end
+        and the jobs be canceled. Wait for them while the lease stands (the task's thread is
         alive, so its beats go on, and the hub moves the lease's ceiling while its job waits), each job's output
         in compute-out/<job>.log and its files in compute-out/<job>/. True: they ended, run the agent again to
         answer from them. False: the lease ended, the node is stopping (`done()`), or the hub is out of reach."""
