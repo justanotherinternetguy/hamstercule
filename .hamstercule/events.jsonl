@@ -3714,3 +3714,9 @@
 {"t": 1796352811, "event": "agent_measure", "task": "T175.do", "node": "claude-laptop-3dcff640", "v": 3, "run": "4a2ede4f5237", "seq": 7, "program": "claude", "elapsed_ms": 386166, "ended": true, "status": "success", "calls": 53, "child": 0, "failed": 1, "kinds": {"read": 10, "search": 12, "edit": 8, "run": 2, "other": 1, "unknown": 1, "mixed": 19}, "contains": {"read": 27, "search": 27, "edit": 13, "run": 3}, "first_edit_attempt_ms": 143290, "first_edit_ms": 144291, "before_edit": {"calls": 18, "read": 15, "search": 12, "run": 0}}
 {"t": 1796352812, "event": "submitted", "task": "T175.do", "node": "claude-laptop-3dcff640", "sha": "fdfef81c5fe7358415a9ca6b9bcb2a4c11023d2c"}
 {"t": 1796352813, "event": "compute_job", "job": "Jef51ecbd11e8", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796357092, "event": "compute_lost", "job": "Jef51ecbd11e8", "executor": "pve1-gpu"}
+{"t": 1796357093, "event": "checked", "task": "T175", "name": "tests", "ok": false, "seconds": 4280.4}
+{"t": 1796357093, "event": "task_sent_back", "task": "T175", "why": ["the check `tests` failed on your change merged onto the integration branch (exit None): FFFF.. pve1-gpu no longer runs it (the executor restarted?)"]}
+{"t": 1796357093, "event": "lesson", "id": "K182", "what": "lesson", "title": "Pinned jobs can wait out an executor outage (per-run host wait), and jobs running on a silent executor are failed inste…", "summary": "The check `tests` failed (exit None) on the change merged onto the integration branch.", "node": "hub"}
+{"t": 1796357093, "event": "task_open", "task": "T175.do", "cap": "build", "arms": {"seed": true, "map": true}}
+{"t": 1796357093, "event": "leased", "task": "T175.do", "node": "claude-laptop-3dcff640"}

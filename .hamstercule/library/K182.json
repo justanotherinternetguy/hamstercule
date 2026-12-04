@@ -1,0 +1,30 @@
+{
+ "id": "K182",
+ "kind": "lesson",
+ "title": "Pinned jobs can wait out an executor outage (per-run host wait), and jobs running on a silent executor are failed inste…",
+ "summary": "The check `tests` failed (exit None) on the change merged onto the integration branch.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T175.do"
+ ],
+ "by": "hub",
+ "owner": "hub",
+ "t": 1796352812,
+ "status": "open",
+ "chars": 133,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "hub",
+  "owner": "hub",
+  "hub": true,
+  "task": "T175.do",
+  "commit": "cb8063b0e35f1216c2fa1a4cc3ce42256a8f4c36"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}

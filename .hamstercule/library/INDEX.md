@@ -125,4 +125,4 @@ What earlier tasks learned, or the reason one was sent back (a pitfall). `helped
 - K170 [lesson, open; provisional, hub; helped 2, hurt 0] Nodes sharing one pool of agent slots take a slot before asking the hub for a task, so none is handed back for no free …: The check `tests` failed (exit 1) on the change merged onto the integration branch. (tags: pitfall)
 - K146 [lesson, open; provisional, justanotherinternetguy@github/claude; helped 2, hurt 0] seed replay --after SHA --select NAME scores a pack candidate on a commit slice with paired deltas: To score a pack-order candidate, add fn(ctx)->order to seed.SELECTORS and run `python3 -m hamstercule.seed replay --pack 4500 --after 85058f3 --select NAME`; re
 </shared-entries>
-- … and 69 more: use `ham recall`
+- … and 70 more: use `ham recall`

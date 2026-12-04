@@ -1,0 +1,12 @@
+{
+ "name": "tests",
+ "cmd": "python3 tests/run.py -j 16",
+ "commit": "b9e88806e9208c381626bc7584ce339da719d960",
+ "ok": false,
+ "exit": null,
+ "job": "Jef51ecbd11e8",
+ "executor": "pve1-gpu",
+ "log": "FFFF..",
+ "tail": "FFFF..\npve1-gpu no longer runs it (the executor restarted?)",
+ "seconds": 4280.4
+}
