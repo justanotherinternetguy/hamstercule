@@ -3803,3 +3803,4 @@
 {"t": 1796401306, "event": "checked", "task": "T176", "name": "tests", "ok": true, "seconds": 332.8}
 {"t": 1796401306, "event": "task_completed", "task": "T176", "by": "claude-laptop-3dcff640", "commit": "7c7816254e68de629081c214f97e3efbd9041076"}
 {"t": 1796401306, "event": "seed_scored", "task": "T176", "files": ["hamstercule/node.py", "hamstercule/compute.py", "INFO.md", "hamstercule/hub.py", "hamstercule/templates/config.toml"], "changed": ["INFO.md", "hamstercule/node.py", "tests/test_progress.py"], "recall5": 0.667, "hit": true, "off": false}
+{"t": 1796401694, "event": "node_stale", "node": "codex-laptop-7104f128", "commit": "ad98d53a89a5eb414aa0a7830582acc1c6d1cd06", "offer": "7c7816254e68de629081c214f97e3efbd9041076", "why": "running ad98d53a89, hub runs 7c7816254e"}
