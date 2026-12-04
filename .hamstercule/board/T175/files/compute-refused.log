@@ -1,0 +1,2 @@
+ham: the hub did not take the upload: {"error": "justanotherinternetguy@github's attachments would take more than team.blob_quota_mb (500 MB) on the hub; attachments no entry uses are removed after a day"}
+(second and third tries, `ham compute run --heavy --timeout 1200 -- python3 tests/run.py -j 8 test_compute_cluster test_fix_f`, same reply)
