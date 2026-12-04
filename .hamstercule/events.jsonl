@@ -3747,3 +3747,7 @@
 {"t": 1796359102, "event": "agent_measure", "task": "T175.do", "node": "claude-laptop-3dcff640", "v": 3, "run": "dd3b1aa0914b", "seq": 3, "program": "claude", "elapsed_ms": 394550, "ended": true, "status": "success", "calls": 26, "child": 0, "failed": 1, "kinds": {"read": 12, "search": 1, "edit": 1, "run": 1, "other": 3, "unknown": 2, "mixed": 6}, "contains": {"read": 17, "search": 5, "edit": 3, "run": 3}, "first_edit_attempt_ms": null, "first_edit_ms": null, "before_edit": null}
 {"t": 1796359103, "event": "submitted", "task": "T175.do", "node": "claude-laptop-3dcff640", "sha": "3f5627ffeb1ffac23ae396011536e51fb6b44b26"}
 {"t": 1796359103, "event": "compute_job", "job": "Jd5c19b2338a0", "by": "hub", "gpu": false, "heavy": true, "task": null}
+{"t": 1796359665, "event": "compute_done", "job": "Jd5c19b2338a0", "executor": "pve1-gpu", "exit": 0}
+{"t": 1796359665, "event": "checked", "task": "T175", "name": "tests", "ok": true, "seconds": 562.5}
+{"t": 1796359665, "event": "task_completed", "task": "T175", "by": "claude-laptop-3dcff640", "commit": "ad98d53a89a5eb414aa0a7830582acc1c6d1cd06"}
+{"t": 1796359665, "event": "seed_scored", "task": "T175", "files": ["hamstercule/compute.py", "tests/test_compute_cluster.py", "INFO.md", "hamstercule/node.py", "hamstercule/cli.py"], "changed": ["INFO.md", "hamstercule/compute.py", "hamstercule/hub.py", "hamstercule/templates/config.toml", "hamstercule/ws.py", "tests/test_compute_cluster.py"], "recall5": 0.5, "hit": true, "off": false}
