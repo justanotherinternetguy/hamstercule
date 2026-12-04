@@ -21,10 +21,13 @@ queue go elsewhere until it starts, so a stream of light jobs cannot starve it. 
 GPU jobs reserve one card each, regardless of executor slots. A job that names an executor (`host`, `ham compute
 run --host pve2-cpu`; `fastest`: the one a heavy CPU job goes to first) goes there and nowhere else: it waits in
 the queue while that executor is busy, and a heavy one has it kept for it as above. One whose executor is not in
-the inventory is refused when it is sent, as is one whose executor has not been heard from for HOST_WAIT seconds;
-one still queued when its executor has been silent that long fails, rather than waiting for ever. The queue goes
-by priority: checks and evaluations, then verification, training, and anything speculative; within one, the oldest
-first.
+the inventory is refused when it is sent, as is one whose executor has not been heard from for the run's host wait
+(`host_wait`: [compute] host_wait_minutes, HOST_WAIT seconds by default); one still queued when its executor has
+been silent that long fails, rather than waiting for ever. A job placed or running on an executor silent that long
+stops holding its slot and its task's lease: one the executor never said it runs goes back to the queue, one it
+runs fails ("went silent"). A run with one heavy host sets a long wait, so pinned jobs queue through its outage.
+The queue goes by priority: checks and evaluations, then verification, training, and anything speculative; within
+one, the oldest first.
 
 Several runs on one machine (hubs.py) share its inventory, and one executor serves them all (executor.py). Their
 hubs place on one record, `placement.json` beside the inventory (`Machine`): under its lock, the hub an executor
@@ -80,6 +83,23 @@ FULL_PCT = 95
 REQUEUE_MAX = 20                # times a job that found no disk space before it started goes back to the queue
 LOST_BEATS = 3                  # beats in a row of an executor that no longer names a job it ran: lost
 HOST_WAIT = 300                 # seconds a job that names its executor waits for it to be heard from, then fails
+                                # (the default of [compute] host_wait_minutes: `host_wait`)
+
+
+class HostDown(HamError):
+    """A job refused when it is sent because the executor it names has not been heard from for the host wait."""
+
+
+def host_wait(ws) -> int:
+    """Seconds a job that names its executor waits for it to be heard from, and a job placed or running on an
+    executor is kept while it is silent: [compute] host_wait_minutes of the run, HOST_WAIT by default. Never less
+    than STALE."""
+    got = ((getattr(ws, "cfg", None) or {}).get("compute") or {}).get("host_wait_minutes")
+    try:
+        sec = int(float(got) * 60) if got is not None else HOST_WAIT
+    except (TypeError, ValueError):
+        sec = HOST_WAIT
+    return max(STALE, sec)
 
 
 HOME_INVENTORY = Path.home() / ".config" / "hamstercule" / "cluster.toml"      # for every run on this machine
@@ -606,8 +626,8 @@ class Broker:
             raise HamError(why)
         if job["host"]:                                 # it would wait for an executor that is not there
             seen = (self.load()["executors"].get(job["host"]) or {}).get("t") or 0
-            if self.clock() - seen > HOST_WAIT:
-                raise HamError(f"{job['host']} has not been heard from "
+            if self.clock() - seen > host_wait(self.ws):
+                raise HostDown(f"{job['host']} has not been heard from "
                                + (f"for {(self.clock() - seen) // 60} minutes" if seen else "yet")
                                + ": a job that names it would wait for it; send it once it is back (`ham compute "
                                  "status`), or without --host")
@@ -628,19 +648,39 @@ class Broker:
         return job
 
     def orphans(self, st, now) -> list:
-        """Fails each queued job whose named executor (`host`) has not been heard from for HOST_WAIT seconds
-        since the job was sent or the executor last beat, whichever is later. Returns them."""
-        out = []
+        """Fails each queued job whose named executor (`host`) has not been heard from for the host wait
+        (`host_wait`) since the job was sent or the executor last beat, whichever is later. A job placed or running
+        on an executor silent that long (since it was placed, or since the hub heard any executor again after
+        hearing none: its own outage is not theirs) no longer holds the executor's slot or its task's lease: one
+        the executor never said it runs goes back to the queue, one it runs fails. Returns them."""
+        out, wait = [], host_wait(self.ws)
+        listening = now - (st.get("heard") or 0) <= STALE        # the hub hears some executor: it can tell silence
         for j in st["jobs"].values():
-            if j["state"] != "queued" or not j.get("host"):
+            if j["state"] == "queued" and j.get("host"):
+                seen = (st["executors"].get(j["host"]) or {}).get("t") or 0
+                if now - max(seen, j["t"]) > wait:
+                    j.update(state="failed", ended=now, error=f"{j['host']}, the executor it named, has not been "
+                                                              f"heard from for {wait // 60} minutes: send it again once "
+                                                              "it is back (`ham compute status`), or without --host")
+                    self.ws.event("compute_host_gone", job=j["id"], host=j["host"])
+                    out.append(j)
                 continue
-            seen = (st["executors"].get(j["host"]) or {}).get("t") or 0
-            if now - max(seen, j["t"]) > HOST_WAIT:
-                j.update(state="failed", ended=now, error=f"{j['host']}, the executor it named, has not been heard "
-                                                          f"from for {HOST_WAIT // 60} minutes: send it again once it "
-                                                          "is back (`ham compute status`), or without --host")
-                self.ws.event("compute_host_gone", job=j["id"], host=j["host"])
-                out.append(j)
+            if not listening or j["state"] not in ("placed", "running") or not j.get("executor"):
+                continue
+            x = j["executor"]
+            seen = (st["executors"].get(x) or {}).get("t") or 0
+            if now - max(seen, j.get("placed") or 0, st.get("resumed") or 0) <= wait:
+                continue
+            if j["state"] == "placed":          # it never said it runs it: nothing ran, it waits for another turn
+                j.update(state="queued", executor=None, gpu_index=None, requeued=j.get("requeued", 0) + 1,
+                         error=f"back in the queue: executor {x} went silent before it started")
+                j.pop("placed", None)
+                j.pop("told", None)
+            else:
+                j.update(state="failed", ended=now, error=f"executor {x} went silent: not heard from for "
+                                                          f"{(now - seen) // 60} minutes while it ran the job")
+            self.ws.event("compute_silent", job=j["id"], executor=x, requeued=j["state"] == "queued")
+            out.append(j)
         return out
 
     def beat(self, name, seen, finished=(), leases=None) -> dict:
@@ -653,6 +693,9 @@ class Broker:
             st["executors"][name] = {**{k: seen.get(k) for k in ("load", "free_ram_gb", "gpus", "cpus", "code", "draining",
                                                                   "runtime", "images", "disk")
                                         if k in seen}, "t": now}
+            if now - (st.get("heard") or 0) > STALE:    # it heard no executor before this one: silence counts from now
+                st["resumed"] = now
+            st["heard"] = now
             for f in finished or ():
                 j = st["jobs"].get(str(f.get("id")))
                 if j and j.get("executor") == name and j["state"] in LIVE:

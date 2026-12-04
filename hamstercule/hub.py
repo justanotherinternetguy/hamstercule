@@ -2284,8 +2284,31 @@ class Hub:
         role = rec.get("role")
         priority = ("verify" if role == "verifier" else
                     "train" if role in ("worker", "prover") else "speculative")
-        job = self.compute.submit(node, body, priority, tid or None, lease or None)
+        try:
+            job = self.compute.submit(node, body, priority, tid or None, lease or None)
+        except compute.HostDown as e:   # recorded on the task, so whoever reads its answer knows why it has no numbers
+            if tid:
+                self.refused_compute(tid, node, str(e))
+            raise
         return 200, {"ok": True, "job": job["id"]}
+
+    def refused_compute(self, tid, node, why):
+        """A task's compute job refused because the executor it names is down: said on the task's thread (once
+        per executor and hour) and in the events, so an answer handed in without the numbers is seen as such."""
+        item = tid.split(".")[0]
+        host = why.split(" ", 1)[0]
+        now = self.clock()
+        self.ws.event("compute_refused", task=tid, node=node, host=host, error=why[:300])
+        try:
+            thread = messages.read(self.ws, item)
+        except ValueError:
+            return
+        text = f"{node} could not run a compute job for {tid}: {why}"
+        if any(m.get("from") == "hub" and m.get("kind") == "compute_refused"
+               and str(m.get("text", "")).startswith(f"{node} could not run a compute job for {tid}: {host} ")
+               and now - (m.get("t") or 0) < 3600 for m in thread[-20:]):
+            return
+        messages.append(self.ws, item, "hub", "compute_refused", text, now)
 
     def offload_eval(self, cmd, artifact) -> dict | None:
         """Score a candidate on the cluster when [eval] compute asks for it and there are executors: the

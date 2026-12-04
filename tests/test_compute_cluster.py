@@ -561,6 +561,69 @@ class SharedPlacement(unittest.TestCase):
         with self.assertRaisesRegex(HamError, "pve2-cpu has not been heard from for 5 minutes"):
             submit(heavy=True, host="pve2-cpu")
 
+    def test_a_long_host_wait_queues_pinned_jobs_through_an_outage_and_a_silent_executor_loses_its_jobs(self):
+        from hamstercule import messages
+        t = BoardTeam(tmpdir(self), names=("alice",))
+        self.addCleanup(t.close)
+        ws = t.hub.ws
+        ws.p("local", "cluster.toml").write_text(CLUSTER.format(**{k: k for k in NAMES}))
+        clock = [10_000]
+        broker = compute.Broker(ws, clock=lambda: clock[0])
+        beat = lambda name, ran=(): [j["id"] for j in broker.beat(name, {"running": list(ran)})["start"]]
+        submit = lambda **kw: broker.submit("alice", {"cmd": "true", "tar": "0" * 64, "ram_gb": 1, **kw})["id"]
+        state = lambda jid: (broker.get(jid)["state"], broker.get(jid)["error"])
+
+        def silent(seconds):                # only pve1-cpu beats, every 10 seconds
+            for _ in range(seconds // 10 + 1):
+                clock[0] += 10
+                beat("pve1-cpu")
+
+        def hush(*names):                   # placement.json goes by the machine's clock: silent there too
+            machine = compute.Machine(compute.inventory_path(ws))
+            rec = machine.load()
+            for name in names:
+                rec["executors"][name]["wall"] -= 3600
+            machine.save(rec)
+
+        for name in NAMES.values():
+            beat(name)
+        hush("pve1-gpu", "pve2-gpu")
+        silent(600)                                                     # the default wait: refused, as before
+        with self.assertRaisesRegex(compute.HostDown, "pve1-gpu has not been heard from for 10 minutes"):
+            submit(heavy=True, host="pve1-gpu")
+        ws.cfg["compute"]["host_wait_minutes"] = 60                     # a run with one heavy host
+        pinned = submit(heavy=True, host="pve1-gpu")
+        silent(600)
+        self.assertEqual(state(pinned)[0], "queued")
+        self.assertEqual(beat("pve1-gpu"), [pinned])                    # back: it runs there
+        beat("pve1-gpu", ran=[pinned])
+        self.assertEqual(state(pinned)[0], "running")
+        ws.cfg["compute"]["host_wait_minutes"] = 5
+        big = submit(gpu=True, vram_gb=11)                              # only pve2-gpu has the VRAM
+        self.assertEqual(beat("pve2-gpu"), [big])
+        hush("pve1-gpu", "pve2-gpu")
+        silent(compute.HOST_WAIT - 60)                                  # both GPU guests silent
+        self.assertEqual(state(pinned)[0], "running")                   # not yet: within the wait
+        silent(120)
+        self.assertEqual(state(pinned)[0], "failed")
+        self.assertIn("executor pve1-gpu went silent", state(pinned)[1])
+        self.assertEqual(state(big), ("queued", "back in the queue: executor pve2-gpu went silent before it "
+                                                "started"))                     # never said it ran it
+        self.assertEqual(broker.beat("pve1-gpu", {"running": [pinned], "own": [pinned]})["stop"], [pinned])
+        self.assertEqual(beat("pve2-gpu"), [big])
+        beat("pve2-gpu", ran=[big])
+        clock[0] += 3600                                                # the hub heard nobody for an hour: its own
+        beat("pve1-cpu")                                                # outage, so pve2-gpu's job is not lost
+        self.assertEqual(state(big)[0], "running")
+        silent(compute.HOST_WAIT + 10)                                  # counted from when it heard again
+        self.assertEqual(state(big)[0], "failed")
+        why = "pve1-gpu has not been heard from for 12 minutes: a job that names it would wait for it"
+        for _ in range(2):                                              # said on the task's thread, once
+            t.hub.refused_compute("T001.do", "alice", why)
+        notes = [m for m in messages.read(ws, "T001") if m["kind"] == "compute_refused"]
+        self.assertEqual(len(notes), 1)
+        self.assertIn(why, notes[0]["text"])
+
     def test_rules_and_priority_hold_across_runs(self):
         path = one_host(tmpdir(self), slots=1)
         inv, machine, now = compute.read_inventory(path), compute.Machine(path), 1000

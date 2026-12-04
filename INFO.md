@@ -1279,7 +1279,12 @@ CPU is busy, a heavy job goes to the next free one. `ham compute run --heavy --h
 else. It waits in the queue while that executor is busy, and a heavy job that only light jobs hold up has its host
 kept for it, as without `--host`. A name not in the inventory, a heavy CPU job on the hub's own guest, a GPU the
 executor does not have, or an executor not heard from for 5 minutes is refused when the job is sent; a job still
-waiting when its executor has been silent for 5 minutes fails with that said. The MCP tool `compute_run` takes
+waiting when its executor has been silent for 5 minutes fails with that said. `[compute] host_wait_minutes` sets
+those 5 minutes for a run: one whose heavy jobs have a single host sets 60 or more, so pinned jobs are accepted and
+wait in the queue through that host's outage. A refusal because the executor is down is said on the task's thread
+(`compute_refused`), so an answer handed in without its numbers is seen as such. A job placed or running on an
+executor silent for that long no longer holds the executor's slot or its task's lease: one the executor never said
+it runs goes back to the queue, one it runs fails ("executor X went silent"). The MCP tool `compute_run` takes
 `host` too. So a timing script need not exit on the wrong host and be sent again.
 Every agent on a run with a cluster is told to run and test its code there, not on its own machine: tests, builds,
 benchmarks, scripts and training go through `ham compute run`; only runs of a few seconds (a quick test, a lint)
