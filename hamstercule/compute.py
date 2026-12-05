@@ -835,6 +835,23 @@ class Broker:
                        if j["state"] in LIVE and j.get("task") == task and j.get("lease") == lease),
                       key=lambda j: j["t"])
 
+    def kept(self, task, lease=None) -> list:
+        """The jobs of one task (of one of its leases, with `lease`) that ended with exit 0 and whose outputs the hub
+        still has as blobs, oldest first; each with only the outputs still there. What a later holder of the task
+        can fetch (`ham compute fetch JOB`) instead of running the job again."""
+        if not task:
+            return []
+        from . import library
+        out = []
+        for j in self.load()["jobs"].values():
+            if j.get("state") != "done" or j.get("exit") != 0 or j.get("task") != task \
+                    or lease is not None and j.get("lease") != lease:
+                continue
+            outs = {p: s for p, s in (j.get("outputs") or {}).items() if library.blob_path(self.ws, s).is_file()}
+            if outs:
+                out.append({**j, "outputs": outs})
+        return sorted(out, key=lambda j: j.get("ended") or j["t"])
+
     def status(self) -> dict:
         st, inv, now = self.load(), inventory(self.ws), self.clock()
         return {"executors": {n: {**{k: e[k] for k in ("host", "cpus", "gpus", "hub", "slots", "min_free_gb",

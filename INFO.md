@@ -1265,6 +1265,13 @@ jobs are ahead of it while it waits, the output streams back, and `model.pt` com
 `ham compute wait JOB` follows a job sent earlier whose `ham compute run` ended first (its program's command
 timed out, say) and brings its output and files back the same way.
 
+The hub keeps a finished job's outputs as blobs while it keeps the job, after the lease it ran under has ended. When a
+lease ends without a hand-in, the takeover note lists that lease's jobs that ended with exit 0 and whose outputs the
+hub still has: the job, its command, when it ended, and each output path with its blob hash. The next holder of the
+task runs `ham compute fetch JOB` from its worktree (or `--task ID`, `--out DIR`) to get those files into
+`compute-out/<job>/`, each checked against its hash, instead of running the job again (swc-next T466 ran a 2-hour
+evaluator job a second time). Any holder of the task the job ran for may fetch it; a holder of another task may not.
+
 A task is not handed in while a job sent under its lease is still queued or running: handed in, the lease would end
 and the job be canceled unrun (agents wrote "not measured yet, queued" answers that were accepted, and their jobs
 never ran). The hub refuses the hand-in, naming each job, and the lease stands; `ham check` says the same before

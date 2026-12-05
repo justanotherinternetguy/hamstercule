@@ -2203,6 +2203,34 @@ class Node:
             out(f"{jid}: {job['state']}: {job['error']}")
         return 124 if job.get("timed_out") else job.get("exit") if isinstance(job.get("exit"), int) else 1
 
+    def fetch_job(self, tid, jid, dest=None, out=print) -> int:
+        """A finished job's outputs, kept by the hub, into `dest` (default compute-out/<job> in the task's worktree),
+        as `follow_job` brings them back (`ham compute fetch JOB`). For a task this node holds: the job may be one an
+        earlier holder of it sent, which its takeover note names. Each file is checked against its hash. Returns
+        the number of files written."""
+        import hashlib
+        lease = self.cfg["leases"].get(tid)
+        if not (tid and lease):
+            raise HamError(f"this node holds no lease on {tid or 'a task'}: a job's outputs are fetched for a task "
+                           "it holds, from that task's worktree")
+        got = self.http("POST", f"/v1/compute/jobs/{jid}/fetch", {"task": tid, "lease": lease["lease"]})
+        dest = Path(dest or self.dir / "wt" / tid / OUT / jid)
+        n = 0
+        for rel, sha in (got.get("outputs") or {}).items():
+            target = (dest / rel).resolve()
+            if not target.is_relative_to(dest.resolve()):
+                continue
+            data = self.get_blob(sha)
+            if hashlib.sha256(data).hexdigest() != sha:
+                raise HamError(f"{jid}: {rel} came back from the hub not matching its hash {sha[:12]}")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+            n += 1
+            out(f"{jid}: {rel} -> {target}")
+        for rel in got.get("missing") or []:
+            out(f"{jid}: {rel}: the hub no longer has it")
+        return n
+
     def share(self, kind, title, text="", summary="", tags=(), links=(), files=(), supersedes=(), task=None) -> dict:
         """Add an idea, a paper, an open problem or a finding to the run's library. Files go along as attachments.
         `task` names the held task it came from; the hub checks it, and stamps the rest of the origin itself."""

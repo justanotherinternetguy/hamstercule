@@ -152,6 +152,17 @@ def cmd_compute(args):
         except (ValueError, IndexError):
             wt = folder
         return n.follow_job(jid, wt, {"out": args.out}, out=lambda line: print(line, flush=True), poll=5.0)
+    if args.action == "fetch":        # a finished job's outputs the hub keeps, as a takeover note names them
+        if not args.words:
+            raise HamError("usage: ham compute fetch JOB [--out DIR] (from the task's worktree, or --task ID)")
+        tid, folder = args.task, Path(args.C or ".").resolve()
+        if not tid:
+            try:
+                tid = folder.relative_to((n.dir / "wt").resolve()).parts[0]
+            except (ValueError, IndexError):
+                raise HamError("ham compute fetch runs from the worktree of a task this node holds, or with --task ID")
+        got = n.fetch_job(tid, args.words[0], args.out, out=lambda line: print(line, flush=True))
+        return 0 if got else 1
     if not args.words:
         raise HamError("usage: ham compute run [--gpu] [--vram N] [--heavy] [--host EXECUTOR|fastest] [--timeout S] "
                        "[--output PATH] [--out DIR] -- COMMAND ...")
@@ -2552,10 +2563,11 @@ def main(argv=None) -> int:
     p.add_argument("--tracks", type=int, help="start: tracks per loop, for this run (default: [loop] tracks)")
     p.add_argument("--max-loops", type=int, help="start: loops at most, for this run (default: [loop] max_loops)")
     p = add("compute", cmd_compute, "the hub's compute cluster: run -- COMMAND (from any joined folder) | status | "
-                                    "wait JOB | cancel JOB")
-    p.add_argument("action", choices=("run", "status", "wait", "cancel"))
-    p.add_argument("words", nargs="*", help="run: the command, after --; wait, cancel: the job")
-    p.add_argument("--task", help="run: the task it is for (default: current task worktree, otherwise no task)")
+                                    "wait JOB | cancel JOB | fetch JOB (a finished job of the task you hold, "
+                                    "an earlier holder's too: its outputs, kept by the hub)")
+    p.add_argument("action", choices=("run", "status", "wait", "cancel", "fetch"))
+    p.add_argument("words", nargs="*", help="run: the command, after --; wait, cancel, fetch: the job")
+    p.add_argument("--task", help="run, fetch: the task it is for (default: current task worktree, otherwise no task)")
     p.add_argument("--gpu", action="store_true", help="run: on a GPU")
     p.add_argument("--vram", type=float, help="run: GB of GPU memory it needs")
     p.add_argument("--heavy", action="store_true", help="run: a long or large job (the large GPU, the fast CPU)")
@@ -2567,7 +2579,7 @@ def main(argv=None) -> int:
     p.add_argument("--ram", type=float, help="run: GB of RAM it needs (default 4)")
     p.add_argument("--timeout", type=int, help="run: seconds before it is stopped (default 3600)")
     p.add_argument("--output", action="append", metavar="PATH", help="run: a file it writes, to bring back")
-    p.add_argument("--out", help="run, wait: where the files it writes come back (default compute-out/<job> here)")
+    p.add_argument("--out", help="run, wait, fetch: where the files it writes come back (default compute-out/<job> here)")
     p.add_argument("--network", action="store_true", help="run: let it reach the network")
     p.add_argument("--include", action="append", metavar="PATH", help="run: a file to send though git ignores it")
     p = add("cluster", cmd_cluster, "on the hub machine: keys (a key for each executor of cluster.toml) | doctor")

@@ -994,11 +994,14 @@ class Hub:
             engine.halt(self.ws, turn.rounds, f"no node has claimed {', '.join(stale[:5])} for "
                         f"{self.cfg('unclaimed_halt_hours')} hours; `ham resume` once nodes are back")
 
-    def takeover(self, turn, tid, rec, beat, now, why):
+    def takeover(self, turn, tid, rec, beat, now, why, lease=None):
         """The note for whoever takes a task whose lease ended unfinished, on the task's thread (a round's task has
         a thread of its own, by its id). Written from the hub's records each time a lease ends, never by editing an
-        earlier note: what the holder had changed by its last heartbeat, why the lease ended, what is still open,
-        the holder's own last line as a pointer, and the rules that bind the task, copied with their sources."""
+        earlier note: what the holder had changed by its last heartbeat, why the lease ended, the compute jobs of
+        that lease (`lease`, else the record's) that ended with exit 0 and whose outputs the hub keeps, what is
+        still open, the holder's own last line as a pointer, and the rules that bind the task, copied with their
+        sources. The jobs are named because the next holder ran them again, not knowing the hub had their outputs
+        (swc-next T466: a 2-hour evaluator job)."""
         st, item = turn.state(rec), rec.get("item")
         try:
             t = board.task(self.ws, st, tid) if item else engine.task(self.ws, st, tid)
@@ -1008,8 +1011,13 @@ class Hub:
         x = (turn.board["items"].get(item) or {}) if item else {}
         open_ = [f"the reasons the last attempt was sent back: {'; '.join(map(str, x['why'][:4]))}"] if x.get("why") else []
         point = [f"`ham task show {item}` and the notes above" if item else "`record.md` and `ledger.md` in the workspace"]
+        lease = lease or rec.get("lease")
+        try:
+            jobs = self.compute.kept(tid, lease) if lease else []
+        except Exception:       # noqa: BLE001  as above: the note goes out without them
+            jobs = []
         text = render.takeover(tid, rec.get("last_node") or "a node", why, beat, (beat or {}).get("files") or [],
-                               rules, open_, point)
+                               rules, open_, point, jobs)
         messages.append(self.ws, item or tid, "hub", "takeover", text, now, cap=16000)
 
     # ---- the event stream --------------------------------------------------
@@ -1269,7 +1277,7 @@ class Hub:
                       **({"stuck": True} if stuck else {}), **({"refused": True} if refused else {}),
                       **({"blocked": True} if blocked else {}), **({"given_back": bare} if looping else {}))
         if stuck:                           # the next holder starts where this one went round in circles
-            self.takeover(turn, tid, rec, beat, now, f"its agent was stopped for repeating itself: {why}")
+            self.takeover(turn, tid, rec, beat, now, f"its agent was stopped for repeating itself: {why}", lease)
         elif why and "item" in rec:
             messages.append(self.ws, rec["item"], node, "released", why, now)
         if counted and rec["expiries"] > self.cfg("max_expiries"):
@@ -2255,7 +2263,7 @@ class Hub:
         from . import compute
         tasks = board.load(self.ws)["tasks"]
         leases = {t: r.get("lease") for t, r in tasks.items() if r.get("state") == "leased"}
-        m = _re.fullmatch(r"/v1/compute/jobs/(J[0-9a-f]{12})/(log|cancel)", api)
+        m = _re.fullmatch(r"/v1/compute/jobs/(J[0-9a-f]{12})/(log|cancel|fetch)", api)
         if api == "/v1/compute/beat" or m and m.group(2) == "log":
             name = self.compute.executor_of(node)
             if name is None:
@@ -2278,6 +2286,8 @@ class Hub:
             if follow is None or not follow.offer:
                 return 404, {"error": "this hub gives no code to executors"}
             return 200, follow.bundle(), "application/octet-stream"
+        if m and m.group(2) == "fetch":
+            return self.fetch_job(tasks, node, m.group(1), json.loads(raw or b"{}"))
         if m:
             return 200, {"ok": self.compute.cancel(m.group(1), node, f"canceled by {node}")}
         if api != "/v1/compute/jobs":
@@ -2302,6 +2312,35 @@ class Hub:
                 self.refused_compute(tid, node, str(e))
             raise
         return 200, {"ok": True, "job": job["id"]}
+
+    def fetch_job(self, tasks, node, jid, body) -> tuple:
+        """A finished job's outputs, for a node that holds a lease on the job's task now (`ham compute fetch JOB`):
+        the holder that sent it, or any later one, as the takeover note says. A job of another task is refused.
+        Answers the outputs the hub still has, {path: blob}; the node fetches the blobs."""
+        body = body if isinstance(body, dict) else {}
+        tid, lease = str(body.get("task") or ""), str(body.get("lease") or "")
+        rec = tasks.get(tid) or {}
+        if not tid or rec.get("state") != "leased" or rec.get("node") != node or rec.get("lease") != lease:
+            return 403, {"error": f"{node} holds no lease {lease or '?'} on {tid or '?'}: a job's outputs are "
+                                  "fetched for a task the node holds"}
+        job = self.compute.get(jid)
+        if job is None:
+            return 404, {"error": f"no such job {jid}: the hub keeps only its latest finished jobs"}
+        if job.get("task") != tid:
+            return 403, {"error": f"{jid} is not a job of {tid}: only a holder of the task a job ran for fetches "
+                                  "its outputs"}
+        if job["state"] != "done" or job.get("exit") != 0:
+            return 409, {"error": f"{jid} is {job['state']}" + (f" (exit {job.get('exit')})" if job.get("exit")
+                                                               is not None else "") + ": only a job that ended with "
+                                  "exit 0 is reused this way; `ham compute wait` follows one that runs"}
+        kept = next((j for j in self.compute.kept(tid) if j["id"] == jid), None)
+        if kept is None:
+            return 410, {"error": f"{jid} ended with exit 0, but the hub no longer has its outputs"
+                                  + ("" if job.get("outputs") else " (it brought none back)")}
+        self.ws.event("compute_fetched", job=jid, task=tid, node=node, by=job.get("by"),
+                      reused=job.get("lease") != lease)
+        return 200, {"ok": True, "job": jid, "cmd": job.get("cmd"), "ended": job.get("ended"),
+                     "outputs": kept["outputs"], "missing": sorted(set(job["outputs"]) - set(kept["outputs"]))}
 
     def refused_compute(self, tid, node, why):
         """A task's compute job refused because the executor it names is down: said on the task's thread (once

@@ -323,6 +323,45 @@ class Cluster(unittest.TestCase):
         self.assertEqual(json.loads(json.dumps(status))["queued"], [])
         os.environ.pop("HAM_JOB", None)
 
+    def test_a_takeover_names_the_ended_leases_finished_jobs_and_the_next_holder_fetches_their_outputs(self):
+        from hamstercule import messages
+        t, lines = self.cluster(names=("alice", "bob"))
+        item = t.post("measure it")
+        t.hub.cycle(now=t.clock)
+        alice, bob = t.nodes["alice"], t.nodes["bob"]
+        (task,) = alice.next(1)["tasks"]
+        wt = Path(task["worktree"])
+        (wt / "evaluate.py").write_text("open('eval.log', 'wb').write(bytes(range(256)) * 40 + b'score 7\\n')\n")
+        said = []
+        self.assertEqual(alice.compute_run(task["id"], "python3 evaluate.py", {"gpu": True, "vram_gb": 1, "outputs": ["eval.log"]},
+                                           out=said.append, poll=0.2), 0, (said, lines))
+        (job,) = t.hub.compute.kept(task["id"])
+        sha = job["outputs"]["eval.log"]
+        t.clock += 4 * 3600                                         # alice is gone: the lease runs to its end
+        t.hub.cycle(now=t.clock)
+        self.assertEqual(t.board()["tasks"][task["id"]]["state"], "open")
+        (note,) = [m["text"] for m in messages.read(t.ws, item) if m["kind"] == "takeover"]
+        for part in (job["id"], "`python3 evaluate.py`", "with exit 0", f"`eval.log` (blob {sha})",
+                     "ham compute fetch JOB", "but with the outputs of its finished compute jobs"):
+            self.assertIn(part, note)
+        t.clock += 400
+        (got,) = bob.next(1)["tasks"]
+        self.assertEqual(got["id"], task["id"])
+        self.assertIn(f"`eval.log` (blob {sha})", Path(got["prompt_file"]).read_text())
+        self.assertEqual(bob.fetch_job(got["id"], job["id"], out=said.append), 1)
+        back = Path(got["worktree"]) / "compute-out" / job["id"] / "eval.log"
+        self.assertEqual(back.read_bytes(), bytes(range(256)) * 40 + b"score 7\n")     # byte for byte
+        # a holder of another task cannot; nor can the node whose lease ended
+        other = t.post("something else")
+        t.hub.cycle(now=t.clock)
+        (task2,) = alice.next(1)["tasks"]
+        self.assertEqual(task2["id"], f"{other}.do")
+        with self.assertRaisesRegex(HamError, f"not a job of {other}.do"):
+            alice.fetch_job(task2["id"], job["id"], out=said.append)
+        with self.assertRaisesRegex(HamError, "holds no lease"):
+            alice.http("POST", f"/v1/compute/jobs/{job['id']}/fetch", {"task": task["id"], "lease": "old"})
+        os.environ.pop("HAM_JOB", None)
+
     def test_a_job_whose_lease_ends_or_that_the_hub_forgot_is_killed_on_its_executor(self):
         t, lines = self.cluster()
         t.post("build it")

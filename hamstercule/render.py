@@ -399,18 +399,37 @@ def closing(ws, rules_, lessons=None, mine=None, thread="", seed=None) -> str:
     return "\n\n".join(p.rstrip() for p in parts) + "\n" if parts else ""
 
 
-def takeover(task_id, held_by, why, beat, files, rules_, open_=(), pointers=()) -> str:
+def kept_jobs(jobs) -> str:
+    """The finished compute jobs of an ended lease whose outputs the hub keeps, one line each, for its takeover note."""
+    import time
+    out = []
+    for j in jobs:
+        when = time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime(j.get("ended") or j.get("t") or 0))
+        outs = ", ".join(f"`{p}` (blob {s})" for p, s in list(j["outputs"].items())[:20])
+        out.append(f"- {j['id']}: `{clip(' '.join(str(j.get('cmd') or '').split()), 200)}`, ended {when} with exit 0; "
+                   f"outputs {outs}")
+    return "\n".join(out)
+
+
+def takeover(task_id, held_by, why, beat, files, rules_, open_=(), pointers=(), jobs=()) -> str:
     """The note the hub leaves on a task whose lease ended unfinished, for whoever takes it next. It is written
     from the hub's own records (the lease, the last heartbeat, the task's history), never from an earlier note:
-    the holder's own words appear once, quoted, as a pointer. Did / now true / open / pointers, then the rules."""
+    the holder's own words appear once, quoted, as a pointer. Did / now true / kept / open / pointers, then the
+    rules. `jobs`: the lease's compute jobs that ended with exit 0 and whose outputs the hub still has; the next
+    holder fetches them (`ham compute fetch JOB`) instead of running them again."""
     did = f"{held_by} held {task_id}" + (f"; its last heartbeat said it had changed {', '.join(files[:12])}"
                                           + (f" and {len(files) - 12} more" if len(files) > 12 else "")
                                           if files else "; its heartbeats named no changed files")
     out = [f"Takeover note for {task_id}, written by the hub from its lease table and heartbeats.", "",
            f"Did: {did}.",
            f"Now true: {why}, as the hub's lease table and heartbeats show. Nothing of that attempt was handed in, so "
-           "a new holder starts from the commit its own lease names, without those changes.",
-           "Open: " + ("; ".join(open_) if open_ else "the whole task, as written") + "."]
+           "a new holder starts from the commit its own lease names, without those changes"
+           + (", but with the outputs of its finished compute jobs, which the hub keeps (below)." if jobs else ".")]
+    if jobs:
+        out += [f"Kept: {len(jobs)} compute job(s) of that lease ended with exit 0, and the hub still has their "
+                "outputs. Reuse them instead of running the jobs again: `ham compute fetch JOB` puts a job's outputs "
+                "in `compute-out/JOB/` of your worktree, as `ham compute run` does.", kept_jobs(jobs)]
+    out.append("Open: " + ("; ".join(open_) if open_ else "the whole task, as written") + ".")
     said = " ".join(str((beat or {}).get("note") or "").split())
     point = list(pointers) + ([f'the holder\'s last note, in its own words: "{said[:500]}"'] if said else [])
     out.append("Pointers: " + ("; ".join(point) if point else "none") + ("" if said else "."))
