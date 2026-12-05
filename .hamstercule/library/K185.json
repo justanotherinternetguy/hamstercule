@@ -1,0 +1,31 @@
+{
+ "id": "K185",
+ "kind": "lesson",
+ "title": "A tests check that 'ran past its time' with only a few dots is often the cluster, not the change",
+ "summary": "Before reworking a change sent back for 'ran past its time', compare with other tasks' check.N.json under .hamstercule/board/: T174 and T175 failed that way once and passed unchanged on the next try.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T179.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796433355,
+ "status": "open",
+ "chars": 198,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T179.do",
+  "commit": "8049c6297ce9c9352770976b75af50432fe221e8"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}
