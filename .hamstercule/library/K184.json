@@ -1,0 +1,30 @@
+{
+ "id": "K184",
+ "kind": "lesson",
+ "title": "Hubs of other runs sharing the Hamstercule clone never re-exec onto landed code (swc-next hub ran pre-T175/T176/T177 co…",
+ "summary": "The check `tests` failed (exit 1) on the change merged onto the integration branch.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T178.do"
+ ],
+ "by": "hub",
+ "owner": "hub",
+ "t": 1796433355,
+ "status": "open",
+ "chars": 130,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "hub",
+  "owner": "hub",
+  "hub": true,
+  "task": "T178.do",
+  "commit": "7c7816254e68de629081c214f97e3efbd9041076"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}
