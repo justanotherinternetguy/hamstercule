@@ -1,0 +1,10 @@
+{
+ "id": "T179",
+ "title": "A takeover drops the finished job outputs of the ended lease although the hub keeps them (swc-next T466 re-ran a 2-h evaluator job)",
+ "body": "When a lease ends, the takeover note tells the next holder to start \"without those changes\", although the hub keeps the outputs of the finished compute jobs of that lease. A 2-hour measurement is then run again.\n\nEvidence (swc-next T466, 2026-12-05):\n- Lease 4d7aeb94's heavy job Jd5523e684712 ended at 00:29:29 with exit 0. compute.json records outputs {\".hamstercule/board/T466/files/eval_b.log\": \"8d16db0a...cb7a\"}, and the blob is in .hamstercule/library/blobs/ (195 KB, 24 valid evaluator runs).\n- The lease ended at 00:30:18. The takeover note (`ham task show T466`, notes [takeover]) lists the compute-out paths the holder had touched, and says \"Nothing of that attempt was handed in, so a new holder starts from the commit its own lease names, without those changes\".\n- The next holder resubmitted the same job (J037cd083848c failed in 30 s on missing files, then Jdea15803d3c4, 2 h on pve1-gpu). The steward recovered the old output by hand from the blob.\n\nWanted: hub.takeover() lists every job of the ended lease that finished with exit 0 and still has its outputs in the blob store: job id, command, end time, output paths with their blob hashes. Add a way for the new holder to fetch them into its worktree, e.g. `ham compute fetch <job>`, allowed to any later holder of the same task. The note should say to reuse them instead of re-running.\n\nTest: a lease runs a job with a `want` output to exit 0, then the lease expires. The takeover note names the job and its outputs, and a new holder of the same task can fetch the output with byte-identical content. A holder of a different task cannot fetch it.\n",
+ "kind": "do",
+ "check": "tests",
+ "deps": [],
+ "posted_by": "human",
+ "posted": 1796433106
+}

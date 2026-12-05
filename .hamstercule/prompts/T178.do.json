@@ -1,0 +1,14 @@
+{
+ "id": "T178.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T178/report.md"
+ },
+ "ctx": {
+  "item": "T178",
+  "part": "do",
+  "kind": "do",
+  "title": "Hubs of other runs sharing the Hamstercule clone never re-exec onto landed code (swc-next hub ran pre-T175/T176/T177 code for 20 h; T466 lost a 2-h job)"
+ }
+}

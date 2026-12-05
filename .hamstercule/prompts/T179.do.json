@@ -1,0 +1,14 @@
+{
+ "id": "T179.do",
+ "role": "worker",
+ "attempt": 1,
+ "outputs": {
+  "report": ".hamstercule/board/T179/report.md"
+ },
+ "ctx": {
+  "item": "T179",
+  "part": "do",
+  "kind": "do",
+  "title": "A takeover drops the finished job outputs of the ended lease although the hub keeps them (swc-next T466 re-ran a 2-h evaluator job)"
+ }
+}
