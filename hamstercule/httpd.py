@@ -484,6 +484,9 @@ def code_line(c) -> str:
     if c.get("follows"):
         out.append(" follows ham/main" + (f"; restarts onto {esc(c['ready'][:10])} once no check is running"
                                           if c.get("ready") else ""))
+    elif c.get("ready"):
+        out.append(f"; its clone was moved to {esc(c['ready'][:10])}, and it restarts onto that once no check "
+                   "is running")
     failed = c.get("failed")
     if failed:
         out.append(f". <span class=bad>Could not take {esc(failed['commit'][:10])}, so it keeps running "
@@ -1214,7 +1217,7 @@ def serve(hub, host="127.0.0.1", port=8790, every=None, out=None, trust_headers=
             except Exception as e:      # one bad cycle must not take the hub down; the next one tries again
                 error = e
                 out(f"cycle failed: {type(e).__name__}: {e}")
-            if follow is not None:      # the run that develops Hamstercule: landed work reaches this process
+            if follow is not None:      # landed work reaches this process (and HERE moved by another one)
                 try:
                     why = follow.served(error)
                     new = None if why else follow.poll()
@@ -1242,8 +1245,9 @@ def serve(hub, host="127.0.0.1", port=8790, every=None, out=None, trust_headers=
             if restart[0] == "back":
                 selfupdate.back(follow.path, restart[1], follow.d, out)
             else:
-                out(f"restarting onto {restart[1][:10]}, which landed on ham/main")
-                why = selfupdate.switch(follow.path, restart[1], follow.d)
+                out(f"restarting onto {restart[1][:10]}, " + (f"which {follow.d} was moved to"
+                                                             if restart[1] == follow.joins else "which landed on ham/main"))
+                why = follow.move(restart[1])
                 out(f"could not move to {restart[1][:10]}: {why}; restarting on the code it ran")
             selfupdate.exec_again()
     return server

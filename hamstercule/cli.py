@@ -799,10 +799,19 @@ def cmd_hub(args):
         if not items:
             print(f"no runs in {args.root}")
         return 0
-    if args.action == "index":
-        port = args.port or hubs.INDEX_PORT
+    if args.action == "index":           # it follows the clone it runs from, as `hub serve` does (selfupdate.py)
+        from . import selfupdate
+        port, mark, say = args.port or hubs.INDEX_PORT, hubs.index_mark(args.root), lambda line: print(line, flush=True)
+        selfupdate.boot(mark, out=say)
         print(f"index of {args.root} on http://{args.host}:{port}/", flush=True)
-        hubs.serve_index(args.root, args.host, port)
+        try:
+            hubs.serve_index(args.root, args.host, port)
+        except KeyboardInterrupt:
+            selfupdate.interrupted(mark)
+            raise
+        except Exception as e:          # new code that fails while starting gives way to the old
+            selfupdate.crashed(mark, e, out=say)
+            raise
         return 0
     root = find_root(args.C)
     if args.action == "init":

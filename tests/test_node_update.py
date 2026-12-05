@@ -1,10 +1,15 @@
 """Standing worker nodes follow the hub's code: self-update on a clone several node processes share, the hub's code
 offer and node records, the node client's drain and restart, prompt localization and stale-node gating."""
+import json
 import os
 import shutil
+import socket
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
+import urllib.request
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -154,6 +159,62 @@ class SharedClone(unittest.TestCase):
         self.assertEqual(self.head(), self.c1)
         self.assertNotIn("rollback_failed", selfupdate.read(first.path)["failed"])
 
+    def test_a_hub_of_another_run_joins_a_moved_clone_once_ok_and_a_failed_start_runs_the_old_commit_copied(self):
+        other = self.d / "other"                                          # a run whose project is not Hamstercule
+        other.mkdir()
+        (other / "a.txt").write_text("a\n")
+        sh(other, "init", "-q")
+        sh(other, "add", "-A")
+        sh(other, "commit", "-qm", "a")
+        hub = SimpleNamespace(root=other, cfg=lambda k: True, ws=SimpleNamespace(
+            p=lambda *a: self.d.joinpath("wsb", *a), event=lambda *a, **kw: None))
+        b = selfupdate.Follow(hub, self.code, out=QUIET)
+        self.assertEqual((b.commit, b.why_off, b.offer), (self.c1, "the run's project is not Hamstercule", None))
+        self.assertIsNone(b.poll())
+
+        def moved_by_another(c, state):
+            sh(self.code, "fetch", "-q", str(self.proj), "ham/main")
+            sh(self.code, "merge", "-q", "--ff-only", c)
+            with selfupdate.clone_lock(self.code):
+                selfupdate._put_commit(self.code, c, state)
+        c2 = self.land("X = 2\n")
+        moved_by_another(c2, "trying")
+        self.assertIsNone(b.poll())                                       # still starting where it was moved
+        with selfupdate.clone_lock(self.code):
+            selfupdate._put_commit(self.code, c2, "ok")
+        self.assertEqual((b.poll(), b.status()["ready"]), (c2, c2))
+        with patch.object(selfupdate, "exec_again", side_effect=SystemExit("exec")):
+            with self.assertRaises(SystemExit):
+                b.move(c2)
+        where = self.d / "wsb" / "local" / "code"
+        m = selfupdate.read(b.path)
+        self.assertEqual((m["phase"], m["from"], m["to"], m["moved_head"], m["copy"]),
+                         ("switching", self.c1, c2, False, str(where)))
+        selfupdate.boot(b.path, self.code, out=QUIET)                    # the new process starts, and ends before
+        with patch.object(selfupdate.os, "execve", side_effect=SystemExit("execve")) as ex:     # it served
+            with self.assertRaises(SystemExit):
+                selfupdate.boot(b.path, self.code, out=QUIET)
+        env = ex.call_args[0][2]
+        copy = where / self.c1[:12]
+        self.assertEqual(env["PYTHONPATH"].split(os.pathsep)[0], str(copy))
+        self.assertEqual(env[selfupdate.COPY], f"{self.code.resolve()}\n{self.c1}")
+        self.assertEqual((copy / "hamstercule" / "hub.py").read_text(), "X = 1\n")
+        self.assertEqual(self.head(), c2)                                 # the clone stays where it was put
+        self.assertEqual(selfupdate.commit_state(self.code, c2)["state"], "ok")
+        failed = selfupdate.read(b.path)["failed"]
+        self.assertEqual(failed["commit"], c2)
+        self.assertNotIn("rollback_failed", failed)
+
+        # the process run from the copy: it runs c1, leaves c2 (failed here), and follows the next good commit
+        with patch.multiple(selfupdate, _COPIED=(self.code.resolve(), self.c1), HERE=self.code.resolve()):
+            b = selfupdate.Follow(hub, self.code, out=QUIET)
+            self.assertEqual(b.commit, self.c1)
+            self.assertIsNone(b.poll())
+            c3 = self.land("X = 3\n")
+            moved_by_another(c3, "ok")
+            self.assertEqual(b.poll(), c3)
+            self.assertEqual(selfupdate.status(SimpleNamespace(follow=b))["ready"], c3)
+
     def test_shared_commit_state_stops_siblings_from_retrying_a_broken_commit(self):
         c2 = self.land("X = 2\n")
         lines = []
@@ -236,6 +297,96 @@ class SharedClone(unittest.TestCase):
         selfupdate.write(follow.path, {"phase": "ok", "failed": {"commit": self.c1, "why": "x",
                                                                   "rollback_failed": True}})
         self.assertTrue(follow.status()["failed"]["rollback_failed"])
+
+
+class SiblingHubs(unittest.TestCase):
+    """Two hubs run from one clone of Hamstercule: A, on the run that develops it, moves the clone when work lands;
+    B, a hub of another run, restarts onto it within a few clock ticks, says so on its status page, and its leases
+    stand."""
+
+    def test_a_hub_of_another_run_restarts_onto_the_clone_another_hub_moved_and_keeps_its_lease(self):
+        from test_team import Team, stop
+        d = tmpdir(self)
+        src, tool = HERE.parent, d / "tool"                    # the clone both hubs import from
+        for part in ("hamstercule", "bin", "deploy", "skills"):
+            if (src / part).is_dir():
+                shutil.copytree(src / part, tool / part, symlinks=True,
+                                ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        (tool / ".gitignore").write_text("__pycache__/\n")
+        sh(tool, "init", "-q")
+        sh(tool, "add", "-A")
+        sh(tool, "commit", "-qm", "c1")
+        c1 = sh(tool, "rev-parse", "HEAD")
+        proj_a = d / "a"                                        # A's run: Hamstercule, one commit landed on ham/main
+        sh(d, "clone", "-q", str(tool), str(proj_a))
+        (proj_a / "hamstercule" / "t178_landed.py").write_text("LANDED = True\n")
+        sh(proj_a, "add", "-A")
+        sh(proj_a, "commit", "-qm", "landed")
+        sh(proj_a, "branch", "-f", "ham/main")
+        c2 = sh(proj_a, "rev-parse", "HEAD")
+
+        (d / "b").mkdir()                                       # B's run, with a task leased to alice
+        t = Team(d / "b", names=(), rounds=1)
+        self.addCleanup(t.close)
+        t.clock = int(time.time())                              # B serves on the real clock: invite on it too, or
+        t.add("alice")                                          # alice's token has run out at the fake clock's time
+        t.play(until=lambda v: v["phase"] == "prove")
+        alice = t.nodes["alice"]
+        got = alice.next(1)["tasks"]
+        self.assertTrue(got)
+        tid = got[0]["id"]
+        t.close()
+        t.server = None
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        log = d / "b.log"
+        env = {**{k: v for k, v in os.environ.items() if k != "PYTHONPATH"}, "HAM_PYTHON": sys.executable}
+        with open(log, "w") as out:
+            p = subprocess.Popen([str(tool / "bin" / "ham"), "hub", "serve", "--port", str(port), "--every", "1"],
+                                 cwd=t.ws.root, stdout=out, stderr=subprocess.STDOUT, env=env)
+        self.addCleanup(stop, p)
+
+        def status():
+            req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/status",
+                                         headers={"Authorization": f"Bearer {alice.cfg['token']}"})
+            try:
+                with urllib.request.urlopen(req, timeout=10) as r:
+                    return json.loads(r.read())
+            except (OSError, ValueError):
+                return None
+
+        def wait(want, secs):
+            deadline = time.monotonic() + secs
+            while time.monotonic() < deadline:
+                got = status()
+                if got and got["code"]["commit"] == want:
+                    return got
+                self.assertIsNone(p.poll(), log.read_text())
+                time.sleep(0.2)
+            self.fail(f"B never reported {want[:10]}:\n{log.read_text()}")
+        leased = lambda s: [x["node"] for x in s["tasks"] if x["id"] == tid and x["state"] == "leased"]
+        before = wait(c1, 60)
+        self.assertEqual(leased(before), ["alice"])
+        self.assertEqual(before["code"]["off"], "the run's project is not Hamstercule")
+
+        hub_a = SimpleNamespace(root=proj_a, cfg=lambda k: True, ws=SimpleNamespace(
+            p=lambda *a: d.joinpath("wsa", *a), event=lambda *a, **kw: None))
+        a = selfupdate.Follow(hub_a, tool, out=QUIET)
+        self.assertEqual(a.poll(), c2)                          # A fetched ham/main and tried it
+        with patch.object(selfupdate, "exec_again", side_effect=SystemExit("exec")):
+            with self.assertRaises(SystemExit):
+                a.move(c2)                                      # A moves the clone and restarts
+        self.assertEqual(sh(tool, "rev-parse", "HEAD"), c2)
+        selfupdate.boot(a.path, tool, out=QUIET)                # A's new process is starting: B waits for it
+        time.sleep(2.5)
+        self.assertEqual(status()["code"]["commit"], c1)
+        self.assertEqual(selfupdate.Follow(hub_a, tool, out=QUIET).served(None), "")   # A served a cycle: ok
+        after = wait(c2, 30)                                    # B: a few ticks of 1 s
+        self.assertIsNone(p.poll())                             # the same process, exec'd
+        self.assertEqual(leased(after), ["alice"])
+        self.assertIn(f"restarting onto {c2[:10]}, which {tool.resolve()}", log.read_text())
+        self.assertEqual(selfupdate.commit_state(tool, c2)["state"], "ok")
 
 
 # (section end)

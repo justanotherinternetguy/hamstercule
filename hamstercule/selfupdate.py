@@ -27,6 +27,12 @@ agent programs). They take turns: every git command that changes HERE runs under
 `Active` (shared) while any of its tasks run, and moves HERE only with `try_exclusive_active`. A process that finds
 HERE already moved by a sibling restarts onto it without moving anything, and its marker says so (`moved_head`
 false); then it never moves HERE back either, and a failed start is recorded as `rollback_failed` instead.
+
+The hubs of other runs on the machine (and their index) import from HERE too, and never move it: every clock tick
+each looks whether HERE has moved past the commit it imported to one that the process that moved it started on and
+found well (shared record `ok`), and at the same safe moment restarts onto it (`moved_by_sibling`, `join`). When that
+start fails, HERE stays where it is and the process runs the commit it ran before from a copy of its own in its
+workspace (`run_copy`, marker `copy`), until a later commit reaches HERE and is found well.
 """
 from __future__ import annotations
 
@@ -49,7 +55,11 @@ except ImportError:                                 # not POSIX: every lock belo
 from .gitio import git, git_rc, rev
 from .ws import HamError
 
-HERE = Path(__file__).resolve().parent.parent       # the clone this process runs
+COPY = "HAM_SELFUPDATE_COPY"                        # "<clone>\n<commit>": run from a copy of <commit> (`run_copy`)
+_PKG = Path(__file__).resolve().parent.parent       # the folder this package was imported from
+_COPIED = os.environ.pop(COPY, "").split("\n")      # popped: no command this process starts runs a copy
+_COPIED = (Path(_COPIED[0]), _COPIED[1]) if len(_COPIED) == 2 and all(_COPIED) else None
+HERE = _COPIED[0] if _COPIED else _PKG              # the clone this process runs (and follows, from a copy)
 MARK = "selfupdate.json"
 MAIN = "refs/heads/ham/main"
 MARKERS = ("hamstercule/hub.py", "bin/ham")         # a project with these is Hamstercule
@@ -85,6 +95,14 @@ def head(d=HERE) -> str | None:
     if rc or not top or Path(top).resolve() != Path(d).resolve():
         return None
     return rev(d, "HEAD")
+
+
+def running(d=HERE) -> str | None:
+    """The commit this process runs of the clone `d`: the one it imported, also when that is a copy (`run_copy`).
+    Read it once, at the start: `d` may move under the process later."""
+    if _COPIED and Path(d).resolve() == HERE.resolve():
+        return _COPIED[1]
+    return head(d)
 
 
 def _dirty_status(d=HERE) -> tuple[list[str], str]:
@@ -361,25 +379,60 @@ def argv() -> list:
     return [sys.executable, *got[1:]]
 
 
-def exec_again():
-    """Replace this process with its own command line, run again: same pid (a service manager sees no stop),
-    same environment. Files and sockets Python opened are not inherited, so locks and the port are let go."""
+def _flush():
     for f in (sys.stdout, sys.stderr):
         try:
             f.flush()
         except (OSError, ValueError):
             pass
+
+
+def _pythonpath(first=None) -> str:
+    """PYTHONPATH without the copy this process runs from (if any), and with `first` before the rest."""
+    drop = {str(_PKG)} if _COPIED else set()
+    parts = [x for x in os.environ.get("PYTHONPATH", "").split(os.pathsep) if x and x not in drop]
+    return os.pathsep.join(([str(first)] if first else []) + parts)
+
+
+def exec_again():
+    """Replace this process with its own command line, run again: same pid (a service manager sees no stop),
+    same environment. Files and sockets Python opened are not inherited, so locks and the port are let go. A
+    process that ran from a copy (`run_copy`) runs the clone's code again."""
+    _flush()
+    if _COPIED:
+        os.execve(sys.executable, argv(), {**os.environ, "PYTHONPATH": _pythonpath()})
     os.execv(sys.executable, argv())
+
+
+def run_copy(d, commit, where) -> str:
+    """Replace this process with its own command line run on `commit` of the clone `d`, from a copy of that
+    commit in the folder `where` (made once, and the only one kept there): `d` itself is not touched, and the new
+    process still follows `d` (`running` gives `commit`). Returns only when it could not, with why."""
+    from .compute import untar
+    where = Path(where)
+    dest = where / commit[:12]
+    try:
+        if not (dest / "hamstercule" / "__init__.py").is_file():
+            where.mkdir(parents=True, exist_ok=True)
+            for old in where.iterdir():
+                if old != dest and old.resolve() != _PKG:
+                    shutil.rmtree(old, ignore_errors=True)
+            tmp = Path(tempfile.mkdtemp(dir=where, prefix=".new-"))
+            untar(git(d, "archive", "--format=tar", commit, binary=True), tmp)
+            shutil.rmtree(dest, ignore_errors=True)
+            os.replace(tmp, dest)
+    except (HamError, OSError, ValueError) as e:
+        return f"could not copy {commit[:10]} out of {d}: {e}"
+    _flush()
+    os.execve(sys.executable, argv(), {**os.environ, "PYTHONPATH": _pythonpath(dest),
+                                       COPY: f"{Path(d).resolve()}\n{commit}"})
+    return "exec returned"                  # never: execve replaces the process or raises
 
 
 def spawn(env=None):
     """Start this process's own command line again as a new process (`exec_again`, but this one goes on), with
     `env` added to its environment. Its output goes where this process's does. Returns the subprocess.Popen."""
-    for f in (sys.stdout, sys.stderr):
-        try:
-            f.flush()
-        except (OSError, ValueError):
-            pass
+    _flush()
     return subprocess.Popen(argv(), env={**os.environ, **(env or {})}, stdin=subprocess.DEVNULL)
 
 
@@ -426,6 +479,7 @@ def switch(path, new, d=HERE, running=None, restart=None) -> str:
             m = read(path)
             before = dict(m)
             m.update({"phase": "switching", "to": new, "at": int(time.time()), **mark})
+            m.pop("copy", None)             # a commit that fails here goes back by moving `d` (or not at all)
             write(path, m)
     if why:
         fail(path, new, why)
@@ -441,13 +495,14 @@ def switch(path, new, d=HERE, running=None, restart=None) -> str:
     return "exec returned"                  # never: execv replaces the process or raises
 
 
-def join(path, new, d=HERE, running=None, restart=None) -> str:
+def join(path, new, d=HERE, running=None, restart=None, copy=None) -> str:
     """Run this process's command again on `new`, which a sibling process already moved `d` to and found healthy
     (its shared commit record says `ok`): nothing is merged and `d` does not change, so no exclusive active lock is
     needed. The marker says `moved_head` false, with `from` the commit this process runs (`running`). Returns only
     when it could not (`d` is not at `new`, or `new` is not `ok` there), with why; no failure is remembered, so the
     next pass tries again or finds the commit failed. `restart`: as for `switch` (the marker is put back when it
-    could not)."""
+    could not). `copy`: a folder of this process's own; when the start on `new` fails, `back` runs `running` again
+    from a copy put there (`run_copy`) rather than go on with `new`."""
     before = None
     with clone_lock(d):
         cur = head(d)
@@ -460,6 +515,9 @@ def join(path, new, d=HERE, running=None, restart=None) -> str:
         before = dict(m)
         m.update({"phase": "switching", "to": new, "from": running or cur, "moved_head": False,
                   "at": int(time.time())})
+        m.pop("copy", None)
+        if copy:
+            m["copy"] = str(copy)
         write(path, m)
     if restart is not None:
         why = restart()
@@ -470,15 +528,39 @@ def join(path, new, d=HERE, running=None, restart=None) -> str:
     return "exec returned"                  # never: execv replaces the process or raises
 
 
+def join_or_stay(path, new, d, running, copy) -> str:
+    """`join` `new` (with `copy`), for a process that does not move `d`. When it could not because `d` moved
+    again meanwhile (to a commit that may still be starting), run `running` again from a copy rather than whatever
+    `d` has now (`run_copy`). Returns only when neither could, with why: then an exec runs what `d` has."""
+    why = join(path, new, d, running=running, copy=copy)
+    if running and head(d) != running:
+        why = f"{why}; and could not run {running[:10]} from a copy either: {run_copy(d, running, copy)}"
+    return why
+
+
 def back(path, why, d=HERE, out=print, restart=True):
     """The new code failed while starting: put `d` back on the commit it came from, remember why, and (with
     `restart`) run the old code again. Only the process that moved `d` moves it back, and only from `new`. When it
     does not, or the reset fails, the marker says `rollback_failed` (written after the try) and nothing restarts:
-    the same code would fail the same way again."""
+    the same code would fail the same way again. A process that joined `new` with a `copy` folder (a hub of another
+    run) runs the old commit again from a copy there instead (`run_copy`), and leaves `d` and the commit's shared
+    record alone: the process that moved `d` runs `new` well, and the failure may be this run's own."""
     m = read(path)
     new, old = m.get("to"), m.get("from")
     moved = m.get("moved_head", True)       # markers from before moved_head: the hub and executors moved it
     err = ""
+    if not moved and m.get("copy") and old and restart:
+        now = int(time.time())
+        m.update(phase="ok", failed={"commit": new, "why": str(why)[:600], "at": now})
+        write(path, m)
+        out(f"{str(new)[:10]} failed while starting: {why}. Back on {str(old)[:10]}, run from a copy: {d} stays "
+            f"on {str(new)[:10]}, where another process put it")
+        err = run_copy(d, old, m["copy"])   # returns only when it could not
+        m.update(phase="ok", failed={"commit": new, "why": f"{why} (could not go back: {err})"[:600], "at": now,
+                                     "rollback_failed": True})
+        write(path, m)
+        out(f"could not run {str(old)[:10]} from a copy: {err}. It keeps running {str(new)[:10]}")
+        return
     with clone_lock(d):
         if new:
             _put_commit(d, new, "failed", why)
@@ -568,8 +650,9 @@ class Follow:
     def __init__(self, hub, d=HERE, out=print):
         self.hub, self.d, self.out = hub, Path(d), out
         self.path = hub.ws.p("local", MARK)
-        self.commit = head(self.d)
+        self.commit = running(self.d)
         self.seen, self.ready, self.cycled = None, None, False
+        self.joins, self.said = None, ""    # a commit another process moved HERE to (`sibling`); said once
         self.bundling = threading.Lock()   # two executors asking at once get one bundle made
         self.why_off = self.off()
         # what executors are told to run: this hub's own commit, when it follows ham/main with a clean clone
@@ -602,8 +685,31 @@ class Follow:
         return f"its first cycle failed: {type(error).__name__}: {error}"
 
     def poll(self) -> str | None:
-        """The commit to restart onto, once ham/main has moved past the code this hub runs and the new commit
-        is fetched and tried; None while there is none."""
+        """The commit to restart onto (`move`): ham/main once it has moved past the code this hub runs and is
+        fetched and tried, or else the commit another process moved HERE to (`sibling`); None while there is none."""
+        got = self.landed()
+        self.joins = None if got else self.sibling()
+        return got or self.joins
+
+    def move(self, new) -> str:
+        """Restart onto `new`, which `poll` gave (it execs). Returns only when it could not, with why."""
+        if new == self.joins:
+            return join_or_stay(self.path, new, self.d, self.commit, self.hub.ws.p("local", "code"))
+        return switch(self.path, new, self.d)
+
+    def sibling(self) -> str | None:
+        """The commit another process moved HERE to (`moved_by_sibling`), when this hub may follow it; else None."""
+        if not self.commit or self.d.resolve() == Path(self.hub.root).resolve() or not self.hub.cfg("self_update"):
+            return None
+        got, note = moved_by_sibling(self.d, self.commit, self.path)
+        if note and note != self.said:
+            self.out(note)
+        self.said = note
+        return got
+
+    def landed(self) -> str | None:
+        """The commit of ham/main to restart onto, once it has moved past the code this hub runs and the new
+        commit is fetched and tried; None while there is none."""
         main = rev(self.hub.root, MAIN)
         if not main or main == self.seen:
             return self.ready
@@ -639,7 +745,7 @@ class Follow:
         m = read(self.path)
         failed = m.get("failed") or {}
         return {"commit": self.commit, "dir": str(self.d), "follows": not self.why_off,
-                "off": self.why_off, "ready": self.ready,
+                "off": self.why_off, "ready": self.ready or self.joins,
                 "failed": failed if shown(failed, self.commit) else None}
 
     def bundle_path(self) -> Path:
@@ -663,6 +769,26 @@ class Follow:
         return self.bundle_path().read_bytes()
 
 
+def moved_by_sibling(d, commit, path) -> tuple:
+    """(the commit the clone `d` has, what to say) when another process (the hub of the run that develops
+    Hamstercule, or a node) moved `d` on from `commit`, the one this process runs, and its start there went well
+    (the clone's shared record says `ok`); else (None, what to say or ''). A commit still starting there is waited
+    for; one that failed, there or here (marker `path`), is left; `d` moved back or sideways (by hand) is left.
+    Nothing is fetched or moved: two git commands and two small reads, cheap enough for every clock tick."""
+    cur = head(d)
+    if not cur or not commit or cur == commit:
+        return None, ""
+    if (commit_state(d, cur) or {}).get("state") != "ok":
+        return None, ""
+    if (read(path).get("failed") or {}).get("commit") == cur:
+        return None, ""
+    if not follows(d, commit, cur):
+        return None, (f"{d} is at {cur[:10]}, which does not follow {commit[:10]} that this process runs: "
+                      "it keeps running that")
+    return cur, (f"{d} was moved to {cur[:10]} and runs well there: this process restarts onto it at its next "
+                 "safe moment")
+
+
 def shown(failed, running) -> bool:
     """Whether the status says the failure `failed`: a commit that is not the one running, or a rollback that
     failed (then the failed commit is the one running, and that is the news)."""
@@ -678,7 +804,7 @@ def status(hub) -> dict:
     if follow is not None:
         return follow.status()
     if "commit" not in _HEAD:               # it does not change while the process runs
-        _HEAD["commit"] = head(HERE)
+        _HEAD["commit"] = running(HERE)
     return {"commit": _HEAD["commit"], "dir": str(HERE), "follows": False, "off": "", "ready": None, "failed": None}
 
 

@@ -21,6 +21,7 @@ import shlex
 import shutil
 import socket
 import subprocess
+import threading
 import time
 import tomllib
 from http.server import BaseHTTPRequestHandler
@@ -440,9 +441,17 @@ def visible(items, login, owner) -> list:
     return [r for r in items if public_status(r["dir"]) or (login and login in logins(r["dir"]))]
 
 
-def serve_index(root=ROOT, host="127.0.0.1", port=INDEX_PORT):
-    """The index page, behind `tailscale serve` (which says who is calling in Tailscale-User-Login)."""
-    from . import tailscale
+def index_mark(root=ROOT) -> Path:
+    """The index's selfupdate marker (under `root`, beside the runs: no run's folder)."""
+    return Path(root) / ".ham-index" / "selfupdate.json"
+
+
+def serve_index(root=ROOT, host="127.0.0.1", port=INDEX_PORT, every=30):
+    """The index page, behind `tailscale serve` (which says who is calling in Tailscale-User-Login). Every
+    `every` seconds it looks whether the clone it runs from was moved on by another process (the hub of the run
+    that develops Hamstercule) and, when so, stops serving and restarts onto it (selfupdate.join); a start that
+    fails runs the old commit from a copy of its own (selfupdate.run_copy). The index keeps nothing in memory."""
+    from . import selfupdate, tailscale
     from .httpd import SECURITY_HEADERS, Server
     name, owner = tailnet_name(), tailscale.self_login()
 
@@ -484,7 +493,22 @@ def serve_index(root=ROOT, host="127.0.0.1", port=INDEX_PORT):
 
         def log_message(self, *a):
             pass
-    Server((host, port), Index).serve_forever()
+    mark, commit = index_mark(root), selfupdate.running()
+    server, new = Server((host, port), Index), None
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        time.sleep(min(every, 1))
+        selfupdate.healthy(mark)            # serving: a fresh start onto new code stays
+        while new is None:
+            time.sleep(every)
+            new, _ = selfupdate.moved_by_sibling(selfupdate.HERE, commit, mark)
+    finally:
+        server.shutdown()
+        server.server_close()
+    print(f"restarting onto {new[:10]}, which {selfupdate.HERE} was moved to", flush=True)
+    why = selfupdate.join_or_stay(mark, new, selfupdate.HERE, commit, mark.parent / "code")
+    print(f"could not restart onto {new[:10]}: {why}; restarting on the code it ran", flush=True)
+    selfupdate.exec_again()
 
 
 # --------------------------------------------------------------------------- setting a machine up as a hub
