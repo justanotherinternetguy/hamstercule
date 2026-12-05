@@ -1,0 +1,30 @@
+{
+ "id": "K183",
+ "kind": "lesson",
+ "title": "A takeover drops the finished job outputs of the ended lease although the hub keeps them (swc-next T466 re-ran a 2-h ev…",
+ "summary": "The check `tests` failed (exit None) on the change merged onto the integration branch.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T179.do"
+ ],
+ "by": "hub",
+ "owner": "hub",
+ "t": 1796433355,
+ "status": "open",
+ "chars": 133,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "hub",
+  "owner": "hub",
+  "hub": true,
+  "task": "T179.do",
+  "commit": "7c7816254e68de629081c214f97e3efbd9041076"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}
