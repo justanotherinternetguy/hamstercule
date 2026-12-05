@@ -1,0 +1,31 @@
+{
+ "id": "K186",
+ "kind": "lesson",
+ "title": "Team invites at its fake clock, so set t.clock to real time before inviting",
+ "summary": "When a test runs a Team hub on the real clock (t.clock = int(time.time())), build the Team with names=() and t.add() the nodes after setting the clock.",
+ "tags": [
+  "pitfall"
+ ],
+ "links": [
+  "T178.do"
+ ],
+ "by": "claude-laptop-3dcff640",
+ "owner": "justanotherinternetguy@github",
+ "t": 1796433355,
+ "status": "open",
+ "chars": 212,
+ "supersedes": [],
+ "trust": "provisional",
+ "origin": {
+  "node": "claude-laptop-3dcff640",
+  "owner": "justanotherinternetguy@github",
+  "agent": "claude",
+  "family": "claude",
+  "task": "T178.do",
+  "commit": "b1fdcfd65560a1380ac5e146a072d548f81904a8"
+ },
+ "helped": 0,
+ "hurt": 0,
+ "seen": 1,
+ "attachments": []
+}
